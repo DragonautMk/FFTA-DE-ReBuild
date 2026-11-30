@@ -20,6 +20,8 @@
 /out/
 /dist/
 /stage/
+# Temporary release checkout and its retained validation evidence.
+/.release12-work/
 **/.gradle/
 **/build/
 **/.cxx/

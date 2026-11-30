@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-11-30",
+  "slug": "ignore-temporary-release-checkout",
+  "title": "Keep the temporary release checkout out of Git",
+  "kind": "fixed",
+  "platforms": [
+    "Development"
+  ],
+  "changes": [
+    "Ignore the retained release validation checkout and remove its accidental embedded-repository entry from the Git index without deleting local evidence."
+  ],
+  "validation": [
+    "Verified the nested checkout revision, worktree status, tracked diff and selected validation receipt hashes before and after removing the index entry.",
+    "Verified the path is ignored, the Git index no longer contains its gitlink, and all candidate package checksums still match."
+  ],
+  "limitations": [
+    "The release candidate remains unpublished; the temporary checkout and retained validation evidence remain local."
+  ],
+  "files": [
+    ".gitignore",
+    "docs/development/LOCAL_ARTIFACTS.md"
+  ],
+  "references": [
+    "docs/development/LOCAL_ARTIFACTS.md"
+  ]
+}

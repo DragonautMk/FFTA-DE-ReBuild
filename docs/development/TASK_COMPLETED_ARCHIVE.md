@@ -30452,3 +30452,10 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: Prepared an unpublished local refreshed 1.2.0 candidate with Android preview 34, Windows and Linux portable packages, Linux/Steam Deck installers, migration helper, release notes, EUR report and Rust coverage. Final Windows 980 tests and Linux 979 tests passed without warnings; clean Wine CLI smoke passed; six checksums passed.
 - Evidence: `.release12-work/target/validation/units/release12-windows-manifest-final-fqh4ci52`, `release12-windows-package-smoke-final-4vnl_0kd`, `release12-linux-manifest-final-o131izt7`; `dist/release-1.2.0-refresh-20261130/`, `docs/releases/v1.2.0-refresh.md`.
 - Limits: Published v1.2.0 tag unchanged. No measured decompiled-function percentage exists; EUR identified data is 76.10%, a different metric. Desktop archives precede installer-only source/lockfile edits; exact snapshots remain. Native Windows, updated Android controls, full gameplay and installer UI were not validated on physical devices.
+
+### RELEASE-12-GITLINK
+
+- Outcome: completed
+- Verified criteria: Removed the accidentally committed temporary checkout gitlink from the Git index and ignored the checkout path. Git no longer includes the path in its index; ignore matching succeeds.
+- Evidence: Nested revision, status, tracked diff and selected retained validation receipt hashes matched before and after. The six release candidate checksums still pass. [Change record](../changes/2026-11-30-ignore-temporary-release-checkout.json).
+- Limits: The nested checkout and its local validation evidence were preserved; the index removal remains staged for the next commit. No builds were repeated or release published.

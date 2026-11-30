@@ -41,6 +41,27 @@ Documentation: [android_docker.md](docs/android_docker.md), [labels.md](docs/lab
 
 [Change record](docs/changes/2026-11-30-repair-release-candidate-builds.json)
 
+## 2026-11-30 — Keep the temporary release checkout out of Git
+
+Type: fixed. Platforms: Development.
+
+**Changes**
+
+- Ignore the retained release validation checkout and remove its accidental embedded-repository entry from the Git index without deleting local evidence.
+
+**Validation**
+
+- Verified the nested checkout revision, worktree status, tracked diff and selected validation receipt hashes before and after removing the index entry.
+- Verified the path is ignored, the Git index no longer contains its gitlink, and all candidate package checksums still match.
+
+**Limitations**
+
+- The release candidate remains unpublished; the temporary checkout and retained validation evidence remain local.
+
+Documentation: [LOCAL_ARTIFACTS.md](docs/development/LOCAL_ARTIFACTS.md).
+
+[Change record](docs/changes/2026-11-30-ignore-temporary-release-checkout.json)
+
 ## 2026-11-28 — Trace the European world-map label tables and OBJ lists
 
 Type: docs. Platforms: EUR / Windows GNU through Wine.

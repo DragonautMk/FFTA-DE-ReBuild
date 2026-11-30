@@ -194,9 +194,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-12-REFRESH; local candidate prepared.
-- Last verified result: Packages, installer tests, coverage and checksums PASS; no final build warnings.
-- Remaining work: Numeric decompilation needs a function inventory/matching method; E667 paused; native/device gameplay unverified.
-- Errors or blockers: Coverage excludes Android and predates unused-dependency cleanup.
-- Next action: Use candidate notes and reports; publish only on request.
-- References: dist/release-1.2.0-refresh-20261130; docs/releases/v1.2.0-refresh.md.
+- Task: RELEASE-12-GITLINK; accidental temporary checkout tracking fixed.
+- Last verified result: Gitlink removed from index; ignore rule and preserved checkout verified; candidate checksums PASS.
+- Remaining work: Numeric decompilation metric and native/device validation remain open; E667 paused.
+- Errors or blockers: Release remains unpublished; coverage excludes Android.
+- Next action: Use candidate notes; publish or resume other work only on request.
+- References: docs/releases/v1.2.0-refresh.md; docs/development/LOCAL_ARTIFACTS.md.
