@@ -26,6 +26,16 @@ enum Location {
     Folder(PathBuf),
 }
 
+impl Location {
+    fn folder(&self) -> Option<&PathBuf> {
+        match self {
+            #[cfg(windows)]
+            Self::ThisPc => None,
+            Self::Folder(path) => Some(path),
+        }
+    }
+}
+
 pub struct PathPicker {
     kind: Kind,
     location: Location,
@@ -64,7 +74,7 @@ impl PathPicker {
             }
             return;
         }
-        let Location::Folder(directory) = &self.location else { return };
+        let Some(directory) = self.location.folder() else { return };
         match std::fs::read_dir(directory) {
             Ok(items) => {
                 for item in items.flatten() {
@@ -167,7 +177,7 @@ impl PathPicker {
                     .max_height((ctx.content_rect().height() - 210.0).max(80.0))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        if let Location::Folder(directory) = &self.location {
+                        if let Some(directory) = self.location.folder() {
                             if let Some(parent) = directory.parent() {
                                 if ui.selectable_label(false, "[..] Parent folder").clicked() {
                                     clicked = Some((parent.to_path_buf(), true));
@@ -202,7 +212,7 @@ impl PathPicker {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if matches!(self.kind, Kind::Folder) && ui.button("Use this folder").clicked() {
-                        if let Location::Folder(directory) = &self.location {
+                        if let Some(directory) = self.location.folder() {
                             result = Some(Selection::Folder(directory.clone()));
                         } else {
                             self.error = Some("Choose a drive or folder first.".into());
@@ -230,6 +240,18 @@ fn is_gba(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_location_exposes_its_path() {
+        let path = PathBuf::from("example");
+        assert_eq!(Location::Folder(path.clone()).folder(), Some(&path));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn this_pc_is_not_a_selectable_folder() {
+        assert!(Location::ThisPc.folder().is_none());
+    }
 
     #[test]
     fn rom_filter_accepts_uppercase_extension_only() {

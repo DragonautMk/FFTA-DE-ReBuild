@@ -36,6 +36,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: suspended
 - Outcome: partial
+- E667 user-paused: 07odgpr4/hfft9uyv PASS; e385 Wine readers/CLI open. E655, live/translated, ports open. Lease free. On request verify hfft9uyv; stage/e667-validation.
 - E260 owns E248; E302 e275 `idrflo71` zero residual, Wine PASS. Code/full coverage, ROMDATA-01-SOIL-UPPER-NATIVE-CONTEXTS open.
 - E401 ties E291 White Flowers 3,600 code bytes to E246. E203–240/E425–510 Wine PASS (archive); E215/E207/E172 zero residual (`3blfucoi`/`dnr49xgd`/`_z04mity`).
 - TARGET-REATTACH: prior internal fallback/external read-only; both host binds now external rw.
@@ -172,11 +173,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: waiting
 - Outcome: partial
-- Selection: mobile cleanup complete for 16 reviewed builds; v80/v81 excluded.
-- Verified: intermediates/native caches reclaimed 31.22 GiB; 53 GiB free at cleanup.
-- Missing: review recently active builds after owner completion; output reboot check; Oct 26 criteria.
-- Risks: preserve packages, dependencies, failed work and active jobs.
-- Resume: inspect owners before further cleanup; no forced reboot. Oct 26 archive 2486..2496.
+- Selection: Nov 28 cleanup completed. Oct 26 batch stays interrupted.
+- Verified: 25.84 GiB reclaimed, ~35 GiB free. Both HDD binds mounted at boot.
+- Missing: Oct 26 criteria. Current and leased work stay available.
+- Resume: for a requested Oct 26 recovery, review archive lines 2486–2496.
 
 ## Blockers, dependencies and shared resources
 
@@ -194,9 +194,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: E667 EUR indexed OBJ runtime paused by user.
-- Last verified result: E666 Wine 07odgpr4 and E667 build hfft9uyv PASS.
-- Remaining work: e385 Wine readers/CLI. E655, live/translated and ports open.
-- Errors or blockers: None within E667. The shared Wine lease is free.
-- Next action: On resume, verify hfft9uyv binaries and run the protected Wine stage.
-- References: stage/e667-validation; compact catalog guide; recovery checklist.
+- Task: RELEASE-12-REFRESH; local candidate prepared.
+- Last verified result: Packages, installer tests, coverage and checksums PASS; no final build warnings.
+- Remaining work: Numeric decompilation needs a function inventory/matching method; E667 paused; native/device gameplay unverified.
+- Errors or blockers: Coverage excludes Android and predates unused-dependency cleanup.
+- Next action: Use candidate notes and reports; publish only on request.
+- References: dist/release-1.2.0-refresh-20261130; docs/releases/v1.2.0-refresh.md.

@@ -1,6 +1,6 @@
 //! EUR Star Cross rows, linked sources and original readers.
 use super::*;
-use gba_core::{capi::RT_API, rom_data::{observed_tilemap as map, observed_tilemap_descriptor as descriptor, observed_tilemap_row as row}, Bus, Machine};
+use gba_core::{capi::RT_API, Bus, Machine};
 use recomp_core::analyze::{Analysis, Block, View};
 use std::{collections::BTreeSet, sync::Arc};
 

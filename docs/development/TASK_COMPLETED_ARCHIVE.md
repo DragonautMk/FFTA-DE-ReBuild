@@ -30389,3 +30389,66 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: Six original counted descriptor lists and related parameter arrays connect 20 records to six complete previously owned banks with 357 lists and 24 sequences. The e384 join identifies 606 unowned bytes and preserves 11,491 owned bytes.
 - Evidence: Original readers `s78334a2`; Wine source `07odgpr4` PASS, 23 protected input guards pass and server drains. Source SHA-256 `98e53feb08523ff1a8891d0719e5ff8018bddd71c483d815912e932681a1d90a`, [guide](../rom_data_compact_catalog.md#e666-european-indexed-compact-obj-bank).
 - Limits: Runtime consumption, live index domains, complete ordinary and translated execution, native Linux, USA and native Windows remain open.
+
+### LOCAL-ARTIFACT-HYGIENE-MV-RECENT-BUILDS-20261128
+
+- Outcome: completed
+- Verified criteria: the previous two active Android staging builds had successful terminal logs and no observed host consumers. Retired only reviewed Gradle and CMake intermediates, releasing 18.54 GiB. Verified hashes of retained final APK/AAB files and build completion logs before and after retirement. The reusable workspace remained about 0.89 GiB.
+- Evidence: cleanup receipts in `/tmp/ffta-clean-20261128.lgaFXZ5w/`; successful historical build logs and free-space readings before and after.
+- Limits: the retired intermediates will be rebuilt if those historical build copies are used again. Downloaded inputs and shared caches were preserved. Other FFTA cleanup remains separate.
+
+### LOCAL-ARTIFACT-HYGIENE-INTERNAL-STAGE-20261128
+
+- Outcome: completed
+- Verified criteria: Fifteen completed superseded European datasets in internal staging were archived and verified before retiring the loose copies. They remain restorable at their original paths. This released 7.30 GiB. The two completed MemoriaViva build retirements released 18.54 GiB. Measured free internal space rose from under 3 GiB to about 35 GiB. Both external mounts were observed at boot. The root cold-storage compact run and completed batch preview found no eligible duplicates or payloads at the reviewed threshold.
+- Evidence: `target/local-artifact-cleanup-20261128-cold-stage/result.json`, the three adjacent receipts, archive catalog manifests, boot mount records and filesystem usage samples. The previous mobile entry records package preservation.
+- Limits: Current, failed, interrupted and leased staging work stays available. Aggregate disk-free changes include concurrent activity. The Oct 26 selection remains interrupted.
+
+### RELEASE-12-ANDROID-PREVIEW34
+
+- Outcome: completed
+- Verified criteria: The signed Android preview build 34 passed 38 Kotlin tests without compiler warnings; manifest, checksum, signer and TOML label roundtrip passed.
+- Evidence: `target/validation/units/release12-android-preview34-final-7cbij11g`, `.release12-work/target/validation/units/release12-android-manifest-zk0o4rxo`; staged candidate directory.
+- Limits: Debuggable preview; updated slider interaction and full gameplay were not tested on a physical device.
+
+### RELEASE-12-WINDOWS-PACKAGE
+
+- Outcome: completed
+- Verified criteria: Windows x86-64 package passed 978 Wine and two host tests with no compiler warnings; ZIP integrity, PE resources and CLI startup in clean Wine passed.
+- Evidence: `.release12-work/target/validation/units/release12-windows-fixed-i0igwwvg` and `release12-windows-package-smoke-vxlev5_j`; staged candidate directory.
+- Limits: Native Windows and full gameplay were not checked; fixture-dependent and graphics tests were ignored.
+
+### RELEASE-12-EUR-COVERAGE
+
+- Outcome: completed
+- Verified criteria: The e385-d384 EUR static report identifies 12,766,895 of 16,777,216 bytes as data (76.10%); it has 182 families, with bounded ordinary-use evidence for 44.
+- Evidence: `.release12-work/target/validation/units/release12-eur-rom-report-b0a01g7y`; staged `reports/rom-coverage/`.
+- Limits: EUR only; ordinary evidence is partial. Identified data and 1.55% candidate code do not measure decompiled or matched functions.
+
+### RELEASE-12-LINUX-PACKAGE
+
+- Outcome: completed
+- Verified criteria: The Linux x86-64 package passed 979 tests with no compiler warnings; archive integrity, executable format and CLI startup passed.
+- Evidence: `.release12-work/target/validation/units/release12-linux-fixed-o_os8k7g`; staged candidate directory.
+- Limits: ROM-fixture and graphics-dependent tests were ignored; full interactive gameplay was not checked for this candidate.
+
+### RELEASE-12-RUST-COVERAGE
+
+- Outcome: completed
+- Verified criteria: Linux workspace LLVM coverage passed 1,030 tests (623 ignored); 58,684/264,902 lines (22.15%) and 5,902/23,710 functions (24.89%). Executable guard remained unchanged. Targeted release-profile launcher/core warning audit passed.
+- Evidence: `.release12-work/target/validation/units/release12-rust-coverage-final-2w24vwqh`, `release12-coverage-workspace-probe-24zt3jau`, `release12-manifest-warning-audit-ce4uvkne`; staged `reports/rust-coverage/`.
+- Limits: Eleven selected Linux workspace packages, includes test code; excludes Android/Kotlin, third-party and unbuilt platform code. Run predates removal of unused manifest dependencies. This is not decompilation coverage.
+
+### RELEASE-12-LINUX-INSTALLERS
+
+- Outcome: completed
+- Verified criteria: Linux and Steam Deck installer archives use the verified Linux runtime, contain no private payloads, and passed integrity and executable checks. Linux installer tests passed 12 with no warnings; Windows-specific picker tests passed 13 under Wine with no warnings. Installer requires glibc 2.35 or newer.
+- Evidence: `.release12-work/target/validation/units/release12-linux-installers-fixed-cvk3kpo6`, `release12-installer-windows-tests-q37ylhdt`; staged SHA256SUMS.
+- Limits: Two ROM-dependent installer tests were ignored per platform; graphical installation and physical Steam Deck/Windows were not tested.
+
+### RELEASE-12-REFRESH
+
+- Outcome: completed
+- Verified criteria: Prepared an unpublished local refreshed 1.2.0 candidate with Android preview 34, Windows and Linux portable packages, Linux/Steam Deck installers, migration helper, release notes, EUR report and Rust coverage. Final Windows 980 tests and Linux 979 tests passed without warnings; clean Wine CLI smoke passed; six checksums passed.
+- Evidence: `.release12-work/target/validation/units/release12-windows-manifest-final-fqh4ci52`, `release12-windows-package-smoke-final-4vnl_0kd`, `release12-linux-manifest-final-o131izt7`; `dist/release-1.2.0-refresh-20261130/`, `docs/releases/v1.2.0-refresh.md`.
+- Limits: Published v1.2.0 tag unchanged. No measured decompiled-function percentage exists; EUR identified data is 76.10%, a different metric. Desktop archives precede installer-only source/lockfile edits; exact snapshots remain. Native Windows, updated Android controls, full gameplay and installer UI were not validated on physical devices.

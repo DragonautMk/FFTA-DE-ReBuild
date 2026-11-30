@@ -225,7 +225,7 @@ impl Labels {
         sha: &str,
         rom_len: usize,
     ) -> Result<Labels, String> {
-        let doc: toml::Value = text.parse().map_err(|e| {
+        let doc: toml::Value = toml::from_str(text).map_err(|e| {
             format!(
                 "{}: not a gba-labels file (no v1 magic; TOML: {e})",
                 path.display()

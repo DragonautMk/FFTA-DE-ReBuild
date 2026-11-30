@@ -2,11 +2,24 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import zipfile
 
 APK_NAME = 'FFTARecomp-android-arm64-preview.apk'
+
+
+def verify_signer(report, expected):
+    """Require every reported signing certificate to match the preview key."""
+    expected = expected.lower()
+    if not re.fullmatch(r'[0-9a-f]{64}', expected):
+        raise ValueError('Invalid expected signing certificate SHA-256 digest')
+    marker = 'certificate SHA-256 digest:'
+    digests = [line.split(marker, 1)[1].strip().lower()
+               for line in report.splitlines() if marker in line]
+    if not digests or any(digest != expected for digest in digests):
+        raise ValueError('APK signing certificate does not match the preview key')
 
 
 def verify_apk(path):
@@ -56,4 +69,10 @@ def export(apk, destination):
 
 
 if __name__ == '__main__':
-    export(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == '--verify-signer':
+        verify_signer(sys.stdin.read(), sys.argv[2])
+        print(f'Verified preview signing certificate SHA-256: {sys.argv[2]}')
+    elif len(sys.argv) == 3:
+        export(Path(sys.argv[1]), Path(sys.argv[2]))
+    else:
+        raise SystemExit('Usage: export_android.py APK DESTINATION | --verify-signer SHA256')

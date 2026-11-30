@@ -42,7 +42,8 @@ to publish and share.
 What `labels export` writes and what disassembly tooling should emit.
 One `[[functions]]` entry per function; `name` and `end` are optional
 enrichment (preserved through import/export, fed to C-source export;
-they never affect the translation itself):
+they never affect the translation itself). Desktop and Android parse the
+complete TOML document and verify its image SHA before accepting entries:
 
 ```toml
 format = "gba-labels"

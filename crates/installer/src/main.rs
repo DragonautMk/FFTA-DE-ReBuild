@@ -6,8 +6,7 @@ mod presentation;
 mod platform;
 mod path_picker;
 mod native_picker;
-#[path = "../../gba-core/src/ffta_rom.rs"]
-mod ffta_rom;
+use gba_core::ffta_rom;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

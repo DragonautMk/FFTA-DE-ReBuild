@@ -224,7 +224,7 @@ class GameSurface(context: Context, val onError: (String) -> Unit) : GLSurfaceVi
                 if(audioKey!=lastAudioKey) {
                     track?.pause();track?.flush();queuedCount = 0;audible=false;lastAudioKey=audioKey
                 }
-                if(audioCheck)benchmark?.beginAudio()
+                if(audioCheck)benchmark.beginAudio()
                 val start = System.nanoTime()
                 if(!experimentalClicks)taps.clear()
                 while(true){val tap=taps.poll()?:break;NativeBridge.gbaTap(tap.x,tap.y,tap.back);deliveredClicks.incrementAndGet()}
@@ -243,13 +243,13 @@ class GameSurface(context: Context, val onError: (String) -> Unit) : GLSurfaceVi
                 requestRender()
                 val publicationEnd=if(benchmark!=null)System.nanoTime() else 0L
                 if (sound && !independentNormal) {
-                    if (!audible) { track?.play(); audible = true }
+                    if (!audible) { track.play(); audible = true }
                     val desiredVolume=volume.coerceIn(0f,1f)
-                    if(desiredVolume!=appliedVolume){track?.setVolume(desiredVolume);appliedVolume=desiredVolume}
+                    if(desiredVolume!=appliedVolume){track.setVolume(desiredVolume);appliedVolume=desiredVolume}
                     if (queuedCount + samples > queued.size) queuedCount = 0
                     sampleBuffer.copyInto(queued, queuedCount, 0, samples)
                     queuedCount += samples
-                    val written = track?.write(queued, 0, queuedCount, AudioTrack.WRITE_NON_BLOCKING) ?: 0
+                    val written = track.write(queued, 0, queuedCount, AudioTrack.WRITE_NON_BLOCKING)
                     if (written > 0) {
                         queued.copyInto(queued, 0, written, queuedCount)
                         queuedCount -= written
@@ -258,7 +258,7 @@ class GameSurface(context: Context, val onError: (String) -> Unit) : GLSurfaceVi
                     track?.pause(); track?.flush(); queuedCount = 0; audible = false
                 }
                 val publishEnd=if(benchmark!=null)System.nanoTime() else 0L
-                if(audioCheck)benchmark?.recordAudio(normalOutput)
+                if(audioCheck)benchmark.recordAudio(normalOutput)
                 else benchmark?.record(frameNanos,track?.underrunCount ?: 0)
                 if(benchmark!=null && benchmark.frame>=benchmark.frames && (benchmark.audioFrames==0 || benchmark.audioDone)){benchmark.recordLoop(publicationEnd-start-frameNanos,publishEnd-publicationEnd,System.nanoTime()-publishEnd,0,0,System.nanoTime()-start);gamePaused=true;continue}
                 val measureEnd=if(benchmark!=null)System.nanoTime() else 0L

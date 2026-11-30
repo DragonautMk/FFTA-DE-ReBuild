@@ -963,7 +963,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                                     })
                                     Text("Darken: ${if(settings.screenDarken<0f) "Auto" else "${(settings.screenDarken*100).toInt()}%"}")
                                 }
-                                if(settings.screenDarken>=0f) Slider(settings.screenDarken,{settings.screenDarken=it},
+                                if(settings.screenDarken>=0f) SettingsSlider(settings.screenDarken,{settings.screenDarken=it},
                                     steps=9,onValueChangeFinished={settings.save()})
                             }
                             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -972,7 +972,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                                 })
                                 Text("Grid: ${if(settings.gridStrength<0f) "Auto" else "${(settings.gridStrength*100).toInt()}%"}")
                             }
-                            if(settings.gridStrength>=0f) Slider(settings.gridStrength,{settings.gridStrength=it},
+                            if(settings.gridStrength>=0f) SettingsSlider(settings.gridStrength,{settings.gridStrength=it},
                                 steps=9,onValueChangeFinished={settings.save()})
                             Text("Scaling")
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -984,7 +984,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                             }
                             if(settings.scalingMode==ScalingMode.EPX)Text("EPX disables the pixel grid.",fontSize=12.sp)
                             Text("Brightness: ${(settings.brightness*100).toInt()}%")
-                            Slider(settings.brightness,{settings.brightness=it},valueRange=.5f..1.5f,
+                            SettingsSlider(settings.brightness,{settings.brightness=it},valueRange=.5f..1.5f,
                                 steps=9,onValueChangeFinished={settings.save()})
                             Text("FPS counter")
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -994,7 +994,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                                 }
                             }
                             Text("Menu transparency: ${(settings.menuTransparency*100).toInt()}%")
-                            Slider(settings.menuTransparency,{settings.menuTransparency=it},
+                            SettingsSlider(settings.menuTransparency,{settings.menuTransparency=it},
                                 steps=9,onValueChangeFinished={settings.save()})
                         }
                         "fast forward"->{
@@ -1017,7 +1017,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                         "audio"->{
                             Row(verticalAlignment=Alignment.CenterVertically){Switch(settings.sound,{settings.sound=it;settings.save()});Text("Game audio")}
                             Text("Volume: ${(settings.volume*100).toInt()}%")
-                            Slider(settings.volume,{settings.volume=it},onValueChangeFinished={settings.save()})
+                            SettingsSlider(settings.volume,{settings.volume=it},onValueChangeFinished={settings.save()})
                         }
                         "input"->{
                             MenuButton("Touchscreen"){page="touchscreen"}
@@ -1025,9 +1025,9 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                         }
                         "text bubbles"->{
                             Text("Size: ${(settings.bubbleSize*100).toInt()}%")
-                            Slider(settings.bubbleSize,{settings.bubbleSize=it},valueRange=.5f..2f,onValueChangeFinished={settings.save()})
+                            SettingsSlider(settings.bubbleSize,{settings.bubbleSize=it},valueRange=.5f..2f,onValueChangeFinished={settings.save()})
                             Text("Length: ${(settings.bubbleLength*100).toInt()}%")
-                            Slider(settings.bubbleLength,{settings.bubbleLength=it},valueRange=1f..2f,onValueChangeFinished={settings.save()})
+                            SettingsSlider(settings.bubbleLength,{settings.bubbleLength=it},valueRange=1f..2f,onValueChangeFinished={settings.save()})
                             MenuButton("Default"){settings.bubbleSize=1f;settings.bubbleLength=1f;settings.save()}
                         }
                         "touchscreen"->TouchscreenSettings(settings){

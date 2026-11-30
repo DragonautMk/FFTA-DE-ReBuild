@@ -114,9 +114,9 @@ fun TouchscreenSettings(settings:GameSettings,onEdit:()->Unit){
     }
     Text("Very experimental on Android and still in development. This preview lets you try touch selection; the final version will be much more polished. On-screen controls do not trigger selection.",fontSize=12.sp)
     Text("Opacity")
-    Slider(settings.opacity,{settings.opacity=it},valueRange=0.2f..1f,onValueChangeFinished={settings.save()})
+    SettingsSlider(settings.opacity,{settings.opacity=it},valueRange=0.2f..1f,onValueChangeFinished={settings.save()})
     Text("Size")
-    Slider(settings.controlSize,{settings.controlSize=it},valueRange=0.75f..1.25f,onValueChangeFinished={settings.save()})
+    SettingsSlider(settings.controlSize,{settings.controlSize=it},valueRange=0.75f..1.25f,onValueChangeFinished={settings.save()})
     Text("Move controls and choose which buttons appear in Edit layout. Android Back always opens Pause.",fontSize=12.sp)
 }
 
@@ -126,7 +126,7 @@ fun TouchOverlay(settings:GameSettings,input:GameInput,editing:Boolean,onPause:(
     val density=LocalDensity.current
     val view=LocalView.current
     val haptic by rememberUpdatedState(settings.touch.vibration)
-    val feedback:()->Unit={if(haptic)view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);Unit}
+    val feedback:()->Unit={if(haptic)view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)}
     var selected by remember{mutableStateOf<TouchControl?>(null)}
     var showButtons by remember{mutableStateOf(false)}
     var panelY by remember{mutableFloatStateOf(0f)}
@@ -245,7 +245,7 @@ fun TouchOverlay(settings:GameSettings,input:GameInput,editing:Boolean,onPause:(
                         val pose=settings.touch.layout.positions.getValue(control)
                         Text(control.label+" size: "+(pose.scale*100).roundToInt()+"%",color=TouchInk,fontSize=12.sp)
                         Row(Modifier.widthIn(max=280.dp),verticalAlignment=Alignment.CenterVertically){
-                            Slider(pose.scale,{settings.touch.layout.positions[control]=pose.copy(scale=it).bounded()},
+                            SettingsSlider(pose.scale,{settings.touch.layout.positions[control]=pose.copy(scale=it).bounded()},
                                 valueRange=.5f..2f,modifier=Modifier.weight(1f))
                             TextButton(onClick={settings.touch.layout.positions[control]=pose.copy(scale=1f)}){Text("100%")}
                         }

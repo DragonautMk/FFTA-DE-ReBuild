@@ -21,8 +21,8 @@ android {
         applicationId = "com.fftarecomp.port.preview"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "1.2.0-android-preview.6"
+        versionCode = 34
+        versionName = "1.2.0-android-preview.7"
         ndk { abiFilters += "arm64-v8a" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -1,6 +1,6 @@
 //! Three complete EUR indexed families and their original readers.
 use super::*;
-use gba_core::{capi::RT_API, rom_data::indexed_graphics::{self as model, additional as extra}, Bus, Machine};
+use gba_core::{capi::RT_API, rom_data::indexed_graphics::additional as extra, Bus, Machine};
 use recomp_core::analyze::{Analysis, Block, View};
 use std::{collections::BTreeSet, sync::Arc};
 

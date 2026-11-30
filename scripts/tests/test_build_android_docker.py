@@ -332,6 +332,21 @@ class ApkExportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ARM64'):
             self.exporter.verify_apk(self.apk(machine=62))
 
+    def test_preview_signer_accepts_both_apksigner_formats_and_rejects_other_keys(self):
+        expected = 'a' * 64
+        legacy = f'Signer #1 certificate SHA-256 digest: {expected}'
+        current = f'V2 Signer: certificate SHA-256 digest: {expected}'
+        self.exporter.verify_signer(legacy, expected)
+        self.exporter.verify_signer(current, expected)
+        self.exporter.verify_signer(f'{legacy}\n{current}', expected)
+        for report in ['', f'V2 Signer: certificate SHA-256 digest: {"b" * 64}',
+                       f'{current}\nSigner #2 certificate SHA-256 digest: {"b" * 64}',
+                       'V2 Signer: certificate SHA-256 digest: invalid']:
+            with self.subTest(report=report), self.assertRaises(ValueError):
+                self.exporter.verify_signer(report, expected)
+        with self.assertRaises(ValueError):
+            self.exporter.verify_signer(current, 'not-a-sha256')
+
 
 if __name__ == '__main__':
     unittest.main()

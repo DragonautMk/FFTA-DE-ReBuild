@@ -35,6 +35,9 @@ open-licensed default fonts.
 - **A/V** — placeholder (hazard stripes): scaling, filters, and audio mix
   land here.
 
+An available BIOS is discovered through the shared configuration and passed to
+the runtime. This legacy launcher does not provide a BIOS setup panel.
+
 ## Input config
 
 `<config dir>/gba-recomp/input.cfg` — plain `key = value` lines:

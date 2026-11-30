@@ -16,16 +16,6 @@ pub fn pick_rom() -> Option<PathBuf> {
         .pick_file()
 }
 
-/// Open the system file picker for a BIOS image (first-launch setup).
-#[cfg(not(target_os = "android"))]
-pub fn pick_bios() -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .set_title("Select BIOS image (16 KB)")
-        .add_filter("BIOS image", &["bin", "rom"])
-        .add_filter("All files", &["*"])
-        .pick_file()
-}
-
 /// Per-user config/state directory (created on first use).
 pub fn config_dir() -> Option<PathBuf> {
     let dir = dirs::config_dir()?.join("gba-recomp");
@@ -220,11 +210,6 @@ pub fn launch(rom: &Path, bios: Option<&Path>) -> Result<std::process::Child, St
 /// is unavailable on this target.
 #[cfg(target_os = "android")]
 pub fn pick_rom() -> Option<PathBuf> {
-    None
-}
-
-#[cfg(target_os = "android")]
-pub fn pick_bios() -> Option<PathBuf> {
     None
 }
 

@@ -1890,7 +1890,6 @@ dependencies = [
  "input-config",
  "rfd",
  "screen",
- "sha2 0.11.1",
  "winit",
 ]
 
@@ -2384,11 +2383,10 @@ version = "3.0.0"
 dependencies = [
  "dirs",
  "eframe",
+ "gba-core",
  "image",
  "rfd",
- "serde",
  "sha1",
- "sha2 0.11.1",
  "winresource",
 ]
 
@@ -3804,7 +3802,6 @@ name = "recomp-core"
 version = "0.2.0"
 dependencies = [
  "armv4t",
- "dirs",
  "gba-core",
  "input-config",
  "libloading 0.9.1",

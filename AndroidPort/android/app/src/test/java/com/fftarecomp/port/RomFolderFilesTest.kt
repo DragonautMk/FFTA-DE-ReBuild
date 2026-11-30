@@ -11,7 +11,7 @@ class RomFolderFilesTest {
     @get:Rule val temporary=TemporaryFolder()
     private fun put(file:File,text:String){file.parentFile!!.mkdirs();file.writeText(text)}
     private fun copy(source:SaveLayout,dest:SaveLayout,keepExisting:Boolean=false)=
-        RomFolderFiles.copySaves(source,dest,keepExisting){temp,target->Files.move(temp.toPath(),target.toPath());Unit}
+        RomFolderFiles.copySaves(source,dest,keepExisting){temp,target->Files.move(temp.toPath(),target.toPath())}
 
     @Test fun migratesSavesBesideRomWithoutRemovingOriginals() {
         val privateRoot=temporary.newFolder("private");val folder=temporary.newFolder("roms")
@@ -67,7 +67,7 @@ class RomFolderFilesTest {
         put(source.save,"source")
         val result=runCatching {
             RomFolderFiles.copySaves(source,dest){temp,target ->
-                target.writeText("concurrent");Files.move(temp.toPath(),target.toPath());Unit
+                target.writeText("concurrent");Files.move(temp.toPath(),target.toPath())
             }
         }
         assertTrue(result.isFailure);assertEquals("concurrent",dest.save.readText());assertEquals("source",source.save.readText())

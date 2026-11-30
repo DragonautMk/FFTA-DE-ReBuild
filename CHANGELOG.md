@@ -3,6 +3,44 @@
 Unreleased development changes. Generated from `docs/changes/*.json`.
 Edit the structured records, then run `python3 scripts/project_memory.py render`.
 
+## 2026-11-30 — Repair the 1.2 release candidate builds
+
+Type: fixed. Platforms: Windows, Linux, Android.
+
+**Changes**
+
+- Parse version 2 label maps as TOML documents on desktop and Android with the current TOML library, retaining image-hash validation.
+- Update Android settings sliders to the state-based Compose API, remove redundant Kotlin and Rust test imports, and advance the signed preview to version code 34.
+- Accept old and current apksigner report labels while requiring every reported signing certificate to match the persistent preview key.
+- Update the Android Docker guide to match the pinned SDK, NDK, Rust and Gradle versions.
+- Remove unreachable BIOS-setup code from the legacy, non-packaged launcher while retaining its optional BIOS lookup and runtime argument.
+- Remove unused launcher and recompiler-core direct dependencies and update the workspace lockfile.
+- Prepare the refreshed release notes and a local EUR ROM coverage report, distinguishing identified data from decompilation progress.
+- Link the installer to the shared gba-core eligibility module and use a platform-aware folder accessor, eliminating duplicated-module and irrefutable-pattern warnings.
+
+**Validation**
+
+- The signed Android preview 34 build passed 38 Kotlin tests, APK checks, signer verification and produced no compiler warnings.
+- The desktop and Android recomp-core label TOML roundtrip tests passed in their respective source trees.
+- Focused Android exporter tests passed for both apksigner label formats and rejected missing, malformed, incorrect and mixed signer identities.
+- The final Windows package passed 978 tests under Wine and two host tests, reported no compiler warnings, and passed ZIP, PE-resource and clean-Wine CLI checks.
+- The final Linux package passed 979 tests with no compiler warnings and passed archive, ELF and command-line startup checks.
+- The instrumented Linux workspace run passed 1,030 tests (623 ignored), with 22.15% line and 24.89% function coverage in its selected package scope.
+- The Linux and Steam Deck installer archives passed integrity, payload identity and privacy checks; installer tests passed 12 on Linux and 13 under Wine with no warnings.
+- A targeted release-profile compilation of gba-launcher and recomp-core passed with no compiler or Cargo warnings after unused dependencies were removed.
+
+**Limitations**
+
+- The coverage run predates removal of two unused manifest dependencies; the Rust source under test was unchanged by that cleanup.
+- Native Windows, physical-device Android slider interaction and full gameplay were not checked for this candidate.
+- The percentage of decompiled or matched game functions is not measured; the EUR identified-data percentage is a separate metric.
+- Installer windows and real installation were not exercised on physical Linux, Windows or Steam Deck hardware; two ROM-dependent installer tests remained ignored.
+- The desktop package snapshots precede installer-only source and lockfile edits; their packaged runtime graph was unchanged and each exact source snapshot is retained.
+
+Documentation: [android_docker.md](docs/android_docker.md), [labels.md](docs/labels.md), [launcher.md](docs/launcher.md), [v1.2.0-refresh.md](docs/releases/v1.2.0-refresh.md).
+
+[Change record](docs/changes/2026-11-30-repair-release-candidate-builds.json)
+
 ## 2026-11-28 — Trace the European world-map label tables and OBJ lists
 
 Type: docs. Platforms: EUR / Windows GNU through Wine.
