@@ -7,8 +7,8 @@ use super::{
     localized_obj_animation_bank_tests::draw,
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    LOCALIZED_LAYOUT_TABLES_ID,
 };
+use gba_core::rom_data::LOCALIZED_LAYOUT_TABLES_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -227,7 +227,7 @@ fn european_localized_layout_tables_feed_original_builders() {
         .bus
         .rom_resources()
         .unwrap()
-        .localized_layout_table_bus_bytes()
+        .packed_source_bus_bytes(LOCALIZED_LAYOUT_TABLES_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -243,7 +243,7 @@ fn european_localized_layout_tables_feed_original_builders() {
         .find(|item| item.id == LOCALIZED_LAYOUT_TABLES_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.localized_layout_table_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(LOCALIZED_LAYOUT_TABLES_ID).unwrap();
     assert_eq!(packed.len(), 3718);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -254,7 +254,7 @@ fn european_localized_layout_tables_feed_original_builders() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.localized_layout_table_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(LOCALIZED_LAYOUT_TABLES_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         literal_loads(machine, &rom, &proof.reader_sites);
         layout_builders(machine, &rom, &proof);
@@ -263,7 +263,7 @@ fn european_localized_layout_tables_feed_original_builders() {
     }
     let objects = object_lists(&mut raw, &mut managed, &rom, &proof);
     assert_eq!(objects, 8);
-    let managed_bytes = owner.localized_layout_table_bus_bytes().unwrap() - before;
+    let managed_bytes = owner.packed_source_bus_bytes(LOCALIZED_LAYOUT_TABLES_ID).unwrap() - before;
     assert!(managed_bytes >= 10 * 267 + 4 * 88);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

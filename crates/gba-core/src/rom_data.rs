@@ -1093,6 +1093,29 @@ pub struct SourceRange {
 }
 
 /// Store verified encoded ranges in their manifest order.
+/// Emit one registry resource when the selected revision includes it.
+fn emit_packed_source(
+    result: &mut Extraction,
+    rom: &[u8],
+    revision: (u32, u32),
+    spec: &'static PackedSourceSpec,
+) {
+    if !spec.present_at(revision) {
+        return;
+    }
+    let (encoded, sources) = pack_encoded_sources(rom, spec.sources.iter().cloned());
+    result.manifest.coverage.push(spec.id.into());
+    result.manifest.resources.push(Resource {
+        id: spec.id.into(),
+        path: spec.file.into(),
+        format: spec.format.into(),
+        sha256: String::new(),
+        dependencies: spec.dependencies.iter().map(|id| (*id).into()).collect(),
+        sources,
+    });
+    result.packed_sources.insert(spec, encoded);
+}
+
 fn pack_encoded_sources(
     rom: &[u8],
     ranges: impl IntoIterator<Item = (std::ops::Range<u32>, &'static str)>,
@@ -1296,24 +1319,8 @@ pub struct Extraction {
     pub background_screen_banks: Option<Vec<u8>>,
     pub physical_audio_banks: Option<Vec<u8>>,
     pub physical_compact_obj_region: Option<Vec<u8>>,
-    pub screen_update_tables: Option<Vec<u8>>,
     pub counted_effect_tables: Option<Vec<u8>>,
-    pub grouped_selection_tables: Option<Vec<u8>>,
-    pub fixed_screen_maps: Option<Vec<u8>>,
-    pub localized_layout_tables: Option<Vec<u8>>,
-    pub direct_rectangle_directory: Option<Vec<u8>>,
-    pub indexed_ui_tilemaps: Option<Vec<u8>>,
-    pub map_height_digits: Option<Vec<u8>>,
-    pub queued_ui_maps: Option<Vec<u8>>,
     pub physical_unit_obj_bank: Option<Vec<u8>>,
-    pub screen_palette_bank: Option<Vec<u8>>,
-    pub indexed_tile_attributes: Option<Vec<u8>>,
-    pub screen_curve_bank: Option<Vec<u8>>,
-    pub full_screen_map: Option<Vec<u8>>,
-    pub save_crc32_table: Option<Vec<u8>>,
-    pub screen_effect_motion: Option<Vec<u8>>,
-    pub localized_inline_ui: Option<Vec<u8>>,
-    pub direct_rectangle_bank: Option<Vec<u8>>,
     pub packed_sources: PackedSourceFiles,
     pub map_raster_palettes: Option<map_raster_palettes::Catalog>,
     pub auxiliary_scripts: Option<auxiliary_scripts::Catalog>,
@@ -1482,24 +1489,8 @@ pub struct BaseFiles<'a> {
     pub background_screen_banks: Option<&'a [u8]>,
     pub physical_audio_banks: Option<&'a [u8]>,
     pub physical_compact_obj_region: Option<&'a [u8]>,
-    pub screen_update_tables: Option<&'a [u8]>,
     pub counted_effect_tables: Option<&'a [u8]>,
-    pub grouped_selection_tables: Option<&'a [u8]>,
-    pub fixed_screen_maps: Option<&'a [u8]>,
-    pub localized_layout_tables: Option<&'a [u8]>,
-    pub direct_rectangle_directory: Option<&'a [u8]>,
-    pub indexed_ui_tilemaps: Option<&'a [u8]>,
-    pub map_height_digits: Option<&'a [u8]>,
-    pub queued_ui_maps: Option<&'a [u8]>,
     pub physical_unit_obj_bank: Option<&'a [u8]>,
-    pub screen_palette_bank: Option<&'a [u8]>,
-    pub indexed_tile_attributes: Option<&'a [u8]>,
-    pub screen_curve_bank: Option<&'a [u8]>,
-    pub full_screen_map: Option<&'a [u8]>,
-    pub save_crc32_table: Option<&'a [u8]>,
-    pub screen_effect_motion: Option<&'a [u8]>,
-    pub localized_inline_ui: Option<&'a [u8]>,
-    pub direct_rectangle_bank: Option<&'a [u8]>,
     pub packed_sources: &'a PackedSourceFiles,
     pub map_raster_palettes: Option<(&'a map_raster_palettes::MapRasterPalettes, &'a [u8])>,
     pub auxiliary_commands: Option<(&'a auxiliary_scripts::AuxiliaryCommands, &'a [u8])>,
@@ -3032,19 +3023,7 @@ impl Extraction {
                 });
                 result.physical_compact_obj_region = Some(encoded);
             }
-            if revision > PRE_SCREEN_UPDATE_TABLES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, screen_update_tables::SOURCES);
-                result.manifest.coverage.push(SCREEN_UPDATE_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: SCREEN_UPDATE_TABLES_ID.into(),
-                    path: SCREEN_UPDATE_TABLES_FILE.into(),
-                    format: SCREEN_UPDATE_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![COMPACT_OBJ_CATALOG_ID.into()],
-                    sources,
-                });
-                result.screen_update_tables = Some(encoded);
-            }
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_UPDATE_TABLES);
             if revision > PRE_COUNTED_EFFECT_TABLES_REVISION {
                 let ranges = counted_effect_tables::source_ranges(rom)?;
                 let (encoded, sources) = pack_encoded_sources(rom, ranges);
@@ -3059,100 +3038,13 @@ impl Extraction {
                 });
                 result.counted_effect_tables = Some(encoded);
             }
-            if revision > PRE_GROUPED_SELECTION_TABLES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, grouped_selection_tables::SOURCES);
-                result.manifest.coverage.push(GROUPED_SELECTION_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: GROUPED_SELECTION_TABLES_ID.into(),
-                    path: GROUPED_SELECTION_TABLES_FILE.into(),
-                    format: GROUPED_SELECTION_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![
-                        WHITE_FLOWERS_ISOLATED_VALUES_ID.into(),
-                        THUMB_PC_LITERALS_ID.into(),
-                    ],
-                    sources,
-                });
-                result.grouped_selection_tables = Some(encoded);
-            }
-            if revision > PRE_FIXED_SCREEN_MAPS_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, fixed_screen_maps::SOURCES);
-                result.manifest.coverage.push(FIXED_SCREEN_MAPS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: FIXED_SCREEN_MAPS_ID.into(),
-                    path: FIXED_SCREEN_MAPS_FILE.into(),
-                    format: FIXED_SCREEN_MAPS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![],
-                    sources,
-                });
-                result.fixed_screen_maps = Some(encoded);
-            }
-            if revision > PRE_LOCALIZED_LAYOUT_TABLES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, localized_layout_tables::SOURCES);
-                result.manifest.coverage.push(LOCALIZED_LAYOUT_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: LOCALIZED_LAYOUT_TABLES_ID.into(),
-                    path: LOCALIZED_LAYOUT_TABLES_FILE.into(),
-                    format: LOCALIZED_LAYOUT_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![],
-                    sources,
-                });
-                result.localized_layout_tables = Some(encoded);
-            }
-            if revision > PRE_DIRECT_RECTANGLE_DIRECTORY_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, direct_rectangle_directory::SOURCES);
-                result.manifest.coverage.push(DIRECT_RECTANGLE_DIRECTORY_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: DIRECT_RECTANGLE_DIRECTORY_ID.into(),
-                    path: DIRECT_RECTANGLE_DIRECTORY_FILE.into(),
-                    format: DIRECT_RECTANGLE_DIRECTORY_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![],
-                    sources,
-                });
-                result.direct_rectangle_directory = Some(encoded);
-            }
-            if revision > PRE_INDEXED_UI_TILEMAPS_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, indexed_ui_tilemaps::SOURCES);
-                result.manifest.coverage.push(INDEXED_UI_TILEMAPS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: INDEXED_UI_TILEMAPS_ID.into(),
-                    path: INDEXED_UI_TILEMAPS_FILE.into(),
-                    format: INDEXED_UI_TILEMAPS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![],
-                    sources,
-                });
-                result.indexed_ui_tilemaps = Some(encoded);
-            }
-            if revision > PRE_MAP_HEIGHT_DIGITS_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, map_height_digits::SOURCES);
-                result.manifest.coverage.push(MAP_HEIGHT_DIGITS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: MAP_HEIGHT_DIGITS_ID.into(),
-                    path: MAP_HEIGHT_DIGITS_FILE.into(),
-                    format: MAP_HEIGHT_DIGITS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![FIRAGA_QUEUED_TRANSFER_ID.into()],
-                    sources,
-                });
-                result.map_height_digits = Some(encoded);
-            }
-            if revision > PRE_QUEUED_UI_MAPS_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, queued_ui_maps::SOURCES);
-                result.manifest.coverage.push(QUEUED_UI_MAPS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: QUEUED_UI_MAPS_ID.into(),
-                    path: QUEUED_UI_MAPS_FILE.into(),
-                    format: QUEUED_UI_MAPS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![],
-                    sources,
-                });
-                result.queued_ui_maps = Some(encoded);
-            }
+            emit_packed_source(&mut result, rom, revision, &packed_sources::GROUPED_SELECTION_TABLES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::FIXED_SCREEN_MAPS);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::LOCALIZED_LAYOUT_TABLES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::DIRECT_RECTANGLE_DIRECTORY);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_UI_TILEMAPS);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::MAP_HEIGHT_DIGITS);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::QUEUED_UI_MAPS);
             if revision > PRE_PHYSICAL_UNIT_OBJ_BANK_REVISION {
                 let ranges =
                     physical_unit_obj_bank::uncovered_ranges(rom, &result.manifest.resources)?;
@@ -3181,136 +3073,18 @@ impl Extraction {
                 });
                 result.physical_unit_obj_bank = Some(encoded);
             }
-            if revision > PRE_SCREEN_PALETTE_BANK_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, screen_palette_bank::SOURCES);
-                result.manifest.coverage.push(SCREEN_PALETTE_BANK_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: SCREEN_PALETTE_BANK_ID.into(),
-                    path: SCREEN_PALETTE_BANK_FILE.into(),
-                    format: SCREEN_PALETTE_BANK_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [UI_RAW_PALETTES_ID, LAYERED_OBJ_ANIMATIONS_ID]
-                        .into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.screen_palette_bank = Some(encoded);
-            }
-            if revision > PRE_INDEXED_TILE_ATTRIBUTES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, indexed_tile_attributes::SOURCES);
-                result.manifest.coverage.push(INDEXED_TILE_ATTRIBUTES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: INDEXED_TILE_ATTRIBUTES_ID.into(),
-                    path: INDEXED_TILE_ATTRIBUTES_FILE.into(),
-                    format: INDEXED_TILE_ATTRIBUTES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [
-                        INDEXED_GRAPHICS_ID,
-                        WHITE_FLOWERS_ISOLATED_VALUES_ID,
-                        THUMB_PC_LITERALS_ID,
-                    ].into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.indexed_tile_attributes = Some(encoded);
-            }
-            if revision > PRE_SCREEN_CURVE_BANK_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, screen_curve_bank::SOURCES);
-                result.manifest.coverage.push(SCREEN_CURVE_BANK_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: SCREEN_CURVE_BANK_ID.into(),
-                    path: SCREEN_CURVE_BANK_FILE.into(),
-                    format: SCREEN_CURVE_BANK_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![COMPACT_OBJ_CATALOG_ID.into()],
-                    sources,
-                });
-                result.screen_curve_bank = Some(encoded);
-            }
-            if revision > PRE_FULL_SCREEN_MAP_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, full_screen_map::SOURCES);
-                result.manifest.coverage.push(FULL_SCREEN_MAP_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: FULL_SCREEN_MAP_ID.into(),
-                    path: FULL_SCREEN_MAP_FILE.into(),
-                    format: FULL_SCREEN_MAP_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![UI_CUSTOM_GRAPHICS_ID.into()],
-                    sources,
-                });
-                result.full_screen_map = Some(encoded);
-            }
-            if revision > PRE_SAVE_CRC32_TABLE_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, save_crc32_table::SOURCES);
-                result.manifest.coverage.push(SAVE_CRC32_TABLE_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: SAVE_CRC32_TABLE_ID.into(),
-                    path: SAVE_CRC32_TABLE_FILE.into(),
-                    format: SAVE_CRC32_TABLE_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.save_crc32_table = Some(encoded);
-            }
-            if revision > PRE_SCREEN_EFFECT_MOTION_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, screen_effect_motion::SOURCES);
-                result.manifest.coverage.push(SCREEN_EFFECT_MOTION_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: SCREEN_EFFECT_MOTION_ID.into(),
-                    path: SCREEN_EFFECT_MOTION_FILE.into(),
-                    format: SCREEN_EFFECT_MOTION_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![BLEND_PROGRAMS_ID.into()],
-                    sources,
-                });
-                result.screen_effect_motion = Some(encoded);
-            }
-            if revision > PRE_LOCALIZED_INLINE_UI_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, localized_inline_ui::SOURCES);
-                result.manifest.coverage.push(LOCALIZED_INLINE_UI_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: LOCALIZED_INLINE_UI_ID.into(),
-                    path: LOCALIZED_INLINE_UI_FILE.into(),
-                    format: LOCALIZED_INLINE_UI_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![FONT_BANK_ID.into()],
-                    sources,
-                });
-                result.localized_inline_ui = Some(encoded);
-            }
-            if revision > PRE_DIRECT_RECTANGLE_BANK_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, direct_rectangle_bank::SOURCES);
-                result.manifest.coverage.push(DIRECT_RECTANGLE_BANK_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: DIRECT_RECTANGLE_BANK_ID.into(),
-                    path: DIRECT_RECTANGLE_BANK_FILE.into(),
-                    format: DIRECT_RECTANGLE_BANK_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![
-                        DIRECT_RECTANGLE_DIRECTORY_ID.into(),
-                        OBSERVED_TILEMAP_ID.into(),
-                        TILEMAP_TYPE2_ID.into(),
-                        SOIL_REMAINING_RECTANGLES_ID.into(),
-                        FIRAGA_PALETTE_ROWS_ID.into(),
-                        THUMB_PC_LITERALS_ID.into(),
-                        COPIED_HALFWORD_LOOKUPS_ID.into(),
-                    ],
-                    sources,
-                });
-                result.direct_rectangle_bank = Some(encoded);
-            }
-            for spec in PACKED_SOURCE_RESOURCES.iter().copied().filter(|spec| spec.present_at(revision)) {
-                let (encoded, sources) = pack_encoded_sources(rom, spec.sources.iter().cloned());
-                result.manifest.coverage.push(spec.id.into());
-                result.manifest.resources.push(Resource {
-                    id: spec.id.into(),
-                    path: spec.file.into(),
-                    format: spec.format.into(),
-                    sha256: String::new(),
-                    dependencies: spec.dependencies.iter().map(|id| (*id).into()).collect(),
-                    sources,
-                });
-                result.packed_sources.insert(spec, encoded);
-            }
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_PALETTE_BANK);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_TILE_ATTRIBUTES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_CURVE_BANK);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::FULL_SCREEN_MAP);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SAVE_CRC32_TABLE);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_EFFECT_MOTION);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::LOCALIZED_INLINE_UI);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::DIRECT_RECTANGLE_BANK);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::QUEUED_MATRIX_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::MENU_SELECTION_BANKS);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::FLASH_AND_DIVISION_TABLES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_PAIR_MEMBERSHIP_TABLES);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {
@@ -3508,24 +3282,8 @@ impl Extraction {
             background_screen_banks: None,
             physical_audio_banks: None,
             physical_compact_obj_region: None,
-            screen_update_tables: None,
             counted_effect_tables: None,
-            grouped_selection_tables: None,
-            fixed_screen_maps: None,
-            localized_layout_tables: None,
-            direct_rectangle_directory: None,
-            indexed_ui_tilemaps: None,
-            map_height_digits: None,
-            queued_ui_maps: None,
             physical_unit_obj_bank: None,
-            screen_palette_bank: None,
-            indexed_tile_attributes: None,
-            screen_curve_bank: None,
-            full_screen_map: None,
-            save_crc32_table: None,
-            screen_effect_motion: None,
-            localized_inline_ui: None,
-            direct_rectangle_bank: None,
             packed_sources: PackedSourceFiles::new(),
             map_raster_palettes: None,
             auxiliary_scripts: None,
@@ -3551,14 +3309,20 @@ impl Extraction {
         })
     }
 
+    /// Hash the dataset files. ``files`` lists every non-registry resource in
+    /// manifest order; registry resources are hashed from their own bytes.
     pub fn set_file_hashes(&mut self, files: &[&[u8]]) -> Result<(), String> {
-        if self.manifest.resources.len()
-            != self.resource_count()
-            || files.len() != self.manifest.resources.len()
+        if self.manifest.resources.len() != self.resource_count()
+            || files.len() + self.packed_sources.len() != self.manifest.resources.len()
         {
             return Err("Resource set does not match extraction".into());
         }
-        for (resource, bytes) in self.manifest.resources.iter_mut().zip(files) {
+        let mut files = files.iter();
+        for resource in self.manifest.resources.iter_mut() {
+            let bytes = match self.packed_sources.get(&resource.id) {
+                Some(bytes) => bytes,
+                None => files.next().ok_or("Resource set does not match extraction")?,
+            };
             resource.sha256 = ffta_rom::digest(bytes);
         }
         Ok(())
@@ -5109,20 +4873,6 @@ impl Extraction {
             (None, None) => {}
             _ => return Err("Missing or unexpected physical compact OBJ file".into()),
         }
-        match (&self.screen_update_tables, files.screen_update_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Screen update table file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == SCREEN_UPDATE_TABLES_ID)
-                    .ok_or("Missing screen update table resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected screen update table file".into()),
-        }
         match (&self.counted_effect_tables, files.counted_effect_tables) {
             (Some(encoded), Some(bytes)) => {
                 if bytes != encoded.as_slice() {
@@ -5137,104 +4887,6 @@ impl Extraction {
             (None, None) => {}
             _ => return Err("Missing or unexpected counted effect table file".into()),
         }
-        match (&self.grouped_selection_tables, files.grouped_selection_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Grouped selection table file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == GROUPED_SELECTION_TABLES_ID)
-                    .ok_or("Missing grouped selection table resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected grouped selection table file".into()),
-        }
-        match (&self.fixed_screen_maps, files.fixed_screen_maps) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Fixed screen map file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == FIXED_SCREEN_MAPS_ID)
-                    .ok_or("Missing fixed screen map resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected fixed screen map file".into()),
-        }
-        match (&self.localized_layout_tables, files.localized_layout_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Localized layout table file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == LOCALIZED_LAYOUT_TABLES_ID)
-                    .ok_or("Missing localized layout table resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected localized layout table file".into()),
-        }
-        match (&self.direct_rectangle_directory, files.direct_rectangle_directory) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Direct rectangle directory file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == DIRECT_RECTANGLE_DIRECTORY_ID)
-                    .ok_or("Missing direct rectangle directory resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected direct rectangle directory file".into()),
-        }
-        match (&self.indexed_ui_tilemaps, files.indexed_ui_tilemaps) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Indexed UI tilemap file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == INDEXED_UI_TILEMAPS_ID)
-                    .ok_or("Missing indexed UI tilemap resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected indexed UI tilemap file".into()),
-        }
-        match (&self.map_height_digits, files.map_height_digits) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Map-height digit file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == MAP_HEIGHT_DIGITS_ID)
-                    .ok_or("Missing map-height digit resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected map-height digit file".into()),
-        }
-        match (&self.queued_ui_maps, files.queued_ui_maps) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Queued UI map file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == QUEUED_UI_MAPS_ID)
-                    .ok_or("Missing queued UI map resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected queued UI map file".into()),
-        }
         match (&self.physical_unit_obj_bank, files.physical_unit_obj_bank) {
             (Some(encoded), Some(bytes)) => {
                 if bytes != encoded.as_slice() {
@@ -5248,118 +4900,6 @@ impl Extraction {
             }
             (None, None) => {}
             _ => return Err("Missing or unexpected physical unit OBJ bank".into()),
-        }
-        match (&self.screen_palette_bank, files.screen_palette_bank) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Screen palette bank differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == SCREEN_PALETTE_BANK_ID)
-                    .ok_or("Missing screen palette bank in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected screen palette bank".into()),
-        }
-        match (&self.indexed_tile_attributes, files.indexed_tile_attributes) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Indexed tile attributes differ from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == INDEXED_TILE_ATTRIBUTES_ID)
-                    .ok_or("Missing indexed tile attributes in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected indexed tile attributes".into()),
-        }
-        match (&self.screen_curve_bank, files.screen_curve_bank) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Screen curve bank differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == SCREEN_CURVE_BANK_ID)
-                    .ok_or("Missing screen curve bank in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected screen curve bank".into()),
-        }
-        match (&self.full_screen_map, files.full_screen_map) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Full-screen map differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == FULL_SCREEN_MAP_ID)
-                    .ok_or("Missing full-screen map in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected full-screen map".into()),
-        }
-        match (&self.save_crc32_table, files.save_crc32_table) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Save CRC32 table differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == SAVE_CRC32_TABLE_ID)
-                    .ok_or("Missing save CRC32 table in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected save CRC32 table".into()),
-        }
-        match (&self.screen_effect_motion, files.screen_effect_motion) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Screen-effect motion differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == SCREEN_EFFECT_MOTION_ID)
-                    .ok_or("Missing screen-effect motion in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected screen-effect motion".into()),
-        }
-        match (&self.localized_inline_ui, files.localized_inline_ui) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Localized inline UI text differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == LOCALIZED_INLINE_UI_ID)
-                    .ok_or("Missing localized inline UI text in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected localized inline UI text".into()),
-        }
-        match (&self.direct_rectangle_bank, files.direct_rectangle_bank) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Direct rectangle bank differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == DIRECT_RECTANGLE_BANK_ID)
-                    .ok_or("Missing direct rectangle bank in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected direct rectangle bank".into()),
         }
         for spec in PACKED_SOURCE_RESOURCES {
             match (self.packed_sources.get(spec.id), files.packed_sources.get(spec.id)) {
@@ -6252,24 +5792,8 @@ impl Extraction {
             + usize::from(self.background_screen_banks.is_some())
             + usize::from(self.physical_audio_banks.is_some())
             + usize::from(self.physical_compact_obj_region.is_some())
-            + usize::from(self.screen_update_tables.is_some())
             + usize::from(self.counted_effect_tables.is_some())
-            + usize::from(self.grouped_selection_tables.is_some())
-            + usize::from(self.fixed_screen_maps.is_some())
-            + usize::from(self.localized_layout_tables.is_some())
-            + usize::from(self.direct_rectangle_directory.is_some())
-            + usize::from(self.indexed_ui_tilemaps.is_some())
-            + usize::from(self.map_height_digits.is_some())
-            + usize::from(self.queued_ui_maps.is_some())
             + usize::from(self.physical_unit_obj_bank.is_some())
-            + usize::from(self.screen_palette_bank.is_some())
-            + usize::from(self.indexed_tile_attributes.is_some())
-            + usize::from(self.screen_curve_bank.is_some())
-            + usize::from(self.full_screen_map.is_some())
-            + usize::from(self.save_crc32_table.is_some())
-            + usize::from(self.screen_effect_motion.is_some())
-            + usize::from(self.localized_inline_ui.is_some())
-            + usize::from(self.direct_rectangle_bank.is_some())
             + self.packed_sources.len()
             + usize::from(self.map_raster_palettes.is_some())
             + 2 * usize::from(self.auxiliary_scripts.is_some())
@@ -6486,24 +6010,8 @@ mod tests {
             background_screen_banks: None,
             physical_audio_banks: None,
             physical_compact_obj_region: None,
-            screen_update_tables: None,
             counted_effect_tables: None,
-            grouped_selection_tables: None,
-            fixed_screen_maps: None,
-            localized_layout_tables: None,
-            direct_rectangle_directory: None,
-            indexed_ui_tilemaps: None,
-            map_height_digits: None,
-            queued_ui_maps: None,
             physical_unit_obj_bank: None,
-            screen_palette_bank: None,
-            indexed_tile_attributes: None,
-            screen_curve_bank: None,
-            full_screen_map: None,
-            save_crc32_table: None,
-            screen_effect_motion: None,
-            localized_inline_ui: None,
-            direct_rectangle_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -6673,24 +6181,8 @@ mod tests {
             background_screen_banks: None,
             physical_audio_banks: None,
             physical_compact_obj_region: None,
-            screen_update_tables: None,
             counted_effect_tables: None,
-            grouped_selection_tables: None,
-            fixed_screen_maps: None,
-            localized_layout_tables: None,
-            direct_rectangle_directory: None,
-            indexed_ui_tilemaps: None,
-            map_height_digits: None,
-            queued_ui_maps: None,
             physical_unit_obj_bank: None,
-            screen_palette_bank: None,
-            indexed_tile_attributes: None,
-            screen_curve_bank: None,
-            full_screen_map: None,
-            save_crc32_table: None,
-            screen_effect_motion: None,
-            localized_inline_ui: None,
-            direct_rectangle_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -6870,24 +6362,8 @@ mod tests {
             background_screen_banks: None,
             physical_audio_banks: None,
             physical_compact_obj_region: None,
-            screen_update_tables: None,
             counted_effect_tables: None,
-            grouped_selection_tables: None,
-            fixed_screen_maps: None,
-            localized_layout_tables: None,
-            direct_rectangle_directory: None,
-            indexed_ui_tilemaps: None,
-            map_height_digits: None,
-            queued_ui_maps: None,
             physical_unit_obj_bank: None,
-            screen_palette_bank: None,
-            indexed_tile_attributes: None,
-            screen_curve_bank: None,
-            full_screen_map: None,
-            save_crc32_table: None,
-            screen_effect_motion: None,
-            localized_inline_ui: None,
-            direct_rectangle_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -7056,24 +6532,8 @@ mod tests {
             background_screen_banks: None,
             physical_audio_banks: None,
             physical_compact_obj_region: None,
-            screen_update_tables: None,
             counted_effect_tables: None,
-            grouped_selection_tables: None,
-            fixed_screen_maps: None,
-            localized_layout_tables: None,
-            direct_rectangle_directory: None,
-            indexed_ui_tilemaps: None,
-            map_height_digits: None,
-            queued_ui_maps: None,
             physical_unit_obj_bank: None,
-            screen_palette_bank: None,
-            indexed_tile_attributes: None,
-            screen_curve_bank: None,
-            full_screen_map: None,
-            save_crc32_table: None,
-            screen_effect_motion: None,
-            localized_inline_ui: None,
-            direct_rectangle_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,

@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    FIXED_SCREEN_MAPS_ID,
 };
+use gba_core::rom_data::FIXED_SCREEN_MAPS_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -105,7 +105,7 @@ fn european_fixed_screen_maps_feed_original_copies() {
         .bus
         .rom_resources()
         .unwrap()
-        .fixed_screen_map_bus_bytes()
+        .packed_source_bus_bytes(FIXED_SCREEN_MAPS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -121,7 +121,7 @@ fn european_fixed_screen_maps_feed_original_copies() {
         .find(|item| item.id == FIXED_SCREEN_MAPS_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.fixed_screen_map_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(FIXED_SCREEN_MAPS_ID).unwrap();
     assert_eq!(packed.len(), 5918);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -132,14 +132,14 @@ fn european_fixed_screen_maps_feed_original_copies() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.fixed_screen_map_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(FIXED_SCREEN_MAPS_ID).unwrap();
     let mut guard_cells = 0;
     for row in &proof.readers {
         guard_cells += original_copy(&mut raw, row, &rom);
         original_copy(&mut managed, row, &rom);
         assert_eq!(raw.bus.clock, managed.bus.clock, "reader {:06x}", row.pc);
     }
-    let managed_bytes = owner.fixed_screen_map_bus_bytes().unwrap() - before;
+    let managed_bytes = owner.packed_source_bus_bytes(FIXED_SCREEN_MAPS_ID).unwrap() - before;
     assert_eq!(managed_bytes, 7118);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

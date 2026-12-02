@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    MAP_HEIGHT_DIGITS_ID,
 };
+use gba_core::rom_data::MAP_HEIGHT_DIGITS_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::{firaga_queued_transfer, SourceRange},
@@ -145,7 +145,7 @@ fn european_map_height_digits_feed_original_queues() {
         .bus
         .rom_resources()
         .unwrap()
-        .map_height_digits_bus_bytes()
+        .packed_source_bus_bytes(MAP_HEIGHT_DIGITS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -161,7 +161,7 @@ fn european_map_height_digits_feed_original_queues() {
         .find(|item| item.id == MAP_HEIGHT_DIGITS_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.map_height_digits_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(MAP_HEIGHT_DIGITS_ID).unwrap();
     assert_eq!(packed.len(), 2308);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -180,11 +180,11 @@ fn european_map_height_digits_feed_original_queues() {
         flip(&mut managed, offset, length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.map_height_digits_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(MAP_HEIGHT_DIGITS_ID).unwrap();
     let old_before = owner.firaga_queued_transfer_stats().unwrap().source_bytes;
     original_decimal_display(&mut raw, &rom, &proof);
     original_decimal_display(&mut managed, &rom, &proof);
-    let managed_bytes = owner.map_height_digits_bus_bytes().unwrap() - before;
+    let managed_bytes = owner.packed_source_bus_bytes(MAP_HEIGHT_DIGITS_ID).unwrap() - before;
     assert!(managed_bytes >= 43_880);
     let old_after = owner.firaga_queued_transfer_stats().unwrap().source_bytes;
     let previous_counts: [u64; 3] = std::array::from_fn(|i| old_after[i] - old_before[i]);

@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    FULL_SCREEN_MAP_ID,
 };
+use gba_core::rom_data::FULL_SCREEN_MAP_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -107,7 +107,7 @@ fn european_full_screen_map_feeds_original_copy() {
         .bus
         .rom_resources()
         .unwrap()
-        .full_screen_map_bus_bytes()
+        .packed_source_bus_bytes(FULL_SCREEN_MAP_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -123,7 +123,7 @@ fn european_full_screen_map_feeds_original_copy() {
         .find(|item| item.id == FULL_SCREEN_MAP_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.full_screen_map_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(FULL_SCREEN_MAP_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 1212);
     packed[0] ^= 0x80;
@@ -135,10 +135,10 @@ fn european_full_screen_map_feeds_original_copy() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.full_screen_map_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(FULL_SCREEN_MAP_ID).unwrap();
     let guards = original_copy(&mut raw, &rom, map);
     assert_eq!(original_copy(&mut managed, &rom, map), guards);
-    let original_reads = owner.full_screen_map_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(FULL_SCREEN_MAP_ID).unwrap() - before;
     assert_eq!(original_reads, source_bytes as u64);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

@@ -6,8 +6,8 @@ use super::{
     read_dataset,
     screen_update_table_tests::check_boundaries,
     tilemap_type2_tests::install_rectangle_copy,
-    DIRECT_RECTANGLE_DIRECTORY_ID,
 };
+use gba_core::rom_data::DIRECT_RECTANGLE_DIRECTORY_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -123,7 +123,7 @@ fn european_direct_rectangle_directory_feeds_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .direct_rectangle_directory_bus_bytes()
+        .packed_source_bus_bytes(DIRECT_RECTANGLE_DIRECTORY_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -139,7 +139,7 @@ fn european_direct_rectangle_directory_feeds_original_readers() {
         .find(|item| item.id == DIRECT_RECTANGLE_DIRECTORY_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.direct_rectangle_directory_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(DIRECT_RECTANGLE_DIRECTORY_ID).unwrap();
     assert_eq!(packed.len(), 2458);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -150,10 +150,10 @@ fn european_direct_rectangle_directory_feeds_original_readers() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.direct_rectangle_directory_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(DIRECT_RECTANGLE_DIRECTORY_ID).unwrap();
     original_readers(&mut raw, &rom, &proof);
     original_readers(&mut managed, &rom, &proof);
-    let managed_bytes = owner.direct_rectangle_directory_bus_bytes().unwrap() - before;
+    let managed_bytes = owner.packed_source_bus_bytes(DIRECT_RECTANGLE_DIRECTORY_ID).unwrap() - before;
     assert!(managed_bytes >= 2448);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

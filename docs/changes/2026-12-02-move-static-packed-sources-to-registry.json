@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "move-static-packed-sources-to-registry",
+  "title": "Move the 16 remaining static packed-source resources to the registry",
+  "kind": "changed",
+  "platforms": [
+    "All desktop builds; European ROM data"
+  ],
+  "changes": [
+    "Move screen update, grouped selection, fixed screen maps, localized layout, direct rectangle directory and bank, indexed UI tilemaps, map height digits, queued UI maps, screen palette, indexed tile attributes, screen curve, full screen map, save CRC32, screen effect motion and localized inline UI tables to PackedSourceSpec entries; about 1,200 lines of per-resource fields, branches and budget parameters removed.",
+    "Emit every registry entry with one emit_packed_source call at its historical manifest position, and hash registry files by resource ID so set_file_hashes only receives the other files.",
+    "Add a registry test that spans of different resources are disjoint, which makes the single guest-read fold order-independent; log all registry resources on stderr like the other ROM_DATA lines (the four entries moved earlier used stdout)."
+  ],
+  "validation": [
+    "A temporary release-build harness extracted the EUR ROM at the current revision and every revision from 359/358 to 385/384 before and after the change; all 28 manifests are identical.",
+    "gba-core registry tests (3) and rom_data unit tests (55 passed, 27 ignored) pass; cargo check of recomp with and without rom-data-read-audit tests passes with no new warnings, using a check-only ALSA pkg-config stub."
+  ],
+  "limitations": [
+    "recomp was not linked or run on this host (no ALSA development files): dataset writing with ID-based hashes, the CLI create/verify/reuse lifecycle, the ROM-gated original-reader tests, Wine and Windows were not rerun.",
+    "The 13 packed resources with computed spans still use explicit fields."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/runtime.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/bg_packet_managed_tests.rs",
+    "crates/recomp/src/rom_data/direct_rectangle_bank_tests.rs",
+    "crates/recomp/src/rom_data/direct_rectangle_directory_tests.rs",
+    "crates/recomp/src/rom_data/fixed_screen_map_tests.rs",
+    "crates/recomp/src/rom_data/full_screen_map_tests.rs",
+    "crates/recomp/src/rom_data/grouped_selection_table_tests.rs",
+    "crates/recomp/src/rom_data/indexed_tile_attributes_tests.rs",
+    "crates/recomp/src/rom_data/indexed_ui_tilemaps_tests.rs",
+    "crates/recomp/src/rom_data/localized_inline_ui_tests.rs",
+    "crates/recomp/src/rom_data/localized_layout_table_tests.rs",
+    "crates/recomp/src/rom_data/map_height_digits_tests.rs",
+    "crates/recomp/src/rom_data/queued_ui_maps_tests.rs",
+    "crates/recomp/src/rom_data/save_crc32_table_tests.rs",
+    "crates/recomp/src/rom_data/screen_curve_bank_tests.rs",
+    "crates/recomp/src/rom_data/screen_effect_motion_tests.rs",
+    "crates/recomp/src/rom_data/screen_palette_bank_tests.rs",
+    "crates/recomp/src/rom_data/screen_update_table_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_runtime.md"
+  ]
+}

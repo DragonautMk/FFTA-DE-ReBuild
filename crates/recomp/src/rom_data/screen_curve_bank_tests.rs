@@ -6,8 +6,8 @@ use super::{
     map_height_digits_tests::install_transfer_queue_code,
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    SCREEN_CURVE_BANK_ID,
 };
+use gba_core::rom_data::SCREEN_CURVE_BANK_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -318,7 +318,7 @@ fn european_screen_curve_bank_feeds_original_controllers() {
         .bus
         .rom_resources()
         .unwrap()
-        .screen_curve_bank_bus_bytes()
+        .packed_source_bus_bytes(SCREEN_CURVE_BANK_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -334,7 +334,7 @@ fn european_screen_curve_bank_feeds_original_controllers() {
         .find(|item| item.id == SCREEN_CURVE_BANK_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.screen_curve_bank_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(SCREEN_CURVE_BANK_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 1450);
     packed[0] ^= 0x80;
@@ -360,13 +360,13 @@ fn european_screen_curve_bank_feeds_original_controllers() {
         assert_eq!(managed.bus.read8(BASE + at), rom[at as usize]);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.screen_curve_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(SCREEN_CURVE_BANK_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         first_controller(machine, &rom, first, last);
         second_controller(machine, &rom, second, last);
         copy_terminal_record(machine, &rom, proof.terminal_copy);
     }
-    let original_reads = owner.screen_curve_bank_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(SCREEN_CURVE_BANK_ID).unwrap() - before;
     assert!(original_reads > 0);
     for (offset, length) in altered {
         flip(&mut managed, offset, length);

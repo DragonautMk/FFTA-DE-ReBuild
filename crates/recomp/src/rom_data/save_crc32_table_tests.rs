@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    SAVE_CRC32_TABLE_ID,
 };
+use gba_core::rom_data::SAVE_CRC32_TABLE_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -155,7 +155,7 @@ fn european_save_crc32_table_feeds_original_checksum_paths() {
         .bus
         .rom_resources()
         .unwrap()
-        .save_crc32_table_bus_bytes()
+        .packed_source_bus_bytes(SAVE_CRC32_TABLE_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -171,7 +171,7 @@ fn european_save_crc32_table_feeds_original_checksum_paths() {
         .find(|item| item.id == SAVE_CRC32_TABLE_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.save_crc32_table_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(SAVE_CRC32_TABLE_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 1032);
     packed[source_bytes - 1] ^= 0x80;
@@ -183,7 +183,7 @@ fn european_save_crc32_table_feeds_original_checksum_paths() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.save_crc32_table_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(SAVE_CRC32_TABLE_ID).unwrap();
     let seeded = 0x1020_3040;
     let check_vector = b"123456789";
     assert_eq!(reference_crc(check_vector, 0), 0xcbf4_3926);
@@ -205,7 +205,7 @@ fn european_save_crc32_table_feeds_original_checksum_paths() {
         }
         original_save_paths(machine, proof.direct_calls);
     }
-    let original_reads = owner.save_crc32_table_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(SAVE_CRC32_TABLE_ID).unwrap() - before;
     let check_vector_reads = 2 * (8 + 4 * check_vector.len());
     let save_reads: usize = SAVE_MODES.iter().map(|&(_, len)| 3 * (8 + 4 * len)).sum();
     assert_eq!(

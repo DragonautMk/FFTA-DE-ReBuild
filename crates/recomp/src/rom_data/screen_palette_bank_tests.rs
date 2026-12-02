@@ -6,8 +6,8 @@ use super::{
     map_height_digits_tests::install_transfer_queue_code,
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    SCREEN_PALETTE_BANK_ID,
 };
+use gba_core::rom_data::SCREEN_PALETTE_BANK_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -112,7 +112,7 @@ fn european_screen_palette_bank_feeds_original_copy_paths() {
         .bus
         .rom_resources()
         .unwrap()
-        .screen_palette_bank_bus_bytes()
+        .packed_source_bus_bytes(SCREEN_PALETTE_BANK_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -128,7 +128,7 @@ fn european_screen_palette_bank_feeds_original_copy_paths() {
         .find(|item| item.id == SCREEN_PALETTE_BANK_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.screen_palette_bank_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(SCREEN_PALETTE_BANK_ID).unwrap();
     assert_eq!(packed.len(), 1484);
     packed[12] ^= 0x80;
     resource.sha256 = digest(packed);
@@ -150,12 +150,12 @@ fn european_screen_palette_bank_feeds_original_copy_paths() {
         );
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.screen_palette_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(SCREEN_PALETTE_BANK_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         copy_screen_palettes(machine, &rom);
         load_staged_palette(machine, &rom);
     }
-    let original_reads = owner.screen_palette_bank_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(SCREEN_PALETTE_BANK_ID).unwrap() - before;
     assert_eq!(original_reads, 1484);
     flip(&mut managed, 0xb8b9f8, 0xd80);
     for span in &proof.new_ranges {

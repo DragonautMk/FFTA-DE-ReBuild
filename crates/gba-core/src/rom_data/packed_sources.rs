@@ -7,14 +7,14 @@
 //! runtime attachment and guest reads are all driven by this table, so a new
 //! table of this kind needs only its `SOURCES` module and one entry here.
 //!
-//! The entries must stay in manifest order: the extraction emits them after
-//! every other resource of the current schema, in this order, so existing
-//! datasets keep byte-identical manifests.
+//! The extraction emits each entry with `emit_packed_source` at its historical
+//! manifest position, so existing datasets keep byte-identical manifests;
+//! dataset hashes for registry entries are assigned by ID, not position.
 use std::ops::Range;
 
 use super::{
-    flash_and_division_tables, indexed_pair_membership_tables, menu_selection_banks,
-    queued_matrix_sources, FIRAGA_COPIED_MATRICES_ID, RECORDS4_ID,
+    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, menu_selection_banks, queued_matrix_sources,
+    BLEND_PROGRAMS_ID, COMPACT_OBJ_CATALOG_ID, COPIED_HALFWORD_LOOKUPS_ID, DIRECT_RECTANGLE_DIRECTORY_ID, FIRAGA_COPIED_MATRICES_ID, FIRAGA_PALETTE_ROWS_ID, FIRAGA_QUEUED_TRANSFER_ID, FONT_BANK_ID, INDEXED_GRAPHICS_ID, LAYERED_OBJ_ANIMATIONS_ID, OBSERVED_TILEMAP_ID, RECORDS4_ID, SOIL_REMAINING_RECTANGLES_ID, THUMB_PC_LITERALS_ID, TILEMAP_TYPE2_ID, UI_CUSTOM_GRAPHICS_ID, UI_RAW_PALETTES_ID, WHITE_FLOWERS_ISOLATED_VALUES_ID,
 };
 
 /// One raw packed-source resource.
@@ -38,6 +38,182 @@ impl PackedSourceSpec {
         revision > self.after_revision
     }
 }
+
+pub const SCREEN_UPDATE_TABLES: PackedSourceSpec = PackedSourceSpec {
+    id: super::SCREEN_UPDATE_TABLES_ID,
+    file: super::SCREEN_UPDATE_TABLES_FILE,
+    format: super::SCREEN_UPDATE_TABLES_FORMAT,
+    label: "Screen update table file",
+    max_file_bytes: super::MAX_SCREEN_UPDATE_TABLES_FILE_BYTES,
+    sources: &screen_update_tables::SOURCES,
+    dependencies: &[COMPACT_OBJ_CATALOG_ID],
+    after_revision: super::PRE_SCREEN_UPDATE_TABLES_REVISION,
+};
+
+pub const GROUPED_SELECTION_TABLES: PackedSourceSpec = PackedSourceSpec {
+    id: super::GROUPED_SELECTION_TABLES_ID,
+    file: super::GROUPED_SELECTION_TABLES_FILE,
+    format: super::GROUPED_SELECTION_TABLES_FORMAT,
+    label: "Grouped selection table file",
+    max_file_bytes: super::MAX_GROUPED_SELECTION_TABLES_FILE_BYTES,
+    sources: &grouped_selection_tables::SOURCES,
+    dependencies: &[WHITE_FLOWERS_ISOLATED_VALUES_ID, THUMB_PC_LITERALS_ID],
+    after_revision: super::PRE_GROUPED_SELECTION_TABLES_REVISION,
+};
+
+pub const FIXED_SCREEN_MAPS: PackedSourceSpec = PackedSourceSpec {
+    id: super::FIXED_SCREEN_MAPS_ID,
+    file: super::FIXED_SCREEN_MAPS_FILE,
+    format: super::FIXED_SCREEN_MAPS_FORMAT,
+    label: "Fixed screen map file",
+    max_file_bytes: super::MAX_FIXED_SCREEN_MAPS_FILE_BYTES,
+    sources: &fixed_screen_maps::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_FIXED_SCREEN_MAPS_REVISION,
+};
+
+pub const LOCALIZED_LAYOUT_TABLES: PackedSourceSpec = PackedSourceSpec {
+    id: super::LOCALIZED_LAYOUT_TABLES_ID,
+    file: super::LOCALIZED_LAYOUT_TABLES_FILE,
+    format: super::LOCALIZED_LAYOUT_TABLES_FORMAT,
+    label: "Localized layout table file",
+    max_file_bytes: super::MAX_LOCALIZED_LAYOUT_TABLES_FILE_BYTES,
+    sources: &localized_layout_tables::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_LOCALIZED_LAYOUT_TABLES_REVISION,
+};
+
+pub const DIRECT_RECTANGLE_DIRECTORY: PackedSourceSpec = PackedSourceSpec {
+    id: super::DIRECT_RECTANGLE_DIRECTORY_ID,
+    file: super::DIRECT_RECTANGLE_DIRECTORY_FILE,
+    format: super::DIRECT_RECTANGLE_DIRECTORY_FORMAT,
+    label: "Direct rectangle directory file",
+    max_file_bytes: super::MAX_DIRECT_RECTANGLE_DIRECTORY_FILE_BYTES,
+    sources: &direct_rectangle_directory::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_DIRECT_RECTANGLE_DIRECTORY_REVISION,
+};
+
+pub const INDEXED_UI_TILEMAPS: PackedSourceSpec = PackedSourceSpec {
+    id: super::INDEXED_UI_TILEMAPS_ID,
+    file: super::INDEXED_UI_TILEMAPS_FILE,
+    format: super::INDEXED_UI_TILEMAPS_FORMAT,
+    label: "Indexed UI tilemap file",
+    max_file_bytes: super::MAX_INDEXED_UI_TILEMAPS_FILE_BYTES,
+    sources: &indexed_ui_tilemaps::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_INDEXED_UI_TILEMAPS_REVISION,
+};
+
+pub const MAP_HEIGHT_DIGITS: PackedSourceSpec = PackedSourceSpec {
+    id: super::MAP_HEIGHT_DIGITS_ID,
+    file: super::MAP_HEIGHT_DIGITS_FILE,
+    format: super::MAP_HEIGHT_DIGITS_FORMAT,
+    label: "Map-height digit file",
+    max_file_bytes: super::MAX_MAP_HEIGHT_DIGITS_FILE_BYTES,
+    sources: &map_height_digits::SOURCES,
+    dependencies: &[FIRAGA_QUEUED_TRANSFER_ID],
+    after_revision: super::PRE_MAP_HEIGHT_DIGITS_REVISION,
+};
+
+pub const QUEUED_UI_MAPS: PackedSourceSpec = PackedSourceSpec {
+    id: super::QUEUED_UI_MAPS_ID,
+    file: super::QUEUED_UI_MAPS_FILE,
+    format: super::QUEUED_UI_MAPS_FORMAT,
+    label: "Queued UI map file",
+    max_file_bytes: super::MAX_QUEUED_UI_MAPS_FILE_BYTES,
+    sources: &queued_ui_maps::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_QUEUED_UI_MAPS_REVISION,
+};
+
+pub const SCREEN_PALETTE_BANK: PackedSourceSpec = PackedSourceSpec {
+    id: super::SCREEN_PALETTE_BANK_ID,
+    file: super::SCREEN_PALETTE_BANK_FILE,
+    format: super::SCREEN_PALETTE_BANK_FORMAT,
+    label: "Screen palette bank",
+    max_file_bytes: super::MAX_SCREEN_PALETTE_BANK_FILE_BYTES,
+    sources: &screen_palette_bank::SOURCES,
+    dependencies: &[UI_RAW_PALETTES_ID, LAYERED_OBJ_ANIMATIONS_ID],
+    after_revision: super::PRE_SCREEN_PALETTE_BANK_REVISION,
+};
+
+pub const INDEXED_TILE_ATTRIBUTES: PackedSourceSpec = PackedSourceSpec {
+    id: super::INDEXED_TILE_ATTRIBUTES_ID,
+    file: super::INDEXED_TILE_ATTRIBUTES_FILE,
+    format: super::INDEXED_TILE_ATTRIBUTES_FORMAT,
+    label: "Indexed tile attributes",
+    max_file_bytes: super::MAX_INDEXED_TILE_ATTRIBUTES_FILE_BYTES,
+    sources: &indexed_tile_attributes::SOURCES,
+    dependencies: &[INDEXED_GRAPHICS_ID, WHITE_FLOWERS_ISOLATED_VALUES_ID, THUMB_PC_LITERALS_ID],
+    after_revision: super::PRE_INDEXED_TILE_ATTRIBUTES_REVISION,
+};
+
+pub const SCREEN_CURVE_BANK: PackedSourceSpec = PackedSourceSpec {
+    id: super::SCREEN_CURVE_BANK_ID,
+    file: super::SCREEN_CURVE_BANK_FILE,
+    format: super::SCREEN_CURVE_BANK_FORMAT,
+    label: "Screen curve bank",
+    max_file_bytes: super::MAX_SCREEN_CURVE_BANK_FILE_BYTES,
+    sources: &screen_curve_bank::SOURCES,
+    dependencies: &[COMPACT_OBJ_CATALOG_ID],
+    after_revision: super::PRE_SCREEN_CURVE_BANK_REVISION,
+};
+
+pub const FULL_SCREEN_MAP: PackedSourceSpec = PackedSourceSpec {
+    id: super::FULL_SCREEN_MAP_ID,
+    file: super::FULL_SCREEN_MAP_FILE,
+    format: super::FULL_SCREEN_MAP_FORMAT,
+    label: "Full-screen map",
+    max_file_bytes: super::MAX_FULL_SCREEN_MAP_FILE_BYTES,
+    sources: &full_screen_map::SOURCES,
+    dependencies: &[UI_CUSTOM_GRAPHICS_ID],
+    after_revision: super::PRE_FULL_SCREEN_MAP_REVISION,
+};
+
+pub const SAVE_CRC32_TABLE: PackedSourceSpec = PackedSourceSpec {
+    id: super::SAVE_CRC32_TABLE_ID,
+    file: super::SAVE_CRC32_TABLE_FILE,
+    format: super::SAVE_CRC32_TABLE_FORMAT,
+    label: "Save CRC32 table",
+    max_file_bytes: super::MAX_SAVE_CRC32_TABLE_FILE_BYTES,
+    sources: &save_crc32_table::SOURCES,
+    dependencies: &[],
+    after_revision: super::PRE_SAVE_CRC32_TABLE_REVISION,
+};
+
+pub const SCREEN_EFFECT_MOTION: PackedSourceSpec = PackedSourceSpec {
+    id: super::SCREEN_EFFECT_MOTION_ID,
+    file: super::SCREEN_EFFECT_MOTION_FILE,
+    format: super::SCREEN_EFFECT_MOTION_FORMAT,
+    label: "Screen-effect motion",
+    max_file_bytes: super::MAX_SCREEN_EFFECT_MOTION_FILE_BYTES,
+    sources: &screen_effect_motion::SOURCES,
+    dependencies: &[BLEND_PROGRAMS_ID],
+    after_revision: super::PRE_SCREEN_EFFECT_MOTION_REVISION,
+};
+
+pub const LOCALIZED_INLINE_UI: PackedSourceSpec = PackedSourceSpec {
+    id: super::LOCALIZED_INLINE_UI_ID,
+    file: super::LOCALIZED_INLINE_UI_FILE,
+    format: super::LOCALIZED_INLINE_UI_FORMAT,
+    label: "Localized inline UI text",
+    max_file_bytes: super::MAX_LOCALIZED_INLINE_UI_FILE_BYTES,
+    sources: &localized_inline_ui::SOURCES,
+    dependencies: &[FONT_BANK_ID],
+    after_revision: super::PRE_LOCALIZED_INLINE_UI_REVISION,
+};
+
+pub const DIRECT_RECTANGLE_BANK: PackedSourceSpec = PackedSourceSpec {
+    id: super::DIRECT_RECTANGLE_BANK_ID,
+    file: super::DIRECT_RECTANGLE_BANK_FILE,
+    format: super::DIRECT_RECTANGLE_BANK_FORMAT,
+    label: "Direct rectangle bank",
+    max_file_bytes: super::MAX_DIRECT_RECTANGLE_BANK_FILE_BYTES,
+    sources: &direct_rectangle_bank::SOURCES,
+    dependencies: &[DIRECT_RECTANGLE_DIRECTORY_ID, OBSERVED_TILEMAP_ID, TILEMAP_TYPE2_ID, SOIL_REMAINING_RECTANGLES_ID, FIRAGA_PALETTE_ROWS_ID, THUMB_PC_LITERALS_ID, COPIED_HALFWORD_LOOKUPS_ID],
+    after_revision: super::PRE_DIRECT_RECTANGLE_BANK_REVISION,
+};
 
 pub const QUEUED_MATRIX_SOURCES: PackedSourceSpec = PackedSourceSpec {
     id: super::QUEUED_MATRIX_SOURCES_ID,
@@ -84,7 +260,23 @@ pub const INDEXED_PAIR_MEMBERSHIP_TABLES: PackedSourceSpec = PackedSourceSpec {
 };
 
 /// All packed-source resources, in manifest order.
-pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 4] = [
+pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 20] = [
+    &SCREEN_UPDATE_TABLES,
+    &GROUPED_SELECTION_TABLES,
+    &FIXED_SCREEN_MAPS,
+    &LOCALIZED_LAYOUT_TABLES,
+    &DIRECT_RECTANGLE_DIRECTORY,
+    &INDEXED_UI_TILEMAPS,
+    &MAP_HEIGHT_DIGITS,
+    &QUEUED_UI_MAPS,
+    &SCREEN_PALETTE_BANK,
+    &INDEXED_TILE_ATTRIBUTES,
+    &SCREEN_CURVE_BANK,
+    &FULL_SCREEN_MAP,
+    &SAVE_CRC32_TABLE,
+    &SCREEN_EFFECT_MOTION,
+    &LOCALIZED_INLINE_UI,
+    &DIRECT_RECTANGLE_BANK,
     &QUEUED_MATRIX_SOURCES,
     &MENU_SELECTION_BANKS,
     &FLASH_AND_DIVISION_TABLES,
@@ -153,6 +345,19 @@ mod tests {
             let length: u64 = spec.sources.iter().map(|(range, _)| u64::from(range.end - range.start)).sum();
             assert_eq!(length, spec.max_file_bytes, "{} guard differs from its sources", spec.id);
             assert!(spec.sources.windows(2).all(|pair| pair[0].0.end <= pair[1].0.start), "{} spans overlap", spec.id);
+        }
+    }
+
+    /// Guest reads consult registry entries in one fold; disjoint spans make
+    /// that order irrelevant for every address.
+    #[test]
+    fn spans_of_different_resources_are_disjoint() {
+        let mut spans: Vec<_> = PACKED_SOURCE_RESOURCES.iter()
+            .flat_map(|spec| spec.sources.iter().map(move |(range, _)| (range.start, range.end, spec.id)))
+            .collect();
+        spans.sort();
+        for pair in spans.windows(2) {
+            assert!(pair[0].1 <= pair[1].0, "{} and {} overlap at {:#x}", pair[0].2, pair[1].2, pair[1].0);
         }
     }
 

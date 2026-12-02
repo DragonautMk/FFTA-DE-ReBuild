@@ -6,8 +6,8 @@ use super::{
     read_dataset,
     screen_update_table_tests::check_boundaries,
     tilemap_type2_tests::install_rectangle_copy,
-    DIRECT_RECTANGLE_BANK_ID,
 };
+use gba_core::rom_data::DIRECT_RECTANGLE_BANK_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -257,7 +257,7 @@ fn european_direct_rectangle_bank_feeds_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .direct_rectangle_bank_bus_bytes()
+        .packed_source_bus_bytes(DIRECT_RECTANGLE_BANK_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -273,7 +273,7 @@ fn european_direct_rectangle_bank_feeds_original_readers() {
         .find(|item| item.id == DIRECT_RECTANGLE_BANK_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.direct_rectangle_bank_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(DIRECT_RECTANGLE_BANK_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 860);
     packed[0] ^= 1;
@@ -285,7 +285,7 @@ fn european_direct_rectangle_bank_feeds_original_readers() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.direct_rectangle_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(DIRECT_RECTANGLE_BANK_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         install_rectangle_copy(machine, &rom);
         for reference in &proof.references {
@@ -302,7 +302,7 @@ fn european_direct_rectangle_bank_feeds_original_readers() {
         assert_eq!(original_directory_copies(machine, &rom, &proof), (21, 31));
         original_alternate_copies(machine, &rom, &proof);
     }
-    let original_reads = owner.direct_rectangle_bank_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(DIRECT_RECTANGLE_BANK_ID).unwrap() - before;
     assert!(original_reads >= source_bytes as u64);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    LOCALIZED_INLINE_UI_ID,
 };
+use gba_core::rom_data::LOCALIZED_INLINE_UI_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::{text_short::Text, SourceRange},
@@ -183,7 +183,7 @@ fn european_localized_inline_ui_uses_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .localized_inline_ui_bus_bytes()
+        .packed_source_bus_bytes(LOCALIZED_INLINE_UI_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -199,7 +199,7 @@ fn european_localized_inline_ui_uses_original_readers() {
         .find(|item| item.id == LOCALIZED_INLINE_UI_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.localized_inline_ui_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(LOCALIZED_INLINE_UI_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 886);
     packed[source_bytes - 1] ^= 0x80;
@@ -211,7 +211,7 @@ fn european_localized_inline_ui_uses_original_readers() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.localized_inline_ui_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(LOCALIZED_INLINE_UI_ID).unwrap();
     let levels: Vec<_> = (0..=16u32).chain([u32::MAX]).collect();
     for machine in [&mut raw, &mut managed] {
         original_selections(machine, &proof);
@@ -229,7 +229,7 @@ fn european_localized_inline_ui_uses_original_readers() {
             assert_eq!(machine.bus.read8(stack + 3), 0x5a);
         }
     }
-    let original_reads = owner.localized_inline_ui_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(LOCALIZED_INLINE_UI_ID).unwrap() - before;
     assert!(original_reads > 0);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

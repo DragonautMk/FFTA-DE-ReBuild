@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    SCREEN_EFFECT_MOTION_ID,
 };
+use gba_core::rom_data::SCREEN_EFFECT_MOTION_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -339,7 +339,7 @@ fn european_screen_effect_motion_feeds_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .screen_effect_motion_bus_bytes()
+        .packed_source_bus_bytes(SCREEN_EFFECT_MOTION_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -355,7 +355,7 @@ fn european_screen_effect_motion_feeds_original_readers() {
         .find(|item| item.id == SCREEN_EFFECT_MOTION_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.screen_effect_motion_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(SCREEN_EFFECT_MOTION_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 1089);
     packed[source_bytes - 1] ^= 0x80;
@@ -375,14 +375,14 @@ fn european_screen_effect_motion_feeds_original_readers() {
         flip(&mut managed, offset, length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.screen_effect_motion_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(SCREEN_EFFECT_MOTION_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         original_sprite_schedules(machine, &rom, counts);
         original_offset_and_timed_children(machine, &rom, counts);
         original_scale_and_scanlines(machine, &rom, counts);
         original_background_modes(machine, &rom, counts);
     }
-    let original_reads = owner.screen_effect_motion_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(SCREEN_EFFECT_MOTION_ID).unwrap() - before;
     assert!(original_reads > 0);
     for (offset, length) in altered() {
         flip(&mut managed, offset, length);

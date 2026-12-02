@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    INDEXED_TILE_ATTRIBUTES_ID,
 };
+use gba_core::rom_data::INDEXED_TILE_ATTRIBUTES_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -102,7 +102,7 @@ fn european_indexed_tile_attributes_feed_original_getters() {
         .bus
         .rom_resources()
         .unwrap()
-        .indexed_tile_attributes_bus_bytes()
+        .packed_source_bus_bytes(INDEXED_TILE_ATTRIBUTES_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -118,7 +118,7 @@ fn european_indexed_tile_attributes_feed_original_getters() {
         .find(|item| item.id == INDEXED_TILE_ATTRIBUTES_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.indexed_tile_attributes_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(INDEXED_TILE_ATTRIBUTES_ID).unwrap();
     assert_eq!(packed.len(), 1187);
     packed[0] ^= 0x20;
     resource.sha256 = digest(packed);
@@ -153,11 +153,11 @@ fn european_indexed_tile_attributes_feed_original_getters() {
         }
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.indexed_tile_attributes_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(INDEXED_TILE_ATTRIBUTES_ID).unwrap();
     let cases = original_attributes(&mut raw, &rom, &proof);
     assert_eq!(cases, (584, 15));
     assert_eq!(original_attributes(&mut managed, &rom, &proof), cases);
-    let original_reads = owner.indexed_tile_attributes_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(INDEXED_TILE_ATTRIBUTES_ID).unwrap() - before;
     assert_eq!(original_reads, 2791);
     for span in &altered {
         flip(&mut managed, span.start, span.end - span.start);
