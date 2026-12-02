@@ -30651,3 +30651,10 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: 16 static packed resources moved to the registry with in-place emission and ID-based file hashes; no revision change.
 - Evidence: release harness; EUR manifests identical before/after at current and every revision 359/358–385/384 (28). Registry tests incl. cross-resource disjoint spans PASS; gba-core rom_data tests 55 PASS; recomp check with and without audit tests PASS.
 - Limits: recomp not linked (no host ALSA); dataset write/verify lifecycle, ROM-gated reader tests, Wine and Windows not rerun; 13 computed-span resources remain explicit.
+
+### ROMDATA-PACKED-REGISTRY-WINE
+
+- Outcome: completed
+- Verified criteria: a Windows GNU build of the registry commits passes the CLI extract/verify/create/reuse lifecycle under Wine and its 184 files equal the E669 e386-d385 dataset.
+- Evidence: Docker build of 5b8eea81 in `stage/registry-validation`; unit `stage/e614-validation/wine/.../packed-registry-cli-wine-c61o_udm` PASS, Wine drained. gba-core lib tests with --test-threads=1: 248 PASS; the 12–16 PPU failures in the two entries above came from a parallel run.
+- Limits: ROM-gated reader Wine tests not rerun; native Windows, Linux runtime and USA not checked. Earlier attempts on external `target/` stalled under ntfs-3g and produced no result.

@@ -15,14 +15,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
-### ROMDATA-PACKED-REGISTRY-WINE
-
-- State: active
-- Outcome: not_started
-- Verified: none. Wine check of registry commits.
-- Missing: Windows build, EUR extract/verify, e386 compare.
-- Resume: local MinGW; validation_unit.py.
-
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended
@@ -201,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROMDATA-PACKED-REGISTRY-STATIC, 16 more resources (20 total), completed.
-- Last verified result: EUR manifests identical at 28 revisions; recomp check PASS.
-- Remaining work: 13 computed-span packed resources; Windows/Wine/CLI rerun.
-- Errors or blockers: No host ALSA; recomp not linked on Linux.
-- Next action: Windows CLI lifecycle check, then computed-span batch.
-- References: docs/changes/2026-12-02-move-static-packed-sources-to-registry.json.
+- Task: ROMDATA-PACKED-REGISTRY-WINE completed.
+- Last verified result: Wine CLI lifecycle PASS (`packed-registry-cli-wine-c61o_udm`); 184 files equal E669 e386.
+- Remaining work: 13 computed-span packed resources need a registry extension.
+- Errors or blockers: none; keep heavy writes off external `target/` (use `stage/`).
+- Next action: on request, extend the registry to computed spans.
+- References: docs/changes/2026-12-02-validate-packed-source-registry-on-wine.json.

@@ -1,138 +1,160 @@
 # Agent quickstart: operate the project without wasting hours
 
-This page covers how to do common tasks quickly and safely on the development workstation.
-The process rules are in `AGENTS.md` and the skills; this page doesn't repeat them.
-Its facts come from real sessions. Update a line when it stops being true.
+This page covers how to do common tasks quickly and safely on the development
+workstation. The process rules are in `AGENTS.md` and the skills; this page
+doesn't repeat them. Its facts come from real sessions, including the drivers
+that produced the accepted E6xx results. Update a line when it stops being true.
 
 ## What the project is
 
 - A static recompiler for GBA games. ARM/Thumb is translated to C, compiled
   (with `cc` on Linux and TinyCC on Windows) and run with an interpreter
   fallback ([architecture](../architecture.md)).
-- Game-specific work targets FFTA. The ROM-data effort extracts ROM tables
-  into a versioned **dataset**, which the runtime reads instead of the original
-  ROM ([rom_data.md](../rom_data.md), [rom_data_runtime.md](../rom_data_runtime.md)).
-- ROMs are in `rom/` and are never committed:
-  - `1194 - Final Fantasy Tactics Advance (E)(Surplus).gba` (EUR, the main target);
-  - `Final Fantasy Tactics Advance (U)(Eurasia).gba` (USA).
-
-## Crates to know
+- Game-specific work targets FFTA. The ROM-data effort extracts ROM tables into
+  a versioned **dataset**, which the runtime reads instead of the original ROM.
+  See [rom_data.md](../rom_data.md) and [rom_data_runtime.md](../rom_data_runtime.md).
+  - Managed layout: `<root>/<rom-sha256>/v1/e<extractor>-d<decoder>/`, holding
+    `current`, `prepare.lock` and immutable `generation-*` directories.
+  - Runtime use is opt-in: `play --rom-data`.
+- ROMs are in `rom/` and are never committed. The main target is the EUR ROM
+  (`1194 - … (E)(Surplus).gba`); there is also a USA ROM.
 
 | Crate | Role |
 |---|---|
-| `gba-core` | Machine, PPU/APU, save states; `src/rom_data*` = extraction and runtime overlay of ROM data |
-| `recomp` | CLI binary (`play`, `build`, `rom-data …`, debug tools); links `cpal`, so ALSA on Linux |
+| `gba-core` | Machine, PPU/APU, save states. `src/rom_data.rs` (about 6.6k lines) plus 200+ modules handle extraction; `rom_data/runtime*` is the guest-read overlay |
+| `recomp` | CLI binary (`play`, `rom-data`, debug tools). `src/rom_data.rs` handles dataset I/O; `src/rom_data/*_tests.rs` are the ROM-gated reader tests run under Wine. Links `cpal`, so it needs ALSA on Linux |
 | `recomp-core`, `armv4t`, `gamedb` | Translator, ISA decoder, function-boundary DB |
-| `screen`, `menu`, `input-config` | Presentation, in-game menu, settings |
-| `launcher`, `pack`, `ffta-play` | GUI frontend, standalone packer, FFTA player |
+| `screen`, `menu`, `input-config`, `launcher`, `pack` | Presentation, menu, settings, GUI frontend, packer |
 
 `AndroidPort/` is a separate tree.
 
-## Commands that work
+## Where things live on this workstation
 
-Set `ROM="$PWD/rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba"`.
+| Path | Disk | Use |
+|---|---|---|
+| repo, `rom/`, **`stage/`** | internal NVMe (≈98% full) | Source, ROMs and **all validation work** |
+| `target/`, `out/` | ext4 images on an **external USB 5400 rpm HDD, NTFS through ntfs-3g** | Checkout build outputs, MinGW toolchain, historical units, cold storage. **Slow; avoid heavy work there** |
+| Docker images and cache | internal | Pinned toolchains `ffta-toolchain-{windows,linux,android}:<hash>` |
+| `/tmp` | RAM tmpfs, about 14 GB | Short-lived scratch, such as a private `CARGO_TARGET_DIR` for Linux tests |
 
-- **Light tests, no ALSA needed:**
-  `cargo test --locked -p armv4t -p recomp-core -p input-config -p gamedb -p screen -p gba-pack -p menu`
-- **gba-core unit tests:** `cargo test --locked -p gba-core --lib`.
-  About 12–16 PPU tests fail on `decomp`, and failed before the registry work
-  too. Compare against `HEAD` before blaming your change.
-- **Type-check `recomp` on Linux without ALSA headers:** use a check-only
-  pkg-config stub. Don't install packages, because `sudo` needs a password.
+The external volume stalls in two ways:
+- Heavy writes, such as dataset extraction or a release build: the
+  single-threaded ntfs-3g driver sits at 100% CPU while the disk idles.
+- Recursive reads: they saturate the disk itself.
+
+Once it stalls, even `ls` or `stat` under `target/` blocks for minutes, and
+processes in state `D` can't be killed until their pending I/O completes.
+
+- **Never** run `grep -r`, `rg`, `find`, `du` or `ls -R` under `target/` or
+  `out/`. `target/validation/units/` has about 4,650 unit folders.
+  - Open things by exact path.
+  - Current units and datasets are in `stage/` anyway.
+- Don't extract datasets or run release builds in the main `target/`; a
+  release build there took 10–40 minutes. Do as the E6xx drivers do: keep
+  every unit, dataset and `CARGO_TARGET_DIR` under `stage/<task>/`.
+- Before a long job, check `cat /proc/pressure/io` (`some avg10` should be low)
+  and make sure none of your own background searches are still running.
+
+## How the accepted E6xx validations ran
+
+Each task has `stage/eNNN-validation/` with small Python drivers:
+`build.py`/`build-container.py`, `proof.py`, `validate.py`.
+
+- The drivers call `validation_unit.run_unit(Namespace(...), root=<stage dir>)`.
+  Units and their Wine prefix then live under `<stage dir>/target/validation/`,
+  not in the main `target/`.
+- The same root is available from the CLI as `validation_unit.py --root DIR`.
+- Drivers reuse helpers from earlier ones via `runpy.run_path`, for example
+  `binaries`, `cli`, `wine`, `win` and `inventory` from
+  `stage/e633-validation/validate.py`. They pin inputs by SHA-256.
+- **Windows build:** pinned Docker image, offline, into a stage cargo target
+  (see `stage/e667-validation/build-container.py`).
   ```sh
-  mkdir -p "$S/pkgconfig" && printf 'Name: alsa\nDescription: check-only stub\nVersion: 1.2.11\nLibs: -lasound\nCflags:\n' > "$S/pkgconfig/alsa.pc"
+  docker run --rm --network none --user $(id -u):$(id -g) \
+    --mount type=bind,src=$PWD,dst=$PWD \
+    --mount type=bind,src=$HOME/.cargo/registry,dst=$D/cargo-home/registry,readonly \
+    --workdir $PWD --env CARGO_HOME=$D/cargo-home \
+    --env CARGO_TARGET_DIR=$D/cargo-target --env CARGO_BUILD_BUILD_DIR=$D/cargo-target \
+    --env CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=/usr/bin/x86_64-w64-mingw32-gcc \
+    --env CC_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-gcc \
+    --env AR_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-ar \
+    ffta-toolchain-windows:<tag> cargo build --offline --locked --release \
+    --target x86_64-pc-windows-gnu -p recomp --bin recomp
+  ```
+  - `$D` is your `stage/<task>` directory; create `$D/cargo-home/registry`
+    first. Find the tag with `docker image ls`.
+  - Wine reader tests need the test exe:
+    `cargo test … --features rom-data-read-audit --no-run`.
+  - A full build of `recomp` this way takes about 2 minutes on the internal
+    disk. The same build in the external `target/` took 10–40 minutes.
+    Run it in the background anyway.
+- **Canonical Windows outputs:** `stage/e614-validation/cargo-target/…/recomp.exe`
+  is the latest E-unit build. Its hash is in that E-unit's build receipt, for
+  example `stage/e669-validation/container-build/target/validation/units/*/evidence/result.json`.
+  - Don't overwrite another agent's canonical binary while its work may use it.
+  - Use your own `stage/<task>/cargo-target`. Copying another cache didn't
+    avoid a full rebuild in practice. Afterwards keep only the executable you
+    validated, and delete the cache, because the internal disk is nearly full.
+  - Don't assume `target/x86_64-pc-windows-gnu/release/recomp.exe` is current.
+    Use an exe whose build receipt or hash you know.
+- **Wine:** use the runner with `--wine-host` and a stage `--root`.
+  - The current internal Wine root is `stage/e614-validation/wine`. It holds
+    the prefix and the units from E614 onward, and is reused through its lease.
+  - Pass `--wineserver /usr/lib/x86_64-linux-gnu/wine/wineserver`, because
+    it isn't on `PATH`.
+  - Use absolute exe paths. A relative path fails with `c0000135`.
+  - Set `WINEDLLOVERRIDES='winemenubuilder.exe=d;winebth.sys=d'`, or the D-Bus
+    overlay wrapper (see `ROM_DATA_VALIDATION.md`).
+- **Reference dataset:** each E-unit keeps its published dataset hot in
+  `stage/eNNN-validation/staging/target/validation/units/eNNN-eREV-stage-*/`.
+  - Its `evidence/result.json` gives `dataset`, `revision` and `manifest_sha256`.
+  - The dataset itself is under `work/<dataset>`.
+  - Compare a refactor's output with it; don't re-extract with an old exe.
+- **CLI lifecycle check:** `scripts/rom_data_cli_wine_check.py --exe EXE --rom ROM --reference DIR`.
+  It runs extract → verify → prepare (create) → no-write reuse, then compares
+  bytes with the reference. It takes about 1 minute on the internal root, while
+  on the external `target/` the same run stalled for 48 minutes.
+
+## Other commands that work
+
+- **Light tests:**
+  `cargo test --locked -p armv4t -p recomp-core -p input-config -p gamedb -p screen -p gba-pack -p menu`
+- **gba-core tests:** `cargo test --locked -p gba-core --lib -- --test-threads=1`.
+  This takes about 8 minutes; all 248 pass at `5b8eea81`. Display globals are
+  shared, so a parallel run shows 12–16 spurious PPU failures.
+- **Type-check `recomp` without ALSA headers:** `sudo` needs a password, so use
+  a check-only pkg-config stub. It can't link.
+  ```sh
+  mkdir -p "$S/pkgconfig"
+  printf 'Name: alsa\nDescription: check-only stub\nVersion: 1.2.11\nLibs: -lasound\nCflags:\n' > "$S/pkgconfig/alsa.pc"
   PKG_CONFIG_PATH="$S/pkgconfig" cargo check --locked -p recomp --tests
   ```
-  This stub only works for `check`. Linking a Linux `recomp` needs the real libasound.
-- **Windows executable (the main validation target), built locally.** This is
-  faster than Docker. MinGW lives in `target/windows-toolchain`.
-  ```sh
-  TC=$PWD/target/windows-toolchain/usr/bin
-  export PATH=$TC:$PATH CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=$TC/x86_64-w64-mingw32-gcc \
-    CC_x86_64_pc_windows_gnu=$TC/x86_64-w64-mingw32-gcc AR_x86_64_pc_windows_gnu=$TC/x86_64-w64-mingw32-ar
-  cargo build --locked --release --target x86_64-pc-windows-gnu -p recomp
-  ```
-  The output is `target/x86_64-pc-windows-gnu/release/recomp.exe`.
-  - The release profile uses fat LTO. Even a small change costs about 10
-    minutes at link time, so run it in the background.
-  - To compare two revisions, copy the exe aside, for example to
-    `target/registry-check/recomp-old.exe`. A `git worktree` build of an old
-    revision costs a second full build.
-- **Run under Wine (this is "Windows validation").** Always go through the
-  runner so the shared prefix is leased:
-  ```sh
-  python3 scripts/validation_unit.py --name NAME --wine-host \
-    --wineserver /usr/lib/x86_64-linux-gnu/wine/wineserver \
-    --result result.json --protect "$ROM" --protect /ABS/recomp.exe --reserve-gib 2 --timeout 3600 \
-    -- python3 $PWD/scripts/<driver>.py --exe /ABS/recomp.exe --rom "$ROM"
-  ```
-  - `wineserver` is not on `PATH`, so `--wineserver` is required.
-  - Pass **absolute paths** for executables. A relative exe path fails with
-    `c0000135`.
-  - The driver writes `$FFTA_VALIDATION_WORK/result.json` with `"status": "PASS"`.
-  - `scripts/rom_data_cli_wine_check.py` is a ready driver for the
-    extract → verify → compare with a reference exe → prepare twice lifecycle.
-- **Dataset CLI:**
-  - `recomp rom-data extract|verify ROM DIR`
-  - `recomp rom-data prepare ROM [DIR]`: managed dataset; the second run must say `reused`.
-- **Project memory:**
-  - `python3 scripts/project_memory.py render` / `check`
-  - `python3 scripts/task_handoff.py check`
+- **Refactor equivalence without Wine:**
+  1. Write a temporary test in `crates/gba-core/tests/` that dumps the `Debug`
+     text of the manifests for each selectable revision.
+  2. Run it at the base commit and with your change.
+  3. `cmp` the dumps. This is fast and needs no Wine. Don't commit the test.
+- **Project memory:** `python3 scripts/project_memory.py render` / `check`,
+  `python3 scripts/task_handoff.py check`. The handoff limit is 20 KiB; keep
+  updates terse.
 
-## Proving a refactor didn't change the output
+## Leases after a failure
 
-To show a refactor of `rom_data` leaves the dataset unchanged:
+- A timed-out or failed Wine unit keeps its prefix lease, in
+  `<root>/target/validation/wine-prefix/.debug-artifacts-lease/owner.json`,
+  with a token and a PID.
+- Release it only when all three hold:
+  - the token appears in **your own** unit's `unit-result.json`;
+  - that PID is dead;
+  - no Wine process of that prefix is left.
 
-1. Dump the `Debug` text of the extracted manifests from a temporary test in
-   `crates/gba-core/tests/`. Point it at the ROM through an env var and run it
-   with `CARGO_TARGET_DIR` set to a private directory.
-2. Do this at the base commit and with your change.
-3. `cmp` the two dumps.
-
-This takes seconds to minutes and needs no Wine. Run the Wine CLI check once at
-the end. Don't commit the temporary test.
-
-## Workstation storage: the biggest time sink
-
-- The internal disk is almost full (≈98%). `target/` and `out/` are ext4 images
-  mounted through loop devices.
-- Those images sit on an **external USB 5400 rpm HDD whose partition is NTFS
-  (ntfs-3g FUSE)**.
-- Sequential work on it is fine: Cargo, a Wine run, one dataset extraction.
-- Random or recursive reads over it are catastrophic.
-  - `target/validation/units/` alone has about 4,650 unit folders.
-  - One `grep -r` over that folder read about 60 GB in 2.5 hours. It held I/O
-    pressure at 90% and made a Wine extraction time out.
-- Rules:
-  - Never run `grep -r`, `rg`, `find`, `du` or `ls -R` across `target/`
-    (or `out/`). Address units by exact name, read the report JSON, or use
-    `python3 scripts/cold_storage.py list`.
-  - Before a long job, check `cat /proc/pressure/io`. If `some avg10` is above
-    about 50, find the reader first:
-    ```sh
-    for p in /proc/[0-9]*; do awk '/^read_bytes/{print $2}' $p/io; done
-    ```
-    Also check for background tasks you left running.
-  - A job in state `D` with near-zero CPU time is waiting on the disk. It isn't
-    computing, so a longer timeout won't help.
-- `/tmp` is a RAM-backed tmpfs of about 14 GB. It's good for small, short-lived
-  scratch work such as test dumps or a private `CARGO_TARGET_DIR` for gba-core.
-  It isn't for anything that must survive a reboot.
-
-## Wine leases after a failure
-
-- A failed or timed-out unit keeps its lease on purpose:
-  `target/validation/wine-prefix/.debug-artifacts-lease/owner.json`, with a token
-  and a PID. The next run waits on it.
-- If the token matches **your own** unit's `unit-result.json`, the PID is dead
-  and no Wine process is left, remove that lease directory and the unit's partial `work/`.
-- Never remove a lease you don't own. Never run `wineserver -k` or
-  `pkill -f` on the shared prefix without asking. `pkill -f PATTERN` can also
-  kill your own shell.
+  Then remove that lease directory and the unit's partial `work/`.
+- Never remove another owner's lease. Never run `wineserver -k` or `pkill -f`
+  on a shared prefix; `pkill -f` can also kill your own shell.
 
 ## Reading the documentation cheaply
 
-Several docs are far too large to read whole:
+These docs are too large to read whole:
 
 | Doc | Size |
 |---|---|
@@ -142,5 +164,5 @@ Several docs are far too large to read whole:
 | `ROM_DATA_TODO_COMPLETED.md` | 470 KB |
 | `PROJECT_STATE_ROM_DATA_HISTORY.md` | 300 KB |
 
-Locate a section with `grep -n '^## ' FILE` and read that range only. Start
-from `TASK_HANDOFF.md`, whose final handover is at the end.
+Locate a section with `grep -n '^## ' FILE` and read only that range. Start from
+`TASK_HANDOFF.md`, whose final handover is at the end.

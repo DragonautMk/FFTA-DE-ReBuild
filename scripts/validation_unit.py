@@ -469,10 +469,13 @@ def main():
                    help='expected peak growth, including builds, datasets and logs (default: 1 GiB)')
     p.add_argument('--space-exception', metavar='REASON',
                    help='record why a bounded check can use a lower space budget')
+    p.add_argument('--root', type=Path, default=ROOT,
+                   help='directory whose target/validation holds the unit and leased Wine prefix '
+                        '(default: this checkout); e.g. a stage/<task> directory on a faster disk')
     p.add_argument('command', nargs=argparse.REMAINDER)
     args = p.parse_args()
     try:
-        run_unit(args)
+        run_unit(args, root=args.root)
         return 0
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f'Validation refused or retained for review: {error}', file=sys.stderr)

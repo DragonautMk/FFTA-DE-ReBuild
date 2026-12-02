@@ -428,6 +428,20 @@ Path('result.json').write_text('{{"status":"PASS"}}')
         with self.assertRaisesRegex(ValueError, 'WINEPREFIX is managed'):
             validation.run_unit(self.args(env=['WINEPREFIX=unowned']), root=self.root)
 
+    def test_cli_root_option_selects_the_unit_root(self):
+        stage = self.root / 'stage root'
+        stage.mkdir()
+        argv = ['validation_unit.py', '--name', 'synthetic', '--result', 'result.json',
+                '--root', str(stage), '--', sys.executable, '-c', 'pass']
+        with mock.patch.object(sys, 'argv', argv), \
+                mock.patch.object(validation, 'run_unit') as run:
+            self.assertEqual(validation.main(), 0)
+        self.assertEqual(run.call_args.kwargs['root'], stage)
+        with mock.patch.object(sys, 'argv', argv[:5] + argv[7:]), \
+                mock.patch.object(validation, 'run_unit') as run:
+            validation.main()
+        self.assertEqual(run.call_args.kwargs['root'], validation.ROOT)
+
     @unittest.skipUnless(os.name == 'posix', 'Native Linux link check pending; Wine integration covers links')
     def test_linked_scratch_never_follows_external_destination(self):
         args = self.args()

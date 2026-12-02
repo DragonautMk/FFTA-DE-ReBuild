@@ -18,7 +18,7 @@
   ],
   "limitations": [
     "recomp was not linked or run; the ROM-gated original-reader tests, Wine, Windows and the CLI dataset lifecycle were not rerun for this refactor.",
-    "Twelve to sixteen gba-core PPU dialogue/zoom tests fail on Linux both before and after this change (also at commit 0001254b); they are unrelated and not investigated here.",
+    "Correction: the 12-16 gba-core PPU test failures first reported here came from running the suite in parallel; run with --test-threads=1 as the project requires, all pass (see validate-packed-source-registry-on-wine).",
     "The other 28 pack_encoded_sources resources still use explicit fields."
   ],
   "files": [

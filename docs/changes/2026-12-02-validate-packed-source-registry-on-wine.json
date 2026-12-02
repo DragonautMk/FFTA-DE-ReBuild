@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "validate-packed-source-registry-on-wine",
+  "title": "Validate the packed-source registry under Wine and run validation units on a chosen root",
+  "kind": "changed",
+  "platforms": [
+    "Windows GNU build through Wine; European ROM data",
+    "Development workflow on the Linux host"
+  ],
+  "changes": [
+    "Add --root DIR to scripts/validation_unit.py so a unit and its leased Wine prefix can live under a stage directory on a faster disk, as the run_unit API already allowed.",
+    "Add scripts/rom_data_cli_wine_check.py, a --wine-host driver that runs rom-data extract, verify and prepare twice with a Windows recomp, requires the created then reused actions, checks that the managed generation equals the offline extraction and compares every file with a reference dataset or reference executable.",
+    "Add docs/development/AGENT_QUICKSTART.md, linked from AGENTS.md: workstation disk layout, the stage-directory workflow of the E6xx drivers, working build, test and Wine commands, and known pitfalls."
+  ],
+  "validation": [
+    "A Docker Windows GNU release build of commit 5b8eea81, which contains the two registry commits, passed Wine unit packed-registry-cli-wine-c61o_udm under stage/e614-validation/wine: extract, verify, prepare created and prepare reused succeed, and all 184 files equal the E669 e386-d385 dataset; the Wine server drained and scratch was removed.",
+    "gba-core library tests run with --test-threads=1 pass (248 passed, 34 ignored); the 12-16 PPU failures reported earlier the same day came from a parallel run.",
+    "scripts/tests/test_validation_unit.py passes (30 tests, including the new --root test)."
+  ],
+  "limitations": [
+    "The ROM-gated original-reader Wine tests of the migrated resources were not rerun; registry guest reads rest on the unit tests and the cross-resource disjoint-span test.",
+    "Native Windows, the Linux runtime and the USA ROM were not checked."
+  ],
+  "files": [
+    "AGENTS.md",
+    "scripts/rom_data_cli_wine_check.py",
+    "scripts/validation_unit.py",
+    "scripts/tests/test_validation_unit.py"
+  ],
+  "references": [
+    "docs/development/AGENT_QUICKSTART.md",
+    "docs/development/LOCAL_ARTIFACTS.md",
+    "docs/rom_data_runtime.md"
+  ]
+}

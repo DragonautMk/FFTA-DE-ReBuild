@@ -59,6 +59,10 @@ command there and automatically retires that scratch after successful checks.
 The command must finish all its children and write an explicit `status: PASS`
 JSON for every selected `--result`. A harness may run several related phases
 and assert their results before writing that final JSON.
+`--root DIR` (the `run_unit(args, root=DIR)` API) places the units and the
+leased Wine prefix under `DIR/target/validation` instead of the checkout's
+`target/`, for example a `stage/<task>` directory on a faster disk; every other
+rule on this page applies unchanged.
 
 If the caller closes stdout during a successful unit, a broken pipe on the
 final status message does not change the already written PASS receipt or

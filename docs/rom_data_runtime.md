@@ -792,6 +792,10 @@ The registry holds 20 resources with fixed `SOURCES` (revisions 360–386). The
 banks, localized OBJ animation banks, physical audio, compact OBJ and unit OBJ
 regions, counted effect tables) still use explicit fields.
 
+A Windows GNU build of the registry commits produces, under Wine, the same 184
+files as the E669 `e386-d385` dataset and passes the CLI extract, verify,
+create and no-write reuse lifecycle (`packed-registry-cli-wine-c61o_udm`).
+
 ## Identity, snapshots and diagnostics
 
 ROM, decoded file and dataset have distinct SHA-256 identities. The dataset
