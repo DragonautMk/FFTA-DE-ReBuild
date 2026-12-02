@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "add-packed-source-registry",
+  "title": "Declare raw packed-source ROM resources in one registry",
+  "kind": "changed",
+  "platforms": [
+    "All desktop builds; European ROM data"
+  ],
+  "changes": [
+    "Add PackedSourceSpec and PACKED_SOURCE_RESOURCES: one declarative entry per raw packed-source resource drives extraction, verification, dataset I/O, budgets, runtime attachment, guest reads, overlap checks and logging.",
+    "Move queued matrix sources, menu selection banks, Flash and division tables and indexed pair/membership tables to the registry, removing about 260 lines of per-resource fields and branches; no revision or dataset format change.",
+    "Replace the four per-resource bus-byte accessors with RuntimeResources::packed_source_bus_bytes(ID) and the dataset fields with Dataset::packed_source_bytes; update the four original-reader tests."
+  ],
+  "validation": [
+    "A temporary harness extracted the EUR ROM at revisions 386/385 and the six earlier selectable revisions before and after the change; the full manifests and the four packed files are identical (Linux, debug build).",
+    "gba-core registry unit tests pass (order, uniqueness, guard equals span total, non-overlap, file ordering). cargo check of recomp with and without its rom-data-read-audit tests passes without new warnings, using a check-only ALSA pkg-config stub because the host lacks the ALSA development files."
+  ],
+  "limitations": [
+    "recomp was not linked or run; the ROM-gated original-reader tests, Wine, Windows and the CLI dataset lifecycle were not rerun for this refactor.",
+    "Twelve to sixteen gba-core PPU dialogue/zoom tests fail on Linux both before and after this change (also at commit 0001254b); they are unrelated and not investigated here.",
+    "The other 28 pack_encoded_sources resources still use explicit fields."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/runtime.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/bg_packet_managed_tests.rs",
+    "crates/recomp/src/rom_data/queued_matrix_sources_tests.rs",
+    "crates/recomp/src/rom_data/menu_selection_banks_tests.rs",
+    "crates/recomp/src/rom_data/flash_and_division_tables_tests.rs",
+    "crates/recomp/src/rom_data/indexed_pair_membership_tables_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_runtime.md"
+  ]
+}

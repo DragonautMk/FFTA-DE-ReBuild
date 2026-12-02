@@ -760,6 +760,33 @@ host paths now use that verified source; copied battle/visibility readers
 still use RAM. This can correct extended sprite placement/clipping for flips
 and off-screen objects. Original guest instructions remain unchanged.
 
+## Packed-source registry
+
+Resources that copy original ROM spans verbatim into one `.bin` file, served
+back to the guest at their original addresses, are declared once in
+[`packed_sources.rs`](../crates/gba-core/src/rom_data/packed_sources.rs).
+Each `PackedSourceSpec` names the resource ID, file, format, error label, input
+guard, source spans, dependencies and the revision after which it is emitted.
+Extraction, source verification, dataset reading and writing, size budgets,
+runtime attachment, guest reads, overlap checks and the `ROM_DATA` log line
+iterate the registry; there are no per-resource fields or branches.
+
+To add a table of this kind: put its verified `SOURCES` and `PACKED_BYTES` in
+its own module, define its ID/file/format/guard constants and `PRE_*` revision
+as before, append one entry at the end of `PACKED_SOURCE_RESOURCES`, and bump
+the extractor/decoder revision. Registry entries are emitted after every other
+resource, in registry order, so earlier manifests stay byte-identical; the
+registry unit test rejects out-of-order revisions, duplicate IDs or files,
+overlapping spans and guards that differ from the span total. Tests read the
+bytes with `Dataset::packed_source_bytes` and the runtime counter with
+`RuntimeResources::packed_source_bus_bytes(ID)`.
+
+The registry currently holds the four newest packed resources: queued matrix
+sources (E653), menu selection banks (E656/E657), Flash and division tables
+(E660) and indexed pair/membership tables (E668/E669). The other 28
+`pack_encoded_sources` call sites still use explicit fields and can move to
+the registry the same way.
+
 ## Identity, snapshots and diagnostics
 
 ROM, decoded file and dataset have distinct SHA-256 identities. The dataset

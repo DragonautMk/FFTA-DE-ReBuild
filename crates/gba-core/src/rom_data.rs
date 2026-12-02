@@ -129,6 +129,8 @@ mod queued_matrix_sources;
 mod menu_selection_banks;
 mod flash_and_division_tables;
 mod indexed_pair_membership_tables;
+pub mod packed_sources;
+pub use packed_sources::{PackedSourceFiles, PackedSourceSpec, PACKED_SOURCE_RESOURCES, NO_PACKED_SOURCES};
 pub mod default48;
 pub mod constructor_alternates;
 pub mod metadata14;
@@ -1312,10 +1314,7 @@ pub struct Extraction {
     pub screen_effect_motion: Option<Vec<u8>>,
     pub localized_inline_ui: Option<Vec<u8>>,
     pub direct_rectangle_bank: Option<Vec<u8>>,
-    pub queued_matrix_sources: Option<Vec<u8>>,
-    pub menu_selection_banks: Option<Vec<u8>>,
-    pub flash_and_division_tables: Option<Vec<u8>>,
-    pub indexed_pair_membership_tables: Option<Vec<u8>>,
+    pub packed_sources: PackedSourceFiles,
     pub map_raster_palettes: Option<map_raster_palettes::Catalog>,
     pub auxiliary_scripts: Option<auxiliary_scripts::Catalog>,
     pub text_catalogs: Option<text_catalogs::Catalog>,
@@ -1501,10 +1500,7 @@ pub struct BaseFiles<'a> {
     pub screen_effect_motion: Option<&'a [u8]>,
     pub localized_inline_ui: Option<&'a [u8]>,
     pub direct_rectangle_bank: Option<&'a [u8]>,
-    pub queued_matrix_sources: Option<&'a [u8]>,
-    pub menu_selection_banks: Option<&'a [u8]>,
-    pub flash_and_division_tables: Option<&'a [u8]>,
-    pub indexed_pair_membership_tables: Option<&'a [u8]>,
+    pub packed_sources: &'a PackedSourceFiles,
     pub map_raster_palettes: Option<(&'a map_raster_palettes::MapRasterPalettes, &'a [u8])>,
     pub auxiliary_commands: Option<(&'a auxiliary_scripts::AuxiliaryCommands, &'a [u8])>,
     pub auxiliary_archive: Option<(&'a auxiliary_scripts::AuxiliaryArchive, &'a [u8])>,
@@ -3302,57 +3298,18 @@ impl Extraction {
                 });
                 result.direct_rectangle_bank = Some(encoded);
             }
-            if revision > PRE_QUEUED_MATRIX_SOURCES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, queued_matrix_sources::SOURCES);
-                result.manifest.coverage.push(QUEUED_MATRIX_SOURCES_ID.into());
+            for spec in PACKED_SOURCE_RESOURCES.iter().copied().filter(|spec| spec.present_at(revision)) {
+                let (encoded, sources) = pack_encoded_sources(rom, spec.sources.iter().cloned());
+                result.manifest.coverage.push(spec.id.into());
                 result.manifest.resources.push(Resource {
-                    id: QUEUED_MATRIX_SOURCES_ID.into(),
-                    path: QUEUED_MATRIX_SOURCES_FILE.into(),
-                    format: QUEUED_MATRIX_SOURCES_FORMAT.into(),
+                    id: spec.id.into(),
+                    path: spec.file.into(),
+                    format: spec.format.into(),
                     sha256: String::new(),
-                    dependencies: vec![FIRAGA_COPIED_MATRICES_ID.into()],
+                    dependencies: spec.dependencies.iter().map(|id| (*id).into()).collect(),
                     sources,
                 });
-                result.queued_matrix_sources = Some(encoded);
-            }
-            if revision > PRE_MENU_SELECTION_BANKS_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, menu_selection_banks::SOURCES);
-                result.manifest.coverage.push(MENU_SELECTION_BANKS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: MENU_SELECTION_BANKS_ID.into(),
-                    path: MENU_SELECTION_BANKS_FILE.into(),
-                    format: MENU_SELECTION_BANKS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.menu_selection_banks = Some(encoded);
-            }
-            if revision > PRE_FLASH_AND_DIVISION_TABLES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, flash_and_division_tables::SOURCES);
-                result.manifest.coverage.push(FLASH_AND_DIVISION_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: FLASH_AND_DIVISION_TABLES_ID.into(),
-                    path: FLASH_AND_DIVISION_TABLES_FILE.into(),
-                    format: FLASH_AND_DIVISION_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.flash_and_division_tables = Some(encoded);
-            }
-            if revision > PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION {
-                let (encoded, sources) = pack_encoded_sources(rom, indexed_pair_membership_tables::SOURCES);
-                result.manifest.coverage.push(INDEXED_PAIR_MEMBERSHIP_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: INDEXED_PAIR_MEMBERSHIP_TABLES_ID.into(),
-                    path: INDEXED_PAIR_MEMBERSHIP_TABLES_FILE.into(),
-                    format: INDEXED_PAIR_MEMBERSHIP_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: vec![RECORDS4_ID.into()],
-                    sources,
-                });
-                result.indexed_pair_membership_tables = Some(encoded);
+                result.packed_sources.insert(spec, encoded);
             }
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
@@ -3569,10 +3526,7 @@ impl Extraction {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: PackedSourceFiles::new(),
             map_raster_palettes: None,
             auxiliary_scripts: None,
             font_bank: None,
@@ -5407,61 +5361,21 @@ impl Extraction {
             (None, None) => {}
             _ => return Err("Missing or unexpected direct rectangle bank".into()),
         }
-        match (&self.queued_matrix_sources, files.queued_matrix_sources) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Queued matrix sources differs from authenticated source".into());
+        for spec in PACKED_SOURCE_RESOURCES {
+            match (self.packed_sources.get(spec.id), files.packed_sources.get(spec.id)) {
+                (Some(encoded), Some(bytes)) => {
+                    if bytes != encoded {
+                        return Err(format!("{} differ from authenticated source", spec.label));
+                    }
+                    total = total.saturating_add(bytes.len());
+                    expected.resources.iter_mut()
+                        .find(|resource| resource.id == spec.id)
+                        .ok_or_else(|| format!("Missing {} in expected manifest", spec.label))?
+                        .sha256 = ffta_rom::digest(bytes);
                 }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == QUEUED_MATRIX_SOURCES_ID)
-                    .ok_or("Missing queued matrix sources in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
+                (None, None) => {}
+                _ => return Err(format!("Missing or unexpected {}", spec.label)),
             }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected queued matrix sources".into()),
-        }
-        match (&self.menu_selection_banks, files.menu_selection_banks) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Menu selection bank differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == MENU_SELECTION_BANKS_ID)
-                    .ok_or("Missing menu selection bank in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected menu selection bank".into()),
-        }
-        match (&self.flash_and_division_tables, files.flash_and_division_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Flash and division tables differ from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == FLASH_AND_DIVISION_TABLES_ID)
-                    .ok_or("Missing Flash and division tables in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected Flash and division tables".into()),
-        }
-        match (&self.indexed_pair_membership_tables, files.indexed_pair_membership_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Indexed pair and membership tables differ from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == INDEXED_PAIR_MEMBERSHIP_TABLES_ID)
-                    .ok_or("Missing Indexed pair and membership tables in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected Indexed pair and membership tables".into()),
         }
         match (&self.map_raster_palettes, files.map_raster_palettes) {
             (Some(_), Some((_, bytes))) => {
@@ -6356,10 +6270,7 @@ impl Extraction {
             + usize::from(self.screen_effect_motion.is_some())
             + usize::from(self.localized_inline_ui.is_some())
             + usize::from(self.direct_rectangle_bank.is_some())
-            + usize::from(self.queued_matrix_sources.is_some())
-            + usize::from(self.menu_selection_banks.is_some())
-            + usize::from(self.flash_and_division_tables.is_some())
-            + usize::from(self.indexed_pair_membership_tables.is_some())
+            + self.packed_sources.len()
             + usize::from(self.map_raster_palettes.is_some())
             + 2 * usize::from(self.auxiliary_scripts.is_some())
     }
@@ -6593,10 +6504,7 @@ mod tests {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
             auxiliary_archive: None,
@@ -6783,10 +6691,7 @@ mod tests {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
             auxiliary_archive: None,
@@ -6983,10 +6888,7 @@ mod tests {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
             auxiliary_archive: None,
@@ -7172,10 +7074,7 @@ mod tests {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
             auxiliary_archive: None,

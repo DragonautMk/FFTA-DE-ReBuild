@@ -1,11 +1,12 @@
 //! Compare the European menu readers against the original cartridge bytes.
 use super::{
-    MENU_SELECTION_BANKS_ID, attach_dataset,
+    attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
 };
+use gba_core::rom_data::MENU_SELECTION_BANKS_ID;
 use gba_core::{
     Bus, Machine,
     ffta_rom::{EUROPE_SHA256, digest},
@@ -232,7 +233,7 @@ fn european_menu_selection_banks_feed_original_readers() {
             .bus
             .rom_resources()
             .unwrap()
-            .menu_selection_banks_bus_bytes()
+            .packed_source_bus_bytes(MENU_SELECTION_BANKS_ID)
             .is_none()
     );
     attach_dataset(&mut managed, &dataset).unwrap();
@@ -249,7 +250,7 @@ fn european_menu_selection_banks_feed_original_readers() {
         .find(|item| item.id == MENU_SELECTION_BANKS_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.menu_selection_banks_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(MENU_SELECTION_BANKS_ID).unwrap();
     assert_eq!(packed.len(), 728);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -269,7 +270,7 @@ fn european_menu_selection_banks_feed_original_readers() {
         );
     }
 
-    let before = owner.menu_selection_banks_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(MENU_SELECTION_BANKS_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         for reference in &proof.references {
             initialize(machine, BASE + reference.pc);
@@ -283,7 +284,7 @@ fn european_menu_selection_banks_feed_original_readers() {
         original_matches(machine, &rom, &proof);
         original_labels_and_adjustments(machine, &rom, &proof);
     }
-    let reader_bytes = owner.menu_selection_banks_bus_bytes().unwrap() - before;
+    let reader_bytes = owner.packed_source_bus_bytes(MENU_SELECTION_BANKS_ID).unwrap() - before;
     assert!(reader_bytes > 0);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

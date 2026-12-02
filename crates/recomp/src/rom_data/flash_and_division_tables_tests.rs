@@ -1,12 +1,13 @@
 //! Verify the original European Flash and signed division table readers.
 
 use super::{
-    FLASH_AND_DIVISION_TABLES_ID, attach_dataset,
+    attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
 };
+use gba_core::rom_data::FLASH_AND_DIVISION_TABLES_ID;
 use gba_core::{
     Bus, Machine,
     ffta_rom::{EUROPE_SHA256, digest},
@@ -192,7 +193,7 @@ fn european_flash_and_division_tables_feed_original_readers() {
             .bus
             .rom_resources()
             .unwrap()
-            .flash_and_division_tables_bus_bytes()
+            .packed_source_bus_bytes(FLASH_AND_DIVISION_TABLES_ID)
             .is_none()
     );
     attach_dataset(&mut managed, &dataset).unwrap();
@@ -208,7 +209,7 @@ fn european_flash_and_division_tables_feed_original_readers() {
         .find(|item| item.id == FLASH_AND_DIVISION_TABLES_ID)
         .unwrap();
     assert_eq!(resource.sources, ranges);
-    let packed = dataset.flash_and_division_tables_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(FLASH_AND_DIVISION_TABLES_ID).unwrap();
     assert_eq!(packed.len(), 536);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -232,12 +233,12 @@ fn european_flash_and_division_tables_feed_original_readers() {
     );
     flip(&mut managed, RAW_GAP, 4);
 
-    let before = owner.flash_and_division_tables_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(FLASH_AND_DIVISION_TABLES_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         original_flash(machine, &rom, &proof);
         original_division(machine);
     }
-    let read_bytes = owner.flash_and_division_tables_bus_bytes().unwrap() - before;
+    let read_bytes = owner.packed_source_bus_bytes(FLASH_AND_DIVISION_TABLES_ID).unwrap() - before;
     assert!(read_bytes > 0);
     for span in &ranges {
         flip(&mut managed, span.offset, span.length);

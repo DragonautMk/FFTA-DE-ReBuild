@@ -1,12 +1,13 @@
 //! Verify the original European membership, weighted and pair readers.
 
 use super::{
-    INDEXED_PAIR_MEMBERSHIP_TABLES_ID, attach_dataset,
+    attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
 };
+use gba_core::rom_data::INDEXED_PAIR_MEMBERSHIP_TABLES_ID;
 use gba_core::{
     Bus, Machine,
     ffta_rom::{EUROPE_SHA256, digest},
@@ -208,7 +209,7 @@ fn european_indexed_pair_membership_tables_feed_original_readers() {
             .bus
             .rom_resources()
             .unwrap()
-            .indexed_pair_membership_tables_bus_bytes()
+            .packed_source_bus_bytes(INDEXED_PAIR_MEMBERSHIP_TABLES_ID)
             .is_none()
     );
     attach_dataset(&mut managed, &dataset).unwrap();
@@ -228,8 +229,7 @@ fn european_indexed_pair_membership_tables_feed_original_readers() {
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
     let packed = dataset
-        .indexed_pair_membership_tables_bytes
-        .as_mut()
+        .packed_source_bytes.get_mut(INDEXED_PAIR_MEMBERSHIP_TABLES_ID)
         .unwrap();
     assert_eq!(packed.len(), 488);
     packed[0] ^= 1;
@@ -258,11 +258,11 @@ fn european_indexed_pair_membership_tables_feed_original_readers() {
         !raw.bus.read8(BASE + neighbor)
     );
     flip(&mut managed, neighbor, 1);
-    let before = active.indexed_pair_membership_tables_bus_bytes().unwrap();
+    let before = active.packed_source_bus_bytes(INDEXED_PAIR_MEMBERSHIP_TABLES_ID).unwrap();
     let prior_before = active.records4_stats().unwrap();
     check_original_readers(&mut raw, &rom, &proof);
     check_original_readers(&mut managed, &rom, &proof);
-    let managed_reads = active.indexed_pair_membership_tables_bus_bytes().unwrap() - before;
+    let managed_reads = active.packed_source_bus_bytes(INDEXED_PAIR_MEMBERSHIP_TABLES_ID).unwrap() - before;
     let prior_after = active.records4_stats().unwrap();
     let callback_bytes = prior_after.callback_bytes.iter().sum::<u64>()
         - prior_before.callback_bytes.iter().sum::<u64>();

@@ -6,8 +6,8 @@ use super::{
     map_height_digits_tests::{drain_transfer_queue, install_transfer_queue_code},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    QUEUED_MATRIX_SOURCES_ID,
 };
+use gba_core::rom_data::QUEUED_MATRIX_SOURCES_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -203,7 +203,7 @@ fn european_queued_matrix_sources_feed_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .queued_matrix_sources_bus_bytes()
+        .packed_source_bus_bytes(QUEUED_MATRIX_SOURCES_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -219,7 +219,7 @@ fn european_queued_matrix_sources_feed_original_readers() {
         .find(|item| item.id == QUEUED_MATRIX_SOURCES_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.queued_matrix_sources_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(QUEUED_MATRIX_SOURCES_ID).unwrap();
     let source_bytes = packed.len();
     assert_eq!(source_bytes, 924);
     packed[0] ^= 1;
@@ -231,13 +231,13 @@ fn european_queued_matrix_sources_feed_original_readers() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.queued_matrix_sources_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(QUEUED_MATRIX_SOURCES_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         install_transfer_queue_code(machine, &rom);
         original_language_and_copies(machine, &rom, &proof);
         original_initializer(machine, &rom, &proof.maps[0]);
     }
-    let original_reads = owner.queued_matrix_sources_bus_bytes().unwrap() - before;
+    let original_reads = owner.packed_source_bus_bytes(QUEUED_MATRIX_SOURCES_ID).unwrap() - before;
     assert!(original_reads >= source_bytes as u64);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

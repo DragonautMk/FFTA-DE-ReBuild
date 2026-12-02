@@ -593,10 +593,7 @@ pub struct RuntimeResources {
     screen_effect_motion: Option<Box<PackedTilemapFile>>,
     localized_inline_ui: Option<Box<PackedTilemapFile>>,
     direct_rectangle_bank: Option<Box<PackedTilemapFile>>,
-    queued_matrix_sources: Option<Box<PackedTilemapFile>>,
-    menu_selection_banks: Option<Box<PackedTilemapFile>>,
-    flash_and_division_tables: Option<Box<PackedTilemapFile>>,
-    indexed_pair_membership_tables: Option<Box<PackedTilemapFile>>,
+    packed_sources: Vec<(&'static str, Box<PackedTilemapFile>)>,
     audio_driver: Option<Box<AudioDriverResources>>,
     palette_effect_dispatch: Option<Box<PaletteEffectDispatchResources>>,
     palette_programs: Option<Box<PaletteProgramResources>>,
@@ -1232,37 +1229,13 @@ impl RuntimeResources {
                 PackedTilemapFile::new(file, &resource.sources)?,
             ));
         }
-        if let Some(file) = files.queued_matrix_sources {
+        for (spec, file) in files.packed_sources.iter() {
             let resource = manifest.resources.iter()
-                .find(|item| item.id == QUEUED_MATRIX_SOURCES_ID)
-                .ok_or("Missing queued matrix sources")?;
-            resources.queued_matrix_sources = Some(Box::new(
+                .find(|item| item.id == spec.id)
+                .ok_or_else(|| format!("Missing {}", spec.label))?;
+            resources.packed_sources.push((spec.id, Box::new(
                 PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.menu_selection_banks {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == MENU_SELECTION_BANKS_ID)
-                .ok_or("Missing menu selection bank")?;
-            resources.menu_selection_banks = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.flash_and_division_tables {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == FLASH_AND_DIVISION_TABLES_ID)
-                .ok_or("Missing Flash and division tables")?;
-            resources.flash_and_division_tables = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.indexed_pair_membership_tables {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == INDEXED_PAIR_MEMBERSHIP_TABLES_ID)
-                .ok_or("Missing Indexed pair and membership tables")?;
-            resources.indexed_pair_membership_tables = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
+            )));
         }
         if let Some((data,_))= files.audio_driver {
             resources.audio_driver = Some(Box::new(AudioDriverResources::new(data.clone(), &source.audio_driver.as_ref().unwrap().sources, files.audio_sequences.ok_or("Missing typed audio sequence owner")?.0)?));
@@ -1594,10 +1567,7 @@ impl RuntimeResources {
             screen_effect_motion: None,
             localized_inline_ui: None,
             direct_rectangle_bank: None,
-            queued_matrix_sources: None,
-            menu_selection_banks: None,
-            flash_and_division_tables: None,
-            indexed_pair_membership_tables: None,
+            packed_sources: Vec::new(),
             audio_driver: None,
             palette_effect_dispatch: None,
             palette_programs: None,
@@ -1801,10 +1771,7 @@ impl RuntimeResources {
             + self.screen_effect_motion.as_ref().map_or(0, |i| i.resident_bytes())
             + self.localized_inline_ui.as_ref().map_or(0, |i| i.resident_bytes())
             + self.direct_rectangle_bank.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.queued_matrix_sources.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.menu_selection_banks.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.flash_and_division_tables.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.indexed_pair_membership_tables.as_ref().map_or(0, |i| i.resident_bytes())
+            + self.packed_sources.iter().map(|(_, i)| i.resident_bytes()).sum::<usize>()
             + self.audio_driver.as_ref().map_or(0, |i| i.resident_bytes())
             + self.palette_effect_dispatch.as_ref().map_or(0, |i| i.resident_bytes())
             + self.palette_programs.as_ref().map_or(0, |i| i.resident_bytes())
@@ -2110,17 +2077,8 @@ impl RuntimeResources {
     pub fn direct_rectangle_bank_bus_bytes(&self) -> Option<u64> {
         self.direct_rectangle_bank.as_deref().map(PackedTilemapFile::bus_bytes)
     }
-    pub fn queued_matrix_sources_bus_bytes(&self) -> Option<u64> {
-        self.queued_matrix_sources.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn menu_selection_banks_bus_bytes(&self) -> Option<u64> {
-        self.menu_selection_banks.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn flash_and_division_tables_bus_bytes(&self) -> Option<u64> {
-        self.flash_and_division_tables.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn indexed_pair_membership_tables_bus_bytes(&self) -> Option<u64> {
-        self.indexed_pair_membership_tables.as_deref().map(PackedTilemapFile::bus_bytes)
+    pub fn packed_source_bus_bytes(&self, id: &str) -> Option<u64> {
+        self.packed_sources.iter().find(|(item, _)| *item == id).map(|(_, data)| data.bus_bytes())
     }
     pub fn audio_driver_stats(&self) -> Option<AudioDriverStats> {self.audio_driver.as_ref().map(|m|m.stats())}
     pub fn palette_effect_dispatch_stats(&self) -> Option<PaletteEffectDispatchStats> {self.palette_effect_dispatch.as_ref().map(|m|m.stats())}
@@ -2720,22 +2678,7 @@ impl RuntimeResources {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
             };
-            let prior = match &self.queued_matrix_sources {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.menu_selection_banks {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.flash_and_division_tables {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.indexed_pair_membership_tables {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
+            let prior = self.packed_sources.iter().fold(prior, |prior, (_, data)| data.guest_read(index, rom, prior));
             let prior = match &self.audio_driver {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
@@ -3072,10 +3015,7 @@ impl crate::MemMap {
                 || resources.screen_effect_motion.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.localized_inline_ui.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.direct_rectangle_bank.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.queued_matrix_sources.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.menu_selection_banks.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.flash_and_division_tables.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.indexed_pair_membership_tables.as_ref().is_some_and(|data| data.overlaps(index, 4))
+                || resources.packed_sources.iter().any(|(_, data)| data.overlaps(index, 4))
                 || resources.copied_halfword_lookups.as_ref().is_some_and(|data| data.fixed_byte_copy_overlaps(index, 4))
         })
             || matches!(index >> 12, 0x149 | 0x14c | 0x14d | 0xa39 | 0xd97
