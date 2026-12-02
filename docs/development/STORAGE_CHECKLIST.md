@@ -1,7 +1,3 @@
-55555555555555555555555555aAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0'.3
-
-+++++++++++++++++++V
-
 # Project storage checklist
 
 Use this checklist before a large build and when the internal disk is running
@@ -120,16 +116,16 @@ drop-in, rule and tmpfiles configuration, reload systemd with
       free on the internal volume at the final check. The duplicate preview found
       zero further candidates. The local receipt is `target/storage-followup-20261119-a/result.json`.
 - [x] With U31 deferred, reclaimed another **3.57 GiB** from two historical
-  Wine prefixes, 22 isolated compiler outputs, 40 GUI caches and one failed
-  E134 dataset. Verified all 65 local archives. Restored one GUI cache without
-  the external volume, compared it byte for byte with its retained local copy,
-  and verified its return to the catalog.
+      Wine prefixes, 22 isolated compiler outputs, 40 GUI caches and one failed
+      E134 dataset. Verified all 65 local archives. Restored one GUI cache without
+      the external volume, compared it byte for byte with its retained local copy,
+      and verified its return to the catalog.
 - [x] Measured **13.24 GiB** recovered across the three operations. The internal
-  volume had **18.49 GiB** free. The local receipt is
-  `target/storage-independent-20261119-3px405qb/result.json`.
+      volume had **18.49 GiB** free. The local receipt is
+      `target/storage-independent-20261119-3px405qb/result.json`.
 - [ ] The suspended U31 shop replay build is deferred. After the work closes,
-  review its isolated build tree (7.87 GiB at inventory, including 4.00 GiB
-  of incremental compiler data).
+      review its isolated build tree (7.87 GiB at inventory, including 4.00 GiB
+      of incremental compiler data).
       Identify the exact executable still needed and verify consumers before retiring
       any cache. The size is an upper bound for that review.
 - [ ] Native Windows verification remains deferred. The verified host was Linux.
@@ -137,65 +133,65 @@ drop-in, rule and tmpfiles configuration, reload systemd with
 ## Cleanup on 20 November 2026
 
 - [x] Verified all 32 local archives from 25 closed test directories. They hold
-  old executables and two generated JSON files. Seventeen files came from passing
-  runs and 15 from failed runs. All 32 matched their original SHA-256 hashes.
+      old executables and two generated JSON files. Seventeen files came from passing
+      runs and 15 from failed runs. All 32 matched their original SHA-256 hashes.
 - [x] Restored one GUI executable at its original path with the external volume
-  unavailable. It matched the retained executable byte for byte and returned to
-  the archive after comparison.
+      unavailable. It matched the retained executable byte for byte and returned to
+      the archive after comparison.
 - [x] Reclaimed **3.24 GiB** after compression, catalog entries and receipts.
-  The four rounds released **16.48 GiB** in total. The duplicate archive preview
-  found zero further copies. The local receipt is
-  `target/storage-historical-20261119-tcl2umci/result.json`.
+      The four rounds released **16.48 GiB** in total. The duplicate archive preview
+      found zero further copies. The local receipt is
+      `target/storage-historical-20261119-tcl2umci/result.json`.
 - [x] Archived the superseded European E171 and E172 datasets, the failed E173
-  extraction and a staged Linux debug executable. Verified all 354 files across
-  the four local archives. The successful E173 retry and the datasets used by
-  ongoing work stayed available.
+      extraction and a staged Linux debug executable. Verified all 354 files across
+      the four local archives. The successful E173 retry and the datasets used by
+      ongoing work stayed available.
 - [x] Restored E171 and the failed E173 extraction with the external volume
-  unavailable. The E171 text catalog matched its E179 counterpart byte for byte.
-  All 116 files in the failed E173 generation matched the successful retry.
-  Both temporary restorations retired after comparison.
+      unavailable. The E171 text catalog matched its E179 counterpart byte for byte.
+      All 116 files in the failed E173 generation matched the successful retry.
+      Both temporary restorations retired after comparison.
 - [x] Reclaimed another **1.73 GiB** after accounting for the catalog and
-  receipts, bringing the five rounds to **18.22 GiB**. The internal volume
-  had **9.99 GiB** free at verification. U31 and leased test folders remain
-  deferred. The local receipt is `target/storage-closed-20261120-27pciska/result.json`.
+      receipts, bringing the five rounds to **18.22 GiB**. The internal volume
+      had **9.99 GiB** free at verification. U31 and leased test folders remain
+      deferred. The local receipt is `target/storage-closed-20261120-27pciska/result.json`.
 - [x] Archived the closed debug-tools migration Wine prefix locally, preserving
-  its mixed test outcomes. An offline restore verified all 1,949 inventory
-  entries and 41 symbolic links before the temporary copy was retired.
+      its mixed test outcomes. An offline restore verified all 1,949 inventory
+      entries and 41 symbolic links before the temporary copy was retired.
 - [x] Reclaimed another **0.84 GiB** after archive and receipt costs. The six
-  rounds recovered **19.06 GiB** in total. At verification, the internal disk had
-  **8.24 GiB** free. The local receipt is
-  `target/storage-migration-wine-20261120-2ylghb1_/result.json`.
+      rounds recovered **19.06 GiB** in total. At verification, the internal disk had
+      **8.24 GiB** free. The local receipt is
+      `target/storage-migration-wine-20261120-2ylghb1_/result.json`.
 - [x] Archived six identical GUI cache copies from five closed test scopes,
-  including the two copies from a scope with both failed and successful runs.
-  Restored one cache from each outcome offline and matched them to the retained
-  local reference. Recovered another **0.14 GiB** after archive and receipt
-  costs, for **19.20 GiB** across all seven rounds. At verification, the internal
-  disk had **8.38 GiB** free. The local receipt is
-  `target/storage-gui-caches-20261120-hn6aza9j/result.json`.
+      including the two copies from a scope with both failed and successful runs.
+      Restored one cache from each outcome offline and matched them to the retained
+      local reference. Recovered another **0.14 GiB** after archive and receipt
+      costs, for **19.20 GiB** across all seven rounds. At verification, the internal
+      disk had **8.38 GiB** free. The local receipt is
+      `target/storage-gui-caches-20261120-hn6aza9j/result.json`.
 - [x] Archived eight more GUI cache copies, including the caches of two failed
-  runs. Offline restorations of a passing and a failed run matched the retained
-  local copy. The additional net recovery was **0.19 GiB**, bringing the eight
-  rounds to **19.39 GiB**. The internal disk had **8.43 GiB** free at verification.
-  The local receipt is `target/storage-legacy-gui-20261120-kpjxnsrq/result.json`.
+      runs. Offline restorations of a passing and a failed run matched the retained
+      local copy. The additional net recovery was **0.19 GiB**, bringing the eight
+      rounds to **19.39 GiB**. The internal disk had **8.43 GiB** free at verification.
+      The local receipt is `target/storage-legacy-gui-20261120-kpjxnsrq/result.json`.
 - [x] Archived the failed RVR-01 isolated compiler tree after its successful
-  retry. Verified all 2,263 archive entries and compared the test executable
-  directly from the local archive with an identical retained copy. This freed
-  **0.65 GiB** net, bringing the nine rounds to **20.04 GiB**. The receipt is
-  `target/storage-rvr01-20261120-0dlu0z0l/result.json`.
+      retry. Verified all 2,263 archive entries and compared the test executable
+      directly from the local archive with an identical retained copy. This freed
+      **0.65 GiB** net, bringing the nine rounds to **20.04 GiB**. The receipt is
+      `target/storage-rvr01-20261120-0dlu0z0l/result.json`.
 - [x] Restored the full RVR-01 tree once space became available. All 2,263
-  entries, including 34 internal hard links, matched the archive inventory.
-  The test executable matched the retained copy and the temporary tree was
-  retired. The offline verification receipt is
-  `target/storage-rvr01-20261120-0dlu0z0l/full-restore.json`.
+      entries, including 34 internal hard links, matched the archive inventory.
+      The test executable matched the retained copy and the temporary tree was
+      retired. The offline verification receipt is
+      `target/storage-rvr01-20261120-0dlu0z0l/full-restore.json`.
 - [x] Retired ten older Cargo incremental sessions after checking their newer
-  siblings, file links, host activity and Cargo/session locks. The current
-  executables, dependency caches and newer sessions were retained. Accounting
-  for shared links and receipts, this released **1.02 GiB** in file blocks and
-  brought ten rounds to **21.07 GiB**. Free space was **4.88 GiB** at the final
-  measurement. The receipt is
-  `target/local-artifact-cleanup-old-incremental-ie_ssgz7/result.json`.
+      siblings, file links, host activity and Cargo/session locks. The current
+      executables, dependency caches and newer sessions were retained. Accounting
+      for shared links and receipts, this released **1.02 GiB** in file blocks and
+      brought ten rounds to **21.07 GiB**. Free space was **4.88 GiB** at the final
+      measurement. The receipt is
+      `target/local-artifact-cleanup-old-incremental-ie_ssgz7/result.json`.
 - [x] Archived 18 RVR-02 dependency copies that matched the canonical Windows
-  build byte for byte. The two test executables remain available. Restored and
-  compared an `.rlib` and an `.rmeta` without the external volume. This
-  released another **0.28 GiB** net, for **21.35 GiB** across eleven rounds.
-  The receipt is `target/storage-rvr02-deps-20261120-ipn35fk6/result.json`.
+      build byte for byte. The two test executables remain available. Restored and
+      compared an `.rlib` and an `.rmeta` without the external volume. This
+      released another **0.28 GiB** net, for **21.35 GiB** across eleven rounds.
+      The receipt is `target/storage-rvr02-deps-20261120-ipn35fk6/result.json`.
