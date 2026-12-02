@@ -30630,3 +30630,24 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: .github/workflows/rust.yml runs cargo test --locked for armv4t, recomp-core, input-config, gamedb, screen, gba-pack and menu on push/PR; BUILDING.md documents scope.
 - Evidence: local Linux run without ROM, canonical target: 294 passed, 0 failed, 13 ignored (cold compile 31m 54s). docs/changes/2026-12-02-add-rust-ci-workflow.json.
 - Limits: First GitHub run not yet observed; gba-core, recomp, launcher, installer and experimental/Android crates not covered; no build cache.
+
+### LOCAL-ARTIFACT-HYGIENE-PRIVATE-EXPORT-20261202
+
+- Outcome: completed
+- Verified criteria: The completed private debug export was copied to the external target, checksum verified, and linked at its original path. It retired 768,159,744 allocated bytes internally. After reconnect, the linked copy checksum matched again.
+- Evidence: target/private-export-history-20261202-result.json and linked archive checksum; host mount UUID and findmnt checks.
+- Limits: The export requires the external target. The outer mount path was adjusted to Volume after reconnect; automatic reconnection with competing Volume labels is not verified. Oct 26 remains separate.
+
+### ROMDATA-PACKED-REGISTRY
+
+- Outcome: completed
+- Verified criteria: PackedSourceSpec registry drives extraction, verification, dataset I/O, budgets and runtime for queued matrix sources, menu selection banks, Flash/division and indexed pair/membership tables, without revision change.
+- Evidence: temporary harness; EUR manifests and packed files identical before/after at revisions 386/385, 385/384, 384/383, 381/380, 380/379, 379/378, 378/377. Registry unit tests PASS; recomp check with and without rom-data-read-audit tests PASS.
+- Limits: recomp not linked (no host ALSA); ROM-gated reader tests, Wine, Windows and CLI lifecycle not rerun; 12–16 PPU tests fail before and after; 28 packed resources remain explicit.
+
+### ROMDATA-PACKED-REGISTRY-STATIC
+
+- Outcome: completed
+- Verified criteria: 16 static packed resources moved to the registry with in-place emission and ID-based file hashes; no revision change.
+- Evidence: release harness; EUR manifests identical before/after at current and every revision 359/358–385/384 (28). Registry tests incl. cross-resource disjoint spans PASS; gba-core rom_data tests 55 PASS; recomp check with and without audit tests PASS.
+- Limits: recomp not linked (no host ALSA); dataset write/verify lifecycle, ROM-gated reader tests, Wine and Windows not rerun; 13 computed-span resources remain explicit.

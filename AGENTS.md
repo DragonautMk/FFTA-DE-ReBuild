@@ -13,6 +13,10 @@ historical evidence verbatim; explain them in English where needed. These
 preservation exceptions do not exempt maintained guides or current UI from
 translation. See [the project language policy](docs/development/ENGLISH_FIRST.md).
 
+For working commands, build/Wine recipes, timings and workstation pitfalls
+(notably: never recursively search `target/`, which lives on a slow external
+disk), read the [agent quickstart](docs/development/AGENT_QUICKSTART.md).
+
 Start with the short [operational handoff](docs/development/TASK_HANDOFF.md),
 including its final **Final handover**, and `git status --short`.
 Read only task-relevant source, evidence and PROJECT_STATE sections before

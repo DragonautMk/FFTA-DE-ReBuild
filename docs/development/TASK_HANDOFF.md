@@ -15,6 +15,14 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
+### ROMDATA-PACKED-REGISTRY-WINE
+
+- State: active
+- Outcome: not_started
+- Verified: none. Wine check of registry commits.
+- Missing: Windows build, EUR extract/verify, e386 compare.
+- Resume: local MinGW; validation_unit.py.
+
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended
@@ -170,12 +178,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### LOCAL-ARTIFACT-HYGIENE
 
-- State: active
+- State: waiting
 - Outcome: partial
-- Selection: move completed private debug export to external target.
-- Verified: completed coverage archived and copied externally, 18 MiB freed.
-- Missing: copy blocked on external I/O; poll session 67315, PID 250301.
-- Resume: poll same handle; retain original and do not restart.
+- Selection: release refresh move deferred after external disk errors.
+- Verified: Dec 2 USB disconnects and loop57/58 write errors; mounts currently rw.
+- Missing: external disk health and filesystem integrity; Oct 26 remains separate.
+- Resume: diagnose connection and protect pending data before more transfers.
 
 ## Blockers, dependencies and shared resources
 
@@ -193,9 +201,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: PROCESS-SIMPLIFY one-fact-one-place memory rules, history split and release/monthly changelog, completed.
-- Last verified result: project_memory/task_handoff tests and checks PASS; split lossless by line check.
-- Remaining work: E669 live domains, ordinary/translated paths, Linux, USA, other ROM families; gba-core/recomp not in CI.
-- Errors or blockers: None.
-- Next action: Select the largest eligible EUR bank using current evidence; record results only in feature doc + change record.
-- References: docs/changes/2026-12-02-simplify-project-memory-process.json; docs/development/MEMORY_WORKFLOW.md.
+- Task: ROMDATA-PACKED-REGISTRY-STATIC, 16 more resources (20 total), completed.
+- Last verified result: EUR manifests identical at 28 revisions; recomp check PASS.
+- Remaining work: 13 computed-span packed resources; Windows/Wine/CLI rerun.
+- Errors or blockers: No host ALSA; recomp not linked on Linux.
+- Next action: Windows CLI lifecycle check, then computed-span batch.
+- References: docs/changes/2026-12-02-move-static-packed-sources-to-registry.json.

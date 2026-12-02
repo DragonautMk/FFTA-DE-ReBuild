@@ -1456,7 +1456,7 @@ new source and selected prior-owner backing altered, both original
 three-slot selectors, all 20 descriptor readers and both 20-byte
 parameter copies match. The check covers 672 mixed-width mirror and
 boundary accesses, the adjacent raw byte, two invalid attachments,
-complete guest state anCerca anche gruppi più piHYUUUUUU -Ò.d clock, and e384 attachment. The CLI creates,
+complete guest state and guest clock, and e384 attachment. The CLI creates,
 verifies and reuses all 183 files. All 17 Wine input guards pass
 and the server drains. Stage `mp57z9wm` retains the verified dataset,
 with manifest SHA-256
