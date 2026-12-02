@@ -4,10 +4,11 @@ ROMs, saves, input recordings, generated datasets and test evidence have distinc
 lifetimes. Do not delete the entire `target/` tree or run a global Docker prune
 to clean one unit. The root workspace and AndroidPort remain separate.
 
-The local `.release12-work/` checkout and its retained evidence are ignored:
-they are not a project submodule or release source. Keep their contents intact
-when removing an accidental Git index entry, and check for owned work before
-considering any later cleanup.
+The ignored `.release12-work/` directory now holds only the retained 1.2.1
+release evidence under `target/`, cited by the task archive; its redundant
+checkout was removed on 2026-12-02. Keep that evidence in place. Future releases
+follow the [release workflow](RELEASE_WORKFLOW.md) and keep evidence in the
+main `target/`.
 
 For repeatable agent maintenance, use the project skill
 [`ffta-cleanup`](../../.cursor/skills/ffta-cleanup/SKILL.md), explicitly or by

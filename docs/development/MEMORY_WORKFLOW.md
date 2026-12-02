@@ -166,7 +166,8 @@ Use the real session date and only validation actually performed.
 `render` writes [CHANGELOG.md](../../CHANGELOG.md) with the records dated after
 the release in `docs/releases/latest.json`, and the complete history as
 `docs/changelog/YYYY-MM.md`. When publishing a release, update `latest.json`
-with its version and date and render again.
+with its version and date and render again; see the
+[release workflow](RELEASE_WORKFLOW.md).
 
 ```sh
 python3 scripts/project_memory.py record \
