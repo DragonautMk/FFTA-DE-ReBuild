@@ -65,18 +65,51 @@ def read_records(root):
     return records
 
 
-def render(records):
-    lines = ['# Changelog', '', 'Unreleased development changes. Generated from `docs/changes/*.json`.',
-             'Edit the structured records, then run `python3 scripts/project_memory.py render`.', '']
+def latest_release(root):
+    """Return (version, date) of the last published release, or None before the first one."""
+    path = root / 'docs/releases/latest.json'
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if set(data) != {'version', 'date'} or datetime.date.fromisoformat(data['date']).isoformat() != data['date']:
+        raise ValueError('docs/releases/latest.json must contain only version and YYYY-MM-DD date')
+    return data['version'], data['date']
+
+
+def render_records(records, base='.'):
+    """Render records with links relative to the directory ``base`` (repository-relative)."""
+    def link(path):
+        return os.path.relpath(path, base).replace(os.sep, '/')
+    lines = []
     for path, r in records:
         lines += [f"## {r['date']} — {r['title']}", '', f"Type: {r['kind']}. Platforms: {', '.join(r['platforms']) or 'project-wide'}.", '']
         for field, label in (('changes', 'Changes'), ('validation', 'Validation'), ('limitations', 'Limitations')):
             if r[field]:
                 lines += [f'**{label}**', ''] + [f'- {v}' for v in r[field]] + ['']
         if r['references']:
-            lines += ['Documentation: ' + ', '.join(f'[{Path(p).name}]({p})' for p in r['references']) + '.', '']
-        lines += [f'[Change record]({path})', '']
-    return '\n'.join(lines)
+            lines += ['Documentation: ' + ', '.join(f'[{Path(p).name}]({link(p)})' for p in r['references']) + '.', '']
+        lines += [f'[Change record]({link(path)})', '']
+    return lines
+
+
+def render(records, release=None):
+    """Return {repository path: content}: CHANGELOG.md for unreleased work plus monthly history."""
+    unreleased = [(p, r) for p, r in records if release is None or r['date'] > release[1]]
+    months = {}
+    for path, r in records:
+        months.setdefault(r['date'][:7], []).append((path, r))
+    since = f' since {release[0]} ({release[1]})' if release else ''
+    lines = ['# Changelog', '', f'Unreleased development changes{since}. Generated from `docs/changes/*.json`.',
+             'Edit the structured records, then run `python3 scripts/project_memory.py render`.',
+             'Release notes are in [docs/releases](docs/releases/); the full monthly history is in',
+             '[docs/changelog](docs/changelog/).', '']
+    if not unreleased:
+        lines += ['No unreleased changes.', '']
+    outputs = {'CHANGELOG.md': '\n'.join(lines + render_records(unreleased))}
+    for month, items in months.items():
+        head = [f'# Changelog — {month}', '', 'Generated from `docs/changes/*.json`; do not edit.', '']
+        outputs[f'docs/changelog/{month}.md'] = '\n'.join(head + render_records(items, 'docs/changelog'))
+    return outputs
 
 
 def atomic_write(path, content):
@@ -138,15 +171,24 @@ def main(argv=None):
                     raise ValueError(f'Missing reference: {ref}')
             atomic_write(path, json.dumps(r, indent=2, ensure_ascii=False) + '\n')
             records = read_records(root)
-        output = render(records)
-        destination = root / 'CHANGELOG.md'
+        outputs = render(records, latest_release(root))
+        history = root / 'docs/changelog'
+        extra = {p.relative_to(root).as_posix() for p in history.glob('*.md')} - set(outputs) if history.is_dir() else set()
         if args.command == 'check' or (args.command == 'render' and args.check):
-            if not destination.exists() or destination.read_text(encoding='utf-8') != output:
-                raise ValueError('CHANGELOG.md is stale; run python3 scripts/project_memory.py render')
+            stale = sorted(name for name, content in outputs.items()
+                           if not (root / name).exists() or (root / name).read_text(encoding='utf-8') != content)
+            if stale or extra:
+                raise ValueError('Generated changelog is stale (' + ', '.join(stale + sorted(extra)) +
+                                 '); run python3 scripts/project_memory.py render')
             if args.command == 'check' and not args.metadata_only:
                 check_coverage(root, records, args.base)
         else:
-            atomic_write(destination, output)
+            for name, content in outputs.items():
+                path = root / name
+                if not path.exists() or path.read_text(encoding='utf-8') != content:
+                    atomic_write(path, content)
+            for name in extra:
+                (root / name).unlink()
         print('Project memory: OK')
         return 0
     except (ValueError, TypeError, KeyError, OSError, subprocess.CalledProcessError) as exc:

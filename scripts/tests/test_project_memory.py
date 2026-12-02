@@ -97,6 +97,32 @@ class MemoryTests(unittest.TestCase):
         self.git('add', '.')
         self.command('check')
 
+    def test_release_cutoff_and_monthly_history(self):
+        self.record()
+        self.record('--slug', 'later-change', '--title', 'Later change', '--date', '2026-11-02')
+        changelog = self.root / 'CHANGELOG.md'
+        october = self.root / 'docs/changelog/2026-10.md'
+        self.assertIn('Test change', changelog.read_text())
+        self.assertIn('(../changes/2026-10-20-test-change.json)', october.read_text())
+        releases = self.root / 'docs/releases'
+        releases.mkdir(parents=True)
+        (releases / 'latest.json').write_text('{"version": "1.0", "date": "2026-10-31"}')
+        with self.assertRaises(SystemExit):
+            self.command('check', '--metadata-only')
+        self.command('render')
+        text = changelog.read_text()
+        self.assertIn('since 1.0 (2026-10-31)', text)
+        self.assertIn('Later change', text)
+        self.assertNotIn('Test change', text)
+        self.assertIn('Test change', october.read_text())
+        self.assertIn('Later change', (self.root / 'docs/changelog/2026-11.md').read_text())
+        (self.root / 'docs/changelog/2026-09.md').write_text('orphan')
+        with self.assertRaises(SystemExit):
+            self.command('check', '--metadata-only')
+        self.command('render')
+        self.assertFalse((self.root / 'docs/changelog/2026-09.md').exists())
+        self.command('check', '--metadata-only')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -284,7 +284,8 @@ filters. Windows: `.\scripts\windows\report_home.ps1 -OpenReport`; Linux:
 image. See [homepage generation and scope](docs/report_home.md). The generated
 catalog stays local and is ignored by Git.
 
-See [CHANGELOG.md](CHANGELOG.md) for implemented changes and validation.
+See [CHANGELOG.md](CHANGELOG.md) for changes since the last release, the
+[release notes](docs/releases/) and the [monthly change history](docs/changelog/).
 See the [desktop performance TODO](docs/development/PERFORMANCE_TODO.md) for
 prioritized optimization work, CPU/GPU candidates and correctness gates.
 [AGENTS.md](AGENTS.md) routes the local development, Windows validation and

@@ -193,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CI-RUST-CHECK ROM-free Rust tests workflow, completed.
-- Last verified result: local cargo test for 7 crates, 294 passed/0 failed; GitHub run pending.
-- Remaining work: E669 live domains, ordinary/translated paths, Linux, USA and other ROM families open; gba-core/recomp not in CI.
+- Task: PROCESS-SIMPLIFY one-fact-one-place memory rules, history split and release/monthly changelog, completed.
+- Last verified result: project_memory/task_handoff tests and checks PASS; split lossless by line check.
+- Remaining work: E669 live domains, ordinary/translated paths, Linux, USA, other ROM families; gba-core/recomp not in CI.
 - Errors or blockers: None.
-- Next action: Select the largest eligible EUR bank using current evidence.
-- References: .github/workflows/rust.yml; docs/changes/2026-12-02-add-rust-ci-workflow.json; docs/rom_data_runtime.md.
+- Next action: Select the largest eligible EUR bank using current evidence; record results only in feature doc + change record.
+- References: docs/changes/2026-12-02-simplify-project-memory-process.json; docs/development/MEMORY_WORKFLOW.md.

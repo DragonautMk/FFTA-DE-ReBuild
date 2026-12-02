@@ -46,8 +46,9 @@ At session start, after compaction, and on automatic goal continuation:
    paused task, restart an interrupted process, modify shared Wine resources,
    change another agent's selected goal or signal its jobs. Preserve other
    agents' displays, locks and canonical binaries.
-5. Before the first mutation or expensive command for each selected unit,
-   publish a checkpoint in the selected task or final handover. Include the
+5. Before the first expensive or asynchronous command of a unit (build,
+   Wine/replay run, extraction), or when it will span sessions, publish a
+   checkpoint in the selected task or final handover; short edits need none. Include the
    latest request, stable ID, existing outcome and evidence, exact deliverable,
    required evidence and scope, correctness and safety risks, stopping condition
    and next action. Distinguish the unit's acceptance from family or parent
@@ -149,10 +150,23 @@ that a claimed acceptance is true, or that a host process is idle.
 
 ## After a meaningful change
 
-Update the relevant feature documentation, add a JSON record under
-`docs/changes/`, then regenerate [CHANGELOG.md](../../CHANGELOG.md). Revise
-[PROJECT_STATE.md](PROJECT_STATE.md) only for durable facts or decisions.
+Write each fact once. The technical result belongs in the relevant feature
+document; what changed, the checks actually performed and the limits belong in
+one JSON record under `docs/changes/`. Then regenerate the changelog. Revise
+[PROJECT_STATE.md](PROJECT_STATE.md) only for lasting architecture facts or
+decisions, never for a unit report. In [ROM_DATA_TODO.md](ROM_DATA_TODO.md) and
+the [recovery checklist](ROM_DATA_VALIDATION_RECOVERY_TODO.md) only add, tick or
+move open criteria; a closed checklist item moves verbatim to
+[ROM_DATA_VALIDATION_RECOVERY_CLOSED.md](ROM_DATA_VALIDATION_RECOVERY_CLOSED.md).
+Per-unit notes written in those files until 2026-12-02 are frozen in
+[PROJECT_STATE_ROM_DATA_HISTORY.md](PROJECT_STATE_ROM_DATA_HISTORY.md) and
+[ROM_DATA_TODO_COMPLETED.md](ROM_DATA_TODO_COMPLETED.md).
 Use the real session date and only validation actually performed.
+
+`render` writes [CHANGELOG.md](../../CHANGELOG.md) with the records dated after
+the release in `docs/releases/latest.json`, and the complete history as
+`docs/changelog/YYYY-MM.md`. When publishing a release, update `latest.json`
+with its version and date and render again.
 
 ```sh
 python3 scripts/project_memory.py record \

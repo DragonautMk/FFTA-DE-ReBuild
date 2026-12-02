@@ -34,8 +34,9 @@ fixture creation merely to reconstruct context. Follow the repeat/reopen rules
 in [the memory workflow](docs/development/MEMORY_WORKFLOW.md#resume-and-repeat-decisions).
 Reconcile the latest user request before following an older queue or compacted
 summary. A workflow-only request does not require resuming unrelated runtime work.
-For each selected unit, record a checkpoint in the handoff before the first
-mutation or expensive command. Include the latest request, task ID, existing
+Record a checkpoint in the handoff before the first expensive or asynchronous
+command of a unit (build, Wine/replay run, extraction) or when the unit will
+span sessions; short edits need none. Include the latest request, task ID, existing
 outcome and evidence, exact deliverable, required evidence, risks, stopping
 condition and next action. State which family or parent criteria remain outside
 the selected unit. Completed/rejected work requires a concrete reopening reason.
@@ -102,11 +103,14 @@ setup alone does not resume paused runtime tasks. See the
 ## Finish a change
 
 After a meaningful code, build or agent-workflow change, use
-`ffta-project-memory` before the final response. Add or update a structured
-record under `docs/changes/`, regenerate `CHANGELOG.md`, update the relevant
-feature documentation, and revise `PROJECT_STATE.md` only when a lasting fact
-or decision changed. Record the actual checks and remaining limitations.
-Read-only questions do not require a new changelog entry.
+`ffta-project-memory` before the final response. **Write each fact once:** the
+technical result goes in the relevant feature document (for ROM data a
+`docs/rom_data*.md` section) and the change, checks and limitations go in one
+structured record under `docs/changes/`; then run
+`python3 scripts/project_memory.py render`. Do not copy unit reports into
+`PROJECT_STATE.md` (only lasting architecture facts or decisions),
+`ROM_DATA_TODO.md` or the recovery checklist (only add, tick or move open
+criteria). Read-only questions do not require a new changelog entry.
 
 Run `python3 scripts/project_memory.py check` before handing off changes.
 Also run `python3 scripts/task_handoff.py check`; CI checks its size, final

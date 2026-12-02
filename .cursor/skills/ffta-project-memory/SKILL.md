@@ -23,8 +23,9 @@ its queued work. If the current request only changes workflow or asks for
 status, finish that request without executing an unrelated queued code change.
 Keep any existing partial implementation recorded as partial.
 
-Before the first mutation or expensive command after resumption, record the
-selection checkpoint defined in MEMORY_WORKFLOW: latest request, selected ID,
+Before the first expensive or asynchronous command of a unit (build,
+Wine/replay run, extraction), or when it will span sessions, record the
+selection checkpoint defined in MEMORY_WORKFLOW (short edits need none): latest request, selected ID,
 existing status/evidence, missing deliverable and next action. A completed or
 rejected ID needs a concrete reopening reason; otherwise choose unfinished
 work within the request. If this request is already implemented, validate and
@@ -35,7 +36,8 @@ and remove its stale next action before choosing further work. Cross-check the
 selected ID against its linked outcome record; correct a stale queue instead of
 rerunning work that the newer evidence already closes.
 
-After a meaningful change:
+After a meaningful change, write each fact once: the technical result in the
+feature doc, the change/checks/limits in one record. Do not repeat it elsewhere.
 1. Update the affected feature doc with behavior, configuration and validation.
 2. Record what changed, why, platforms, actual validation and known limits in
    `docs/changes/`. Keep existing history intact; use one coherent record per
@@ -44,9 +46,9 @@ After a meaningful change:
    Supply the session's actual date and the implementation files it covers.
    Updating an existing record is appropriate while finishing that same
    uncommitted change; then run `python3 scripts/project_memory.py render`.
-4. Update `PROJECT_STATE.md` only for durable decisions, entry points,
-   constraints or verified outstanding work. Do not paste transient logs or
-   keep a second chronological changelog there.
+4. Update `PROJECT_STATE.md` only for lasting architecture facts, entry points
+   or decisions; never add a unit report there or to the ROM-data TODOs, where
+   you only add, tick or move open criteria (see MEMORY_WORKFLOW).
 5. Run `python3 scripts/project_memory.py check`. For a branch or PR, also
    pass `--base <commit>`. Resolve missing coverage with an accurate record;
    do not change the checker just to accept undocumented implementation.
@@ -71,8 +73,9 @@ dependency-waiting states distinct. Pause/interruption never selects new work;
 check async handles/output/ownership without terminating other agents' jobs or
 inferring host inactivity from sandbox-only process visibility.
 
-`CHANGELOG.md` is generated from records; edit the JSON source rather than
-the generated Markdown. See `docs/development/MEMORY_WORKFLOW.md` for schema,
+`CHANGELOG.md` (unreleased records) and `docs/changelog/YYYY-MM.md` (full
+history) are generated from records; edit the JSON source rather than the
+generated Markdown. See `docs/development/MEMORY_WORKFLOW.md` for schema,
 commands, CI behavior and recovery from failed checks.
 
 Separate completed behavior from planned work. Never infer passing tests,
