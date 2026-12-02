@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "implement-indexed-pair-membership-tables",
+  "title": "Implement European indexed pair and membership tables",
+  "kind": "changed",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Add revisioned extraction, a dependency on the existing linked-records4 owner, runtime routing and a targeted original-reader test for the E668 source spans."
+  ],
+  "validation": [
+    "E668 Wine source proof kjjep7_1 and Windows build z4vq05_9 pass. Wine unit 2gxkdeaj verifies 12 literal loads, 33 membership cases, 202 weighted selections, all 256 getter indices, prior owners, 1248 mirror boundaries, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the server drains."
+  ],
+  "limitations": [
+    "Live index domains, field meaning, ordinary and translated paths, Linux, USA and native Windows remain pending."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/runtime.rs",
+    "crates/gba-core/src/rom_data/indexed_pair_membership_tables.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/bg_packet_managed_tests.rs",
+    "crates/recomp/src/rom_data/indexed_pair_membership_tables_tests.rs",
+    "scripts/extract_rom_data.py",
+    "docs/rom_data_runtime.md",
+    "docs/development/ROM_DATA_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md",
+    "docs/development/PROJECT_STATE.md"
+  ],
+  "references": [
+    "docs/rom_data_runtime.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

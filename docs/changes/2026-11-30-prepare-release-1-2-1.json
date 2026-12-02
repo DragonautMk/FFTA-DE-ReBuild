@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-11-30",
+  "slug": "prepare-release-1-2-1",
+  "title": "Publish the 1.2.1 maintenance release",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "Android"
+  ],
+  "changes": [
+    "Publish the 1.2.1 release without replacing the existing 1.2.0 release.",
+    "Bundle the existing EUR ROM report and Rust test coverage with build provenance and checksums; retain the Android preview 34 version identity.",
+    "Publish the reviewed GitHub draft for v1.2.1 with packages, reports, release notes and provenance attached."
+  ],
+  "validation": [
+    "Rechecked the existing candidate checksums and verified that Android and installer source manifests match the current source.",
+    "Confirmed the desktop source snapshots match except for the installer-only lockfile update and confirmed the remote target commit.",
+    "The GitHub draft points to commit 55816bad; its notes and all 19 uploaded assets matched local sizes and SHA-256 digests.",
+    "After publication, the v1.2.1 tag resolves to commit 55816bad and the public release notes and all 19 asset SHA-256 digests match the reviewed local files.",
+    "The public SHA256SUMS.txt download matched the reviewed local manifest."
+  ],
+  "limitations": [
+    "The percentage of decompiled game functions is not measured; identified EUR ROM data and test coverage are separate measurements.",
+    "Native Windows, physical Android slider interaction, Steam Deck installer UI and complete gameplay remain unverified.",
+    "The v1.2.0 release and tag remain unchanged; Android retains its separate preview.7/build 34 version identity."
+  ],
+  "files": [
+    "docs/releases/v1.2.1.md"
+  ],
+  "references": [
+    "docs/releases/v1.2.1.md"
+  ]
+}

@@ -4,6 +4,7 @@ use super::{
     PHYSICAL_COMPACT_OBJ_REGION_ID, attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
+    map_height_digits_tests::install_transfer_queue_code,
     physical_compact_obj_region_tests::descriptor_reader,
     read_dataset,
     screen_update_table_tests::check_boundaries,
@@ -46,6 +47,7 @@ fn word(rom: &[u8], offset: u32) -> u32 {
 }
 
 fn read_original_bank(machine: &mut Machine, rom: &[u8], proof: &Proof) {
+    install_transfer_queue_code(machine, rom);
     for index in 0..3 {
         machine.bus.write8(CONTEXT, index);
         machine.bus.write8(CONTEXT + 1, index);

@@ -3,6 +3,90 @@
 Unreleased development changes. Generated from `docs/changes/*.json`.
 Edit the structured records, then run `python3 scripts/project_memory.py render`.
 
+## 2026-12-02 — Trace European indexed pair and membership tables
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Bound five counted membership lists, two weighted tables and the complete byte-indexed pair getter, and join their source ownership against e385.
+
+**Validation**
+
+- Wine source unit e668-eur-table-bank-source-wine-kjjep7_1 passes with 638 attested halfwords, 21 protected inputs and a drained Wine server.
+
+**Limitations**
+
+- Runtime publication, live index domains, ordinary and translated execution, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_runtime.md](docs/rom_data_runtime.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-02-trace-european-indexed-pair-membership-tables.json)
+
+## 2026-12-02 — Initialize the IWRAM helper for indexed OBJ verification
+
+Type: fixed. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Initialize the original ROM-backed IWRAM copy routine in the indexed compact OBJ reader test using the existing shared test setup.
+
+**Validation**
+
+- Offline Windows build o7njr4ey and Wine e358_6ir pass both original selectors, 20 descriptors, both parameter copies, 672 boundary accesses, e384 attachment, complete state and clock and two rejected invalid candidates.
+- The CLI creates, verifies and reuses 183 files with 181 other resources unchanged. Stage mp57z9wm retains the e385 dataset, all 17 Wine input guards pass and the server drains.
+- Wine t2eipnf4 exposed the missing copied helper after passing CLI lifecycle. The system Wine Bluetooth assertion in b387den6 and the temporary target mount absence are recorded. The passing run uses the verified Wine Bluetooth overlay.
+
+**Limitations**
+
+- Live selector domains, complete ordinary scheduling and rendering, translated execution, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-02-initialize-indexed-obj-iwram-helper.json)
+
+## 2026-12-02 — Implement European indexed pair and membership tables
+
+Type: changed. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Add revisioned extraction, a dependency on the existing linked-records4 owner, runtime routing and a targeted original-reader test for the E668 source spans.
+
+**Validation**
+
+- E668 Wine source proof kjjep7_1 and Windows build z4vq05_9 pass. Wine unit 2gxkdeaj verifies 12 literal loads, 33 membership cases, 202 weighted selections, all 256 getter indices, prior owners, 1248 mirror boundaries, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the server drains.
+
+**Limitations**
+
+- Live index domains, field meaning, ordinary and translated paths, Linux, USA and native Windows remain pending.
+
+Documentation: [rom_data_runtime.md](docs/rom_data_runtime.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-02-implement-indexed-pair-membership-tables.json)
+
+## 2026-12-02 — Run ROM-free Rust tests in CI on every push and pull request
+
+Type: added. Platforms: Linux CI.
+
+**Changes**
+
+- Add the Rust tests workflow, which runs cargo test for armv4t, recomp-core, input-config, gamedb, screen, gba-pack and menu on Ubuntu 22.04 with the pinned 1.100.0 toolchain.
+- Document the workflow scope in BUILDING.md.
+
+**Validation**
+
+- Ran the same cargo test command locally on Linux with the canonical target directory and no ROM: 294 tests passed, 0 failed and 13 ignored. The cold compile took 31m 54s.
+
+**Limitations**
+
+- The workflow has not yet run on GitHub; the first run will confirm runtime and system dependencies.
+- gba-core, recomp, launcher, installer and the experimental/Android crates are not covered by this job yet. There is no build cache, so each run compiles from scratch.
+
+Documentation: [BUILDING.md](BUILDING.md).
+
+[Change record](docs/changes/2026-12-02-add-rust-ci-workflow.json)
+
 ## 2026-11-30 — Repair the 1.2 release candidate builds
 
 Type: fixed. Platforms: Windows, Linux, Android.
@@ -40,6 +124,34 @@ Type: fixed. Platforms: Windows, Linux, Android.
 Documentation: [android_docker.md](docs/android_docker.md), [labels.md](docs/labels.md), [launcher.md](docs/launcher.md), [v1.2.0-refresh.md](docs/releases/v1.2.0-refresh.md).
 
 [Change record](docs/changes/2026-11-30-repair-release-candidate-builds.json)
+
+## 2026-11-30 — Publish the 1.2.1 maintenance release
+
+Type: changed. Platforms: Windows, Linux, Android.
+
+**Changes**
+
+- Publish the 1.2.1 release without replacing the existing 1.2.0 release.
+- Bundle the existing EUR ROM report and Rust test coverage with build provenance and checksums; retain the Android preview 34 version identity.
+- Publish the reviewed GitHub draft for v1.2.1 with packages, reports, release notes and provenance attached.
+
+**Validation**
+
+- Rechecked the existing candidate checksums and verified that Android and installer source manifests match the current source.
+- Confirmed the desktop source snapshots match except for the installer-only lockfile update and confirmed the remote target commit.
+- The GitHub draft points to commit 55816bad; its notes and all 19 uploaded assets matched local sizes and SHA-256 digests.
+- After publication, the v1.2.1 tag resolves to commit 55816bad and the public release notes and all 19 asset SHA-256 digests match the reviewed local files.
+- The public SHA256SUMS.txt download matched the reviewed local manifest.
+
+**Limitations**
+
+- The percentage of decompiled game functions is not measured; identified EUR ROM data and test coverage are separate measurements.
+- Native Windows, physical Android slider interaction, Steam Deck installer UI and complete gameplay remain unverified.
+- The v1.2.0 release and tag remain unchanged; Android retains its separate preview.7/build 34 version identity.
+
+Documentation: [v1.2.1.md](docs/releases/v1.2.1.md).
+
+[Change record](docs/changes/2026-11-30-prepare-release-1-2-1.json)
 
 ## 2026-11-30 — Keep the temporary release checkout out of Git
 

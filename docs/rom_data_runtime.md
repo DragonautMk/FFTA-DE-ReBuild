@@ -9856,3 +9856,56 @@ The test supplies synthetic payloads in scratch guest RAM and enters
 the original verification block after the signature check. Ordinary
 save and load, translated execution, Linux, USA and native Windows
 remain in recovery.
+
+## E668 European indexed pair and membership tables
+
+The original membership reader at `0813109c` receives five counted
+halfword lists at `3ad480`, `3ad4a6`, `3ad4ac`, `3ad4b0` and
+`3ad4b6`, containing 19, 3, 2, 3 and 1 entries respectively. Two
+four-row, two-halfword tables follow at `3ad4b8` and `3ad4c8`;
+their first-column totals are 100 and 95. Original readers consume
+these tables and their corresponding PC-relative literals.
+
+The getter at `08132e1c` truncates its index to one byte and can
+therefore address all 256 four-byte entries at `3ad4d8..3ad8d8`.
+The first 88 entries are unowned in e385; the remaining 168 belong
+to the existing `gameplay.linked-records4` resource. The preceding
+32 bytes belong to `engine.adjacent-offset-tables`. The ownership
+join identifies 488 new bytes in 13 spans: 440 table bytes and 12
+four-byte reader literals. The 704 adjacent or overlapping bytes
+retain their previous owners.
+
+Wine source unit `kjjep7_1` attests 638 original halfwords, the
+counted lists, weighted tables and complete byte-sized getter domain
+against the e385 manifest. Its 21 protected inputs pass and the Wine
+server drains. Result SHA-256
+`06a06e9946cb88285c710f1b536bd2b4b3bdb7252f62a84c9def57039ec9837a`.
+This establishes source bounds rather than live index domains or the
+meaning of each field. E669 below verifies runtime publication. Ordinary
+and translated execution, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E669 European indexed pair and membership runtime
+
+`e386-d385` publishes the 13 E668 source spans as
+`engine.indexed-pair-membership-tables`. The manifest declares the
+existing `gameplay.linked-records4` owner as a dependency for the rest
+of the getter's byte-sized domain.
+
+Windows build `z4vq05_9` and Wine unit `2gxkdeaj` pass. With altered
+ROM backing, the original code loads all 12 literals, checks 33 present
+and absent list values, exercises 202 weighted selections and reads all
+256 getter indices. The 168 previously owned entries are served by
+their existing callback and action owners; the preceding 32 bytes also
+retain their original owner. All 1,248 mixed-width mirror boundary
+checks and a raw-neighbor check pass. Guest state and clock match.
+
+The CLI creates, verifies and reuses 184 files, with all 182 preceding
+resources byte-identical. e385 attaches and two invalid candidates
+preserve the active attachment. All 17 protected Wine inputs pass;
+the server drains and releases its lease. Stage `x3b92doh` retains the
+e386 dataset. Result SHA-256
+`34a141952081310b9e1735d39c39db7704d99eba3b2cb5bca9f0a7ede3a394de`.
+These are controlled original-reader checks: live index domains, field
+meaning, ordinary and translated execution, Linux, USA and native
+Windows remain in the recovery checklist.

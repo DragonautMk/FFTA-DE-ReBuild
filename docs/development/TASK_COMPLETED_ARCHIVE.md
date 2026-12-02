@@ -30459,3 +30459,174 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: Removed the accidentally committed temporary checkout gitlink from the Git index and ignored the checkout path. Git no longer includes the path in its index; ignore matching succeeds.
 - Evidence: Nested revision, status, tracked diff and selected retained validation receipt hashes matched before and after. The six release candidate checksums still pass. [Change record](../changes/2026-11-30-ignore-temporary-release-checkout.json).
 - Limits: The nested checkout and its local validation evidence were preserved; the index removal remains staged for the next commit. No builds were repeated or release published.
+
+### RELEASE-121-DRAFT
+
+- Outcome: completed
+- Verified criteria: Prepared GitHub draft v1.2.1 targeting commit 55816bad4bf5cb713c62226dc8faa4a980f0df25 with 19 uploaded assets, including five packages, migration helper, coverage reports, source provenance, notes and checksums. GitHub-reported sizes and SHA-256 digests match every local asset; draft notes match the local notes. The 1.2.0 release remains published and unchanged.
+- Evidence: GitHub draft release ID 463353030; `dist/release-1.2.1-draft/SHA256SUMS.txt`; [release notes](../releases/v1.2.1.md); `docs/changes/2026-11-30-prepare-release-1-2-1.json`. Target commit's Project Memory and Pages workflows passed.
+- Limits: Draft unpublished; v1.2.1 tag will be created when published. Android reports its separate preview.7/build 34 version. Numeric decompiled-function percentage, native Windows, physical-device Android, installer UI and complete gameplay remain unverified. Desktop source snapshots predate installer-only lockfile changes.
+
+### RELEASE-121-PUBLISH
+
+- Outcome: completed
+- Verified criteria: User-approved v1.2.1 is public and marked latest. The lightweight tag resolves to 55816bad4bf5cb713c62226dc8faa4a980f0df25. Public release notes and all 19 uploaded asset sizes and SHA-256 digests match the reviewed local files. Existing v1.2.0 remains unchanged.
+- Evidence: [GitHub release](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/tag/v1.2.1), release ID 463353030, published 2026-11-30 12:43:33 UTC; `dist/release-1.2.1-draft/SHA256SUMS.txt`; [release notes](../releases/v1.2.1.md).
+- Limits: Android retains preview.7/build 34. Numeric decompiled-function percentage, native Windows, physical-device Android, installer UI and complete gameplay remain unverified. Desktop source snapshots predate installer-only lockfile changes.
+
+
+### E667-EUR-INDEXED-COMPACT-OBJ-RUNTIME
+
+- Outcome: completed
+- Verified criteria: European e385 serves 606 source bytes, keeps e384 attachment and 181 other resources, and passes both original selectors, all 20 descriptors, both IWRAM-backed parameter copies, boundaries, altered backing, guest state/clock and CLI creation/verification/reuse on Wine.
+- Evidence: Offline Windows build `o7njr4ey`, Wine `e358_6ir`, retained stage `mp57z9wm`; result SHA-256 `f7396348105805c2bcdac408ae560ec12a367057e3887341d0cd2816ca1d70c1`. All 17 Wine guards pass and server drains. [Guide](../rom_data_compact_catalog.md#e667-european-indexed-compact-obj-runtime).
+- Limits: Live selector domains, complete ordinary scheduling/rendering, translated execution, Linux, USA and native Windows remain open. `t2eipnf4` exposed the uninitialized test helper; the corrected run uses the original ROM-backed IWRAM code.
+
+
+### E668-EUR-INDEXED-PAIR-MEMBERSHIP-SOURCE
+
+- Outcome: completed.
+- Verified criteria: Five counted lists, two weighted tables and all 256 byte-indexed pairs are bounded against e385. The join identifies 488 new bytes in 13 spans; the 704 adjacent or overlapping bytes keep their existing owners.
+- Evidence: Wine e668-eur-table-bank-source-wine-kjjep7_1 PASS, 638 attested halfwords, 21 protected inputs and drained server; docs/rom_data_runtime.md.
+- Limits: Runtime publication, live domains, ordinary/translated paths, Linux, USA and native Windows remain open in the recovery checklist.
+
+### LOCAL-ARTIFACT-HYGIENE-VIEWER-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified 30 published viewer copies and 12 closed failed diagnostics. Offloaded the 30 completed viewer archives and 15 superseded dataset archives to the UUID-verified external disk; catalogs remain local. Disk free rose from about 2 GiB to 13 GiB.
+- Evidence: target/local-artifact-cleanup-viewer-20261202.json, target/local-artifact-cleanup-diagnostics-20261202.json and target/local-artifact-cleanup-diagnostics-second-20261202.json; external catalog entries and df.
+- Limits: The external archives require the connected volume. Failed diagnostics remain locally archived. Active work and the Oct 26 interrupted unit remain separate. A 1 GiB floor exception was recorded for the urgent viewer archival.
+
+### LOCAL-ARTIFACT-HYGIENE-INLINE-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified the previously published inline viewer copy, freeing about 98 MiB with local restoration available.
+- Evidence: stage/ffta-inline-global-real-8c8gdsn1/target/cold-storage catalog and viewer-inline-global-real-08eq1ynm receipt; published output recorded in the inline-global archive entry.
+- Limits: Other active, interrupted and current work remains separate.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified five closed failed release diagnostics locally, freeing 244 MiB while retaining their data for restoration.
+- Evidence: target/local-artifact-cleanup-release-20261202.json and .release12-work/target/cold-storage catalog; original failed unit receipts.
+- Limits: Current release data, running and interrupted units remain separate. Oct 26 cleanup remains interrupted.
+
+### LOCAL-ARTIFACT-HYGIENE-E377-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified the previously published e377 viewer copy, freeing about 98 MiB with local restoration available.
+- Evidence: stage/ffta-e377-inline-real-a2plscor/target/cold-storage catalog and viewer-e377-inline-real-eyawuvhz receipt; published output recorded in the e377 viewer archive entry.
+- Limits: Current and active datasets and Oct 26 interrupted work remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-DATASETS-20261202
+
+- Outcome: completed
+- Verified criteria: Four completed European datasets e378, e379, e382 and e383 were archived and verified locally after checking the matching ROM identity and a verified e385 successor. Reclaimed 1.99 GiB with restoration available.
+- Evidence: target/local-artifact-cleanup-datasets-20261202.json, original PASS receipts and respective local cold-storage catalogs.
+- Limits: Named historical datasets now require restoration. Current and active datasets and Oct 26 interrupted work remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-DATASET-OFFLOAD-20261202
+
+- Outcome: completed
+- Verified criteria: Four completed archived European datasets were copied to the UUID-verified external volume, checked and retired locally. Catalogs remain available for restoration.
+- Evidence: e652/e654/e661/e663 cold-storage catalog entries, external payloads and original PASS receipts.
+- Limits: Restoring these historical datasets requires the external volume. Current work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-E373-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified the superseded e373 viewer copy, freeing about 204 MiB with local restoration available. The corrected viewer was previously published.
+- Evidence: stage/ffta-e373-curves-real-_m6p7mls/target/cold-storage catalog, viewer-e373-curves-real-964n81vk receipt and e373 viewer archive outcome.
+- Limits: Current and active datasets and Oct 26 interrupted work remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-VIEWER-MORE-20261202
+
+- Outcome: completed
+- Verified criteria: Archived and verified five completed viewer copies for which later publications exist, freeing about 919 MiB with local restoration available.
+- Evidence: target/local-artifact-cleanup-viewer-more-20261202.json, five original PASS receipts and local cold-storage catalogs; viewer publication archive outcomes.
+- Limits: Earlier copies may differ from published versions. Current and active datasets and Oct 26 interrupted work remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-VIEWER-OFFLOAD-20261202
+
+- Outcome: completed
+- Verified criteria: Eight completed viewer archives were copied to the UUID-verified external volume, checked and retired locally, reclaiming about 287 MiB. Catalogs remain available for restoration.
+- Evidence: e361, e372, e373, e377, inline, mission and task-cycle viewer cold-storage catalog entries and external payloads.
+- Limits: Restoring these historical copies requires the external volume. Current work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-E385-FAILURES-20261202
+
+- Outcome: completed
+- Verified criteria: Two closed e385 failed attempts were archived and verified locally, freeing 0.99 GiB. The successful e385 dataset remained available.
+- Evidence: target/local-artifact-cleanup-e385-20261202.json, original failed receipts and stage/e667-validation/staging/target/cold-storage catalog.
+- Limits: The failed attempts need restoration for inspection. Current and active work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-E361-E365-20261202
+
+- Outcome: completed
+- Verified criteria: Two closed historical failed validation attempts were archived and verified locally, freeing 0.99 GiB. Later successful European data remained available.
+- Evidence: target/local-artifact-cleanup-e361-e365-20261202.json, original failed receipts and respective local cold-storage catalogs.
+- Limits: The historical attempts need restoration for inspection. Current and active work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-CACHE-20261202
+
+- Outcome: completed
+- Verified criteria: The completed 1.2 European report cache was archived and verified locally, freeing about 509 MiB while retaining the report and a restorable cache.
+- Evidence: release12-eur-rom-report-b0a01g7y PASS receipt and .release12-work/target/cold-storage catalog.
+- Limits: The historical cache requires restoration. Current and active work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-CACHE-OFFLOAD-20261202
+
+- Outcome: completed
+- Verified criteria: The completed 1.2 report cache archive was copied to the UUID-verified external volume, checked and retired locally. The report and catalog remain local.
+- Evidence: release12-eur-rom-report-b0a01g7y receipt and .release12-work/target/cold-storage catalog.
+- Limits: Restoring the historical cache requires the external volume. Current work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-ANDROID-INCREMENTAL-20261202
+
+- Outcome: completed
+- Verified criteria: Retired two isolated Android incremental compiler caches after host activity, lock and exact inode checks. Shared hard-link contents were preserved and excluded from the 273 MiB reclaimed count. Downloaded dependencies remain available.
+- Evidence: target/local-artifact-cleanup-incremental-shared-20261202.json, including inventory and per-cache results.
+- Limits: Repeating those isolated compilations rebuilds the retired incremental data. Current work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-TARGET-REVIEW-20261202
+
+- Outcome: completed
+- Verified criteria: Reviewed the target cold-storage catalog and completed-only candidates above 16 MiB. Duplicate sharing and the reviewed completed-only preview found no candidates.
+- Evidence: target/cold-storage-batches/20261202-112712-04d80d29/batch.json and compact output.
+- Limits: The preview excludes active, private, suspended and explicitly protected paths. Oct 26 remains interrupted.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-MOVES-20261202
+
+- Outcome: completed
+- Verified criteria: Ten historical release folders were copied to external target, every file compared by SHA-256, source rechecked and original paths replaced by relative links. About 459 MiB of internal allocations were retired.
+- Evidence: target/local-release-history-20261202-result.json, target/local-release-history-more-20261202-result.json and target/local-release-history-final-20261202-result.json; verified links.
+- Limits: The moved folders require the external target mount. Active release and validation work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-CANDIDATES-20261202
+
+- Outcome: completed
+- Verified criteria: Five completed release candidate copies were archived, verified and offloaded to the UUID-verified external volume, retiring about 117 MiB internally. Catalogs remain local.
+- Evidence: target/local-artifact-cleanup-release-candidates-20261202.json, original PASS receipts and .release12-work/target/cold-storage catalog entries.
+- Limits: Restoring the candidate copies requires the external volume. Current work and Oct 26 remain separate.
+
+### LOCAL-ARTIFACT-HYGIENE-RELEASE-COVERAGE-20261202
+
+- Outcome: completed
+- Verified criteria: Completed release coverage was archived, verified and offloaded to the UUID-verified external volume, retiring about 18 MiB internally. The catalog remains local.
+- Evidence: release12-rust-coverage-final-2w24vwqh PASS receipt and .release12-work/target/cold-storage catalog entry.
+- Limits: Restoring the historical coverage requires the external volume. Current work and Oct 26 remain separate.
+
+
+### E669-EUR-INDEXED-PAIR-MEMBERSHIP-RUNTIME
+
+- Outcome: completed.
+- Verified criteria: e386 publishes 488 bytes across 13 spans and preserves prior owners. Wine exercises 12 original literals, 33 membership cases, 202 weighted cases and all 256 getter indices with altered backing. State and clock, 1,248 mixed-width mirror boundaries, predecessor attachment, invalid candidates, 182 unchanged resources and the 184-file CLI lifecycle pass.
+- Evidence: Windows build z4vq05_9 and Wine 2gxkdeaj PASS; all 17 protected inputs pass and the server drains. Stage x3b92doh retains e386; result SHA-256 34a141952081310b9e1735d39c39db7704d99eba3b2cb5bca9f0a7ede3a394de.
+- Limits: Live index domains, field meaning, ordinary/translated paths, Linux, USA and native Windows remain open in the recovery checklist.
+
+### CI-RUST-CHECK
+
+- Outcome: completed
+- Verified criteria: .github/workflows/rust.yml runs cargo test --locked for armv4t, recomp-core, input-config, gamedb, screen, gba-pack and menu on push/PR; BUILDING.md documents scope.
+- Evidence: local Linux run without ROM, canonical target: 294 passed, 0 failed, 13 ignored (cold compile 31m 54s). docs/changes/2026-12-02-add-rust-ci-workflow.json.
+- Limits: First GitHub run not yet observed; gba-core, recomp, launcher, installer and experimental/Android crates not covered; no build cache.

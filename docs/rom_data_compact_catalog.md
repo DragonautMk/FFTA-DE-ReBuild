@@ -340,8 +340,7 @@ measurements were performed. Evidence: `target/rom-data-e111-next-sources-202611
 Wine unit `rom-data-table-compact-cli-tycqx900`.
 A later EUR source query identifies one additional conditional producer for root
 `0x6ca5f8`. Its original loop initializes selector 0, calls the previously
-verified constructor, increments an unsigned byte and repeats through selector
-2. The Wine disassembly and opcode checks establish this loop, not all possible
+verified constructor, increments an unsigned byte and repeats through selector 2. The Wine disassembly and opcode checks establish this loop, not all possible
 producers or ordinary reachability. Its independent projection covers 174
 unowned source bytes, three sequences with 13/12/12 frames and nine lists with
 eight objects; list 8 is empty. The e113-d112 generation now extracts the bank
@@ -1047,7 +1046,6 @@ matching the tested generation. Other records, banks, selectors, scenes and
 consumers, Linux, USA and native Windows remain open. No performance
 measurement was performed.
 
-
 ## E274 Soil Evidence compact metadata plan
 
 Wine source-site capture `e274-soil-compact-sites-wine-d95mdss3` observes all
@@ -1063,7 +1061,6 @@ This is one sampled projection, not a complete selector/index domain, producer,
 all readers or all scenes. Interpreter scopes may include nested accesses. The
 plan publishes no owner. Linux, USA and native Windows remain open; no
 performance comparison was made.
-
 
 ## E275 Soil Evidence compact metadata runtime
 
@@ -1089,7 +1086,6 @@ domain, producers, all readers or other scenes. Real BIOS, UI save/Load,
 Linux, USA and native Windows remain open. Older revision-sensitive tests were
 updated but not rerun; no performance comparison was made.
 
-
 ## E296 Soil Evidence compact record plan
 
 Protected plan `e296-soil-compact-record-source-plan-vrirvg0i` joins the
@@ -1108,7 +1104,6 @@ scoped reads do not establish the sampled caller ancestry or the complete
 pointer table. In particular, adjacent `39aa38` remains unowned. The plan
 publishes no runtime owner. Other records, callers, indices and scenes,
 Linux, USA and native Windows remain open. No performance comparison was made.
-
 
 ## E297 Soil Evidence compact record runtime
 
@@ -1136,7 +1131,6 @@ save/Load remain open. Older revision-sensitive fixtures were updated but
 not rerun; Linux, USA and native Windows remain pending. No performance
 comparison was made.
 
-
 ## E405 Star Cross compact-bank source plan
 
 Protected static unit `e405-star-cross-bank-source-plan-liuwuxg7` authenticates
@@ -1154,7 +1148,6 @@ individual selector timing, a bound on arbitrary guest arithmetic, every
 consumer or earlier save history. Integration and altered-source runtime
 proof were subsequently completed for the selected continuation in E406 below.
 Linux, USA and native Windows remain open. No performance comparison was made.
-
 
 ## E406 Star Cross compact-bank runtime
 
@@ -1186,7 +1179,6 @@ These checks establish the selected continuation, not individual selector
 timing, all guest arithmetic, other consumers/scenes or full ROM independence.
 The source save's earlier history and real BIOS are not proved. Linux, USA and
 native Windows remain open; no performance comparison was made.
-
 
 ## E421 Star Cross compact descriptor runtime
 
@@ -1447,14 +1439,37 @@ contain 584 frames. Existing owners cover all 11,308 child bytes and
 All 23 input guards pass and Wine drains. The source proof SHA-256
 is `98e53feb08523ff1a8891d0719e5ff8018bddd71c483d815912e932681a1d90a`.
 
-Runtime publication, the live index producers, complete scheduling,
-translated execution and deferred platforms remain in the
+E667 publishes the seven spans. The live index producers, complete
+scheduling, translated execution and deferred platforms remain in the
 [recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
 
-## E667 European indexed compact OBJ runtime in progress
+## E667 European indexed compact OBJ runtime
 
-The seven E666 spans are staged in the existing physical compact OBJ
-resource for `e385-d384`. The preceding `e384-d383` extraction path
-remains available. Windows build `hfft9uyv` passes with all 50 input
-guards. Wine acceptance of the original descriptor readers, parameter
-callback, predecessor attachment and CLI lifecycle is pending.
+European `e385-d384` adds the seven E666 spans to the existing
+physical compact OBJ resource. The other 181 resource files and
+metadata match `e384-d383`, and the earlier dataset remains attachable.
+The original child banks, palette, blend and audio data keep their
+prior owners.
+
+Offline Windows build `o7njr4ey` and Wine `e358_6ir` pass. With the
+new source and selected prior-owner backing altered, both original
+three-slot selectors, all 20 descriptor readers and both 20-byte
+parameter copies match. The check covers 672 mixed-width mirror and
+boundary accesses, the adjacent raw byte, two invalid attachments,
+complete guest state anCerca anche gruppi più piHYUUUUUU -Ò.d clock, and e384 attachment. The CLI creates,
+verifies and reuses all 183 files. All 17 Wine input guards pass
+and the server drains. Stage `mp57z9wm` retains the verified dataset,
+with manifest SHA-256
+`12b40d3d89e6994b35b5919a9308875eaea2767ac7d3ae1ce68ac33c98c9e553`
+and resource SHA-256
+`4744a9b95602f6cf7a66d64281718f9fd496ded4afbff43ddea359390648c9ad`.
+
+Wine `t2eipnf4` passed the CLI lifecycle with Bluetooth disabled for
+the test process, then stopped because the original copy helper was
+absent from IWRAM. The corrected test uses the existing ROM-backed
+IWRAM setup. The earlier unmodified Wine `b387den6` encountered the
+known Bluetooth D-Bus assertion. Both servers drained. The passing
+run uses the verified Wine Bluetooth overlay after the external target
+became available. Live selector domains, ordinary and translated
+execution, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).

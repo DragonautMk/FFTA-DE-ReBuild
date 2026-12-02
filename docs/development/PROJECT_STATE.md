@@ -2049,9 +2049,19 @@ and normal enablement retain their existing acceptance gates.
 
 - EUR [E666](../rom_data_compact_catalog.md#e666-european-indexed-compact-obj-bank)
   ties six indexed descriptor lists to complete previously owned OBJ
-  banks. Wine identifies 606 unowned descriptor, parameter and
-  literal bytes. Runtime publication and live index producers remain
-  open.
+  banks. [E667](../rom_data_compact_catalog.md#e667-european-indexed-compact-obj-runtime)
+  serves their 606 descriptor, parameter and literal bytes in
+  `e385-d384`, retained in `mp57z9wm`. Wine verifies both selectors,
+  descriptor and parameter readers, guest state, e384 attachment and
+  CLI reuse. Live index producers and translated execution remain open.
+
+- EUR [E668](../rom_data_runtime.md#e668-european-indexed-pair-and-membership-tables)
+  identifies five counted membership lists, two weighted tables and
+  a 256-entry pair getter. [E669](../rom_data_runtime.md#e669-european-indexed-pair-and-membership-runtime)
+  publishes 488 new bytes in `e386-d385`, retained in `x3b92doh`.
+  Wine verifies the original readers, all 256 getter indices, prior
+  owners, e385 attachment and CLI reuse. Live domains and translated
+  execution remain open.
 
 - EUR [E521 direct CPUSet residuals](../rom_data_graphics.md#e521-european-direct-cpuset-residuals)
   classifies the 16 resolved calls against `e321-d320`. Five remaining

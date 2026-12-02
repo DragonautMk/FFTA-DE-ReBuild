@@ -34,9 +34,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
-- State: suspended
+- State: active
 - Outcome: partial
-- E667 user-paused: 07odgpr4/hfft9uyv PASS; e385 Wine readers/CLI open. E655, live/translated, ports open. Lease free. On request verify hfft9uyv; stage/e667-validation.
 - E260 owns E248; E302 e275 `idrflo71` zero residual, Wine PASS. Code/full coverage, ROMDATA-01-SOIL-UPPER-NATIVE-CONTEXTS open.
 - E401 ties E291 White Flowers 3,600 code bytes to E246. E203–240/E425–510 Wine PASS (archive); E215/E207/E172 zero residual (`3blfucoi`/`dnr49xgd`/`_z04mity`).
 - TARGET-REATTACH: prior internal fallback/external read-only; both host binds now external rw.
@@ -171,12 +170,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### LOCAL-ARTIFACT-HYGIENE
 
-- State: waiting
+- State: active
 - Outcome: partial
-- Selection: Nov 28 cleanup completed. Oct 26 batch stays interrupted.
-- Verified: 25.84 GiB reclaimed, ~35 GiB free. Both HDD binds mounted at boot.
-- Missing: Oct 26 criteria. Current and leased work stay available.
-- Resume: for a requested Oct 26 recovery, review archive lines 2486–2496.
+- Selection: move completed private debug export to external target.
+- Verified: completed coverage archived and copied externally, 18 MiB freed.
+- Missing: copy blocked on external I/O; poll session 67315, PID 250301.
+- Resume: poll same handle; retain original and do not restart.
 
 ## Blockers, dependencies and shared resources
 
@@ -194,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-12-GITLINK; accidental temporary checkout tracking fixed.
-- Last verified result: Gitlink removed from index; ignore rule and preserved checkout verified; candidate checksums PASS.
-- Remaining work: Numeric decompilation metric and native/device validation remain open; E667 paused.
-- Errors or blockers: Release remains unpublished; coverage excludes Android.
-- Next action: Use candidate notes; publish or resume other work only on request.
-- References: docs/releases/v1.2.0-refresh.md; docs/development/LOCAL_ARTIFACTS.md.
+- Task: CI-RUST-CHECK ROM-free Rust tests workflow, completed.
+- Last verified result: local cargo test for 7 crates, 294 passed/0 failed; GitHub run pending.
+- Remaining work: E669 live domains, ordinary/translated paths, Linux, USA and other ROM families open; gba-core/recomp not in CI.
+- Errors or blockers: None.
+- Next action: Select the largest eligible EUR bank using current evidence.
+- References: .github/workflows/rust.yml; docs/changes/2026-12-02-add-rust-ci-workflow.json; docs/rom_data_runtime.md.

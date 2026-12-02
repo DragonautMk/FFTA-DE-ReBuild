@@ -1,0 +1,30 @@
+name: Rust tests
+on:
+  pull_request:
+  push:
+permissions:
+  contents: read
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # ROM-free unit tests for the workspace crates that build quickly on Linux.
+  # gba-core, recomp and the experimental/Android crates are not included yet;
+  # see docs/changes/2026-12-02-add-rust-ci-workflow.json.
+  tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: "1.100.0"
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang pkg-config libasound2-dev libudev-dev libx11-dev libxkbcommon-dev libwayland-dev libgtk-3-dev
+      - name: Tests
+        run: >
+          cargo test --locked
+          -p armv4t -p recomp-core -p input-config -p gamedb
+          -p screen -p gba-pack -p menu

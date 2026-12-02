@@ -667,11 +667,12 @@ changing another agent's selected goal.
   descriptors and their parameter tables contribute 606 unowned
   bytes. All six descendant banks are owned in e384.
   [Evidence](../rom_data_compact_catalog.md#e666-european-indexed-compact-obj-bank).
-- [ ] **ROMDATA-04-EUR-INDEXED-COMPACT-OBJ-BANK** publishes the
-  seven source spans and verifies both original selectors, descriptor
-  and parameter consumers, prior owners, guest equivalence and e384
-  attachment with altered backing. E667 stages these spans for e385.
-  Windows build `hfft9uyv` passes. Wine validation is pending.
+- [x] **ROMDATA-04-EUR-INDEXED-COMPACT-OBJ-BANK** passes its scoped
+  EUR/Wine proof in E667 `e358_6ir`. e385 serves 606 bytes. Original
+  selectors, all 20 descriptors, both parameter copies, e384
+  attachment, guest state and clock and CLI reuse pass. Stage
+  `mp57z9wm` retains all 183 files.
+  [Evidence](../rom_data_compact_catalog.md#e667-european-indexed-compact-obj-runtime).
 - [ ] **ROMDATA-04-EUR-INDEXED-COMPACT-OBJ-BANK-ORDINARY** establishes
   live selector domains, complete scheduling, rendering and translated
   execution for both original callers.
@@ -680,6 +681,28 @@ changing another agent's selected goal.
 - [ ] **ROMDATA-05-INDEXED-COMPACT-OBJ-BANK-USA** authenticates the
   regional descriptor tables, banks and readers. Native Windows is
   also pending.
+- [x] **ROMDATA-01-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES** passes its
+  scoped source proof in E668 `kjjep7_1`. Five counted lists, two
+  weighted tables and all 256 byte-sized getter indices identify 488
+  unowned bytes while preserving the previous owners.
+  [Evidence](../rom_data_runtime.md#e668-european-indexed-pair-and-membership-tables).
+- [x] **ROMDATA-04-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES** passes its
+  scoped EUR/Wine proof in E669 `2gxkdeaj`. Original readers, all
+  256 getter indices, previous owners, predecessor attachment and
+  CLI reuse pass on altered backing. Stage `x3b92doh` retains e386.
+  [Evidence](../rom_data_runtime.md#e669-european-indexed-pair-and-membership-runtime).
+- [ ] **ROMDATA-04-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES-ORDINARY**
+  establishes live index domains, field meaning and ordinary and
+  translated execution.
+- [ ] **ROMDATA-05-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES-LINUX** repeats
+  the source, publication and affected reader checks on native Linux.
+- [ ] **ROMDATA-05-INDEXED-PAIR-MEMBERSHIP-TABLES-USA** authenticates
+  regional sources and readers. Native Windows also remains open.
+- [ ] **ROMDATA-01-EUR-6E87FE-BANK** bounds the complete bank and its
+  original reader and producer domains, then joins source ownership to
+  e386. Wine `ou870cmv` attests 192 original halfwords, but the bank's
+  extent and guest index domains are not yet established. E670 is
+  paused; resume only on request.
 - [x] **ROMDATA-01-EUR-QUEUED-MATRIX-SOURCES** passes its scoped proof
   in E653 `uhq5u4zf`. Wine `tuz9kwhe` attests two seven-row maps,
   a four-row initializer and 13 original source literals. The e378

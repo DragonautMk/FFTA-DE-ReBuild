@@ -178,6 +178,11 @@ with `play` via `<config_dir>/gba-recomp/` (`input.cfg`, `av.cfg`). See
 cargo test            # workspace unit + integration tests, no external data needed
 ```
 
+The [Rust tests workflow](.github/workflows/rust.yml) runs the ROM-free tests
+of `armv4t`, `recomp-core`, `input-config`, `gamedb`, `screen`, `gba-pack` and
+`menu` on every push and pull request. `gba-core`, `recomp` and the
+experimental/Android crates are not part of that job yet.
+
 Conformance against external test suites and game images is data-driven
 and intentionally not in the repository — you supply your own copies
 under the gitignored `data/` directory. The conventions:

@@ -335,6 +335,24 @@ with 357 OBJ lists and 24 sequences. The e384 join identifies 606
 unowned bytes in seven spans.
 [Evidence](../rom_data_compact_catalog.md#e666-european-indexed-compact-obj-bank).
 
+**ROMDATA-04-EUR-INDEXED-COMPACT-OBJ-BANK** passes its scoped
+EUR/Wine proof in E667. e385 serves all 606 bytes. The original
+selectors, descriptors and parameter copies, e384 attachment,
+guest state and CLI reuse pass with altered backing.
+[Evidence](../rom_data_compact_catalog.md#e667-european-indexed-compact-obj-runtime).
+
+**ROMDATA-01-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES** passes its scoped
+source proof in E668. Five membership lists, two weighted tables and
+the full byte-sized domain of a pair getter identify 488 unowned
+bytes; adjacent and overlapping sources retain their existing owners.
+[Evidence](../rom_data_runtime.md#e668-european-indexed-pair-and-membership-tables).
+
+**ROMDATA-04-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES** passes its scoped
+EUR/Wine proof in E669. e386 serves the new spans, and the original
+readers, all 256 getter indices, prior owners, e385 attachment and CLI
+lifecycle pass with altered backing.
+[Evidence](../rom_data_runtime.md#e669-european-indexed-pair-and-membership-runtime).
+
 **ROMDATA-01-EUR-PHYSICAL-UNIT-OBJ-BANK scoped EUR/Wine:** E635 bounds
 all 248 directory entries and 36,072 physical cells, including the
 4,934 referenced sequences and their complete OBJ list and pixel

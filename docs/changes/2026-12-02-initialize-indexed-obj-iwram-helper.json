@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "initialize-indexed-obj-iwram-helper",
+  "title": "Initialize the IWRAM helper for indexed OBJ verification",
+  "kind": "fixed",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Initialize the original ROM-backed IWRAM copy routine in the indexed compact OBJ reader test using the existing shared test setup."
+  ],
+  "validation": [
+    "Offline Windows build o7njr4ey and Wine e358_6ir pass both original selectors, 20 descriptors, both parameter copies, 672 boundary accesses, e384 attachment, complete state and clock and two rejected invalid candidates.",
+    "The CLI creates, verifies and reuses 183 files with 181 other resources unchanged. Stage mp57z9wm retains the e385 dataset, all 17 Wine input guards pass and the server drains.",
+    "Wine t2eipnf4 exposed the missing copied helper after passing CLI lifecycle. The system Wine Bluetooth assertion in b387den6 and the temporary target mount absence are recorded. The passing run uses the verified Wine Bluetooth overlay."
+  ],
+  "limitations": [
+    "Live selector domains, complete ordinary scheduling and rendering, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/indexed_compact_obj_bank_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

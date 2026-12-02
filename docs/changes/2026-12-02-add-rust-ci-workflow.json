@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-02",
+  "slug": "add-rust-ci-workflow",
+  "title": "Run ROM-free Rust tests in CI on every push and pull request",
+  "kind": "added",
+  "platforms": [
+    "Linux CI"
+  ],
+  "changes": [
+    "Add the Rust tests workflow, which runs cargo test for armv4t, recomp-core, input-config, gamedb, screen, gba-pack and menu on Ubuntu 22.04 with the pinned 1.100.0 toolchain.",
+    "Document the workflow scope in BUILDING.md."
+  ],
+  "validation": [
+    "Ran the same cargo test command locally on Linux with the canonical target directory and no ROM: 294 tests passed, 0 failed and 13 ignored. The cold compile took 31m 54s."
+  ],
+  "limitations": [
+    "The workflow has not yet run on GitHub; the first run will confirm runtime and system dependencies.",
+    "gba-core, recomp, launcher, installer and the experimental/Android crates are not covered by this job yet. There is no build cache, so each run compiles from scratch."
+  ],
+  "files": [
+    ".github/workflows/rust.yml",
+    "BUILDING.md"
+  ],
+  "references": [
+    "BUILDING.md"
+  ]
+}

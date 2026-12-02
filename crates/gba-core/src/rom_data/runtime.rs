@@ -596,6 +596,7 @@ pub struct RuntimeResources {
     queued_matrix_sources: Option<Box<PackedTilemapFile>>,
     menu_selection_banks: Option<Box<PackedTilemapFile>>,
     flash_and_division_tables: Option<Box<PackedTilemapFile>>,
+    indexed_pair_membership_tables: Option<Box<PackedTilemapFile>>,
     audio_driver: Option<Box<AudioDriverResources>>,
     palette_effect_dispatch: Option<Box<PaletteEffectDispatchResources>>,
     palette_programs: Option<Box<PaletteProgramResources>>,
@@ -1255,6 +1256,14 @@ impl RuntimeResources {
                 PackedTilemapFile::new(file, &resource.sources)?,
             ));
         }
+        if let Some(file) = files.indexed_pair_membership_tables {
+            let resource = manifest.resources.iter()
+                .find(|item| item.id == INDEXED_PAIR_MEMBERSHIP_TABLES_ID)
+                .ok_or("Missing Indexed pair and membership tables")?;
+            resources.indexed_pair_membership_tables = Some(Box::new(
+                PackedTilemapFile::new(file, &resource.sources)?,
+            ));
+        }
         if let Some((data,_))= files.audio_driver {
             resources.audio_driver = Some(Box::new(AudioDriverResources::new(data.clone(), &source.audio_driver.as_ref().unwrap().sources, files.audio_sequences.ok_or("Missing typed audio sequence owner")?.0)?));
         }
@@ -1588,6 +1597,7 @@ impl RuntimeResources {
             queued_matrix_sources: None,
             menu_selection_banks: None,
             flash_and_division_tables: None,
+            indexed_pair_membership_tables: None,
             audio_driver: None,
             palette_effect_dispatch: None,
             palette_programs: None,
@@ -1794,6 +1804,7 @@ impl RuntimeResources {
             + self.queued_matrix_sources.as_ref().map_or(0, |i| i.resident_bytes())
             + self.menu_selection_banks.as_ref().map_or(0, |i| i.resident_bytes())
             + self.flash_and_division_tables.as_ref().map_or(0, |i| i.resident_bytes())
+            + self.indexed_pair_membership_tables.as_ref().map_or(0, |i| i.resident_bytes())
             + self.audio_driver.as_ref().map_or(0, |i| i.resident_bytes())
             + self.palette_effect_dispatch.as_ref().map_or(0, |i| i.resident_bytes())
             + self.palette_programs.as_ref().map_or(0, |i| i.resident_bytes())
@@ -2107,6 +2118,9 @@ impl RuntimeResources {
     }
     pub fn flash_and_division_tables_bus_bytes(&self) -> Option<u64> {
         self.flash_and_division_tables.as_deref().map(PackedTilemapFile::bus_bytes)
+    }
+    pub fn indexed_pair_membership_tables_bus_bytes(&self) -> Option<u64> {
+        self.indexed_pair_membership_tables.as_deref().map(PackedTilemapFile::bus_bytes)
     }
     pub fn audio_driver_stats(&self) -> Option<AudioDriverStats> {self.audio_driver.as_ref().map(|m|m.stats())}
     pub fn palette_effect_dispatch_stats(&self) -> Option<PaletteEffectDispatchStats> {self.palette_effect_dispatch.as_ref().map(|m|m.stats())}
@@ -2718,6 +2732,10 @@ impl RuntimeResources {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
             };
+            let prior = match &self.indexed_pair_membership_tables {
+                Some(data) => data.guest_read(index, rom, prior),
+                None => prior,
+            };
             let prior = match &self.audio_driver {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
@@ -3057,6 +3075,7 @@ impl crate::MemMap {
                 || resources.queued_matrix_sources.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.menu_selection_banks.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.flash_and_division_tables.as_ref().is_some_and(|data| data.overlaps(index, 4))
+                || resources.indexed_pair_membership_tables.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.copied_halfword_lookups.as_ref().is_some_and(|data| data.fixed_byte_copy_overlaps(index, 4))
         })
             || matches!(index >> 12, 0x149 | 0x14c | 0x14d | 0xa39 | 0xd97
