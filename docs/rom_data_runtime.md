@@ -767,34 +767,49 @@ back to the guest at their original addresses, are declared once in
 [`packed_sources.rs`](../crates/gba-core/src/rom_data/packed_sources.rs).
 Each `PackedSourceSpec` names the resource ID, file, format, error label, input
 guard, source spans, dependencies and the revision after which it is emitted.
+Spans are `PackedSpans::Fixed` (a verified `SOURCES` table) or
+`PackedSpans::Computed` (derived by the extractor from the ROM and the owners
+emitted before it).
 Source verification, dataset reading and writing, size budgets, runtime
 attachment, guest reads, overlap checks and the `ROM_DATA runtime=encoded` log
 line (on stderr) iterate the registry; there are no per-resource fields or
 branches.
 
-The extraction emits each entry with one `emit_packed_source` call at its
-historical manifest position, so manifests of every selectable revision stay
-byte-identical. Dataset hashes for registry entries are assigned by resource ID;
+The extraction emits each entry at its historical manifest position, so
+manifests of every selectable revision stay byte-identical: fixed entries with
+one `emit_packed_source` call, computed entries with
+`emit_computed_packed_source` after their own range function. A computed entry
+may pass an older prefix of its declared dependencies for an older revision
+(the direct tilemap transfers grew from five to nine). Dataset hashes for registry entries are assigned by resource ID;
 `set_file_hashes` receives only the other files, in manifest order.
 
 To add a table of this kind: put its verified `SOURCES` and `PACKED_BYTES` in
 its own module, define its ID/file/format/guard constants and `PRE_*` revision,
 add one registry entry, call `emit_packed_source` where the new resource belongs
 in the manifest, and bump the extractor/decoder revision. The registry unit
-tests reject out-of-order revisions, duplicate IDs or files, overlapping spans
-within or across resources, and guards that differ from the span total. Tests
+tests reject out-of-order revisions, duplicate IDs or files, missing guards,
+fixed spans that overlap within or across resources, and fixed guards that
+differ from the span total. Tests
 read the bytes with `Dataset::packed_source_bytes` and the runtime counter with
 `RuntimeResources::packed_source_bus_bytes(ID)`.
 
-The registry holds 20 resources with fixed `SOURCES` (revisions 360–386). The
-13 packed resources whose spans are computed from the ROM and earlier owners
-(tilemap streams and transfers, compact cells, background effect and screen
-banks, localized OBJ animation banks, physical audio, compact OBJ and unit OBJ
-regions, counted effect tables) still use explicit fields.
+The registry holds 30 resources in manifest order: 20 with fixed `SOURCES`
+(revisions 360–386) and 10 computed ones (type-2 and direct tilemap
+transfers, compact cells, background effect graphics and screen banks,
+localized OBJ animation banks, physical tone banks, physical compact OBJ
+region, counted effect tables and physical unit OBJ bank). Host audio reads
+reach the physical tone banks through their registry entry. The tilemap stream
+bank, tilemap transfer LZ77 inputs and type-3 transfers keep explicit fields,
+because their runtime models do more than serve packed bytes. Disjointness of
+computed spans cannot be checked statically; the refactor proof checked it
+against the real EUR extraction at every selectable revision.
 
 A Windows GNU build of the registry commits produces, under Wine, the same 184
 files as the E669 `e386-d385` dataset and passes the CLI extract, verify,
 create and no-write reuse lifecycle (`packed-registry-cli-wine-c61o_udm`).
+After the computed resources joined the registry, EUR manifests of all 85
+selectable revisions stayed identical and a Windows build again produced the
+same 184 files under Wine (`packed-computed-cli-wine-5no8liai`).
 
 ## Identity, snapshots and diagnostics
 

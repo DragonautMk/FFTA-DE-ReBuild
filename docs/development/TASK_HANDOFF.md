@@ -193,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROMDATA-PACKED-REGISTRY-WINE completed.
-- Last verified result: Wine CLI lifecycle PASS (`packed-registry-cli-wine-c61o_udm`); 184 files equal E669 e386.
-- Remaining work: 13 computed-span packed resources need a registry extension.
-- Errors or blockers: none; keep heavy writes off external `target/` (use `stage/`).
-- Next action: on request, extend the registry to computed spans.
-- References: docs/changes/2026-12-02-validate-packed-source-registry-on-wine.json.
+- Task: ROMDATA-PACKED-REGISTRY-COMPUTED completed.
+- Last verified result: 85 EUR manifests equal; Wine `packed-computed-cli-wine-5no8liai` PASS.
+- Remaining work: none for the registry; stream/LZ77/type-3 keep own models.
+- Errors or blockers: none.
+- Next action: pick a concrete ROM dependency per ROM_DATA_TODO rules.
+- References: docs/changes/2026-12-03-move-computed-packed-sources-to-registry.json.

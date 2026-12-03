@@ -2,8 +2,8 @@
 use super::{
     attach_from_directory, parse, preparation,
     tilemap_transfer_directory_tests::check_stream_bus_reads, Extraction, Manifest, MANIFEST_FILE,
-    TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID,
 };
+use gba_core::rom_data::{TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID, TILEMAP_TYPE2_ID};
 use gba_core::{ffta_rom::digest, rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{fs, ops::Range, path::PathBuf, sync::Arc};
@@ -102,7 +102,7 @@ fn check_dispatchers(
     let initial_stream = owner.tilemap_stream_bank_bytes_read().unwrap();
     for (index, case) in cases.iter().enumerate() {
         let address = MIRRORS[index % MIRRORS.len()] + case.row;
-        let initial_control = owner.tilemap_direct_bus_bytes().unwrap();
+        let initial_control = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
         let file_before = owner.tilemap_stream_bank_bytes_read().unwrap();
         let prior_before = owner.observed_tilemap_stats().unwrap().source_bytes;
         execute_dispatch(raw, rom, address, case);
@@ -115,7 +115,7 @@ fn check_dispatchers(
             managed.cpu.regs, raw.cpu.regs,
             "CPU result for {address:#x}"
         );
-        let controls = owner.tilemap_direct_bus_bytes().unwrap() - initial_control;
+        let controls = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - initial_control;
         assert_eq!(
             controls, case.control_bytes,
             "Control reads for {address:#x}"
@@ -188,8 +188,8 @@ fn european_direct_tilemap_bank_files_and_original_dispatchers() {
     fs::write(&manifest_path, previous_bytes).unwrap();
     attach_from_directory(&mut managed, dataset).unwrap();
     let legacy = managed.bus.rom_resources().unwrap();
-    assert!(legacy.tilemap_direct_bus_bytes().is_none());
-    assert!(legacy.tilemap_type2_bus_bytes().is_some());
+    assert!(legacy.packed_source_bus_bytes(TILEMAP_DIRECT_ID).is_none());
+    assert!(legacy.packed_source_bus_bytes(TILEMAP_TYPE2_ID).is_some());
     fs::write(&manifest_path, &manifest_bytes).unwrap();
     attach_from_directory(&mut managed, dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -220,10 +220,10 @@ fn european_direct_tilemap_bank_files_and_original_dispatchers() {
     }
     assert_eq!(cursor, file.len());
     managed.bus.rom[(SPLIT_DESCRIPTOR + 7) as usize] ^= 0xff;
-    let before = owner.tilemap_direct_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
     let split = MIRRORS[1] + SPLIT_DESCRIPTOR + 4;
     assert_eq!(managed.bus.read32(split), raw.bus.read32(split));
-    assert_eq!(owner.tilemap_direct_bus_bytes().unwrap() - before, 3);
+    assert_eq!(owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - before, 3);
     for span in &resource.sources {
         check_stream_bus_reads(
             &mut raw,

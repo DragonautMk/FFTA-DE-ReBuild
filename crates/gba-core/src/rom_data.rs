@@ -130,7 +130,7 @@ mod menu_selection_banks;
 mod flash_and_division_tables;
 mod indexed_pair_membership_tables;
 pub mod packed_sources;
-pub use packed_sources::{PackedSourceFiles, PackedSourceSpec, PACKED_SOURCE_RESOURCES, NO_PACKED_SOURCES};
+pub use packed_sources::{PackedSourceFiles, PackedSourceSpec, PackedSpans, PACKED_SOURCE_RESOURCES, NO_PACKED_SOURCES};
 pub mod default48;
 pub mod constructor_alternates;
 pub mod metadata14;
@@ -1103,14 +1103,41 @@ fn emit_packed_source(
     if !spec.present_at(revision) {
         return;
     }
-    let (encoded, sources) = pack_encoded_sources(rom, spec.sources.iter().cloned());
+    let PackedSpans::Fixed(ranges) = spec.sources else {
+        unreachable!("{} has computed spans", spec.id);
+    };
+    push_packed_source(result, rom, spec, ranges.iter().cloned(), spec.dependencies);
+}
+
+/// Emit a registry resource whose spans the caller derived from the ROM and
+/// the resources already emitted. The caller checks `present_at` first, since
+/// the range logic may depend on earlier resources of the same revision.
+fn emit_computed_packed_source(
+    result: &mut Extraction,
+    rom: &[u8],
+    spec: &'static PackedSourceSpec,
+    ranges: impl IntoIterator<Item = (std::ops::Range<u32>, &'static str)>,
+    dependencies: &[&str],
+) {
+    debug_assert!(spec.sources == PackedSpans::Computed, "{} has fixed spans", spec.id);
+    push_packed_source(result, rom, spec, ranges, dependencies);
+}
+
+fn push_packed_source(
+    result: &mut Extraction,
+    rom: &[u8],
+    spec: &'static PackedSourceSpec,
+    ranges: impl IntoIterator<Item = (std::ops::Range<u32>, &'static str)>,
+    dependencies: &[&str],
+) {
+    let (encoded, sources) = pack_encoded_sources(rom, ranges);
     result.manifest.coverage.push(spec.id.into());
     result.manifest.resources.push(Resource {
         id: spec.id.into(),
         path: spec.file.into(),
         format: spec.format.into(),
         sha256: String::new(),
-        dependencies: spec.dependencies.iter().map(|id| (*id).into()).collect(),
+        dependencies: dependencies.iter().map(|id| (*id).into()).collect(),
         sources,
     });
     result.packed_sources.insert(spec, encoded);
@@ -1311,16 +1338,6 @@ pub struct Extraction {
     pub tilemap_stream_bank: Option<Vec<u8>>,
     pub tilemap_transfer_lz77: Option<Vec<u8>>,
     pub tilemap_type3: Option<Vec<u8>>,
-    pub tilemap_type2: Option<Vec<u8>>,
-    pub tilemap_direct: Option<Vec<u8>>,
-    pub compact_cell_bank: Option<Vec<u8>>,
-    pub background_effect_graphics: Option<Vec<u8>>,
-    pub localized_obj_animation_banks: Option<Vec<u8>>,
-    pub background_screen_banks: Option<Vec<u8>>,
-    pub physical_audio_banks: Option<Vec<u8>>,
-    pub physical_compact_obj_region: Option<Vec<u8>>,
-    pub counted_effect_tables: Option<Vec<u8>>,
-    pub physical_unit_obj_bank: Option<Vec<u8>>,
     pub packed_sources: PackedSourceFiles,
     pub map_raster_palettes: Option<map_raster_palettes::Catalog>,
     pub auxiliary_scripts: Option<auxiliary_scripts::Catalog>,
@@ -1481,16 +1498,6 @@ pub struct BaseFiles<'a> {
     pub tilemap_stream_bank: Option<&'a [u8]>,
     pub tilemap_transfer_lz77: Option<&'a [u8]>,
     pub tilemap_type3: Option<&'a [u8]>,
-    pub tilemap_type2: Option<&'a [u8]>,
-    pub tilemap_direct: Option<&'a [u8]>,
-    pub compact_cell_bank: Option<&'a [u8]>,
-    pub background_effect_graphics: Option<&'a [u8]>,
-    pub localized_obj_animation_banks: Option<&'a [u8]>,
-    pub background_screen_banks: Option<&'a [u8]>,
-    pub physical_audio_banks: Option<&'a [u8]>,
-    pub physical_compact_obj_region: Option<&'a [u8]>,
-    pub counted_effect_tables: Option<&'a [u8]>,
-    pub physical_unit_obj_bank: Option<&'a [u8]>,
     pub packed_sources: &'a PackedSourceFiles,
     pub map_raster_palettes: Option<(&'a map_raster_palettes::MapRasterPalettes, &'a [u8])>,
     pub auxiliary_commands: Option<(&'a auxiliary_scripts::AuxiliaryCommands, &'a [u8])>,
@@ -2853,32 +2860,18 @@ impl Extraction {
                 });
                 result.tilemap_type3 = Some(encoded);
             }
-            if revision >= PRE_TILEMAP_DIRECT_REVISION {
+            if packed_sources::TILEMAP_TYPE2.present_at(revision) {
                 let firaga = &result.firaga_transfer_program.as_ref().unwrap().decoded;
                 let ranges = tilemap_type2::uncovered_ranges(rom, firaga, &result.manifest.resources)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(TILEMAP_TYPE2_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: TILEMAP_TYPE2_ID.into(),
-                    path: TILEMAP_TYPE2_FILE.into(),
-                    format: TILEMAP_TYPE2_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [
-                        OBSERVED_TILEMAP_ID, OBSERVED_TILEMAP_ROW_ID,
-                        FIRAGA_TRANSFER_PROGRAM_ID, FIRAGA_PALETTE_ROWS_ID,
-                    ].into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.tilemap_type2 = Some(encoded);
+                let spec = &packed_sources::TILEMAP_TYPE2;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision >= PRE_TILEMAP_ORIGIN_REVISION {
+            if packed_sources::TILEMAP_DIRECT.present_at(revision) {
                 let streams = streams.as_deref().ok_or("Missing direct tilemap streams")?;
-                let mut dependencies = vec![
-                    OBSERVED_TILEMAP_ROW_ID, OBSERVED_TILEMAP_DESCRIPTOR_ID,
-                    COMPACT_PRIMARY_ALIAS_ID, INDEXED_TILEMAP_CONTROLS_ID, TILEMAP_STREAM_BANK_ID,
-                ];
+                // The dependency list grew with the origin and projected-directory revisions.
+                let mut dependency_count = 5;
                 let origin_controls = if revision > PRE_TILEMAP_ORIGIN_REVISION {
-                    dependencies.push(THUMB_PC_LITERALS_ID);
+                    dependency_count = 6;
                     Some(result.indexed_tilemap_controls.as_ref().ok_or("Missing tilemap origin controls")?)
                 } else {
                     None
@@ -2894,149 +2887,53 @@ impl Extraction {
                     if ranges.windows(2).any(|pair| pair[0].0.end > pair[1].0.start) {
                         return Err("Projected tilemap controls overlap the direct transfer sources".into());
                     }
-                    dependencies.extend([
-                        TILEMAP_TRANSFER_DIRECTORY_ID, SOIL_SCOPED_VALUES_ID, FIRAGA_TRANSFER_PROGRAM_ID,
-                    ]);
+                    dependency_count = 9;
                 }
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(TILEMAP_DIRECT_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: TILEMAP_DIRECT_ID.into(),
-                    path: TILEMAP_DIRECT_FILE.into(),
-                    format: TILEMAP_DIRECT_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: dependencies.into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.tilemap_direct = Some(encoded);
+                let spec = &packed_sources::TILEMAP_DIRECT;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, &spec.dependencies[..dependency_count]);
             }
-            if revision > PRE_COMPACT_CELL_BANK_REVISION {
+            if packed_sources::COMPACT_CELL_BANK.present_at(revision) {
                 let ranges = compact_cell_bank::uncovered_ranges(rom, &result.manifest.resources)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(COMPACT_CELL_BANK_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: COMPACT_CELL_BANK_ID.into(),
-                    path: COMPACT_CELL_BANK_FILE.into(),
-                    format: COMPACT_CELL_BANK_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.compact_cell_bank = Some(encoded);
+                let spec = &packed_sources::COMPACT_CELL_BANK;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision > PRE_BACKGROUND_EFFECT_GRAPHICS_REVISION {
+            if packed_sources::BACKGROUND_EFFECT_GRAPHICS.present_at(revision) {
                 let ranges = background_effect_graphics::source_ranges(
                     rom, &result.manifest.resources,
                 )?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(BACKGROUND_EFFECT_GRAPHICS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: BACKGROUND_EFFECT_GRAPHICS_ID.into(),
-                    path: BACKGROUND_EFFECT_GRAPHICS_FILE.into(),
-                    format: BACKGROUND_EFFECT_GRAPHICS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.background_effect_graphics = Some(encoded);
+                let spec = &packed_sources::BACKGROUND_EFFECT_GRAPHICS;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision > PRE_LOCALIZED_OBJ_ANIMATION_BANKS_REVISION {
+            if packed_sources::LOCALIZED_OBJ_ANIMATION_BANKS.present_at(revision) {
                 let ranges = localized_obj_animation_banks::source_ranges(
                     rom, &result.manifest.resources,
                 )?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(LOCALIZED_OBJ_ANIMATION_BANKS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: LOCALIZED_OBJ_ANIMATION_BANKS_ID.into(),
-                    path: LOCALIZED_OBJ_ANIMATION_BANKS_FILE.into(),
-                    format: LOCALIZED_OBJ_ANIMATION_BANKS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [
-                        OBJ_STATIC_LISTS_ID,
-                        FIRAGA_INDEXED_OBJ_BANK_ID,
-                        THUMB_PC_LITERALS_ID,
-                        UI_CUSTOM_GRAPHICS_ID,
-                        INDEXED_GRAPHICS_ID,
-                    ].into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.localized_obj_animation_banks = Some(encoded);
+                let spec = &packed_sources::LOCALIZED_OBJ_ANIMATION_BANKS;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision > PRE_BACKGROUND_SCREEN_BANKS_REVISION {
+            if packed_sources::BACKGROUND_SCREEN_BANKS.present_at(revision) {
                 let ranges = background_screen_banks::source_ranges(rom, &result.manifest.resources)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(BACKGROUND_SCREEN_BANKS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: BACKGROUND_SCREEN_BANKS_ID.into(),
-                    path: BACKGROUND_SCREEN_BANKS_FILE.into(),
-                    format: BACKGROUND_SCREEN_BANKS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.background_screen_banks = Some(encoded);
+                let spec = &packed_sources::BACKGROUND_SCREEN_BANKS;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision > PRE_PHYSICAL_AUDIO_BANKS_REVISION {
+            if packed_sources::PHYSICAL_AUDIO_BANKS.present_at(revision) {
                 let ranges = physical_audio_banks::uncovered_ranges(rom, &result.manifest.resources)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(PHYSICAL_AUDIO_BANKS_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: PHYSICAL_AUDIO_BANKS_ID.into(),
-                    path: PHYSICAL_AUDIO_BANKS_FILE.into(),
-                    format: PHYSICAL_AUDIO_BANKS_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [AUDIO_DIRECTORY_ID, AUDIO_TONES_ID]
-                        .into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.physical_audio_banks = Some(encoded);
+                let spec = &packed_sources::PHYSICAL_AUDIO_BANKS;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
-            if revision > PRE_PHYSICAL_COMPACT_OBJ_REGION_REVISION {
+            if packed_sources::PHYSICAL_COMPACT_OBJ_REGION.present_at(revision) {
                 let ranges = physical_compact_obj_region::uncovered_ranges(
                     rom, &result.manifest.resources, revision > PRE_COMPACT_OBJ_SETUP_BANK_REVISION,
                     revision > PRE_INDEXED_COMPACT_OBJ_BANK_REVISION,
                 )?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(PHYSICAL_COMPACT_OBJ_REGION_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: PHYSICAL_COMPACT_OBJ_REGION_ID.into(),
-                    path: PHYSICAL_COMPACT_OBJ_REGION_FILE.into(),
-                    format: PHYSICAL_COMPACT_OBJ_REGION_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [
-                        OBJ_STATIC_LISTS_ID,
-                        COMPACT_OBJ_ANIMATIONS_ID,
-                        SECONDARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        TERTIARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        QUATERNARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        QUINARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        SENARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        SEPTENARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        OCTONARY_COMPACT_OBJ_ANIMATIONS_ID,
-                        COMPACT_OBJ_CATALOG_ID,
-                        FIRAGA_COMPACT_OBJ_BANK_ID,
-                        FIRAGA_ADJACENT_COMPACT_OBJ_BANK_ID,
-                        FIRAGA_6C12C8_OBJ_BANK_ID,
-                        THUMB_PC_LITERALS_ID,
-                    ].into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.physical_compact_obj_region = Some(encoded);
+                let spec = &packed_sources::PHYSICAL_COMPACT_OBJ_REGION;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
             emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_UPDATE_TABLES);
-            if revision > PRE_COUNTED_EFFECT_TABLES_REVISION {
+            if packed_sources::COUNTED_EFFECT_TABLES.present_at(revision) {
                 let ranges = counted_effect_tables::source_ranges(rom)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(COUNTED_EFFECT_TABLES_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: COUNTED_EFFECT_TABLES_ID.into(),
-                    path: COUNTED_EFFECT_TABLES_FILE.into(),
-                    format: COUNTED_EFFECT_TABLES_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: Vec::new(),
-                    sources,
-                });
-                result.counted_effect_tables = Some(encoded);
+                let spec = &packed_sources::COUNTED_EFFECT_TABLES;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
             emit_packed_source(&mut result, rom, revision, &packed_sources::GROUPED_SELECTION_TABLES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::FIXED_SCREEN_MAPS);
@@ -3045,33 +2942,11 @@ impl Extraction {
             emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_UI_TILEMAPS);
             emit_packed_source(&mut result, rom, revision, &packed_sources::MAP_HEIGHT_DIGITS);
             emit_packed_source(&mut result, rom, revision, &packed_sources::QUEUED_UI_MAPS);
-            if revision > PRE_PHYSICAL_UNIT_OBJ_BANK_REVISION {
+            if packed_sources::PHYSICAL_UNIT_OBJ_BANK.present_at(revision) {
                 let ranges =
                     physical_unit_obj_bank::uncovered_ranges(rom, &result.manifest.resources)?;
-                let (encoded, sources) = pack_encoded_sources(rom, ranges);
-                result.manifest.coverage.push(PHYSICAL_UNIT_OBJ_BANK_ID.into());
-                result.manifest.resources.push(Resource {
-                    id: PHYSICAL_UNIT_OBJ_BANK_ID.into(),
-                    path: PHYSICAL_UNIT_OBJ_BANK_FILE.into(),
-                    format: PHYSICAL_UNIT_OBJ_BANK_FORMAT.into(),
-                    sha256: String::new(),
-                    dependencies: [
-                        UNIT_OBJ_INITIAL_POSE_ID,
-                        UNIT_OBJ_EQUIPMENT_ID,
-                        UNIT_OBJ_NORMAL_BATTLE_ID,
-                        UNIT_OBJ_ALTERNATE_BATTLE_ID,
-                        UNIT_OBJ_SCRIPT_SPECIAL_NORMAL_ID,
-                        UNIT_OBJ_SCRIPT_SPECIAL_ALTERNATE_ID,
-                        UNIT_OBJ_SCRIPT_OVERRIDE_ID,
-                        UNIT_OBJ_SCRIPT_REGISTRY_SPECIAL_ID,
-                        UNIT_OBJ_SCRIPT_REGISTRY_GENERIC_ID,
-                        SCRIPT39_REGISTRY_POSES_ID,
-                        SCRIPT39_SPECIAL_POSES_ID,
-                        THUMB_PC_LITERALS_ID,
-                    ].into_iter().map(str::to_owned).collect(),
-                    sources,
-                });
-                result.physical_unit_obj_bank = Some(encoded);
+                let spec = &packed_sources::PHYSICAL_UNIT_OBJ_BANK;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
             emit_packed_source(&mut result, rom, revision, &packed_sources::SCREEN_PALETTE_BANK);
             emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_TILE_ATTRIBUTES);
@@ -3274,16 +3149,6 @@ impl Extraction {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: PackedSourceFiles::new(),
             map_raster_palettes: None,
             auxiliary_scripts: None,
@@ -3479,8 +3344,8 @@ impl Extraction {
             || self.tilemap_stream_bank.is_some() && self.indexed_tilemap_controls.is_none()
             || self.tilemap_transfer_lz77.is_some() && self.tilemap_transfer_directory.is_none()
             || self.tilemap_type3.is_some() && self.tilemap_transfer_lz77.is_none()
-            || self.tilemap_type2.is_some() && self.tilemap_type3.is_none()
-            || self.tilemap_direct.is_some() && self.tilemap_stream_bank.is_none()
+            || self.packed_sources.get(TILEMAP_TYPE2_ID).is_some() && self.tilemap_type3.is_none()
+            || self.packed_sources.get(TILEMAP_DIRECT_ID).is_some() && self.tilemap_stream_bank.is_none()
             || self.constructor_obj_animation.is_some() && self.obj_lists.is_none()
             || self.map_raster_palettes.is_some() && self.auxiliary_scripts.is_none()
             || self.auxiliary_scripts.is_some() && self.script_coordinates.is_none()
@@ -4752,158 +4617,12 @@ impl Extraction {
             (None, None) => {}
             _ => return Err("Missing or unexpected type-3 tilemap transfer file".into()),
         }
-        match (&self.tilemap_type2, files.tilemap_type2) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes.len() as u64 > MAX_TILEMAP_TYPE2_FILE_BYTES {
-                    return Err("Type-2 tilemap transfer file exceeds input limit".into());
-                }
-                if bytes != encoded.as_slice() {
-                    return Err("Type-2 tilemap transfer file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == TILEMAP_TYPE2_ID)
-                    .ok_or("Missing type-2 tilemap transfer resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected type-2 tilemap transfer file".into()),
-        }
-        match (&self.tilemap_direct, files.tilemap_direct) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes.len() as u64 > MAX_TILEMAP_DIRECT_FILE_BYTES {
-                    return Err("Direct tilemap transfer file exceeds input limit".into());
-                }
-                if bytes != encoded.as_slice() {
-                    return Err("Direct tilemap transfer file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == TILEMAP_DIRECT_ID)
-                    .ok_or("Missing direct tilemap transfer resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected direct tilemap transfer file".into()),
-        }
-        match (&self.compact_cell_bank, files.compact_cell_bank) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes.len() as u64 > MAX_COMPACT_CELL_BANK_FILE_BYTES {
-                    return Err("Compact-cell bank file exceeds input limit".into());
-                }
-                if bytes != encoded.as_slice() {
-                    return Err("Compact-cell bank file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == COMPACT_CELL_BANK_ID)
-                    .ok_or("Missing compact-cell bank resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected compact-cell bank file".into()),
-        }
-        match (&self.background_effect_graphics, files.background_effect_graphics) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Background effect graphics file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == BACKGROUND_EFFECT_GRAPHICS_ID)
-                    .ok_or("Missing background effect graphics resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected background effect graphics file".into()),
-        }
-        match (&self.localized_obj_animation_banks, files.localized_obj_animation_banks) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Localized OBJ animation file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == LOCALIZED_OBJ_ANIMATION_BANKS_ID)
-                    .ok_or("Missing localized OBJ animation resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected localized OBJ animation file".into()),
-        }
-        match (&self.background_screen_banks, files.background_screen_banks) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Background screen bank file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == BACKGROUND_SCREEN_BANKS_ID)
-                    .ok_or("Missing background screen bank resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected background screen bank file".into()),
-        }
-        match (&self.physical_audio_banks, files.physical_audio_banks) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Physical tone bank file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == PHYSICAL_AUDIO_BANKS_ID)
-                    .ok_or("Missing physical tone bank resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected physical tone bank file".into()),
-        }
-        match (&self.physical_compact_obj_region, files.physical_compact_obj_region) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Physical compact OBJ file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == PHYSICAL_COMPACT_OBJ_REGION_ID)
-                    .ok_or("Missing physical compact OBJ resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected physical compact OBJ file".into()),
-        }
-        match (&self.counted_effect_tables, files.counted_effect_tables) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Counted effect table file differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == COUNTED_EFFECT_TABLES_ID)
-                    .ok_or("Missing counted effect table resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected counted effect table file".into()),
-        }
-        match (&self.physical_unit_obj_bank, files.physical_unit_obj_bank) {
-            (Some(encoded), Some(bytes)) => {
-                if bytes != encoded.as_slice() {
-                    return Err("Physical unit OBJ bank differs from authenticated source".into());
-                }
-                total = total.saturating_add(bytes.len());
-                expected.resources.iter_mut()
-                    .find(|resource| resource.id == PHYSICAL_UNIT_OBJ_BANK_ID)
-                    .ok_or("Missing physical unit OBJ resource in expected manifest")?
-                    .sha256 = ffta_rom::digest(bytes);
-            }
-            (None, None) => {}
-            _ => return Err("Missing or unexpected physical unit OBJ bank".into()),
-        }
         for spec in PACKED_SOURCE_RESOURCES {
             match (self.packed_sources.get(spec.id), files.packed_sources.get(spec.id)) {
                 (Some(encoded), Some(bytes)) => {
+                    if bytes.len() as u64 > spec.max_file_bytes {
+                        return Err(format!("{} exceeds its input guard", spec.label));
+                    }
                     if bytes != encoded {
                         return Err(format!("{} differ from authenticated source", spec.label));
                     }
@@ -5784,16 +5503,6 @@ impl Extraction {
             + usize::from(self.tilemap_stream_bank.is_some())
             + usize::from(self.tilemap_transfer_lz77.is_some())
             + usize::from(self.tilemap_type3.is_some())
-            + usize::from(self.tilemap_type2.is_some())
-            + usize::from(self.tilemap_direct.is_some())
-            + usize::from(self.compact_cell_bank.is_some())
-            + usize::from(self.background_effect_graphics.is_some())
-            + usize::from(self.localized_obj_animation_banks.is_some())
-            + usize::from(self.background_screen_banks.is_some())
-            + usize::from(self.physical_audio_banks.is_some())
-            + usize::from(self.physical_compact_obj_region.is_some())
-            + usize::from(self.counted_effect_tables.is_some())
-            + usize::from(self.physical_unit_obj_bank.is_some())
             + self.packed_sources.len()
             + usize::from(self.map_raster_palettes.is_some())
             + 2 * usize::from(self.auxiliary_scripts.is_some())
@@ -6002,16 +5711,6 @@ mod tests {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -6173,16 +5872,6 @@ mod tests {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -6354,16 +6043,6 @@ mod tests {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,
@@ -6524,16 +6203,6 @@ mod tests {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: &NO_PACKED_SOURCES,
             map_raster_palettes: None,
             auxiliary_commands: None,

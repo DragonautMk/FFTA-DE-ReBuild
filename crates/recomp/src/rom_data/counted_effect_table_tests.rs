@@ -5,8 +5,8 @@ use super::{
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    COUNTED_EFFECT_TABLES_ID,
 };
+use gba_core::rom_data::COUNTED_EFFECT_TABLES_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::SourceRange,
@@ -193,7 +193,7 @@ fn european_counted_effect_tables_feed_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .counted_effect_table_bus_bytes()
+        .packed_source_bus_bytes(COUNTED_EFFECT_TABLES_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -209,7 +209,7 @@ fn european_counted_effect_tables_feed_original_readers() {
         .find(|entry| entry.id == COUNTED_EFFECT_TABLES_ID)
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
-    let packed = dataset.counted_effect_table_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(COUNTED_EFFECT_TABLES_ID).unwrap();
     assert_eq!(packed.len(), 3016);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -220,7 +220,7 @@ fn european_counted_effect_tables_feed_original_readers() {
         flip(&mut managed, span.offset, span.length);
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &proof.new_ranges);
-    let before = owner.counted_effect_table_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(COUNTED_EFFECT_TABLES_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         literal_loads(machine, &rom, &proof.reader_sites);
         edge_reader(machine, &rom, &proof.tables[0]);
@@ -228,7 +228,7 @@ fn european_counted_effect_tables_feed_original_readers() {
         direct_pair_readers(machine, &rom, &proof.tables[7..9]);
         direct_halfword_readers(machine, &rom, &proof.tables[9..]);
     }
-    let read_bytes = owner.counted_effect_table_bus_bytes().unwrap() - before;
+    let read_bytes = owner.packed_source_bus_bytes(COUNTED_EFFECT_TABLES_ID).unwrap() - before;
     assert!(read_bytes >= 3016);
     for span in &proof.new_ranges {
         flip(&mut managed, span.offset, span.length);

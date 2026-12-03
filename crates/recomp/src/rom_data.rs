@@ -120,18 +120,6 @@ use gba_core::rom_data::{
     TILEMAP_STREAM_BANK_ID, TILEMAP_STREAM_BANK_FILE, MAX_TILEMAP_STREAM_BANK_FILE_BYTES,
     TILEMAP_TRANSFER_LZ77_ID, TILEMAP_TRANSFER_LZ77_FILE, MAX_TILEMAP_TRANSFER_LZ77_FILE_BYTES,
     TILEMAP_TYPE3_ID, TILEMAP_TYPE3_FILE, MAX_TILEMAP_TYPE3_FILE_BYTES,
-    TILEMAP_TYPE2_ID, TILEMAP_TYPE2_FILE, MAX_TILEMAP_TYPE2_FILE_BYTES,
-    TILEMAP_DIRECT_ID, TILEMAP_DIRECT_FILE, MAX_TILEMAP_DIRECT_FILE_BYTES,
-    COMPACT_CELL_BANK_ID, COMPACT_CELL_BANK_FILE, MAX_COMPACT_CELL_BANK_FILE_BYTES,
-    BACKGROUND_EFFECT_GRAPHICS_FILE, BACKGROUND_EFFECT_GRAPHICS_ID, MAX_BACKGROUND_EFFECT_GRAPHICS_FILE_BYTES,
-    LOCALIZED_OBJ_ANIMATION_BANKS_FILE, LOCALIZED_OBJ_ANIMATION_BANKS_ID,
-    MAX_LOCALIZED_OBJ_ANIMATION_BANKS_FILE_BYTES,
-    BACKGROUND_SCREEN_BANKS_FILE, BACKGROUND_SCREEN_BANKS_ID, MAX_BACKGROUND_SCREEN_BANKS_FILE_BYTES,
-    PHYSICAL_AUDIO_BANKS_FILE, PHYSICAL_AUDIO_BANKS_ID, MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES,
-    PHYSICAL_COMPACT_OBJ_REGION_FILE, PHYSICAL_COMPACT_OBJ_REGION_ID,
-    MAX_PHYSICAL_COMPACT_OBJ_REGION_FILE_BYTES,
-    COUNTED_EFFECT_TABLES_FILE, COUNTED_EFFECT_TABLES_ID, MAX_COUNTED_EFFECT_TABLES_FILE_BYTES,
-    PHYSICAL_UNIT_OBJ_BANK_FILE, PHYSICAL_UNIT_OBJ_BANK_ID, MAX_PHYSICAL_UNIT_OBJ_BANK_FILE_BYTES,
     indexed_graphics::IndexedGraphics, INDEXED_GRAPHICS_ID, INDEXED_GRAPHICS_FILE, MAX_INDEXED_GRAPHICS_FILE_BYTES,
     world_records38::WorldRecords38, WORLD_RECORDS38_ID, WORLD_RECORDS38_FILE, MAX_WORLD_RECORDS38_FILE_BYTES,
     parameter_records27::ParameterRecords27, PARAMETER_RECORDS27_ID, PARAMETER_RECORDS27_FILE, MAX_PARAMETER_RECORDS27_FILE_BYTES,
@@ -2095,16 +2083,6 @@ struct Dataset {
     tilemap_stream_bank_bytes: Option<Vec<u8>>,
     tilemap_transfer_lz77_bytes: Option<Vec<u8>>,
     tilemap_type3_bytes: Option<Vec<u8>>,
-    tilemap_type2_bytes: Option<Vec<u8>>,
-    tilemap_direct_bytes: Option<Vec<u8>>,
-    compact_cell_bank_bytes: Option<Vec<u8>>,
-    background_effect_graphics_bytes: Option<Vec<u8>>,
-    localized_obj_animation_banks_bytes: Option<Vec<u8>>,
-    background_screen_banks_bytes: Option<Vec<u8>>,
-    physical_audio_banks_bytes: Option<Vec<u8>>,
-    physical_compact_obj_region_bytes: Option<Vec<u8>>,
-    counted_effect_table_bytes: Option<Vec<u8>>,
-    physical_unit_obj_bank_bytes: Option<Vec<u8>>,
     packed_source_bytes: PackedSourceFiles,
     map_raster_palettes_bytes: Option<Vec<u8>>,
     auxiliary_commands_bytes: Option<Vec<u8>>,
@@ -2269,16 +2247,6 @@ impl Dataset {
             tilemap_stream_bank: self.tilemap_stream_bank_bytes.as_deref(),
             tilemap_transfer_lz77: self.tilemap_transfer_lz77_bytes.as_deref(),
             tilemap_type3: self.tilemap_type3_bytes.as_deref(),
-            tilemap_type2: self.tilemap_type2_bytes.as_deref(),
-            tilemap_direct: self.tilemap_direct_bytes.as_deref(),
-            compact_cell_bank: self.compact_cell_bank_bytes.as_deref(),
-            background_effect_graphics: self.background_effect_graphics_bytes.as_deref(),
-            localized_obj_animation_banks: self.localized_obj_animation_banks_bytes.as_deref(),
-            background_screen_banks: self.background_screen_banks_bytes.as_deref(),
-            physical_audio_banks: self.physical_audio_banks_bytes.as_deref(),
-            physical_compact_obj_region: self.physical_compact_obj_region_bytes.as_deref(),
-            counted_effect_tables: self.counted_effect_table_bytes.as_deref(),
-            physical_unit_obj_bank: self.physical_unit_obj_bank_bytes.as_deref(),
             packed_sources: &self.packed_source_bytes,
             map_raster_palettes: self.map_raster_palettes.as_ref().zip(self.map_raster_palettes_bytes.as_deref()),
             auxiliary_commands: self.auxiliary_commands.as_ref().zip(self.auxiliary_commands_bytes.as_deref()),
@@ -2536,85 +2504,6 @@ fn read_dataset(path: &Path) -> Result<Dataset, String> {
         .any(|id| id == TILEMAP_TYPE3_ID)
         .then(|| read_bounded(&path.join(TILEMAP_TYPE3_FILE), MAX_TILEMAP_TYPE3_FILE_BYTES))
         .transpose()?;
-    let tilemap_type2_bytes = manifest.coverage.iter()
-        .any(|id| id == TILEMAP_TYPE2_ID)
-        .then(|| read_bounded(&path.join(TILEMAP_TYPE2_FILE), MAX_TILEMAP_TYPE2_FILE_BYTES))
-        .transpose()?;
-    let tilemap_direct_bytes = manifest.coverage.iter()
-        .any(|id| id == TILEMAP_DIRECT_ID)
-        .then(|| read_bounded(&path.join(TILEMAP_DIRECT_FILE), MAX_TILEMAP_DIRECT_FILE_BYTES))
-        .transpose()?;
-    let compact_cell_bank_bytes = manifest.coverage.iter()
-        .any(|id| id == COMPACT_CELL_BANK_ID)
-        .then(|| read_bounded(&path.join(COMPACT_CELL_BANK_FILE), MAX_COMPACT_CELL_BANK_FILE_BYTES))
-        .transpose()?;
-    let background_effect_graphics_bytes = manifest.coverage.iter()
-        .any(|id| id == BACKGROUND_EFFECT_GRAPHICS_ID)
-        .then(|| read_bounded(
-            &path.join(BACKGROUND_EFFECT_GRAPHICS_FILE), MAX_BACKGROUND_EFFECT_GRAPHICS_FILE_BYTES,
-        ))
-        .transpose()?;
-    let localized_obj_animation_banks_bytes = manifest.coverage.iter()
-        .any(|id| id == LOCALIZED_OBJ_ANIMATION_BANKS_ID)
-        .then(|| read_bounded(
-            &path.join(LOCALIZED_OBJ_ANIMATION_BANKS_FILE), MAX_LOCALIZED_OBJ_ANIMATION_BANKS_FILE_BYTES,
-        ))
-        .transpose()?;
-    let background_screen_banks_bytes = manifest
-        .coverage
-        .iter()
-        .any(|id| id == BACKGROUND_SCREEN_BANKS_ID)
-        .then(|| {
-            read_bounded(
-                &path.join(BACKGROUND_SCREEN_BANKS_FILE),
-                MAX_BACKGROUND_SCREEN_BANKS_FILE_BYTES,
-            )
-        })
-        .transpose()?;
-    let physical_audio_banks_bytes = manifest
-        .coverage
-        .iter()
-        .any(|id| id == PHYSICAL_AUDIO_BANKS_ID)
-        .then(|| {
-            read_bounded(
-                &path.join(PHYSICAL_AUDIO_BANKS_FILE),
-                MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES,
-            )
-        })
-        .transpose()?;
-    let physical_compact_obj_region_bytes = manifest
-        .coverage
-        .iter()
-        .any(|id| id == PHYSICAL_COMPACT_OBJ_REGION_ID)
-        .then(|| {
-            read_bounded(
-                &path.join(PHYSICAL_COMPACT_OBJ_REGION_FILE),
-                MAX_PHYSICAL_COMPACT_OBJ_REGION_FILE_BYTES,
-            )
-        })
-        .transpose()?;
-    let counted_effect_table_bytes = manifest
-        .coverage
-        .iter()
-        .any(|id| id == COUNTED_EFFECT_TABLES_ID)
-        .then(|| {
-            read_bounded(
-                &path.join(COUNTED_EFFECT_TABLES_FILE),
-                MAX_COUNTED_EFFECT_TABLES_FILE_BYTES,
-            )
-        })
-        .transpose()?;
-    let physical_unit_obj_bank_bytes = manifest
-        .coverage
-        .iter()
-        .any(|id| id == PHYSICAL_UNIT_OBJ_BANK_ID)
-        .then(|| {
-            read_bounded(
-                &path.join(PHYSICAL_UNIT_OBJ_BANK_FILE),
-                MAX_PHYSICAL_UNIT_OBJ_BANK_FILE_BYTES,
-            )
-        })
-        .transpose()?;
     let mut packed_source_bytes = PackedSourceFiles::new();
     for spec in PACKED_SOURCE_RESOURCES {
         if manifest.coverage.iter().any(|id| id == spec.id) {
@@ -2802,16 +2691,6 @@ fn read_dataset(path: &Path) -> Result<Dataset, String> {
         tilemap_stream_bank_bytes.as_ref().map_or(0, Vec::len),
         tilemap_transfer_lz77_bytes.as_ref().map_or(0, Vec::len),
         tilemap_type3_bytes.as_ref().map_or(0, Vec::len),
-        tilemap_type2_bytes.as_ref().map_or(0, Vec::len),
-        tilemap_direct_bytes.as_ref().map_or(0, Vec::len),
-        compact_cell_bank_bytes.as_ref().map_or(0, Vec::len),
-        background_effect_graphics_bytes.as_ref().map_or(0, Vec::len),
-        localized_obj_animation_banks_bytes.as_ref().map_or(0, Vec::len),
-        background_screen_banks_bytes.as_ref().map_or(0, Vec::len),
-        physical_audio_banks_bytes.as_ref().map_or(0, Vec::len),
-        physical_compact_obj_region_bytes.as_ref().map_or(0, Vec::len),
-        counted_effect_table_bytes.as_ref().map_or(0, Vec::len),
-        physical_unit_obj_bank_bytes.as_ref().map_or(0, Vec::len),
         packed_source_bytes.total_bytes(),
     )?;
     let dimensions = parse(&obj_bytes, "OBJ dimensions")?;
@@ -3267,16 +3146,6 @@ fn read_dataset(path: &Path) -> Result<Dataset, String> {
         tilemap_stream_bank_bytes,
         tilemap_transfer_lz77_bytes,
         tilemap_type3_bytes,
-        tilemap_type2_bytes,
-        tilemap_direct_bytes,
-        compact_cell_bank_bytes,
-        background_effect_graphics_bytes,
-        localized_obj_animation_banks_bytes,
-        background_screen_banks_bytes,
-        physical_audio_banks_bytes,
-        physical_compact_obj_region_bytes,
-        counted_effect_table_bytes,
-        physical_unit_obj_bank_bytes,
         packed_source_bytes,
         map_raster_palettes_bytes,
         auxiliary_commands_bytes,
@@ -3441,16 +3310,6 @@ fn check_dataset_budget(
     tilemap_stream_bank: usize,
     tilemap_transfer_lz77: usize,
     tilemap_type3: usize,
-    tilemap_type2: usize,
-    tilemap_direct: usize,
-    compact_cell_bank: usize,
-    background_effect_graphics: usize,
-    localized_obj_animation_banks: usize,
-    background_screen_banks: usize,
-    physical_audio_banks: usize,
-    physical_compact_obj_region: usize,
-    counted_effect_tables: usize,
-    physical_unit_obj_bank: usize,
     packed_sources: usize,
 ) -> Result<(), String> {
     if manifest as u64 > MAX_MANIFEST_FILE_BYTES
@@ -3603,16 +3462,6 @@ fn check_dataset_budget(
         || tilemap_stream_bank as u64 > MAX_TILEMAP_STREAM_BANK_FILE_BYTES
         || tilemap_transfer_lz77 as u64 > MAX_TILEMAP_TRANSFER_LZ77_FILE_BYTES
         || tilemap_type3 as u64 > MAX_TILEMAP_TYPE3_FILE_BYTES
-        || tilemap_type2 as u64 > MAX_TILEMAP_TYPE2_FILE_BYTES
-        || tilemap_direct as u64 > MAX_TILEMAP_DIRECT_FILE_BYTES
-        || compact_cell_bank as u64 > MAX_COMPACT_CELL_BANK_FILE_BYTES
-        || background_effect_graphics as u64 > MAX_BACKGROUND_EFFECT_GRAPHICS_FILE_BYTES
-        || localized_obj_animation_banks as u64 > MAX_LOCALIZED_OBJ_ANIMATION_BANKS_FILE_BYTES
-        || background_screen_banks as u64 > MAX_BACKGROUND_SCREEN_BANKS_FILE_BYTES
-        || physical_audio_banks as u64 > MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES
-        || physical_compact_obj_region as u64 > MAX_PHYSICAL_COMPACT_OBJ_REGION_FILE_BYTES
-        || counted_effect_tables as u64 > MAX_COUNTED_EFFECT_TABLES_FILE_BYTES
-        || physical_unit_obj_bank as u64 > MAX_PHYSICAL_UNIT_OBJ_BANK_FILE_BYTES
         || map_raster_palettes as u64 > MAX_MAP_RASTER_PALETTES_FILE_BYTES
         || auxiliary_commands as u64 > MAX_AUXILIARY_COMMANDS_FILE_BYTES
         || auxiliary_archive as u64 > MAX_AUXILIARY_ARCHIVE_FILE_BYTES
@@ -3770,16 +3619,6 @@ fn check_dataset_budget(
         .saturating_add(tilemap_stream_bank)
         .saturating_add(tilemap_transfer_lz77)
         .saturating_add(tilemap_type3)
-        .saturating_add(tilemap_type2)
-        .saturating_add(tilemap_direct)
-        .saturating_add(compact_cell_bank)
-        .saturating_add(background_effect_graphics)
-        .saturating_add(localized_obj_animation_banks)
-        .saturating_add(background_screen_banks)
-        .saturating_add(physical_audio_banks)
-        .saturating_add(physical_compact_obj_region)
-        .saturating_add(counted_effect_tables)
-        .saturating_add(physical_unit_obj_bank)
         .saturating_add(packed_sources)
         .saturating_add(map_raster_palettes)
         .saturating_add(auxiliary_commands)
@@ -4062,66 +3901,6 @@ fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<
         eprintln!(
             "ROM_DATA runtime=encoded resource={TILEMAP_TYPE3_ID} source_bytes={}",
             bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.tilemap_type2_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={TILEMAP_TYPE2_ID} source_bytes={}",
-            bytes.len()
-        );
-    }
-    if let Some(bytes) = &dataset.tilemap_direct_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={TILEMAP_DIRECT_ID} source_bytes={}",
-            bytes.len()
-        );
-    }
-    if let Some(bytes) = &dataset.compact_cell_bank_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={COMPACT_CELL_BANK_ID} source_bytes={}",
-            bytes.len()
-        );
-    }
-    if let Some(bytes) = &dataset.background_effect_graphics_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={BACKGROUND_EFFECT_GRAPHICS_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.localized_obj_animation_banks_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={LOCALIZED_OBJ_ANIMATION_BANKS_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.background_screen_banks_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={BACKGROUND_SCREEN_BANKS_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.physical_audio_banks_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={PHYSICAL_AUDIO_BANKS_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.physical_compact_obj_region_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={PHYSICAL_COMPACT_OBJ_REGION_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.counted_effect_table_bytes {
-        eprintln!(
-            "ROM_DATA runtime=encoded resource={COUNTED_EFFECT_TABLES_ID} source_bytes={}",
-            bytes.len(),
-        );
-    }
-    if let Some(bytes) = &dataset.physical_unit_obj_bank_bytes {
-        println!(
-            "ROM_DATA runtime=encoded resource={PHYSICAL_UNIT_OBJ_BANK_ID} source_bytes={}",
-            bytes.len()
         );
     }
     for (spec, bytes) in dataset.packed_source_bytes.iter() {
@@ -4830,16 +4609,6 @@ fn write_dataset_inner(
     let tilemap_stream_bank_data = source.tilemap_stream_bank.clone();
     let tilemap_transfer_lz77_data = source.tilemap_transfer_lz77.clone();
     let tilemap_type3_data = source.tilemap_type3.clone();
-    let tilemap_type2_data = source.tilemap_type2.clone();
-    let tilemap_direct_data = source.tilemap_direct.clone();
-    let compact_cell_bank_data = source.compact_cell_bank.clone();
-    let background_effect_graphics_data = source.background_effect_graphics.clone();
-    let localized_obj_animation_banks_data = source.localized_obj_animation_banks.clone();
-    let background_screen_banks_data = source.background_screen_banks.clone();
-    let physical_audio_banks_data = source.physical_audio_banks.clone();
-    let physical_compact_obj_region_data = source.physical_compact_obj_region.clone();
-    let counted_effect_table_data = source.counted_effect_tables.clone();
-    let physical_unit_obj_bank_data = source.physical_unit_obj_bank.clone();
     let packed_source_data = source.packed_sources.clone();
     let indexed_graphics_data=source.indexed_graphics.as_ref().map(|c|encode_indexed_graphics(&c.decoded)).transpose()?;
     let world_records38_data=source.world_records38.as_ref().map(|c|encode_world_records38(&c.decoded)).transpose()?;
@@ -5008,32 +4777,6 @@ fn write_dataset_inner(
     if let Some(bytes) = &tilemap_stream_bank_data {files.push(bytes);}
     if let Some(bytes) = &tilemap_transfer_lz77_data {files.push(bytes);}
     if let Some(bytes) = &tilemap_type3_data {files.push(bytes);}
-    if let Some(bytes) = &tilemap_type2_data {files.push(bytes);}
-    if let Some(bytes) = &tilemap_direct_data {files.push(bytes);}
-    if let Some(bytes) = &compact_cell_bank_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &background_effect_graphics_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &localized_obj_animation_banks_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &background_screen_banks_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &physical_audio_banks_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &physical_compact_obj_region_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &counted_effect_table_data {
-        files.push(bytes);
-    }
-    if let Some(bytes) = &physical_unit_obj_bank_data {
-        files.push(bytes);
-    }
     for (spec, bytes) in packed_source_data.iter() {
         if bytes.len() as u64 > spec.max_file_bytes {
             return Err(format!("{} exceeds its input guard", spec.label));
@@ -5197,16 +4940,6 @@ fn write_dataset_inner(
         tilemap_stream_bank_data.as_ref().map_or(0, Vec::len),
         tilemap_transfer_lz77_data.as_ref().map_or(0, Vec::len),
         tilemap_type3_data.as_ref().map_or(0, Vec::len),
-        tilemap_type2_data.as_ref().map_or(0, Vec::len),
-        tilemap_direct_data.as_ref().map_or(0, Vec::len),
-        compact_cell_bank_data.as_ref().map_or(0, Vec::len),
-        background_effect_graphics_data.as_ref().map_or(0, Vec::len),
-        localized_obj_animation_banks_data.as_ref().map_or(0, Vec::len),
-        background_screen_banks_data.as_ref().map_or(0, Vec::len),
-        physical_audio_banks_data.as_ref().map_or(0, Vec::len),
-        physical_compact_obj_region_data.as_ref().map_or(0, Vec::len),
-        counted_effect_table_data.as_ref().map_or(0, Vec::len),
-        physical_unit_obj_bank_data.as_ref().map_or(0, Vec::len),
         packed_source_data.total_bytes(),
     )?;
     write(&path.join(OBJ_DIMENSIONS_FILE), data.as_bytes())?;
@@ -5368,36 +5101,6 @@ fn write_dataset_inner(
     }
     if let Some(bytes) = &tilemap_type3_data {
         write(&path.join(TILEMAP_TYPE3_FILE), bytes)?;
-    }
-    if let Some(bytes) = &tilemap_type2_data {
-        write(&path.join(TILEMAP_TYPE2_FILE), bytes)?;
-    }
-    if let Some(bytes) = &tilemap_direct_data {
-        write(&path.join(TILEMAP_DIRECT_FILE), bytes)?;
-    }
-    if let Some(bytes) = &compact_cell_bank_data {
-        write(&path.join(COMPACT_CELL_BANK_FILE), bytes)?;
-    }
-    if let Some(bytes) = &background_effect_graphics_data {
-        write(&path.join(BACKGROUND_EFFECT_GRAPHICS_FILE), bytes)?;
-    }
-    if let Some(bytes) = &localized_obj_animation_banks_data {
-        write(&path.join(LOCALIZED_OBJ_ANIMATION_BANKS_FILE), bytes)?;
-    }
-    if let Some(bytes) = &background_screen_banks_data {
-        write(&path.join(BACKGROUND_SCREEN_BANKS_FILE), bytes)?;
-    }
-    if let Some(bytes) = &physical_audio_banks_data {
-        write(&path.join(PHYSICAL_AUDIO_BANKS_FILE), bytes)?;
-    }
-    if let Some(bytes) = &physical_compact_obj_region_data {
-        write(&path.join(PHYSICAL_COMPACT_OBJ_REGION_FILE), bytes)?;
-    }
-    if let Some(bytes) = &counted_effect_table_data {
-        write(&path.join(COUNTED_EFFECT_TABLES_FILE), bytes)?;
-    }
-    if let Some(bytes) = &physical_unit_obj_bank_data {
-        write(&path.join(PHYSICAL_UNIT_OBJ_BANK_FILE), bytes)?;
     }
     for (spec, bytes) in packed_source_data.iter() {
         write(&path.join(spec.file), bytes)?;
@@ -5794,16 +5497,6 @@ mod tests {
             tilemap_stream_bank: None,
             tilemap_transfer_lz77: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
-            physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: PackedSourceFiles::new(),
             map_raster_palettes: None,
             auxiliary_scripts: None,
@@ -6132,8 +5825,8 @@ mod tests {
         verify(&path, &source).unwrap();
         // Exercise the actual aggregate boundary without allocating that much
         // JSON. Each individual file still fits its own input guard.
-        check_dataset_budget(0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_DATASET_BYTES - MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).unwrap();
-        assert!(check_dataset_budget(0, 1, 0, 0, 0, 0, 0, 0, 0, MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_DATASET_BYTES - MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        check_dataset_budget(0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_DATASET_BYTES - MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).unwrap();
+        assert!(check_dataset_budget(0, 1, 0, 0, 0, 0, 0, 0, 0, MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MAX_DATASET_BYTES - MAX_TEXT_CATALOGS_FILE_BYTES as usize, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             .unwrap_err()
             .contains("total size"));
         for (name, limit) in [

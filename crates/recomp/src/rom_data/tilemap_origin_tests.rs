@@ -2,8 +2,8 @@
 use super::{
     attach_from_directory, parse, preparation,
     tilemap_transfer_directory_tests::check_stream_bus_reads, Extraction, Manifest, MANIFEST_FILE,
-    TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID,
 };
+use gba_core::rom_data::{TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID};
 use gba_core::{ffta_rom::digest, rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{fs, path::PathBuf, sync::Arc};
@@ -33,7 +33,7 @@ pub(super) fn read_literals(
     literals: &[Literal],
 ) -> u64 {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let initial = owner.tilemap_direct_bus_bytes().unwrap();
+    let initial = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
     for (index, literal) in literals.iter().enumerate() {
         let mirror = [0x0800_0000, 0x0a00_0000, 0x0c00_0000][index % 3];
         let reader = (mirror + literal.reader) as usize;
@@ -45,7 +45,7 @@ pub(super) fn read_literals(
             literal.offset
         );
         let register = usize::from((opcode >> 8) & 7);
-        let before = owner.tilemap_direct_bus_bytes().unwrap();
+        let before = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
         for machine in [&mut *raw, &mut *managed] {
             machine.cpu.regs = [0; 16];
             machine.cpu.regs[15] = reader as u32;
@@ -60,14 +60,14 @@ pub(super) fn read_literals(
             assert_eq!(machine.cpu.regs[15], reader as u32 + 2);
         }
         assert_eq!(
-            owner.tilemap_direct_bus_bytes().unwrap() - before,
+            owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - before,
             if literal.from_direct_file { 4 } else { 0 },
             "Origin literal owner for {:#x}",
             literal.offset,
         );
         assert_eq!(managed.cpu.regs, raw.cpu.regs);
     }
-    owner.tilemap_direct_bus_bytes().unwrap() - initial
+    owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - initial
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn european_tilemap_origin_literals_and_original_loads() {
         managed.bus.read8(0x0c00_0000 + new_literal.offset),
         !rom[offset]
     );
-    assert_eq!(old_owner.tilemap_direct_bus_bytes(), Some(0));
+    assert_eq!(old_owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID), Some(0));
     managed.bus.rom[offset] = rom[offset];
 
     fs::write(&path, &file).unwrap();

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "move-computed-packed-sources-to-registry",
+  "title": "Move the 10 computed packed-source resources to the registry",
+  "kind": "changed",
+  "platforms": [
+    "All desktop builds; European ROM data"
+  ],
+  "changes": [
+    "Add PackedSpans::Fixed/Computed to PackedSourceSpec and register type-2 and direct tilemap transfers, compact cells, background effect graphics and screen banks, localized OBJ animation banks, physical tone banks, physical compact OBJ region, counted effect tables and physical unit OBJ bank; their per-resource Extraction, BaseFiles, verification, runtime, dataset I/O and budget code (about 900 lines) is gone.",
+    "Computed entries keep their range functions at the same manifest position and are emitted with emit_computed_packed_source; presence comes from the spec, and direct tilemap transfers pass an older prefix of their dependencies for older revisions.",
+    "Registry verification now applies each entry's input guard; host audio reads reach the tone banks through their registry entry; the unit OBJ bank runtime log line moves from stdout to stderr like the other ROM_DATA lines.",
+    "Tilemap stream bank, transfer LZ77 and type-3 transfers keep explicit fields because their runtime models do more than serve packed bytes."
+  ],
+  "validation": [
+    "A temporary release harness extracted the EUR ROM at all 85 selectable revisions before (43f9235e) and after the change: manifests identical; spans of the moved resources overlap no other resource at any revision.",
+    "gba-core lib tests with --test-threads=1: 248 passed, 34 ignored; cargo check of recomp (with and without rom-data-read-audit tests) passes using the check-only ALSA stub.",
+    "Docker Windows GNU build (recomp.exe sha256 10ae660c4a0c...) under Wine, unit packed-computed-cli-wine-5no8liai: extract, verify, prepare created then reused, 184 files identical to the E669 e386-d385 dataset."
+  ],
+  "limitations": [
+    "The ROM-gated recomp reader tests and gameplay were not rerun; the bytes served are proven equal through the manifest and dataset identity only."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/runtime.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/background_effect_graphics_tests.rs",
+    "crates/recomp/src/rom_data/background_screen_bank_tests.rs",
+    "crates/recomp/src/rom_data/bg_packet_managed_tests.rs",
+    "crates/recomp/src/rom_data/compact_cell_bank_tests.rs",
+    "crates/recomp/src/rom_data/compact_obj_setup_tests.rs",
+    "crates/recomp/src/rom_data/counted_effect_table_tests.rs",
+    "crates/recomp/src/rom_data/indexed_compact_obj_bank_tests.rs",
+    "crates/recomp/src/rom_data/localized_obj_animation_bank_tests.rs",
+    "crates/recomp/src/rom_data/physical_audio_bank_tests.rs",
+    "crates/recomp/src/rom_data/physical_compact_obj_region_tests.rs",
+    "crates/recomp/src/rom_data/physical_unit_obj_bank_tests.rs",
+    "crates/recomp/src/rom_data/tilemap_direct_tests.rs",
+    "crates/recomp/src/rom_data/tilemap_directory_sources_tests.rs",
+    "crates/recomp/src/rom_data/tilemap_origin_tests.rs",
+    "crates/recomp/src/rom_data/tilemap_type2_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_runtime.md"
+  ]
+}

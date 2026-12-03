@@ -2,8 +2,9 @@
 use super::{
     attach_from_directory, parse, preparation,
     tilemap_transfer_directory_tests::{check_stream_bus_reads, replay_pair},
-    Extraction, Manifest, COMPACT_CELL_BANK_FILE, COMPACT_CELL_BANK_ID, MANIFEST_FILE,
+    Extraction, Manifest, MANIFEST_FILE,
 };
+use gba_core::rom_data::{COMPACT_CELL_BANK_FILE, COMPACT_CELL_BANK_ID};
 use gba_core::{
     ffta_rom::digest,
     rom_data::{compact_cell_bank, SourceRange},
@@ -307,7 +308,7 @@ fn european_compact_cell_bank_preparation_and_original_reads() {
             .bus
             .rom_resources()
             .unwrap()
-            .compact_cell_bank_bus_bytes(),
+            .packed_source_bus_bytes(COMPACT_CELL_BANK_ID),
         None
     );
     fs::write(&manifest_path, &manifest_bytes).unwrap();
@@ -343,7 +344,7 @@ fn european_compact_cell_bank_preparation_and_original_reads() {
             machine.bus.rom[lo as usize..hi as usize].fill(0xa5);
         }
     }
-    let before = owner.compact_cell_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap();
     for span in &sources {
         for at in lanes(span) {
             let address = ROM_BASE + at as u32;
@@ -355,7 +356,7 @@ fn european_compact_cell_bank_preparation_and_original_reads() {
         }
     }
     assert_eq!(
-        owner.compact_cell_bank_bus_bytes().unwrap() - before,
+        owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap() - before,
         31_634
     );
     for span in &sources {
@@ -364,13 +365,13 @@ fn european_compact_cell_bank_preparation_and_original_reads() {
         }
     }
 
-    let before = owner.compact_cell_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap();
     original_controls(&bank, &rom, &mut raw, &mut managed);
-    let control_reads = owner.compact_cell_bank_bus_bytes().unwrap() - before;
+    let control_reads = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap() - before;
     assert_eq!(control_reads, 886);
-    let before = owner.compact_cell_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap();
     original_records(&bank, &rom, &mut raw, &mut managed);
-    let record_reads = owner.compact_cell_bank_bus_bytes().unwrap() - before;
+    let record_reads = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap() - before;
     assert_eq!(record_reads, 4630);
     raw.bus.rom.copy_from_slice(&rom);
     managed.bus.rom.copy_from_slice(&rom);
@@ -525,7 +526,7 @@ fn european_compact_cell_bank_decodes_original_frame_output() {
         .iter()
         .find(|r| r.id == COMPACT_CELL_BANK_ID)
         .unwrap();
-    let packed = extraction.compact_cell_bank.as_ref().unwrap();
+    let packed = extraction.packed_sources.get(COMPACT_CELL_BANK_ID).unwrap();
     assert_eq!(packed.len(), 31_634);
     assert_eq!(
         digest(packed),
@@ -638,7 +639,7 @@ fn european_compact_cell_bank_in_ordinary_action() {
     }
     attach_from_directory(&mut managed, &prepared.directory).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let before = owner.compact_cell_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap();
     for span in &bank.sources {
         let start = span.offset as usize;
         let end = start + span.length as usize;
@@ -682,7 +683,7 @@ fn european_compact_cell_bank_in_ordinary_action() {
             traced_bank_bytes += event.requests * read.length as u64;
         }
     }
-    let managed_bus_bytes = owner.compact_cell_bank_bus_bytes().unwrap() - before;
+    let managed_bus_bytes = owner.packed_source_bus_bytes(COMPACT_CELL_BANK_ID).unwrap() - before;
     assert!(traced_bank_bytes > 0 && managed_bus_bytes >= traced_bank_bytes);
 
     managed.bus.rom.copy_from_slice(&rom);

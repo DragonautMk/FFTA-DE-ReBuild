@@ -567,16 +567,8 @@ pub struct RuntimeResources {
     white_flowers_isolated_values: Option<Box<WhiteFlowersIsolatedValuesResources>>,
     tilemap_transfer_directory: Option<Box<TilemapTransferDirectoryResources>>,
     tilemap_type3: Option<Box<TilemapType3Resources>>,
-    tilemap_type2: Option<Box<PackedTilemapFile>>,
-    tilemap_direct: Option<Box<PackedTilemapFile>>,
-    compact_cell_bank: Option<Box<PackedTilemapFile>>,
-    background_effect_graphics: Option<Box<PackedTilemapFile>>,
-    localized_obj_animation_banks: Option<Box<PackedTilemapFile>>,
-    background_screen_banks: Option<Box<PackedTilemapFile>>,
-    physical_audio_banks: Option<Box<PackedTilemapFile>>,
-    physical_compact_obj_region: Option<Box<PackedTilemapFile>>,
-    counted_effect_tables: Option<Box<PackedTilemapFile>>,
-    physical_unit_obj_bank: Option<Box<PackedTilemapFile>>,
+    /// Index of the physical tone banks in `packed_sources`, for host audio reads.
+    physical_audio_banks: Option<usize>,
     packed_sources: Vec<(&'static str, Box<PackedTilemapFile>)>,
     audio_driver: Option<Box<AudioDriverResources>>,
     palette_effect_dispatch: Option<Box<PaletteEffectDispatchResources>>,
@@ -1014,81 +1006,13 @@ impl RuntimeResources {
                 .ok_or("Missing type-3 tilemap transfer resource")?;
             resources.tilemap_type3 = Some(Box::new(TilemapType3Resources::new(file, &resource.sources)?));
         }
-        if let Some(file) = files.tilemap_type2 {
-            let resource = manifest.resources.iter().find(|item| item.id == TILEMAP_TYPE2_ID)
-                .ok_or("Missing type-2 tilemap transfer resource")?;
-            resources.tilemap_type2 = Some(Box::new(PackedTilemapFile::new(file, &resource.sources)?));
-        }
-        if let Some(file) = files.tilemap_direct {
-            let resource = manifest.resources.iter().find(|item| item.id == TILEMAP_DIRECT_ID)
-                .ok_or("Missing direct tilemap transfer resource")?;
-            resources.tilemap_direct = Some(Box::new(PackedTilemapFile::new(file, &resource.sources)?));
-        }
-        if let Some(file) = files.compact_cell_bank {
-            let resource = manifest.resources.iter().find(|item| item.id == COMPACT_CELL_BANK_ID)
-                .ok_or("Missing compact-cell bank resource")?;
-            resources.compact_cell_bank = Some(Box::new(PackedTilemapFile::new(file, &resource.sources)?));
-        }
-        if let Some(file) = files.background_effect_graphics {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == BACKGROUND_EFFECT_GRAPHICS_ID)
-                .ok_or("Missing background effect graphics resource")?;
-            resources.background_effect_graphics = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.localized_obj_animation_banks {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == LOCALIZED_OBJ_ANIMATION_BANKS_ID)
-                .ok_or("Missing localized OBJ animation resource")?;
-            resources.localized_obj_animation_banks = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.background_screen_banks {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == BACKGROUND_SCREEN_BANKS_ID)
-                .ok_or("Missing background screen bank resource")?;
-            resources.background_screen_banks = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.physical_audio_banks {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == PHYSICAL_AUDIO_BANKS_ID)
-                .ok_or("Missing physical tone bank resource")?;
-            resources.physical_audio_banks = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.physical_compact_obj_region {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == PHYSICAL_COMPACT_OBJ_REGION_ID)
-                .ok_or("Missing physical compact OBJ resource")?;
-            resources.physical_compact_obj_region = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.counted_effect_tables {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == COUNTED_EFFECT_TABLES_ID)
-                .ok_or("Missing counted effect table resource")?;
-            resources.counted_effect_tables = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
-        if let Some(file) = files.physical_unit_obj_bank {
-            let resource = manifest.resources.iter()
-                .find(|item| item.id == PHYSICAL_UNIT_OBJ_BANK_ID)
-                .ok_or("Missing physical unit OBJ bank")?;
-            resources.physical_unit_obj_bank = Some(Box::new(
-                PackedTilemapFile::new(file, &resource.sources)?,
-            ));
-        }
         for (spec, file) in files.packed_sources.iter() {
             let resource = manifest.resources.iter()
                 .find(|item| item.id == spec.id)
                 .ok_or_else(|| format!("Missing {}", spec.label))?;
+            if spec.id == PHYSICAL_AUDIO_BANKS_ID {
+                resources.physical_audio_banks = Some(resources.packed_sources.len());
+            }
             resources.packed_sources.push((spec.id, Box::new(
                 PackedTilemapFile::new(file, &resource.sources)?,
             )));
@@ -1397,16 +1321,7 @@ impl RuntimeResources {
             white_flowers_isolated_values: None,
             tilemap_transfer_directory: None,
             tilemap_type3: None,
-            tilemap_type2: None,
-            tilemap_direct: None,
-            compact_cell_bank: None,
-            background_effect_graphics: None,
-            localized_obj_animation_banks: None,
-            background_screen_banks: None,
             physical_audio_banks: None,
-            physical_compact_obj_region: None,
-            counted_effect_tables: None,
-            physical_unit_obj_bank: None,
             packed_sources: Vec::new(),
             audio_driver: None,
             palette_effect_dispatch: None,
@@ -1585,16 +1500,6 @@ impl RuntimeResources {
             + self.white_flowers_isolated_values.as_ref().map_or(0, |i| i.resident_bytes())
             + self.tilemap_transfer_directory.as_ref().map_or(0, |i| i.resident_bytes())
             + self.tilemap_type3.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.tilemap_type2.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.tilemap_direct.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.compact_cell_bank.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.background_effect_graphics.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.localized_obj_animation_banks.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.background_screen_banks.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.physical_audio_banks.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.physical_compact_obj_region.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.counted_effect_tables.as_ref().map_or(0, |i| i.resident_bytes())
-            + self.physical_unit_obj_bank.as_ref().map_or(0, |i| i.resident_bytes())
             + self.packed_sources.iter().map(|(_, i)| i.resident_bytes()).sum::<usize>()
             + self.audio_driver.as_ref().map_or(0, |i| i.resident_bytes())
             + self.palette_effect_dispatch.as_ref().map_or(0, |i| i.resident_bytes())
@@ -1807,51 +1712,6 @@ impl RuntimeResources {
     pub fn tilemap_type3_stats(&self) -> Option<TilemapType3Stats> {
         self.tilemap_type3.as_ref().map(|model| model.stats())
     }
-    pub fn tilemap_type2_bus_bytes(&self) -> Option<u64> {
-        self.tilemap_type2.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn tilemap_direct_bus_bytes(&self) -> Option<u64> {
-        self.tilemap_direct.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn compact_cell_bank_bus_bytes(&self) -> Option<u64> {
-        self.compact_cell_bank.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn background_effect_graphics_bus_bytes(&self) -> Option<u64> {
-        self.background_effect_graphics.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-    pub fn localized_obj_animation_bank_bus_bytes(&self) -> Option<u64> {
-        self.localized_obj_animation_banks.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-    pub fn background_screen_bank_bus_bytes(&self) -> Option<u64> {
-        self.background_screen_banks.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-    pub fn physical_audio_bank_bus_bytes(&self) -> Option<u64> {
-        self.physical_audio_banks.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-    pub fn physical_compact_obj_bus_bytes(&self) -> Option<u64> {
-        self.physical_compact_obj_region.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-
-    pub fn counted_effect_table_bus_bytes(&self) -> Option<u64> {
-        self.counted_effect_tables.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-
-
-
-
-
-
-
-    pub fn physical_unit_obj_bank_bus_bytes(&self) -> Option<u64> {
-        self.physical_unit_obj_bank.as_deref().map(PackedTilemapFile::bus_bytes)
-    }
-
-
 
     pub fn packed_source_bus_bytes(&self, id: &str) -> Option<u64> {
         self.packed_sources.iter().find(|(item, _)| *item == id).map(|(_, data)| data.bus_bytes())
@@ -1909,7 +1769,7 @@ impl RuntimeResources {
         rom.get(index..index.checked_add(N)?)?;
         let prior=self.audio_directory.as_ref().and_then(|d|d.host_read(index,rom,None));
         let prior = match &self.audio_tones{Some(t)=>t.host_read(index,rom,prior),None=>prior};
-        let prior = match &self.physical_audio_banks {
+        let prior = match self.physical_audio_banks.map(|at| &self.packed_sources[at].1) {
             Some(data) => data.host_read(index, rom, prior),
             None => prior,
         };
@@ -2146,10 +2006,6 @@ impl RuntimeResources {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
             };
-            let prior = match &self.physical_audio_banks {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
             let prior = match &self.audio_sequences {
                 Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
@@ -2352,42 +2208,6 @@ impl RuntimeResources {
             };
             let prior = match &self.tilemap_type3 {
                 Some(data) => data.file.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.tilemap_type2 {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.tilemap_direct {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.compact_cell_bank {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.background_effect_graphics {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.localized_obj_animation_banks {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.background_screen_banks {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.physical_compact_obj_region {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.counted_effect_tables {
-                Some(data) => data.guest_read(index, rom, prior),
-                None => prior,
-            };
-            let prior = match &self.physical_unit_obj_bank {
-                Some(data) => data.guest_read(index, rom, prior),
                 None => prior,
             };
             let prior = self.packed_sources.iter().fold(prior, |prior, (_, data)| data.guest_read(index, rom, prior));
@@ -2701,16 +2521,6 @@ impl crate::MemMap {
     pub(crate) fn resource_page(&self, index: usize) -> bool {
         self.rom_resources.as_ref().is_some_and(|resources| {
             resources.tilemap_type3.as_ref().is_some_and(|data| data.file.overlaps(index, 4))
-                || resources.tilemap_type2.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.tilemap_direct.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.compact_cell_bank.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.background_effect_graphics.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.localized_obj_animation_banks.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.background_screen_banks.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.physical_audio_banks.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.physical_compact_obj_region.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.counted_effect_tables.as_ref().is_some_and(|data| data.overlaps(index, 4))
-                || resources.physical_unit_obj_bank.as_ref().is_some_and(|data| data.overlaps(index, 4))
                 || resources.packed_sources.iter().any(|(_, data)| data.overlaps(index, 4))
                 || resources.copied_halfword_lookups.as_ref().is_some_and(|data| data.fixed_byte_copy_overlaps(index, 4))
         })

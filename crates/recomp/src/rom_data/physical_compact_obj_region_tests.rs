@@ -1,10 +1,11 @@
 //! Compare the original descriptor and animation readers for all E613 banks.
 use super::{
-    PHYSICAL_COMPACT_OBJ_REGION_ID, attach_dataset,
+    attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
 };
+use gba_core::rom_data::PHYSICAL_COMPACT_OBJ_REGION_ID;
 use gba_core::{Bus, Machine, ffta_rom::digest, rom_data::SourceRange};
 use serde::Deserialize;
 use std::{collections::BTreeSet, fs, sync::Arc};
@@ -222,7 +223,7 @@ fn european_physical_compact_obj_region_feeds_original_readers() {
             .bus
             .rom_resources()
             .unwrap()
-            .physical_compact_obj_bus_bytes()
+            .packed_source_bus_bytes(PHYSICAL_COMPACT_OBJ_REGION_ID)
             .is_none()
     );
     attach_dataset(&mut managed, &dataset).unwrap();
@@ -240,7 +241,7 @@ fn european_physical_compact_obj_region_feeds_original_readers() {
         .find(|entry| entry.id == PHYSICAL_COMPACT_OBJ_REGION_ID)
         .unwrap();
     assert_eq!(resource.sources, plan.new_ranges);
-    let packed = dataset.physical_compact_obj_region_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap();
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
     assert!(attach_dataset(&mut managed, &dataset).is_err());
@@ -251,7 +252,7 @@ fn european_physical_compact_obj_region_feeds_original_readers() {
     }
     let (bytes, mixed) = verify_binding(&mut raw, &mut managed, &plan.new_ranges);
     assert_eq!((bytes, mixed), (93_964, 74_592));
-    let before = owner.physical_compact_obj_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         for &row in &rows {
             descriptor_reader(machine, &rom, row);
@@ -260,7 +261,7 @@ fn european_physical_compact_obj_region_feeds_original_readers() {
             bank_readers(machine, &rom, bank);
         }
     }
-    let original_read_bytes = owner.physical_compact_obj_bus_bytes().unwrap() - before;
+    let original_read_bytes = owner.packed_source_bus_bytes(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap() - before;
     assert!(original_read_bytes > 30_000);
     for span in &plan.new_ranges {
         flip(&mut managed, span.offset, span.length);

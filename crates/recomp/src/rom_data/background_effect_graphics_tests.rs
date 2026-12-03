@@ -3,8 +3,9 @@ use super::{
     attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
-    read_dataset, BACKGROUND_EFFECT_GRAPHICS_ID,
+    read_dataset,
 };
+use gba_core::rom_data::BACKGROUND_EFFECT_GRAPHICS_ID;
 use gba_core::{rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{fs, ops::Range, sync::Arc};
@@ -140,7 +141,7 @@ fn flip_bank(machine: &mut Machine, spans: &[SourceRange]) {
 
 fn check_boundaries(raw: &mut Machine, managed: &mut Machine, sources: &[SourceRange]) -> u64 {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let before = owner.background_effect_graphics_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap();
     let mut checks = 0;
     let mut managed_bytes = 0;
     for span in sources {
@@ -166,7 +167,7 @@ fn check_boundaries(raw: &mut Machine, managed: &mut Machine, sources: &[SourceR
         }
     }
     assert_eq!(
-        owner.background_effect_graphics_bus_bytes().unwrap() - before,
+        owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap() - before,
         managed_bytes
     );
     checks
@@ -205,7 +206,7 @@ fn european_background_effect_graphics_feed_original_dma() {
         .bus
         .rom_resources()
         .unwrap()
-        .background_effect_graphics_bus_bytes()
+        .packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -223,7 +224,7 @@ fn european_background_effect_graphics_feed_original_dma() {
         .find(|item| item.id == BACKGROUND_EFFECT_GRAPHICS_ID)
         .unwrap();
     let spans = resource.sources.clone();
-    let bytes = dataset.background_effect_graphics_bytes.as_mut().unwrap();
+    let bytes = dataset.packed_source_bytes.get_mut(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap();
     let midpoint = bytes.len() / 2;
     bytes[midpoint] ^= 1;
     resource.sha256 = gba_core::ffta_rom::digest(bytes);
@@ -241,17 +242,17 @@ fn european_background_effect_graphics_feed_original_dma() {
     }
     flip_bank(&mut managed, &spans);
 
-    let before = owner.background_effect_graphics_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap();
     let mut payload_bytes = 0;
     for row in &plan.descriptors_rows {
         raw.load_state(&initial).unwrap();
         managed.load_state(&initial).unwrap();
         flip_bank(&mut managed, &spans);
-        let read_before = owner.background_effect_graphics_bus_bytes().unwrap();
+        let read_before = owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap();
         execute_transfers(&mut raw, &rom, row);
         execute_transfers(&mut managed, &rom, row);
         let payload = u64::from(row.tiles.length + row.tilemap.length);
-        let read = owner.background_effect_graphics_bus_bytes().unwrap() - read_before;
+        let read = owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap() - read_before;
         assert_eq!(
             read,
             payload + 20,
@@ -271,7 +272,7 @@ fn european_background_effect_graphics_feed_original_dma() {
             "word_dma_transfers": 100,
             "halfword_dma_rows": 500,
             "payload_bytes": payload_bytes,
-            "managed_read_bytes": owner.background_effect_graphics_bus_bytes().unwrap() - before,
+            "managed_read_bytes": owner.packed_source_bus_bytes(BACKGROUND_EFFECT_GRAPHICS_ID).unwrap() - before,
             "mixed_mirror_checks": mixed_mirror_checks,
             "out_of_projection_selector_prefixes": [25, 255],
             "full_state_and_clock_equal": true,

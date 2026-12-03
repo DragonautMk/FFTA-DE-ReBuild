@@ -3,8 +3,9 @@ use super::{
     attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
-    read_dataset, LOCALIZED_OBJ_ANIMATION_BANKS_ID,
+    read_dataset,
 };
+use gba_core::rom_data::LOCALIZED_OBJ_ANIMATION_BANKS_ID;
 use gba_core::{
     ffta_rom::digest,
     rom_data::{obj_animations::Bank, SourceRange},
@@ -185,7 +186,7 @@ fn check_timed_reads(machine: &mut Machine, bank: &Bank, sample_draw: bool) -> (
 
 fn source_reads(raw: &mut Machine, managed: &mut Machine, spans: &[SourceRange]) -> (u64, usize) {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let before = owner.localized_obj_animation_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(LOCALIZED_OBJ_ANIMATION_BANKS_ID).unwrap();
     let mut bytes = 0;
     for span in spans {
         let start = ROM + span.offset;
@@ -204,7 +205,7 @@ fn source_reads(raw: &mut Machine, managed: &mut Machine, spans: &[SourceRange])
         bytes += u64::from(span.length);
     }
     assert_eq!(
-        owner.localized_obj_animation_bank_bus_bytes().unwrap() - before,
+        owner.packed_source_bus_bytes(LOCALIZED_OBJ_ANIMATION_BANKS_ID).unwrap() - before,
         bytes
     );
     let mut roles = BTreeSet::new();
@@ -258,7 +259,7 @@ fn european_localized_obj_animation_banks_feed_original_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .localized_obj_animation_bank_bus_bytes()
+        .packed_source_bus_bytes(LOCALIZED_OBJ_ANIMATION_BANKS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -282,8 +283,8 @@ fn european_localized_obj_animation_banks_feed_original_readers() {
     }
     assert_eq!(resource.sources.len(), plan.new_ranges.len());
     let bytes = dataset
-        .localized_obj_animation_banks_bytes
-        .as_mut()
+        .packed_source_bytes
+        .get_mut(LOCALIZED_OBJ_ANIMATION_BANKS_ID)
         .unwrap();
     bytes[0] ^= 1;
     resource.sha256 = digest(bytes);
@@ -295,7 +296,7 @@ fn european_localized_obj_animation_banks_feed_original_readers() {
     }
     let (source_bytes, mirror_checks) = source_reads(&mut raw, &mut managed, &plan.new_ranges);
     assert_eq!(source_bytes, 113_870);
-    let before = owner.localized_obj_animation_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(LOCALIZED_OBJ_ANIMATION_BANKS_ID).unwrap();
     let mut frames = 0;
     let mut draw_cases = 0;
     let mut uploads = 0;
@@ -318,7 +319,7 @@ fn european_localized_obj_animation_banks_feed_original_readers() {
         uploads += usize::from(case.slot.is_none());
     }
     assert_eq!((frames, draw_cases, uploads), (4_435, 8, 3));
-    let original_read_bytes = owner.localized_obj_animation_bank_bus_bytes().unwrap() - before;
+    let original_read_bytes = owner.packed_source_bus_bytes(LOCALIZED_OBJ_ANIMATION_BANKS_ID).unwrap() - before;
     assert!(original_read_bytes > 40_000);
     for span in &plan.new_ranges {
         flip(&mut managed, span.offset, span.length);

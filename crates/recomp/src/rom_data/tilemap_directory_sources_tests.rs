@@ -3,8 +3,9 @@ use super::{
     attach_from_directory, parse, preparation,
     tilemap_origin_tests::{read_literals, Literal},
     tilemap_transfer_directory_tests::check_stream_bus_reads,
-    Extraction, Manifest, MANIFEST_FILE, TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID,
+    Extraction, Manifest, MANIFEST_FILE,
 };
+use gba_core::rom_data::{TILEMAP_DIRECT_FILE, TILEMAP_DIRECT_ID};
 use gba_core::{ffta_rom::digest, rom_data::SourceRange, Machine};
 use serde::Deserialize;
 use std::{fs, path::PathBuf, sync::Arc};
@@ -39,7 +40,7 @@ fn read_table_cells(
     cases: &[TableLoad],
 ) -> u64 {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let initial = owner.tilemap_direct_bus_bytes().unwrap();
+    let initial = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
     for (index, case) in cases.iter().enumerate() {
         let mirror = MIRRORS[index % MIRRORS.len()];
         let pc = mirror + case.reader;
@@ -54,7 +55,7 @@ fn read_table_cells(
         let displacement = u32::from((opcode >> 6) & 31) * case.width;
         let address_register = usize::from((opcode >> 3) & 7);
         let value_register = usize::from(opcode & 7);
-        let before = owner.tilemap_direct_bus_bytes().unwrap();
+        let before = owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap();
         for machine in [&mut *raw, &mut *managed] {
             machine.cpu.regs = [0; 16];
             machine.cpu.regs[15] = pc;
@@ -70,7 +71,7 @@ fn read_table_cells(
             assert_eq!(machine.cpu.regs[15], pc + 2);
         }
         assert_eq!(
-            owner.tilemap_direct_bus_bytes().unwrap() - before,
+            owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - before,
             if case.from_direct_file {
                 u64::from(case.width)
             } else {
@@ -81,7 +82,7 @@ fn read_table_cells(
         );
         assert_eq!(managed.cpu.regs, raw.cpu.regs);
     }
-    owner.tilemap_direct_bus_bytes().unwrap() - initial
+    owner.packed_source_bus_bytes(TILEMAP_DIRECT_ID).unwrap() - initial
 }
 
 #[test]
@@ -147,7 +148,7 @@ fn european_tilemap_directory_sources_and_original_loads() {
             .bus
             .rom_resources()
             .unwrap()
-            .tilemap_direct_bus_bytes(),
+            .packed_source_bus_bytes(TILEMAP_DIRECT_ID),
         Some(0)
     );
     fs::write(&path, &file).unwrap();

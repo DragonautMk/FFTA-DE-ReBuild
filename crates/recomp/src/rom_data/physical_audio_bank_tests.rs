@@ -3,8 +3,9 @@ use super::{
     attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
-    read_dataset, PHYSICAL_AUDIO_BANKS_ID,
+    read_dataset,
 };
+use gba_core::rom_data::PHYSICAL_AUDIO_BANKS_ID;
 use gba_core::{ffta_rom::digest, mp2k::MemView, rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{collections::BTreeMap, fs, sync::Arc};
@@ -175,7 +176,7 @@ fn european_physical_audio_banks_feed_original_and_host_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .physical_audio_bank_bus_bytes()
+        .packed_source_bus_bytes(PHYSICAL_AUDIO_BANKS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -192,7 +193,7 @@ fn european_physical_audio_banks_feed_original_and_host_readers() {
         .find(|entry| entry.id == PHYSICAL_AUDIO_BANKS_ID)
         .unwrap();
     assert_eq!(resource.sources, plan.new_ranges);
-    let packed = dataset.physical_audio_banks_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(PHYSICAL_AUDIO_BANKS_ID).unwrap();
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
     assert!(attach_dataset(&mut managed, &dataset).is_err());
@@ -214,7 +215,7 @@ fn european_physical_audio_banks_feed_original_and_host_readers() {
         .collect();
     assert_eq!(pcm_sources.len(), 8);
 
-    let before = owner.physical_audio_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(PHYSICAL_AUDIO_BANKS_ID).unwrap();
     for machine in [&mut raw, &mut managed] {
         assert_eq!(verify_programs(machine, &rom, &plan.banks), 499);
         for wave in &pcm_sources {
@@ -224,7 +225,7 @@ fn european_physical_audio_banks_feed_original_and_host_readers() {
             verify_cgb(machine, &rom, wave);
         }
     }
-    let original_read_bytes = owner.physical_audio_bank_bus_bytes().unwrap() - before;
+    let original_read_bytes = owner.packed_source_bus_bytes(PHYSICAL_AUDIO_BANKS_ID).unwrap() - before;
     assert_eq!(original_read_bytes, 992);
     for span in &plan.new_ranges {
         flip(&mut managed, span.offset, span.length);

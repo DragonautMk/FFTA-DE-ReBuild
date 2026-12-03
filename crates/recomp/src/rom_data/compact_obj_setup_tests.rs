@@ -1,12 +1,13 @@
 //! Verify the original European setup readers and compact OBJ constructor inputs.
 
 use super::{
-    PHYSICAL_COMPACT_OBJ_REGION_ID, attach_dataset,
+    attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
     read_dataset,
     screen_update_table_tests::check_boundaries,
 };
+use gba_core::rom_data::PHYSICAL_COMPACT_OBJ_REGION_ID;
 use gba_core::{
     Bus, Machine,
     ffta_rom::{EUROPE_SHA256, digest},
@@ -188,7 +189,7 @@ fn european_compact_obj_setups_feed_original_readers() {
         .iter()
         .map(|span| span.length as usize)
         .sum::<usize>();
-    let encoded = dataset.physical_compact_obj_region_bytes.as_mut().unwrap();
+    let encoded = dataset.packed_source_bytes.get_mut(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap();
     encoded[offset] ^= 1;
     let span = &mut resource.sources[first];
     span.sha256 = digest(&encoded[offset..offset + span.length as usize]);
@@ -215,10 +216,10 @@ fn european_compact_obj_setups_feed_original_readers() {
     );
     flip(&mut managed, raw_neighbor, 2);
 
-    let before = active.physical_compact_obj_bus_bytes().unwrap();
+    let before = active.packed_source_bus_bytes(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap();
     assert_eq!(read_original_setups(&mut raw, &rom), 11);
     assert_eq!(read_original_setups(&mut managed, &rom), 11);
-    let read_bytes = active.physical_compact_obj_bus_bytes().unwrap() - before;
+    let read_bytes = active.packed_source_bus_bytes(PHYSICAL_COMPACT_OBJ_REGION_ID).unwrap() - before;
     assert!(
         read_bytes >= 256,
         "compact OBJ source bytes read {read_bytes}"

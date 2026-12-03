@@ -6,8 +6,8 @@ use super::{
     map_height_digits_tests::{drain_transfer_queue, install_transfer_queue_code},
     read_dataset,
     screen_update_table_tests::check_boundaries,
-    PHYSICAL_UNIT_OBJ_BANK_ID,
 };
+use gba_core::rom_data::PHYSICAL_UNIT_OBJ_BANK_ID;
 use gba_core::{
     ffta_rom::{digest, EUROPE_SHA256},
     rom_data::{
@@ -162,7 +162,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
         .bus
         .rom_resources()
         .unwrap()
-        .physical_unit_obj_bank_bus_bytes()
+        .packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -179,7 +179,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
         .unwrap();
     assert_eq!(resource.sources, proof.new_ranges);
     assert_eq!(resource.sources.len(), 4751);
-    let packed = dataset.physical_unit_obj_bank_bytes.as_mut().unwrap();
+    let packed = dataset.packed_source_bytes.get_mut(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap();
     assert_eq!(packed.len(), 154032);
     packed[0] ^= 1;
     resource.sha256 = digest(packed);
@@ -236,7 +236,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
     }
     let boundaries = check_boundaries(&mut raw.bus, &mut managed.bus, &boundary_spans);
 
-    let before = owner.physical_unit_obj_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap();
     let mut reset_cells = 0;
     let mut null_cells = 0;
     let mut aliases = 0;
@@ -277,7 +277,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
         }
     }
     assert_eq!((reset_cells, null_cells, aliases), (11596, 10717, 6));
-    assert!(owner.physical_unit_obj_bank_bus_bytes().unwrap() - before >= 46384);
+    assert!(owner.packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap() - before >= 46384);
 
     let mut affected_sequences = 0;
     let mut commands = BTreeMap::new();
@@ -324,7 +324,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
 
     install_transfer_queue_code(&mut raw, &rom);
     install_transfer_queue_code(&mut managed, &rom);
-    let before_uploads = owner.physical_unit_obj_bank_bus_bytes().unwrap();
+    let before_uploads = owner.packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap();
     let mut novel_pixels = 0;
     for (&pixel, &(frame, len, novel)) in &uploads {
         for machine in [&mut raw, &mut managed] {
@@ -334,7 +334,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
     }
     assert_eq!((uploads.len(), novel_pixels), (138, 45120));
     assert!(
-        owner.physical_unit_obj_bank_bus_bytes().unwrap() - before_uploads
+        owner.packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap() - before_uploads
             >= u64::from(novel_pixels)
     );
     for span in &altered {
@@ -352,7 +352,7 @@ fn european_physical_unit_obj_bank_feeds_original_pose_and_dma_readers() {
         "dma_cases": uploads.len(),
         "new_dma_bytes": novel_pixels,
         "mixed_mirror_boundary_checks": boundaries,
-        "original_read_bytes": owner.physical_unit_obj_bank_bus_bytes().unwrap() - before,
+        "original_read_bytes": owner.packed_source_bus_bytes(PHYSICAL_UNIT_OBJ_BANK_ID).unwrap() - before,
         "predecessor_attached": true,
         "invalid_candidates_rejected": 2,
         "full_state_and_clock_equal": true,

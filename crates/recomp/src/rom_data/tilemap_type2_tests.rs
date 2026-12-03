@@ -2,8 +2,8 @@
 use super::{
     attach_from_directory, parse, preparation,
     tilemap_transfer_directory_tests::check_stream_bus_reads, Extraction, Manifest, MANIFEST_FILE,
-    TILEMAP_TYPE2_FILE, TILEMAP_TYPE2_ID,
 };
+use gba_core::rom_data::{TILEMAP_TYPE2_FILE, TILEMAP_TYPE2_ID};
 use gba_core::{ffta_rom::digest, rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{fs, ops::Range, path::PathBuf, sync::Arc};
@@ -75,7 +75,7 @@ fn check_original_lists(
     lists: &[ListCase],
 ) -> (u64, usize) {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let start = owner.tilemap_type2_bus_bytes().unwrap();
+    let start = owner.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap();
     for machine in [&mut *raw, &mut *managed] {
         install_rectangle_copy(machine, rom);
         machine.bus.ffta_sprites.enabled = false;
@@ -90,7 +90,7 @@ fn check_original_lists(
                 .copy_from_slice(&rom[copy.source..copy.source + copy.length]);
             copied += copy.length;
         }
-        let before = owner.tilemap_type2_bus_bytes().unwrap();
+        let before = owner.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap();
         for machine in [&mut *raw, &mut *managed] {
             start_list(machine, address);
             finish_list(machine, address);
@@ -100,7 +100,7 @@ fn check_original_lists(
             );
         }
         assert_eq!(
-            owner.tilemap_type2_bus_bytes().unwrap() - before,
+            owner.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap() - before,
             list.file_bytes_read,
             "Unexpected file-backed reads for {address:#x}"
         );
@@ -109,7 +109,7 @@ fn check_original_lists(
             "CPU result for {address:#x}"
         );
     }
-    (owner.tilemap_type2_bus_bytes().unwrap() - start, copied)
+    (owner.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap() - start, copied)
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn european_type2_bank_files_and_original_lists() {
     fs::write(&manifest_path, old_bytes).unwrap();
     attach_from_directory(&mut managed, dataset).unwrap();
     let legacy = managed.bus.rom_resources().unwrap();
-    assert!(legacy.tilemap_type2_bus_bytes().is_none());
+    assert!(legacy.packed_source_bus_bytes(TILEMAP_TYPE2_ID).is_none());
     assert!(legacy.tilemap_type3_stats().is_some());
     fs::write(&manifest_path, &manifest_bytes).unwrap();
     attach_from_directory(&mut managed, dataset).unwrap();
@@ -193,10 +193,10 @@ fn european_type2_bank_files_and_original_lists() {
         *byte = !*byte;
     }
     // One word starts in the previously owned cells and ends in the new file.
-    let before = active.tilemap_type2_bus_bytes().unwrap();
+    let before = active.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap();
     let split = 0x0a00_0000 + 0xae6dbe;
     assert_eq!(managed.bus.read32(split), raw.bus.read32(split));
-    assert_eq!(active.tilemap_type2_bus_bytes().unwrap() - before, 2);
+    assert_eq!(active.packed_source_bus_bytes(TILEMAP_TYPE2_ID).unwrap() - before, 2);
     for span in &resource.sources {
         check_stream_bus_reads(
             &mut raw,

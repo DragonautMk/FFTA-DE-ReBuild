@@ -3,8 +3,9 @@ use super::{
     attach_dataset,
     direct_byte_copy_tests::{flip, input, same_state},
     indexed_reader_bank_tests::{execute_until, initialize},
-    read_dataset, BACKGROUND_SCREEN_BANKS_ID,
+    read_dataset,
 };
+use gba_core::rom_data::BACKGROUND_SCREEN_BANKS_ID;
 use gba_core::{ffta_rom::digest, rom_data::SourceRange, Bus, Machine};
 use serde::Deserialize;
 use std::{fs, ops::Range, sync::Arc};
@@ -161,7 +162,7 @@ fn upload_map(machine: &mut Machine, rom: &[u8], screen: &Screen) {
 
 fn check_boundaries(raw: &mut Machine, managed: &mut Machine, sources: &[SourceRange]) -> u64 {
     let owner = managed.bus.rom_resources().unwrap().clone();
-    let before = owner.background_screen_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID).unwrap();
     let mut checks = 0;
     let mut managed_bytes = 0;
     for span in sources {
@@ -187,7 +188,7 @@ fn check_boundaries(raw: &mut Machine, managed: &mut Machine, sources: &[SourceR
         }
     }
     assert_eq!(
-        owner.background_screen_bank_bus_bytes().unwrap() - before,
+        owner.packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID).unwrap() - before,
         managed_bytes
     );
     checks
@@ -224,7 +225,7 @@ fn european_background_screen_banks_feed_original_uploads() {
         .bus
         .rom_resources()
         .unwrap()
-        .background_screen_bank_bus_bytes()
+        .packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID)
         .is_none());
     attach_dataset(&mut managed, &dataset).unwrap();
     let owner = managed.bus.rom_resources().unwrap().clone();
@@ -241,7 +242,7 @@ fn european_background_screen_banks_feed_original_uploads() {
         .find(|row| row.id == BACKGROUND_SCREEN_BANKS_ID)
         .unwrap();
     assert_eq!(resource.sources, plan.new_ranges);
-    let bytes = dataset.background_screen_banks_bytes.as_mut().unwrap();
+    let bytes = dataset.packed_source_bytes.get_mut(BACKGROUND_SCREEN_BANKS_ID).unwrap();
     bytes[0] ^= 1;
     resource.sha256 = digest(bytes);
     assert!(attach_dataset(&mut managed, &dataset).is_err());
@@ -254,9 +255,9 @@ fn european_background_screen_banks_feed_original_uploads() {
     let [extra] = plan.storage_rows_outside_dimensions;
     assert_eq!(extra.length, 74);
     flip(&mut managed, extra.offset, extra.length);
-    let before = owner.background_screen_bank_bus_bytes().unwrap();
+    let before = owner.packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID).unwrap();
     assert_eq!(managed.bus.read16(ROM_BASE + extra.offset), !0x03ff);
-    assert_eq!(owner.background_screen_bank_bus_bytes().unwrap(), before);
+    assert_eq!(owner.packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID).unwrap(), before);
 
     for machine in [&mut raw, &mut managed] {
         machine.bus.write32(0x0201_59c8, QUEUE_CONTEXT);
@@ -273,7 +274,7 @@ fn european_background_screen_banks_feed_original_uploads() {
         chunks += counts[0];
     }
     assert_eq!(chunks, 18);
-    let original_read_bytes = owner.background_screen_bank_bus_bytes().unwrap() - before;
+    let original_read_bytes = owner.packed_source_bus_bytes(BACKGROUND_SCREEN_BANKS_ID).unwrap() - before;
     assert_eq!(original_read_bytes, 103_460);
     for span in &plan.new_ranges {
         flip(&mut managed, span.offset, span.length);
