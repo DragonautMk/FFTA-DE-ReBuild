@@ -34,7 +34,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
-- State: active
+- State: suspended
 - Outcome: partial
 - E260 owns E248; E302 e275 `idrflo71` zero residual, Wine PASS. Code/full coverage, ROMDATA-01-SOIL-UPPER-NATIVE-CONTEXTS open.
 - E401 ties E291 White Flowers 3,600 code bytes to E246. E203–240/E425–510 Wine PASS (archive); E215/E207/E172 zero residual (`3blfucoi`/`dnr49xgd`/`_z04mity`).
@@ -193,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROMDATA-01-EUR-6E87FE-BANK (E670) completed.
-- Last verified result: e387 Wine `e670-tiered-draw-rows-wine-zh72dwl3` PASS.
-- Remaining work: E670 ordinary/Linux/USA items in recovery checklist.
-- Errors or blockers: none; failed stage `dsqdk66h` kept (test bug, fixed).
-- Next action: pick the next bank per ROM_DATA_TODO progress rules.
-- References: docs/rom_data_gameplay.md#e670-european-tiered-draw-rows.
+- Task: E681 EUR compact OBJ caller sources; suspended by user.
+- Last verified result: e392 PASS; E681 Wine readers m0g5z0l_/jdqje499 PASS.
+- Remaining work: Prove four static caller sources and resolve two RAM producers; Linux/USA open.
+- Errors or blockers: Proof driver prepared but not run; both Wine servers drained.
+- Next action: Resume only on request; verify prepared E681 proof before runtime.
+- References: stage/e681-validation/proof.py; docs/rom_data_compact_catalog.md#e613-european-physical-compact-obj-region.

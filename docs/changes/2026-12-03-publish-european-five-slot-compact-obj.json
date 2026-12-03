@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "publish-european-five-slot-compact-obj",
+  "title": "Publish European five-slot compact OBJ sources",
+  "kind": "added",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Extend the revisioned physical compact OBJ resource with all E673 descriptor, selector, parameter and reader-literal spans while preserving the original bank and neighbor ownership."
+  ],
+  "validation": [
+    "Windows build m7wwj_wb and Wine p0__vs3c pass original readers, all nine descriptors, five parameter copies, four out-of-table indices, boundary and mirror checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains."
+  ],
+  "limitations": [
+    "Live producer domains, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/physical_compact_obj_region.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/five_slot_compact_obj_tests.rs",
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_CLOSED.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

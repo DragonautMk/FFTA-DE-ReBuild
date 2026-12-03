@@ -2357,6 +2357,62 @@ final state and clock are equal. The verified dataset is kept in
 The semantic meaning of the rows, ordinary gameplay use, translated execution,
 save-restored values of `02001f6a`, Linux, USA and native Windows remain open.
 
+## E671 European configuration and callback sources
+
+Original code at `08061e00` copies a 16-byte source record selected by a
+byte from `3976e8`. Its later switch handles values 1 through 7, but the
+copy occurs before that switch and the reader itself does not impose that
+limit. Eight physical 16-byte slots precede an eight-byte selector table at
+`397768`; the first 14 bytes of slot zero are already owned by
+`graphics.obj-static-lists`. The three selector readers use offsets 0 through
+6, minus one through 7, and 1 through 7 respectively. The minus-one case
+reads the preceding byte when its input is zero.
+
+Two original readers select words from `397770` using a byte-sized index and
+dispatch them through `08145c08`, whose original instruction branches to the
+loaded address. The physical run before the next independently owned OBJ
+list at `397884` contains 69 distinct, ordered Thumb pointers. The dispatcher
+does not check that count: indices beyond it keep their original address and
+must not be rejected by resource loading. A second original path loads the
+first slot as an OBJ list through the existing draw wrapper. Seven original
+PC-relative literals reference these physical sources.
+
+Wine source unit `ym9aqezj` checks 1,032 attested original halfwords, the
+seven reader literals, four bounded direct-call censuses and the physical
+source layout against e387. The ownership join identifies 426 unowned bytes
+in ten spans and 28 neighboring or overlapping bytes owned by
+`graphics.obj-static-lists`. All 18 protected inputs pass and the Wine server
+drains. Result SHA-256
+`2841eddd64f6685c8f23fb11c07300d914f4b5b98b10953cc803f261a91b42a1`.
+The physical layout is not a bound on live guest indices. Runtime publication,
+verified in E672 below, does not establish the actual producers and domains.
+Ordinary and translated paths, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E672 European configuration and callback runtime
+
+`e388-d387` publishes the E671 spans as
+`engine.configuration-callback-sources` with a dependency on the existing
+OBJ static-list owner. Original addresses and unchecked guest indexing remain
+unchanged.
+
+Windows build `yo_da1mg` and Wine unit `7uokr8om` pass. With the new sources
+and both neighboring OBJ lists altered in the managed ROM backing, the
+original readers exercise seven literal loads, 13 configuration copies through
+the relocated IWRAM helper, 23 selector cases and all 69 callback entries
+through each original dispatcher. Callback execution stops at entry. Eight
+out-of-table reads cover the following OBJ owner and a later raw address;
+the 960 mixed-width mirror boundaries and a separate raw-neighbor check pass.
+Complete guest state and clock match the raw machine.
+
+The CLI creates, verifies and reuses 186 files with all 184 preceding resources
+byte-identical. e387 attaches and two invalid candidates preserve the active
+attachment. All six protected Wine inputs pass and the server drains. Stage
+`qsntvba4` retains the e388 dataset. Result SHA-256
+`1342117d8d82b1a451f3126e288325a8469f4a7b583d21ec7988c57a104afa2d`.
+Live producer domains, ordinary and translated execution, Linux, USA and
+native Windows remain in the recovery checklist.
+
 ## Ordinary item effect parameters in the European Monster Bank
 
 Production4620is warning-free and restores canonical Windows SHA f3e277db…;

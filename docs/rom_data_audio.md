@@ -995,3 +995,59 @@ the tested generation. Other schedules and consumers, Linux, USA and native
 Windows remain open. Historical audio-directory fixtures are revision-pinned
 and need adaptation before being reused. No performance measurements were
 performed.
+
+## E679 European conditional M4A note-byte view
+
+The original note reader at `081487cc` uses a saved byte as its key. Eight
+type `40` tones index byte views rooted at `14f154`, `14f1c0`, `14f22c`,
+`14f298`, `14f304`, `14f358`, `14f3ac` and `14f3f4`; the selected byte indexes
+the 12-byte tone records at `14d9fc`. The type `80` rhythm tone at `14da08`
+uses the saved byte directly to index records rooted at `14dd38`, and uses a
+leaf record's fixed key. The reader skips child records with either split bit
+set instead of descending recursively.
+
+The 256 possible saved-byte values are a conditional address view, not a
+claim about physically bounded keymaps or ordinary playback. In particular,
+the earlier rejected generic key sweep did not establish map ownership. E611
+subsequently authenticated the physical tone banks, allowing this separate
+audit to join every conditional target to an existing owner. The eight views
+overlap across `14f154..14f4f4`; their combined tone targets are 325 records
+at `14d9fc..14e938`. Their leaf records reference 212 distinct PCM extents
+and eight CGB wave blocks, all already owned by the audio resources. Of the
+1,516,147 distinct planned source bytes, 1,515,698 are owned and 449 bytes
+in 29 spans needed publication without displacing existing aliases.
+
+Wine reader audit `b5berq0p` authenticates 194 original halfwords; source and
+ownership audit `cttdyl0d` passes against `e391-d390` and drains the Wine
+server. The latter result has SHA-256
+`6bf62e52c8128545968d62604e0db6729a01b6c51a80585f60d23977118ee395`.
+Physical keymap bounds, live key producers, ordinary and translated playback,
+Linux, USA and native Windows remain open.
+
+## E680 European conditional note runtime
+
+EUR `e392-d391` extends `audio.physical-tone-banks` with the 449 uncovered
+bytes of the E679 conditional byte views. The existing sequence-derived tone
+and CGB owners retain their overlapping bytes. The extractor checks the eight
+parent pointers and the rhythm root without imposing new guest key limits;
+earlier dataset revisions retain their previous resource layout.
+
+Wine `7m5bxhu9` verifies all 2,048 map and 256 rhythm byte cases through the
+original note reader, including split-child skips and rhythm fixed keys. It
+compares all 928 view bytes through the guest bus and MP2K host view, checks
+3,654 mixed-width and mirrored boundary reads, and observes 1,823 original
+reader bytes from the physical owner. The backing view and 325 tone records
+are altered in the managed machine during these checks; complete saved state
+and guest clock match the raw machine after restoration. The previous dataset
+attaches and two invalid candidate datasets are rejected without replacing the
+active owner.
+
+Wine CLI unit `myt4_09e` created, verified and reused 186 files with the other
+184 resources unchanged. Its initial reader test failed only because the
+expected boundary count was half the checks executed; the corrected test
+reused its retained dataset. Both Wine servers drained. The dataset manifest
+SHA-256 is `0de4fedad3c306f8ed0a484820101e2f2d921c59b060e4e39d47ad5bd40b7161`;
+the physical audio resource SHA-256 is
+`5e29374485fee77964e084d7158a765d72e4ecb2cd3b20e5f264176539c58afb`.
+Physical keymap boundaries, ordinary and translated playback, Linux, USA and
+native Windows remain open. No performance measurements were made.

@@ -30672,3 +30672,75 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: seven 58-byte rows `6e87fe..6e8994` and four literals bounded; builder `0cf994`; producers of `02001f6a` limited to 0..6 (`0372ec`, `12fdb4`); served in e387-d386; Wine CLI and original-builder test PASS; gba-core serial 248 passed.
 - Evidence: `stage/e614-validation/wine/target/validation/units/e670-tiered-draw-rows-wine-zh72dwl3`; stage `e670-e387-stage-7_c0l0ee`; docs/changes/2026-12-03-serve-european-tiered-draw-rows.json.
 - Limits: first run `dsqdk66h`/`d9f2i5ge` failed on a wrong neighbour byte in the test (owned by trade-parameters), kept as diagnostics. Ordinary, translated, Linux, USA, native Windows pending.
+
+
+### E671-EUR-CONFIGURATION-CALLBACK-SOURCES
+
+- Outcome: completed.
+- Verified criteria: Eight physical 16-byte slots, eight selector bytes, 69 Thumb callback pointers and seven reader literals, without adding guest index bounds; 426 unowned bytes and 28 bytes under existing OBJ ownership.
+- Evidence: Wine ym9aqezj PASS, 1,032 attested original halfwords, 18 protected inputs and drained server. See docs/rom_data_gameplay.md#e671-european-configuration-and-callback-sources.
+- Limits: Runtime publication, live producers and domains, ordinary/translated paths, Linux, USA and native Windows remain open in the recovery checklist.
+
+
+### E672-EUR-CONFIGURATION-CALLBACK-RUNTIME
+
+- Outcome: completed.
+- Verified criteria: e388 publishes 426 bytes with the prior OBJ dependency; original copies, selectors, 138 callback-entry dispatches, outside-table and boundary reads, predecessor attachment, invalid candidates, CLI lifecycle and equal state/clock pass under Wine.
+- Evidence: Windows build yo_da1mg and Wine 7uokr8om PASS; server drained. Stage qsntvba4 retains e388. See docs/rom_data_gameplay.md#e672-european-configuration-and-callback-runtime.
+- Limits: Live producers and domains, ordinary/translated paths, Linux, USA and native Windows remain open in the recovery checklist.
+
+### E673 EUR five-slot compact OBJ sources
+
+- Outcome: completed
+- Verified criteria: Nine descriptors, five parameter records, four literals and all seven descendant banks authenticated against e388; 382 source bytes remain to publish.
+- Evidence: Wine 5hbpjzqg and 9n324qil; docs/rom_data_compact_catalog.md#e673-european-five-slot-compact-obj-sources.
+- Limits: Runtime publication, live producers and domains, ordinary/translated paths and deferred platforms remain open.
+
+### E674 EUR five-slot compact OBJ runtime
+
+- Outcome: completed
+- Verified criteria: e389 publishes all 382 E673 bytes, preserves existing sources and e388 compatibility, and serves the tested original Wine readers and CLI lifecycle.
+- Evidence: Windows build m7wwj_wb, Wine p0__vs3c and e389 stage d3c3ccrd; docs/rom_data_compact_catalog.md#e674-european-five-slot-compact-obj-runtime.
+- Limits: Live producers and domains, ordinary/translated paths and deferred platforms remain open.
+
+### E675 EUR shared indexed compact OBJ source families
+
+- Outcome: completed
+- Verified criteria: Both indexed families, 29 descriptors, all 15 descendant banks, original readers and prior aliases authenticated against e389; 883 bytes remain to publish.
+- Evidence: Wine 0i605e9h; docs/rom_data_compact_catalog.md#e675-european-shared-indexed-compact-obj-families.
+- Limits: Runtime publication, live producers and domains, other indexed families, ordinary/translated paths and deferred platforms remain open.
+
+### E676 EUR shared indexed compact OBJ runtime
+
+- Outcome: completed
+- Verified criteria: e390 publishes all 883 E675 bytes, preserves existing sources and e389 compatibility, and serves the tested original Wine readers and CLI lifecycle.
+- Evidence: Windows build bkdxp_4f, Wine r2kbh1t2 and e390 stage a140895a; docs/rom_data_compact_catalog.md#e676-european-shared-indexed-compact-obj-runtime.
+- Limits: Live producers and domains, other indexed families, ordinary/translated paths and deferred platforms remain open.
+
+### E677 EUR compact OBJ constructor source families
+
+- Outcome: completed
+- Verified criteria: Nine pointer directories, six direct groups, 69 descriptors and all 29 descendant banks authenticated against e390; 1,866 bytes remain to publish.
+- Evidence: Wine 1ch9tm3t and 6tjs2xg3; docs/rom_data_compact_catalog.md#e677-european-remaining-compact-obj-constructor-sources.
+- Limits: Runtime publication, live producer domains, other constructor families, ordinary/translated paths and deferred platforms remain open.
+
+### E678 EUR compact OBJ constructor runtime
+
+- Outcome: completed
+- Verified criteria: e391 publishes all 1,866 E677 bytes, preserves existing sources and e390 compatibility, and serves the tested original Wine readers and CLI lifecycle.
+- Evidence: Windows build qh0ygfo2, Wine c55k53wn and e391 stage hhqpd9wd; docs/rom_data_compact_catalog.md#e678-european-compact-obj-constructor-runtime.
+- Limits: Live producers and domains, other constructor families, ordinary/translated paths and deferred platforms remain open.
+
+### E679 EUR M4A conditional note sources
+
+- Outcome: completed
+- Verified criteria: Eight map views and the rhythm selector join all byte targets to 325 previously owned tone records and 220 wave inputs; 449 bytes remain for runtime publication.
+- Evidence: Wine b5berq0p and cttdyl0d; docs/rom_data_audio.md#e679-european-conditional-m4a-note-byte-view.
+- Limits: This is a conditional address view, not physical map bounds or ordinary reachability; runtime and Linux/USA remain open.
+
+### E680 EUR M4A conditional note runtime
+
+- Outcome: completed
+- Verified criteria: e392 publishes 449 bytes, preserves prior owners/e391, and passes 2,304 original note cases and guest/host boundary checks.
+- Evidence: Wine CLI myt4_09e, corrected reader 7m5bxhu9, docs/rom_data_audio.md#e680-european-conditional-note-runtime.
+- Limits: The first reader count was wrong and corrected; physical map bounds, ordinary/translated paths, Linux and USA remain open.

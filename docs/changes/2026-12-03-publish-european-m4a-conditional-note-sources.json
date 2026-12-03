@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "publish-european-m4a-conditional-note-sources",
+  "title": "Publish European M4A conditional note sources",
+  "kind": "added",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Extend the physical M4A tone resource with all uncovered conditional note-byte views while preserving prior owners and dataset compatibility."
+  ],
+  "validation": [
+    "Wine CLI myt4_09e creates, verifies and reuses e392 with 184 unchanged resources; Wine retry 7m5bxhu9 validates 2304 original note cases, host and mirrored reads, poisoned backing, predecessor attachment and invalid candidate rejection with equal state and clock. Both servers drained."
+  ],
+  "limitations": [
+    "The first reader attempt used an incorrect boundary-check count; the corrected test reused its verified dataset. Physical keymap bounds, ordinary and translated playback, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/physical_audio_banks.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/conditional_audio_note_tests.rs",
+    "docs/rom_data_audio.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_CLOSED.md"
+  ],
+  "references": [
+    "docs/rom_data_audio.md"
+  ]
+}

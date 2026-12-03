@@ -10,12 +10,27 @@ const ROM_BASE: u32 = 0x0800_0000;
 const TONE_RECORDS: Range<u32> = 0x14d9fc..0x14f160;
 const CGB_WAVES: Range<u32> = 0x14f47c..0x14f4fc;
 pub(super) const PACKED_BYTES: u64 = 57_131;
+const CONDITIONAL_NOTE_BYTES: u64 = 449;
+pub(super) const MAX_PACKED_BYTES: u64 = PACKED_BYTES + CONDITIONAL_NOTE_BYTES;
+
+// These are conditional byte views of the original reader, not physical map bounds.
+const NOTE_MAPS: [(u32, u32); 8] = [
+    (0x14dcfc, 0x14f154),
+    (0x14dd08, 0x14f1c0),
+    (0x14da74, 0x14f22c),
+    (0x14dae0, 0x14f298),
+    (0x14daec, 0x14f304),
+    (0x14dd44, 0x14f358),
+    (0x14db64, 0x14f3ac),
+    (0x14dc54, 0x14f3f4),
+];
 
 /// Project the complete physical arrays from the authenticated EUR ROM,
 /// leaving spans already supplied by the typed sequence-derived catalog in place.
 pub(super) fn uncovered_ranges(
     rom: &[u8],
     resources: &[Resource],
+    include_note_view: bool,
 ) -> Result<Vec<(Range<u32>, &'static str)>, String> {
     let prior = PriorSources::new(resources)?;
     let mut pcm = BTreeMap::new();
@@ -53,6 +68,27 @@ pub(super) fn uncovered_ranges(
             .into_iter()
             .map(|r| (r, "physical-tone-records")),
     );
+    if include_note_view {
+        for (tone, map) in NOTE_MAPS {
+            if rom[tone as usize] != 0x40
+                || word(rom, tone + 4)? != ROM_BASE + TONE_RECORDS.start
+                || word(rom, tone + 8)? != ROM_BASE + map
+            {
+                return Err(format!("Unexpected conditional note source at {tone:#x}"));
+            }
+        }
+        if rom[0x14da08] != 0x80 || word(rom, 0x14da0c)? != ROM_BASE + 0x14dd38 {
+            return Err("Unexpected conditional rhythm source".into());
+        }
+        // The beginning and end of the views already belong to tone and CGB
+        // sources. Preserve all prior owners in the intervening overlap too.
+        ranges.extend(
+            prior
+                .uncovered(0x14f160..0x14f47c)
+                .into_iter()
+                .map(|r| (r, "conditional-note-byte-view")),
+        );
+    }
     ranges.extend(
         prior
             .uncovered(CGB_WAVES)
@@ -92,6 +128,11 @@ pub(super) fn uncovered_ranges(
         .map(|(r, _)| u64::from(r.end - r.start))
         .sum::<u64>()
         != PACKED_BYTES
+            + if include_note_view {
+                CONDITIONAL_NOTE_BYTES
+            } else {
+                0
+            }
     {
         return Err("Unexpected physical audio bank ownership".into());
     }

@@ -2691,3 +2691,12 @@ checks pass, and the record names the tested revision and precise scope.
   readers and complete catalog checks, regression filters and 12-frame CLI
   startup pass. Ordinary use, other callers and deferred platforms remain open.
   [Evidence](../changes/2026-11-04-integrate-default-selectors-6c1e78.json).
+- [x] **ROMDATA-01-EUR-FIVE-SLOT-COMPACT-OBJ-PUBLICATION** extracts the
+  E673 sources and verifies the original Wine readers and prior owners.
+- [x] **ROMDATA-01-EUR-SHARED-INDEXED-COMPACT-OBJ-PUBLICATION** extracts
+  both E675 source families and verifies original Wine readers and prior owners.
+- [x] **ROMDATA-01-EUR-REMAINING-COMPACT-OBJ-PUBLICATION** extracts the
+  E677 source families and verifies original Wine readers and prior owners.
+- [x] **ROMDATA-01-EUR-M4A-CONDITIONAL-NOTE-VIEW-PUBLICATION:** publish
+  the uncovered conditional note-byte sources and verify original Wine
+  readers, host access and preservation of prior owners.

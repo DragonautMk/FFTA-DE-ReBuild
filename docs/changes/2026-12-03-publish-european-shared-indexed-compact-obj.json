@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "publish-european-shared-indexed-compact-obj",
+  "title": "Publish European shared indexed compact OBJ families",
+  "kind": "added",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Extend the revisioned physical compact OBJ resource with both E675 descriptor, pointer, parameter and reader-literal families while retaining existing aliases and original guest indexing."
+  ],
+  "validation": [
+    "Windows build bkdxp_4f and Wine r2kbh1t2 pass six shared and two parallel original readers, 29 descriptors, two parameter copies, out-of-table and boundary cases, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains."
+  ],
+  "limitations": [
+    "Live producer domains, other indexed constructor families, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/physical_compact_obj_region.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/shared_indexed_compact_obj_tests.rs",
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_CLOSED.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

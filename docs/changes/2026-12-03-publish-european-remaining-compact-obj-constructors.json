@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "publish-european-remaining-compact-obj-constructors",
+  "title": "Publish European compact OBJ constructor families",
+  "kind": "added",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Extend the revisioned physical compact OBJ resource with the nine indexed directories, six direct groups and original reader literals authenticated by E677, preserving existing owners and guest indexing."
+  ],
+  "validation": [
+    "Windows build qh0ygfo2 and Wine c55k53wn pass 31 directory selections, 22 out-of-table cases, nine direct reader cases, 69 descriptors, boundary checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains."
+  ],
+  "limitations": [
+    "Live producer domains, other constructor families, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/physical_compact_obj_region.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/remaining_compact_obj_tests.rs",
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_CLOSED.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

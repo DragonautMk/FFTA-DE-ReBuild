@@ -26,6 +26,106 @@ Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md).
 
 [Change record](docs/changes/2026-12-03-workflow-disk-improvement-todo.json)
 
+## 2026-12-03 — Trace European shared indexed compact OBJ families
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Authenticate the shared 23-slot and parallel three-slot descriptor families, their prior aliases and all 15 descendant compact OBJ animation banks.
+
+**Validation**
+
+- Three Wine reader units attest 594 original halfwords; Wine audit 0i605e9h joins 29 descriptors and 15 complete banks to e389, verifies 883 unowned bytes and drains the server.
+
+**Limitations**
+
+- Runtime publication, live producer domains, other indexed constructor families, ordinary and translated paths, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-trace-european-shared-indexed-compact-obj.json)
+
+## 2026-12-03 — Trace European compact OBJ constructor families
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Authenticate nine indexed directories and six direct descriptor groups together with their 29 complete descendant compact OBJ animation banks and existing neighbors.
+
+**Validation**
+
+- Wine reader 1ch9tm3t attests 1084 original halfwords; Wine audit 6tjs2xg3 joins 69 descriptors and 29 banks to e390, verifies 1866 unowned bytes and drains the server.
+
+**Limitations**
+
+- Runtime publication, live producer domains, remaining constructor families, ordinary and translated paths, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-trace-european-remaining-compact-obj-constructors.json)
+
+## 2026-12-03 — Trace European M4A conditional note sources
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Authenticate conditional byte-indexed M4A map and rhythm paths, their complete tone and wave descendants, and prior source ownership.
+
+**Validation**
+
+- Wine reader b5berq0p and source audit cttdyl0d pass, verifying 325 tone records, 220 distinct waves and 449 unowned source bytes; the Wine server drained.
+
+**Limitations**
+
+- Physical keymap bounds, ordinary and translated paths, runtime publication, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_audio.md](docs/rom_data_audio.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-trace-european-m4a-conditional-note-sources.json)
+
+## 2026-12-03 — Trace European five-slot compact OBJ sources
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Authenticate the complete physical five-slot descriptor and parameter sources and their seven previously owned compact OBJ animation banks.
+
+**Validation**
+
+- Wine reader 5hbpjzqg attests 320 original halfwords; Wine audit 9n324qil verifies 382 unowned bytes, all seven child banks and existing neighbors, with all protected inputs intact and the server drained.
+
+**Limitations**
+
+- Runtime publication, live producers and index domains, ordinary and translated paths, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-trace-european-five-slot-compact-obj.json)
+
+## 2026-12-03 — Trace European configuration and callback sources
+
+Type: docs. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Authenticate the physical configuration slots, selector bytes, 69-entry callback run and seven original reader literals while preserving neighboring OBJ source owners.
+
+**Validation**
+
+- Wine unit ym9aqezj passes the e387 ownership join, 1032 attested original halfwords, reader fingerprints and four bounded direct-call censuses; its protected inputs pass and the Wine server drains.
+
+**Limitations**
+
+- Runtime publication, live producers and index domains, ordinary and translated paths, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_gameplay.md](docs/rom_data_gameplay.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-trace-european-configuration-callback-sources.json)
+
 ## 2026-12-03 — Shared stage-validation library, toolchain prune helper and internal-disk reclaim
 
 Type: changed. Platforms: Linux workstation, European ROM through Wine.
@@ -129,6 +229,106 @@ Type: changed. Platforms: Linux workstation.
 Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md).
 
 [Change record](docs/changes/2026-12-03-reversible-retirement-disk-report.json)
+
+## 2026-12-03 — Publish European shared indexed compact OBJ families
+
+Type: added. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Extend the revisioned physical compact OBJ resource with both E675 descriptor, pointer, parameter and reader-literal families while retaining existing aliases and original guest indexing.
+
+**Validation**
+
+- Windows build bkdxp_4f and Wine r2kbh1t2 pass six shared and two parallel original readers, 29 descriptors, two parameter copies, out-of-table and boundary cases, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains.
+
+**Limitations**
+
+- Live producer domains, other indexed constructor families, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-publish-european-shared-indexed-compact-obj.json)
+
+## 2026-12-03 — Publish European compact OBJ constructor families
+
+Type: added. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Extend the revisioned physical compact OBJ resource with the nine indexed directories, six direct groups and original reader literals authenticated by E677, preserving existing owners and guest indexing.
+
+**Validation**
+
+- Windows build qh0ygfo2 and Wine c55k53wn pass 31 directory selections, 22 out-of-table cases, nine direct reader cases, 69 descriptors, boundary checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains.
+
+**Limitations**
+
+- Live producer domains, other constructor families, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-publish-european-remaining-compact-obj-constructors.json)
+
+## 2026-12-03 — Publish European M4A conditional note sources
+
+Type: added. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Extend the physical M4A tone resource with all uncovered conditional note-byte views while preserving prior owners and dataset compatibility.
+
+**Validation**
+
+- Wine CLI myt4_09e creates, verifies and reuses e392 with 184 unchanged resources; Wine retry 7m5bxhu9 validates 2304 original note cases, host and mirrored reads, poisoned backing, predecessor attachment and invalid candidate rejection with equal state and clock. Both servers drained.
+
+**Limitations**
+
+- The first reader attempt used an incorrect boundary-check count; the corrected test reused its verified dataset. Physical keymap bounds, ordinary and translated playback, Linux, USA and native Windows remain open.
+
+Documentation: [rom_data_audio.md](docs/rom_data_audio.md).
+
+[Change record](docs/changes/2026-12-03-publish-european-m4a-conditional-note-sources.json)
+
+## 2026-12-03 — Publish European five-slot compact OBJ sources
+
+Type: added. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Extend the revisioned physical compact OBJ resource with all E673 descriptor, selector, parameter and reader-literal spans while preserving the original bank and neighbor ownership.
+
+**Validation**
+
+- Windows build m7wwj_wb and Wine p0__vs3c pass original readers, all nine descriptors, five parameter copies, four out-of-table indices, boundary and mirror checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains.
+
+**Limitations**
+
+- Live producer domains, ordinary and translated execution, Linux, USA and native Windows remain pending; no performance measurement was performed.
+
+Documentation: [rom_data_compact_catalog.md](docs/rom_data_compact_catalog.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-publish-european-five-slot-compact-obj.json)
+
+## 2026-12-03 — Publish European configuration and callback sources
+
+Type: added. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Publish the E671 configuration, selector, callback and reader-literal spans as a revisioned packed resource with the existing OBJ static-list dependency.
+
+**Validation**
+
+- Windows build yo_da1mg and Wine unit 7uokr8om pass original reader, relocated copy helper, 138 callback-entry dispatches, outside-table and boundary checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains.
+
+**Limitations**
+
+- Live producer domains, ordinary and translated execution, Linux, USA and native Windows remain pending.
+
+Documentation: [rom_data_gameplay.md](docs/rom_data_gameplay.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-publish-european-configuration-callback-sources.json)
 
 ## 2026-12-03 — Parallel gba-core tests, Windows stage build helper, handoff prepare/preview, stage dataset retirement
 

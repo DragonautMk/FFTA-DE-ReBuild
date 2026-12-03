@@ -1067,11 +1067,19 @@ mod background_screen_bank_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod physical_audio_bank_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
+mod conditional_audio_note_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
 mod physical_compact_obj_region_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod compact_obj_setup_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod indexed_compact_obj_bank_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod five_slot_compact_obj_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod shared_indexed_compact_obj_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod remaining_compact_obj_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod screen_update_table_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
@@ -1118,6 +1126,8 @@ mod flash_and_division_tables_tests;
 mod indexed_pair_membership_tables_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod tiered_draw_rows_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod configuration_callback_sources_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod world_map_labels_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]

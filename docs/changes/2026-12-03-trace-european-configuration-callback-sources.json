@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "trace-european-configuration-callback-sources",
+  "title": "Trace European configuration and callback sources",
+  "kind": "docs",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Authenticate the physical configuration slots, selector bytes, 69-entry callback run and seven original reader literals while preserving neighboring OBJ source owners."
+  ],
+  "validation": [
+    "Wine unit ym9aqezj passes the e387 ownership join, 1032 attested original halfwords, reader fingerprints and four bounded direct-call censuses; its protected inputs pass and the Wine server drains."
+  ],
+  "limitations": [
+    "Runtime publication, live producers and index domains, ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

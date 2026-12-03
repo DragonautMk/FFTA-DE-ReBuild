@@ -1,9 +1,12 @@
 //! Complete physical EUR compact OBJ banks and their bounded descriptors.
 use super::{
+    script39_registry_poses::{half, word, PriorSources},
     Resource,
-    script39_registry_poses::{PriorSources, half, word},
 };
-use std::{collections::BTreeMap, ops::Range};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 
 const ROM_BASE: u32 = 0x0800_0000;
 const CODE_END: usize = 0x145600;
@@ -27,10 +30,89 @@ const INDEXED_SOURCES: [(Range<u32>, &str); 7] = [
     (0x39b7c8..0x39b7ce, "indexed-obj-parameters"),
     (0x39b7d0..0x39b7fb, "indexed-obj-parameters"),
 ];
+const FIVE_SLOT_SOURCES: [(Range<u32>, &str); 10] = [
+    (0x102254..0x102258, "compact-obj-reader-literal"),
+    (0x102258..0x10225c, "compact-obj-reader-literal"),
+    (0x10226c..0x102270, "compact-obj-reader-literal"),
+    (0x102270..0x102274, "compact-obj-reader-literal"),
+    (0x3a2a7c..0x3a2b54, "compact-obj-descriptors"),
+    (0x3a2b54..0x3a2b68, "compact-obj-descriptor-pointers"),
+    (0x3a2b68..0x3a2b6d, "compact-obj-descriptor-counts"),
+    (0x3a2b70..0x3a2bd4, "compact-obj-parameters"),
+    (0x3a2bd4..0x3a2be8, "compact-obj-parameter-pointers"),
+    (0x3a2be8..0x3a2bed, "compact-obj-parameter-values"),
+];
+const SHARED_INDEXED_SOURCES: [(Range<u32>, &str); 24] = [
+    (0x0e4ddc..0x0e4de4, "shared-obj-reader-literals"),
+    (0x0e50b8..0x0e50c0, "shared-obj-reader-literals"),
+    (0x0e54ac..0x0e54b4, "shared-obj-reader-literals"),
+    (0x0e5af8..0x0e5b00, "shared-obj-reader-literals"),
+    (0x0e5df8..0x0e5e00, "shared-obj-reader-literals"),
+    (0x1099e8..0x1099f4, "parallel-obj-reader-literals"),
+    (0x1099f8..0x1099fc, "parallel-obj-reader-literals"),
+    (0x109a38..0x109a3c, "parallel-obj-reader-literals"),
+    (0x39a88c..0x39a8bc, "shared-obj-descriptors"),
+    (0x39a8d4..0x39a91c, "shared-obj-descriptors"),
+    (0x39a934..0x39aa24, "shared-obj-descriptors"),
+    (0x39aa24..0x39aa2c, "shared-obj-descriptor-pointers"),
+    (0x39aa30..0x39aa34, "shared-obj-descriptor-pointers"),
+    (0x39aa38..0x39aa80, "shared-obj-descriptor-pointers"),
+    (0x39aa80..0x39aa82, "shared-obj-descriptor-counts"),
+    (0x39aa83..0x39aa84, "shared-obj-descriptor-counts"),
+    (0x39aa85..0x39aa97, "shared-obj-descriptor-counts"),
+    (0x3a4ea4..0x3a4eec, "parallel-obj-descriptors"),
+    (0x3a4eec..0x3a4ef8, "parallel-obj-descriptor-pointers"),
+    (0x3a4ef8..0x3a4fd0, "parallel-obj-descriptors"),
+    (0x3a4fd0..0x3a4fdc, "parallel-obj-descriptor-pointers"),
+    (0x3a4fdc..0x3a4fdf, "parallel-obj-parameter-values"),
+    (0x3a4fe0..0x3a5008, "parallel-obj-parameters"),
+    (0x3a5008..0x3a500b, "parallel-obj-parameter-values"),
+];
+const REMAINING_SOURCES: [(Range<u32>, &str); 31] = [
+    (0x0e6e30..0x0e6e34, "remaining-obj-reader-literals"),
+    (0x0e7030..0x0e7034, "remaining-obj-reader-literals"),
+    (0x0e70a0..0x0e70a4, "remaining-obj-reader-literals"),
+    (0x0e8028..0x0e8030, "remaining-obj-reader-literals"),
+    (0x0e99e8..0x0e99ec, "remaining-obj-reader-literals"),
+    (0x0ea3a4..0x0ea3ac, "remaining-obj-reader-literals"),
+    (0x0ebdec..0x0ebdf4, "remaining-obj-reader-literals"),
+    (0x0ec224..0x0ec22c, "remaining-obj-reader-literals"),
+    (0x0fe43c..0x0fe440, "remaining-obj-reader-literals"),
+    (0x0fea94..0x0fea9c, "remaining-obj-reader-literals"),
+    (0x10266c..0x102670, "remaining-obj-reader-literals"),
+    (0x109158..0x10915c, "remaining-obj-reader-literals"),
+    (0x109f04..0x109f08, "remaining-obj-reader-literals"),
+    (0x10bdf0..0x10bdf4, "remaining-obj-reader-literals"),
+    (0x11a8f4..0x11a8f8, "remaining-obj-reader-literals"),
+    (0x11aa6c..0x11aa70, "remaining-obj-reader-literals"),
+    (0x39aff0..0x39b058, "remaining-obj-descriptors-and-tables"),
+    (0x39b098..0x39b0d0, "remaining-obj-descriptors-and-tables"),
+    (0x39ba08..0x39ba72, "remaining-obj-descriptors-and-tables"),
+    (0x39c188..0x39c1a0, "remaining-obj-descriptors-and-tables"),
+    (0x39c410..0x39c4aa, "remaining-obj-descriptors-and-tables"),
+    (0x39ce2c..0x39cf13, "remaining-obj-descriptors-and-tables"),
+    (0x39d0e4..0x39d183, "remaining-obj-descriptors-and-tables"),
+    (0x3a1978..0x3a19b0, "remaining-obj-descriptors-and-tables"),
+    (0x3a1a8c..0x3a1b1c, "remaining-obj-descriptors-and-tables"),
+    (0x3a2dac..0x3a2dc4, "remaining-obj-descriptors-and-tables"),
+    (0x3a49b0..0x3a4a3c, "remaining-obj-descriptors-and-tables"),
+    (0x3a52e0..0x3a5340, "remaining-obj-descriptors-and-tables"),
+    (0x3a5e30..0x3a5e78, "remaining-obj-descriptors-and-tables"),
+    (0x3a9dcc..0x3a9e8c, "remaining-obj-descriptors-and-tables"),
+    (0x3a9eec..0x3a9fcc, "remaining-obj-descriptors-and-tables"),
+];
 const PACKED_BYTES: u64 = 93_964;
 const SETUP_BYTES: u64 = (SETUP_END - SETUP_START) as u64 + 8;
 const INDEXED_BYTES: u64 = 606;
-pub(super) const MAX_PACKED_BYTES: u64 = PACKED_BYTES + SETUP_BYTES + INDEXED_BYTES;
+const FIVE_SLOT_BYTES: u64 = 382;
+const SHARED_INDEXED_BYTES: u64 = 883;
+const REMAINING_BYTES: u64 = 1_866;
+pub(super) const MAX_PACKED_BYTES: u64 = PACKED_BYTES
+    + SETUP_BYTES
+    + INDEXED_BYTES
+    + FIVE_SLOT_BYTES
+    + SHARED_INDEXED_BYTES
+    + REMAINING_BYTES;
 
 fn zero_bytes(rom: &[u8], range: Range<u32>) -> bool {
     rom.get(range.start as usize..range.end as usize)
@@ -281,12 +363,278 @@ fn verify_indexed_descriptors(rom: &[u8], banks: &BTreeMap<u32, usize>) -> Resul
     Ok(())
 }
 
+fn verify_five_slot_descriptors(rom: &[u8], banks: &BTreeMap<u32, usize>) -> Result<(), String> {
+    for (at, target) in [
+        (0x102254, 0x3a2b68),
+        (0x102258, 0x3a2b54),
+        (0x10226c, 0x3a2bd4),
+        (0x102270, 0x3a2be8),
+    ] {
+        if word(rom, at)? != ROM_BASE + target {
+            return Err("Invalid five-slot compact OBJ reader literal".into());
+        }
+    }
+    let starts = [0x3a2a7c, 0x3a2adc, 0x3a2af4, 0x3a2b0c, 0x3a2b24, 0x3a2b54];
+    let counts = [4u8, 1, 1, 1, 2];
+    let roots = [
+        0x6c0840, 0x6bfd78, 0x6bfd78, 0x6bfd78, 0x6c08b0, 0x6c0920, 0x6c0a54, 0x6c0c60, 0x6beb78,
+    ];
+    let selectors = [0usize, 1, 2, 3, 0, 0, 0, 0, 0];
+    if rom.get(0x3a2b68..0x3a2b6d) != Some(counts.as_slice())
+        || rom.get(0x3a2be8..0x3a2bed) != Some(&[60, 30, 70, 60, 30])
+    {
+        return Err("Invalid five-slot compact OBJ selector tables".into());
+    }
+    let mut row = 0;
+    for (index, (&start, &count)) in starts[..5].iter().zip(&counts).enumerate() {
+        if word(rom, 0x3a2b54 + 4 * index as u32)? != ROM_BASE + start
+            || word(rom, 0x3a2bd4 + 4 * index as u32)? != ROM_BASE + 0x3a2b70 + 20 * index as u32
+            || starts[index + 1] - start != DESCRIPTOR_BYTES * u32::from(count)
+        {
+            return Err("Invalid five-slot compact OBJ directory".into());
+        }
+        for at in (start..starts[index + 1]).step_by(DESCRIPTOR_BYTES as usize) {
+            let root = roots[row];
+            let sequence = usize::from(half(rom, at + 4)?);
+            if word(rom, at)? != ROM_BASE + root
+                || sequence != selectors[row]
+                || !banks.get(&root).is_some_and(|&n| sequence < n)
+            {
+                return Err("Invalid five-slot compact OBJ descriptor selection".into());
+            }
+            row += 1;
+        }
+    }
+    Ok(())
+}
+
+fn verify_shared_indexed_descriptors(
+    rom: &[u8],
+    banks: &BTreeMap<u32, usize>,
+) -> Result<(), String> {
+    for (at, target) in [
+        (0x0e4b7c, 0x39aa80),
+        (0x0e4b80, 0x39aa24),
+        (0x0e4ddc, 0x39aa80),
+        (0x0e4de0, 0x39aa24),
+        (0x0e50b8, 0x39aa80),
+        (0x0e50bc, 0x39aa24),
+        (0x0e54ac, 0x39aa80),
+        (0x0e54b0, 0x39aa24),
+        (0x0e5af8, 0x39aa80),
+        (0x0e5afc, 0x39aa24),
+        (0x0e5df8, 0x39aa80),
+        (0x0e5dfc, 0x39aa24),
+        (0x1099e8, 0x3a4eec),
+        (0x1099ec, 0x3a4fe0),
+        (0x1099f0, 0x3a5008),
+        (0x1099f8, 0x3a4fdc),
+        (0x109a38, 0x3a4fd0),
+    ] {
+        if word(rom, at)? != ROM_BASE + target {
+            return Err("Invalid shared indexed compact OBJ reader literal".into());
+        }
+    }
+    let counts = [
+        1u8, 1, 1, 3, 1, 1, 1, 0, 2, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 2, 2,
+    ];
+    let pointers = [
+        0x39a88c, 0x39a8a4, 0x39a8bc, 0x39a8d4, 0x39a91c, 0x39a91c, 0x39a934, 0, 0x39a94c,
+        0x39a97c, 0x39a8bc, 0x39a994, 0x39a9ac, 0x39a9ac, 0x39a9ac, 0x39a9ac, 0, 0, 0x39a8bc, 0, 0,
+        0x39a9c4, 0x39a9f4,
+    ];
+    if rom.get(0x39aa80..0x39aa97) != Some(counts.as_slice()) {
+        return Err("Invalid shared indexed compact OBJ counts".into());
+    }
+    for (index, &target) in pointers.iter().enumerate() {
+        let expected = if target == 0 { 0 } else { ROM_BASE + target };
+        if word(rom, 0x39aa24 + 4 * index as u32)? != expected {
+            return Err("Invalid shared indexed compact OBJ pointer".into());
+        }
+    }
+    for (table, starts) in [
+        (0x3a4eec, [0x3a4ea4, 0x3a4ebc, 0x3a4ed4]),
+        (0x3a4fd0, [0x3a4ef8, 0x3a4f40, 0x3a4f88]),
+    ] {
+        for (index, target) in starts.into_iter().enumerate() {
+            if word(rom, table + 4 * index as u32)? != ROM_BASE + target {
+                return Err("Invalid parallel indexed compact OBJ pointer".into());
+            }
+        }
+    }
+    if rom.get(0x3a4fdc..0x3a4fdf) != Some(&[20, 30, 40])
+        || rom.get(0x3a5008..0x3a500b) != Some(&[45, 68, 100])
+    {
+        return Err("Invalid parallel indexed compact OBJ values".into());
+    }
+    let rows = [
+        (0x6c1ab4, 0),
+        (0x6c14f4, 0),
+        (0x6c12c8, 0),
+        (0x6c19e0, 0),
+        (0x6c19e0, 1),
+        (0x6c19e0, 2),
+        (0x6c173c, 0),
+        (0x6c1568, 0),
+        (0x6c1400, 0),
+        (0x6c1400, 1),
+        (0x6c5b84, 0),
+        (0x6b5358, 1),
+        (0x6c6c20, 0),
+        (0x6c75c8, 1),
+        (0x6cc1d4, 0),
+        (0x6c75c8, 1),
+        (0x6cc1d4, 1),
+        (0x6b7f8c, 0),
+        (0x6b7f8c, 1),
+        (0x6b7f8c, 2),
+        (0x6b5358, 1),
+        (0x6b5358, 2),
+        (0x6b5358, 0),
+        (0x6b551c, 1),
+        (0x6b551c, 2),
+        (0x6b551c, 0),
+        (0x6b5828, 0),
+        (0x6b5828, 1),
+        (0x6b5828, 2),
+    ];
+    let offsets = (0x39a88c..0x39aa24)
+        .step_by(DESCRIPTOR_BYTES as usize)
+        .chain((0x3a4ea4..0x3a4eec).step_by(DESCRIPTOR_BYTES as usize))
+        .chain((0x3a4ef8..0x3a4fd0).step_by(DESCRIPTOR_BYTES as usize));
+    for (at, (root, sequence)) in offsets.zip(rows) {
+        if word(rom, at)? != ROM_BASE + root
+            || usize::from(half(rom, at + 4)?) != sequence
+            || !banks.get(&root).is_some_and(|&n| sequence < n)
+        {
+            return Err("Invalid shared indexed compact OBJ descriptor".into());
+        }
+    }
+    Ok(())
+}
+
+fn verify_remaining_descriptors(rom: &[u8], banks: &BTreeMap<u32, usize>) -> Result<(), String> {
+    for (at, target) in [
+        (0x0e6e30, 0x39b050),
+        (0x0e7030, 0x39b0c8),
+        (0x0e70a0, 0x39b0c8),
+        (0x0e8028, 0x39ba70),
+        (0x0e802c, 0x39ba68),
+        (0x0e99e8, 0x39c188),
+        (0x0ea3a4, 0x39c4a8),
+        (0x0ea3a8, 0x39c4a0),
+        (0x0ebdec, 0x39cf10),
+        (0x0ebdf0, 0x39cf04),
+        (0x0ec224, 0x39d180),
+        (0x0ec228, 0x39d174),
+        (0x0fe43c, 0x3a19a8),
+        (0x0fea94, 0x3a1a8c),
+        (0x0fea98, 0x3a1ad4),
+        (0x10266c, 0x3a2dac),
+        (0x109158, 0x3a4a28),
+        (0x109f04, 0x3a52e0),
+        (0x10bdf0, 0x3a5e30),
+        (0x11a8f4, 0x3a9fac),
+        (0x11aa6c, 0x3a9fbc),
+    ] {
+        if word(rom, at)? != ROM_BASE + target {
+            return Err("Invalid remaining compact OBJ reader literal".into());
+        }
+    }
+    let tables: [(u32, &[(u32, u8)], Option<u32>); 9] = [
+        (0x39b050, &[(0x39aff0, 2), (0x39b020, 2)], None),
+        (0x39b0c8, &[(0x39b098, 1), (0x39b0b0, 1)], None),
+        (0x39ba68, &[(0x39ba08, 2), (0x39ba38, 2)], Some(0x39ba70)),
+        (0x39c4a0, &[(0x39c410, 3), (0x39c458, 3)], Some(0x39c4a8)),
+        (
+            0x39cf04,
+            &[(0x39ce2c, 3), (0x39ce74, 3), (0x39cebc, 3)],
+            Some(0x39cf10),
+        ),
+        (
+            0x39d174,
+            &[(0x39d0e4, 2), (0x39d114, 2), (0x39d144, 2)],
+            Some(0x39d180),
+        ),
+        (0x3a19a8, &[(0x3a1978, 1), (0x3a1990, 1)], None),
+        (
+            0x3a4a28,
+            &[
+                (0x3a49b0, 1),
+                (0x3a49c8, 1),
+                (0x3a49e0, 1),
+                (0x3a49f8, 1),
+                (0x3a4a10, 1),
+            ],
+            None,
+        ),
+        (
+            0x3a9fac,
+            &[
+                (0x3a9f4c, 4),
+                (0x3a9eec, 4),
+                (0x3a9eec, 4),
+                (0x3a9f4c, 4),
+                (0x3a9e2c, 4),
+                (0x3a9dcc, 4),
+                (0x3a9dcc, 4),
+                (0x3a9e2c, 4),
+            ],
+            None,
+        ),
+    ];
+    let mut rows = BTreeSet::new();
+    for (table, entries, count_table) in tables {
+        for (index, &(start, count)) in entries.iter().enumerate() {
+            if word(rom, table + 4 * index as u32)? != ROM_BASE + start
+                || count_table
+                    .is_some_and(|offset| rom.get((offset as usize) + index) != Some(&count))
+            {
+                return Err("Invalid remaining compact OBJ directory".into());
+            }
+            rows.extend(
+                (start..start + DESCRIPTOR_BYTES * u32::from(count))
+                    .step_by(DESCRIPTOR_BYTES as usize),
+            );
+        }
+    }
+    for (start, count) in [
+        (0x39c188, 1),
+        (0x3a1a8c, 3),
+        (0x3a1ad4, 3),
+        (0x3a2dac, 1),
+        (0x3a52e0, 4),
+        (0x3a5e30, 3),
+    ] {
+        rows.extend((start..start + DESCRIPTOR_BYTES * count).step_by(DESCRIPTOR_BYTES as usize));
+    }
+    if rows.len() != 69 {
+        return Err("Incomplete remaining compact OBJ descriptors".into());
+    }
+    let mut roots = BTreeSet::new();
+    for at in rows {
+        let root = word(rom, at)?.wrapping_sub(ROM_BASE);
+        let sequence = usize::from(half(rom, at + 4)?);
+        if !banks.get(&root).is_some_and(|&n| sequence < n) {
+            return Err("Invalid remaining compact OBJ descriptor selection".into());
+        }
+        roots.insert(root);
+    }
+    if roots.len() != 29 {
+        return Err("Incomplete remaining compact OBJ child banks".into());
+    }
+    Ok(())
+}
+
 /// Preserve earlier owners while publishing the physical banks and setup data.
 pub(super) fn uncovered_ranges(
     rom: &[u8],
     resources: &[Resource],
     include_setups: bool,
     include_indexed: bool,
+    include_five_slot: bool,
+    include_shared_indexed: bool,
+    include_remaining: bool,
 ) -> Result<Vec<(Range<u32>, &'static str)>, String> {
     let mut bank_ranges = Vec::new();
     let banks = physical_banks(rom, &mut bank_ranges)?;
@@ -367,6 +715,55 @@ pub(super) fn uncovered_ranges(
             ranges.push((range, role));
         }
         packed_bytes += INDEXED_BYTES;
+    }
+    if include_five_slot {
+        verify_five_slot_descriptors(rom, &banks)?;
+        for (range, role) in FIVE_SLOT_SOURCES {
+            if prior.uncovered(range.clone()) != [range.clone()] {
+                return Err("Unexpected five-slot compact OBJ source owner".into());
+            }
+            ranges.push((range, role));
+        }
+        packed_bytes += FIVE_SLOT_BYTES;
+    }
+    if include_shared_indexed {
+        verify_shared_indexed_descriptors(rom, &banks)?;
+        for range in [
+            0x0e4b7c..0x0e4b84,
+            0x39a8bc..0x39a8d4,
+            0x39a91c..0x39a934,
+            0x39aa2c..0x39aa30,
+            0x39aa34..0x39aa38,
+            0x39aa82..0x39aa83,
+            0x39aa84..0x39aa85,
+        ] {
+            if !prior.uncovered(range).is_empty() {
+                return Err("Missing shared indexed compact OBJ prior owner".into());
+            }
+        }
+        for (range, role) in SHARED_INDEXED_SOURCES {
+            if prior.uncovered(range.clone()) != [range.clone()] {
+                return Err("Unexpected shared indexed compact OBJ source owner".into());
+            }
+            ranges.push((range, role));
+        }
+        packed_bytes += SHARED_INDEXED_BYTES;
+    }
+    if include_remaining {
+        verify_remaining_descriptors(rom, &banks)?;
+        if !ranges
+            .iter()
+            .any(|(range, _)| range.start <= 0x3a9e8c && range.end >= 0x3a9eec)
+        {
+            return Err("Missing existing compact OBJ descriptor owner".into());
+        }
+        for (range, role) in REMAINING_SOURCES {
+            if prior.uncovered(range.clone()) != [range.clone()] {
+                return Err("Unexpected remaining compact OBJ source owner".into());
+            }
+            ranges.push((range, role));
+        }
+        packed_bytes += REMAINING_BYTES;
     }
     ranges.sort_unstable_by_key(|(range, _)| range.start);
     if ranges

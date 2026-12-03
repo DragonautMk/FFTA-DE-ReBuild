@@ -77,6 +77,12 @@ changing another agent's selected goal.
   key bounds from the biased table pointers and the original note
   reader. Resolve the rhythm tone's key layout and check for wave
   references outside the four physical arrays.
+- [ ] **ROMDATA-04-EUR-M4A-CONDITIONAL-NOTE-VIEW-ORDINARY:** establish live
+  note and keymap producers and verify ordinary playback and translated paths.
+- [ ] **ROMDATA-05-EUR-M4A-CONDITIONAL-NOTE-VIEW-LINUX:** verify the source
+  audit, affected publication and original and host readers on Linux.
+- [ ] **ROMDATA-05-M4A-CONDITIONAL-NOTE-VIEW-USA:** authenticate the
+  regional sources and readers before verifying USA behavior.
 - [ ] **ROMDATA-04-EUR-PHYSICAL-AUDIO-BANKS-ORDINARY:** reach the newly
   owned programs through original sequence or live producers and
   verify ordinary playback and translated execution.
@@ -327,6 +333,24 @@ changing another agent's selected goal.
 - [ ] **ROMDATA-05-INDEXED-COMPACT-OBJ-BANK-USA** authenticates the
   regional descriptor tables, banks and readers. Native Windows is
   also pending.
+- [ ] **ROMDATA-04-EUR-FIVE-SLOT-COMPACT-OBJ-ORDINARY** establishes live
+  producers, index domains, ordinary use and translated execution.
+- [ ] **ROMDATA-05-EUR-FIVE-SLOT-COMPACT-OBJ-LINUX** verifies the source,
+  publication and affected readers on native Linux.
+- [ ] **ROMDATA-05-FIVE-SLOT-COMPACT-OBJ-USA** authenticates regional
+  sources and readers. Native Windows also remains open.
+- [ ] **ROMDATA-04-EUR-SHARED-INDEXED-COMPACT-OBJ-ORDINARY** establishes
+  live producers, index domains, ordinary use and translated execution.
+- [ ] **ROMDATA-05-EUR-SHARED-INDEXED-COMPACT-OBJ-LINUX** verifies the
+  source, publication and affected readers on native Linux.
+- [ ] **ROMDATA-05-SHARED-INDEXED-COMPACT-OBJ-USA** authenticates regional
+  sources and readers. Native Windows also remains open.
+- [ ] **ROMDATA-04-EUR-REMAINING-COMPACT-OBJ-ORDINARY** establishes live
+  producers, index domains, ordinary use and translated execution.
+- [ ] **ROMDATA-05-EUR-REMAINING-COMPACT-OBJ-LINUX** verifies source,
+  publication and affected readers on native Linux.
+- [ ] **ROMDATA-05-REMAINING-COMPACT-OBJ-USA** authenticates regional
+  sources and readers. Native Windows also remains open.
 - [ ] **ROMDATA-04-EUR-INDEXED-PAIR-MEMBERSHIP-TABLES-ORDINARY**
   establishes live index domains, field meaning and ordinary and
   translated execution.
@@ -334,6 +358,15 @@ changing another agent's selected goal.
   the source, publication and affected reader checks on native Linux.
 - [ ] **ROMDATA-05-INDEXED-PAIR-MEMBERSHIP-TABLES-USA** authenticates
   regional sources and readers. Native Windows also remains open.
+- [x] **ROMDATA-04-EUR-CONFIGURATION-CALLBACK-SOURCES** publishes and
+  verifies the E671 sources and existing OBJ aliases on Wine.
+  [Evidence](../rom_data_gameplay.md#e672-european-configuration-and-callback-runtime).
+- [ ] **ROMDATA-04-EUR-CONFIGURATION-CALLBACK-ORDINARY** establishes
+  live producers and index domains, ordinary use and translated execution.
+- [ ] **ROMDATA-05-EUR-CONFIGURATION-CALLBACK-LINUX** verifies source
+  publication, reader behavior and previous owners on native Linux.
+- [ ] **ROMDATA-05-CONFIGURATION-CALLBACK-USA** authenticates the regional
+  sources and readers. Native Windows also remains open.
 - [x] **ROMDATA-01-EUR-6E87FE-BANK** E670 bounds seven 58-byte rows,
   the builder `0cf994` and the producers of `02001f6a` (0..6) and
   serves them in `e387-d386` ([evidence](../rom_data_gameplay.md#e670-european-tiered-draw-rows)).

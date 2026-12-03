@@ -1473,3 +1473,177 @@ run uses the verified Wine Bluetooth overlay after the external target
 became available. Live selector domains, ordinary and translated
 execution, Linux, USA and native Windows remain in the
 [recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E673 European five-slot compact OBJ sources
+
+The original reader at `0810218c` selects a count at `3a2b68` and a
+descriptor-list pointer at `3a2b54`. The five physical counts are
+4, 1, 1, 1 and 2; together they select all nine consecutive 24-byte
+descriptors at `3a2a7c..3a2b54`. The constructor at `080d9ba8`
+passes these descriptors to the previously authenticated compact OBJ
+reader. The same setup also selects five complete 20-byte parameter
+records at `3a2b70`, through pointers at `3a2bd4`, and five parameter
+bytes at `3a2be8`. Four original literal words identify these tables.
+
+The descriptors reference seven complete physical animation banks,
+already owned by `graphics.physical-compact-obj-banks`. They contain
+101 OBJ lists, 275 objects, ten sequences and 134 frames; each frame
+references a list in its bank. The adjacent 50 bytes remain owned by
+the compact-cell, blend and audio resources. The zero alignment gaps
+are outside the proposed source spans.
+
+The state-zero path derives the selected byte from a live source byte
+plus `0x6e`, so the physical five-slot layout does not establish a
+guest index bound. Wine reader unit `5hbpjzqg` attests 320 original
+halfwords, and source audit `9n324qil` verifies the seven complete
+descendants and 382 previously unowned bytes against `e388-d387`.
+All 13 protected inputs pass and the server drains. The source result
+SHA-256 is `692e8650b73531fc20b466401f68a34851e735d961ffb213b7af405f1c7fd6f0`.
+E674 publishes these sources. Live producers and domains, ordinary and
+translated paths, and deferred platforms remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E674 European five-slot compact OBJ runtime
+
+European `e389-d388` adds the ten E673 spans to the existing
+physical compact OBJ resource. The seven descendant banks and the
+three adjacent resource owners remain intact. The other 184 resource
+files and their metadata are byte-identical to `e388-d387`, which
+remains attachable through its original revision.
+
+Windows build `m7wwj_wb` and Wine `p0__vs3c` pass. With the new
+sources and prior-owner backing altered, the original readers cover
+all five physical selections, nine descriptors, five parameter copies
+and four selected indices beyond the physical tables. The check covers
+960 mixed-width mirror and boundary accesses, raw alignment neighbors,
+two invalid attachments, complete guest state and guest clock. The CLI
+creates, verifies and reuses all 186 files. All ten Wine input guards
+pass and the server drains. Stage `d3c3ccrd` retains the verified
+dataset, with manifest SHA-256
+`3c43d0e160b2a33a882eb9d3491514e695f54563af69351c8c51be22c703c502`
+and resource SHA-256
+`3bc9827638915dc35a81c7f8c567ac3959ab7dca6b711575a9860b41d8d0c64a`.
+The Wine result SHA-256 is
+`9ad823568c28f4dfe5a4e2985ea74882fb4417d6fc630dc19df7c8bff7991d81`.
+Live index producers, complete ordinary use, translated execution,
+Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E675 European shared indexed compact OBJ families
+
+Six original constructor paths select the pointer directory at
+`39aa24` and the parallel count bytes at `39aa80`. Its 23 physical
+slots contain five null entries and repeated pointers. The 18 non-null
+slots select all 17 distinct 24-byte descriptors at
+`39a88c..39aa24`. Two descriptors, two pointer words, two count bytes
+and the first pair of reader literals retain earlier owners, including
+the previously observed Soil Evidence and Firaga aliases.
+
+Two further constructor paths select three single-descriptor entries
+at `3a4ea4` and three lists of three descriptors at `3a4ef8`.
+Their pointer tables are at `3a4eec` and `3a4fd0`; two 20-byte
+parameter records and two three-byte arrays complete the associated
+source. The preceding tilemap and following audio sources keep their
+owners, and alignment bytes remain outside the selected spans.
+
+The 29 distinct descriptors select 15 complete compact animation banks
+containing 306 lists, 1,054 objects, 37 sequences and 482 frames. Each
+frame references a list in its bank. Original task bytes select the
+tables; the physical slot counts do not impose new guest bounds. In
+one state-zero producer, the special halfword `0x019c` selects zero;
+the other branch stores the low byte of the input plus nine.
+
+Wine readers `a85mraum`, `238wzhdn` and `1k7__og9` attest 594 original
+halfwords. Source audit `0i605e9h` joins the complete child banks and
+existing owners against `e389-d388`, finding 883 unowned bytes across
+24 spans. All 24 protected inputs pass and the server drains. The
+source result SHA-256 is
+`eeb533e10938131ca160c47ec2cfdbb00511d331759427084e6f029a61c6d147`.
+E676 publishes these sources. Live producers and domains, other indexed
+constructor families, ordinary and translated paths, and deferred
+platforms remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E676 European shared indexed compact OBJ runtime
+
+European `e390-d389` adds the 24 E675 spans to the existing physical
+compact OBJ resource. Earlier Soil Evidence, Firaga, tilemap, audio
+and literal owners keep their source bytes. The other 184 resource
+files and their metadata are byte-identical to `e389-d388`, which
+remains attachable through its original revision.
+
+Windows build `bkdxp_4f` and Wine `r2kbh1t2` pass. With the new
+sources and prior-owner backing altered, the six shared readers cover
+all 23 physical slots, including the null and repeated pointers. The
+two parallel readers cover their three slots; 32 selected out-of-table
+cases preserve the original indexing behavior. The original descriptor
+readers cover all 29 records and the parameter path covers both
+20-byte copies. The check includes 2,304 mixed-width mirror and
+boundary accesses, raw alignment neighbors, two invalid attachments,
+complete guest state and guest clock. The CLI creates, verifies and
+reuses all 186 files. All ten Wine input guards pass and the server
+drains. Stage `a140895a` retains the verified dataset, with manifest
+SHA-256
+`c8e6f89ef0b77e0bbe0b9f25f09b66f49b000dde076b621343b73af7cb198f00`
+and resource SHA-256
+`4ea8fa43bbbf5a22c4a7e5bf0f1a750c59aa748c7c454f91fcc1a30581ed61df`.
+The Wine result SHA-256 is
+`f67b0ed070be9bef7620144de808f7d6c701d94a1301ab55a9e5c136f2ce3aef`.
+Live producer domains, other indexed constructor families, ordinary
+and translated execution, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E677 European remaining compact OBJ constructor sources
+
+The original constructor paths include nine further pointer directories
+at `39b050`, `39b0c8`, `39ba68`, `39c4a0`, `39cf04`, `39d174`,
+`3a19a8`, `3a4a28` and `3a9fac`. Their 29 physical slots select
+counted lists of one to four 24-byte descriptors. The final eight-slot
+directory contains repeated pointers. Six directly selected groups
+at `39c188`, `3a1a8c`, `3a1ad4`, `3a2dac`, `3a52e0` and `3a5e30`
+contribute one to four descriptors each. Original branch and stack
+instructions establish these counts; live byte indices are not clamped.
+
+The selected directories and direct groups reach 69 distinct
+descriptors and 29 complete physical animation banks. Those banks
+contain 470 OBJ lists, 2,684 objects, 85 sequences and 793 frames; each
+frame references a list in its bank. The intervening four descriptors
+at `3a9e8c..3a9eec` retain their existing physical-bank owner. Palette,
+blend and compact-cell neighbors also retain their owners.
+
+Wine reader `1ch9tm3t` attests 1,084 original halfwords, and source
+audit `6tjs2xg3` checks the linked banks and ownership against
+`e390-d389`. The selected sources contain 1,866 previously unowned
+bytes in 31 spans. All 16 protected inputs pass and the server drains.
+The source result SHA-256 is
+`beb14b7863c1c1d2077f8ed1c5676e712fda451772c66dfaa65e7b438c9f997c`.
+E678 publishes these sources. Live producer domains, remaining
+constructor families, ordinary and translated execution, and deferred
+platforms remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E678 European compact OBJ constructor runtime
+
+European `e391-d390` adds the 31 E677 spans to the existing physical
+compact OBJ resource. Previously owned descriptors, palette, blend and
+compact-cell neighbors keep their sources. The other 184 resource files
+and their metadata are byte-identical to `e390-d389`, which remains
+attachable through its original revision.
+
+Windows build `qh0ygfo2` and Wine `c55k53wn` pass. With selected ROM
+backing altered, the controlled original reader suffixes cover 31
+physical directory selections, 22 selected out-of-table indices, nine
+direct reader cases and all 69 descriptor records. The check includes
+2,976 mixed-width mirror and boundary accesses, raw neighbors, two
+invalid attachments, complete guest state and guest clock. The CLI
+creates, verifies and reuses all 186 files. All ten Wine input guards
+pass and the server drains. Stage `hhqpd9wd` retains the verified
+dataset, with manifest SHA-256
+`67d722e2566d87dc2b5e71081afd0876e67193a34ad2c565cb18a574a9fc876c`
+and resource SHA-256
+`fe771621028121298c1df0ae1cbae8881c9efcab95525ff96db8ab9204822f41`.
+The Wine result SHA-256 is
+`79ec8849a8050fe277a804c9094e87aed7ed6e4217a103ff0aa16c203bc65015`.
+Live producer domains, other constructor families, ordinary and
+translated execution, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).

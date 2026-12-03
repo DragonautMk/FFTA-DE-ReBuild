@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "trace-european-five-slot-compact-obj",
+  "title": "Trace European five-slot compact OBJ sources",
+  "kind": "docs",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Authenticate the complete physical five-slot descriptor and parameter sources and their seven previously owned compact OBJ animation banks."
+  ],
+  "validation": [
+    "Wine reader 5hbpjzqg attests 320 original halfwords; Wine audit 9n324qil verifies 382 unowned bytes, all seven child banks and existing neighbors, with all protected inputs intact and the server drained."
+  ],
+  "limitations": [
+    "Runtime publication, live producers and index domains, ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

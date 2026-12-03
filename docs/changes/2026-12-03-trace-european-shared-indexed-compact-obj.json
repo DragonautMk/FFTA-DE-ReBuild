@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "trace-european-shared-indexed-compact-obj",
+  "title": "Trace European shared indexed compact OBJ families",
+  "kind": "docs",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Authenticate the shared 23-slot and parallel three-slot descriptor families, their prior aliases and all 15 descendant compact OBJ animation banks."
+  ],
+  "validation": [
+    "Three Wine reader units attest 594 original halfwords; Wine audit 0i605e9h joins 29 descriptors and 15 complete banks to e389, verifies 883 unowned bytes and drains the server."
+  ],
+  "limitations": [
+    "Runtime publication, live producer domains, other indexed constructor families, ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

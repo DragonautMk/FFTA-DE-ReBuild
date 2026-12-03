@@ -130,6 +130,7 @@ mod menu_selection_banks;
 mod flash_and_division_tables;
 mod indexed_pair_membership_tables;
 mod tiered_draw_rows;
+mod configuration_callback_sources;
 pub mod packed_sources;
 pub use packed_sources::{PackedSourceFiles, PackedSourceSpec, PackedSpans, PACKED_SOURCE_RESOURCES, NO_PACKED_SOURCES};
 pub mod default48;
@@ -197,8 +198,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 387;
-pub const DECODER_REV: u32 = 386;
+pub const EXTRACTOR_REV: u32 = 392;
+pub const DECODER_REV: u32 = 391;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -284,6 +285,11 @@ const PRE_COMPACT_OBJ_SETUP_BANK_REVISION: (u32, u32) = (383, 382);
 const PRE_INDEXED_COMPACT_OBJ_BANK_REVISION: (u32, u32) = (384, 383);
 const PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION: (u32, u32) = (385, 384);
 const PRE_TIERED_DRAW_ROWS_REVISION: (u32, u32) = (386, 385);
+const PRE_CONFIGURATION_CALLBACK_SOURCES_REVISION: (u32, u32) = (387, 386);
+const PRE_FIVE_SLOT_COMPACT_OBJ_REVISION: (u32, u32) = (388, 387);
+const PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION: (u32, u32) = (389, 388);
+const PRE_REMAINING_COMPACT_OBJ_REVISION: (u32, u32) = (390, 389);
+const PRE_CONDITIONAL_M4A_NOTE_REVISION: (u32, u32) = (391, 390);
 pub const METADATA16_ID: &str = "gameplay.linked-metadata16";
 pub const METADATA16_FILE: &str = "linked-metadata16.json";
 pub const METADATA16_FORMAT: &str = "linked-metadata16-v1-json";
@@ -786,7 +792,7 @@ pub const MAX_BACKGROUND_SCREEN_BANKS_FILE_BYTES: u64 = background_screen_banks:
 pub const PHYSICAL_AUDIO_BANKS_ID: &str = "audio.physical-tone-banks";
 pub const PHYSICAL_AUDIO_BANKS_FILE: &str = "physical-tone-banks.bin";
 pub const PHYSICAL_AUDIO_BANKS_FORMAT: &str = "physical-tone-banks-v1-bin";
-pub const MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES: u64 = physical_audio_banks::PACKED_BYTES;
+pub const MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES: u64 = physical_audio_banks::MAX_PACKED_BYTES;
 pub const PHYSICAL_COMPACT_OBJ_REGION_ID: &str = "graphics.physical-compact-obj-banks";
 pub const PHYSICAL_COMPACT_OBJ_REGION_FILE: &str = "physical-compact-obj-banks.bin";
 pub const PHYSICAL_COMPACT_OBJ_REGION_FORMAT: &str = "physical-compact-obj-banks-v1-bin";
@@ -883,6 +889,10 @@ pub const TIERED_DRAW_ROWS_ID: &str = "gameplay.tiered-draw-rows";
 pub const TIERED_DRAW_ROWS_FILE: &str = "tiered-draw-rows.bin";
 pub const TIERED_DRAW_ROWS_FORMAT: &str = "tiered-draw-rows-v1-bin";
 pub const MAX_TIERED_DRAW_ROWS_FILE_BYTES: u64 = tiered_draw_rows::PACKED_BYTES;
+pub const CONFIGURATION_CALLBACK_SOURCES_ID: &str = "engine.configuration-callback-sources";
+pub const CONFIGURATION_CALLBACK_SOURCES_FILE: &str = "configuration-callback-sources.bin";
+pub const CONFIGURATION_CALLBACK_SOURCES_FORMAT: &str = "configuration-callback-sources-v1-bin";
+pub const MAX_CONFIGURATION_CALLBACK_SOURCES_FILE_BYTES: u64 = configuration_callback_sources::PACKED_BYTES;
 pub const WORLD_RECORDS38_ID: &str = "gameplay.world-records38";
 pub const WORLD_RECORDS38_FILE: &str = "world-records38.json";
 pub const WORLD_RECORDS38_FORMAT: &str = "world-records38-v1-json";
@@ -1579,7 +1589,12 @@ impl Extraction {
             | PRE_COMPACT_OBJ_SETUP_BANK_REVISION
             | PRE_INDEXED_COMPACT_OBJ_BANK_REVISION
             | PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION
-            | PRE_TIERED_DRAW_ROWS_REVISION) => previous,
+            | PRE_TIERED_DRAW_ROWS_REVISION
+            | PRE_CONFIGURATION_CALLBACK_SOURCES_REVISION
+            | PRE_FIVE_SLOT_COMPACT_OBJ_REVISION
+            | PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION
+            | PRE_REMAINING_COMPACT_OBJ_REVISION
+            | PRE_CONDITIONAL_M4A_NOTE_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -2924,7 +2939,9 @@ impl Extraction {
                 emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
             if packed_sources::PHYSICAL_AUDIO_BANKS.present_at(revision) {
-                let ranges = physical_audio_banks::uncovered_ranges(rom, &result.manifest.resources)?;
+                let ranges = physical_audio_banks::uncovered_ranges(
+                    rom, &result.manifest.resources, revision > PRE_CONDITIONAL_M4A_NOTE_REVISION,
+                )?;
                 let spec = &packed_sources::PHYSICAL_AUDIO_BANKS;
                 emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
@@ -2932,6 +2949,9 @@ impl Extraction {
                 let ranges = physical_compact_obj_region::uncovered_ranges(
                     rom, &result.manifest.resources, revision > PRE_COMPACT_OBJ_SETUP_BANK_REVISION,
                     revision > PRE_INDEXED_COMPACT_OBJ_BANK_REVISION,
+                    revision > PRE_FIVE_SLOT_COMPACT_OBJ_REVISION,
+                    revision > PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION,
+                    revision > PRE_REMAINING_COMPACT_OBJ_REVISION,
                 )?;
                 let spec = &packed_sources::PHYSICAL_COMPACT_OBJ_REGION;
                 emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
@@ -2968,6 +2988,7 @@ impl Extraction {
             emit_packed_source(&mut result, rom, revision, &packed_sources::FLASH_AND_DIVISION_TABLES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_PAIR_MEMBERSHIP_TABLES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::TIERED_DRAW_ROWS);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::CONFIGURATION_CALLBACK_SOURCES);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {

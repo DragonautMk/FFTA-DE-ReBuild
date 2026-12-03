@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "publish-european-configuration-callback-sources",
+  "title": "Publish European configuration and callback sources",
+  "kind": "added",
+  "platforms": [
+    "European ROM through Wine"
+  ],
+  "changes": [
+    "Publish the E671 configuration, selector, callback and reader-literal spans as a revisioned packed resource with the existing OBJ static-list dependency."
+  ],
+  "validation": [
+    "Windows build yo_da1mg and Wine unit 7uokr8om pass original reader, relocated copy helper, 138 callback-entry dispatches, outside-table and boundary checks, predecessor attachment, invalid candidates, CLI lifecycle and equal guest state; the Wine server drains."
+  ],
+  "limitations": [
+    "Live producer domains, ordinary and translated execution, Linux, USA and native Windows remain pending."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/configuration_callback_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/configuration_callback_sources_tests.rs",
+    "scripts/extract_rom_data.py",
+    "docs/rom_data_gameplay.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

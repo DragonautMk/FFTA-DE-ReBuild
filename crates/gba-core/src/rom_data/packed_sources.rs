@@ -37,7 +37,7 @@ use super::{
     UNIT_OBJ_SCRIPT_OVERRIDE_ID, UNIT_OBJ_SCRIPT_REGISTRY_GENERIC_ID,
     UNIT_OBJ_SCRIPT_REGISTRY_SPECIAL_ID, UNIT_OBJ_SCRIPT_SPECIAL_ALTERNATE_ID,
     UNIT_OBJ_SCRIPT_SPECIAL_NORMAL_ID,
-    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, menu_selection_banks, queued_matrix_sources,
+    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, configuration_callback_sources, menu_selection_banks, queued_matrix_sources,
     BLEND_PROGRAMS_ID, COMPACT_OBJ_CATALOG_ID, COPIED_HALFWORD_LOOKUPS_ID, DIRECT_RECTANGLE_DIRECTORY_ID, FIRAGA_COPIED_MATRICES_ID, FIRAGA_PALETTE_ROWS_ID, FIRAGA_QUEUED_TRANSFER_ID, FONT_BANK_ID, INDEXED_GRAPHICS_ID, LAYERED_OBJ_ANIMATIONS_ID, OBSERVED_TILEMAP_ID, RECORDS4_ID, SOIL_REMAINING_RECTANGLES_ID, THUMB_PC_LITERALS_ID, TILEMAP_TYPE2_ID, UI_CUSTOM_GRAPHICS_ID, UI_RAW_PALETTES_ID, WHITE_FLOWERS_ISOLATED_VALUES_ID,
 };
 
@@ -471,8 +471,20 @@ pub const TIERED_DRAW_ROWS: PackedSourceSpec = PackedSourceSpec {
     after_revision: super::PRE_TIERED_DRAW_ROWS_REVISION,
 };
 
+pub const CONFIGURATION_CALLBACK_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::CONFIGURATION_CALLBACK_SOURCES_ID,
+    file: super::CONFIGURATION_CALLBACK_SOURCES_FILE,
+    format: super::CONFIGURATION_CALLBACK_SOURCES_FORMAT,
+    label: "Configuration and callback sources",
+    max_file_bytes: super::MAX_CONFIGURATION_CALLBACK_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&configuration_callback_sources::SOURCES),
+    // The first configuration slot and the following OBJ list share this owner.
+    dependencies: &[OBJ_STATIC_LISTS_ID],
+    after_revision: super::PRE_CONFIGURATION_CALLBACK_SOURCES_REVISION,
+};
+
 /// All packed-source resources, in manifest order.
-pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 31] = [
+pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 32] = [
     &TILEMAP_TYPE2,
     &TILEMAP_DIRECT,
     &COMPACT_CELL_BANK,
@@ -504,6 +516,7 @@ pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 31] = [
     &FLASH_AND_DIVISION_TABLES,
     &INDEXED_PAIR_MEMBERSHIP_TABLES,
     &TIERED_DRAW_ROWS,
+    &CONFIGURATION_CALLBACK_SOURCES,
 ];
 
 /// An empty set, for callers without packed-source files.
