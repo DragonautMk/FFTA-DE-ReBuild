@@ -98,7 +98,9 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
     disk. The same build in the external `target/` took 10–40 minutes.
     Run it in the background anyway.
 - **Canonical Windows outputs:** `stage/e614-validation/cargo-target/…/recomp.exe`
-  is the latest E-unit build. Its hash is in that E-unit's build receipt, for
+  is the latest E-unit build. Only it and the newest test exe remain there
+  (`retired-cache.json`); the Cargo cache itself was removed, so the next
+  host-MinGW build there starts cold. Its hash is in that E-unit's build receipt, for
   example `stage/e669-validation/container-build/target/validation/units/*/evidence/result.json`.
   - Don't overwrite another agent's canonical binary while its work may use it.
   - Use your own `stage/<task>/cargo-target`. Copying another cache didn't

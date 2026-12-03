@@ -145,24 +145,31 @@ links. Internal free space: 22.4 GiB.
       sit in the cruft pack.
 - [x] **Session scratch**: 4.7 GiB of obsolete agent dumps removed from
       `/tmp` (RAM).
-- [ ] **Owner decisions** (nothing done):
-  - e386 named keep (0.52 GiB, 183 of 185 files identical to e387): pack it
-    now and restore it before ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX, or
-    keep it hot until that closes.
-  - `stage/e614-validation/cargo-target` (1.3 GiB): the shared host-MinGW
-    canonical cache, which Docker builds cannot reuse. Keeping only its two
-    executables costs a ~6 min rebuild for whoever uses it next.
-  - Docker cache mounts of the FFTA builds (~19 GB, Linux target 10.4 GB)
-    grow without bound: `docker buildx prune --filter type=exec.cachemount`
-    makes the next builds cold.
-  - Other projects' Docker data (stopped containers 3.6 GB, 113 unused
-    volumes 15 GB, unused images): outside this project.
-  - `git gc --prune=now` would drop the 102 MiB of unreachable objects.
-  - `dist/release-1.2.1-draft` repeats five `release-1.2.0-refresh-20261130`
-    files byte for byte (~105 MiB).
-  - rustup `stable` (1.4 GiB) is unused here (the project pins 1.100.0).
-  - The external disk: remount with the kernel `ntfs3` driver or move the
-    images to ext4 (needs sudo); see LOCAL-ARTIFACT-HYGIENE in the handoff.
+- [x] **Owner decisions, applied the same day** (internal free space 22.4 → 26.2 GiB):
+  - e386 packed into `stage/e669-validation/staging` cold storage (562 MB
+    to 28 MB, verified); ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX restores it
+    first (command in the recovery checklist and `retired-dataset.json`).
+  - `stage/e614-validation/cargo-target`: 1.3 GiB to 100 MiB; only
+    `release/recomp.exe` and the newest test exe remain, with hashes in
+    `retired-cache.json`.
+  - Docker build cache: a systemd user timer
+    (`~/.config/systemd/user/docker-build-cache-gc.{service,timer}`, weekly,
+    persistent) runs `docker buildx prune --force --filter until=336h`, then
+    `--max-used-space 30gb` (least recently used first). Its first run freed
+    nothing: all 22 GB of reclaimable cache was used within 14 days.
+    Disable with `systemctl --user disable --now docker-build-cache-gc.timer`.
+  - Docker volumes: 29 anonymous unused volumes older than 30 days removed;
+    named volumes (databases, dependency caches) and other projects'
+    images and stopped containers untouched.
+  - rustup `stable` stays (it is the system default for other projects);
+    its offline `rust-docs` were removed (1.4 to 0.7 GiB;
+    `rustup component add rust-docs` restores them).
+  - `git gc --prune=2.weeks.ago` (git's default expiry): 143 to 110 MiB.
+  - `dist/release-1.2.1-draft`: its five files identical to
+    `release-1.2.0-refresh-20261130` are now read-only hard links (105 MiB).
+- [ ] **Still open**: the ghost container `b295b120bdd8` (Docker daemon
+      restart, needs sudo) and the external disk (kernel `ntfs3` driver or
+      ext4; needs sudo).
 - [ ] **Product follow-ups** (need Windows builds and Wine validation):
   - A `rom-data restore <rom> <manifest.toml> <dir>` command built on
     `Extraction::from_rom_for_manifest` would recreate any earlier revision

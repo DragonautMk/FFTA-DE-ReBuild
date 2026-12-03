@@ -5,6 +5,10 @@ low. The default layout keeps build and validation outputs on the internal
 disk. The [external target setup](#external-target-on-linux) is a workstation
 exception that requires the selected disk for builds and validation.
 Open reclaim and workflow items live in [IMPROVEMENT_TODO.md](IMPROVEMENT_TODO.md).
+Start with `python3 scripts/disk_report.py --home --docker` (read-only). On
+this workstation a weekly systemd user timer, `docker-build-cache-gc.timer`,
+prunes Docker build cache unused for 14 days and caps the reclaimable rest at
+30 GB.
 
 ## Before starting a build or validation
 
