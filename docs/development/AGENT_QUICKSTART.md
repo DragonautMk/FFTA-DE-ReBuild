@@ -120,8 +120,14 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   fixed registry table, copy `stage/e670-validation/spec_driver.py`: it only
   declares a `Spec` for `scripts/stage_validation.py`, which runs the CLI
   lifecycle, predecessor comparison and ROM-gated reader test under Wine.
-  Only the current dataset and its named predecessor stay hot; older work
-  datasets are retired (see `IMPROVEMENT_TODO.md`).
+  Only the current dataset, named keeps and datasets the handoff cites stay
+  hot; older ones are packed into the stage's cold storage, and
+  `retired-dataset.json` gives the restore command.
+- **Disk inventory:** `python3 scripts/disk_report.py [--home] [--docker]`
+  (read-only, ~3 s, skips `target/`, `out/` and the `dist/` links).
+- **Packaging defaults:** `package_ffta_portable.py` and
+  `export_debug_assets.py` take executables from Cargo's target dir
+  (`stage/cargo-host` here), not `target/`.
   - Its `evidence/result.json` gives `dataset`, `revision` and `manifest_sha256`.
   - The dataset itself is under `work/<dataset>`.
   - Compare a refactor's output with it; don't re-extract with an old exe.

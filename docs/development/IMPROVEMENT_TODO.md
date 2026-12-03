@@ -31,9 +31,14 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       PASS units `e657-e380-stage-vjtb2m5a`, `e659-e381-stage-gi448653`,
       `e665-e384-stage-lcbjyc24` and `e667-e385-stage-mp57z9wm`. Each unit
       keeps its result, evidence, drivers and a `retired-dataset.json`
-      (manifest sha256, file count, bytes). They are deterministic extractor
-      outputs, so the revision's `rom-data prepare` recreates them. Kept:
-      e670 (current e387) and e669 (e386, the named E670 predecessor).
+      (manifest sha256, file count, bytes). Correction: the current CLI only
+      prepares the current revision and those revisions' executables were not
+      kept, so these four cannot be recreated byte for byte; their evidence
+      manifests remain. Retirement now packs instead (§5). The e381 dataset
+      was still named by ROMDATA-VIEWER-PALETTE's resume line; that line now
+      names E670/e387, whose `indexed-graphics.json` (sha `70c6adc9…`) is
+      identical, and retirement keeps handoff-cited datasets (§5). Kept: e670
+      (current e387) and e669 (e386, the named E670 predecessor).
 - [x] **Failed unit `e670-e387-stage-dsqdk66h`**: its dataset (537 M) was
       packed as a verified FAIL diagnostic into
       `stage/e670-validation/staging/target/cold-storage` (39 M). Restore it with
@@ -60,14 +65,14 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       retires older PASS datasets itself after its unit passes. Steady state:
       one ~0.55 GiB EUR dataset, two while a unit runs. e386 stays named for
       ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX. A content-addressed blob store
-      (option b) is not planned.
+      (option b) is not planned: a packed EUR dataset takes ~27 MiB (§5).
 - [x] **Toolchain image pruning helper**: `scripts/docker_toolchain_prune.py`
       (dry run by default, `--apply` untags).
 - [x] **Stage retention rule** documented in `LOCAL_ARTIFACTS.md` and
       automated: `<spec driver> retire [--apply]` keeps the newest PASS
       dataset and the spec's predecessor, retires other PASS datasets with a
       receipt and only reports FAIL/running units. Its first run also retired
-      `e614-e360-stage-ymux22v6` (535 MiB).
+      `e614-e360-stage-ymux22v6` (535 MiB), which cannot be recreated either.
 - [x] **Canonical Windows Cargo cache.** `stage/e614-validation/cargo-target`
       (1.3 G) is the shared canonical cache. `build_windows_stage.py` refuses
       e614 and deletes its own unit's cache after copying the two
@@ -112,3 +117,61 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       plus logs. `stage_validation.py` drive now declares `reserve_gib=1`
       (previously 0). Executables come from `build_windows_stage.py`
       (~0.1 GiB, the cache is deleted).
+
+## 5. Second review (3 December 2026, afternoon)
+
+`python3 scripts/disk_report.py [--home] [--docker]` now prints this
+inventory read-only in ~3 s, without touching `target/`, `out/` or the `dist/`
+links. Internal free space: 22.4 GiB.
+
+- [x] **Retirement is reversible.** `retire --apply` (and `drive` after a
+      PASS) packs a superseded dataset into the stage's verified cold storage
+      (zstd, ~27 MiB for 0.52 GiB EUR) instead of deleting it. The
+      `retired-dataset.json` receipt names the exact `cold_storage.py restore`
+      command. A packing failure keeps the dataset and writes no receipt.
+- [x] **Handoff guard.** Retirement also keeps a dataset that
+      `TASK_HANDOFF.md` names by stage task, revision, unit or generation.
+- [x] **One evidence copy of a dataset manifest.** The Wine unit no longer
+      copies the 11 MiB `manifest.toml`; the stage unit keeps it and the
+      receipt keeps its hash. Earlier units hold 2–3 identical copies
+      (~0.65 GiB in total); they stay as immutable evidence.
+- [x] **Packaging defaults follow Cargo.** `package_ffta_portable.py` and
+      `export_debug_assets.py` resolve their default executables from
+      `cargo metadata` (`stage/cargo-host` here) instead of `target/`, which
+      only holds stale builds on this workstation. The stale
+      `test_portable_resources.py` fixture now uses the packager's lists.
+- [x] **Git storage compacted**: `git gc --cruft` without pruning objects,
+      reflogs or worktrees: 551 MiB to 143 MiB. Unreachable objects (102 MiB)
+      sit in the cruft pack.
+- [x] **Session scratch**: 4.7 GiB of obsolete agent dumps removed from
+      `/tmp` (RAM).
+- [ ] **Owner decisions** (nothing done):
+  - e386 named keep (0.52 GiB, 183 of 185 files identical to e387): pack it
+    now and restore it before ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX, or
+    keep it hot until that closes.
+  - `stage/e614-validation/cargo-target` (1.3 GiB): the shared host-MinGW
+    canonical cache, which Docker builds cannot reuse. Keeping only its two
+    executables costs a ~6 min rebuild for whoever uses it next.
+  - Docker cache mounts of the FFTA builds (~19 GB, Linux target 10.4 GB)
+    grow without bound: `docker buildx prune --filter type=exec.cachemount`
+    makes the next builds cold.
+  - Other projects' Docker data (stopped containers 3.6 GB, 113 unused
+    volumes 15 GB, unused images): outside this project.
+  - `git gc --prune=now` would drop the 102 MiB of unreachable objects.
+  - `dist/release-1.2.1-draft` repeats five `release-1.2.0-refresh-20261130`
+    files byte for byte (~105 MiB).
+  - rustup `stable` (1.4 GiB) is unused here (the project pins 1.100.0).
+  - The external disk: remount with the kernel `ntfs3` driver or move the
+    images to ext4 (needs sudo); see LOCAL-ARTIFACT-HYGIENE in the handoff.
+- [ ] **Product follow-ups** (need Windows builds and Wine validation):
+  - A `rom-data restore <rom> <manifest.toml> <dir>` command built on
+    `Extraction::from_rom_for_manifest` would recreate any earlier revision
+    whose manifest survives, so evidence alone would suffice.
+  - The runtime never removes superseded dataset revisions from a player's
+    `Data/resources`, although it already sweeps superseded translation
+    caches (`Data/cache/t<rev>`); a bounded cleanup after a successful
+    prepare would cap their disk use.
+- [x] **Considered and dropped**: reusing executables between stage units
+      (each exe embeds the git HEAD and dirty flag, so only a rerun of the
+      same unit could reuse them); hard links between datasets or evidence
+      (`validation_unit` and `cold_storage` refuse shared inodes by design).

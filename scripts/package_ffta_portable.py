@@ -6,6 +6,7 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 from urllib.parse import unquote
 from pathlib import Path
 import tempfile
@@ -79,16 +80,30 @@ def bundled_document(name, content, names):
     return text.encode('utf-8')
 
 
+def cargo_target_dir(root=ROOT):
+    """Cargo's effective target directory. It honours CARGO_TARGET_DIR and
+    .cargo/config.toml, so a workstation that builds outside target/ does not
+    package stale executables; falls back to target/ without cargo."""
+    try:
+        metadata = subprocess.run(['cargo', 'metadata', '--no-deps', '--format-version', '1', '--offline'],
+                                  cwd=root, capture_output=True, text=True, check=True, timeout=120).stdout
+        return Path(json.loads(metadata)['target_directory'])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return root / 'target'
+
+
 def main(default_platform="windows", argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--platform', choices=('windows', 'linux'), default=default_platform)
-    parser.add_argument('--runtime-dir', type=Path, default=ROOT / 'target/release')
+    parser.add_argument('--runtime-dir', type=Path, default=None, help='release executables (default: <cargo target dir>/release)')
     parser.add_argument('--output', type=Path, default=None)
     parser.add_argument('--private-prefix', action='append', default=[], help='Reject an embedded UTF-8/UTF-16LE build prefix; repeatable, no binary rewriting')
     args = parser.parse_args(argv)
     if any(not prefix or len(prefix)>4096 for prefix in args.private_prefix):
         parser.error('--private-prefix needs 1..4096 characters')
     forbidden_prefixes = [encoded for prefix in args.private_prefix for encoded in (prefix.encode('utf-8'), prefix.encode('utf-16-le'))]
+    if args.runtime_dir is None:
+        args.runtime_dir = cargo_target_dir() / 'release'
     linux = args.platform == 'linux'
     extension = '.tar.gz' if linux else '.zip'
     if args.output is None:

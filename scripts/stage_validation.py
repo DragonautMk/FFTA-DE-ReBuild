@@ -12,10 +12,15 @@ A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
 
 Retention: only the newest PASS dataset per ROM stays hot, plus datasets named
 in stage/retention-keep.json ({"<generation path>": "<consumer and reason>"})
-for a pending comparison. The newest is the
+for a pending comparison, and datasets that the open-task handoff
+(docs/development/TASK_HANDOFF.md) names by stage task, revision, unit or
+generation (for example "E659/e381"). The newest is the
 predecessor of the next unit. `drive` retires older PASS datasets itself once
 its own unit passes, so a stage holds one dataset between units and two while
-one runs (~0.55 GiB each for EUR).
+one runs (~0.55 GiB each for EUR). Retiring packs the dataset into the stage's
+verified cold storage (zstd, ~27 MiB for EUR) instead of deleting it:
+`python3 scripts/cold_storage.py --root stage/eNNN-validation/staging restore
+target/validation/units/<unit>/work/resources` brings back the exact bytes.
 
 The check step: CLI `prepare` creates the dataset, `verify` accepts it and a
 second `prepare` reuses it without changes. Every earlier resource must match
@@ -47,6 +52,7 @@ WINE_ROOT = ROOT / "stage/e614-validation/wine"
 WINESERVER = "/usr/lib/x86_64-linux-gnu/wine/wineserver"
 DLL_OVERRIDES = "winemenubuilder.exe=d;winebth.sys=d"
 KEEP_FILE = ROOT / "stage/retention-keep.json"
+HANDOFF = ROOT / "docs/development/TASK_HANDOFF.md"
 SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
 
 
@@ -163,7 +169,7 @@ def check(spec):
     assert f" files={files} runtime=offline" in cli(spec, cli_exe, work, "verify", dataset, "verified")
     assert cli(spec, cli_exe, work, "prepare", resources, "reused").endswith(f" directory={win(dataset)}")
     assert inventory(resources) == before
-    shutil.copyfile(dataset / "manifest.toml", work / "manifest.toml")
+    # The stage unit keeps the dataset manifest as evidence; the receipt keeps its hash.
     receipt = dict(status="PASS", revision=spec.label, dataset=dataset.relative_to(stage).as_posix(),
                    manifest_sha256=checksum(dataset / "manifest.toml"), resource_sha256=resource_sha,
                    predecessor_manifest_sha256=spec.previous_manifest_sha, unchanged_resources=unchanged,
@@ -190,7 +196,7 @@ def under_wine(spec, script):
     unit = run_unit(Namespace(
         name=f"{spec.task}-wine", protect=list(map(str, protected)),
         result=["result.json", "cli-result.json"],
-        evidence=["test-result.json", "manifest.toml", "wine-test.log", "prepare-created.log",
+        evidence=["test-result.json", "wine-test.log", "prepare-created.log",
                   "verify-verified.log", "prepare-reused.log"],
         env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}", f"FFTA_STAGE_WORK={stage}"],
         wine=False, wine_host=True, wineserver=WINESERVER, keep_path=[], keep_reason=None,
@@ -241,13 +247,45 @@ def stage_datasets(rom_hash):
     return rows
 
 
+def handoff_reference(text, unit, generation, revision):
+    """The token by which open work in the handoff names this dataset, or None.
+
+    Tokens: the unit and generation names and their random suffixes, the
+    revision ("e381") and the stage task ("e659" from stage/e659-validation),
+    as whole words in any case. Over-matching only keeps a dataset longer."""
+    tokens = [unit.name, generation.name, f"e{revision[0]}"]
+    stage = re.match(r"(e\d+)-", unit.parents[4].name)
+    if stage:
+        tokens.append(stage[1])
+    for suffix in (unit.name.rsplit("-", 1)[-1], generation.name.removeprefix("generation-")):
+        if len(suffix) >= 6:
+            tokens.append(suffix)
+    for token in tokens:
+        if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text, re.IGNORECASE):
+            return token
+    return None
+
+
+def pack_dataset(unit, reason):
+    """Archive a PASS unit's work/resources in its staging cold storage and
+    remove the original once the archive is verified (cold_storage.py)."""
+    import cold_storage
+    staging = unit.parents[3]  # <staging>/target/validation/units/<unit>
+    with cold_storage.Store(staging) as store:
+        review = cold_storage.prepare_review(store, unit / "work/resources",
+                                             [unit / "unit-result.json"], unit)
+        return cold_storage.apply_review(store, review, reason)
+
+
 def retire_superseded(spec, apply=False, keep_predecessor=False):
-    """Keep the newest PASS dataset (and the spec's predecessor on request);
-    retire other PASS datasets in place with a receipt. FAIL/running units are
-    only reported."""
+    """Keep the newest PASS dataset (and the spec's predecessor on request),
+    datasets named in KEEP_FILE and datasets the open-task handoff mentions;
+    pack other PASS datasets into cold storage with a receipt. FAIL/running
+    units are only reported."""
     rows = stage_datasets(spec.rom_hash)
     named = json.loads(KEEP_FILE.read_text()) if KEEP_FILE.is_file() else {}
     named = {(ROOT / path).resolve(): reason for path, reason in named.items()}
+    handoff = HANDOFF.read_text() if HANDOFF.is_file() else ""
     passing = [row for row in rows if row[1] == "PASS"]
     if not passing:
         return
@@ -260,18 +298,28 @@ def retire_superseded(spec, apply=False, keep_predecessor=False):
             print(f"keep   {label}")
         elif generation.resolve() in named:
             print(f"keep   {label} (named: {named[generation.resolve()]})")
+        elif token := handoff_reference(handoff, unit, generation, revision):
+            print(f"keep   {label} (open work in {HANDOFF.relative_to(ROOT)} names {token!r})")
         else:
             files = [path for path in generation.rglob("*") if path.is_file()]
+            staging = unit.parents[3].relative_to(ROOT).as_posix()
             receipt = dict(retired=datetime.date.today().isoformat(),
                            reason=f"Superseded {spec.profile} dataset; newest PASS is e{newest[0]}-d{newest[1]}",
                            dataset=generation.relative_to(unit).as_posix(), files=len(files),
                            bytes=sum(path.stat().st_size for path in files),
                            manifest_sha256=checksum(generation / "manifest.toml"),
-                           restore="Re-run the unit driver or the matching revision's rom-data prepare")
-            print(f"retire {label} {receipt['bytes'] // 2**20} MiB")
+                           restore=f"python3 scripts/cold_storage.py --root {staging} restore "
+                                   f"{(unit / 'work/resources').relative_to(unit.parents[3]).as_posix()}")
+            print(f"retire {label} {receipt['bytes'] // 2**20} MiB -> cold storage")
             if apply:
+                try:
+                    archived = pack_dataset(unit, receipt["reason"] + "; retained for restoration")
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    # cold_storage keeps the original on any failure.
+                    print(f"kept   {label}: packing failed, dataset unchanged ({error})")
+                    continue
+                receipt.update(archive_sha256=archived["archive_sha256"], archive_bytes=archived["archive_bytes"])
                 save(unit / "retired-dataset.json", receipt)
-                shutil.rmtree(unit / "work/resources")
     if not apply:
         print("Dry run: pass --apply to retire the listed datasets.")
 

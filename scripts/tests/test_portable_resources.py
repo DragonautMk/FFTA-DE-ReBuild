@@ -26,12 +26,11 @@ class PortableResourceTests(unittest.TestCase):
                     path = runtime / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(('synthetic distributable: ' + name).encode())
-                for name in ['gamedb.sqlite', 'Licenses/notice.txt'] + [
+                # Every selected input the packager requires, from its own lists.
+                for name in ['gamedb.sqlite'] + ['Licenses/' + name for name in package.LICENSE_FILES] + [
                         'TinyCC/' + name for name in
                         ('COPYING', 'README.md', 'build.py', 'desktop_abi.c', 'libtcc.h', 'source.zip')] + [
-                        'docs/' + name + '.md' for name in
-                        ('portable', 'docker', 'fps_overlay', 'menu_shortcuts', 'save_states',
-                         'save_backups', 'rom_data', 'rom_data_runtime')]:
+                        *package.DOC_FILES, *package.TOOL_FILES]:
                     path = root / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text('synthetic package document: ' + name)

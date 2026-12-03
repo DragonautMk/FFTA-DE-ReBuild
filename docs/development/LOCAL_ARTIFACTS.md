@@ -36,12 +36,17 @@ the exact old generation must regenerate it or use an existing archived copy.
 For the EUR packed-source stage units (`stage/eNNN-validation`), this means
 keeping only the newest PASS dataset: it is the predecessor of the next unit.
 A dataset that a pending check still needs is named, with its consumer, in
-`stage/retention-keep.json`. When a new revision passes, retire the older PASS
-units' `work/resources`; a `stage_validation.py` driver does this by itself. In place,
-keep `unit-result.json`, `evidence/`, the drivers and a `retired-dataset.json`
-(dataset path, manifest sha256, file count and bytes);
+`stage/retention-keep.json`; a dataset that `TASK_HANDOFF.md` names (stage
+task, revision, unit or generation) is kept too. When a new revision passes,
+retire the older PASS units' `work/resources`; a `stage_validation.py` driver
+does this by itself. Retiring packs the dataset into the stage's verified cold
+storage (zstd, ~27 MiB for EUR) and removes the hot copy. In place, keep
+`unit-result.json`, `evidence/`, the drivers and a `retired-dataset.json`
+(dataset path, manifest sha256, file count, bytes, archive and the exact
+`cold_storage.py restore` command);
 `python3 <spec driver> retire --apply` (`scripts/stage_validation.py`) does
-this. Pack failed datasets with
+this. `python3 scripts/disk_report.py` lists each dataset with the rule that
+keeps it. Pack failed datasets with
 `cold_storage.py --root <staging> plan --local-diagnostic FAIL` and `pack`.
 Leave interrupted (`running`) units to the owner.
 

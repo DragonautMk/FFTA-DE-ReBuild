@@ -16,6 +16,7 @@ import tempfile
 import zipfile
 from datetime import datetime
 import debug_asset_inventory as inventory
+from package_ffta_portable import cargo_target_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE_ROOT = ROOT.parent / 'FFTARecomp-private'
@@ -450,8 +451,8 @@ original identities: check recording.json before using them.
 def main(argv=None, *, extended=False):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--base',type=Path,default=ROOT/'dist/debug-tools/FFTARecomp-windows-debug-tools.zip',help='existing Windows portable debug-tools ZIP')
-    p.add_argument('--runtime',type=Path,default=ROOT/'target/x86_64-pc-windows-gnu/release/recomp.exe')
-    p.add_argument('--launcher',type=Path,default=ROOT/'target/x86_64-pc-windows-gnu/release/ffta-play.exe')
+    p.add_argument('--runtime',type=Path,help='Windows recomp.exe (default: <cargo target dir>/x86_64-pc-windows-gnu/release)')
+    p.add_argument('--launcher',type=Path,help='Windows ffta-play.exe (default: next to the default runtime)')
     p.add_argument('--assets',type=Path,default=PRIVATE_ROOT/'debug_saves')
     p.add_argument('--legacy',type=Path,default=PRIVATE_ROOT/'saves/debug-cases')
     p.add_argument('--source-manifest',type=Path,default=ROOT/'target/debug-saves-audit/source-manifest.json')
@@ -463,6 +464,10 @@ def main(argv=None, *, extended=False):
     p.add_argument('--all-snapshots',action='store_true',default=extended,help='include consecutive intermediate snapshots (always enabled by the extended script)')
     p.add_argument('--keep-snapshot',type=Path,action='append',default=[],help='preserve an additional discovered snapshot in representative mode; repeatable')
     args=p.parse_args(argv)
+    if args.runtime is None or args.launcher is None:
+        release=cargo_target_dir(ROOT)/'x86_64-pc-windows-gnu/release'
+        args.runtime=args.runtime or release/'recomp.exe'
+        args.launcher=args.launcher or release/'ffta-play.exe'
     if args.output is None:
         edition = 'extended-' if args.all_snapshots else ''
         args.output = ROOT/'dist/debug-assets'/('FFTARecomp-debug-assets-'+edition+'EUR-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'.zip')

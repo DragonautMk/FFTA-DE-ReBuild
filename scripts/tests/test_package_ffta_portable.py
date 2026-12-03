@@ -178,6 +178,14 @@ class Portable(unittest.TestCase):
         self.assertIn('[web](https://example.test)',out)
         self.assertNotIn('[proof](',out)
 
+    def test_default_runtime_dir_follows_cargo_target_dir(self):
+        # Without a Cargo workspace (or cargo) the default stays target/.
+        self.assertEqual(package.cargo_target_dir(self.root), self.root/'target')
+        reply = mock.Mock(stdout=json.dumps({'target_directory': str(self.runtime.parent)}))
+        with mock.patch.object(package.subprocess, 'run', return_value=reply) as run:
+            self.assertEqual(package.cargo_target_dir(self.root), self.runtime.parent)
+        self.assertIn('--no-deps', run.call_args.args[0])
+
     def test_portable_homepage_only_links_existing_guides(self):
         template=(REAL_ROOT/'scripts/report_home.html').read_text()
         (self.root/'docs/debug_tools.md').write_text('# Common guide')

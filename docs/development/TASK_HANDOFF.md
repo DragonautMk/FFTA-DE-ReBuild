@@ -11,7 +11,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Outcome: partial
 - Verified: local e380 menu and audio driver avqahzp3/b4my0s7l PASS.
 - Missing: more previews, exact audio, official resource names and Windows.
-- Resume: check E659/e381 staging for localized world-map label preview.
+- Resume: localized world-map label preview from E670/e387 staging (indexed-graphics sha 70c6adc9 = retired e381).
 
 ## Running or suspended tasks
 
