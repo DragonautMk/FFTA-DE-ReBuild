@@ -49,6 +49,7 @@ DESCRIPTIONS = {
     'menu-selection-banks.bin': 'European menu selection tables and reader literals',
     'flash-and-division-tables.bin': 'European Flash settings, timer tuples, and division bit lengths',
     'indexed-pair-membership-tables.bin': 'European indexed pair, membership, and weighted tables',
+    'tiered-draw-rows.bin': 'European story-tiered item draw rows and reader literals',
     'compact-cell-bank.bin': 'European compact-cell records with bounded frame grids and sequence entries',
     'task-descriptors.json': 'European typed task callbacks, context sizes and metadata; original guest selectors and scheduling retained',
     'effect-event-directories.json': 'European typed event records, effect selectors and even same-state dispatch tables; original guest sequencing retained',

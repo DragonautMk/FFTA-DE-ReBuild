@@ -30665,3 +30665,10 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: the 10 computed plain packed resources use the registry; EUR manifests identical at all 85 selectable revisions before/after (base 43f9235e), moved spans overlap no other resource; gba-core serial 248 passed; Wine CLI lifecycle PASS with 184 files equal to E669 e386-d385.
 - Evidence: `stage/e614-validation/wine/target/validation/units/packed-computed-cli-wine-5no8liai`; docs/changes/2026-12-03-move-computed-packed-sources-to-registry.json.
 - Limits: ROM-gated recomp reader tests and gameplay not rerun; tilemap stream bank, transfer LZ77 and type-3 keep explicit fields by design.
+
+### ROMDATA-01-EUR-6E87FE-BANK
+
+- Outcome: completed
+- Verified criteria: seven 58-byte rows `6e87fe..6e8994` and four literals bounded; builder `0cf994`; producers of `02001f6a` limited to 0..6 (`0372ec`, `12fdb4`); served in e387-d386; Wine CLI and original-builder test PASS; gba-core serial 248 passed.
+- Evidence: `stage/e614-validation/wine/target/validation/units/e670-tiered-draw-rows-wine-zh72dwl3`; stage `e670-e387-stage-7_c0l0ee`; docs/changes/2026-12-03-serve-european-tiered-draw-rows.json.
+- Limits: first run `dsqdk66h`/`d9f2i5ge` failed on a wrong neighbour byte in the test (owned by trade-parameters), kept as diagnostics. Ordinary, translated, Linux, USA, native Windows pending.

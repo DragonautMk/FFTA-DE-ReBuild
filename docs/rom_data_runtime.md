@@ -793,8 +793,8 @@ differ from the span total. Tests
 read the bytes with `Dataset::packed_source_bytes` and the runtime counter with
 `RuntimeResources::packed_source_bus_bytes(ID)`.
 
-The registry holds 30 resources in manifest order: 20 with fixed `SOURCES`
-(revisions 360–386) and 10 computed ones (type-2 and direct tilemap
+The registry holds 31 resources in manifest order: 21 with fixed `SOURCES`
+(revisions 360–387) and 10 computed ones (type-2 and direct tilemap
 transfers, compact cells, background effect graphics and screen banks,
 localized OBJ animation banks, physical tone banks, physical compact OBJ
 region, counted effect tables and physical unit OBJ bank). Host audio reads

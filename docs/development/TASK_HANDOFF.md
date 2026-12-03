@@ -193,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROMDATA-PACKED-REGISTRY-COMPUTED completed.
-- Last verified result: 85 EUR manifests equal; Wine `packed-computed-cli-wine-5no8liai` PASS.
-- Remaining work: none for the registry; stream/LZ77/type-3 keep own models.
-- Errors or blockers: none.
-- Next action: pick a concrete ROM dependency per ROM_DATA_TODO rules.
-- References: docs/changes/2026-12-03-move-computed-packed-sources-to-registry.json.
+- Task: ROMDATA-01-EUR-6E87FE-BANK (E670) completed.
+- Last verified result: e387 Wine `e670-tiered-draw-rows-wine-zh72dwl3` PASS.
+- Remaining work: E670 ordinary/Linux/USA items in recovery checklist.
+- Errors or blockers: none; failed stage `dsqdk66h` kept (test bug, fixed).
+- Next action: pick the next bank per ROM_DATA_TODO progress rules.
+- References: docs/rom_data_gameplay.md#e670-european-tiered-draw-rows.

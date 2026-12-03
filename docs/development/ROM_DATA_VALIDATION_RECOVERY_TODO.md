@@ -334,11 +334,16 @@ changing another agent's selected goal.
   the source, publication and affected reader checks on native Linux.
 - [ ] **ROMDATA-05-INDEXED-PAIR-MEMBERSHIP-TABLES-USA** authenticates
   regional sources and readers. Native Windows also remains open.
-- [ ] **ROMDATA-01-EUR-6E87FE-BANK** bounds the complete bank and its
-  original reader and producer domains, then joins source ownership to
-  e386. Wine `ou870cmv` attests 192 original halfwords, but the bank's
-  extent and guest index domains are not yet established. E670 is
-  paused; resume only on request.
+- [x] **ROMDATA-01-EUR-6E87FE-BANK** E670 bounds seven 58-byte rows,
+  the builder `0cf994` and the producers of `02001f6a` (0..6) and
+  serves them in `e387-d386` ([evidence](../rom_data_gameplay.md#e670-european-tiered-draw-rows)).
+- [ ] **ROMDATA-04-EUR-TIERED-DRAW-ROWS-ORDINARY** reaches the builder
+  through the story-flag producer in ordinary gameplay and translated
+  execution, and checks save-restored values of `02001f6a`.
+- [ ] **ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX** repeats the source,
+  publication and builder checks on native Linux.
+- [ ] **ROMDATA-05-TIERED-DRAW-ROWS-USA** authenticates the regional
+  rows, literals and producers. Native Windows also remains open.
 - [ ] **ROMDATA-04-EUR-QUEUED-MATRIX-SOURCES-ORDINARY** requires
   reachable language, task and copy paths in gameplay and translated
   execution, including the staging before the seven-row DMA.

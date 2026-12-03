@@ -1117,6 +1117,8 @@ mod flash_and_division_tables_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod indexed_pair_membership_tables_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
+mod tiered_draw_rows_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
 mod world_map_labels_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod localized_text_ids_tests;

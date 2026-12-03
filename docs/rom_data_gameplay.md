@@ -2321,6 +2321,42 @@ windows-managed-europe/{managed-result,native-result}.json and protected guards.
 No performance/space/AndroidPort work is included.
 
 
+## E670 European tiered draw rows
+
+The 406 bytes after the item effect parameters, `6e87fe..6e8994`, are seven
+58-byte rows read by the original item-list builder at `0cf994`. It draws
+`rand(11)+10` entries into the 20-byte buffer at `02002e64` and clears the
+rest. Each draw picks a tier with `rand(100)`: up to 64 reads column
+`rand(20)`, up to 89 column `20+rand(20)`, up to 94 column `40+rand(5)`,
+otherwise column 45. A zero retries. After a draw, the 16-byte record at
+`6e8aac` decides whether 0x55 is added to the value. Columns 46..57 are zero in
+every row and are not read.
+
+The live byte `02001f6a` selects the row. Its only producers are the cascade
+at `0372ec`, which stores 6, 5, 4, 3, 2 or 1 for story flags `0x36`, `0x215`,
+`0x211`, `0x20c`, `0x209` and `0x206` (otherwise 0) and then rebuilds the list
+when the value changed, and `12fdb4`, which stores 6. The domain is
+therefore 0..6, exactly the seven rows. `2ecd6` and `3af52` only read the byte.
+The bank sits between two existing owners (item effect parameters and the
+White Flowers rows at `6e8994`). Four PC-relative literals at `0cfa24`,
+`0cfa60`, `0cfaa0` and `0cfaf8` were unowned.
+
+`gameplay.tiered-draw-rows` (`e387-d386`) is a fixed registry entry that packs
+the four literals and the rows into 422 bytes, after the indexed pair and
+membership tables; its dependency is `gameplay.indexed-records16`. Wine unit
+`e670-tiered-draw-rows-wine-zh72dwl3` creates, verifies and reuses the
+185-file dataset (183 earlier resources identical to e386). The original-reader
+test runs all four literal loads and the whole builder 24 times for each row,
+with the new sources and both neighbouring owners corrupted in the managed
+ROM image. The 2,494 draws match the raw machine and the source rows. The
+dataset serves 12,486 bus bytes, the 480 mixed mirror boundary reads match,
+an unowned neighbour stays raw, two invalid candidates are rejected and the
+final state and clock are equal. The verified dataset is kept in
+`stage/e670-validation/staging` unit `e670-e387-stage-7_c0l0ee`.
+
+The semantic meaning of the rows, ordinary gameplay use, translated execution,
+save-restored values of `02001f6a`, Linux, USA and native Windows remain open.
+
 ## Ordinary item effect parameters in the European Monster Bank
 
 Production4620is warning-free and restores canonical Windows SHA f3e277db…;

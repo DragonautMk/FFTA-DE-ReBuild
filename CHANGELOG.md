@@ -5,6 +5,29 @@ Edit the structured records, then run `python3 scripts/project_memory.py render`
 Release notes are in [docs/releases](docs/releases/); the full monthly history is in
 [docs/changelog](docs/changelog/).
 
+## 2026-12-03 — Serve the European tiered draw rows (E670)
+
+Type: changed. Platforms: European ROM through Wine.
+
+**Changes**
+
+- Add gameplay.tiered-draw-rows at e387-d386: a fixed registry entry for seven 58-byte rows at 6e87fe..6e8994 and the four reader literals of the item-list builder 0cf994 (422 bytes), between the item effect parameters and the White Flowers rows.
+- Add the ROM-gated original-builder test tiered_draw_rows_tests and the file description for the extraction script.
+
+**Validation**
+
+- Static source: the only producers of the row byte 02001f6a are the story-flag cascade at 0372ec (0..6) and a constant 6 at 12fdb4; 2ecd6 and 3af52 only read it.
+- Wine unit e670-tiered-draw-rows-wine-zh72dwl3 (stage e670-e387-stage-7_c0l0ee): CLI prepare created, verify 185 files, reuse; 183 earlier resources equal e386; 168 builder runs and 2494 draws equal with corrupted ROM sources, 12486 managed bytes, 480 boundary checks, predecessor attachment, 2 invalid candidates rejected, equal state and clock.
+- gba-core lib tests with --test-threads=1: 248 passed, 34 ignored; registry tests pass with 31 entries.
+
+**Limitations**
+
+- Row meaning, ordinary gameplay, translated execution, save-restored row values, Linux, USA and native Windows remain pending.
+
+Documentation: [rom_data_gameplay.md](docs/rom_data_gameplay.md), [ROM_DATA_VALIDATION_RECOVERY_TODO.md](docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+[Change record](docs/changes/2026-12-03-serve-european-tiered-draw-rows.json)
+
 ## 2026-12-03 — Move the 10 computed packed-source resources to the registry
 
 Type: changed. Platforms: All desktop builds; European ROM data.

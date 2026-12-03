@@ -107,6 +107,10 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
     overlay wrapper (see `ROM_DATA_VALIDATION.md`).
 - **Reference dataset:** each E-unit keeps its published dataset hot in
   `stage/eNNN-validation/staging/target/validation/units/eNNN-eREV-stage-*/`.
+  The latest is E670 `e387-d386` (`e670-e387-stage-7_c0l0ee`). Its
+  self-contained driver `stage/e670-validation/validate.py` (CLI lifecycle,
+  predecessor comparison, ROM-gated reader test under Wine) is a short
+  template for a new fixed registry table.
   - Its `evidence/result.json` gives `dataset`, `revision` and `manifest_sha256`.
   - The dataset itself is under `work/<dataset>`.
   - Compare a refactor's output with it; don't re-extract with an old exe.

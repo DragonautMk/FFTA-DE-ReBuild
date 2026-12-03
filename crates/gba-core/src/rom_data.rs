@@ -129,6 +129,7 @@ mod queued_matrix_sources;
 mod menu_selection_banks;
 mod flash_and_division_tables;
 mod indexed_pair_membership_tables;
+mod tiered_draw_rows;
 pub mod packed_sources;
 pub use packed_sources::{PackedSourceFiles, PackedSourceSpec, PackedSpans, PACKED_SOURCE_RESOURCES, NO_PACKED_SOURCES};
 pub mod default48;
@@ -196,8 +197,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 386;
-pub const DECODER_REV: u32 = 385;
+pub const EXTRACTOR_REV: u32 = 387;
+pub const DECODER_REV: u32 = 386;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -282,6 +283,7 @@ const PRE_LOCALIZED_TEXT_IDS_REVISION: (u32, u32) = (382, 381);
 const PRE_COMPACT_OBJ_SETUP_BANK_REVISION: (u32, u32) = (383, 382);
 const PRE_INDEXED_COMPACT_OBJ_BANK_REVISION: (u32, u32) = (384, 383);
 const PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION: (u32, u32) = (385, 384);
+const PRE_TIERED_DRAW_ROWS_REVISION: (u32, u32) = (386, 385);
 pub const METADATA16_ID: &str = "gameplay.linked-metadata16";
 pub const METADATA16_FILE: &str = "linked-metadata16.json";
 pub const METADATA16_FORMAT: &str = "linked-metadata16-v1-json";
@@ -877,6 +879,10 @@ pub const INDEXED_PAIR_MEMBERSHIP_TABLES_ID: &str = "engine.indexed-pair-members
 pub const INDEXED_PAIR_MEMBERSHIP_TABLES_FILE: &str = "indexed-pair-membership-tables.bin";
 pub const INDEXED_PAIR_MEMBERSHIP_TABLES_FORMAT: &str = "indexed-pair-membership-tables-v1-bin";
 pub const MAX_INDEXED_PAIR_MEMBERSHIP_TABLES_FILE_BYTES: u64 = indexed_pair_membership_tables::PACKED_BYTES;
+pub const TIERED_DRAW_ROWS_ID: &str = "gameplay.tiered-draw-rows";
+pub const TIERED_DRAW_ROWS_FILE: &str = "tiered-draw-rows.bin";
+pub const TIERED_DRAW_ROWS_FORMAT: &str = "tiered-draw-rows-v1-bin";
+pub const MAX_TIERED_DRAW_ROWS_FILE_BYTES: u64 = tiered_draw_rows::PACKED_BYTES;
 pub const WORLD_RECORDS38_ID: &str = "gameplay.world-records38";
 pub const WORLD_RECORDS38_FILE: &str = "world-records38.json";
 pub const WORLD_RECORDS38_FORMAT: &str = "world-records38-v1-json";
@@ -1572,7 +1578,8 @@ impl Extraction {
             | PRE_LOCALIZED_TEXT_IDS_REVISION
             | PRE_COMPACT_OBJ_SETUP_BANK_REVISION
             | PRE_INDEXED_COMPACT_OBJ_BANK_REVISION
-            | PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION) => previous,
+            | PRE_INDEXED_PAIR_MEMBERSHIP_TABLES_REVISION
+            | PRE_TIERED_DRAW_ROWS_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -2960,6 +2967,7 @@ impl Extraction {
             emit_packed_source(&mut result, rom, revision, &packed_sources::MENU_SELECTION_BANKS);
             emit_packed_source(&mut result, rom, revision, &packed_sources::FLASH_AND_DIVISION_TABLES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_PAIR_MEMBERSHIP_TABLES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::TIERED_DRAW_ROWS);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {
