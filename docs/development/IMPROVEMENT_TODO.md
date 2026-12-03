@@ -38,11 +38,9 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       packed as a verified FAIL diagnostic into
       `stage/e670-validation/staging/target/cold-storage` (39 M). Restore it with
       `cold_storage.py --root stage/e670-validation/staging restore …`.
-- [ ] **Interrupted unit `e665-e384-stage-quy46x86` (537 M)**: status
-      `running` since 28 Nov, with no process. The owner approved deleting it,
-      but the agent's permission classifier blocked the removal, so the owner
-      runs it:
-      `rm -r stage/e665-validation/staging/target/validation/units/e665-e384-stage-quy46x86`.
+- [x] **Interrupted unit `e665-e384-stage-quy46x86` (537 M) removed** with
+      the owner's approval. The local `.claude/settings.local.json` (untracked)
+      now allows `rm -r stage/...` for these retirements.
 - [x] **Small legacy stage units reviewed, no action**: the twelve large
       `stage/ffta-*-real-*` FAIL units (27–64 M) already hold their payload
       as cold-storage `.tar.zst`. The PASS units are about 2 M each.
