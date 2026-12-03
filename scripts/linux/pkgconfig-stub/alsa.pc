@@ -1,0 +1,5 @@
+Name: alsa
+Description: check-only stub for cargo check without ALSA headers; cannot link
+Version: 1.2.11
+Libs: -lasound
+Cflags:

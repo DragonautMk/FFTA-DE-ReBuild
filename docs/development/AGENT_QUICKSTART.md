@@ -107,10 +107,12 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
     overlay wrapper (see `ROM_DATA_VALIDATION.md`).
 - **Reference dataset:** each E-unit keeps its published dataset hot in
   `stage/eNNN-validation/staging/target/validation/units/eNNN-eREV-stage-*/`.
-  The latest is E670 `e387-d386` (`e670-e387-stage-7_c0l0ee`). Its
-  self-contained driver `stage/e670-validation/validate.py` (CLI lifecycle,
-  predecessor comparison, ROM-gated reader test under Wine) is a short
-  template for a new fixed registry table.
+  The latest is E670 `e387-d386` (`e670-e387-stage-7_c0l0ee`). For a new
+  fixed registry table, copy `stage/e670-validation/spec_driver.py`: it only
+  declares a `Spec` for `scripts/stage_validation.py`, which runs the CLI
+  lifecycle, predecessor comparison and ROM-gated reader test under Wine.
+  Only the current dataset and its named predecessor stay hot; older work
+  datasets are retired (see `IMPROVEMENT_TODO.md`).
   - Its `evidence/result.json` gives `dataset`, `revision` and `manifest_sha256`.
   - The dataset itself is under `work/<dataset>`.
   - Compare a refactor's output with it; don't re-extract with an old exe.
@@ -127,11 +129,9 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   This takes about 8 minutes; all 248 pass at `5b8eea81`. Display globals are
   shared, so a parallel run shows 12–16 spurious PPU failures.
 - **Type-check `recomp` without ALSA headers:** `sudo` needs a password, so use
-  a check-only pkg-config stub. It can't link.
+  the committed check-only pkg-config stub (absolute path; it cannot link).
   ```sh
-  mkdir -p "$S/pkgconfig"
-  printf 'Name: alsa\nDescription: check-only stub\nVersion: 1.2.11\nLibs: -lasound\nCflags:\n' > "$S/pkgconfig/alsa.pc"
-  PKG_CONFIG_PATH="$S/pkgconfig" cargo check --locked -p recomp --tests
+  PKG_CONFIG_PATH=$PWD/scripts/linux/pkgconfig-stub cargo check --locked -p recomp --tests
   ```
 - **Refactor equivalence without Wine:**
   1. Write a temporary test in `crates/gba-core/tests/` that dumps the `Debug`

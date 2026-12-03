@@ -1,0 +1,228 @@
+"""Shared driver for "publish one new EUR packed source and test it under Wine".
+
+A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
+`Spec` and calls `main(spec, __file__)`. The library runs three nested modes:
+
+    validate.py CLI_EXE TEST_EXE   drive: stage unit that keeps the new dataset
+    validate.py wine               inside the stage unit: leased Wine unit
+    validate.py check              inside the Wine unit: CLI + reader test
+    validate.py sources DATASET    cheap re-check of a published dataset
+
+The check step: CLI `prepare` creates the dataset, `verify` accepts it and a
+second `prepare` reuses it without changes. Every earlier resource must match
+the predecessor byte for byte, and the new resource must equal the
+concatenated ROM spans. The ignored ROM-gated test then runs under Wine, and
+its JSON result must contain `expected`.
+"""
+
+from argparse import Namespace
+from dataclasses import dataclass, field
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from validation_unit import run_unit  # noqa: E402
+
+EUR_ROM = ROOT / "rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba"
+EUR_HASH = "8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632"
+WINE_ROOT = ROOT / "stage/e614-validation/wine"
+WINESERVER = "/usr/lib/x86_64-linux-gnu/wine/wineserver"
+DLL_OVERRIDES = "winemenubuilder.exe=d;winebth.sys=d"
+SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
+
+
+@dataclass
+class Spec:
+    task: str                       # "e670"
+    revision: tuple[int, int]       # (extractor, decoder) of the new dataset
+    previous: Path                  # predecessor generation directory
+    previous_manifest_sha: str
+    resource: str                   # manifest id
+    filename: str
+    format: str
+    sources: list[tuple[int, int, str]]
+    test: str                       # full libtest path of the ignored test
+    test_env: dict[str, str]        # env name -> "previous" | "dataset" | "result"
+    expected: dict = field(default_factory=dict)
+    dependencies: list[str] = field(default_factory=list)
+    rom: Path = EUR_ROM
+    rom_hash: str = EUR_HASH
+    profile: str = "europe"
+    timeout: int = 1800
+
+    @property
+    def label(self):
+        return f"e{self.revision[0]}-d{self.revision[1]}"
+
+    @property
+    def previous_revision(self):
+        return (self.revision[0] - 1, self.revision[1] - 1)
+
+
+def checksum(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def save(path, data):
+    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def passed(path):
+    data = json.loads(Path(path).read_text())
+    assert data["status"] == "PASS", data
+    return data
+
+
+def win(path):
+    return "Z:" + str(path).replace("/", "\\")
+
+
+def wine(exe, work, log, args, env=None, timeout=1800):
+    environment = dict(os.environ, **(env or {}))
+    environment.setdefault("WINEDLLOVERRIDES", DLL_OVERRIDES)
+    proc = subprocess.run(["wine", str(exe), *args], capture_output=True, text=True,
+                          errors="replace", env=environment, timeout=timeout)
+    text = proc.stdout + proc.stderr
+    (work / log).write_text(text, encoding="utf-8")
+    assert proc.returncode == 0, f"{log}: exit {proc.returncode}"
+    return text
+
+
+def cli(spec, exe, work, verb, target, expected):
+    text = wine(exe, work, f"{verb}-{expected}.log", ["rom-data", verb, win(spec.rom), win(target)])
+    line, = (line for line in text.splitlines() if line.startswith(f"ROM_DATA action={expected} "))
+    return line
+
+
+def inventory(root):
+    return {p.relative_to(root).as_posix(): checksum(p) for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def check_sources(spec, dataset):
+    """Compare the new dataset with its predecessor and the ROM; return the resource sha."""
+    old = tomllib.loads((spec.previous / "manifest.toml").read_text())
+    new = tomllib.loads((dataset / "manifest.toml").read_text())
+    assert old["profile"] == new["profile"] == spec.profile and new["source_rom_sha256"] == spec.rom_hash
+    assert (old["extractor_revision"], old["decoder_revision"]) == spec.previous_revision
+    assert (new["extractor_revision"], new["decoder_revision"]) == spec.revision
+    assert new["resources"][:-1] == old["resources"]
+    assert new["coverage"] == [*old["coverage"], spec.resource]
+    resource = new["resources"][-1]
+    assert (resource["id"], resource["path"], resource["format"]) == (spec.resource, spec.filename, spec.format)
+    assert resource["dependencies"] == spec.dependencies
+    rom = spec.rom.read_bytes()
+    assert [(s["offset"], s["length"], s["role"]) for s in resource["sources"]] == spec.sources
+    for span in resource["sources"]:
+        piece = rom[span["offset"]:span["offset"] + span["length"]]
+        assert span["sha256"] == hashlib.sha256(piece).hexdigest()
+    encoded = b"".join(rom[o:o + n] for o, n, _ in spec.sources)
+    assert (dataset / spec.filename).read_bytes() == encoded
+    for existing in old["resources"]:
+        assert checksum(spec.previous / existing["path"]) == existing["sha256"], existing["path"]
+        assert checksum(dataset / existing["path"]) == existing["sha256"]
+    assert checksum(dataset / spec.filename) == resource["sha256"]
+    return resource["sha256"], len(old["resources"]), len(new["resources"]) + 1
+
+
+def check(spec):
+    work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    stage = Path(os.environ["FFTA_STAGE_WORK"])
+    cli_exe, test_exe = Path(os.environ["FFTA_STAGE_CLI"]), Path(os.environ["FFTA_STAGE_TEST"])
+    assert checksum(spec.rom) == spec.rom_hash
+    assert checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha
+    resources = stage / "resources"
+    resources.mkdir()
+    created = cli(spec, cli_exe, work, "prepare", resources, "created")
+    revision = resources / spec.rom_hash / "v1" / spec.label
+    generation = (revision / "current").read_text().strip()
+    assert re.fullmatch(r"generation-[a-zA-Z0-9_-]+", generation)
+    dataset = revision / generation
+    assert created.endswith(f" directory={win(dataset)}")
+    resource_sha, unchanged, files = check_sources(spec, dataset)
+    assert sum(path.is_file() for path in dataset.iterdir()) == files
+    before = inventory(resources)
+    assert f" files={files} runtime=offline" in cli(spec, cli_exe, work, "verify", dataset, "verified")
+    assert cli(spec, cli_exe, work, "prepare", resources, "reused").endswith(f" directory={win(dataset)}")
+    assert inventory(resources) == before
+    shutil.copyfile(dataset / "manifest.toml", work / "manifest.toml")
+    receipt = dict(status="PASS", revision=spec.label, dataset=dataset.relative_to(stage).as_posix(),
+                   manifest_sha256=checksum(dataset / "manifest.toml"), resource_sha256=resource_sha,
+                   predecessor_manifest_sha256=spec.previous_manifest_sha, unchanged_resources=unchanged,
+                   verified_files=files, cli_created_verified_reused=True)
+    save(work / "cli-result.json", receipt)
+    test_result = work / "test-result.json"
+    paths = dict(previous=spec.previous, dataset=dataset, result=test_result)
+    env = dict(FFTA_STATE_TEST_ROM=win(spec.rom), **{k: win(paths[v]) for k, v in spec.test_env.items()})
+    log = wine(test_exe, work, "wine-test.log",
+               [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout)
+    assert "1 passed; 0 failed; 0 ignored" in log
+    result = passed(test_result)
+    assert all(result.get(key) == value for key, value in spec.expected.items()), result
+    assert inventory(resources) == before
+    result.update(receipt, ordinary="pending", translated="pending", linux="pending", usa="pending",
+                  native_windows="pending")
+    save(work / "result.json", result)
+
+
+def under_wine(spec, script):
+    stage = Path(os.environ["FFTA_VALIDATION_WORK"])
+    cli_exe, test_exe = os.environ["FFTA_STAGE_CLI"], os.environ["FFTA_STAGE_TEST"]
+    protected = [script, Path(__file__).resolve(), spec.rom, cli_exe, test_exe, spec.previous]
+    unit = run_unit(Namespace(
+        name=f"{spec.task}-wine", protect=list(map(str, protected)),
+        result=["result.json", "cli-result.json"],
+        evidence=["test-result.json", "manifest.toml", "wine-test.log", "prepare-created.log",
+                  "verify-verified.log", "prepare-reused.log"],
+        env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}", f"FFTA_STAGE_WORK={stage}"],
+        wine=False, wine_host=True, wineserver=WINESERVER, keep_path=[], keep_reason=None,
+        keep_work=None, keep_hot=None, timeout=spec.timeout, min_free_gib=0, reserve_gib=0,
+        space_exception=SPACE_EXCEPTION,
+        command=["/usr/bin/env", f"WINEDLLOVERRIDES={DLL_OVERRIDES}", sys.executable, str(script), "check"],
+    ), root=WINE_ROOT)
+    assert passed(unit / "unit-result.json")["wine_server_drained"]
+    result = passed(unit / "evidence/result.json")
+    dataset = stage / result["dataset"]
+    assert checksum(dataset / "manifest.toml") == result["manifest_sha256"]
+    assert checksum(dataset / spec.filename) == result["resource_sha256"]
+    result.update(wine_unit=unit.relative_to(ROOT).as_posix(), wine_server_drained=True)
+    shutil.copyfile(script, stage / "driver.py")
+    save(stage / "result.json", result)
+
+
+def drive(spec, script, cli_exe, test_exe):
+    staging = Path(script).parent / "staging"
+    staging.mkdir(exist_ok=True)
+    run_unit(Namespace(
+        name=f"{spec.task}-{spec.label.split('-')[0]}-stage",
+        protect=list(map(str, [script, Path(__file__).resolve(), cli_exe, test_exe])),
+        result=["result.json"], evidence=["driver.py"],
+        env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}"],
+        wine=False, wine_host=False, wineserver=None, timeout=spec.timeout + 600, keep_work=None,
+        keep_path=["resources"], keep_reason=f"Current {spec.profile} {spec.label} dataset for later validation",
+        keep_hot=f"Current verified {spec.profile} {spec.label} dataset", min_free_gib=0, reserve_gib=0,
+        space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "wine"],
+    ), root=staging)
+
+
+def main(spec, script, argv=None):
+    script = Path(script).resolve()
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["check"]:
+        check(spec)
+    elif argv == ["wine"]:
+        under_wine(spec, script)
+    elif len(argv) == 2 and argv[0] == "sources":
+        print(json.dumps(dict(zip(("resource_sha256", "unchanged", "files"),
+                                  check_sources(spec, Path(argv[1]).resolve())))))
+    elif len(argv) == 2:
+        drive(spec, script, *(Path(arg).resolve() for arg in argv))
+    else:
+        raise SystemExit(__doc__)
