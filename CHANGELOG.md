@@ -5,6 +5,27 @@ Edit the structured records, then run `python3 scripts/project_memory.py render`
 Release notes are in [docs/releases](docs/releases/); the full monthly history is in
 [docs/changelog](docs/changelog/).
 
+## 2026-12-03 — Add the workflow and disk-space improvement TODO
+
+Type: changed. Platforms: Linux workstation.
+
+**Changes**
+
+- Add docs/development/IMPROVEMENT_TODO.md: a measured inventory of reclaimable internal-disk space and an open checklist of workflow and storage fixes (stale toolchain images, superseded stage datasets, dataset dedupe between revisions, a shared stage-validation library, build helper, parallel-safe tests).
+- Link it from STORAGE_CHECKLIST.md.
+
+**Validation**
+
+- Sizes from du on stage/, AndroidPort/target and home caches and from docker system df/image ls on 2026-12-03; current toolchain tags recomputed from the Dockerfile recipes; stage references checked with git grep. target/ and out/ not scanned.
+
+**Limitations**
+
+- Nothing was deleted; every reclaim item awaits the owner's approval.
+
+Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md).
+
+[Change record](docs/changes/2026-12-03-workflow-disk-improvement-todo.json)
+
 ## 2026-12-03 — Serve the European tiered draw rows (E670)
 
 Type: changed. Platforms: European ROM through Wine.

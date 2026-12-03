@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "workflow-disk-improvement-todo",
+  "title": "Add the workflow and disk-space improvement TODO",
+  "kind": "changed",
+  "platforms": [
+    "Linux workstation"
+  ],
+  "changes": [
+    "Add docs/development/IMPROVEMENT_TODO.md: a measured inventory of reclaimable internal-disk space and an open checklist of workflow and storage fixes (stale toolchain images, superseded stage datasets, dataset dedupe between revisions, a shared stage-validation library, build helper, parallel-safe tests).",
+    "Link it from STORAGE_CHECKLIST.md."
+  ],
+  "validation": [
+    "Sizes from du on stage/, AndroidPort/target and home caches and from docker system df/image ls on 2026-12-03; current toolchain tags recomputed from the Dockerfile recipes; stage references checked with git grep. target/ and out/ not scanned."
+  ],
+  "limitations": [
+    "Nothing was deleted; every reclaim item awaits the owner's approval."
+  ],
+  "files": [
+    "docs/development/IMPROVEMENT_TODO.md",
+    "docs/development/STORAGE_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

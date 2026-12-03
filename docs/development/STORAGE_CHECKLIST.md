@@ -4,6 +4,7 @@ Use this checklist before a large build and when the internal disk is running
 low. The default layout keeps build and validation outputs on the internal
 disk. The [external target setup](#external-target-on-linux) is a workstation
 exception that requires the selected disk for builds and validation.
+Open reclaim and workflow items live in [IMPROVEMENT_TODO.md](IMPROVEMENT_TODO.md).
 
 ## Before starting a build or validation
 
