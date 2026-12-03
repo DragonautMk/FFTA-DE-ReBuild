@@ -52,16 +52,15 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
 
 ## 2. Disk space: structural fixes (stop regrowth)
 
-- [ ] **Datasets are full copies per revision (~540 MB each, 183 of 185
-      files unchanged).** Hard links are *not* an option:
-      `validation_unit.snapshot(owned=True)` refuses external hard links by
-      design, and ext4 has no reflink. Workable options:
-      (a) retire the predecessor as soon as the next revision passes, which
-      leaves one current dataset plus the predecessor's `manifest.toml`
-      (it holds every resource sha256; `stage_validation.check_sources` only
-      needs the full files for the byte-equality check);
-      (b) a content-addressed read-only blob store in the extractor (a larger
-      design change).
+- [x] **Datasets per revision bounded instead of deduplicated.** Hard links
+      are not an option: `validation_unit.snapshot(owned=True)` refuses
+      external hard links by design, and ext4 has no reflink. Instead only the
+      newest PASS dataset stays hot (option a), plus datasets named with a
+      consumer in `stage/retention-keep.json`. A `stage_validation.py` drive
+      retires older PASS datasets itself after its unit passes. Steady state:
+      one ~0.55 GiB EUR dataset, two while a unit runs. e386 stays named for
+      ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX. A content-addressed blob store
+      (option b) is not planned.
 - [x] **Toolchain image pruning helper**: `scripts/docker_toolchain_prune.py`
       (dry run by default, `--apply` untags).
 - [x] **Stage retention rule** documented in `LOCAL_ARTIFACTS.md` and
@@ -109,5 +108,7 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
 - [ ] Close the E670 follow-ups already tracked in
       `ROM_DATA_VALIDATION_RECOVERY_TODO.md` (ordinary gameplay, Linux, USA).
       They are listed there and not repeated here.
-- [ ] Once the dataset policy in §2 lands, re-measure a new revision unit's peak
-      disk use and lower the default `--reserve-gib` guidance accordingly.
+- [x] Peak disk use of a new revision unit: one new dataset (~0.55 GiB EUR)
+      plus logs. `stage_validation.py` drive now declares `reserve_gib=1`
+      (previously 0). Executables come from `build_windows_stage.py`
+      (~0.1 GiB, the cache is deleted).

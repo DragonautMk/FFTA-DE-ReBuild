@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "stage-dataset-newest-only-retention",
+  "title": "Keep only the newest stage dataset; named keeps; drive retires after PASS",
+  "kind": "changed",
+  "platforms": [
+    "Linux workstation"
+  ],
+  "changes": [
+    "stage_validation.py retire keeps only the newest PASS dataset per ROM, plus datasets named with a consumer in stage/retention-keep.json (--keep-predecessor keeps the spec's predecessor too).",
+    "A stage_validation.py drive retires older PASS datasets itself once its own unit passes, and declares reserve_gib=1 for its peak growth.",
+    "The e386 dataset stays named for ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX; LOCAL_ARTIFACTS.md and IMPROVEMENT_TODO.md describe the policy."
+  ],
+  "validation": [
+    "retire dry runs: with no keep list it proposes e386 and keeps e387; with the keep list it keeps both and names the consumer; --keep-predecessor keeps both."
+  ],
+  "limitations": [
+    "The auto-retire after drive runs on the next real unit; no unit has run it yet."
+  ],
+  "files": [
+    "scripts/stage_validation.py",
+    "docs/development/LOCAL_ARTIFACTS.md",
+    "docs/development/IMPROVEMENT_TODO.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

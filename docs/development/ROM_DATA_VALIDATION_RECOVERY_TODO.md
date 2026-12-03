@@ -341,7 +341,8 @@ changing another agent's selected goal.
   through the story-flag producer in ordinary gameplay and translated
   execution, and checks save-restored values of `02001f6a`.
 - [ ] **ROMDATA-05-EUR-TIERED-DRAW-ROWS-LINUX** repeats the source,
-  publication and builder checks on native Linux.
+  publication and builder checks on native Linux. The e386 predecessor
+  dataset stays named in `stage/retention-keep.json` until this closes.
 - [ ] **ROMDATA-05-TIERED-DRAW-ROWS-USA** authenticates the regional
   rows, literals and producers. Native Windows also remains open.
 - [ ] **ROMDATA-04-EUR-QUEUED-MATRIX-SOURCES-ORDINARY** requires

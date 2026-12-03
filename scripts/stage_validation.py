@@ -7,7 +7,15 @@ A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
     validate.py wine               inside the stage unit: leased Wine unit
     validate.py check              inside the Wine unit: CLI + reader test
     validate.py sources DATASET    cheap re-check of a published dataset
-    validate.py retire [--apply]   list (or retire) superseded PASS stage datasets
+    validate.py retire [--apply] [--keep-predecessor]
+                                   list (or retire) superseded PASS stage datasets
+
+Retention: only the newest PASS dataset per ROM stays hot, plus datasets named
+in stage/retention-keep.json ({"<generation path>": "<consumer and reason>"})
+for a pending comparison. The newest is the
+predecessor of the next unit. `drive` retires older PASS datasets itself once
+its own unit passes, so a stage holds one dataset between units and two while
+one runs (~0.55 GiB each for EUR).
 
 The check step: CLI `prepare` creates the dataset, `verify` accepts it and a
 second `prepare` reuses it without changes. Every earlier resource must match
@@ -38,6 +46,7 @@ EUR_HASH = "8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632"
 WINE_ROOT = ROOT / "stage/e614-validation/wine"
 WINESERVER = "/usr/lib/x86_64-linux-gnu/wine/wineserver"
 DLL_OVERRIDES = "winemenubuilder.exe=d;winebth.sys=d"
+KEEP_FILE = ROOT / "stage/retention-keep.json"
 SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
 
 
@@ -202,16 +211,19 @@ def under_wine(spec, script):
 def drive(spec, script, cli_exe, test_exe):
     staging = Path(script).parent / "staging"
     staging.mkdir(exist_ok=True)
-    run_unit(Namespace(
+    unit = run_unit(Namespace(
         name=f"{spec.task}-{spec.label.split('-')[0]}-stage",
         protect=list(map(str, [script, Path(__file__).resolve(), cli_exe, test_exe])),
         result=["result.json"], evidence=["driver.py"],
         env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}"],
         wine=False, wine_host=False, wineserver=None, timeout=spec.timeout + 600, keep_work=None,
         keep_path=["resources"], keep_reason=f"Current {spec.profile} {spec.label} dataset for later validation",
-        keep_hot=f"Current verified {spec.profile} {spec.label} dataset", min_free_gib=0, reserve_gib=0,
+        # Peak growth: one new dataset (~0.55 GiB EUR) plus logs.
+        keep_hot=f"Current verified {spec.profile} {spec.label} dataset", min_free_gib=0, reserve_gib=1,
         space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "wine"],
     ), root=staging)
+    if json.loads((unit / "unit-result.json").read_text()).get("status") == "PASS":
+        retire_superseded(spec, apply=True)
 
 
 def stage_datasets(rom_hash):
@@ -229,10 +241,13 @@ def stage_datasets(rom_hash):
     return rows
 
 
-def retire_superseded(spec, apply=False):
-    """Keep the newest PASS dataset and the spec's predecessor; retire other PASS
-    datasets in place with a receipt. FAIL/running units are only reported."""
+def retire_superseded(spec, apply=False, keep_predecessor=False):
+    """Keep the newest PASS dataset (and the spec's predecessor on request);
+    retire other PASS datasets in place with a receipt. FAIL/running units are
+    only reported."""
     rows = stage_datasets(spec.rom_hash)
+    named = json.loads(KEEP_FILE.read_text()) if KEEP_FILE.is_file() else {}
+    named = {(ROOT / path).resolve(): reason for path, reason in named.items()}
     passing = [row for row in rows if row[1] == "PASS"]
     if not passing:
         return
@@ -241,8 +256,10 @@ def retire_superseded(spec, apply=False):
         label = f"{unit.relative_to(ROOT)} e{revision[0]}-d{revision[1]} {status}"
         if status != "PASS":
             print(f"report {label}: not PASS, owner decides (pack FAIL with cold_storage)")
-        elif revision == newest or generation.resolve() == spec.previous.resolve():
+        elif revision == newest or (keep_predecessor and generation.resolve() == spec.previous.resolve()):
             print(f"keep   {label}")
+        elif generation.resolve() in named:
+            print(f"keep   {label} (named: {named[generation.resolve()]})")
         else:
             files = [path for path in generation.rglob("*") if path.is_file()]
             receipt = dict(retired=datetime.date.today().isoformat(),
@@ -266,8 +283,8 @@ def main(spec, script, argv=None):
         check(spec)
     elif argv == ["wine"]:
         under_wine(spec, script)
-    elif argv[:1] == ["retire"] and argv[1:] in ([], ["--apply"]):
-        retire_superseded(spec, apply=argv[1:] == ["--apply"])
+    elif argv[:1] == ["retire"] and set(argv[1:]) <= {"--apply", "--keep-predecessor"}:
+        retire_superseded(spec, apply="--apply" in argv, keep_predecessor="--keep-predecessor" in argv)
     elif len(argv) == 2 and argv[0] == "sources":
         print(json.dumps(dict(zip(("resource_sha256", "unchanged", "files"),
                                   check_sources(spec, Path(argv[1]).resolve())))))

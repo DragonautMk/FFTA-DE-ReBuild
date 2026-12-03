@@ -34,8 +34,10 @@ newer dataset is not byte-identical to an old revision: future checks requiring
 the exact old generation must regenerate it or use an existing archived copy.
 
 For the EUR packed-source stage units (`stage/eNNN-validation`), this means
-keeping the newest PASS dataset and the predecessor its driver names. When a
-new revision passes, retire the older PASS units' `work/resources`. In place,
+keeping only the newest PASS dataset: it is the predecessor of the next unit.
+A dataset that a pending check still needs is named, with its consumer, in
+`stage/retention-keep.json`. When a new revision passes, retire the older PASS
+units' `work/resources`; a `stage_validation.py` driver does this by itself. In place,
 keep `unit-result.json`, `evidence/`, the drivers and a `retired-dataset.json`
 (dataset path, manifest sha256, file count and bytes);
 `python3 <spec driver> retire --apply` (`scripts/stage_validation.py`) does
