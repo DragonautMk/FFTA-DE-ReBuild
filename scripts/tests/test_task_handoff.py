@@ -50,6 +50,21 @@ class HandoffTests(unittest.TestCase):
                   h.digest(handoff()) if expected_handoff is None else expected_handoff,
                   h.digest(self.archive) if expected_archive is None else expected_archive)
 
+    def test_prepare_and_preview_write_nothing_to_memory(self):
+        before = [(self.root / name).read_bytes() for name in (h.HANDOFF, h.ARCHIVE)]
+        work = self.root / 'proposal'
+        h.prepare(self.root, work)
+        self.assertEqual((work / Path(h.HANDOFF).name).read_bytes(), before[0])
+        shorter = handoff(('TASK-ONE',))
+        with self.assertRaises(ValueError):  # removed task without a terminal outcome
+            h.preview(self.root, shorter, self.archive)
+        result = h.preview(self.root, handoff(), self.archive)
+        self.assertEqual(result['headroom'], 20 * 1024 - len(handoff()))
+        with self.assertRaises(ValueError):
+            h.preview(self.root, handoff(), b'rewritten')
+        self.assertEqual([(self.root / name).read_bytes() for name in (h.HANDOFF, h.ARCHIVE)], before)
+        self.assertFalse((self.root / 'docs/development/.task-handoff.lock').exists())
+
     def test_bounded_final_handover_and_open_states(self):
         self.assertEqual(h.check(self.root)['tasks'], 2)
         for invalid in (handoff() + b'\n## Chronology\n', handoff() + b'\nObsolete next action\n',

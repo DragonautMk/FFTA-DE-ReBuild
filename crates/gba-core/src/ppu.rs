@@ -181,10 +181,12 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
 static PARALLEL_ZOOM: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(cfg!(target_os = "android"));
 pub fn set_parallel_zoom(enabled: bool) {
+    crate::mem::hold_display_globals();
     PARALLEL_ZOOM.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }
 fn parallel_zoom_enabled() -> bool {
     static MULTICORE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::mem::hold_display_globals();
     PARALLEL_ZOOM.load(std::sync::atomic::Ordering::Relaxed)
         && *MULTICORE
             .get_or_init(|| std::thread::available_parallelism().is_ok_and(|n| n.get() >= 2))

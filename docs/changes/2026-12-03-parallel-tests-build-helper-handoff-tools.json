@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "parallel-tests-build-helper-handoff-tools",
+  "title": "Parallel gba-core tests, Windows stage build helper, handoff prepare/preview, stage dataset retirement",
+  "kind": "changed",
+  "platforms": [
+    "Linux workstation",
+    "Windows GNU build in Docker"
+  ],
+  "changes": [
+    "gba-core test builds serialize the process-wide display settings (extra, extra_y, parallel zoom) through mem::hold_display_globals(), so the library suite runs in parallel; production builds compile it to nothing.",
+    "Add scripts/build_windows_stage.py: offline pinned-toolchain build of recomp.exe and the rom-data-read-audit test exe into <stage>/bin with a build.json receipt; deletes the unit's Cargo cache and fails if tracked sources change mid-build.",
+    "task_handoff.py gains prepare (copy both files, print hashes and commands) and preview (all update validations, no writes, headroom).",
+    "stage_validation.py gains retire [--apply]: keep the newest PASS dataset and the spec's predecessor, retire other PASS datasets with a receipt, report FAIL/running units.",
+    "Document the ordered add-a-fixed-table checklist in rom_data_runtime.md and the stage retention rule in LOCAL_ARTIFACTS.md.",
+    "Disk: buildx cache older than 7 days pruned (3.4 GB) and the e614 e360 stage dataset retired (535 MiB); internal free space now 22 GiB.",
+    "Host cargo no longer builds into the external target/: an untracked local .cargo/config.toml points build.target-dir at stage/cargo-host on the internal disk (documented in AGENT_QUICKSTART.md)."
+  ],
+  "validation": [
+    "cargo test --locked -p gba-core --lib in parallel twice: 248 passed, 34 ignored (301 s and 255 s; serial runs took 390-446 s).",
+    "build_windows_stage.py on a scratch stage at 39ee4fc6 produced both executables and the receipt and removed the cache.",
+    "scripts/tests/test_task_handoff.py: 12 tests pass, including the new prepare/preview test.",
+    "retire dry run listed exactly e614-e360 for retirement, kept e386/e387 and reported the interrupted e665 unit.",
+    "cargo check --locked -p gba-core (non-test cfg) passes in stage/cargo-host in 20 s; the same check in target/ stalled for over 30 minutes with rustc in D state behind a saturated ntfs-3g."
+  ],
+  "limitations": [
+    "The display lock serializes rendering tests instead of making the layout per-machine.",
+    "build_windows_stage.py was checked before its source-change guard was added; that guard is exercised on the next build."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "scripts/build_windows_stage.py",
+    "scripts/stage_validation.py",
+    "scripts/task_handoff.py",
+    "scripts/tests/test_task_handoff.py",
+    "docs/rom_data_runtime.md",
+    "docs/development/LOCAL_ARTIFACTS.md",
+    "docs/development/AGENT_QUICKSTART.md",
+    "docs/development/IMPROVEMENT_TODO.md",
+    ".cursor/skills/ffta-windows-validation/SKILL.md"
+  ],
+  "references": [
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

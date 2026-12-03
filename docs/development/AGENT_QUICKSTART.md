@@ -45,6 +45,15 @@ The external volume stalls in two ways:
 Once it stalls, even `ls` or `stat` under `target/` blocks for minutes, and
 processes in state `D` can't be killed until their pending I/O completes.
 
+**Host `cargo` never builds into `target/` on this workstation.** An untracked
+`.cargo/config.toml` (excluded in `.git/info/exclude`) sets
+`build.target-dir = "stage/cargo-host"` on the internal disk. A plain
+`cargo check`/`cargo test` then takes seconds to minutes; the same command in
+`target/` stalled for over 30 minutes (3 Dec 2026). If the file is missing,
+recreate it or pass `CARGO_TARGET_DIR=$PWD/stage/cargo-host`. Docker builds
+don't copy `.cargo/`, so they're unaffected. Packaging defaults that read
+`target/release` must be given the stage path explicitly.
+
 - **Never** run `grep -r`, `rg`, `find`, `du` or `ls -R` under `target/` or
   `out/`. `target/validation/units/` has about 4,650 unit folders.
   - Open things by exact path.
@@ -125,9 +134,10 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
 
 - **Light tests:**
   `cargo test --locked -p armv4t -p recomp-core -p input-config -p gamedb -p screen -p gba-pack -p menu`
-- **gba-core tests:** `cargo test --locked -p gba-core --lib -- --test-threads=1`.
-  This takes about 8 minutes; all 248 pass at `5b8eea81`. Display globals are
-  shared, so a parallel run shows 12–16 spurious PPU failures.
+- **gba-core tests:** `cargo test --locked -p gba-core --lib` (parallel). This
+  takes 4–5 minutes; 248 pass. A test-only lock (`mem::hold_display_globals`)
+  serializes the tests that touch the shared display settings.
+  `--test-threads=1` is no longer needed.
 - **Type-check `recomp` without ALSA headers:** `sudo` needs a password, so use
   the committed check-only pkg-config stub (absolute path; it cannot link).
   ```sh

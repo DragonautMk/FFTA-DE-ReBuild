@@ -7,6 +7,7 @@ A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
     validate.py wine               inside the stage unit: leased Wine unit
     validate.py check              inside the Wine unit: CLI + reader test
     validate.py sources DATASET    cheap re-check of a published dataset
+    validate.py retire [--apply]   list (or retire) superseded PASS stage datasets
 
 The check step: CLI `prepare` creates the dataset, `verify` accepts it and a
 second `prepare` reuses it without changes. Every earlier resource must match
@@ -21,6 +22,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import datetime
 import re
 import shutil
 import subprocess
@@ -212,6 +214,51 @@ def drive(spec, script, cli_exe, test_exe):
     ), root=staging)
 
 
+def stage_datasets(rom_hash):
+    """PASS stage units under stage/*/staging that keep a dataset for rom_hash."""
+    rows = []
+    for unit in sorted((ROOT / "stage").glob("*/staging/target/validation/units/*")):
+        result = unit / "unit-result.json"
+        if not result.is_file():
+            continue
+        status = json.loads(result.read_text()).get("status")
+        for generation in (unit / "work/resources" / rom_hash / "v1").glob("*/generation-*"):
+            match = re.fullmatch(r"e(\d+)-d(\d+)", generation.parent.name)
+            if match:
+                rows.append((tuple(map(int, match.groups())), status, unit, generation))
+    return rows
+
+
+def retire_superseded(spec, apply=False):
+    """Keep the newest PASS dataset and the spec's predecessor; retire other PASS
+    datasets in place with a receipt. FAIL/running units are only reported."""
+    rows = stage_datasets(spec.rom_hash)
+    passing = [row for row in rows if row[1] == "PASS"]
+    if not passing:
+        return
+    newest = max(row[0] for row in passing)
+    for revision, status, unit, generation in rows:
+        label = f"{unit.relative_to(ROOT)} e{revision[0]}-d{revision[1]} {status}"
+        if status != "PASS":
+            print(f"report {label}: not PASS, owner decides (pack FAIL with cold_storage)")
+        elif revision == newest or generation.resolve() == spec.previous.resolve():
+            print(f"keep   {label}")
+        else:
+            files = [path for path in generation.rglob("*") if path.is_file()]
+            receipt = dict(retired=datetime.date.today().isoformat(),
+                           reason=f"Superseded {spec.profile} dataset; newest PASS is e{newest[0]}-d{newest[1]}",
+                           dataset=generation.relative_to(unit).as_posix(), files=len(files),
+                           bytes=sum(path.stat().st_size for path in files),
+                           manifest_sha256=checksum(generation / "manifest.toml"),
+                           restore="Re-run the unit driver or the matching revision's rom-data prepare")
+            print(f"retire {label} {receipt['bytes'] // 2**20} MiB")
+            if apply:
+                save(unit / "retired-dataset.json", receipt)
+                shutil.rmtree(unit / "work/resources")
+    if not apply:
+        print("Dry run: pass --apply to retire the listed datasets.")
+
+
 def main(spec, script, argv=None):
     script = Path(script).resolve()
     argv = sys.argv[1:] if argv is None else argv
@@ -219,6 +266,8 @@ def main(spec, script, argv=None):
         check(spec)
     elif argv == ["wine"]:
         under_wine(spec, script)
+    elif argv[:1] == ["retire"] and argv[1:] in ([], ["--apply"]):
+        retire_superseded(spec, apply=argv[1:] == ["--apply"])
     elif len(argv) == 2 and argv[0] == "sources":
         print(json.dumps(dict(zip(("resource_sha256", "unchanged", "files"),
                                   check_sources(spec, Path(argv[1]).resolve())))))

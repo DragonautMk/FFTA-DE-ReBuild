@@ -783,15 +783,32 @@ may pass an older prefix of its declared dependencies for an older revision
 (the direct tilemap transfers grew from five to nine). Dataset hashes for registry entries are assigned by resource ID;
 `set_file_hashes` receives only the other files, in manifest order.
 
-To add a table of this kind: put its verified `SOURCES` and `PACKED_BYTES` in
-its own module, define its ID/file/format/guard constants and `PRE_*` revision,
-add one registry entry, call `emit_packed_source` where the new resource belongs
-in the manifest, and bump the extractor/decoder revision. The registry unit
-tests reject out-of-order revisions, duplicate IDs or files, missing guards,
-fixed spans that overlap within or across resources, and fixed guards that
-differ from the span total. Tests
-read the bytes with `Dataset::packed_source_bytes` and the runtime counter with
+Registry unit tests reject out-of-order revisions, duplicate IDs or files,
+missing guards, fixed spans that overlap within or across resources, and fixed
+guards that differ from the span total. Tests read the bytes with
+`Dataset::packed_source_bytes` and the runtime counter with
 `RuntimeResources::packed_source_bus_bytes(ID)`.
+
+To add a fixed table (E670 `fdb21621` is the reference diff):
+
+1. `crates/gba-core/src/rom_data/<name>.rs`: `PACKED_BYTES` and the verified
+   `SOURCES` (offset range, role).
+2. `crates/gba-core/src/rom_data.rs`: `mod <name>;`, bump
+   `EXTRACTOR_REV`/`DECODER_REV`, add `PRE_<NAME>_REVISION` (the old pair) to
+   the selectable-revision match, define `<NAME>_ID`/`_FILE`/`_FORMAT` and
+   `MAX_<NAME>_FILE_BYTES = <name>::PACKED_BYTES`, then call
+   `emit_packed_source` at the resource's manifest position.
+3. `packed_sources.rs`: one `PackedSourceSpec` with dependencies and
+   `after_revision`; grow the registry array.
+4. `scripts/extract_rom_data.py`: a file description.
+5. `crates/recomp/src/rom_data/<name>_tests.rs`: the ignored ROM-gated
+   original-reader test. Register it in `crates/recomp/src/rom_data.rs` under
+   `#[cfg(all(test, feature = "rom-data-read-audit"))]`.
+6. Build with `scripts/build_windows_stage.py stage/eNNN-validation`. Validate
+   with a `Spec` driver for `scripts/stage_validation.py` (copy
+   `stage/e670-validation/spec_driver.py`).
+7. Memory: a feature section (`docs/rom_data_*.md`), the recovery TODO, one
+   `docs/changes` record, and the registry count below.
 
 The registry holds 31 resources in manifest order: 21 with fixed `SOURCES`
 (revisions 360–387) and 10 computed ones (type-2 and direct tilemap

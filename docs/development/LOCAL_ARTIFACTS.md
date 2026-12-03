@@ -33,6 +33,16 @@ record its ROM identity, revision, replacement and completed result. A retained
 newer dataset is not byte-identical to an old revision: future checks requiring
 the exact old generation must regenerate it or use an existing archived copy.
 
+For the EUR packed-source stage units (`stage/eNNN-validation`), this means
+keeping the newest PASS dataset and the predecessor its driver names. When a
+new revision passes, retire the older PASS units' `work/resources`. In place,
+keep `unit-result.json`, `evidence/`, the drivers and a `retired-dataset.json`
+(dataset path, manifest sha256, file count and bytes);
+`python3 <spec driver> retire --apply` (`scripts/stage_validation.py`) does
+this. Pack failed datasets with
+`cold_storage.py --root <staging> plan --local-diagnostic FAIL` and `pack`.
+Leave interrupted (`running`) units to the owner.
+
 Never discard original ROMs, BIOS, personal saves, checkpoints or recordings,
 or the private debug export, as a consequence of cache cleanup. Preserve live,
 failed or interrupted scopes until their diagnosis is complete, and retain

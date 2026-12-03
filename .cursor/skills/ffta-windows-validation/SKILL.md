@@ -41,8 +41,8 @@ another agent's jobs. Sandbox ps alone does not prove host inactivity.
 - Native build: `cargo build --locked --release -p recomp -p ffta-play`.
 - Cross build: select `--target x86_64-pc-windows-gnu` and a compatible linker.
 - Compile affected Windows tests, then run their executables on Windows or
-  through Wine. Report which environment was actually used. Run core tests
-  with `--test-threads=1` because display globals are shared.
+  through Wine. Report which environment was actually used. Core library
+  tests run in parallel; a test-only lock serializes the shared display globals.
 - A GUI change needs a relevant menu/HUD check as well as compilation.
   Gamepad tests should identify the backend and whether input was simulated.
 

@@ -75,13 +75,45 @@ pub const MAX_RENDER_HEIGHT: usize = VISIBLE_HEIGHT + 2 * MAX_EXTRA_Y;
 
 static EXTRA_RT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+/// Test-only serialization of the process-wide display settings (`extra`,
+/// `extra_y`, parallel zoom). The first access from a named (libtest) thread
+/// takes one global lock and keeps it until that thread ends, so tests that
+/// render or change the layout run one at a time while the rest of the suite
+/// stays parallel. Unnamed scoped workers and `FFTA-zoom-*` pool threads
+/// render for a thread that already holds the lock and skip it.
+#[cfg(test)]
+pub(crate) fn hold_display_globals() {
+    use std::cell::RefCell;
+    use std::sync::{Mutex, MutexGuard};
+    static LOCK: Mutex<()> = Mutex::new(());
+    thread_local! {
+        static HELD: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
+    }
+    let thread = std::thread::current();
+    if thread.name().is_none_or(|name| name.starts_with("FFTA-zoom")) {
+        return;
+    }
+    HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        if held.is_none() {
+            *held = Some(LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+        }
+    });
+}
+
+#[cfg(not(test))]
+#[inline(always)]
+pub(crate) fn hold_display_globals() {}
+
 /// Current extra columns per side (0..=MAX_EXTRA).
 pub fn extra() -> usize {
+    hold_display_globals();
     EXTRA_RT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Set extra columns per side (clamped to MAX_EXTRA). Call before running.
 pub fn set_extra(n: usize) {
+    hold_display_globals();
     EXTRA_RT.store(n.min(MAX_EXTRA), std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -94,12 +126,14 @@ static EXTRA_Y_RT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsi
 
 /// Current extra rows above and below the screen (0..=MAX_EXTRA_Y).
 pub fn extra_y() -> usize {
+    hold_display_globals();
     EXTRA_Y_RT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Set extra rows per side (clamped to MAX_EXTRA_Y). Only change it BETWEEN
 /// frames (the frame buffer layout depends on it).
 pub fn set_extra_y(n: usize) {
+    hold_display_globals();
     EXTRA_Y_RT.store(n.min(MAX_EXTRA_Y), std::sync::atomic::Ordering::Relaxed);
 }
 

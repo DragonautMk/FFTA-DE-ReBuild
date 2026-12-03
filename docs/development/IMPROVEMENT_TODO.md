@@ -9,7 +9,7 @@ project-owned items on 3 December 2026.
 ## 1. Disk space: immediate wins (internal disk)
 
 Docker's data root is `/var/lib/docker` on the internal disk. Free space
-went from 8.8 GiB to 19 GiB on 3 December 2026.
+went from 8.8 GiB to 22 GiB on 3 December 2026.
 
 - [x] **Superseded toolchain tags untagged**: android `54ee…`, `bf0e…`,
       `ccaf…`, windows `098a…`, linux `31a0…`, plus
@@ -17,10 +17,11 @@ went from 8.8 GiB to 19 GiB on 3 December 2026.
       `5e4b3e90ea629092a696`, linux `4d03ce78575926c3227a`, android
       `6fe5d74d46ac4c7566a6`. Nominal ~25 GB, but only ~3 GiB was released:
       the Buildx cache still references most of the layers (see the next item).
-- [ ] **Docker builder cache (60 GB, 0 active, shared by every project on the
-      host).** `docker buildx prune --filter until=168h` would release the
-      old toolchain layers. It also drops other projects' build caches, so it
-      needs the owner's go-ahead.
+- [x] **Docker builder cache older than 7 days pruned** (owner approved):
+      `docker buildx prune --filter until=168h` released 3.4 GB. The
+      remaining 57 GB (22 GB reclaimable) is newer cache, much of it from
+      other projects. Images are still 95 GB, 60 GB of it unused by
+      containers; most belong to other projects.
 - [ ] **Ghost container** `b295b120bdd8` (`ffta-cold-storage:local`, exited):
       `docker ps -a` lists it, but `docker rm` reports "No such container".
       A Docker daemon restart is expected to clear it (0 B).
@@ -38,13 +39,15 @@ went from 8.8 GiB to 19 GiB on 3 December 2026.
       `stage/e670-validation/staging/target/cold-storage` (39 M). Restore it with
       `cold_storage.py --root stage/e670-validation/staging restore …`.
 - [ ] **Interrupted unit `e665-e384-stage-quy46x86` (537 M)**: status
-      `running` since 28 Nov, with no process. It's a non-final diagnostic,
-      so the owner decides between packing it and dropping it.
-      `cold_storage.py plan` only accepts FAIL/MIXED.
-- [ ] **Small legacy stage units (~0.6 GiB)**: 13 `stage/ffta-*-real-*`
-      dirs (20–64 M), `e616`, `e625`, `e661`, `e663`, `registry-computed`
-      and `registry-validation`. Check each against
-      `TASK_COMPLETED_ARCHIVE.md`, then pack or retire them.
+      `running` since 28 Nov, with no process. The owner approved deleting it,
+      but the agent's permission classifier blocked the removal, so the owner
+      runs it:
+      `rm -r stage/e665-validation/staging/target/validation/units/e665-e384-stage-quy46x86`.
+- [x] **Small legacy stage units reviewed, no action**: the twelve large
+      `stage/ffta-*-real-*` FAIL units (27–64 M) already hold their payload
+      as cold-storage `.tar.zst`. The PASS units are about 2 M each.
+      `e616`/`e625`/`e661`/`e663` (23–38 M) and `registry-*` (35 M, the
+      pinned registry-proof exes) are small evidence.
 - [ ] Outside the project (owner decision only): `~/.codex` 6.5 G,
       `~/.cache` 5.7 G, and 113 dangling Docker volumes (15 GB), none of
       them named `ffta`.
@@ -63,13 +66,15 @@ went from 8.8 GiB to 19 GiB on 3 December 2026.
       design change).
 - [x] **Toolchain image pruning helper**: `scripts/docker_toolchain_prune.py`
       (dry run by default, `--apply` untags).
-- [ ] **Stage retention rule.** When a new EUR revision passes, list the older
-      `stage/eNNN-validation` datasets it supersedes (all but the current
-      one and its named predecessor) and document the rule in
-      `LOCAL_ARTIFACTS.md`.
-- [ ] **Canonical Windows Cargo cache.** `stage/e614-validation/cargo-target`
-      (1.3 G) is the shared canonical cache: keep it. Other units keep only
-      `bin/*.exe`. Enforce this in the build helper from §3.
+- [x] **Stage retention rule** documented in `LOCAL_ARTIFACTS.md` and
+      automated: `<spec driver> retire [--apply]` keeps the newest PASS
+      dataset and the spec's predecessor, retires other PASS datasets with a
+      receipt and only reports FAIL/running units. Its first run also retired
+      `e614-e360-stage-ymux22v6` (535 MiB).
+- [x] **Canonical Windows Cargo cache.** `stage/e614-validation/cargo-target`
+      (1.3 G) is the shared canonical cache. `build_windows_stage.py` refuses
+      e614 and deletes its own unit's cache after copying the two
+      executables.
 
 ## 3. Workflow: less copy-paste, fewer manual steps
 
@@ -80,25 +85,26 @@ went from 8.8 GiB to 19 GiB on 3 December 2026.
       re-checks the kept e387 dataset and reproduces the E670 receipt
       (sha `837d9385…`, 183 unchanged, 185 files). The full Wine path will be
       exercised by the next unit.
-- [ ] **One build helper for Windows executables.** Wrap the offline Docker
-      build (toolchain image, own `cargo-target`, copy `recomp.exe` and
-      `recomp-tests.exe` plus sha256 into `bin/`, delete the cache) in one
-      script instead of per-unit `build.py` copies.
+- [x] **One build helper for Windows executables**:
+      `scripts/build_windows_stage.py stage/eNNN-validation`. It produces
+      `bin/recomp.exe`, `bin/recomp-tests.exe` and a `bin/build.json` receipt
+      (toolchain, HEAD, diff hash), and fails if tracked sources change
+      mid-build. Checked end to end at `39ee4fc6`.
 - [x] **ALSA stub committed**: `scripts/linux/pkgconfig-stub/alsa.pc`. Use
       `PKG_CONFIG_PATH=$PWD/scripts/linux/pkgconfig-stub`; it must be an
       absolute path because build scripts run in other directories.
-- [ ] **Parallel-safe gba-core tests.** The library tests need
-      `--test-threads=1` (~7 min). Find the shared global state that forces
-      this (the display globals per the quickstart), make it per-machine, and get
-      the suite to a parallel run.
-- [ ] **New-resource scaffold.** Adding a fixed packed source still touches
-      about 7 places: a spec module, a registry entry, an ID constant, the
-      revision bump plus the selectable list, the extractor description and
-      test registration. Add a generator script, or a single-file
-      checklist in `docs/rom_data_runtime.md`, that names them in order.
-- [ ] **Handoff updates.** `task_handoff.py update` needs both preimage hashes
-      and a ≤20 KiB result. Add a `--print-hashes` helper and a size preview
-      so that an update doesn't need several attempts.
+- [x] **Parallel-safe gba-core tests.** `mem::hold_display_globals()`
+      (test builds only) serializes the tests that touch the process-wide
+      display settings; the others run in parallel. 248 passed in parallel
+      in 301 s, against 390–446 s serially. A per-machine display layout
+      would remove the lock (larger refactor, not planned).
+- [x] **New-resource checklist**: the ordered list "To add a fixed table" in
+      `docs/rom_data_runtime.md` (packed-source registry). A generator script
+      is not worth it yet.
+- [x] **Handoff helpers**: `task_handoff.py prepare DIR` copies both files
+      and prints the exact `preview`/`update` commands with hashes;
+      `preview` runs every update validation without writing and reports
+      headroom.
 
 ## 4. Project
 

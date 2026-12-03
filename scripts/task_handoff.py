@@ -181,6 +181,35 @@ def publish(root, handoff, archive, expected_handoff, expected_archive):
         lock.unlink()
 
 
+def prepare(root, directory):
+    """Copy both files for editing and print the matching update command."""
+    directory.mkdir(parents=True, exist_ok=True)
+    hashes = {}
+    for source in (HANDOFF, ARCHIVE):
+        data = (root / source).read_bytes()
+        (directory / Path(source).name).write_bytes(data)
+        hashes[source] = digest(data)
+    handoff, archive = (directory / Path(name).name for name in (HANDOFF, ARCHIVE))
+    print(f'Edit {handoff} (append-only: {archive}), then:')
+    print(f'python3 scripts/task_handoff.py preview --handoff {handoff} --archive {archive}')
+    print(f'python3 scripts/task_handoff.py update --handoff {handoff} --archive {archive} '
+          f'--expected-handoff {hashes[HANDOFF]} --expected-archive {hashes[ARCHIVE]}')
+
+
+def preview(root, handoff, archive):
+    """Validate proposals as update would, without the lock or any write."""
+    validate_handoff(handoff)
+    manifest = json.loads((root / MANIFEST).read_text(encoding='utf-8'))
+    validate_archive(archive, manifest)
+    validate_queue_archive(handoff, archive, manifest)
+    old_archive = (root / ARCHIVE).read_bytes()
+    if not archive.startswith(old_archive):
+        raise ValueError('Archive updates must preserve the existing bytes as an exact prefix')
+    validate_transition((root / HANDOFF).read_bytes(), handoff, archive[len(old_archive):])
+    return {'bytes': len(handoff), 'headroom': 20 * 1024 - len(handoff),
+            'archive_appended': len(archive) - len(old_archive)}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
@@ -191,9 +220,21 @@ def main(argv=None):
     update.add_argument('--archive', type=Path, required=True)
     update.add_argument('--expected-handoff', required=True)
     update.add_argument('--expected-archive', required=True)
+    prep = sub.add_parser('prepare', help='Copy handoff and archive for editing; print hashes and commands')
+    prep.add_argument('directory', type=Path)
+    view = sub.add_parser('preview', help='Validate proposals and report size headroom; writes nothing')
+    view.add_argument('--handoff', type=Path, required=True)
+    view.add_argument('--archive', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         root = args.root.resolve()
+        if args.command == 'prepare':
+            prepare(root, args.directory.resolve())
+            return 0
+        if args.command == 'preview':
+            print('Task handoff preview: ' + json.dumps(
+                preview(root, args.handoff.read_bytes(), args.archive.read_bytes()), sort_keys=True))
+            return 0
         if args.command == 'update':
             publish(root, args.handoff.read_bytes(), args.archive.read_bytes(),
                     args.expected_handoff, args.expected_archive)
