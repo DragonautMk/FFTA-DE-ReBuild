@@ -33,13 +33,17 @@ that produced the accepted E6xx results. Update a line when it stops being true.
 | Path | Disk | Use |
 |---|---|---|
 | repo, `rom/`, **`stage/`** | internal NVMe (≈98% full) | Source, ROMs and **all validation work** |
-| `target/`, `out/` | ext4 images on an **external USB 5400 rpm HDD, NTFS through ntfs-3g** | Checkout build outputs, MinGW toolchain, historical units, cold storage. **Slow; avoid heavy work there** |
+| `target/`, `out/` | ext4 images on an **external USB 5400 rpm HDD, NTFS through the kernel ntfs3 driver** (since 2026-12-03) | Checkout build outputs, MinGW toolchain, historical units, cold storage. **Slow; avoid heavy work there** |
 | Docker images and cache | internal | Pinned toolchains `ffta-toolchain-{windows,linux,android}:<hash>` |
 | `/tmp` | RAM tmpfs, about 14 GB | Short-lived scratch, such as a private `CARGO_TARGET_DIR` for Linux tests |
 
 The external volume stalls in two ways:
-- Heavy writes, such as dataset extraction or a release build: the
-  single-threaded ntfs-3g driver sits at 100% CPU while the disk idles.
+- Heavy writes, such as dataset extraction or a release build. Under the
+  former ntfs-3g driver they fell to ~130 KB/s with one core at 100%; with
+  ntfs3 a fsynced 512 MiB write into `target/` measured 30 MB/s. udisks picks
+  the driver from `/etc/udisks2/mount_options.conf`
+  (`ntfs_drivers=ntfs3,ntfs`; it falls back to ntfs-3g if ntfs3 refuses a
+  volume marked dirty; the old file is `mount_options.conf.ntfs-3g`).
 - Recursive reads: they saturate the disk itself.
 
 Once it stalls, even `ls` or `stat` under `target/` blocks for minutes, and

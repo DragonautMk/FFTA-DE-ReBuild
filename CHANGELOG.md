@@ -186,6 +186,28 @@ Documentation: [rom_data_runtime.md](docs/rom_data_runtime.md).
 
 [Change record](docs/changes/2026-12-03-move-computed-packed-sources-to-registry.json)
 
+## 2026-12-03 — External NTFS volume moved from ntfs-3g to the kernel ntfs3 driver
+
+Type: changed. Platforms: Linux workstation.
+
+**Changes**
+
+- The owner set /etc/udisks2/mount_options.conf to ntfs_drivers=ntfs3,ntfs (previous file kept as mount_options.conf.ntfs-3g) and remounted /dev/sda3; the project's target/ and out/ ext4 images are unchanged.
+- AGENT_QUICKSTART.md and IMPROVEMENT_TODO.md describe the new driver, the fallback and the rollback.
+
+**Validation**
+
+- findmnt: /run/media/misa/Volume is ntfs3 rw; loop60 and loop3 remount target/ and out/ as ext4 rw; ffta-recomp-target-verify.service Result=success.
+- A fsynced 512 MiB write into target/ ran at 30 MB/s (removed afterwards); no ntfs3 or ext4 errors in the kernel log.
+
+**Limitations**
+
+- The driver change does not address the USB disconnects of 2 December (LOCAL-ARTIFACT-HYGIENE stays waiting on disk health).
+
+Documentation: [AGENT_QUICKSTART.md](docs/development/AGENT_QUICKSTART.md).
+
+[Change record](docs/changes/2026-12-03-external-disk-ntfs3.json)
+
 ## 2026-12-03 — Owner-approved conservative cleanup and automatic Docker build-cache pruning
 
 Type: changed. Platforms: Linux workstation.

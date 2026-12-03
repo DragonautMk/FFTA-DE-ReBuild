@@ -167,9 +167,13 @@ links. Internal free space: 22.4 GiB.
   - `git gc --prune=2.weeks.ago` (git's default expiry): 143 to 110 MiB.
   - `dist/release-1.2.1-draft`: its five files identical to
     `release-1.2.0-refresh-20261130` are now read-only hard links (105 MiB).
+- [x] **External disk on the kernel `ntfs3` driver** (owner, with sudo):
+      udisks `ntfs_drivers=ntfs3,ntfs`; the volume mounted rw, the ext4
+      images and `ffta-recomp-target-verify.service` came back, and a
+      fsynced 512 MiB write into `target/` ran at 30 MB/s (ntfs-3g stalled at
+      ~130 KB/s). A dedicated ext4 partition would still be faster.
 - [ ] **Still open**: the ghost container `b295b120bdd8` (Docker daemon
-      restart, needs sudo) and the external disk (kernel `ntfs3` driver or
-      ext4; needs sudo).
+      restart, needs sudo).
 - [ ] **Product follow-ups** (need Windows builds and Wine validation):
   - A `rom-data restore <rom> <manifest.toml> <dir>` command built on
     `Extraction::from_rom_for_manifest` would recreate any earlier revision

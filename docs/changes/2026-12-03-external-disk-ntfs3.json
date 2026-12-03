@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "slug": "external-disk-ntfs3",
+  "title": "External NTFS volume moved from ntfs-3g to the kernel ntfs3 driver",
+  "kind": "changed",
+  "platforms": [
+    "Linux workstation"
+  ],
+  "changes": [
+    "The owner set /etc/udisks2/mount_options.conf to ntfs_drivers=ntfs3,ntfs (previous file kept as mount_options.conf.ntfs-3g) and remounted /dev/sda3; the project's target/ and out/ ext4 images are unchanged.",
+    "AGENT_QUICKSTART.md and IMPROVEMENT_TODO.md describe the new driver, the fallback and the rollback."
+  ],
+  "validation": [
+    "findmnt: /run/media/misa/Volume is ntfs3 rw; loop60 and loop3 remount target/ and out/ as ext4 rw; ffta-recomp-target-verify.service Result=success.",
+    "A fsynced 512 MiB write into target/ ran at 30 MB/s (removed afterwards); no ntfs3 or ext4 errors in the kernel log."
+  ],
+  "limitations": [
+    "The driver change does not address the USB disconnects of 2 December (LOCAL-ARTIFACT-HYGIENE stays waiting on disk health)."
+  ],
+  "files": [
+    "docs/development/AGENT_QUICKSTART.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "docs/development/AGENT_QUICKSTART.md"
+  ]
+}
