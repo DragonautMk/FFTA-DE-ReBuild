@@ -20,9 +20,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selection: user asked to resolve IMPROVEMENT_TODO §6 in order; owner Claude Code. Stage drivers and their outputs stay with their owner; retention packs only superseded PASS outputs.
-- Verified: §6 items 1 and 5–8 (959e3cf1, 07856b09, addb8e2e, bcd3295a and the gba-core CI commit); e388–e390 and E672–E676 build executables packed, verify PASS; gba-core 248 pass locally.
-- Missing: items 2–4 and 9.
-- Resume: next item 2 (declarative publish specs in scripts/stage_validation.py; no stage run without a new checkpoint). [IMPROVEMENT_TODO](IMPROVEMENT_TODO.md) §6.
+- Verified: §6 items 1–3 and 5–9 (959e3cf1, 07856b09, addb8e2e, bcd3295a, 7fda11e2, 3deb60fc, the declarative-specs commit); e388–e390 and E672–E676 build executables packed, verify PASS; `scripts/stage_specs/e680.py` reproduces the E680 CLI receipt without Wine.
+- Missing: item 4; §3 build-receipt compiler inputs and completed-unit index.
+- Resume: next item 4 (native Linux build and tests once; record a checkpoint before any build, extraction or run; it ticks recovery-checklist items other agents read). [IMPROVEMENT_TODO](IMPROVEMENT_TODO.md) §6.
 
 ### U31-P0-UPSTREAM-AUDIT
 

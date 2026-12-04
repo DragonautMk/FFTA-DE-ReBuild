@@ -123,19 +123,23 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       checks and refuses to import under `-O` or `PYTHONOPTIMIZE`;
       `validation_unit.run_unit` refuses optimized runners and children, which
       also protects untracked drivers that use `assert`.
-- [ ] **Retry only the reader after successful CLI verification.** The
+- [x] **Retry only the reader after successful CLI verification.** The
       [E680 retry](../rom_data_audio.md#e680-european-conditional-note-runtime)
       reused a retained dataset through a private driver. Add this path to
       the shared runner. Require the CLI phase receipt, matching manifest
       and resource hashes, and a fresh Wine lease. Record both attempts.
       A changed dataset must fail before the reader starts. Include a way
       to rebuild only the affected Windows test executable for that unit.
-- [ ] **Validate additions to an existing resource.** The shared
+      Done 4 December 2026: `SPEC build --test-only` and
+      `SPEC retry WINE_UNIT BUILD_UNIT` (see §6 item 2).
+- [x] **Validate additions to an existing resource.** The shared
       `check_sources` expects one new resource at the end of the manifest.
       Support extending a named bank as well. Check each predecessor span
       against its original bytes, each addition against its proved ROM
       range, and every other resource against the predecessor manifest.
       E680's 29 added spans and 184 unchanged resources give a reference case.
+      Done 4 December 2026: `mode="extend"` in `stage_validation.Spec`; the
+      E680 spec reproduces its CLI receipt (see §6 item 2).
 - [ ] **Tie the Windows build receipt to compiler inputs.** The
       [build helper](../../scripts/build_windows_stage.py) hashes the tracked
       Git diff. A new Rust module can be compiled while still untracked,
@@ -247,18 +251,32 @@ then this list in order; the other §3 items join items 2 and 3.
       `resources` under `stage/<task>/staging`; units under `stage/` with a
       `running` receipt or a held lease protect their inputs; e388–e390 are
       packed (536 MiB to 27 MiB each, `verify` PASS).
-- [ ] **2. The shared runner covers real publish units.** E672–E680 import
+- [x] **2. The shared runner covers real publish units.** E672–E680 import
       a few helpers and copy 150–420 lines of drive/check/Wine code each,
       because the `Spec` lacks the trace-proof receipt, build-unit receipts,
       multi-span sources, bank extensions and reader-only retries (§3).
       Acceptance: an E678- or E680-style unit is a declarative spec.
-- [ ] **3. Versioned specs, no cross-stage script loading.** Drivers load
+      Done 4 December 2026: `scripts/stage_specs/e680.py` (a 31-line
+      spec). `sources` on the e392 dataset reproduces the E680 CLI
+      receipt (resource `5e293744…`, 184 unchanged, 186 files), and the retry
+      inputs resolve to the dataset and test executable of the PASS retry
+      `7m5bxhu9`. The library gained extend mode, pinned proofs, build-unit
+      executables, `positive` keys, `build [--test-only]` and `retry`.
+- [x] **3. Versioned specs, no cross-stage script loading.** Drivers load
       untracked scripts of older units (E681 runs E668's and E677's
       `proof.py` through `run_path`), so deleting an old stage directory
       breaks newer units and no driver has history or review. The proof
       helpers `inputs`, `digest`, `decode` and `trace` exist in 6–12 copies.
       Acceptance: publish and proof specs live in the repository, shared
       helpers in `scripts/`, and no driver loads another stage directory.
+      Done 4 December 2026 for new units: specs live in
+      `scripts/stage_specs/`, proof helpers in `scripts/stage_proof.py`
+      (`current_dataset`, `disassemble`, `reader_operations`,
+      `require_signatures`, declarative `Readers`), checked against E679's
+      reader evidence (194 halfwords). Historical stage drivers stay as
+      evidence and are not run again; resource-specific decoders stay in
+      their spec. AGENT_QUICKSTART still names the E670 driver until the
+      uncommitted edits to that passage land.
 - [ ] **4. Batch Linux validation.** The recovery checklist has 775 open
       items: 213 Linux, 190 USA and 63 ordinary-gameplay follow-ups, three
       more per publish unit. The Linux items repeat the same source,

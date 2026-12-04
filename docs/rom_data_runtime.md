@@ -804,9 +804,18 @@ To add a fixed table (E670 `fdb21621` is the reference diff):
 5. `crates/recomp/src/rom_data/<name>_tests.rs`: the ignored ROM-gated
    original-reader test. Register it in `crates/recomp/src/rom_data.rs` under
    `#[cfg(all(test, feature = "rom-data-read-audit"))]`.
-6. Build with `scripts/build_windows_stage.py stage/eNNN-validation`. Validate
-   with a `Spec` driver for `scripts/stage_validation.py` (copy
-   `stage/e670-validation/spec_driver.py`).
+6. Write the unit's `Spec` as a tracked file in `scripts/stage_specs/`: copy
+   `e680.py` when a proof unit's `new_ranges` extend an existing resource
+   (`mode="extend"`), or declare `sources` for a new resource. Then
+   `python3 scripts/stage_specs/eNNN.py build` (offline Docker toolchain, a
+   build unit in `stage/eNNN-validation/build`) and
+   `python3 scripts/stage_specs/eNNN.py BUILD_UNIT` (CLI lifecycle,
+   predecessor comparison and reader test under Wine; superseded stage
+   outputs are packed after PASS). If only the reader fails, rebuild the
+   test with `build --test-only` and run `retry WINE_UNIT BUILD_UNIT`. Proof
+   units import `scripts/stage_proof.py` (reference
+   `scripts/stage_specs/e679_readers.py`); no spec loads another stage
+   directory's scripts.
 7. Memory: a feature section (`docs/rom_data_*.md`), the recovery TODO, one
    `docs/changes` record, and the registry count below.
 

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "declarative-publish-and-proof-specs",
+  "title": "Publish and proof units are tracked declarative specs",
+  "kind": "added",
+  "platforms": [
+    "Linux workstation",
+    "Wine"
+  ],
+  "changes": [
+    "stage_validation.Spec (keyword-only) adds mode=\"extend\": the named resource keeps every predecessor span byte for byte and gains exactly the new_ranges of a proof unit pinned by proof_sha, every other resource matches the predecessor, and optional sizes cross-check the byte counts. Append mode is unchanged.",
+    "Specs can take their executables from a Windows build unit (receipt and sha256 checked), require result keys to be positive, name their units, pass the proof file to the reader test, and build their executables with `SPEC build [--test-only]` (the offline Docker toolchain of the E672-E680 build drivers, sources protected).",
+    "`SPEC retry WINE_UNIT BUILD_UNIT` repeats only the reader test on a fresh Wine lease, after requiring the failed unit's CLI receipt, a drained server and released leases, the unchanged manifest and a full source re-check; the result names the original unit.",
+    "scripts/stage_specs/ holds tracked specs: e680.py (extend mode, reference for publish units) and e679_readers.py (reader attestation, reference for proof units). Their output still goes to stage/<task>-validation/.",
+    "scripts/stage_proof.py shares the proof helpers that E671-E681 copied: current_dataset, parse_disassembly, disassemble, reader_operations, require_signatures and a declarative Readers unit.",
+    "rom_data_runtime.md step 6 of adding a fixed table now points to the tracked specs."
+  ],
+  "validation": [
+    "scripts/stage_specs/e680.py sources on the e392 dataset returns resource 5e293744..., 184 unchanged and 186 files, exactly the E680 CLI receipt, in 3.4 s without Wine.",
+    "retry_inputs for the failed E680 Wine unit myt4_09e and test rebuild 29l5q3_w resolves the dataset and test executable used by the PASS retry 7m5bxhu9, whose result matches the spec's expected values.",
+    "stage_proof helpers on E679's reader unit b5berq0p: 194 halfwords re-checked against the ROM, the windows equal the e679_readers.py spec, a wrong signature is refused.",
+    "test_stage_validation: 17 tests pass, including extension span checks with a self-consistent but wrong manifest, pinned proofs, spec role checks, build receipts, retry refusal of a changed dataset or a unit that kept leases, command dispatch and disassembly checks."
+  ],
+  "limitations": [
+    "The specs were not run again under Wine or Docker: E680 had already passed, and the build code is the E680 build driver's, moved into the library.",
+    "Historical stage drivers keep loading each other through run_path; they are evidence and are not run again.",
+    "AGENT_QUICKSTART still points to stage/e670-validation/spec_driver.py because uncommitted edits by another agent cover that passage."
+  ],
+  "files": [
+    "scripts/stage_validation.py",
+    "scripts/stage_proof.py",
+    "scripts/stage_specs/e680.py",
+    "scripts/stage_specs/e679_readers.py",
+    "scripts/tests/test_stage_validation.py",
+    "docs/rom_data_runtime.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_runtime.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

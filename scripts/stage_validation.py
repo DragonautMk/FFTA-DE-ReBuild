@@ -1,16 +1,26 @@
-"""Shared driver for "publish one new EUR packed source and test it under Wine".
+"""Shared driver for "publish one EUR packed source and test it under Wine".
 
-A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
-`Spec` and calls `main(spec, __file__)`. The library runs three nested modes:
+A publish unit is a `Spec` in a tracked file under scripts/stage_specs/ that
+calls `main(SPEC, __file__)`; its outputs go to stage/<task>-validation/. The
+spec either appends a new resource (`sources`) or extends an existing one
+with the `new_ranges` of a pinned proof unit (`mode="extend"`). Commands:
 
-    validate.py CLI_EXE TEST_EXE   drive: stage unit that keeps the new dataset
-    validate.py wine               inside the stage unit: leased Wine unit
-    validate.py check              inside the Wine unit: CLI + reader test
-    validate.py sources DATASET    cheap re-check of a published dataset
-    validate.py retire [--apply] [--keep-predecessor]
-                                   list (or pack) superseded stage outputs
+    SPEC build [--test-only]      Windows CLI and audit-test executables in a
+                                  build unit under stage/<task>/build (offline
+                                  Docker toolchain, sources protected)
+    SPEC BUILD_UNIT               drive: stage unit that keeps the new dataset,
+    SPEC CLI_EXE TEST_EXE         from a build unit or two executables
+    SPEC sources DATASET          cheap re-check of a published dataset
+    SPEC retry WINE_UNIT BUILD_UNIT
+                                  repeat only the reader test on the dataset
+                                  that a failed Wine unit created and verified
+    SPEC retire [--apply] [--keep-predecessor]
+                                  list (or pack) superseded stage outputs
     python3 scripts/stage_validation.py retire [--apply]
-                                   the same for any stage driver, without a spec
+                                  the same for any stage driver, without a spec
+
+Nested modes run inside the units: `wine` (the stage unit's leased Wine
+unit), `check` (CLI lifecycle and reader test), `compile` and `retry-check`.
 
 Retention: only the newest PASS dataset per ROM stays hot, plus datasets named
 in stage/retention-keep.json ({"<generation path>": "<consumer and reason>"})
@@ -68,26 +78,46 @@ DLL_OVERRIDES = "winemenubuilder.exe=d;winebth.sys=d"
 KEEP_FILE = ROOT / "stage/retention-keep.json"
 HANDOFF = ROOT / "docs/development/TASK_HANDOFF.md"
 SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
+WINDOWS_TARGET = "x86_64-pc-windows-gnu"
+# Offline Rust + MinGW image of the E672-E680 build units (local Docker digest).
+TOOLCHAIN_IMAGE = "sha256:3a242d0f2189c2fdbc89da5e7e7e3af06e38df4a3575d034b68b1f0640ce45c5"
+CARGO_REGISTRY = Path.home() / ".cargo/registry"
 
 
-@dataclass
+@dataclass(kw_only=True)
 class Spec:
-    task: str                       # "e670"
+    task: str                       # "e680"; the stage directory is stage/<task>-validation
     revision: tuple[int, int]       # (extractor, decoder) of the new dataset
     previous: Path                  # predecessor generation directory
     previous_manifest_sha: str
-    resource: str                   # manifest id
+    resource: str                   # manifest id of the new (append) or grown (extend) resource
     filename: str
-    format: str
-    sources: list[tuple[int, int, str]]
-    test: str                       # full libtest path of the ignored test
-    test_env: dict[str, str]        # env name -> "previous" | "dataset" | "result"
-    expected: dict = field(default_factory=dict)
+    test: str                       # full libtest path of the ignored ROM-gated test
+    mode: str = "append"            # "append": a new last resource from `sources`;
+                                    # "extend": `resource` grows by the proof's new_ranges
+    format: str = ""                # append: the new resource's format
+    sources: list[tuple[int, int, str]] = field(default_factory=list)  # append: (offset, length, role)
+    proof: Path | None = None       # proof unit whose evidence/result.json lists new_ranges
+    proof_sha: str = ""             # sha256 of that result.json
+    sizes: tuple[int, int] | None = None  # extend: resource bytes before and after
+    test_env: dict[str, str] = field(default_factory=dict)  # env -> previous|dataset|result|proof
+    expected: dict = field(default_factory=dict)  # result keys with exact values
+    positive: list[str] = field(default_factory=list)  # result keys that must be > 0
     dependencies: list[str] = field(default_factory=list)
+    name: str = ""                  # unit name stem (default: task)
     rom: Path = EUR_ROM
     rom_hash: str = EUR_HASH
     profile: str = "europe"
     timeout: int = 1800
+
+    def __post_init__(self):
+        if self.mode not in ("append", "extend"):
+            raise ValueError(f"unknown mode {self.mode!r}")
+        if self.mode == "extend" and (self.proof is None or not self.proof_sha):
+            raise ValueError("extend mode needs proof and proof_sha")
+        roles = {"previous", "dataset", "result"} | ({"proof"} if self.proof else set())
+        if not set(self.test_env.values()) <= roles:
+            raise ValueError(f"test_env roles must be among {sorted(roles)}")
 
     @property
     def label(self):
@@ -96,6 +126,18 @@ class Spec:
     @property
     def previous_revision(self):
         return (self.revision[0] - 1, self.revision[1] - 1)
+
+    @property
+    def stem(self):
+        return self.name or self.task
+
+    @property
+    def stage(self):
+        return ROOT / "stage" / f"{self.task}-validation"
+
+    @property
+    def proof_file(self):
+        return self.proof / "evidence/result.json" if self.proof else None
 
 
 class CheckFailed(AssertionError):
@@ -109,7 +151,8 @@ def require(condition, message="acceptance check failed"):
 
 
 def checksum(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def save(path, data):
@@ -147,13 +190,106 @@ def inventory(root):
     return {p.relative_to(root).as_posix(): checksum(p) for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def check_sources(spec, dataset):
-    """Compare the new dataset with its predecessor and the ROM; return the resource sha."""
+def wine_unit(name, script, verb, protected, result, evidence, env=(), timeout=1800):
+    """Run `script verb` as a validation unit under the shared, leased Wine
+    prefix (WINE_ROOT) and require the Wine server to have drained."""
+    unit = run_unit(Namespace(
+        name=name, protect=list(map(str, protected)), result=list(result), evidence=list(evidence),
+        env=list(env), wine=False, wine_host=True, wineserver=WINESERVER, keep_path=[], keep_reason=None,
+        keep_work=None, keep_hot=None, timeout=timeout, min_free_gib=0, reserve_gib=0,
+        space_exception=SPACE_EXCEPTION,
+        command=["/usr/bin/env", f"WINEDLLOVERRIDES={DLL_OVERRIDES}", sys.executable, str(script), verb],
+    ), root=WINE_ROOT)
+    require(passed(unit / "unit-result.json")["wine_server_drained"], f"{unit}: Wine server not drained")
+    return unit
+
+
+def build_executables(build):
+    """{"cli": path, "test": path} (or only "test") from a PASS Windows build
+    unit, each executable checked against the unit's receipt."""
+    passed(build / "unit-result.json")
+    receipt = passed(build / "evidence/result.json")
+    require(receipt["target"] == WINDOWS_TARGET, f"{build}: target {receipt['target']}")
+    result = {}
+    for key, row in receipt["artifacts"].items():
+        path = build / "work" / row["executable"]
+        require(path.is_file() and checksum(path) == row["sha256"], f"{key} executable changed: {path}")
+        result[key] = path
+    return result
+
+
+def build_receipts(build):
+    return [build / "unit-result.json", build / "evidence/result.json"]
+
+
+def proof_result(spec):
+    """The proof unit's PASS result, pinned by spec.proof_sha, or None."""
+    if spec.proof is None:
+        return None
+    require(checksum(spec.proof_file) == spec.proof_sha, f"proof result changed: {spec.proof_file}")
+    require(passed(spec.proof / "unit-result.json").get("wine_server_drained"), "proof unit did not drain Wine")
+    proof = passed(spec.proof_file)
+    require(proof.get("source_rom_sha256", spec.rom_hash) == spec.rom_hash, "proof is for another ROM")
+    require(proof.get("manifest_sha256", spec.previous_manifest_sha) == spec.previous_manifest_sha,
+            "proof is for another predecessor")
+    return proof
+
+
+def pieces(data, spans):
+    """{(offset, length): bytes} of a resource stored as its spans in order."""
+    cursor, result = 0, {}
+    for span in spans:
+        key = (span["offset"], span["length"])
+        require(key not in result, f"duplicate span {key}")
+        result[key] = data[cursor:cursor + span["length"]]
+        cursor += span["length"]
+    require(cursor == len(data), "spans do not cover the resource exactly")
+    return result
+
+
+def check_extension(spec, dataset, old, new, proof):
+    """Extend mode: only spec.resource changes; it keeps every predecessor span
+    byte for byte and gains exactly the proof's new_ranges, read from the ROM."""
+    require(proof is not None and proof.get("new_ranges"), "extend mode needs a proof with new_ranges")
+    require(old["coverage"] == new["coverage"] and len(old["resources"]) == len(new["resources"]))
+    before = after = None
+    for a, b in zip(old["resources"], new["resources"], strict=True):
+        require(a["id"] == b["id"], f"resource order changed at {a['id']}")
+        if b["id"] == spec.resource:
+            before, after = a, b
+            continue
+        require(a == b, f"resource changed: {a['id']}")
+        require(checksum(spec.previous / a["path"]) == checksum(dataset / b["path"]) == b["sha256"], a["path"])
+    require(before is not None and after["path"] == spec.filename, f"{spec.resource} missing or renamed")
+    strip = lambda row: {k: v for k, v in row.items() if k not in ("sources", "sha256")}
+    require(strip(before) == strip(after), "only the sources and sha256 of the resource may change")
+    added = proof["new_ranges"]
+    require(after["sources"] == sorted([*before["sources"], *added], key=lambda span: span["offset"]),
+            "sources are not the predecessor's plus the proof's")
+    old_data, new_data = (spec.previous / spec.filename).read_bytes(), (dataset / spec.filename).read_bytes()
+    require(spec.sizes is None or (len(old_data), len(new_data)) == tuple(spec.sizes), "resource sizes differ")
+    require(len(new_data) == len(old_data) + sum(span["length"] for span in added))
+    require(checksum(spec.previous / spec.filename) == before["sha256"], "predecessor resource differs from its manifest")
+    require(checksum(dataset / spec.filename) == after["sha256"], "new resource differs from its manifest")
+    delta = pieces(new_data, after["sources"])
+    for key, content in pieces(old_data, before["sources"]).items():
+        require(delta.pop(key) == content, f"predecessor span changed: {key}")
+    rom = spec.rom.read_bytes()
+    require(delta == {(s["offset"], s["length"]): rom[s["offset"]:s["offset"] + s["length"]] for s in added},
+            "added spans differ from the ROM")
+    return after["sha256"], len(old["resources"]) - 1, len(new["resources"]) + 1
+
+
+def check_sources(spec, dataset, proof=None):
+    """Compare the new dataset with its predecessor and the ROM; return
+    (resource sha256, unchanged resources, files in the dataset)."""
     old = tomllib.loads((spec.previous / "manifest.toml").read_text())
     new = tomllib.loads((dataset / "manifest.toml").read_text())
     require(old["profile"] == new["profile"] == spec.profile and new["source_rom_sha256"] == spec.rom_hash)
     require((old["extractor_revision"], old["decoder_revision"]) == spec.previous_revision)
     require((new["extractor_revision"], new["decoder_revision"]) == spec.revision)
+    if spec.mode == "extend":
+        return check_extension(spec, dataset, old, new, proof)
     require(new["resources"][:-1] == old["resources"])
     require(new["coverage"] == [*old["coverage"], spec.resource])
     resource = new["resources"][-1]
@@ -173,12 +309,31 @@ def check_sources(spec, dataset):
     return resource["sha256"], len(old["resources"]), len(new["resources"]) + 1
 
 
+def reader_test(spec, test_exe, work, dataset):
+    """Run the ROM-gated reader test under Wine; return its checked result."""
+    test_result = work / "test-result.json"
+    paths = dict(previous=spec.previous, dataset=dataset, result=test_result, proof=spec.proof_file)
+    env = dict(FFTA_STATE_TEST_ROM=win(spec.rom), **{k: win(paths[v]) for k, v in spec.test_env.items()})
+    log = wine(test_exe, work, "wine-test.log",
+               [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout)
+    require("1 passed; 0 failed; 0 ignored" in log, "the reader test did not pass")
+    result = passed(test_result)
+    require(all(result.get(key) == value for key, value in spec.expected.items()), result)
+    require(all(result.get(key, 0) > 0 for key in spec.positive), result)
+    return result
+
+
+PENDING = dict(ordinary="pending", translated="pending", linux="pending", usa="pending", native_windows="pending")
+
+
 def check(spec):
     work = Path(os.environ["FFTA_VALIDATION_WORK"])
     stage = Path(os.environ["FFTA_STAGE_WORK"])
+    require(stage.parent.parent == spec.stage / "staging/target/validation/units", f"unexpected stage unit {stage}")
     cli_exe, test_exe = Path(os.environ["FFTA_STAGE_CLI"]), Path(os.environ["FFTA_STAGE_TEST"])
     require(checksum(spec.rom) == spec.rom_hash)
     require(checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha)
+    proof = proof_result(spec)
     resources = stage / "resources"
     resources.mkdir()
     created = cli(spec, cli_exe, work, "prepare", resources, "created")
@@ -187,7 +342,7 @@ def check(spec):
     require(re.fullmatch(r"generation-[a-zA-Z0-9_-]+", generation))
     dataset = revision / generation
     require(created.endswith(f" directory={win(dataset)}"))
-    resource_sha, unchanged, files = check_sources(spec, dataset)
+    resource_sha, unchanged, files = check_sources(spec, dataset, proof)
     require(sum(path.is_file() for path in dataset.iterdir()) == files)
     before = inventory(resources)
     verified = cli(spec, cli_exe, work, "verify", dataset, "verified")
@@ -200,37 +355,29 @@ def check(spec):
                    manifest_sha256=checksum(dataset / "manifest.toml"), resource_sha256=resource_sha,
                    predecessor_manifest_sha256=spec.previous_manifest_sha, unchanged_resources=unchanged,
                    verified_files=files, cli_created_verified_reused=True)
+    if proof is not None:
+        receipt["proof_sha256"] = spec.proof_sha
     save(work / "cli-result.json", receipt)
-    test_result = work / "test-result.json"
-    paths = dict(previous=spec.previous, dataset=dataset, result=test_result)
-    env = dict(FFTA_STATE_TEST_ROM=win(spec.rom), **{k: win(paths[v]) for k, v in spec.test_env.items()})
-    log = wine(test_exe, work, "wine-test.log",
-               [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout)
-    require("1 passed; 0 failed; 0 ignored" in log)
-    result = passed(test_result)
-    require(all(result.get(key) == value for key, value in spec.expected.items()), result)
+    result = reader_test(spec, test_exe, work, dataset)
     require(inventory(resources) == before)
-    result.update(receipt, ordinary="pending", translated="pending", linux="pending", usa="pending",
-                  native_windows="pending")
+    result.update(receipt, **PENDING)
     save(work / "result.json", result)
+
+
+def proof_inputs(spec):
+    return [spec.proof_file, spec.proof / "unit-result.json"] if spec.proof else []
 
 
 def under_wine(spec, script):
     stage = Path(os.environ["FFTA_VALIDATION_WORK"])
     cli_exe, test_exe = os.environ["FFTA_STAGE_CLI"], os.environ["FFTA_STAGE_TEST"]
-    protected = [script, Path(__file__).resolve(), spec.rom, cli_exe, test_exe, spec.previous]
-    unit = run_unit(Namespace(
-        name=f"{spec.task}-wine", protect=list(map(str, protected)),
-        result=["result.json", "cli-result.json"],
-        evidence=["test-result.json", "wine-test.log", "prepare-created.log",
-                  "verify-verified.log", "prepare-reused.log"],
-        env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}", f"FFTA_STAGE_WORK={stage}"],
-        wine=False, wine_host=True, wineserver=WINESERVER, keep_path=[], keep_reason=None,
-        keep_work=None, keep_hot=None, timeout=spec.timeout, min_free_gib=0, reserve_gib=0,
-        space_exception=SPACE_EXCEPTION,
-        command=["/usr/bin/env", f"WINEDLLOVERRIDES={DLL_OVERRIDES}", sys.executable, str(script), "check"],
-    ), root=WINE_ROOT)
-    require(passed(unit / "unit-result.json")["wine_server_drained"])
+    build = os.environ.get("FFTA_STAGE_BUILD")
+    protected = [script, Path(__file__).resolve(), spec.rom, cli_exe, test_exe, spec.previous,
+                 *proof_inputs(spec), *(build_receipts(Path(build)) if build else [])]
+    env = [f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}", f"FFTA_STAGE_WORK={stage}"]
+    unit = wine_unit(f"{spec.stem}-wine", script, "check", protected, ["result.json", "cli-result.json"],
+                     ["test-result.json", "wine-test.log", "prepare-created.log", "verify-verified.log",
+                      "prepare-reused.log"], env, spec.timeout)
     result = passed(unit / "evidence/result.json")
     dataset = stage / result["dataset"]
     require(checksum(dataset / "manifest.toml") == result["manifest_sha256"])
@@ -240,22 +387,142 @@ def under_wine(spec, script):
     save(stage / "result.json", result)
 
 
-def drive(spec, script, cli_exe, test_exe):
-    staging = Path(script).parent / "staging"
-    staging.mkdir(exist_ok=True)
+def drive(spec, script, *executables):
+    """Stage unit for CLI_EXE TEST_EXE, or for the executables of one Windows
+    build unit (`build` below)."""
+    build = None
+    if len(executables) == 1:
+        build = executables[0]
+        built = build_executables(build)
+        cli_exe, test_exe = built["cli"], built["test"]
+    else:
+        cli_exe, test_exe = executables
+    staging = spec.stage / "staging"
+    staging.mkdir(parents=True, exist_ok=True)
     # Keeping `resources` under stage/<task>/staging makes validation_unit run
     # retire(apply=True) once this unit passes.
+    protected = [script, Path(__file__).resolve(), cli_exe, test_exe, *proof_inputs(spec),
+                 *(build_receipts(build) if build else [])]
     run_unit(Namespace(
-        name=f"{spec.task}-{spec.label.split('-')[0]}-stage",
-        protect=list(map(str, [script, Path(__file__).resolve(), cli_exe, test_exe])),
+        name=f"{spec.task}-{spec.label.split('-')[0]}-stage", protect=list(map(str, protected)),
         result=["result.json"], evidence=["driver.py"],
-        env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}"],
+        env=[f"FFTA_STAGE_CLI={cli_exe}", f"FFTA_STAGE_TEST={test_exe}", *([f"FFTA_STAGE_BUILD={build}"] if build else [])],
         wine=False, wine_host=False, wineserver=None, timeout=spec.timeout + 600, keep_work=None,
         keep_path=["resources"], keep_reason=f"Current {spec.profile} {spec.label} dataset for later validation",
         # Peak growth: one new dataset (~0.55 GiB EUR) plus logs.
         keep_hot=f"Current verified {spec.profile} {spec.label} dataset", min_free_gib=0, reserve_gib=1,
         space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "wine"],
     ), root=staging)
+
+
+def compile_binary(work, name, audit):
+    """Build recomp.exe (or its audit test executable) offline in the pinned
+    toolchain image; return its artifact row."""
+    cargo_home, target = work / "cargo-home", work / "cargo-target"
+    (cargo_home / "registry").mkdir(parents=True, exist_ok=True)
+    command = [
+        "docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
+        "--mount", f"type=bind,src={ROOT},dst={ROOT}",
+        "--mount", f"type=bind,src={CARGO_REGISTRY},dst={cargo_home}/registry,readonly",
+        "--workdir", str(ROOT), "--env", f"CARGO_HOME={cargo_home}",
+        "--env", f"CARGO_TARGET_DIR={target}", "--env", f"CARGO_BUILD_BUILD_DIR={target}",
+        "--env", "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=/usr/bin/x86_64-w64-mingw32-gcc",
+        "--env", "CC_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-gcc",
+        "--env", "AR_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-ar",
+        TOOLCHAIN_IMAGE, "cargo", "test" if audit else "build", "--offline", "--locked", "--release",
+        "--target", WINDOWS_TARGET, "-p", "recomp", "--bin", "recomp", "--message-format=json-render-diagnostics",
+    ]
+    if audit:
+        command += ["--features", "rom-data-read-audit", "--no-run"]
+    output = work / f"{name}-cargo.jsonl"
+    with (work / f"{name}-build.log").open("wb") as log, output.open("wb") as messages:
+        subprocess.run(command, cwd=ROOT, stderr=log, stdout=messages, check=True, timeout=3600)
+    messages = [json.loads(line) for line in output.read_text().splitlines()]
+    require(messages[-1] == {"reason": "build-finished", "success": True}, f"{name} build failed")
+    artifact, = [entry for entry in messages if entry["reason"] == "compiler-artifact"
+                 and entry["target"]["name"] == "recomp" and entry["target"]["kind"] == ["bin"]
+                 and entry["profile"]["test"] == audit and entry["executable"]]
+    executable = Path(artifact["executable"])
+    require(executable.is_relative_to(target), f"unexpected Cargo output {executable}")
+    binary = work / "bin" / ("recomp-tests.exe" if audit else "recomp.exe")
+    binary.parent.mkdir(exist_ok=True)
+    shutil.copyfile(executable, binary)
+    require(binary.read_bytes()[:2] == b"MZ", f"{binary} is not a Windows executable")
+    return dict(executable=binary.relative_to(work).as_posix(), sha256=checksum(binary),
+                features="rom-data-read-audit" if audit else "default")
+
+
+def compile_windows(script):
+    """Inside a build unit: the CLI (unless test-only) and the audit test."""
+    work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    shutil.copyfile(script, work / "driver.py")
+    artifacts = {} if os.environ.get("FFTA_STAGE_TEST_ONLY") == "1" else {"cli": compile_binary(work, "cli", False)}
+    artifacts["test"] = compile_binary(work, "test", True)
+    save(work / "result.json", dict(status="PASS", target=WINDOWS_TARGET, toolchain_image=TOOLCHAIN_IMAGE,
+                                    artifacts=artifacts))
+
+
+def build(spec, script, test_only=False):
+    """Windows executables for this spec in a validation unit under
+    stage/<task>/build: offline, in the pinned toolchain image, with the
+    workspace sources protected for the whole build."""
+    output = spec.stage / "build"
+    output.mkdir(parents=True, exist_ok=True)
+    protected = [script, Path(__file__).resolve(), ROOT / "Cargo.toml", ROOT / "Cargo.lock",
+                 ROOT / "rust-toolchain.toml", ROOT / "crates"]
+    what = "test executable" if test_only else "CLI and test executables"
+    return run_unit(Namespace(
+        name=f"{spec.stem}-{'test-rebuild' if test_only else 'windows-build'}", protect=list(map(str, protected)),
+        result=["result.json"], evidence=["driver.py", "test-build.log", *([] if test_only else ["cli-build.log"])],
+        env=[f"FFTA_STAGE_TEST_ONLY={int(test_only)}"], wine=False, wine_host=False, wineserver=None,
+        timeout=7600, keep_work=None, keep_path=["bin"], keep_reason=f"{spec.task} {what} for its Wine validation",
+        keep_hot=f"{spec.task} {what} needed for its Wine validation", min_free_gib=0, reserve_gib=0,
+        space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "compile"],
+    ), root=output)
+
+
+def retry_inputs(spec, failed, build):
+    """A reader-only retry reuses the dataset that a failed Wine unit created
+    and verified. Require that unit's CLI receipt, a drained Wine server and
+    released leases, and an unchanged dataset (sources re-checked) before any
+    reader runs. Returns (dataset, CLI receipt, test executable)."""
+    report = json.loads((failed / "unit-result.json").read_text())
+    require(report["status"] == "FAIL" and report.get("wine_server_drained") and not report.get("leases_retained"),
+            f"{failed.name}: retry needs a finished FAIL unit with a drained Wine server")
+    receipt = passed(failed / "work/cli-result.json")
+    require(receipt["revision"] == spec.label and receipt.get("cli_created_verified_reused"), "no CLI phase receipt")
+    units = spec.stage / "staging/target/validation/units"
+    datasets = [unit / "work" / receipt["dataset"] for unit in sorted(units.glob(f"{spec.task}-*-stage-*"))
+                if (unit / "work" / receipt["dataset"] / "manifest.toml").is_file()]
+    require(len(datasets) == 1, f"expected one stage dataset for {receipt['dataset']}, found {len(datasets)}")
+    dataset, = datasets
+    require(checksum(dataset / "manifest.toml") == receipt["manifest_sha256"], "the dataset manifest changed")
+    require(checksum(spec.rom) == spec.rom_hash)
+    require(checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha)
+    resource_sha, _, _ = check_sources(spec, dataset, proof_result(spec))
+    require(resource_sha == receipt["resource_sha256"], "the dataset changed since its CLI verification")
+    return dataset, receipt, build_executables(build)["test"]
+
+
+def retry_check(spec):
+    work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    failed, build = Path(os.environ["FFTA_STAGE_FAILED"]), Path(os.environ["FFTA_STAGE_BUILD"])
+    dataset, receipt, test_exe = retry_inputs(spec, failed, build)
+    before = inventory(dataset)
+    result = reader_test(spec, test_exe, work, dataset)
+    require(inventory(dataset) == before, "the reader changed the dataset")
+    result.update(receipt, dataset=dataset.relative_to(ROOT).as_posix(), original_cli_unit=failed.name, **PENDING)
+    save(work / "result.json", result)
+
+
+def retry(spec, script, failed, build):
+    """Repeat only the reader test on a fresh Wine lease (see retry_inputs)."""
+    dataset, _, test_exe = retry_inputs(spec, failed, build)
+    protected = [script, Path(__file__).resolve(), spec.rom, spec.previous, *proof_inputs(spec),
+                 failed / "unit-result.json", failed / "work/cli-result.json", dataset, *build_receipts(build), test_exe]
+    return wine_unit(f"{spec.stem}-retry-wine", script, "retry-check", protected, ["result.json"],
+                     ["test-result.json", "wine-test.log"], [f"FFTA_STAGE_FAILED={failed}", f"FFTA_STAGE_BUILD={build}"],
+                     spec.timeout)
 
 
 def stage_datasets(rom_hash=None):
@@ -474,12 +741,20 @@ def main(spec, script, argv=None):
         check(spec)
     elif argv == ["wine"]:
         under_wine(spec, script)
+    elif argv == ["compile"]:
+        compile_windows(script)
+    elif argv == ["retry-check"]:
+        retry_check(spec)
+    elif argv[:1] == ["build"] and argv[1:] in ([], ["--test-only"]):
+        build(spec, script, test_only=argv[1:] == ["--test-only"])
     elif argv[:1] == ["retire"] and set(argv[1:]) <= {"--apply", "--keep-predecessor"}:
         retire_superseded(spec, apply="--apply" in argv, keep_predecessor="--keep-predecessor" in argv)
     elif len(argv) == 2 and argv[0] == "sources":
         print(json.dumps(dict(zip(("resource_sha256", "unchanged", "files"),
-                                  check_sources(spec, Path(argv[1]).resolve())))))
-    elif len(argv) == 2:
+                                  check_sources(spec, Path(argv[1]).resolve(), proof_result(spec))))))
+    elif len(argv) == 3 and argv[0] == "retry":
+        retry(spec, script, *(Path(arg).resolve() for arg in argv[1:]))
+    elif len(argv) in (1, 2) and all(Path(arg).exists() for arg in argv):
         drive(spec, script, *(Path(arg).resolve() for arg in argv))
     else:
         raise SystemExit(__doc__)

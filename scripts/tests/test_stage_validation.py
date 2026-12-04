@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import disk_report
+import stage_proof
 import stage_validation as stage
 import validation_unit
 
@@ -248,6 +249,168 @@ class RunnerRetentionTests(StageFixture):
         self.assertTrue((stale / "work/resources").is_dir())
 
 
+def toml_resource(row):
+    sources = ", ".join(f"{{ offset = {s['offset']}, length = {s['length']} }}" for s in row["sources"])
+    return (f'[[resources]]\nid = "{row["id"]}"\npath = "{row["path"]}"\nformat = "raw"\n'
+            f'sha256 = "{row["sha256"]}"\nsources = [{sources}]\n')
+
+
+class PublishSpecTests(StageFixture):
+    """Extend-mode publish specs, proofs, build units and reader-only retries."""
+
+    def setUp(self):
+        super().setUp()
+        self.rom = self.root / "rom.gba"
+        self.rom.write_bytes(bytes((i * 7 + 3) % 256 for i in range(4096)))
+        self.rom_hash = hashlib.sha256(self.rom.read_bytes()).hexdigest()
+        rom = self.rom.read_bytes()
+        old_spans = [dict(offset=0x100, length=16), dict(offset=0x300, length=8)]
+        self.added = [dict(offset=0x200, length=4)]
+        self.previous = self.write_dataset(self.root / "previous", (2, 1), {"a.bin": rom[:8], "r.bin": None},
+                                           old_spans)
+        new_spans = sorted(old_spans + self.added, key=lambda span: span["offset"])
+        self.proof = self.root / "stage/e614-validation/wine/target/validation/units/e899-proof-wine-p1p2p3p4"
+        (self.proof / "evidence").mkdir(parents=True)
+        (self.proof / "unit-result.json").write_text(json.dumps({"status": "PASS", "wine_server_drained": True}))
+        (self.proof / "evidence/result.json").write_text(json.dumps({
+            "status": "PASS", "new_ranges": self.added, "source_rom_sha256": self.rom_hash,
+            "manifest_sha256": stage.checksum(self.previous / "manifest.toml")}))
+        self.stage_unit = self.root / "stage/e900-validation/staging/target/validation/units/e900-e3-stage-s1s2s3s4"
+        self.label_dir = f"resources/{self.rom_hash}/v1/e3-d2/generation-new"
+        self.dataset = self.write_dataset(self.stage_unit / "work" / self.label_dir, (3, 2),
+                                          {"a.bin": rom[:8], "r.bin": None}, new_spans)
+        self.spec = stage.Spec(task="e900", revision=(3, 2), mode="extend", previous=self.previous,
+                               previous_manifest_sha=stage.checksum(self.previous / "manifest.toml"),
+                               resource="r", filename="r.bin", test="t", proof=self.proof,
+                               proof_sha=stage.checksum(self.proof / "evidence/result.json"), sizes=(24, 28),
+                               rom=self.rom, rom_hash=self.rom_hash)
+
+    def write_dataset(self, path, revision, files, spans):
+        rom = self.rom.read_bytes()
+        path.mkdir(parents=True)
+        files = dict(files, **{"r.bin": b"".join(rom[s["offset"]:s["offset"] + s["length"]] for s in spans)})
+        rows = []
+        for name, data in files.items():
+            (path / name).write_bytes(data)
+            rows.append(dict(id=name[0], path=name, sha256=hashlib.sha256(data).hexdigest(),
+                             sources=spans if name == "r.bin" else [dict(offset=0, length=8)]))
+        (path / "manifest.toml").write_text(
+            f'profile = "europe"\nsource_rom_sha256 = "{self.rom_hash}"\nextractor_revision = {revision[0]}\n'
+            f'decoder_revision = {revision[1]}\ncoverage = ["a", "r"]\n\n' + "\n".join(map(toml_resource, rows)))
+        return path
+
+    def test_extension_keeps_predecessor_spans_and_adds_the_proof_ranges(self):
+        proof = stage.proof_result(self.spec)
+        sha, unchanged, files = stage.check_sources(self.spec, self.dataset, proof)
+        self.assertEqual((sha, unchanged, files), (stage.checksum(self.dataset / "r.bin"), 1, 3))
+        data = (self.dataset / "r.bin").read_bytes()
+        manifest = (self.dataset / "manifest.toml").read_text()
+        (self.dataset / "r.bin").write_bytes(data[:3] + b"\xff" + data[4:])
+        with self.assertRaisesRegex(stage.CheckFailed, "differs from its manifest"):
+            stage.check_sources(self.spec, self.dataset, proof)
+        # A self-consistent manifest does not hide changed bytes: span checks catch them.
+        for corrupt, message in ((data[:3] + b"\xff" + data[4:], "predecessor span changed"),
+                                 (data[:17] + b"\x00" + data[18:], "differ from the ROM")):
+            (self.dataset / "r.bin").write_bytes(corrupt)
+            (self.dataset / "manifest.toml").write_text(manifest.replace(
+                hashlib.sha256(data).hexdigest(), hashlib.sha256(corrupt).hexdigest()))
+            with self.assertRaisesRegex(stage.CheckFailed, message):
+                stage.check_sources(self.spec, self.dataset, proof)
+        (self.dataset / "r.bin").write_bytes(data)
+        (self.dataset / "manifest.toml").write_text(manifest)
+        (self.dataset / "a.bin").write_bytes(b"changed!")
+        with self.assertRaisesRegex(stage.CheckFailed, "a.bin"):
+            stage.check_sources(self.spec, self.dataset, proof)
+
+    def test_proof_is_pinned_and_spec_roles_are_checked(self):
+        (self.proof / "evidence/result.json").write_text(json.dumps({"status": "PASS", "new_ranges": []}))
+        with self.assertRaisesRegex(stage.CheckFailed, "proof result changed"):
+            stage.proof_result(self.spec)
+        with self.assertRaisesRegex(ValueError, "needs proof"):
+            stage.Spec(task="e900", revision=(3, 2), previous=self.previous, previous_manifest_sha="",
+                       resource="r", filename="r.bin", test="t", mode="extend")
+        with self.assertRaisesRegex(ValueError, "roles"):
+            stage.Spec(task="e900", revision=(3, 2), previous=self.previous, previous_manifest_sha="",
+                       resource="r", filename="r.bin", test="t", test_env={"X": "proof"})
+
+    def build_unit(self, name="e900-test-rebuild-b1b2b3b4"):
+        build = self.root / f"stage/e900-validation/build/target/validation/units/{name}"
+        (build / "work/bin").mkdir(parents=True)
+        (build / "evidence").mkdir()
+        (build / "work/bin/recomp-tests.exe").write_bytes(b"MZ test")
+        (build / "unit-result.json").write_text(json.dumps({"status": "PASS"}))
+        (build / "evidence/result.json").write_text(json.dumps({
+            "status": "PASS", "target": stage.WINDOWS_TARGET, "artifacts": {"test": {
+                "executable": "bin/recomp-tests.exe", "sha256": hashlib.sha256(b"MZ test").hexdigest()}}}))
+        return build
+
+    def failed_unit(self, **report):
+        failed = self.root / "stage/e614-validation/wine/target/validation/units/e900-wine-f1f2f3f4"
+        (failed / "work").mkdir(parents=True)
+        (failed / "unit-result.json").write_text(json.dumps(
+            dict({"status": "FAIL", "wine_server_drained": True, "leases_retained": False}, **report)))
+        (failed / "work/cli-result.json").write_text(json.dumps({
+            "status": "PASS", "revision": "e3-d2", "cli_created_verified_reused": True, "dataset": self.label_dir,
+            "manifest_sha256": stage.checksum(self.dataset / "manifest.toml"),
+            "resource_sha256": stage.checksum(self.dataset / "r.bin")}))
+        return failed
+
+    def test_build_executables_are_checked_against_their_receipt(self):
+        build = self.build_unit()
+        self.assertEqual(stage.build_executables(build), {"test": build / "work/bin/recomp-tests.exe"})
+        (build / "work/bin/recomp-tests.exe").write_bytes(b"MZ other")
+        with self.assertRaisesRegex(stage.CheckFailed, "test executable changed"):
+            stage.build_executables(build)
+
+    def test_retry_reuses_only_an_unchanged_verified_dataset(self):
+        build, failed = self.build_unit(), self.failed_unit()
+        dataset, receipt, test = stage.retry_inputs(self.spec, failed, build)
+        self.assertEqual((dataset, test.name), (self.dataset, "recomp-tests.exe"))
+        # A dataset changed after its CLI verification fails before any reader runs.
+        rom = self.rom.read_bytes()
+        (self.dataset / "a.bin").write_bytes(rom[8:16])
+        with self.assertRaises(stage.CheckFailed):
+            stage.retry_inputs(self.spec, failed, build)
+        (self.dataset / "a.bin").write_bytes(rom[:8])
+        shutil.rmtree(failed)
+        with self.assertRaisesRegex(stage.CheckFailed, "finished FAIL"):
+            stage.retry_inputs(self.spec, self.failed_unit(leases_retained=True), build)
+
+    def test_main_dispatches_build_retry_and_build_unit_drive(self):
+        build = self.build_unit()
+        script = self.root / "spec.py"
+        with mock.patch.object(stage, "build") as built, mock.patch.object(stage, "retry") as retried, \
+                mock.patch.object(stage, "drive") as driven:
+            stage.main(self.spec, script, ["build", "--test-only"])
+            stage.main(self.spec, script, ["retry", str(self.proof), str(build)])
+            stage.main(self.spec, script, [str(build)])
+        built.assert_called_once_with(self.spec, script, test_only=True)
+        retried.assert_called_once_with(self.spec, script, self.proof, build)
+        driven.assert_called_once_with(self.spec, script, build)
+        with self.assertRaises(SystemExit):
+            stage.main(self.spec, script, ["build", "--release"])
+
+
+class ProofHelperTests(StageFixture):
+    def test_disassembly_is_checked_against_the_rom_and_signatures(self):
+        rom_path = self.root / "rom.gba"
+        rom_path.write_bytes(bytes(range(16)))
+        text = "\n".join(f"{0x08000000 + pc:08x}:  {int.from_bytes(bytes(range(16))[pc:pc + 2], 'little'):04x}  op"
+                         for pc in range(4, 10, 2))
+        with mock.patch.object(stage_proof, "wine", return_value=text):
+            operations, report = stage_proof.disassemble(Path("cli.exe"), self.root, [(4, 10)], rom_path)
+        self.assertEqual(operations, {4: 0x0504, 6: 0x0706, 8: 0x0908})
+        stage_proof.require_signatures(operations, {4: (0x0504, 0x0706)})
+        with self.assertRaisesRegex(stage.CheckFailed, "signature"):
+            stage_proof.require_signatures(operations, {6: (0x0504,)})
+        with mock.patch.object(stage_proof, "wine", return_value=text.replace("0908", "0909")):
+            with self.assertRaisesRegex(stage.CheckFailed, "differs from the ROM"):
+                stage_proof.disassemble(Path("cli.exe"), self.root, [(4, 10)], rom_path)
+        with mock.patch.object(stage_proof, "wine", return_value=text):
+            with self.assertRaisesRegex(stage.CheckFailed, "incomplete"):
+                stage_proof.disassemble(Path("cli.exe"), self.root, [(4, 12)], rom_path)
+
+
 class OptimizedPythonTests(unittest.TestCase):
     """Acceptance checks must hold whatever the interpreter's -O setting."""
 
@@ -267,9 +430,10 @@ class OptimizedPythonTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="ffta check ")
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
-        rom, previous, work, staging = root / "rom.gba", root / "previous", root / "work", root / "stage"
+        rom, previous, work = root / "rom.gba", root / "previous", root / "work"
+        staging = root / "stage/e900-validation/staging/target/validation/units/e900-e390-stage-x/work"
         for path in (previous, work, staging):
-            path.mkdir()
+            path.mkdir(parents=True)
         rom.write_bytes(b"synthetic rom")
         (previous / "manifest.toml").write_text("revision = 1\n")
         spec = stage.Spec(task="e900", revision=(390, 389), previous=previous,
@@ -290,6 +454,7 @@ class OptimizedPythonTests(unittest.TestCase):
         env = {"FFTA_VALIDATION_WORK": str(work), "FFTA_STAGE_WORK": str(staging),
                "FFTA_STAGE_CLI": "cli.exe", "FFTA_STAGE_TEST": "test.exe"}
         with mock.patch.dict(os.environ, env), mock.patch.object(stage, "cli", cli), \
+                mock.patch.object(stage, "ROOT", root), \
                 mock.patch.object(stage, "check_sources", return_value=("0" * 64, 0, 1)):
             with self.assertRaisesRegex(stage.CheckFailed, "verify did not accept"):
                 stage.check(spec)
