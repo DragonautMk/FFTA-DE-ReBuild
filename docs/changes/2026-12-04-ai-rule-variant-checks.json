@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-rule-variant-checks",
+  "title": "AI rule checks by edited evaluator re-runs",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --ai-variants N` saves the machine at each of the first N distinct evaluator calls, re-runs the call unedited, with target HP just below and exactly at half, and with user MP 0, then restores the state; a determinism check compares the unedited re-run with the real call.",
+    "rom_data_gameplay.md records the outcome: the reference's half-HP rule for AI class 2 holds at its boundary on one positive case; zero MP does not change any evaluator result with flag 0."
+  ],
+  "validation": [
+    "Interpreter Wait replay of a private EUR battle state: 102 distinct calls, every unedited re-run equal to the real call; 1 class-2 case flipped below half only, 0 of 92 class-0/1 cases changed with HP, 0 of 102 changed with MP 0."
+  ],
+  "limitations": [
+    "Single state and input pattern, one positive half-HP case, flag 0 only; the first halfword is read as the ability id on that evidence alone. Interpreter only."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

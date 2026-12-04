@@ -69,6 +69,31 @@ fn unwrap_slot<'a>(bytes: &'a [u8], path: &str) -> Result<&'a [u8], String> {
     Ok(core)
 }
 
+fn poke16(m: &mut Machine, addr: u32, value: u16) {
+    let (mem, mask): (&mut [u8], u32) = match addr >> 24 {
+        0x02 => (&mut m.bus.ewram, 0x3ffff),
+        0x03 => (&mut m.bus.iwram, 0x7fff),
+        _ => return,
+    };
+    let at = (addr & mask) as usize;
+    mem[at..at + 2].copy_from_slice(&value.to_le_bytes());
+}
+
+/// Re-run the evaluator call that is about to start, from a saved copy of the machine,
+/// with one edit; return its result. The caller restores the saved state afterwards.
+fn evaluate_variant(m: &mut Machine, saved: &[u8], edit: impl Fn(&mut Machine)) -> Option<u32> {
+    m.load_state(saved).ok()?;
+    let (ret, sp) = (m.cpu.regs[14] & !1, m.cpu.regs[13]);
+    edit(m);
+    for _ in 0..2_000_000 {
+        m.step();
+        if m.cpu.regs[15] == ret && m.cpu.regs[13] == sp && m.cpu.thumb() {
+            return Some(m.cpu.regs[0]);
+        }
+    }
+    None
+}
+
 struct Pending {
     ret: u32,
     sp: u32,
@@ -101,6 +126,8 @@ struct Evaluation {
     sp: u32,
     key: (u32, u32, u32, u32),
     ability: u32,
+    /// Result of the replayed unedited variant, checked against the real call.
+    expected: Option<u32>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -113,9 +140,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut keys: Vec<(u64, u16)> = vec![(0, 0x3ff)];
     let mut states = Vec::new();
     let mut shots: Vec<u64> = Vec::new();
+    let mut experiments = 0usize;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--shots" {
+        if a == "--ai-variants" {
+            experiments = it.next().ok_or("--ai-variants N")?.parse()?;
+        } else if a == "--shots" {
             for f in it.next().ok_or("--shots value")?.split(',') {
                 shots.push(f.parse()?);
             }
@@ -139,6 +169,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let start = m.bus.frames;
         let (mut r, mut pending) = (Report::default(), Vec::<Pending>::new());
         let mut evaluating = Vec::<Evaluation>::new();
+        let mut tested = BTreeSet::<(u32, u32, u32)>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
             m.bus.frame_ready = false;
@@ -174,10 +205,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         entry.0 += 1;
                         entry.1 += u64::from(r0 != 0);
                         entry.2 = r0;
+                        if let Some(x) = e.expected {
+                            println!("  REPLAY_CHECK {}", if x == r0 { "same" } else { "differs" });
+                        }
                     }
                     match pc {
                         EVALUATOR => {
                             let ability = m.cpu.regs[2];
+                            let (user, target) = (r0, m.cpu.regs[1]);
+                            let word = peek(&m, ability, 2).unwrap_or(u32::MAX);
+                            let mut expected = None;
+                            if tested.len() < experiments && tested.insert((user, target, word)) {
+                                let saved = m.save_state()?;
+                                let hp = |name| field(&m, target, unit_stats::stat_index(name).unwrap() as usize);
+                                let max_hp = hp("max_hp").unwrap_or(0);
+                                let cur_hp = hp("current_hp").unwrap_or(0);
+                                let user_mp = field(&m, user, 0x15).unwrap_or(0);
+                                let hp_at = target + 0x18;
+                                let base = evaluate_variant(&mut m, &saved, |_| {});
+                                let below = evaluate_variant(&mut m, &saved, |m| poke16(m, hp_at, (max_hp / 2).saturating_sub(1).max(1) as u16));
+                                let half = evaluate_variant(&mut m, &saved, |m| poke16(m, hp_at, ((max_hp + 1) / 2) as u16));
+                                let no_mp = evaluate_variant(&mut m, &saved, |m| poke16(m, user + 0x1c, 0));
+                                let rec = (0x710e04 + 28 * word) as usize;
+                                let (cost, class) = m.bus.rom.get(rec..rec + 28).map_or((0, 0), |r| (r[4], r[0x19]));
+                                println!(
+                                    "  VARIANT user {user:08x} target {target:08x} ability {word} rom_cost {cost} rom_ai_class {class} hp {cur_hp}/{max_hp} mp {user_mp} -> base {base:x?} below_half {below:x?} half {half:x?} mp0 {no_mp:x?}"
+                                );
+                                m.load_state(&saved)?;
+                                expected = Some(base.unwrap_or(u32::MAX));
+                            }
                             r.ability_pointers.insert(ability);
                             if let Some(ct) = field(&m, r0, 0x23) {
                                 r.user_ct.insert((r0, ct as i32));
@@ -187,6 +243,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 sp,
                                 key: (r0, m.cpu.regs[1], peek(&m, ability, 2).unwrap_or(u32::MAX), m.cpu.regs[3] & 0xff),
                                 ability,
+                                expected,
                             });
                         }
                         EFFECT_DISPATCH => {

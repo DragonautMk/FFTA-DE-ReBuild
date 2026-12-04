@@ -24,8 +24,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   states): getter results equal direct reads; live units 02000080/02002FC4 + 0x108*k; turn struct
   020159EC; AI evaluator 080C6B58 called only by acting enemies, effect index checked on 84 jumps
   (rom_data_gameplay.md#ai-ability-evaluator-at-runtime).
-- Missing: individual AI rules and strategy profiles; EWRAM action records; other field names.
-- Resume: pick one reference AI rule, hook its branch with `ffta_unit_probe` on slot-8 Wait replay.
+- Also verified: `--ai-variants` re-runs (102 calls, deterministic): half-HP rule for class 2 holds
+  on one positive case; MP 0 changes nothing with flag 0.
+- Missing: other AI rules/profiles, flag != 0 path, more positive cases; action records; field names.
+- Resume: run `--ai-variants` on other EUR battle states (slot-7, royal-valley slot-2/3) with Wait cycles.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -170,8 +172,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: probe replay: 45,670 getter results agree; 127 AI evaluations from acting enemies; 84 effect jumps match the table.
-- Remaining work: individual AI rules, strategy profiles, action records, unobserved field names.
+- Last verified result: AI rule re-runs: half-HP rule confirmed on one case; MP 0 has no evaluator effect (flag 0).
+- Remaining work: other AI rules and profiles, more states, action records, unobserved field names.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#ai-ability-evaluator-at-runtime; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#rule-checks-by-edited-re-runs; docs/development/DECOMP_REFERENCE_TODO.md.

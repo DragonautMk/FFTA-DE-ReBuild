@@ -129,8 +129,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     only acting enemy units (CT ≥ 1000) call it, against every live unit; the effect
     index is `*(u16 *)(argument + 4) - 1` and matched the table on all 84 jumps
     ([AI evaluator](../rom_data_gameplay.md#ai-ability-evaluator-at-runtime)).
-  - [ ] Test individual AI rules and strategy profiles; name the EWRAM action records
-    and the remaining unobserved unit fields.
+  - [x] Edited re-runs (`--ai-variants`, deterministic on all 102 calls): the half-HP
+    rule for AI class 2 holds at its boundary on its one positive case. Zero MP changes no
+    evaluator result with flag 0, so the reference's MP check is not in this path
+    ([rule checks](../rom_data_gameplay.md#rule-checks-by-edited-re-runs)).
+  - [ ] More AI rules and strategy profiles (priority byte, AI condition, flag ≠ 0 path),
+    more positive cases from other states; the EWRAM action records and the remaining
+    unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

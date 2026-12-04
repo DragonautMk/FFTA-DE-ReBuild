@@ -8484,3 +8484,27 @@ turns with **Wait**; captured frames confirmed the Wait. Results:
 The reference's AI rules (MP check, the half-HP rule for class-2 abilities,
 priority bytes) and its strategy profiles remain leads. The probe shows where
 to observe them; it does not test each rule.
+
+#### Rule checks by edited re-runs
+
+`ffta_unit_probe --ai-variants N` tests individual rules. At each of the first N
+distinct (user, target, first halfword) evaluator calls it saves the machine,
+re-runs the same call with one edit, then restores the state and lets the game
+continue. The edits are none, target HP just below half (`max/2 − 1`), target HP
+exactly half (`⌈max/2⌉`) and user MP 0. It prints the ROM ability record's byte
+4 (`mp_cost`) and byte `0x19` (the reference's AI behavior class), treating the
+first halfword as the ability id.
+
+Results from the same Wait replay (102 distinct calls):
+
+- Every unedited re-run returned the same result as the real call that followed.
+- **Half-HP rule:** in this sample only ability 294 has class 2. Against the one
+  target where it returned 1, HP below half turned the result into 0, while HP
+  exactly half kept 1. No call with class 0 or 1 changed with HP (92 calls,
+  abilities 0, 26, 27, 283 and 293). This matches the reference's rule (class-2
+  abilities are rejected when current HP is below half of max HP) on one
+  positive case. It also supports reading the first halfword as the ability id.
+- **MP cost:** setting the user's MP to 0 changed none of the 102 results,
+  including abilities with ROM costs 6–12. So with flag 0 this evaluator does
+  not make the reference's MP check; any MP check happens elsewhere, or only on
+  another path.
