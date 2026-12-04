@@ -31,8 +31,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   job 0x32 (or 100), proven by `--rom-poke`; 0 rejects, 100 keeps.
 - Readers (`--watch-ability-ai`, audit feature): priority fetch 08137DB4; condition read only at
   080AAFC0 and its pokes changed nothing observable.
-- Missing: condition meaning (080AAFC0), priority-100 source, flag != 0 path, profiles; field names.
-- Resume: trace 080AAFC0's function in the phase-three replay to see what it decides.
+- Condition: EUR 080AAFC0 switch has 53 cases vs USA 19; 51-53 (abilities 341/342/344) are
+  EUR-only handlers (ROM test eur_ai_condition_switch_extends_usa).
+- Missing: what each condition case decides, priority-100 source, flag != 0, profiles; field names.
+- Resume: find a state where abilities 341/342/344 are used, or trace callers of 080AAF2C.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -177,8 +179,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: AI byte readers captured; priority fetch 08137DB4 confirmed; condition pokes had no visible effect.
-- Remaining work: condition meaning, priority-100 source, flag != 0 path, strategy profiles, field names.
+- Last verified result: regional AI-condition dispatch (EUR 53 cases, USA 19) with a passing ROM test.
+- Remaining work: condition case meanings, priority-100 source, flag != 0, strategy profiles, field names.
 - Errors or blockers: none.
 - Next action: user choice.
 - References: docs/rom_data_gameplay.md#who-reads-the-ai-bytes; docs/development/DECOMP_REFERENCE_TODO.md.

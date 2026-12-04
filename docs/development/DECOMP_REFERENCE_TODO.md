@@ -141,7 +141,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     for ability 0, else ability `0x1A`). Class `0x19` is read in the evaluator and at two
     other sites. Condition `0x18` is read only at `080AAFC0`, and editing it changed nothing
     observable ([readers](../rom_data_gameplay.md#who-reads-the-ai-bytes)).
-  - [ ] AI condition meaning, when the priority is 100, flag ≠ 0 path, strategy profiles,
+  - [x] Regional AI-condition dispatch: EUR `080AAFC0` switches over 53 conditions, USA
+    `080A78A0` over 19. In EUR, conditions 51–53 (abilities 341, 342, 344) get handlers;
+    in USA they act as 0 (ROM test `eur_ai_condition_switch_extends_usa`).
+  - [ ] What each condition case decides, when the priority is 100, flag ≠ 0 path, strategy profiles,
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-condition-dispatch-regional",
+  "title": "EUR AI-condition dispatch extends the USA one",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md documents the reader of ability byte 0x18: EUR 080AAFC0 switches over 53 conditions (table 080AAFE4), USA 080A78A0 over 19 (table 080A78C4). EUR keeps the USA case grouping for 1-19, adds code for 51, and sends 52 and 53 to the 16/17 handler; in USA, conditions 51-53 (abilities 341, 342, 344) take the zero exit.",
+    "New ROM-gated test `eur_ai_condition_switch_extends_usa` checks the EUR instructions, case grouping, shared exit and the three abilities' condition bytes."
+  ],
+  "validation": [
+    "`cargo test --locked -p gba-core --lib reference_field_names -- --include-ignored` with FFTA_TEST_ROM on EUR: 7 pass.",
+    "Static comparison with the USA ROM: same 19-case grouping, `cmp #0x12` against EUR `cmp #0x34`, identical zero and out-of-range exits."
+  ],
+  "limitations": [
+    "What each case decides, and the function's caller context, are not established; no runtime path reached conditions 51-53."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

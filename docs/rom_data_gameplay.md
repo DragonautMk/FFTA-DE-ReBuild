@@ -8567,3 +8567,21 @@ the ROM-edit results above.
 Changing the AI condition of ability 293 (slot-8: 0→1, 2, 3, 5, 11, 13) or of
 abilities 313 and 332 (phase three: 0→1, 5, 13) left every evaluation, result,
 frame count and getter count identical to the control. Its meaning stays open.
+
+**The condition dispatch differs between USA and EUR.** At `080AAFC0` the
+reader loads byte `0x18` from the record in `r1` and stores it at `r5 + 4`.
+Zero exits. Otherwise it runs `switch (condition - 1)` through a table at
+`080AAFE4`. The USA copy is `080A78A0` (+0x3720) with table `080A78C4`. The two
+versions differ in size:
+
+| | USA | EUR |
+|---|---|---|
+| Cases (`cmp r0, #N`) | 19 (`#0x12`) | 53 (`#0x34`) |
+| Shared exit, also taken by 0 and out-of-range values | 11, 18 | 11, 18, 20–50 |
+| Conditions 51, 52, 53 (abilities 341, 342, 344, same bytes in both ROMs) | exit, as if 0 | 51: new code; 52 and 53: the code of 16/17 |
+
+Cases 1–19 keep the USA grouping in EUR: {1, 8, 9}, {2, 6, 12, 14}, {4, 10,
+19}, {16, 17}, and singletons 3, 5, 7, 13 and 15. Their first 16 code bytes
+equal USA except for relocated addresses. The ROM-gated test
+`eur_ai_condition_switch_extends_usa` checks the EUR side. What each case
+decides is not established.

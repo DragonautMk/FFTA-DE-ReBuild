@@ -355,3 +355,40 @@ fn punctuation_glyphs_agree_with_shape_and_position() {
     assert_eq!(mirrored, solid_rows(&rom, 0xf8, 0..16, 0));
     assert_eq!(uses[&0xf7].languages, uses[&0xf8].languages);
 }
+
+/// The ability AI-condition byte (`metadata28` byte 0x18) is dispatched at EUR 080AAFC0:
+/// `ldrb r0, [r1, #0x18]`, zero exits, then `switch (cond - 1)` over 53 cases (USA: 19).
+/// Cases 1-19 keep the USA grouping; 51 is new code, 52 and 53 reuse case 16/17, and
+/// 20-50 share the common exit that zero and out-of-range values take.
+#[test]
+#[ignore = "requires user-owned EUR ROM via FFTA_TEST_ROM"]
+fn eur_ai_condition_switch_extends_usa() {
+    let rom = std::fs::read(std::env::var("FFTA_TEST_ROM").unwrap()).unwrap();
+    assert_eq!(crate::ffta_rom::digest(&rom), crate::ffta_rom::EUROPE_SHA256);
+    let half = |a: usize| u16::from_le_bytes([rom[a], rom[a + 1]]);
+    let word = |a: usize| u32::from_le_bytes(rom[a..a + 4].try_into().unwrap());
+    let branch = |a: usize| {
+        let offset = i32::from(((half(a) & 0x7ff) << 5) as i16 >> 5) * 2;
+        (0x0800_0000 + a as i32 + 4 + offset) as u32
+    };
+    let head: Vec<u16> = (0..10).map(|i| half(0xaafc0 + 2 * i)).collect();
+    assert_eq!(head[..3], [0x7e08, 0x2800, 0xd100]); // ldrb r0,[r1,#0x18]; cmp r0,#0; bne
+    assert_eq!(head[7..10], [0x3801, 0x2834, 0xd900]); // sub r0,#1; cmp r0,#0x34; bls
+    let case: Vec<u32> = (0..53).map(|i| word(0xaafe4 + 4 * i)).collect();
+    let exit = branch(0xaafc6);
+    assert_eq!(branch(0xaafd4), exit);
+    let group = |c: usize| (1..=53).filter(|&k| case[k - 1] == case[c - 1]).collect::<Vec<_>>();
+    assert_eq!(group(11), [&[11, 18][..], &(20..=50).collect::<Vec<_>>()].concat());
+    assert_eq!(case[10], exit);
+    assert_eq!(group(1), [1, 8, 9]);
+    assert_eq!(group(2), [2, 6, 12, 14]);
+    assert_eq!(group(4), [4, 10, 19]);
+    assert_eq!(group(16), [16, 17, 52, 53]);
+    assert_eq!(group(51), [51]);
+    for c in [3, 5, 7, 13, 15] {
+        assert_eq!(group(c), [c]);
+    }
+    // The abilities that carry the EUR-only conditions.
+    let condition = |ability: usize| rom[metadata28::SOURCE as usize + 28 * ability + 0x18];
+    assert_eq!([341, 342, 344].map(condition), [51, 52, 53]);
+}
