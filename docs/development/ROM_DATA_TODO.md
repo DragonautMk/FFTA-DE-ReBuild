@@ -24,6 +24,9 @@ of this TODO and must not be developed during data migration.
 The future game rebuild uses the verified dataset as the source for editable
 files, listenable music and a playable tactical encounter. [Engine rebuild TODO](ENGINE_REBUILD_TODO.md)
 
+The [decompilation reference TODO](DECOMP_REFERENCE_TODO.md) maps a public USA
+decompilation onto the EUR ROM as leads for naming and validating extracted data.
+
 The [debug tools TODO](DEBUG_TOOLS_TODO.md) collects improvements for user and
 assistant: case replay, read audits, divergence comparison and ROM coverage
 links. It is a checklist selected as needed, not a new parallel campaign

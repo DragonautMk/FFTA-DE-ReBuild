@@ -1,0 +1,77 @@
+# TODO — USA decompilation as an EUR reference
+
+Request of 2026-12-04: use the public
+[ffta-decomp](https://github.com/charlie-troy/ffta-decomp) project to save
+analysis time on the **EUR** ROM, which this project targets.
+
+## Rules
+
+- The reference repository has **no license**. Keep it as a local clone outside
+  this repository (for example `~/Work/reference/ffta-decomp`). Do not copy its
+  code, assembly, documentation or data files into the repository.
+- Its claims are USA rev 0 addresses (SHA-1 `4ac05441…`). Use them as leads:
+  each fact enters our code or documentation only after our own tool or test
+  re-derives it on the EUR ROM.
+- `scripts/decomp_reference_map.py` reads the clone, the USA ROM and the EUR ROM
+  and writes only addresses, sizes, methods and counts. Keep its report under
+  `stage/decomp-reference/`. It needs no build, Wine or dataset and runs in about 1 s.
+
+```bash
+python3 scripts/decomp_reference_map.py --decomp ~/Work/reference/ffta-decomp \
+  --usa 'rom/Final Fantasy Tactics Advance (U)(Eurasia).gba' \
+  --eur 'rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba' \
+  --output stage/decomp-reference/eur-map.json [--dataset DIR] [--table NAME=ADDR:STRIDE:COUNT]
+```
+
+## Verified mapping (reference commit f072a1f, 2026-12-04)
+
+Functions are matched by exact bytes, then with BL pairs and literal-pool words
+ignored. Tables are matched with pointer words ignored, and their pointers must
+move by a single delta.
+
+| Reference item | EUR result | Our owner |
+|---|---|---|
+| 173 byte-matched C functions | 166 exact and unique; 7 not found | — |
+| Code shift USA→EUR | +14932 for 93 functions; also +14680, +100, +236, +15120, +4464 | — |
+| 45 named ROM addresses (asm and driver) | 40 unique (21 exact, 19 masked); 3 ambiguous, 2 not found | — |
+| MPlay table, 3 × 12 B | `0814F51C`, exact | `audio_directory::PLAYER_OFFSET` |
+| Song table, 640 × 8 B | `0814F540`, all pointers +14840 | `audio_directory::DIRECTORY_OFFSET` |
+| Ability table, 347 × 28 B | `08710E04`, 346 identical records | `metadata28::SOURCE` |
+| Job table, 116 × 52 B | `086E5464`, exact | `metadata52::SOURCE_OFFSET` |
+| Item table, 376 × 32 B | `086E0BD0`, exact | `items::SOURCE_OFFSET` |
+| Mission table, 512 × 70 B | `08713B3C`, exact | `mission_records70::SOURCE` |
+| Map table, 162 × 88 B | `087662A8`, exact | `bg_descriptors`, `runtime::background` |
+| Four USA text pointer tables | not found: EUR text is multilingual | text resources (see `docs/rom_data_text.md`) |
+| RAM symbols, including the RNG state `030034B0` | same addresses in EUR (literal slots, no conflicts) | — |
+
+All seven data tables found are already extracted at the same EUR offsets.
+The decompilation therefore confirms those owners independently. What it adds
+is meaning: field names for catalogs we only describe structurally, and code
+and RAM addresses. Only 41 of the 203 mapped code entries are in the committed
+`code-seeds.json`.
+
+## Checklist
+
+- [x] DREF-01 Read-only USA→EUR mapper with exact, masked, pointer-relocated
+  and literal-slot methods, synthetic tests and no copied reference content.
+- [x] DREF-02 Map the documented ability, job, item, mission and map tables and
+  the audio tables to EUR and find their current owners.
+- [ ] DREF-03 Masked matching for the 7 functions and 5 named addresses still
+  unmapped (the 5,352-byte `sub_080C32C0` and the tiny jump stubs likely need
+  call-graph anchoring, not byte probes).
+- [ ] DREF-04 Run with `--dataset` against the current verified dataset and record
+  each table's owning resources and uncovered bytes.
+- [ ] DREF-05 Name the opaque catalogs from the reference field layouts:
+  `metadata52` (jobs), `metadata28` (abilities), `mission_records70` (missions).
+  Each field name needs our own EUR check, such as a value distribution or an
+  accessor observed in the runtime.
+- [ ] DREF-06 Find the one ability record that differs between USA and EUR and
+  document whether it is a regional data change.
+- [ ] DREF-07 Map the USA text tables to EUR text resources by content
+  (language-independent ids) rather than bytes.
+- [ ] DREF-08 Feed the mapped function entries into the code-seed list, which
+  holds 41 of the 203 mapped entries, and regenerate the coverage overview.
+- [ ] DREF-09 Use the RAM symbols (RNG state and unit structure) to name values
+  in the debug tools and replay traces.
+- [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
+  onto runtime reads that our replays can observe.
