@@ -77,8 +77,9 @@ and stop that investigation. Preserve the existing correctness and safety gates.
 
 ## Local skills
 
-These skills are versioned in `.cursor/skills/`. Read the relevant `SKILL.md`
-directly when the client has not listed it in its skill catalog:
+These skills are versioned in `.cursor/skills/`; `.claude/skills` links there
+for Claude Code. Read the relevant `SKILL.md` directly when the client has not
+listed it in its skill catalog:
 
 - [ffta-development](.cursor/skills/ffta-development/SKILL.md): runtime, menu,
   input, rendering and recompilation changes.

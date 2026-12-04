@@ -12,7 +12,8 @@ The repository contains local skills, routed by [AGENTS.md](../../AGENTS.md):
   responsible for debugging and consults Sol when diagnosis stalls; see the
   [operating guide](DEBUGGING_WORKFLOW.md).
 
-Clients supporting `.cursor/skills` can discover them locally. Other agents
+Clients supporting `.cursor/skills` can discover them locally, and Claude Code
+finds the same files through the committed `.claude/skills` link. Other agents
 should read the paths in AGENTS.md directly. No global skill installation or
 background service is required. These files guide agents that read project
 instructions; they cannot guarantee that every editor or agent follows them.

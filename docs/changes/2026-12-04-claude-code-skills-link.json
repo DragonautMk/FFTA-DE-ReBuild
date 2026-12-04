@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "claude-code-skills-link",
+  "title": "Claude Code lists the project skills through .claude/skills",
+  "kind": "changed",
+  "platforms": [
+    "Linux workstation"
+  ],
+  "changes": [
+    "A committed relative link .claude/skills -> ../.cursor/skills exposes the five project skills (ffta-development, ffta-windows-validation, ffta-project-memory, ffta-cleanup, ffta-debugging) to Claude Code without a second copy.",
+    "AGENTS.md and MEMORY_WORKFLOW.md name the link; .cursor/skills stays the only place to edit the skills."
+  ],
+  "validation": [
+    "ls .claude/skills lists the five skill directories, and each SKILL.md has the name and description frontmatter Claude Code reads.",
+    "git check-ignore reports the link as tracked while .claude/settings.local.json stays excluded by .git/info/exclude."
+  ],
+  "limitations": [
+    "A Windows checkout without core.symlinks turns the link into a small text file; the skills then remain readable through the AGENTS.md paths.",
+    "A running Claude Code session lists the skills from its next start."
+  ],
+  "files": [
+    ".claude/skills",
+    "AGENTS.md",
+    "docs/development/MEMORY_WORKFLOW.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "AGENTS.md"
+  ]
+}

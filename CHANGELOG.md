@@ -57,6 +57,29 @@ Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md), [LOC
 
 [Change record](docs/changes/2026-12-04-retention-for-every-stage-driver.json)
 
+## 2026-12-04 — Claude Code lists the project skills through .claude/skills
+
+Type: changed. Platforms: Linux workstation.
+
+**Changes**
+
+- A committed relative link .claude/skills -> ../.cursor/skills exposes the five project skills (ffta-development, ffta-windows-validation, ffta-project-memory, ffta-cleanup, ffta-debugging) to Claude Code without a second copy.
+- AGENTS.md and MEMORY_WORKFLOW.md name the link; .cursor/skills stays the only place to edit the skills.
+
+**Validation**
+
+- ls .claude/skills lists the five skill directories, and each SKILL.md has the name and description frontmatter Claude Code reads.
+- git check-ignore reports the link as tracked while .claude/settings.local.json stays excluded by .git/info/exclude.
+
+**Limitations**
+
+- A Windows checkout without core.symlinks turns the link into a small text file; the skills then remain readable through the AGENTS.md paths.
+- A running Claude Code session lists the skills from its next start.
+
+Documentation: [AGENTS.md](AGENTS.md).
+
+[Change record](docs/changes/2026-12-04-claude-code-skills-link.json)
+
 ## 2026-12-03 — Add the workflow and disk-space improvement TODO
 
 Type: changed. Platforms: Linux workstation.

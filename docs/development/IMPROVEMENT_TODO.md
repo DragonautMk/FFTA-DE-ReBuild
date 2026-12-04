@@ -279,9 +279,11 @@ then this list in order; the other §3 items join items 2 and 3.
       `test_debug_operations` once). Rust CI skips `gba-core`, parallel-safe
       since `f269f9f5`. Acceptance: the three pass and CI runs all 30 modules
       and `gba-core`.
-- [ ] **7. Project skills for Claude Code.** The skills live in
+- [x] **7. Project skills for Claude Code.** The skills live in
       `.cursor/skills`, which Claude Code does not list. Acceptance: a
       committed `.claude/skills` link exposes the same files.
+      Done 4 December 2026: `.claude/skills -> ../.cursor/skills`; the
+      local `.claude/settings.local.json` stays excluded.
 - [x] **8. Superseded unit executables.** Each publish unit keeps ~100 MiB of
       executables in `build/` (0.5 GiB for E672–E680). Acceptance: they are
       packed with the unit's superseded dataset, keeping their receipts.
