@@ -108,6 +108,43 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       `preview` runs every update validation without writing and reports
       headroom.
 
+### Validation and recovery follow-ups, in priority order
+
+- [ ] **Keep required checks active under optimized Python.** In
+      [stage_validation.py](../../scripts/stage_validation.py), both the CLI
+      verify and reuse commands are invoked inside `assert` expressions.
+      Optimized Python skips the calls and can still write
+      `cli_created_verified_reused=True`. Move the calls and acceptance checks
+      into ordinary control flow, or refuse optimized execution at the entry
+      point before starting a unit. Acceptance requires a failing verify to
+      prevent a PASS receipt with either interpreter setting.
+- [ ] **Retry only the reader after successful CLI verification.** The
+      [E680 retry](../rom_data_audio.md#e680-european-conditional-note-runtime)
+      reused a retained dataset through a private driver. Add this path to
+      the shared runner. Require the CLI phase receipt, matching manifest
+      and resource hashes, and a fresh Wine lease. Record both attempts.
+      A changed dataset must fail before the reader starts. Include a way
+      to rebuild only the affected Windows test executable for that unit.
+- [ ] **Validate additions to an existing resource.** The shared
+      `check_sources` expects one new resource at the end of the manifest.
+      Support extending a named bank as well. Check each predecessor span
+      against its original bytes, each addition against its proved ROM
+      range, and every other resource against the predecessor manifest.
+      E680's 29 added spans and 184 unchanged resources give a reference case.
+- [ ] **Tie the Windows build receipt to compiler inputs.** The
+      [build helper](../../scripts/build_windows_stage.py) hashes the tracked
+      Git diff. A new Rust module can be compiled while still untracked,
+      and an unrelated documentation edit can invalidate a build. Fingerprint
+      the relevant source files, manifests, build scripts and toolchain inputs
+      before and after the build. Changing a new module must change the
+      fingerprint. Editing only the task handoff must preserve it.
+- [ ] **Index completed units consistently.** The [handoff checker](../../scripts/task_handoff.py)
+      recognizes archive headings containing only an ID. The E679 and E680
+      entries also contain descriptive titles. Recognize historical titled
+      unit entries with a terminal outcome, and check the heading format of
+      new entries. Both IDs should appear in the closed set while the
+      original archive bytes and the suspended parent task are preserved.
+
 ## 4. Project
 
 - [ ] Close the E670 follow-ups already tracked in
@@ -186,3 +223,60 @@ links. Internal free space: 22.4 GiB.
       (each exe embeds the git HEAD and dirty flag, so only a rerun of the
       same unit could reuse them); hard links between datasets or evidence
       (`validation_unit` and `cold_storage` refuse shared inodes by design).
+
+## 6. Third review (4 December 2026)
+
+Found after E671–E681. Work order: the optimized-Python item in §3 first,
+then this list in order; the other §3 items join items 2 and 3.
+
+- [ ] **1. Retention for every stage driver.** Only `stage_validation.drive`
+      retires superseded datasets; the E672–E680 drivers call `run_unit`
+      directly, so e388–e390 stayed hot (1.5 GiB; free space fell from 26.2
+      to 21.6 GiB in a day). Acceptance: a PASS stage unit that keeps
+      `resources` triggers the same packing through `validation_unit`; a
+      dataset protected by an unfinished unit is never packed;
+      `stage_validation.py retire [--apply]` runs without a spec; e388–e390
+      are packed.
+- [ ] **2. The shared runner covers real publish units.** E672–E680 import
+      a few helpers and copy 150–420 lines of drive/check/Wine code each,
+      because the `Spec` lacks the trace-proof receipt, build-unit receipts,
+      multi-span sources, bank extensions and reader-only retries (§3).
+      Acceptance: an E678- or E680-style unit is a declarative spec.
+- [ ] **3. Versioned specs, no cross-stage script loading.** Drivers load
+      untracked scripts of older units (E681 runs E668's and E677's
+      `proof.py` through `run_path`), so deleting an old stage directory
+      breaks newer units and no driver has history or review. The proof
+      helpers `inputs`, `digest`, `decode` and `trace` exist in 6–12 copies.
+      Acceptance: publish and proof specs live in the repository, shared
+      helpers in `scripts/`, and no driver loads another stage directory.
+- [ ] **4. Batch Linux validation.** The recovery checklist has 775 open
+      items: 213 Linux, 190 USA and 63 ordinary-gameplay follow-ups, three
+      more per publish unit. The Linux items repeat the same source,
+      publication and reader checks natively. Acceptance: one unit builds
+      the Linux CLI and tests once, prepares the current EUR dataset
+      natively, matches the Windows-published dataset byte for byte and runs
+      every registered ROM-gated reader test; the covered items are ticked
+      with that evidence. Generating the follow-up list from structured
+      records would stop the manual per-unit additions.
+- [ ] **5. Handoff headroom.** 20,323 of 20,480 bytes: ROM-DATA-FULL-EUR
+      holds 7 KB and DBG2-20 5 KB of unit IDs. Acceptance: through
+      `task_handoff.py update`, evidence IDs move to the archive or feature
+      documents with pointers, every ID and missing criterion stays
+      reachable, and at least 4 KiB of headroom remains.
+- [ ] **6. CI runs every ROM-free test.** Project-memory CI runs 4 of the 30
+      browser-free Python test modules, which take ~9 s together; three of
+      the others fail unnoticed (`test_debug_artifacts` twice,
+      `test_debug_operations` once). Rust CI skips `gba-core`, parallel-safe
+      since `f269f9f5`. Acceptance: the three pass and CI runs all 30 modules
+      and `gba-core`.
+- [ ] **7. Project skills for Claude Code.** The skills live in
+      `.cursor/skills`, which Claude Code does not list. Acceptance: a
+      committed `.claude/skills` link exposes the same files.
+- [ ] **8. Superseded unit executables.** Each publish unit keeps ~100 MiB of
+      executables in `build/` (0.5 GiB for E672–E680). Acceptance: they are
+      packed with the unit's superseded dataset, keeping their receipts.
+- [ ] **9. One generated changelog copy.** `CHANGELOG.md` repeats most of
+      `docs/changelog/2026-12.md`, so every record appears twice in diffs and
+      merge conflicts. Acceptance: one full copy, the other a short index,
+      with the release workflow unchanged.
+
