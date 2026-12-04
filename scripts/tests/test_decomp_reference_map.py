@@ -116,6 +116,7 @@ class MappingTests(unittest.TestCase):
         self.assertIn(f'sha256 = "{hashlib.sha256(self.eur.read_bytes()).hexdigest()}"', text)
         self.assertIn('name = "usa_sub_08000100"\naddress = 0x08001100\nend = 0x08001120\nmode = "thumb"', text)
         self.assertEqual(text.count("[[functions]]"), 3)
+        self.assertIn('[[data]]\nname = "gRam"\naddress = 0x03001040\nsize = 1', text)
 
     def test_wrong_usa_rom_or_seed_file_refuses(self):
         self.usa.write_bytes(b"\0" * SIZE)

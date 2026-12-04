@@ -72,9 +72,16 @@ pub struct Labels {
     /// Reserved (ewram) record lines in v1 form, preserved verbatim so
     /// a rewrite never drops forward-compatibility data.
     pub reserved: Vec<String>,
+    /// Named RAM data (`[[data]]` in v2 files): address -> (size, name),
+    /// ewram/iwram only. Diagnostics only: never a seed, never part of
+    /// the translation cache digest.
+    pub data: BTreeMap<u32, (u32, String)>,
     /// Malformed or out-of-range entries encountered while loading.
     pub skipped: usize,
 }
+
+/// Largest `[[data]]` extent: one whole ewram region.
+pub const MAX_DATA_BYTES: u32 = 0x4_0000;
 
 /// Local IWRAM content snapshot backing the image's `iwram` labels:
 /// the 32 KB image plus a per-byte validity mask, accumulated by the
@@ -284,7 +291,46 @@ impl Labels {
                 out.skipped += 1;
             }
         }
+        let data = t
+            .get("data")
+            .and_then(toml::Value::as_array)
+            .unwrap_or(&empty);
+        for d in data {
+            let addr = d.get("address").and_then(addr_value);
+            let size = d.get("size").and_then(toml::Value::as_integer);
+            let name = d.get("name").and_then(toml::Value::as_str);
+            let pushed = match (addr, size, name) {
+                (Some(a), Some(n), Some(name)) => u32::try_from(n)
+                    .map_or(false, |n| out.push_data(a, n, name)),
+                _ => false,
+            };
+            if !pushed {
+                out.skipped += 1;
+            }
+        }
         Ok(out)
+    }
+
+    /// Apply one named RAM data record. Accepts a non-empty name of at
+    /// most 256 bytes and a size of 1..=[`MAX_DATA_BYTES`] that stays
+    /// inside ewram (`02000000..02040000`) or iwram (`03000000..03008000`).
+    pub fn push_data(&mut self, addr: u32, size: u32, name: &str) -> bool {
+        let limit = match addr >> 24 {
+            0x02 => 0x0204_0000u64,
+            0x03 => 0x0300_8000,
+            _ => return false,
+        };
+        if name.is_empty()
+            || name.len() > 256
+            || size == 0
+            || size > MAX_DATA_BYTES
+            || u64::from(addr) + u64::from(size) > limit
+            || (self.data.len() >= MAX_LABELS && !self.data.contains_key(&addr))
+        {
+            return false;
+        }
+        self.data.insert(addr, (size, name.to_string()));
+        true
     }
 
     /// Apply one v2 function record — address + `thumb` bit (0/1), plus an
@@ -361,6 +407,9 @@ impl Labels {
                 self.reserved.push(l);
             }
         }
+        for (k, v) in other.data {
+            self.data.entry(k).or_insert(v);
+        }
         self.skipped += other.skipped;
     }
 
@@ -436,6 +485,16 @@ impl Labels {
                     if mode == "t" { "thumb" } else { "arm" }
                 );
             }
+        }
+        for (addr, (size, name)) in &self.data {
+            let _ = writeln!(s, "\n[[data]]");
+            let _ = writeln!(
+                s,
+                "name = \"{}\"",
+                name.replace('\\', "\\\\").replace('"', "\\\"")
+            );
+            let _ = writeln!(s, "address = 0x{addr:08x}");
+            let _ = writeln!(s, "size = {size}");
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -656,6 +715,16 @@ mode = "arm"
 [[functions]]
 address = 0x09FFFFFE   # beyond rom_len -> skipped
 mode = "arm"
+
+[[data]]
+name = "rng_state"
+address = 0x030034B0
+size = 4
+
+[[data]]
+name = "past_iwram"     # runs beyond iwram -> skipped
+address = 0x03007FFE
+size = 4
 "#
             ),
         )
@@ -670,7 +739,9 @@ mode = "arm"
         );
         assert_eq!(l.ends.get(&0x0800_1235), Some(&0x0800_1268));
         assert_eq!(l.reserved, vec!["ewram 02000420 a".to_string()]);
-        assert_eq!(l.skipped, 1);
+        assert_eq!(l.data.get(&0x0300_34B0), Some(&(4, "rng_state".to_string())));
+        assert_eq!(l.data.len(), 1);
+        assert_eq!(l.skipped, 2);
         // Round-trip through save_toml preserves everything.
         let p2 = dir.join("rt.labels.toml");
         l.save_toml(&p2, &sha).unwrap();
@@ -679,12 +750,14 @@ mode = "arm"
         assert_eq!(back.names, l.names);
         assert_eq!(back.ends, l.ends);
         assert_eq!(back.reserved, l.reserved);
+        assert_eq!(back.data, l.data);
         // Wrong sha refuses; digest ignores enrichment (rename must
         // not retranslate).
         assert!(Labels::load(&p, &"cd".repeat(32), 0x10000).is_err());
         let mut stripped = Labels::default();
         stripped.rom = l.rom.clone();
         assert_eq!(stripped.digest(None), l.digest(None));
+        assert!(stripped.data.is_empty() && !l.data.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

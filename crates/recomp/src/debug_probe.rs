@@ -408,6 +408,15 @@ pub(crate) fn inspect(
                 labels.push(json!({"start":start,"end":end,"thumb":key&1!=0,"name":name,"scope":"declared label, not observed code extent"}));
             }
         }
+        for (start, (size, name)) in parsed.data {
+            let end = start.saturating_add(size);
+            if start < address.saturating_add(length) && address < end {
+                if labels.len() == 64 {
+                    return Err("Too many labels in selected window".into());
+                }
+                labels.push(json!({"start":start,"end":end,"name":name,"scope":"declared data label, not observed access"}));
+            }
+        }
     }
     let mut owners = Vec::new();
     let mut manifest_sha = None;
@@ -852,6 +861,15 @@ mod tests {
             false
         )
         .is_err());
+    }
+    #[test]
+    fn data_labels_name_overlapping_ram_only() {
+        let m = machine();
+        let t = tempfile::tempdir().unwrap();
+        let sha = gba_core::ffta_rom::digest(&m.bus.rom);
+        std::fs::write(t.path().join("debug-labels.toml"),format!("format = \"gba-labels\"\nversion = 2\n[image]\nsha256 = \"{sha}\"\n[[data]]\nname = \"rng_state\"\naddress = 0x030034b0\nsize = 4\n[[data]]\nname = \"elsewhere\"\naddress = 0x02000000\nsize = 4\n")).unwrap();
+        let v = inspect(&m, 0x0300_34b2, 4, Some(t.path()), None).unwrap();
+        assert_eq!(v["labels"], json!([{"start":0x0300_34b0u32,"end":0x0300_34b4u32,"name":"rng_state","scope":"declared data label, not observed access"}]));
     }
     #[test]
     fn authenticated_label_and_source_owner_are_provenance_only() {

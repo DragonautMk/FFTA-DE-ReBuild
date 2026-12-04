@@ -57,7 +57,18 @@ name = "AgbMain"          # optional
 address = 0x0800_01c8     # TOML integer; "0x08001234"/"08001234" strings also accepted
 end = 0x0800_0220         # optional, exclusive
 mode = "thumb"            # "arm" | "thumb" (short "a" | "t" accepted)
+
+[[data]]                  # optional: named RAM data, diagnostics only
+name = "gRngState"
+address = 0x0300_34b0     # ewram 0x02 or iwram 0x03
+size = 1                  # bytes, 1..=0x40000; must stay inside the region
 ```
+
+`[[data]]` records name RAM variables for the debug tools (Inspect lists the
+ones that overlap its window). They are never seeds and are not part of the
+translation digest. `labels export` keeps them; a record without a name, with
+a size of 0 or one that runs past its region is skipped. Parsers that predate
+`[[data]]` ignore it.
 
 The memory region is derived from the address: `0x08–0x0D` ROM,
 `0x03` IWRAM, `0x02` EWRAM (reserved). ROM entries become analyzer

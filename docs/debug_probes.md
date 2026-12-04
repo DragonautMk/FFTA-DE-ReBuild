@@ -35,6 +35,8 @@ addresses are refused in full.
 Optional labels come from `debug-labels.toml` in the copy's root:
 [gba-labels](labels.md) format, the same ROM's SHA, declared names and bounds.
 A label identifies a declaration; its `end` does not establish executed code.
+`[[data]]` records that overlap the window are listed too, without `thumb` and
+with the scope "declared data label, not observed access".
 A file from another ROM is refused. The report records the hash of the same
 bytes parsed; it does not reread the file to interpret a different version.
 

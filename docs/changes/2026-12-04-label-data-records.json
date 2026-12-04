@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "label-data-records",
+  "title": "Named RAM data in gba-labels v2 and Inspect",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "gba-labels v2 accepts `[[data]]` records (name, address, size) for ewram and iwram. `Labels::data` keeps them through merge and `save_toml`; they are never seeds and stay out of the translation digest. Records without a name, with size 0 or running past their region are skipped.",
+    "Inspect lists the data labels that overlap its window, without `thumb` and with the scope \"declared data label, not observed access\".",
+    "`decomp_reference_map.py --labels` also writes the 9 RAM symbols whose EUR literal slots agree without conflicts (`gRngState` 030034B0 and `usa_gUnk_*`), each as its start byte (`size = 1`); the region base `gEwram` is left out. DREF-09 is closed."
+  ],
+  "validation": [
+    "recomp-core label tests pass (3), including the `[[data]]` parse, skip and round-trip checks; gamedb and gba-pack tests pass.",
+    "`recomp` type-checks with its new Inspect test through the ALSA pkg-config stub (`cargo check --locked -p recomp --tests`).",
+    "A temporary recomp-core test (not committed) parsed the real EUR file: 207 functions, 173 ends, 9 data records, 0 skipped.",
+    "test_decomp_reference_map: 5 tests pass, including the data record output."
+  ],
+  "limitations": [
+    "The new Inspect test was type-checked but not run: linking `recomp` needs ALSA on Linux or Wine.",
+    "RAM symbol extents are unknown, so each record marks only the start byte. Code traces do not use data labels."
+  ],
+  "files": [
+    "crates/recomp-core/src/labels.rs",
+    "crates/recomp/src/debug_probe.rs",
+    "scripts/decomp_reference_map.py",
+    "scripts/tests/test_decomp_reference_map.py",
+    "docs/labels.md",
+    "docs/debug_probes.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/labels.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}
