@@ -268,11 +268,17 @@ then this list in order; the other §3 items join items 2 and 3.
       every registered ROM-gated reader test; the covered items are ticked
       with that evidence. Generating the follow-up list from structured
       records would stop the manual per-unit additions.
-- [ ] **5. Handoff headroom.** 20,323 of 20,480 bytes: ROM-DATA-FULL-EUR
+- [x] **5. Handoff headroom.** 20,323 of 20,480 bytes: ROM-DATA-FULL-EUR
       holds 7 KB and DBG2-20 5 KB of unit IDs. Acceptance: through
       `task_handoff.py update`, evidence IDs move to the archive or feature
       documents with pointers, every ID and missing criterion stays
       reachable, and at least 4 KiB of headroom remains.
+      Done 4 December 2026: the PASS details of both suspended tasks (185
+      unit IDs, TARGET-REATTACH) moved verbatim to archive sections titled
+      "Handoff evidence moved 2026-12-04: <task>", which close nothing; the
+      handoff keeps every open thread ID, missing criterion and "do not
+      repeat" note with a link. 15,923 bytes, 4,557 bytes of headroom; the
+      WORKFLOW-THIRD-REVIEW checkpoint uses 662 of them until it closes.
 - [ ] **6. CI runs every ROM-free test.** Project-memory CI runs 4 of the 30
       browser-free Python test modules, which take ~9 s together; three of
       the others fail unnoticed (`test_debug_artifacts` twice,

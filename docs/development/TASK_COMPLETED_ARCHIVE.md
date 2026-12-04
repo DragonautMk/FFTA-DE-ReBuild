@@ -30744,3 +30744,75 @@ Evidence: `docs/rom_data_graphics.md#e301-soil-evidence-remaining-rectangle-runt
 - Verified criteria: e392 publishes 449 bytes, preserves prior owners/e391, and passes 2,304 original note cases and guest/host boundary checks.
 - Evidence: Wine CLI myt4_09e, corrected reader 7m5bxhu9, docs/rom_data_audio.md#e680-european-conditional-note-runtime.
 - Limits: The first reader count was wrong and corrected; physical map bounds, ordinary/translated paths, Linux and USA remain open.
+
+### Handoff evidence moved 2026-12-04: ROM-DATA-FULL-EUR
+
+The task stays open in TASK_HANDOFF.md with its missing criteria. These lines were moved
+verbatim to keep the handoff under its size target; they close nothing.
+
+- E260 owns E248; E302 e275 `idrflo71` zero residual, Wine PASS. Code/full coverage, ROMDATA-01-SOIL-UPPER-NATIVE-CONTEXTS open.
+- E401 ties E291 White Flowers 3,600 code bytes to E246. E203–240/E425–510 Wine PASS (archive); E215/E207/E172 zero residual (`3blfucoi`/`dnr49xgd`/`_z04mity`).
+- TARGET-REATTACH: prior internal fallback/external read-only; both host binds now external rw.
+- E173/E181–E207 PASS (archive); E172 overlap `usda5fn4`.
+- E171/E172 `8bb1ykny`/`ikwqgxwg`, `_5qb5ej3`/`lhle9dmz` PASS; E170 1,068 lower bytes owned (`aqz4qh3s`); 3,600 copied-code bytes and ID362 open.
+- E170-GUI-FAILED-DATASET-CLEANUP: lease retains 114 duplicates; Wine drained, three PIDs unreadable (`2myj8gap/cleanup-observation.json`).
+- Verified: E158 reader/CLI `b8vylqkk`/`tucnagm9`; E170 scene `9b1qo9ie`, lifecycle `i73r4f54`, unaligned `8_1wpiix`, identity `_mjaz8sl`, GUI `o9pxy5_a`/`xssda1xe` PASS.
+- Missing: EUR inventory/consumers/ordinary/ABI/extent/indirect calls, 06/07; Linux/USA/native Windows/new32:9 deferred. Protect originals/saves.
+- Failures `kitubxih`/`wamu6k3z` retained; do not repeat locator `l4i2lrcu`.
+- ROMDATA-04-METADATA14-ID1-ALIAS: batch `g2cugem4` PASS; `6d1p8x1c` excludes operand161 in 191 writers; `o9iv4u54` conditional zero slot1. Event22/key161 ordinary path, later writes/IWRAM/other producers open.
+- Title bank: six-phase `ntggzh1c`, patch-off five native headers `8j504dl0` PASS; other scenes/producers and FIRSTBANK-ZERO open (f4_b2apw).
+- BATTLE-40D300-OTHER: index56 Wine PASS (qbzrv3ua); other lists open.
+- CONTEXT-3AE42C: five values/both tables native `arfmrs12`, title cursor `4yp7q7yd`; E168 owns 261/261 pairs. Other readers/writers/domain open.
+- E134: controlled b6uugr9g, selections jusromci, patch-off draw an9unydr, neutral exit 26 ticks n455br6k PASS; ordinary hold/default draw open; GUI cache p7tuq7iz.
+- CONTEXT-3710D4: E170 world-map pair and four direct native reads (`ax_5va8t`), controlled byte-domain/33-record fields (`9l5p79sq`) PASS; other callers/contexts/ABI open. e160 SUBSTITUTION-371158 and e161 RANGE-37140C pass; consumers open.
+- ADJACENT-371464: e162 PASS (5zpi8vam/j4r9sopl); E170 home lby31j3d: state-width/height, 56 bytes, 1,800-frame altered-source state/audio pair PASS. Other readers/domains open.
+- SUBSTITUTION-371158: callbacks 0/3 and handler Wine PASS (rdulyaqw/h9c0peco); ordinary/other paths open.
+- SUBSTITUTION-ORDINARY: Sol /root/sol_context_callback xhigh unconfirmed; home gk6kl05w conditional; zonc4h0q reads seven programs, zero callbacks. Other scenes open.
+- TEXT-READER-REGISTRY-371068: home pair `8672kdim`, complete byte-domain prefixes `u43_buss` PASS; callbacks, ordinary indices/scenes/platforms open.
+- SUBSTITUTION-REMAINING: E170 sjojlovh/alfjrf8b PASS, CLI zero new reads; ordinary indices/callbacks open. Sol /root/sol_indexed_ordinary xhigh unconfirmed.
+- SCRIPT39-REGISTRY-POSES: e163 runtime/12 readers/CLI PASS (ga87pps5/vgo1cewu); ordinary/domains/Linux/USA open.
+- SCRIPT39-SPECIAL-POSES: e164 `jrp5fb0y`/`72_aby76`, action13 `uto86fc6`/`_mvdi9t3`; home `s4quofvj`/`1zjiaoiz` links opcode39 to task/null parts; `lwnzoodb` body/sequence/OBJ/pixel and 1,800-frame altered pair PASS. Full animation/other paths open.
+- INDEXED-DIRECT-3AE484/3AE5A4: e165 qk3xqc4z/e87ug9pq, e166 puxz2kz7/ozq4vcii PASS; other scenes/consumers/Linux/USA open.
+- CONTEXT-CALLBACK-3AE47C: E167 Wine PASS (md0zxb9k/555lr8qm); ordinary Wine `hf5czvkg` reads 14 bytes with altered sources; three-frame state/clock/video/OAM/nonempty audio pair PASS. Other paths/Linux/USA/native Windows open.
+- INDEXED-DIRECT-ORDINARY: prefix `v89740hr`, legacy 8,820-frame pair `klmjn8sv`, guarded endpoint `0gj2cglj`, 11-frame guarded pair `u75gcclc` PASS; other scenes/consumers open.
+- INDEXED-DS20 waiting: slot65 ancestry unknown; E167 4q2i907e PASS; lower priority, rebuild run-ds20-wine.py if needed.
+- LANGUAGE-GAP partial: E168 controlled Wine mncnsstk and CLI wklf6sch PASS; ordinary 30/35, meaning, Linux/USA open. Sol /root/sol_indexed_ordinary xhigh unconfirmed.
+
+### Handoff evidence moved 2026-12-04: DBG2-20
+
+The task stays open in TASK_HANDOFF.md with its missing criteria. These lines were moved
+verbatim to keep the handoff under its size target; they close nothing.
+
+- Selection: paused by user. Item-consumer audit PASS (`45iaunf6`); `/tmp/dbg20-single-unequip.py` prepared but not run. Resume only on request.
+- First Aid 02/09: 65→106/442 PASS (`335_mucw`); old Wine interrupted.
+- Category/source search PASS: `dbg20-category-search-linux-s85q6zud`, `dbg20-category-search-wine-gui-retry-7ep44203`.
+- Parameters/guards: `dbg2-20-menu-values-confirm-vymtsut1`, `dbg2-20-parameter-render-corrected-rkm88ykd`, `dbg2-20-multiple-parameter-suite-_dgohsc9`, `dbg2-20-multiple-real-rom-preflight-ks8dyakw`, `dbg2-20-multiple-windows-build-ry5e8e9o`; XP domains absent (`dbg2-20-source-domain-audit-e9o97pmb`).
+- One-shot feedback: zero and positive counts shown (`dbg20-cheat-feedback-wine-0htinf7a`).
+- Verified: source/preview/arm/disarm, filters, presets, CHEAT-INTERFACE/CHEAT-COMPACT-NAV; Linux/X11 passed.
+- Wine PASS: `dbg2-20-focused-wine-8q7tdm2w`, `dbg2-20-rom-preflight-wine-eiw70mf0`, `dbg2-20-menu-offscreen-wine-ftxmavl9`.
+- Values/presets: `dbg2-20-live-parameter-flow-i_1jqzpn`, `dbg2-20-live-menu-values-bqd__1zo`, `dbg2-20-parameter-menu-preset-sbd7cz9m`; domains open.
+- Master USA/EUR preflight PASS; D-Bus assertion; Sol `/root/sol_debug_diagnosis` advised. Eight USA abilities: guarded Wine PASS, XP unchanged (`dbg2-20-usa-ability-projection-ro_8a3nv/work/projection/catalogo.json`).
+- Missing: full job/race/appearance domains and CH-0236, actual ability effects, physical-device behavior and native Windows.
+- Dependent lists/guards PASS (`dbg2-20-dependent-parameter-tests-iiddbvcl`, `dbg2-20-dependent-wine-gui-ijn43g20`); older runtimes reject schema.
+- Character examples/DS-16: `dbg2-20-character-examples-wine-__ltq06k`, `dbg2-20-ds16-readonly-fields-3ao28h9v`; Sol advised quarantine.
+- Quarantine: unknown region rejects preparation (`dbg2-20-character-reference-only-mtq__gpq`, `dbg2-20-reference-only-wine-maya4aqz`). Never activate historical `dbg2-20-usa-character-examples-ucw5y1gi`.
+- Badge: Wine/Linux GUI PASS (`dbg2-20-persistent-indicator-gameplay-bsrpy2cz`, `dbg2-20-indicator-linux-gpu-retry-xuuv_r2r`).
+- DS-16 route/tuple: `dbg20-ability-screen-route-9ozkfq50`, `dbg20-usa-ability-effect-4yt445cl`, `dbg20-character-ability-screen-h75fjx8y`; fields unresolved.
+- Field87: Soldier to Thief (`dbg20-single-job-byte-b00g2384`); Sol xhigh advised, effective settings unconfirmed.
+- Titles03..0C: `dbg20-human-jobs-matrix-316k2185`, `dbg20-human-job-titles-wine-y4hetpub`; mechanics unproved.
+- Paired job/ability labels: Black Mage/Black Magic one-screen PASS (`dbg20-paired-job-ability-664h7_f_`); nine other pairs source-listed only.
+- Paired progress: first142 candidate bytes unchanged; five Black Magic rows match at different frames (`dbg20-paired-progress-wine-5ufj87ja`, `dbg20-ability-info-compare-k050osb_`); learning unproved.
+- Hunter ordinary vs paired: unequip notice and nine extra bytes (`dbg20-ordinary-job-comparison-nl85j_ik`, `dbg20-hunter-paired-once-wu600y_z`); transitions unproved.
+- `DBG2-20-JOB-TRANSITION` partial: static item-consumer audit PASS (`45iaunf6`); one-slot ordinary unequip and full transitions open; Sol xhigh unconfirmed.
+- Conditional USA job05 entry: one write when matching; zero on mismatch (`dbg20-first-job-wine-vlhi_rx4`).
+- Offset85 title/stats (`dbg20-single-offset85-yqmspzpv`); routing (`dbg20-usa-eur-job-routing-r9g1avi3`); actor/name (`dbg20-usa-job-call-registers-uienjad6`, `dbg20-usa-job-name-caller-_8hlaicc`); XP labels conflict.
+- Race/job-only matched full tuple screenshot (`dbg20-character-preserve85-t3l31iu3`); state equivalence unproved.
+- Labels PASS: `dbg20-value-label-build-zkxk1v_j`, `dbg20-value-label-wine-z3h_9726`.
+- CH-0236: under plaintext, first halfword is second candidate+BC..BD; corresponding first-record span is candidate progress (`53ly10yn`). Intent, field effects and original device remain unproved.
+- Source reasons/third roster PASS: `dbg20-source-reasons-final-wine-m69p1pgw`, `dbg20-third-roster-route-4hh0fmeo`.
+- Values filter PASS (`dbg20-values-filter-wine-f820ejz6`); discovery only.
+- USA jobs: 41/43 source names match; source 01/02 Soldier/dash, ROM dash/Soldier (`dbg20-job01-placeholder-2ujj9fad`); 42/43 race metadata matches; gameplay unproved.
+- Reference lists: 5 races/43 jobs/226 appearances (`dbg20-reference-values-wine-e4mbx839`); quarantined.
+- Third appearances: 129 source choices; 03/0D/CA/F0 differ on one screen, CA green/F0 blue face (`dbg20-appearance-matrix-wine-5e8dfxho`); compatibility unverified.
+- Parameter chooser: decimal and hex displayed; Linux and Wine GUI PASS (`dbg20-hex-values-wine-oyxdakfz`).
+- Separate USA third-appearance value02: derived private entry/menu one-shot PASS (`dbg20-third-appearance-menu-xtrn7in4`); CH-0236 unchanged.

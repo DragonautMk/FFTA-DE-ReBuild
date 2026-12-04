@@ -57,6 +57,29 @@ Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md), [LOC
 
 [Change record](docs/changes/2026-12-04-retention-for-every-stage-driver.json)
 
+## 2026-12-04 — Handoff evidence of two suspended tasks moved to the archive
+
+Type: changed. Platforms: Linux workstation.
+
+**Changes**
+
+- The PASS details of ROM-DATA-FULL-EUR (27 lines) and DBG2-20 (33 lines), with 185 unit IDs, were appended verbatim to TASK_COMPLETED_ARCHIVE.md under headings 'Handoff evidence moved 2026-12-04: <task>'. The headings do not start with a bare task ID, so the checker counts no task as closed.
+- In TASK_HANDOFF.md both tasks keep their state, outcome, Missing and Resume fields, every open thread ID with its open criteria, the retained failures and 'do not repeat' notes, and a link to the archived lines.
+- The handoff fell from 20,323 to 15,923 bytes (4,557 bytes of headroom), so later checkpoints fit again. A WORKFLOW-THIRD-REVIEW checkpoint for this review now uses 662 bytes until it closes.
+
+**Validation**
+
+- task_handoff.py prepare, preview and update with both expected hashes; check passes with 2,276 archived outcomes before and after, so nothing was closed.
+- A script confirmed that every unit token and thread ID removed from the handoff appears in the appended archive text; RANGE-37140C was restored to the handoff because its consumers are open, and TARGET-REATTACH (a state note) stays only in the archive.
+
+**Limitations**
+
+- The condensed lines summarize accepted results; their exact wording and unit IDs are only in the archive section.
+
+Documentation: [TASK_HANDOFF.md](docs/development/TASK_HANDOFF.md), [TASK_COMPLETED_ARCHIVE.md](docs/development/TASK_COMPLETED_ARCHIVE.md).
+
+[Change record](docs/changes/2026-12-04-handoff-headroom.json)
+
 ## 2026-12-04 — Claude Code lists the project skills through .claude/skills
 
 Type: changed. Platforms: Linux workstation.
