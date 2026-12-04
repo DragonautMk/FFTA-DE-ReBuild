@@ -11,6 +11,87 @@ The family treemap sizes each rectangle by the union of that family's identified
 
 The [public overview](https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/) is published by GitHub Pages from the `/docs` folder on the `decomp` branch. Generate the detailed report locally, then run `python3 scripts/rom_coverage_public.py target/rom-coverage-local/coverage.json` to update the aggregate overview. Review the resulting public files before committing. Pages publishes the committed snapshot. Candidate code is not a percentage of functions decompiled or matched.
 
+## ByteMatch EUR pilot
+
+The ByteMatch pilot compares one four-byte Thumb routine. The original code at
+`0x08072338` loads the unsigned byte addressed by its argument and returns. Two
+direct Thumb calls at `0x0806C6B4` and `0x0806CADC` confirm the entry point.
+[The pilot source](../../matching/eur_pilot.c) is compiled separately for the
+ARM7TDMI. This pilot's denominator is one routine and four code bytes.
+
+Use the exact supported EU ROM and local `arm-none-eabi-gcc` and `objdiff-cli`
+executables. The pilot has been checked with GCC 14.2.1 and objdiff 3.8.3.
+
+```bash
+python3 scripts/bytematch_report.py \
+  --rom 'rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba' \
+  --output stage/bytematch/EUR-pilot/report.json
+```
+
+`--compiler` and `--objdiff` select explicit tool paths when needed. The script
+checks the ROM hash and builds the reference object in a temporary directory.
+Only the objdiff report JSON is written to the output path. The unit
+`pilot/eur/load_byte` links to `matching/eur_pilot.c` in the report's source commit.
+
+Publish only the JSON after the exact source used in the report is on GitHub.
+Use the `EUR-pilot` version so the ByteMatch entry is scoped to the pilot.
+Generate the report from that commit with the private ROM on the local machine.
+Create an upload token in the project's ByteMatch Manage page and provide it
+through `BYTEMATCH_TOKEN`. From the checkout of that published commit, run:
+
+```bash
+commit=$(git rev-parse HEAD)
+report=stage/bytematch/EUR-pilot/report.json
+printf 'Authorization: Bearer %s\n' "$BYTEMATCH_TOKEN" | curl --fail-with-body \
+  --header @- --header 'Content-Type: application/json' --data-binary "@$report" \
+  "https://bytematch.dev/api/v1/projects/DragonautMk/FFTA-DE-ReBuild/reports?version=EUR-pilot&commit=$commit"
+```
+
+The [ByteMatch upload guide](https://bytematch.dev/docs/getting-started#upload-api)
+describes the private-build route. Keep the token, ROM and comparison objects
+local. The [public JSON endpoint](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild.json?version=EUR-pilot)
+can confirm that the service received the report for the expected commit.
+
+### Automatic publication on the local PC
+
+The systemd user timer checks public `decomp` every 15 minutes while the user
+service manager is running. It builds the report against the pilot source at
+that exact commit using the local ROM and tools. ByteMatch receives the report
+JSON. The timer records a commit after ByteMatch accepts it and retries a
+failed upload on the next check. After a period offline it uses the latest
+published commit.
+
+Install the [service](../../scripts/systemd/ffta-bytematch.service) and
+[timer](../../scripts/systemd/ffta-bytematch.timer) in the systemd user unit
+directory. Set the following variables in
+`~/.config/ffta-bytematch/settings` to the absolute paths on that PC. Quote
+paths containing spaces.
+
+```ini
+FFTA_BYTEMATCH_SCRIPT=/path/to/scripts/bytematch_publish.py
+FFTA_BYTEMATCH_ROM="/path/to/European ROM.gba"
+FFTA_BYTEMATCH_COMPILER=/path/to/arm-none-eabi-gcc
+FFTA_BYTEMATCH_OBJDIFF=/path/to/objdiff-cli
+```
+
+With `BYTEMATCH_TOKEN` set in the current terminal, create the encrypted
+credential once and enable the timer.
+
+```bash
+install -d -m 700 ~/.config/ffta-bytematch
+(umask 077 && printf '%s' "$BYTEMATCH_TOKEN" | systemd-creds encrypt --user \
+  --name=bytematch.token - ~/.config/ffta-bytematch/token.cred)
+systemctl --user daemon-reload
+systemctl --user enable --now ffta-bytematch.timer
+systemctl --user start ffta-bytematch.service
+```
+
+Use `journalctl --user -u ffta-bytematch.service -n 20` to check the latest
+upload and `systemctl --user list-timers ffta-bytematch.timer` to check the
+schedule.
+
+## Historical coverage snapshot
+
 The **DBG-07 verification of October 28, 2026** uses the already authenticated **e76-d75** EUR snapshot without new extraction: ROM SHA-256 `8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, manifest `bd0881e0c16abbf9602a1faefd2243defbd64be3c884b37962b24081060ddf3b`. The extractor committed during verification is e79-d78, so the page explicitly identifies a **historical dataset**. The default path continues to follow the latest commit; dataset generation and evidence review are separate.
 
 - **Candidate code:** 260,472 B, **1.55%**, from 28,455 retained ROM entry points; 404 RAM entries excluded. This does not measure executed code or completed decompilation.
