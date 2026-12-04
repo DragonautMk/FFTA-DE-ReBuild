@@ -114,6 +114,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   Typed fields such as the RNG state in a gameplay panel stay with DREF-10.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
+  - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
+    unit-stat getter `080CB7FC` into offsets and widths (63 loads, 6 addresses),
+    identical to the reference layout; names are leads
+    ([layout](../rom_data_gameplay.md#battle-unit-field-layout)).
+  - [ ] Where units live in RAM (battle struct, 0x108-byte slots) and runtime reads
+    of named fields in a replay. Needs Wine (authorization) or a saved state.
+  - [ ] Turn-order and AI paths.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

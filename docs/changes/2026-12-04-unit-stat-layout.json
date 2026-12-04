@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "unit-stat-layout",
+  "title": "Battle-unit field layout from the EUR unit-stat getter",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "New `gba_core::rom_data::unit_stats`: `decode` reads the EUR unit-stat getter at 080CB7FC (prologue, 69-entry jump table at 080CB818, default case and shared epilogue) and decodes each case's Thumb shape into a unit offset and access (u8/u16/s16/u32 load or returned address).",
+    "`STAT_FIELDS` holds the decoded layout: 63 loads and 6 addresses (ids 09, 1C, 22, 27, 38, 44). `STAT_NAMES` and `stat_index` carry the USA reference meanings as unobserved leads.",
+    "DREF-10 gains a checked static-layout substep; RAM location, runtime reads and turn-order/AI paths stay open."
+  ],
+  "validation": [
+    "`cargo test --locked -p gba-core --lib unit_stats -- --include-ignored` with FFTA_TEST_ROM set to the EUR ROM: 3 pass, including the exact EUR decode and a synthetic test of each case shape.",
+    "A scratch Python prototype of the same decoding gave the same 69 entries, matching the reference's published layout."
+  ],
+  "limitations": [
+    "No runtime path reads the module yet; names are not observed in play.",
+    "The unit array's RAM location and the 0x108-byte slot stride are not re-derived."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/unit_stats.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

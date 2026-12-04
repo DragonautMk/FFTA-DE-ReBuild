@@ -8373,3 +8373,42 @@ tell them apart. Semantic names such as base stats, growths, AI bytes and
 reward units still lack an ordinary-use observation in our runtime. Unit
 names, text ids and the reference's executed accessor proofs were not
 re-derived.
+
+## Battle-unit field layout
+
+`rom_data::unit_stats` gives the byte layout of a battle unit, read off the
+original EUR unit-stat getter at `080CB7FC`. That address is found through its
+callers by the [decompilation reference map](development/DECOMP_REFERENCE_TODO.md).
+The getter checks `stat <= 0x44` (larger ids return 0) and jumps through 69
+case pointers at `080CB818`. Every case is one of a few Thumb shapes:
+
+- a direct `ldr`/`ldrb`/`ldrh` from the unit;
+- `mov r0, r2; add r0, #k`, then nothing (the address is returned), `ldrb`/`ldrh`,
+  or `mov r1, #0; ldrsh`.
+
+Each case ends with a branch to the shared `pop {r1}; bx r1` at `080CBAD0`.
+`unit_stats::decode` reads these instructions and refuses anything else. A
+ROM-gated test checks that the EUR getter decodes exactly to `STAT_FIELDS`.
+
+Result: 63 ids load a field and 6 return an address.
+
+| ids | offsets | access |
+|---|---|---|
+| `00` | `+00` | u32 |
+| `01`–`08` | `+04`–`+0B` | u8 |
+| `09` | `+0C` | address (`0A`–`12`: u8 at `+0C`–`+14`) |
+| `13`–`1B` | `+18`–`+28` | u16 |
+| `1C` | `+2A` | address (`1D`–`21`: u16 at `+2A`–`+32`) |
+| `22` | `+34` | address |
+| `23`–`25` | `+D0`, `+D2`, `+D4` | s16 |
+| `26` | `+D6` | u16 |
+| `27` | `+D8` | address (`28`–`37`: u8 at `+D8`–`+E7`) |
+| `38` | `+E8` | address |
+| `39`–`43` | `+F1`–`+FB` | u8 |
+| `44` | `+FC` | address |
+
+`STAT_NAMES` (with `stat_index`) carries the reference's meanings, for example
+`current_hp` at `+18`, `charge_time` at `+D0` and `tile_x`/`tile_y` at `+F6`/`+F7`.
+These names are leads, not observed in play: DREF-10 still has to tie them to
+runtime reads. The layout does not give where units live in RAM, and the
+reference's 0x108-byte slot stride is not re-derived here.
