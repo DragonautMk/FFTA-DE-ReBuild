@@ -41,10 +41,10 @@ work continues on matching original GBA routines and extracting ROM resources.
 
 ## 🚀 Installation
 
-The current release is **v1.2.1**, with Windows and Linux portable builds,
+The current release is **v1.2.2**, with Windows and Linux portable builds,
 Linux and Steam Deck installer archives, and an Android ARM64 preview.
 [Latest downloads](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest) ·
-[v1.2.1 release notes](docs/releases/v1.2.1.md)
+[v1.2.2 release notes](docs/releases/v1.2.2.md)
 
 ### Quiver Launcher
 
@@ -55,9 +55,8 @@ and check for updates from one place. [Download Quiver Launcher](https://quiverl
    [FFTA DE-ReBuild on Quiver](https://quiverlauncher.com/apps/final-fantasy-tactics-advance-ffta-de-rebuild)
 2. Select **Play** and choose your supported ROM in the game's first-launch picker.
 
-Desktop packages built from the development branch add pre-launch ROM
-validation and controls for display mode, aspect ratio, FPS overlay and master
-volume in Quiver 4.1 or later.
+The portable packages support pre-launch ROM validation and controls for display
+mode, aspect ratio, FPS overlay and master volume in Quiver 4.1 or later.
 The [desktop integration guide](docs/portable.md#quiver-launcher-desktop-integration)
 covers setup and how to locate portable saves for backup.
 
