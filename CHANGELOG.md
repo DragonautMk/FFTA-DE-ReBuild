@@ -29,6 +29,34 @@ Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md).
 
 [Change record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json)
 
+## 2026-12-04 — Stage retention runs for every driver and packs superseded build executables
+
+Type: changed. Platforms: Linux workstation.
+
+**Changes**
+
+- validation_unit.run_unit calls stage_validation.retire(apply=True) after a PASS unit that keeps resources under stage/<task>/staging, so drivers that call run_unit directly (E672-E680) retire superseded datasets like stage_validation.drive. A retention error is printed to stderr and never fails the unit that passed.
+- Retention no longer needs a Spec: python3 scripts/stage_validation.py retire [--apply] covers every ROM hash, and the spec drivers' retire verb calls the same code.
+- A dataset or build that an unfinished unit under stage/ protects (a running receipt, or a held lease such as a timed-out FAIL) is kept. Units rooted in target/ are not read.
+- PASS build units under stage/<task>/build keep their executables until their stage keeps no hot dataset; then work/ is packed into stage/<task>/build cold storage with a retired-build.json restore receipt. The shared e614 stage, failed builds, stages that retired no dataset and builds named by the handoff or stage/retention-keep.json stay.
+- disk_report.py takes its dataset rules from the same plan and lists stage builds that still hold executables.
+- Applied: e388-e390 (E672, E674, E676) went from 536 MiB to 27 MiB each and their build executables from 98 MiB to 35 MiB each; internal free space rose from 17.6 to 19.3 GB.
+
+**Validation**
+
+- python3 -m unittest test_stage_validation (from scripts/tests): 11 tests pass, including unfinished-unit protection, builds following their stage, the spec-free CLI, and a real synthetic run_unit under stage/<task>/staging that packs the superseded dataset and build while a wine root and a retention error leave everything hot.
+- test_validation_unit, test_cold_storage and test_local_artifacts: 73 tests pass.
+- cold_storage.py verify passes for the six new archives; a second retire dry run lists nothing to retire and keeps e387 (named by the handoff), e391 (newest), the E678 and E680 builds and the FAIL e392 dataset.
+
+**Limitations**
+
+- Units rooted in target/ (external disk) are not scanned for unfinished consumers; cold_storage's process check still refuses a path that a live process uses.
+- Four interrupted units with held leases (E665 Wine and build, E616 lifecycle, E669 container build) and the FAIL e392 dataset remain for their owners.
+
+Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md), [LOCAL_ARTIFACTS.md](docs/development/LOCAL_ARTIFACTS.md).
+
+[Change record](docs/changes/2026-12-04-retention-for-every-stage-driver.json)
+
 ## 2026-12-03 — Add the workflow and disk-space improvement TODO
 
 Type: changed. Platforms: Linux workstation.

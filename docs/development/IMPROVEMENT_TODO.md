@@ -234,7 +234,7 @@ links. Internal free space: 22.4 GiB.
 Found after E671–E681. Work order: the optimized-Python item in §3 first,
 then this list in order; the other §3 items join items 2 and 3.
 
-- [ ] **1. Retention for every stage driver.** Only `stage_validation.drive`
+- [x] **1. Retention for every stage driver.** Only `stage_validation.drive`
       retires superseded datasets; the E672–E680 drivers call `run_unit`
       directly, so e388–e390 stayed hot (1.5 GiB; free space fell from 26.2
       to 21.6 GiB in a day). Acceptance: a PASS stage unit that keeps
@@ -242,6 +242,11 @@ then this list in order; the other §3 items join items 2 and 3.
       dataset protected by an unfinished unit is never packed;
       `stage_validation.py retire [--apply]` runs without a spec; e388–e390
       are packed.
+      Done 4 December 2026: `validation_unit.run_unit` calls
+      `stage_validation.retire(apply=True)` after a PASS unit that keeps
+      `resources` under `stage/<task>/staging`; units under `stage/` with a
+      `running` receipt or a held lease protect their inputs; e388–e390 are
+      packed (536 MiB to 27 MiB each, `verify` PASS).
 - [ ] **2. The shared runner covers real publish units.** E672–E680 import
       a few helpers and copy 150–420 lines of drive/check/Wine code each,
       because the `Spec` lacks the trace-proof receipt, build-unit receipts,
@@ -277,9 +282,12 @@ then this list in order; the other §3 items join items 2 and 3.
 - [ ] **7. Project skills for Claude Code.** The skills live in
       `.cursor/skills`, which Claude Code does not list. Acceptance: a
       committed `.claude/skills` link exposes the same files.
-- [ ] **8. Superseded unit executables.** Each publish unit keeps ~100 MiB of
+- [x] **8. Superseded unit executables.** Each publish unit keeps ~100 MiB of
       executables in `build/` (0.5 GiB for E672–E680). Acceptance: they are
       packed with the unit's superseded dataset, keeping their receipts.
+      Done 4 December 2026 with item 1: a PASS build unit's `work` is packed
+      once its stage keeps no hot dataset (`retired-build.json`); E672–E676
+      went from 98 MiB to 35 MiB each, `verify` PASS.
 - [ ] **9. One generated changelog copy.** `CHANGELOG.md` repeats most of
       `docs/changelog/2026-12.md`, so every record appears twice in diffs and
       merge conflicts. Acceptance: one full copy, the other a short index,

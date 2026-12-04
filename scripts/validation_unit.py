@@ -24,6 +24,7 @@ import cold_storage
 from local_artifacts import ensure_untracked
 
 ROOT = Path(__file__).resolve().parents[1]
+STAGE = ROOT / 'stage'
 PRIVATE = cold_storage.PRIVATE
 PREFIX_MARKER = '.ffta-validation-prefix.json'
 PREFIX_OWNER = {'schema': 1, 'kind': 'ffta-validation-wine-prefix'}
@@ -222,6 +223,23 @@ def optimized_python(env_items=()):
     return bool(sys.flags.optimize or os.environ.get('PYTHONOPTIMIZE') or child.get('PYTHONOPTIMIZE'))
 
 
+def retire_stage_outputs(root, args):
+    """A PASS unit that keeps a new dataset (`--keep-path resources` under
+    stage/<task>/staging) supersedes older stage datasets and builds, whatever
+    its driver: pack them (stage_validation.retire). The unit has already
+    passed, so a retention error is reported and never raised."""
+    if (root.name != 'staging' or root.parent.parent != STAGE
+            or Path('resources') not in map(Path, args.keep_path)):
+        return
+    try:
+        import stage_validation  # Lazy: stage_validation imports this module.
+        stage_validation.retire(apply=True)
+    except Exception as error:
+        with contextlib.suppress(Exception):
+            print(f'Stage retention stopped, the outputs it had not packed stay hot: {error}',
+                  file=sys.stderr, flush=True)
+
+
 def run_unit(args, *, root=ROOT):
     # Validation drivers state their acceptance checks with `assert`.
     if optimized_python(args.env):
@@ -265,6 +283,7 @@ def run_unit(args, *, root=ROOT):
             sys.stdout.close()
         except BrokenPipeError:
             pass
+    retire_stage_outputs(root, args)
     return unit
 
 

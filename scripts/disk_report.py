@@ -5,8 +5,9 @@
 Never reads target/ or out/ (ext4 images on the slow external NTFS disk) and
 never follows dist/ links into them: `du` counts a link, not its target. It
 changes nothing. Sections: free space, the largest internal project
-directories, stage datasets with the rule that keeps each one, stage cold
-storage, git storage and, on request, home caches and `docker system df`.
+directories, stage datasets and builds with the rule that keeps each one,
+stage cold storage, git storage and, on request, home caches and `docker
+system df`.
 Reclaiming space is described in docs/development/STORAGE_CHECKLIST.md.
 """
 
@@ -49,29 +50,25 @@ def largest(directory, top, skip=()):
     return sorted(((size, Path(path)) for path, size in sizes.items()), reverse=True)[:top]
 
 
-def datasets():
-    keep = json.loads(stage.KEEP_FILE.read_text()) if stage.KEEP_FILE.is_file() else {}
-    keep = {(ROOT / path).resolve(): reason for path, reason in keep.items()}
-    handoff = stage.HANDOFF.read_text() if stage.HANDOFF.is_file() else ""
-    rows = stage.stage_datasets(stage.EUR_HASH)
-    newest = max((row[0] for row in rows if row[1] == "PASS"), default=None)
-    for revision, status, unit, generation in rows:
-        if status != "PASS":
-            rule = f"{status}: owner decides"
-        elif revision == newest:
-            rule = "newest PASS"
-        elif generation.resolve() in keep:
-            rule = "named in stage/retention-keep.json"
-        elif token := stage.handoff_reference(handoff, unit, generation, revision):
-            rule = f"handoff names {token!r}"
-        else:
-            rule = "superseded: `<spec driver> retire --apply` packs it"
-        yield revision, unit, generation, rule
+RETIRE_HINT = "`python3 scripts/stage_validation.py retire --apply` packs it"
+
+
+def datasets(plan=None):
+    """(revision, unit, generation, rule) for each hot stage dataset, with the
+    rule from stage_validation.dataset_plan that keeps or retires it."""
+    for revision, _, unit, generation, action, why in plan or stage.dataset_plan():
+        yield revision, unit, generation, why if action != "retire" else f"{why}: {RETIRE_HINT}"
+
+
+def builds(plan=None):
+    """(unit, rule) for each stage build unit that still holds executables."""
+    for unit, _, action, why in stage.build_plan(plan or stage.dataset_plan()):
+        yield unit, why if action != "retire" else f"{why}: {RETIRE_HINT}"
 
 
 def cold_storage():
     local = external = count = 0
-    for entry in (ROOT / "stage").glob("*/staging/target/cold-storage/*/entry.json"):
+    for entry in (ROOT / "stage").glob("*/*/target/cold-storage/*/entry.json"):
         data = json.loads(entry.read_text())
         count += 1
         if data.get("external_payload"):
@@ -96,10 +93,15 @@ def main(argv=None):
     print("\nLargest stage directories:")
     for size, path in largest(ROOT / "stage", args.top):
         print(f"  {human(size)}  {path.relative_to(ROOT)}")
-    print("\nStage datasets (EUR):")
-    for revision, unit, generation, rule in datasets():
+    plan = stage.dataset_plan()
+    print("\nStage datasets:")
+    for revision, unit, generation, rule in datasets(plan):
         size = du([generation])[str(generation)]
         print(f"  {human(size)}  e{revision[0]}-d{revision[1]} {unit.relative_to(ROOT / 'stage')}: {rule}")
+    print("\nStage builds holding executables:")
+    for unit, rule in builds(plan):
+        size = du([unit / "work"])[str(unit / "work")]
+        print(f"  {human(size)}  {unit.relative_to(ROOT / 'stage')}: {rule}")
     count, local, external = cold_storage()
     print(f"\nStage cold storage: {count} archives, {human(local)} local, {human(external)} on an external volume")
     git = du([ROOT / ".git"])[str(ROOT / ".git")]

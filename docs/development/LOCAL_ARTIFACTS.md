@@ -37,16 +37,22 @@ For the EUR packed-source stage units (`stage/eNNN-validation`), this means
 keeping only the newest PASS dataset: it is the predecessor of the next unit.
 A dataset that a pending check still needs is named, with its consumer, in
 `stage/retention-keep.json`; a dataset that `TASK_HANDOFF.md` names (stage
-task, revision, unit or generation) is kept too. When a new revision passes,
-retire the older PASS units' `work/resources`; a `stage_validation.py` driver
-does this by itself. Retiring packs the dataset into the stage's verified cold
-storage (zstd, ~27 MiB for EUR) and removes the hot copy. In place, keep
-`unit-result.json`, `evidence/`, the drivers and a `retired-dataset.json`
-(dataset path, manifest sha256, file count, bytes, archive and the exact
-`cold_storage.py restore` command);
-`python3 <spec driver> retire --apply` (`scripts/stage_validation.py`) does
-this. `python3 scripts/disk_report.py` lists each dataset with the rule that
-keeps it. Pack failed datasets with
+task, revision, unit or generation) is kept too, and so is a dataset that an
+unfinished unit under `stage/` protects (a `running` receipt or a held
+lease). When a new revision passes, the older PASS units' `work/resources`
+are retired: `validation_unit.run_unit` does this after every PASS unit that
+keeps `resources` under `stage/<task>/staging`, whatever its driver.
+Retiring packs the dataset into the stage's verified cold storage (zstd,
+~27 MiB for EUR) and removes the hot copy. In place, keep `unit-result.json`,
+`evidence/`, the drivers and a `retired-dataset.json` (dataset path,
+manifest sha256, file count, bytes, archive and the exact
+`cold_storage.py restore` command). A stage's PASS build units follow it:
+once the stage keeps no hot dataset, their executables (`work`, ~100 MiB to
+35 MiB) are packed in `stage/<task>/build` with a `retired-build.json`. The
+shared e614 stage keeps its executables.
+`python3 scripts/stage_validation.py retire [--apply]` lists (or packs) the
+same outputs by hand, and `python3 scripts/disk_report.py` lists each
+dataset and build with the rule that keeps it. Pack failed datasets with
 `cold_storage.py --root <staging> plan --local-diagnostic FAIL` and `pack`.
 Leave interrupted (`running`) units to the owner.
 

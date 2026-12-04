@@ -8,19 +8,25 @@ A stage driver (`stage/eNNN-validation/validate.py`, not committed) declares a
     validate.py check              inside the Wine unit: CLI + reader test
     validate.py sources DATASET    cheap re-check of a published dataset
     validate.py retire [--apply] [--keep-predecessor]
-                                   list (or retire) superseded PASS stage datasets
+                                   list (or pack) superseded stage outputs
+    python3 scripts/stage_validation.py retire [--apply]
+                                   the same for any stage driver, without a spec
 
 Retention: only the newest PASS dataset per ROM stays hot, plus datasets named
 in stage/retention-keep.json ({"<generation path>": "<consumer and reason>"})
-for a pending comparison, and datasets that the open-task handoff
+for a pending comparison, datasets that the open-task handoff
 (docs/development/TASK_HANDOFF.md) names by stage task, revision, unit or
-generation (for example "E659/e381"). The newest is the
-predecessor of the next unit. `drive` retires older PASS datasets itself once
-its own unit passes, so a stage holds one dataset between units and two while
-one runs (~0.55 GiB each for EUR). Retiring packs the dataset into the stage's
-verified cold storage (zstd, ~27 MiB for EUR) instead of deleting it:
-`python3 scripts/cold_storage.py --root stage/eNNN-validation/staging restore
+generation (for example "E659/e381") and datasets that an unfinished unit
+under stage/ protects. The newest is the predecessor of the next unit.
+validation_unit runs `retire --apply` after every PASS unit that keeps
+`resources` under stage/<task>/staging, whatever its driver, so a stage holds
+one dataset between units and two while one runs (~0.55 GiB each for EUR).
+Retiring packs the dataset into the stage's verified cold storage (zstd,
+~27 MiB for EUR) instead of deleting it: `python3 scripts/cold_storage.py
+--root stage/eNNN-validation/staging restore
 target/validation/units/<unit>/work/resources` brings back the exact bytes.
+The executables of stage/<task>/build units follow their stage: once it keeps
+no hot dataset, their `work` is packed the same way (retired-build.json).
 
 The check step: CLI `prepare` creates the dataset, `verify` accepts it and a
 second `prepare` reuses it without changes. Every earlier resource must match
@@ -50,6 +56,8 @@ if sys.flags.optimize:
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from artifact_coordinator import NAME as LEASE  # noqa: E402
+import cold_storage  # noqa: E402
 from validation_unit import run_unit  # noqa: E402
 
 EUR_ROM = ROOT / "rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba"
@@ -235,7 +243,9 @@ def under_wine(spec, script):
 def drive(spec, script, cli_exe, test_exe):
     staging = Path(script).parent / "staging"
     staging.mkdir(exist_ok=True)
-    unit = run_unit(Namespace(
+    # Keeping `resources` under stage/<task>/staging makes validation_unit run
+    # retire(apply=True) once this unit passes.
+    run_unit(Namespace(
         name=f"{spec.task}-{spec.label.split('-')[0]}-stage",
         protect=list(map(str, [script, Path(__file__).resolve(), cli_exe, test_exe])),
         result=["result.json"], evidence=["driver.py"],
@@ -246,100 +256,215 @@ def drive(spec, script, cli_exe, test_exe):
         keep_hot=f"Current verified {spec.profile} {spec.label} dataset", min_free_gib=0, reserve_gib=1,
         space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "wine"],
     ), root=staging)
-    if json.loads((unit / "unit-result.json").read_text()).get("status") == "PASS":
-        retire_superseded(spec, apply=True)
 
 
-def stage_datasets(rom_hash):
-    """PASS stage units under stage/*/staging that keep a dataset for rom_hash."""
+def stage_datasets(rom_hash=None):
+    """Rows of (revision, status, unit, generation) for the stage units under
+    stage/*/staging that keep a dataset, for one ROM or all of them."""
     rows = []
     for unit in sorted((ROOT / "stage").glob("*/staging/target/validation/units/*")):
         result = unit / "unit-result.json"
         if not result.is_file():
             continue
         status = json.loads(result.read_text()).get("status")
-        for generation in (unit / "work/resources" / rom_hash / "v1").glob("*/generation-*"):
+        for generation in sorted((unit / "work/resources").glob(f"{rom_hash or '*'}/v1/*/generation-*")):
             match = re.fullmatch(r"e(\d+)-d(\d+)", generation.parent.name)
             if match:
                 rows.append((tuple(map(int, match.groups())), status, unit, generation))
     return rows
 
 
-def handoff_reference(text, unit, generation, revision):
-    """The token by which open work in the handoff names this dataset, or None.
+def unfinished_inputs():
+    """{protected input: unit} for stage units that have not finished: a
+    `running` receipt, or a lease still on the unit (an interrupted or
+    timed-out unit keeps its lease as diagnostic protection). Units rooted in
+    target/ are not read: stage drivers keep their units under stage/."""
+    inputs = {}
+    for pattern in ("*/target/validation/units/*/unit-result.json",
+                    "*/*/target/validation/units/*/unit-result.json"):
+        for receipt in sorted((ROOT / "stage").glob(pattern)):
+            data = json.loads(receipt.read_text())
+            if data.get("status") in ("PASS", "FAIL") and not (receipt.parent / LEASE).exists():
+                continue
+            for path in data.get("protected", []):
+                inputs[Path(os.path.abspath(path))] = receipt.parent
+    return inputs
+
+
+def user_of(path, inputs):
+    """The unfinished unit that protects path, one of its ancestors or descendants."""
+    path = Path(os.path.abspath(path))
+    for protected, unit in inputs.items():
+        if protected == path or protected in path.parents or path in protected.parents:
+            return unit
+    return None
+
+
+def handoff_reference(text, unit, generation=None, revision=None):
+    """The token by which open work in the handoff names this unit, or None.
 
     Tokens: the unit and generation names and their random suffixes, the
     revision ("e381") and the stage task ("e659" from stage/e659-validation),
-    as whole words in any case. Over-matching only keeps a dataset longer."""
-    tokens = [unit.name, generation.name, f"e{revision[0]}"]
+    as whole words in any case. Over-matching only keeps an output longer."""
+    tokens, suffixes = [unit.name], [unit.name.rsplit("-", 1)[-1]]
+    if generation is not None:
+        tokens.append(generation.name)
+        suffixes.append(generation.name.removeprefix("generation-"))
+    if revision is not None:
+        tokens.append(f"e{revision[0]}")
     stage = re.match(r"(e\d+)-", unit.parents[4].name)
     if stage:
         tokens.append(stage[1])
-    for suffix in (unit.name.rsplit("-", 1)[-1], generation.name.removeprefix("generation-")):
-        if len(suffix) >= 6:
-            tokens.append(suffix)
+    tokens += [suffix for suffix in suffixes if len(suffix) >= 6]
     for token in tokens:
         if re.search(rf"(?<!\w){re.escape(token)}(?!\w)", text, re.IGNORECASE):
             return token
     return None
 
 
-def pack_dataset(unit, reason):
-    """Archive a PASS unit's work/resources in its staging cold storage and
-    remove the original once the archive is verified (cold_storage.py)."""
-    import cold_storage
-    staging = unit.parents[3]  # <staging>/target/validation/units/<unit>
-    with cold_storage.Store(staging) as store:
-        review = cold_storage.prepare_review(store, unit / "work/resources",
-                                             [unit / "unit-result.json"], unit)
+def named_keeps():
+    named = json.loads(KEEP_FILE.read_text()) if KEEP_FILE.is_file() else {}
+    return {(ROOT / path).resolve(): reason for path, reason in named.items()}
+
+
+def dataset_plan(keep=(), inputs=None):
+    """Rows of (revision, status, unit, generation, action, why). action is
+    "retire" (a superseded PASS dataset), "keep" or "report" (not PASS: the
+    owner decides). Kept: the newest PASS dataset per ROM, the paths in keep,
+    datasets named in KEEP_FILE or by the handoff, and datasets that an
+    unfinished unit protects."""
+    rows = stage_datasets()
+    named, keep = named_keeps(), {Path(path).resolve() for path in keep}
+    handoff = HANDOFF.read_text() if HANDOFF.is_file() else ""
+    inputs = unfinished_inputs() if inputs is None else inputs
+    newest = {}
+    for revision, status, unit, generation in rows:
+        rom = generation.parents[2].name
+        if status == "PASS":
+            newest[rom] = max(newest.get(rom, revision), revision)
+    plan = []
+    for revision, status, unit, generation in rows:
+        latest = newest.get(generation.parents[2].name)
+        if user := user_of(unit / "work/resources", inputs):
+            action, why = "keep", f"protected by unfinished unit {user.relative_to(ROOT)}"
+        elif status != "PASS":
+            action, why = "report", f"{status}: owner decides"
+        elif revision == latest:
+            action, why = "keep", "newest PASS"
+        elif generation.resolve() in keep:
+            action, why = "keep", "predecessor of this spec"
+        elif generation.resolve() in named:
+            action, why = "keep", f"named in {KEEP_FILE.name}: {named[generation.resolve()]}"
+        elif token := handoff_reference(handoff, unit, generation, revision):
+            action, why = "keep", f"handoff names {token!r}"
+        else:
+            action, why = "retire", f"superseded by e{latest[0]}-d{latest[1]}"
+        plan.append((revision, status, unit, generation, action, why))
+    return plan
+
+
+def build_plan(datasets, inputs=None, hot=()):
+    """Rows of (unit, status, action, why) for the stage build units that still
+    hold executables in work/. A build retires with its stage: once that stage
+    keeps no hot dataset (datasets from dataset_plan, hot = stage directories
+    whose packing failed) and has retired at least one. The shared e614 stage
+    and builds named in KEEP_FILE or by the handoff stay."""
+    inputs = unfinished_inputs() if inputs is None else inputs
+    handoff = HANDOFF.read_text() if HANDOFF.is_file() else ""
+    named = named_keeps()
+    hot = {unit.parents[4] for _, _, unit, _, action, _ in datasets if action != "retire"} | set(hot)
+    retired = {unit.parents[4] for _, _, unit, _, action, _ in datasets if action == "retire"}
+    retired |= {receipt.parents[5] for receipt in
+                (ROOT / "stage").glob("*/staging/target/validation/units/*/retired-dataset.json")}
+    plan = []
+    for unit in sorted((ROOT / "stage").glob("*/build/target/validation/units/*")):
+        if not any(path.is_file() for path in (unit / "work").rglob("*")):
+            continue  # Executables already retired, or an empty failed scratch.
+        result = unit / "unit-result.json"
+        status = json.loads(result.read_text()).get("status") if result.is_file() else "no receipt"
+        stage = unit.parents[4]
+        if user := user_of(unit / "work", inputs):
+            action, why = "keep", f"protected by unfinished unit {user.relative_to(ROOT)}"
+        elif status != "PASS":
+            action, why = "report", f"{status}: owner decides"
+        elif stage.name == WINE_ROOT.parent.name:
+            action, why = "keep", "shared canonical stage"
+        elif stage in hot:
+            action, why = "keep", "its stage keeps a hot dataset"
+        elif stage not in retired:
+            action, why = "keep", "its stage has retired no dataset"
+        elif unit.resolve() in named or (unit / "work").resolve() in named:
+            action, why = "keep", f"named in {KEEP_FILE.name}"
+        elif token := handoff_reference(handoff, unit):
+            action, why = "keep", f"handoff names {token!r}"
+        else:
+            action, why = "retire", f"every dataset of {stage.name} is retired"
+        plan.append((unit, status, action, why))
+    return plan
+
+
+def pack_path(unit, rel, reason):
+    """Archive unit/rel in the cold storage of the unit's root and remove the
+    original once the archive is verified (cold_storage.py)."""
+    root = unit.parents[3]  # <root>/target/validation/units/<unit>
+    with cold_storage.Store(root) as store:
+        review = cold_storage.prepare_review(store, unit / rel, [unit / "unit-result.json"], unit)
         return cold_storage.apply_review(store, review, reason)
 
 
-def retire_superseded(spec, apply=False, keep_predecessor=False):
-    """Keep the newest PASS dataset (and the spec's predecessor on request),
-    datasets named in KEEP_FILE and datasets the open-task handoff mentions;
-    pack other PASS datasets into cold storage with a receipt. FAIL/running
-    units are only reported."""
-    rows = stage_datasets(spec.rom_hash)
-    named = json.loads(KEEP_FILE.read_text()) if KEEP_FILE.is_file() else {}
-    named = {(ROOT / path).resolve(): reason for path, reason in named.items()}
-    handoff = HANDOFF.read_text() if HANDOFF.is_file() else ""
-    passing = [row for row in rows if row[1] == "PASS"]
-    if not passing:
-        return
-    newest = max(row[0] for row in passing)
-    for revision, status, unit, generation in rows:
-        label = f"{unit.relative_to(ROOT)} e{revision[0]}-d{revision[1]} {status}"
-        if status != "PASS":
-            print(f"report {label}: not PASS, owner decides (pack FAIL with cold_storage)")
-        elif revision == newest or (keep_predecessor and generation.resolve() == spec.previous.resolve()):
-            print(f"keep   {label}")
-        elif generation.resolve() in named:
-            print(f"keep   {label} (named: {named[generation.resolve()]})")
-        elif token := handoff_reference(handoff, unit, generation, revision):
-            print(f"keep   {label} (open work in {HANDOFF.relative_to(ROOT)} names {token!r})")
-        else:
-            files = [path for path in generation.rglob("*") if path.is_file()]
-            staging = unit.parents[3].relative_to(ROOT).as_posix()
-            receipt = dict(retired=datetime.date.today().isoformat(),
-                           reason=f"Superseded {spec.profile} dataset; newest PASS is e{newest[0]}-d{newest[1]}",
-                           dataset=generation.relative_to(unit).as_posix(), files=len(files),
-                           bytes=sum(path.stat().st_size for path in files),
-                           manifest_sha256=checksum(generation / "manifest.toml"),
-                           restore=f"python3 scripts/cold_storage.py --root {staging} restore "
-                                   f"{(unit / 'work/resources').relative_to(unit.parents[3]).as_posix()}")
-            print(f"retire {label} {receipt['bytes'] // 2**20} MiB -> cold storage")
-            if apply:
-                try:
-                    archived = pack_dataset(unit, receipt["reason"] + "; retained for restoration")
-                except (OSError, ValueError, subprocess.SubprocessError) as error:
-                    # cold_storage keeps the original on any failure.
-                    print(f"kept   {label}: packing failed, dataset unchanged ({error})")
-                    continue
-                receipt.update(archive_sha256=archived["archive_sha256"], archive_bytes=archived["archive_bytes"])
-                save(unit / "retired-dataset.json", receipt)
+def pack(unit, rel, receipt, name, label, apply):
+    """Report one retirement and, with apply, pack it and save its receipt.
+    False when packing failed: cold_storage then keeps the original."""
+    root = unit.parents[3]
+    files = [path for path in (unit / rel).rglob("*") if path.is_file()]
+    receipt.update(retired=datetime.date.today().isoformat(), files=len(files),
+                   bytes=sum(path.stat().st_size for path in files),
+                   restore=f"python3 scripts/cold_storage.py --root {root.relative_to(ROOT).as_posix()} "
+                           f"restore {(unit / rel).relative_to(root).as_posix()}")
+    print(f"retire {label} {receipt['bytes'] // 2**20} MiB -> cold storage ({receipt['reason']})")
     if not apply:
-        print("Dry run: pass --apply to retire the listed datasets.")
+        return True
+    try:
+        archived = pack_path(unit, rel, receipt["reason"] + "; retained for restoration")
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"kept   {label}: packing failed, unchanged ({error})")
+        return False
+    receipt.update(archive_sha256=archived["archive_sha256"], archive_bytes=archived["archive_bytes"])
+    save(unit / name, receipt)
+    return True
+
+
+def retire(apply=False, keep=()):
+    """Print the retention decision for every hot stage dataset and build; with
+    apply, pack the superseded ones into the verified cold storage of their
+    root. A receipt next to each (retired-dataset.json, retired-build.json)
+    gives the exact restore command. validation_unit calls this after every
+    PASS unit that keeps `resources` under stage/<task>/staging."""
+    inputs = unfinished_inputs()
+    datasets = dataset_plan(keep, inputs)
+    failed = set()
+    for revision, status, unit, generation, action, why in datasets:
+        label = f"{unit.relative_to(ROOT)} e{revision[0]}-d{revision[1]}"
+        if action != "retire":
+            print(f"{action:<6} {label}: {why}")
+            continue
+        receipt = dict(reason=f"Retired stage dataset, {why}", dataset=generation.relative_to(unit).as_posix(),
+                       manifest_sha256=checksum(generation / "manifest.toml"))
+        if not pack(unit, "work/resources", receipt, "retired-dataset.json", label, apply):
+            failed.add(unit.parents[4])
+    for unit, status, action, why in build_plan(datasets, inputs, failed):
+        label = f"{unit.relative_to(ROOT)} build"
+        if action != "retire":
+            print(f"{action:<6} {label}: {why}")
+            continue
+        pack(unit, "work", dict(reason=f"Retired stage build: {why}"), "retired-build.json", label, apply)
+    if not apply:
+        print("Dry run: pass --apply to pack the outputs marked retire.")
+
+
+def retire_superseded(spec, apply=False, keep_predecessor=False):
+    """A spec driver's `retire` verb: retire(), keeping the spec's predecessor on request."""
+    retire(apply, keep=[spec.previous] if keep_predecessor else ())
 
 
 def main(spec, script, argv=None):
@@ -358,3 +483,17 @@ def main(spec, script, argv=None):
         drive(spec, script, *(Path(arg).resolve() for arg in argv))
     else:
         raise SystemExit(__doc__)
+
+
+def cli_main(argv=None):
+    """`python3 scripts/stage_validation.py retire [--apply]`: retention for
+    every stage driver, without a spec."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["retire"] and set(argv[1:]) <= {"--apply"}:
+        retire(apply="--apply" in argv)
+    else:
+        raise SystemExit("usage: python3 scripts/stage_validation.py retire [--apply]")
+
+
+if __name__ == "__main__":
+    cli_main()
