@@ -8453,3 +8453,34 @@ Confirmed by observation: `current_hp`, `max_hp`, `current_mp`, `max_mp`,
 `level`, `charge_time` (1000 marks the actor) and `battle_list_index`. The
 other names remain reference leads. Not established: the full capacity of the
 two live arrays, whether `020159EC` is fixed across battles, and the AI paths.
+
+### AI ability evaluator at runtime
+
+The reference's AI ability evaluator `(user, target, ability, flag)` is the EUR
+function `080C6B58`. DREF-03 found it through its single caller; it is an edited
+version, with 3,512 of 3,712 compared bytes equal. Static reading of the EUR code
+gives two jump tables with the same sizes as USA: 8 entries at `080C6D14` and 92
+at `080C6EBC`. Before the 92-way jump (`080C6EB4`) the index is
+`*(u16 *)r6 - 1`, checked against `0x5B`.
+
+`ffta_unit_probe` hooks the evaluator and the jump. A 10,000-frame replay of a
+private EUR battle state held Down, Down, A, A every 400 frames to pass player
+turns with **Wait**; captured frames confirmed the Wait. Results:
+
+- The evaluator ran 127 times; 77 returned nonzero. All returns were 0 or 1.
+- Each user was an enemy-side live unit (`02002FC4 + 0x108·k`) whose CT was 1000
+  or more at the call. Five units called it; the type-20 unit in the last slot
+  never did. Each user tried its candidate actions against every live unit as
+  target. The flag argument was always 0. Enemy tile positions changed after
+  their turns.
+- The ability argument points to EWRAM records spaced 0x14 bytes apart
+  (`02010270`, `02010284`, …). Their first halfword was 0, 293 or 294. At the
+  jump `r6` was always argument + 4, and its halfword was 21 (73 jumps) or 28
+  (11 jumps). The jump target equaled the table entry for that index every time.
+  These records are not copies of the ability table: ability 0 is an empty row,
+  and the ROM effect bytes at +0x0C of abilities 293 and 294 do not contain 21
+  or 28. Their meaning is not established.
+
+The reference's AI rules (MP check, the half-HP rule for class-2 abilities,
+priority bytes) and its strategy profiles remain leads. The probe shows where
+to observe them; it does not test each rule.

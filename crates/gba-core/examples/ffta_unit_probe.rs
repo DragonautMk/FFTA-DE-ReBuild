@@ -1,8 +1,10 @@
 //! Private diagnostic: runs EUR save states in the interpreter and observes the original
 //! unit-stat getter and turn functions (DREF-10). Compares every getter result with a direct
-//! RAM read through `rom_data::unit_stats::STAT_FIELDS`. Never writes a ROM, save or state.
+//! RAM read through `rom_data::unit_stats::STAT_FIELDS`, and logs the AI ability evaluator's
+//! arguments, results and effect cases. Never writes a ROM, save or state.
 //!
-//! Usage: ffta_unit_probe ROM FRAMES STATE... [--keys FRAME:HEX,...]
+//! Usage: ffta_unit_probe ROM FRAMES STATE... [--keys FRAME:HEX,...] [--shots FRAME,...]
+//! `--shots` writes the frame buffer as PPM into `FFTA_PROBE_PREVIEW_DIR` (keep it in scratch).
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
 use gba_core::rom_data::unit_stats::{self, Access, STAT_COUNT, STAT_FIELDS, STAT_NAMES};
 use gba_core::{ffta_rom, Machine};
@@ -15,6 +17,11 @@ const CT_TICK: u32 = 0x080a_1694;
 const TURN_MANAGER: u32 = 0x080a_1774;
 const TURN_DRIVER: u32 = 0x080a_18f8;
 const SLOT_STRIDE: u32 = 0x108;
+/// EUR copy of the reference AI ability evaluator `(user, target, ability, flag)` and its
+/// 92-case effect dispatch (`mov pc, r0` with index `*(u16 *)ability - 1`).
+const EVALUATOR: u32 = 0x080c_6b58;
+const EFFECT_DISPATCH: u32 = 0x080c_6eb4;
+const EFFECT_TABLE: u32 = 0x080c_6ebc;
 
 fn peek(m: &Machine, addr: u32, len: u32) -> Option<u32> {
     let (mem, mask): (&[u8], u32) = match addr >> 24 {
@@ -78,6 +85,22 @@ struct Report {
     stats: BTreeMap<usize, u64>,
     units: BTreeMap<u32, u64>,
     battle: BTreeMap<(&'static str, u32), u64>,
+    /// (user, target, ability word 0, flag) -> (calls, nonzero results, last result)
+    evaluations: BTreeMap<(u32, u32, u32, u32), (u64, u64, u32)>,
+    ability_pointers: BTreeSet<u32>,
+    /// (user, charge_time at evaluator entry)
+    user_ct: BTreeSet<(u32, i32)>,
+    effect_cases: BTreeMap<usize, u64>,
+    /// (case, r6, *(u16 *)r6, r6 - current ability argument); `usize::MAX` in `effect_cases`
+    /// counts jumps whose target differs from the table entry for that index.
+    effect_sources: BTreeSet<(usize, u32, u32, i64)>,
+}
+
+struct Evaluation {
+    ret: u32,
+    sp: u32,
+    key: (u32, u32, u32, u32),
+    ability: u32,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -89,9 +112,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let frames: u64 = args.get(2).ok_or("FRAMES")?.parse()?;
     let mut keys: Vec<(u64, u16)> = vec![(0, 0x3ff)];
     let mut states = Vec::new();
+    let mut shots: Vec<u64> = Vec::new();
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--keys" {
+        if a == "--shots" {
+            for f in it.next().ok_or("--shots value")?.split(',') {
+                shots.push(f.parse()?);
+            }
+        } else if a == "--keys" {
             for item in it.next().ok_or("--keys value")?.split(',') {
                 let (f, k) = item.split_once(':').ok_or("--keys FRAME:HEX")?;
                 keys.push((f.parse()?, u16::from_str_radix(k, 16)?));
@@ -110,6 +138,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let start = m.bus.frames;
         let (mut r, mut pending) = (Report::default(), Vec::<Pending>::new());
+        let mut evaluating = Vec::<Evaluation>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
             m.bus.frame_ready = false;
@@ -139,7 +168,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         }
                     }
+                    if let Some(i) = evaluating.iter().rposition(|e| e.ret == pc && e.sp == sp) {
+                        let e = evaluating.remove(i);
+                        let entry = r.evaluations.entry(e.key).or_default();
+                        entry.0 += 1;
+                        entry.1 += u64::from(r0 != 0);
+                        entry.2 = r0;
+                    }
                     match pc {
+                        EVALUATOR => {
+                            let ability = m.cpu.regs[2];
+                            r.ability_pointers.insert(ability);
+                            if let Some(ct) = field(&m, r0, 0x23) {
+                                r.user_ct.insert((r0, ct as i32));
+                            }
+                            evaluating.push(Evaluation {
+                                ret: m.cpu.regs[14] & !1,
+                                sp,
+                                key: (r0, m.cpu.regs[1], peek(&m, ability, 2).unwrap_or(u32::MAX), m.cpu.regs[3] & 0xff),
+                                ability,
+                            });
+                        }
+                        EFFECT_DISPATCH => {
+                            // Index is `*(u16 *)r6 - 1` (checked <= 0x5b before this jump);
+                            // several cases share code, so the target alone is ambiguous.
+                            let r6 = m.cpu.regs[6];
+                            let word = peek(&m, r6, 2).unwrap_or(0);
+                            let case = word.wrapping_sub(1) as usize;
+                            let slot = (EFFECT_TABLE - 0x0800_0000) as usize + 4 * case;
+                            let target = m.bus.rom.get(slot..slot + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+                            *r.effect_cases.entry(if target == Some(r0) { case } else { usize::MAX }).or_default() += 1;
+                            let ability = evaluating.last().map_or(0, |e| e.ability);
+                            if r.effect_sources.len() < 32 {
+                                r.effect_sources.insert((case, r6, word, i64::from(r6) - i64::from(ability)));
+                            }
+                        }
                         GETTER => pending.push(Pending {
                             ret: m.cpu.regs[14] & !1,
                             sp,
@@ -157,6 +220,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 m.step();
                 steps += 1;
+            }
+            if shots.contains(&f) {
+                if let Ok(dir) = std::env::var("FFTA_PROBE_PREVIEW_DIR") {
+                    let mut ppm = b"P6 240 160 255\n".to_vec();
+                    for &c in &m.bus.framebuffer[..240 * 160] {
+                        ppm.extend([(c & 31) << 3, (c >> 5 & 31) << 3, (c >> 10 & 31) << 3].map(|v| v as u8));
+                    }
+                    let _ = std::fs::write(std::path::Path::new(&dir).join(format!("shot-{f}.ppm")), ppm);
+                }
             }
         }
         println!(
@@ -177,6 +249,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((kind, ptr), n) in &r.battle {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
+        }
+        let total: u64 = r.evaluations.values().map(|v| v.0).sum();
+        let accepted: u64 = r.evaluations.values().map(|v| v.1).sum();
+        println!(
+            "  AI evaluations {total} nonzero {accepted} distinct {} ability_pointers {:x?}",
+            r.evaluations.len(),
+            r.ability_pointers.iter().take(8).collect::<Vec<_>>()
+        );
+        println!("  AI effect_cases {:?}", r.effect_cases);
+        println!("  AI user_ct {:x?}", r.user_ct);
+        for (case, r6, word, delta) in &r.effect_sources {
+            println!("  EFFECT case {case} r6 {r6:08x} word {word} r6-ability {delta}");
+        }
+        for ((user, target, word, flag), (n, yes, last)) in r.evaluations.iter().take(40) {
+            println!("  EVAL user {user:08x} target {target:08x} ability_word {word} flag {flag} calls {n} nonzero {yes} last {last:#x}");
         }
         let battles: BTreeSet<u32> = r.battle.keys().map(|k| k.1).collect();
         let show = |name: &str, unit: u32| {

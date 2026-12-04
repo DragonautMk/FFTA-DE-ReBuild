@@ -20,12 +20,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: suspended
 - Outcome: partial
 - Authorization: user allowed Wine and needed resources (2026-12-04).
-- Verified: static layout `rom_data::unit_stats`; runtime probe `ffta_unit_probe`
-  (interpreter, private EUR states): 8,396 getter results equal direct reads; live units
-  02000080/02002FC4 + 0x108*k; turn struct 020159EC with 12 copied slots; HP/MP/level/CT/list
-  index confirmed (rom_data_gameplay.md#runtime-observation-of-the-unit-layout).
-- Missing: AI paths (evaluator cases, strategy profiles); other field names; array capacity.
-- Resume: pick an AI function from the reference, map it to EUR and hook it with `ffta_unit_probe`.
+- Verified: static layout `rom_data::unit_stats`; `ffta_unit_probe` (interpreter, private EUR
+  states): getter results equal direct reads; live units 02000080/02002FC4 + 0x108*k; turn struct
+  020159EC; AI evaluator 080C6B58 called only by acting enemies, effect index checked on 84 jumps
+  (rom_data_gameplay.md#ai-ability-evaluator-at-runtime).
+- Missing: individual AI rules and strategy profiles; EWRAM action records; other field names.
+- Resume: pick one reference AI rule, hook its branch with `ffta_unit_probe` on slot-8 Wait replay.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -169,9 +169,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: DREF-10 runtime unit layout (suspended, partial).
-- Last verified result: probe on private EUR states; all getter results equal STAT_FIELDS reads; units and turn struct located.
-- Remaining work: AI paths and the remaining unobserved field names.
+- Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
+- Last verified result: probe replay: 45,670 getter results agree; 127 AI evaluations from acting enemies; 84 effect jumps match the table.
+- Remaining work: individual AI rules, strategy profiles, action records, unobserved field names.
 - Errors or blockers: none.
-- Next action: user choice; AI mapping can reuse `ffta_unit_probe`.
-- References: docs/rom_data_gameplay.md#runtime-observation-of-the-unit-layout; docs/development/DECOMP_REFERENCE_TODO.md.
+- Next action: user choice.
+- References: docs/rom_data_gameplay.md#ai-ability-evaluator-at-runtime; docs/development/DECOMP_REFERENCE_TODO.md.

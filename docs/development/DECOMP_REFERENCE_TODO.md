@@ -125,7 +125,12 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     ([observation](../rom_data_gameplay.md#runtime-observation-of-the-unit-layout)).
   - [x] Turn order: EUR CT tick `080A1694`, manager `080A1774` and driver `080A18F8` run
     on a 12-slot, 0x108-stride struct (`020159EC` in the replay) that copies the live units.
-  - [ ] AI paths (evaluator cases, strategy profiles) and the remaining unobserved names.
+  - [x] AI evaluator: EUR `080C6B58` (tables `080C6D14` ×8, `080C6EBC` ×92). In a replay
+    only acting enemy units (CT ≥ 1000) call it, against every live unit; the effect
+    index is `*(u16 *)(argument + 4) - 1` and matched the table on all 84 jumps
+    ([AI evaluator](../rom_data_gameplay.md#ai-ability-evaluator-at-runtime)).
+  - [ ] Test individual AI rules and strategy profiles; name the EWRAM action records
+    and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph
