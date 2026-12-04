@@ -37,9 +37,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   resolved (turn struct +0x10), not in the evaluator; accepted cases append a 12-byte entry to
   0200F8C0. Forced on 313/332 (royal-valley slot-3): 3,4,15,16,19,52 accepted; 1,2,5,7,11,13,51
   rejected (rom_data_gameplay.md#the-condition-function-at-runtime).
-- Missing: what list entries trigger and why cases reject, priority-100 source, flag != 0,
-  profiles; field names.
-- Resume: trace the consumer of the 0200F8C0 list, or the flag != 0 evaluator path.
+- The list is the post-action banner queue (`--watch-reads`, screenshots): byte 0x18 selects
+  an announcement (4 fled, 15 new equipment, 16 laws changed, 19 zombie, 52 yellow card
+  cancelled), not AI input (rom_data_gameplay.md#the-list-is-the-post-action-banner-queue).
+- Missing: per-case rejection rules, priority-100 source, flag != 0, profiles; field names.
+- Resume: the flag != 0 evaluator path, or the priority-100 source.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -184,8 +186,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: condition function 080AAF2C traced; byte 0x18 drives an action-resolution list (13 forced conditions).
-- Remaining work: list consumer and rejection reasons, priority-100 source, flag != 0, strategy profiles, field names.
+- Last verified result: ability byte 0x18 selects the post-action banner (screenshots for 6 forced conditions).
+- Remaining work: banner rejection rules, priority-100 source, flag != 0, strategy profiles, field names.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#the-condition-function-at-runtime; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#the-list-is-the-post-action-banner-queue; docs/development/DECOMP_REFERENCE_TODO.md.

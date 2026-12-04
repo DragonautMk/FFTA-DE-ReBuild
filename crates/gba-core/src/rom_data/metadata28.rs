@@ -91,6 +91,8 @@ pub const SELECTOR_NAMES: [&str; 34] = [
 pub const UNSELECTED_FIELDS: [(usize, usize, &str); 6] = [
     (0x03, 1, "ap_cost_tens"),
     (0x16, 2, "description_text_id"),
+    // Name kept for compatibility: the byte selects a post-action announcement
+    // banner (docs/rom_data_gameplay.md, "post-action banner queue"), not AI input.
     (0x18, 1, "ai_condition"),
     (0x19, 1, "ai_behavior"),
     (0x1a, 1, "ai_priority"),

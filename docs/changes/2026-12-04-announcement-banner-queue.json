@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "announcement-banner-queue",
+  "title": "Ability byte 0x18 selects the post-action banner",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --watch-reads START-END` (needs `--features rom-data-read-audit`) records, through `debug_memory::Capture`, each instruction that reads the address range, with its count and first frame.",
+    "rom_data_gameplay.md documents the list built by 080AC148/080AC184 at 0200F8C0 (16 entries of 12 bytes, cursor +0xC0, count +0xC1), its battle-scene callers at 08099526-080995B6 (scene state 0x42) and its reader 080AACE6-080AAF02.",
+    "Accepted condition cases show a one-line banner after the action: 3 found nothing, 4 fled, 15 new equipment, 16 laws changed, 19 zombie, 52 yellow card cancelled. Byte 0x18, still named `ai_condition` in `metadata28` for compatibility, selects a post-action announcement; a comment there now says so.",
+    "`ffta_unit_probe` builds again without the audit feature: the `--watch-ability-ai` capture added earlier is now feature-gated like the new read watch."
+  ],
+  "validation": [
+    "Release build of `ffta_unit_probe` with and without `--features rom-data-read-audit`.",
+    "Royal-valley slot-3 replays: read-watch runs for the control and conditions 3, 4, 15 and 16, and screenshot runs at frames 4440-4520 for the control and conditions 3, 4, 15, 16, 19 and 52. The control shows no banner and reads only the count."
+  ],
+  "limitations": [
+    "One state and one target (Montblanc). The rejection rule of each case and the remaining conditions' banners are not read."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "crates/gba-core/src/rom_data/metadata28.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

@@ -6,6 +6,9 @@
 //! Usage: ffta_unit_probe ROM FRAMES STATE... [--keys FRAME:HEX,...] [--shots FRAME,...]
 //! `--shots` writes the frame buffer as PPM into `FFTA_PROBE_PREVIEW_DIR` (keep it in scratch).
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
+// The watch options are used only with `--features rom-data-read-audit`;
+// without it they are refused, so their settings stay unread.
+#![cfg_attr(not(feature = "rom-data-read-audit"), allow(unused_variables, unused_assignments))]
 use gba_core::rom_data::unit_stats::{self, Access, STAT_COUNT, STAT_FIELDS, STAT_NAMES};
 use gba_core::{ffta_rom, Machine};
 use std::collections::{BTreeMap, BTreeSet};
@@ -170,6 +173,8 @@ struct Report {
     /// (callee, caller, r0..r3, u16 at r1+0x10 on entry, result, first 12
     /// bytes at r0 after return)
     /// for `--trace-always`
+    /// (instruction, address, width) -> (count, first frame) for `--watch-reads`
+    watched_reads: BTreeMap<(u32, u32, u8), (u64, u64)>,
     always_calls: BTreeMap<(u32, u32, [u32; 4], u32, u32, [u32; 3]), u64>,
     /// (case, r6, *(u16 *)r6, r6 - current ability argument); `usize::MAX` in `effect_cases`
     /// counts jumps whose target differs from the table entry for that index.
@@ -200,9 +205,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut traced_always: Vec<u32> = Vec::new();
     let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut watch_ai_bytes = false;
+    let mut watch_reads: Option<(u32, u32)> = None;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--watch-ability-ai" {
+        if a == "--watch-reads" {
+            if !cfg!(feature = "rom-data-read-audit") {
+                return Err("--watch-reads needs --features rom-data-read-audit".into());
+            }
+            let range = it.next().ok_or("--watch-reads START-END (hex, end exclusive)")?;
+            let (lo, hi) = range.split_once('-').ok_or("--watch-reads START-END")?;
+            watch_reads = Some((
+                u32::from_str_radix(lo.trim_start_matches("0x"), 16)?,
+                u32::from_str_radix(hi.trim_start_matches("0x"), 16)?,
+            ));
+        } else if a == "--watch-ability-ai" {
             if !cfg!(feature = "rom-data-read-audit") {
                 return Err("--watch-ability-ai needs --features rom-data-read-audit".into());
             }
@@ -252,11 +268,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         // Reads of the word holding each ability record's bytes 0x18..0x1b (AI condition,
         // behavior class, priority), with the reading instruction.
+        #[cfg(feature = "rom-data-read-audit")]
         let watch = watch_ai_bytes.then(|| {
             gba_core::rom_data::read_audit::SiteCapture::start(
                 (0..347u32).map(|i| ABILITY_TABLE as u32 + 28 * i + 0x18),
             )
         });
+        #[cfg(feature = "rom-data-read-audit")]
+        let read_watch = match watch_reads {
+            Some((start, end)) => Some(gba_core::debug_memory::Capture::start(
+                gba_core::debug_memory::Watch { start, end, write: false, width: None, value: None },
+            )?),
+            None => None,
+        };
         let start = m.bus.frames;
         let (mut r, mut pending) = (Report::default(), Vec::<Pending>::new());
         let mut evaluating = Vec::<Evaluation>::new();
@@ -408,6 +432,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 m.step();
                 steps += 1;
+                #[cfg(feature = "rom-data-read-audit")]
+                if let Some(hit) = read_watch.as_ref().and_then(|c| c.take_hit()) {
+                    let entry = r.watched_reads.entry((pc, hit.address, hit.width)).or_default();
+                    entry.0 += 1;
+                    if entry.1 == 0 {
+                        entry.1 = m.bus.frames - start;
+                    }
+                }
             }
             if shots.contains(&f) {
                 if let Ok(dir) = std::env::var("FFTA_PROBE_PREVIEW_DIR") {
@@ -438,6 +470,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
         }
+        #[cfg(feature = "rom-data-read-audit")]
         if let Some(capture) = watch {
             let mut sites = BTreeMap::<(Option<u32>, u32, usize), BTreeSet<u32>>::new();
             for read in capture.finish() {
@@ -471,6 +504,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  AI user_ct {:x?}", r.user_ct);
         for ((user, word, prio), n) in &r.action_priority {
             println!("  ACTION_PRIORITY user {user:08x} ability {word} byte10 {prio} x{n}");
+        }
+        for ((pc, addr, width), (n, first)) in &r.watched_reads {
+            println!("  READ pc {pc:08x} addr {addr:08x} width {width} x{n} first frame {first}");
         }
         for ((callee, caller, args, h10, result, out), n) in &r.always_calls {
             println!("  ALWAYS {callee:08x} from {caller:08x} args {args:08x?} r1+0x10 {h10} -> {result:#x} out {out:08x?} x{n}");

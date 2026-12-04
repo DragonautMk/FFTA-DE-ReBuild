@@ -8634,5 +8634,36 @@ the code at `+4`, bytes `+8`–`+B` hold the ROM pointer `0874FE26` (4, 15 and
 only reader is this function, which receives the turn struct of the action
 being resolved. An accepted condition adds an entry to a per-action list. A
 rejection leaves the run unchanged, which is why earlier edits to 1, 5 and 13
-had no visible effect. What the list entries trigger, and the conditions behind
-each rejection, remain open.
+had no visible effect.
+
+#### The list is the post-action banner queue
+
+`080AC148(turn)` fills `0x10C` bytes at `0200F8C0`, builds the list through
+`080AB234` (mode 0, once per target record) and returns the list, or 0 when the
+count at `+0xC1` is zero. `080AC184` adds the mode-3 entry. Both are called
+from the battle-scene code at `08099526`–`080995B6`. That code stores the
+result at `+0x58` of its scene structure; a nonzero list queues scene state
+`0x42`. The probe's new `--watch-reads START-END` option, built on
+`debug_memory::Capture`, records the instructions that read an address range.
+With an accepted condition, `080AACE6`–`080AAF02` read the list for about 60
+frames: entry count `+0xC1`, a cursor at `+0xC0`, bytes `+0xC2` and `+0xC4`,
+and each entry's word, code and pointer. The control run reads only the count.
+
+Screenshots at the same frames show a one-line banner at the top of the screen
+with each accepted condition, and none in the control. The game text is in the
+EUR ROM's Italian; the English is a translation:
+
+| Condition | Banner (English meaning) | Entry `+8` |
+|---|---|---|
+| 3 (code rewritten to `0x20`) | "Found nothing!" | 0 |
+| 4 | "Montblanc fled!" | target name |
+| 15 | "New equipment for Montblanc!" | target name |
+| 16 | "The laws have changed!" | 0 |
+| 19 | "Montblanc is a zombie!" | target name |
+| 52 (EUR only) | "Yellow card cancelled!" | 0 |
+
+So byte `0x18` selects which **post-action announcement** an ability may raise,
+and the switch decides whether the outcome warrants it. `0874FE26` is the
+target's name text (Montblanc). `02022444` is the per-target structure, stride
+`0x90`. The reference's name "AI condition" does not describe it. The
+rejection rules of each case remain unread.
