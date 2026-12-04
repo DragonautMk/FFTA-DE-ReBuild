@@ -75,6 +75,64 @@ pub const PROPERTY_FIELDS: [(usize, u32, u32); 48] = [
     (37, 0, 8),
     (38, 0, 8),
 ];
+/// Job-table name of each property, aligned with [`PROPERTY_FIELDS`]. Layouts come from the
+/// original EUR getter; names are leads from the USA decompilation reference, kept only where
+/// an EUR check agrees (docs/rom_data_gameplay.md, "Job, ability and mission field names").
+/// `raw_*` and `unnamed_*` properties have no established meaning.
+pub const PROPERTY_NAMES: [&str; 48] = [
+    "name_text_id",
+    "race",
+    "redirect_marker",
+    "unit_kind",
+    "sprite_index",
+    "unnamed_u16_09",
+    "palette_low",
+    "palette_high",
+    "raw_0c",
+    "portrait_palette",
+    "portrait_index",
+    "portrait_graphic",
+    "a_ability_index",
+    "innate_element",
+    "resistance_slot_0",
+    "resistance_slot_1",
+    "resistance_slot_2",
+    "resistance_slot_3",
+    "resistance_slot_4",
+    "resistance_slot_5",
+    "resistance_slot_6",
+    "resistance_slot_7",
+    "status_defense",
+    "base_hp",
+    "base_mp",
+    "base_speed",
+    "base_attack",
+    "base_defense",
+    "base_magic_power",
+    "base_resistance",
+    "movement",
+    "jump",
+    "evade",
+    "raw_2c",
+    "movement_style_low",
+    "movement_style_high",
+    "equipment_set",
+    "ability_list_start",
+    "ability_list_end",
+    "job_requirement",
+    "morph_family_flags",
+    "growth_hp",
+    "growth_mp",
+    "growth_speed",
+    "growth_attack",
+    "growth_defense",
+    "growth_magic_power",
+    "growth_resistance",
+];
+/// Property index for a [`PROPERTY_NAMES`] entry.
+pub fn property_index(name: &str) -> Option<u8> {
+    PROPERTY_NAMES.iter().position(|&n| n == name).map(|i| i as u8)
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {

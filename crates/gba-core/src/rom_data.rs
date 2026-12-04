@@ -50,6 +50,8 @@ pub mod metadata28;
 pub mod records4;
 pub mod conditional_records8;
 pub mod mission_records70;
+#[cfg(test)]
+mod reference_field_names_tests;
 pub mod selection_byte_tables;
 pub mod event_records12;
 pub mod parameter_records27;

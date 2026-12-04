@@ -47,6 +47,55 @@ impl Record {
         self.source_bytes().get(offset).copied()
     }
 }
+/// Ability-table name of each [`Metadata28::lookup`] selector. Selectors 11..=31 return bit
+/// `selector - 11` of `flags10`. Names are leads from the USA decompilation reference, kept
+/// only where an EUR check agrees (docs/rom_data_gameplay.md, "Job, ability and mission field
+/// names"); `unnamed_*` selectors have no established meaning.
+pub const SELECTOR_NAMES: [&str; 34] = [
+    "name_text_id",
+    "element",
+    "mp_cost",
+    "weapon_required",
+    "horizontal_range",
+    "vertical_range",
+    "targeting_mode",
+    "horizontal_area",
+    "vertical_area",
+    "effect_ids_address",
+    "flags",
+    "flag_self_target",
+    "flag_unnamed_1",
+    "flag_unnamed_2",
+    "flag_unnamed_3",
+    "flag_unnamed_4",
+    "flag_offensive",
+    "flag_ignore_reaction",
+    "flag_reflectable",
+    "flag_double_cast",
+    "flag_ignore_silence",
+    "flag_beastmaster",
+    "flag_learning_trigger",
+    "flag_blocked_by_cover",
+    "flag_unnamed_13",
+    "flag_stealable",
+    "flag_return_magic",
+    "flag_throw",
+    "flag_absorb_mp_trigger",
+    "flag_physical",
+    "flag_morpher",
+    "flag_unnamed_20",
+    "animation_id",
+    "power",
+];
+/// Record fields without a selector: (byte offset, byte width, name).
+pub const UNSELECTED_FIELDS: [(usize, usize, &str); 6] = [
+    (0x03, 1, "ap_cost_tens"),
+    (0x16, 2, "description_text_id"),
+    (0x18, 1, "ai_condition"),
+    (0x19, 1, "ai_behavior"),
+    (0x1a, 1, "ai_priority"),
+    (0x1b, 1, "padding"),
+];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lookup {
     Scalar(u32),

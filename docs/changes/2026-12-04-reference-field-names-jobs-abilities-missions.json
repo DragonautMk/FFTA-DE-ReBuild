@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "reference-field-names-jobs-abilities-missions",
+  "title": "Job, ability and mission field names checked on EUR",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`metadata52::PROPERTY_NAMES` (48 job properties, with `property_index`), `metadata28::SELECTOR_NAMES` (34 ability selectors, flag bits included) plus `UNSELECTED_FIELDS`, and `mission_records70::SELECTOR_NAMES` (29 of 65 mission selectors named, the rest `unnamed_N`). Names are leads from the USA decompilation reference kept only where an EUR check agrees; serialized formats, datasets and runtime paths are unchanged.",
+    "`reference_field_names_tests` checks the tables' completeness and, with `FFTA_TEST_ROM`, the EUR value distributions and cross-catalog relations each name implies.",
+    "docs/rom_data_gameplay.md documents the names, the EUR evidence, the one regional ability change (289: AI condition 13) and the reference's narrower 6-bit width for mission selectors 16 and 18; DREF-05 and DREF-06 are ticked."
+  ],
+  "validation": [
+    "Host `cargo test --locked -p gba-core --lib reference_field_names -- --include-ignored` with the EUR ROM: 2 passed in 0.73 s after a 20 s build."
+  ],
+  "limitations": [
+    "Semantic names (base stats, growths, AI bytes, reward units) have no ordinary-use observation in our runtime yet; DREF-10 covers it.",
+    "rustfmt is not installed for the pinned toolchain, so formatting was not machine-checked.",
+    "No Windows or Wine run: the change adds constants and tests only."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/metadata52.rs",
+    "crates/gba-core/src/rom_data/metadata28.rs",
+    "crates/gba-core/src/rom_data/mission_records70.rs",
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

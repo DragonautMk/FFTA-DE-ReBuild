@@ -8332,3 +8332,44 @@ This address-only sample does not attribute every read to an instruction or
 establish a full semantic table or global coverage. Other indices, callers and
 scenes, real BIOS, UI save/Load, older revision-sensitive fixtures, Linux, USA
 and native Windows remain open. No performance comparison was made.
+
+## Job, ability and mission field names
+
+The [decompilation reference](development/DECOMP_REFERENCE_TODO.md) maps three
+USA tables onto existing EUR owners: jobs (`metadata52`), abilities
+(`metadata28`) and missions (`mission_records70`). Their layouts were already
+proved from the original EUR getters. DREF-05 adds names without changing any
+serialized format, dataset file or runtime path:
+
+- `metadata52::PROPERTY_NAMES` names all 48 job properties.
+  `property_index` resolves a name.
+- `metadata28::SELECTOR_NAMES` names the 34 ability selectors. Selectors 11–31
+  are bits 0–20 of `flags10`. `UNSELECTED_FIELDS` names bytes that no selector
+  reads: AP cost in tens, description text, the three AI bytes and padding.
+- `mission_records70::SELECTOR_NAMES` names 29 of the 65 mission selectors.
+  These are type, deadline and clear rules, gil, AP, item and clan-point
+  rewards, required items and skills, the fee, cancellation and hidden reward
+  previews. The other 36 stay `unnamed_N`.
+
+The names are leads from the USA reference. One was kept only where an EUR
+check agrees with what the name implies. `reference_field_names_tests` runs
+these checks on the authenticated catalogs; its ROM-gated case uses
+`FFTA_TEST_ROM`.
+
+| Table | EUR evidence |
+|---|---|
+| Jobs | Redirect marker FF only on rows 80, 81, 82, 85, 0 elsewhere. Unit kind 0/1/2 with 7/63/46 rows. Eight resistance slots in 0–3, slots 1 and 2 equal. Innate element ≤ 8, the ability element range. Unexposed +0x27 equals growth_resistance in all rows. Twenty rows set the morph-family bit. Each race's ability lists are consecutive ranges starting at 1. |
+| Abilities | Element ≤ 8, weapon requirement ≤ 3, targeting mode ≤ 7. The horizontal-area value set is {0,1,2,4,5,13,64,128}. Flag bits 1–4 are never set; bits 5, 8, 14 and 20 are set in 236, 92, 246 and 327 rows. Padding is zero. AI behavior counts are 60/185/97/5. |
+| Missions | The index field equals the row. Required items are 0 or ids ≥ 376, past the 376-row item table, and 92 missions set one. The dispatch exclusion item is always 0. Skill code ≤ 8, clear condition ≤ 4. The second card-preview flag is clear. |
+
+The EUR ability table differs from USA in one byte. Ability 289's AI condition
+(+0x18) is 13 instead of 0, the value abilities 224 and 225 already use.
+This is a regional data change, not a layout difference.
+
+The reference describes mission selectors 16 (availability days) and 18 (clear
+count) as 6-bit fields. The original EUR getter returns 8 bits. Both agree on
+all 512 retail rows, so the getter's width stays and only edited data could
+tell them apart. Semantic names such as base stats, growths, AI bytes and
+reward units still lack an ordinary-use observation in our runtime. Unit
+names, text ids and the reference's executed accessor proofs were not
+re-derived.

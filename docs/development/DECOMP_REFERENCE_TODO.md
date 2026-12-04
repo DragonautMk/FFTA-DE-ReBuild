@@ -36,7 +36,7 @@ move by a single delta.
 | 45 named ROM addresses (asm and driver) | 40 unique (21 exact, 19 masked); 3 ambiguous, 2 not found | — |
 | MPlay table, 3 × 12 B | `0814F51C`, exact | `audio_directory::PLAYER_OFFSET` |
 | Song table, 640 × 8 B | `0814F540`, all pointers +14840 | `audio_directory::DIRECTORY_OFFSET` |
-| Ability table, 347 × 28 B | `08710E04`, 346 identical records | `metadata28::SOURCE` |
+| Ability table, 347 × 28 B | `08710E04`, 346 identical records (289 differs) | `metadata28::SOURCE` |
 | Job table, 116 × 52 B | `086E5464`, exact | `metadata52::SOURCE_OFFSET` |
 | Item table, 376 × 32 B | `086E0BD0`, exact | `items::SOURCE_OFFSET` |
 | Mission table, 512 × 70 B | `08713B3C`, exact | `mission_records70::SOURCE` |
@@ -61,12 +61,12 @@ and RAM addresses. Only 41 of the 203 mapped code entries are in the committed
   call-graph anchoring, not byte probes).
 - [ ] DREF-04 Run with `--dataset` against the current verified dataset and record
   each table's owning resources and uncovered bytes.
-- [ ] DREF-05 Name the opaque catalogs from the reference field layouts:
+- [x] DREF-05 Name the opaque catalogs from the reference field layouts:
   `metadata52` (jobs), `metadata28` (abilities), `mission_records70` (missions).
-  Each field name needs our own EUR check, such as a value distribution or an
-  accessor observed in the runtime.
-- [ ] DREF-06 Find the one ability record that differs between USA and EUR and
-  document whether it is a regional data change.
+  Name tables and EUR checks: [field names](../rom_data_gameplay.md#job-ability-and-mission-field-names).
+  Ordinary-use observation of the semantic names stays open with DREF-10.
+- [x] DREF-06 Find the one ability record that differs between USA and EUR:
+  ability 289's AI condition is 13 in EUR (0 in USA), a regional data change.
 - [ ] DREF-07 Map the USA text tables to EUR text resources by content
   (language-independent ids) rather than bytes.
 - [ ] DREF-08 Feed the mapped function entries into the code-seed list, which
