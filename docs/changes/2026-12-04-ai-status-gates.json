@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-status-gates",
+  "title": "Check the AI status-effect gates on EUR",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md records that the EUR evaluator's 92 case bodies hold 42 `Rand() % 101` gates with threshold 10 and 43 with threshold 49, the same as USA. With the priority work this covers the game-side levers of the reference's strategy profiles; the profile tool itself (a USA ROM patcher) is out of scope."
+  ],
+  "validation": [
+    "Static scan of both ROMs over the case bodies of tables EUR 080C6EBC and USA 080C3624: equal counts and equal case-body span (0xFE6 bytes)."
+  ],
+  "limitations": [
+    "The acceptance rates are taken from the reference's reading of the gates; they were not measured on EUR."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

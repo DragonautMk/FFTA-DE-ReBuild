@@ -44,8 +44,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   last positive one before a sign change; 110/110 dumped groups match (--dump-candidates).
 - Flag: bit 3 of AI-context byte 0x54AF (020156A7); no ROM site or observed store sets it, so
   EUR always evaluates with flag 0 (rom_data_gameplay.md#the-evaluator-flag-is-always-0).
-- Missing: banner rejection rules, strategy profiles, unobserved unit fields; field names.
-- Resume: strategy profiles (what selects the AI context's mode bits 0/4), or stop DREF-10.
+- Profiles: game-side levers verified (priority bytes, priority 100, status gates 42x10/43x49 as
+  USA); the reference's profile tool is a USA patcher, out of scope.
+- Missing: banner rejection rules, other action-record fields, unobserved unit fields.
+- Resume: user decision whether these long-tail items keep DREF-10 open.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -190,8 +192,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: the evaluator flag is always 0 in EUR (static site list plus runtime watch).
-- Remaining work: banner rejection rules, strategy profiles, field names.
+- Last verified result: EUR status gates equal USA (42 x 10, 43 x 49); evaluator flag always 0.
+- Remaining work: banner rejection rules, other action-record fields, unobserved unit fields.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#the-evaluator-flag-is-always-0; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#status-effect-gates; docs/development/DECOMP_REFERENCE_TODO.md.

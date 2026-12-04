@@ -8616,6 +8616,19 @@ positive, so only its last candidate got 100. No group had the positive-then-
 negative order that triggers step 1, so step 1 is read from the code only. At
 this point the candidates are not always in priority order (26 of 110 groups).
 
+#### Status-effect gates
+
+Many evaluator effect cases test `Rand() % 101` against a fixed threshold. A
+static scan counts every `movs rX, #0x65` (101) followed within 24 bytes by
+`cmp #0x0A` or `cmp #0x31`. The scan covers the 92 case bodies from table
+`080C6EBC`, which span `080C702C`–`080C8012` in EUR and `080C3794`–`080C477A`
+in USA (same size). Both ROMs have 42 gates with threshold 10 and 43 with
+threshold 49. The reference reads these as about 11% acceptance for
+self-targets and 50% for other targets. Its USA strategy profiles edit these
+two constants together with the priority bytes. In EUR the constants and their
+number are the same, so those levers sit in the same places relative to the
+evaluator. The profile tool itself patches USA ROMs and is outside this port.
+
 #### Who reads the AI bytes
 
 `ffta_unit_probe --watch-ability-ai` (build with `--features rom-data-read-audit`)
