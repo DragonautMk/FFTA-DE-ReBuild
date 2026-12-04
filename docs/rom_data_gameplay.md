@@ -8512,7 +8512,40 @@ frame 1,150, and captured frames confirmed the route.
 - **MP cost:** setting the user's MP to 0 changed none of the 168 results,
   including abilities with ROM costs 6–32. So with flag 0 this evaluator does
   not make the reference's MP check; any MP check happens elsewhere, or only on
-  another path.
+  another path. The next section shows that EUR never takes the flag ≠ 0 path.
+
+#### The evaluator flag is always 0
+
+The evaluator has one caller, `080C40C0`. Its flag (`r3`) is bit 3 of byte
+`0x54AF` of the AI context, a global at `020101F8`; the probe's
+`--reg-at 80c40b8:3` read the byte address as `020156A7` on all 122 calls in
+slot-8. `--watch-writes 20156a7-20156a8` recorded every store to that byte in
+12,000-frame replays of slot-8 and the royal-valley slot-2 and slot-3 states. The
+only stores were:
+
+- a word fill of zero from the IWRAM routine `03005E8E`, called from `080C3BF6`;
+- bit 0 at `080C42E8`;
+- bit 4 at `080C444A`.
+
+Nothing set bit 3. The ROM agrees. Every load of the offsets `0x54AC`–`0x54AF`
+in the AI code is followed by a byte read or a single-bit update:
+
+| Site | Effect on byte `0x54AF` |
+|---|---|
+| `080C3C6E` | set bit 2 |
+| `080C3C94` | set bit 6 |
+| `080C42E6` | set bit 0 |
+| `080C4446` | set bit 4 |
+| `080C4DEA` | set bit 1, clear bit 2 |
+| `080C40BA`, `080C45CE` | read bit 3 (evaluator flag, and a branch before reading bit 6) |
+| `080C4238` | read bit 6 |
+
+No code path sets bit 3, so in EUR the evaluator always runs with flag 0, and
+the reference's flag-dependent checks (including its MP check) are unreachable.
+The static search covers those literals and the 29 loads of the context base
+`020101F8`: none of the accessors writes within `0x54AC`–`0x54AF` except
+`080C4DEA`. An address computed some other way would escape the static search;
+the runtime watch saw no such store.
 
 #### AI priority
 

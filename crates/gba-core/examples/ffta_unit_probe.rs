@@ -180,6 +180,8 @@ struct Report {
     /// (callee, caller, r0..r3, u16 at r1+0x10 on entry, result, first 12
     /// bytes at r0 after return)
     /// for `--trace-always`
+    /// (pc, register, value) -> count for `--reg-at`
+    registers: BTreeMap<(u32, usize, u32), u64>,
     /// `--dump-candidates` lines
     candidates: Vec<String>,
     /// (instruction, lr after it, address, width, write, value) -> (count, first frame)
@@ -216,11 +218,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut watch_ai_bytes = false;
     let mut dump_candidates = false;
+    let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--dump-candidates" {
+        if a == "--reg-at" {
+            for item in it.next().ok_or("--reg-at PC:REG,... (hex PC, decimal register)")?.split(',') {
+                let (pc, reg) = item.split_once(':').ok_or("--reg-at PC:REG")?;
+                let reg: usize = reg.trim_start_matches('r').parse()?;
+                if reg > 15 {
+                    return Err("--reg-at register must be 0..15".into());
+                }
+                reg_at.push((u32::from_str_radix(pc.trim_start_matches("0x"), 16)?, reg));
+            }
+        } else if a == "--dump-candidates" {
             dump_candidates = true;
         } else if a == "--watch-reads" || a == "--watch-writes" {
             if !cfg!(feature = "rom-data-read-audit") {
@@ -379,6 +391,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 peek(&m, group, 4).unwrap_or(0),
                                 entries.join(" ")
                             ));
+                        }
+                    }
+                    for &(at, reg) in &reg_at {
+                        if pc == at && r.registers.len() < 4000 {
+                            *r.registers.entry((at, reg, m.cpu.regs[reg])).or_default() += 1;
                         }
                     }
                     if traced_always.contains(&pc) {
@@ -552,6 +569,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  AI user_ct {:x?}", r.user_ct);
         for ((user, word, prio), n) in &r.action_priority {
             println!("  ACTION_PRIORITY user {user:08x} ability {word} byte10 {prio} x{n}");
+        }
+        for ((at, reg, value), n) in &r.registers {
+            println!("  REG pc {at:08x} r{reg} {value:08x} x{n}");
         }
         for line in &r.candidates {
             println!("  CANDIDATES {line}");

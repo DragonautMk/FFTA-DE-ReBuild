@@ -42,9 +42,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   cancelled), not AI input (rom_data_gameplay.md#the-list-is-the-post-action-banner-queue).
 - Priority 100: 080C61D8 (USA 080C2940) gives it to each target group's last candidate and the
   last positive one before a sign change; 110/110 dumped groups match (--dump-candidates).
-- Missing: banner rejection rules, flag != 0 (never seen: all evaluations flag 0), profiles;
-  field names.
-- Resume: find who calls the evaluator with flag != 0 (static callers of 080C6B58).
+- Flag: bit 3 of AI-context byte 0x54AF (020156A7); no ROM site or observed store sets it, so
+  EUR always evaluates with flag 0 (rom_data_gameplay.md#the-evaluator-flag-is-always-0).
+- Missing: banner rejection rules, strategy profiles, unobserved unit fields; field names.
+- Resume: strategy profiles (what selects the AI context's mode bits 0/4), or stop DREF-10.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -189,8 +190,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: priority-100 rule in 080C61D8, matching 110 of 110 candidate groups.
-- Remaining work: banner rejection rules, flag != 0, strategy profiles, field names.
+- Last verified result: the evaluator flag is always 0 in EUR (static site list plus runtime watch).
+- Remaining work: banner rejection rules, strategy profiles, field names.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#where-priority-100-comes-from; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#the-evaluator-flag-is-always-0; docs/development/DECOMP_REFERENCE_TODO.md.

@@ -158,7 +158,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     stores 100 in the last candidate of each target group, and in the last positive
     candidate before a sign change; 110 of 110 dumped groups match
     ([priority 100](../rom_data_gameplay.md#where-priority-100-comes-from)).
-  - [ ] Why each announcement case rejects, flag ≠ 0 path, strategy profiles,
+  - [x] Evaluator flag: bit 3 of AI-context byte `0x54AF` (`020156A7`), which no code sets
+    (ROM site list and `--watch-writes` in three replays), so EUR always passes flag 0
+    ([flag](../rom_data_gameplay.md#the-evaluator-flag-is-always-0)).
+  - [ ] Why each announcement case rejects, strategy profiles,
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
