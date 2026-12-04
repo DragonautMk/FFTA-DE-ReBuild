@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "validation-checks-under-optimized-python",
+  "title": "Validation acceptance checks hold under optimized Python",
+  "kind": "fixed",
+  "platforms": [
+    "Linux workstation"
+  ],
+  "changes": [
+    "stage_validation.py states its acceptance checks with require(), which raises CheckFailed (an AssertionError) and is never skipped; the CLI verify and reuse calls run before their checks instead of inside assert expressions.",
+    "Importing stage_validation.py under python -O or PYTHONOPTIMIZE exits with an explanation, so drivers that import it cannot record PASS with skipped asserts.",
+    "validation_unit.run_unit refuses to start when the runner or a child environment is optimized, which also covers untracked drivers that use assert.",
+    "build_windows_stage.py replaces its asserts with argument errors and an explicit output check."
+  ],
+  "validation": [
+    "python3 -m unittest scripts.tests.test_stage_validation: a synthetic check() whose verify reports the wrong file count raises CheckFailed and writes no receipt; -O and PYTHONOPTIMIZE imports exit non-zero; the runner detects optimized child environments.",
+    "test_validation_unit, test_cold_storage and test_stage_validation: 71 tests pass."
+  ],
+  "limitations": [
+    "Untracked stage drivers keep their own assert statements; they are protected by the import and runner guards, not rewritten."
+  ],
+  "files": [
+    "scripts/stage_validation.py",
+    "scripts/validation_unit.py",
+    "scripts/build_windows_stage.py",
+    "scripts/tests/test_stage_validation.py",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

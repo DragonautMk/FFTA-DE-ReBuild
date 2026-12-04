@@ -216,7 +216,16 @@ def managed_prefix(base):
     return prefix
 
 
+def optimized_python(env_items=()):
+    """True when this runner or its Python children skip `assert` statements."""
+    child = dict(item.split('=', 1) for item in env_items if '=' in item)
+    return bool(sys.flags.optimize or os.environ.get('PYTHONOPTIMIZE') or child.get('PYTHONOPTIMIZE'))
+
+
 def run_unit(args, *, root=ROOT):
+    # Validation drivers state their acceptance checks with `assert`.
+    if optimized_python(args.env):
+        raise ValueError('Validation needs Python assertions: run without -O and unset PYTHONOPTIMIZE')
     root = root.resolve()
     admission = check_space(root, args, compact=True)
     keep_hot = getattr(args, 'keep_hot', None)

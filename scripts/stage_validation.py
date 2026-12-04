@@ -42,6 +42,12 @@ import subprocess
 import sys
 import tomllib
 
+if sys.flags.optimize:
+    # Stage drivers, including untracked ones that import this module, use
+    # `assert` for acceptance; -O would skip those checks and still record PASS.
+    raise SystemExit("Stage validation needs assertions: run Python without -O "
+                     "and with PYTHONOPTIMIZE unset.")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from validation_unit import run_unit  # noqa: E402
@@ -84,6 +90,16 @@ class Spec:
         return (self.revision[0] - 1, self.revision[1] - 1)
 
 
+class CheckFailed(AssertionError):
+    """An acceptance check failed. Raised by `require`, never skipped by -O."""
+
+
+def require(condition, message="acceptance check failed"):
+    """Acceptance check that also runs under `python -O` (unlike `assert`)."""
+    if not condition:
+        raise CheckFailed(message)
+
+
 def checksum(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -94,7 +110,7 @@ def save(path, data):
 
 def passed(path):
     data = json.loads(Path(path).read_text())
-    assert data["status"] == "PASS", data
+    require(data["status"] == "PASS", data)
     return data
 
 
@@ -109,7 +125,7 @@ def wine(exe, work, log, args, env=None, timeout=1800):
                           errors="replace", env=environment, timeout=timeout)
     text = proc.stdout + proc.stderr
     (work / log).write_text(text, encoding="utf-8")
-    assert proc.returncode == 0, f"{log}: exit {proc.returncode}"
+    require(proc.returncode == 0, f"{log}: exit {proc.returncode}")
     return text
 
 
@@ -127,25 +143,25 @@ def check_sources(spec, dataset):
     """Compare the new dataset with its predecessor and the ROM; return the resource sha."""
     old = tomllib.loads((spec.previous / "manifest.toml").read_text())
     new = tomllib.loads((dataset / "manifest.toml").read_text())
-    assert old["profile"] == new["profile"] == spec.profile and new["source_rom_sha256"] == spec.rom_hash
-    assert (old["extractor_revision"], old["decoder_revision"]) == spec.previous_revision
-    assert (new["extractor_revision"], new["decoder_revision"]) == spec.revision
-    assert new["resources"][:-1] == old["resources"]
-    assert new["coverage"] == [*old["coverage"], spec.resource]
+    require(old["profile"] == new["profile"] == spec.profile and new["source_rom_sha256"] == spec.rom_hash)
+    require((old["extractor_revision"], old["decoder_revision"]) == spec.previous_revision)
+    require((new["extractor_revision"], new["decoder_revision"]) == spec.revision)
+    require(new["resources"][:-1] == old["resources"])
+    require(new["coverage"] == [*old["coverage"], spec.resource])
     resource = new["resources"][-1]
-    assert (resource["id"], resource["path"], resource["format"]) == (spec.resource, spec.filename, spec.format)
-    assert resource["dependencies"] == spec.dependencies
+    require((resource["id"], resource["path"], resource["format"]) == (spec.resource, spec.filename, spec.format))
+    require(resource["dependencies"] == spec.dependencies)
     rom = spec.rom.read_bytes()
-    assert [(s["offset"], s["length"], s["role"]) for s in resource["sources"]] == spec.sources
+    require([(s["offset"], s["length"], s["role"]) for s in resource["sources"]] == spec.sources)
     for span in resource["sources"]:
         piece = rom[span["offset"]:span["offset"] + span["length"]]
-        assert span["sha256"] == hashlib.sha256(piece).hexdigest()
+        require(span["sha256"] == hashlib.sha256(piece).hexdigest())
     encoded = b"".join(rom[o:o + n] for o, n, _ in spec.sources)
-    assert (dataset / spec.filename).read_bytes() == encoded
+    require((dataset / spec.filename).read_bytes() == encoded)
     for existing in old["resources"]:
-        assert checksum(spec.previous / existing["path"]) == existing["sha256"], existing["path"]
-        assert checksum(dataset / existing["path"]) == existing["sha256"]
-    assert checksum(dataset / spec.filename) == resource["sha256"]
+        require(checksum(spec.previous / existing["path"]) == existing["sha256"], existing["path"])
+        require(checksum(dataset / existing["path"]) == existing["sha256"])
+    require(checksum(dataset / spec.filename) == resource["sha256"])
     return resource["sha256"], len(old["resources"]), len(new["resources"]) + 1
 
 
@@ -153,22 +169,24 @@ def check(spec):
     work = Path(os.environ["FFTA_VALIDATION_WORK"])
     stage = Path(os.environ["FFTA_STAGE_WORK"])
     cli_exe, test_exe = Path(os.environ["FFTA_STAGE_CLI"]), Path(os.environ["FFTA_STAGE_TEST"])
-    assert checksum(spec.rom) == spec.rom_hash
-    assert checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha
+    require(checksum(spec.rom) == spec.rom_hash)
+    require(checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha)
     resources = stage / "resources"
     resources.mkdir()
     created = cli(spec, cli_exe, work, "prepare", resources, "created")
     revision = resources / spec.rom_hash / "v1" / spec.label
     generation = (revision / "current").read_text().strip()
-    assert re.fullmatch(r"generation-[a-zA-Z0-9_-]+", generation)
+    require(re.fullmatch(r"generation-[a-zA-Z0-9_-]+", generation))
     dataset = revision / generation
-    assert created.endswith(f" directory={win(dataset)}")
+    require(created.endswith(f" directory={win(dataset)}"))
     resource_sha, unchanged, files = check_sources(spec, dataset)
-    assert sum(path.is_file() for path in dataset.iterdir()) == files
+    require(sum(path.is_file() for path in dataset.iterdir()) == files)
     before = inventory(resources)
-    assert f" files={files} runtime=offline" in cli(spec, cli_exe, work, "verify", dataset, "verified")
-    assert cli(spec, cli_exe, work, "prepare", resources, "reused").endswith(f" directory={win(dataset)}")
-    assert inventory(resources) == before
+    verified = cli(spec, cli_exe, work, "verify", dataset, "verified")
+    require(f" files={files} runtime=offline" in verified, f"verify did not accept the dataset: {verified}")
+    reused = cli(spec, cli_exe, work, "prepare", resources, "reused")
+    require(reused.endswith(f" directory={win(dataset)}"), f"prepare did not reuse the dataset: {reused}")
+    require(inventory(resources) == before)
     # The stage unit keeps the dataset manifest as evidence; the receipt keeps its hash.
     receipt = dict(status="PASS", revision=spec.label, dataset=dataset.relative_to(stage).as_posix(),
                    manifest_sha256=checksum(dataset / "manifest.toml"), resource_sha256=resource_sha,
@@ -180,10 +198,10 @@ def check(spec):
     env = dict(FFTA_STATE_TEST_ROM=win(spec.rom), **{k: win(paths[v]) for k, v in spec.test_env.items()})
     log = wine(test_exe, work, "wine-test.log",
                [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout)
-    assert "1 passed; 0 failed; 0 ignored" in log
+    require("1 passed; 0 failed; 0 ignored" in log)
     result = passed(test_result)
-    assert all(result.get(key) == value for key, value in spec.expected.items()), result
-    assert inventory(resources) == before
+    require(all(result.get(key) == value for key, value in spec.expected.items()), result)
+    require(inventory(resources) == before)
     result.update(receipt, ordinary="pending", translated="pending", linux="pending", usa="pending",
                   native_windows="pending")
     save(work / "result.json", result)
@@ -204,11 +222,11 @@ def under_wine(spec, script):
         space_exception=SPACE_EXCEPTION,
         command=["/usr/bin/env", f"WINEDLLOVERRIDES={DLL_OVERRIDES}", sys.executable, str(script), "check"],
     ), root=WINE_ROOT)
-    assert passed(unit / "unit-result.json")["wine_server_drained"]
+    require(passed(unit / "unit-result.json")["wine_server_drained"])
     result = passed(unit / "evidence/result.json")
     dataset = stage / result["dataset"]
-    assert checksum(dataset / "manifest.toml") == result["manifest_sha256"]
-    assert checksum(dataset / spec.filename) == result["resource_sha256"]
+    require(checksum(dataset / "manifest.toml") == result["manifest_sha256"])
+    require(checksum(dataset / spec.filename) == result["resource_sha256"])
     result.update(wine_unit=unit.relative_to(ROOT).as_posix(), wine_server_drained=True)
     shutil.copyfile(script, stage / "driver.py")
     save(stage / "result.json", result)

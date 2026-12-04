@@ -1,9 +1,12 @@
-"""Stage dataset retention with synthetic units: no ROM, Wine or Cargo."""
+"""Stage validation with synthetic units: no ROM, Wine or Cargo."""
 import contextlib
+import hashlib
+import os
 import io
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import disk_report
 import stage_validation as stage
+import validation_unit
 
 ROM = "a" * 64
 
@@ -110,6 +114,54 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(rules[381], "handoff names 'e381'")
         self.assertIn("superseded", rules[380])
         self.assertEqual(rules[379], "FAIL: owner decides")
+
+
+class OptimizedPythonTests(unittest.TestCase):
+    """Acceptance checks must hold whatever the interpreter's -O setting."""
+
+    def test_optimized_python_cannot_load_the_library(self):
+        scripts = Path(stage.__file__).parent
+        for flags, env in (([sys.executable, "-O"], {}), ([sys.executable], {"PYTHONOPTIMIZE": "1"})):
+            proc = subprocess.run([*flags, "-c", "import stage_validation"], cwd=scripts, capture_output=True,
+                                  text=True, env=dict(os.environ, **env))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("needs assertions", proc.stderr)
+
+    def test_runner_refuses_optimized_children(self):
+        self.assertTrue(validation_unit.optimized_python(["PYTHONOPTIMIZE=2"]))
+        self.assertFalse(validation_unit.optimized_python(["PYTHONOPTIMIZE=", "OTHER=1"]))
+
+    def test_failing_verify_writes_no_receipt(self):
+        temp = tempfile.TemporaryDirectory(prefix="ffta check ")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        rom, previous, work, staging = root / "rom.gba", root / "previous", root / "work", root / "stage"
+        for path in (previous, work, staging):
+            path.mkdir()
+        rom.write_bytes(b"synthetic rom")
+        (previous / "manifest.toml").write_text("revision = 1\n")
+        spec = stage.Spec(task="e900", revision=(390, 389), previous=previous,
+                          previous_manifest_sha=hashlib.sha256(b"revision = 1\n").hexdigest(),
+                          resource="r", filename="r.json", format="raw", sources=[], test="t",
+                          test_env={}, rom=rom, rom_hash=hashlib.sha256(b"synthetic rom").hexdigest())
+
+        def cli(spec, exe, work, verb, target, expected):
+            if expected == "created":
+                generation = target / spec.rom_hash / "v1" / spec.label / "generation-abc"
+                generation.mkdir(parents=True)
+                (generation / "manifest.toml").write_text("new")
+                (generation.parent / "current").write_text("generation-abc\n")
+                return f"ROM_DATA action=created directory={stage.win(generation)}"
+            # The CLI rejects one file: the count differs from the dataset's.
+            return "ROM_DATA action=verified files=0 runtime=offline"
+
+        env = {"FFTA_VALIDATION_WORK": str(work), "FFTA_STAGE_WORK": str(staging),
+               "FFTA_STAGE_CLI": "cli.exe", "FFTA_STAGE_TEST": "test.exe"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(stage, "cli", cli), \
+                mock.patch.object(stage, "check_sources", return_value=("0" * 64, 0, 1)):
+            with self.assertRaisesRegex(stage.CheckFailed, "verify did not accept"):
+                stage.check(spec)
+        self.assertEqual(sorted(path.name for path in work.iterdir()), [])
 
 
 if __name__ == "__main__":

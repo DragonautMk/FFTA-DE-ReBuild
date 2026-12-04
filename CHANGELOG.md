@@ -5,6 +5,30 @@ Edit the structured records, then run `python3 scripts/project_memory.py render`
 Release notes are in [docs/releases](docs/releases/); the full monthly history is in
 [docs/changelog](docs/changelog/).
 
+## 2026-12-04 — Validation acceptance checks hold under optimized Python
+
+Type: fixed. Platforms: Linux workstation.
+
+**Changes**
+
+- stage_validation.py states its acceptance checks with require(), which raises CheckFailed (an AssertionError) and is never skipped; the CLI verify and reuse calls run before their checks instead of inside assert expressions.
+- Importing stage_validation.py under python -O or PYTHONOPTIMIZE exits with an explanation, so drivers that import it cannot record PASS with skipped asserts.
+- validation_unit.run_unit refuses to start when the runner or a child environment is optimized, which also covers untracked drivers that use assert.
+- build_windows_stage.py replaces its asserts with argument errors and an explicit output check.
+
+**Validation**
+
+- python3 -m unittest scripts.tests.test_stage_validation: a synthetic check() whose verify reports the wrong file count raises CheckFailed and writes no receipt; -O and PYTHONOPTIMIZE imports exit non-zero; the runner detects optimized child environments.
+- test_validation_unit, test_cold_storage and test_stage_validation: 71 tests pass.
+
+**Limitations**
+
+- Untracked stage drivers keep their own assert statements; they are protected by the import and runner guards, not rewritten.
+
+Documentation: [IMPROVEMENT_TODO.md](docs/development/IMPROVEMENT_TODO.md).
+
+[Change record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json)
+
 ## 2026-12-03 — Add the workflow and disk-space improvement TODO
 
 Type: changed. Platforms: Linux workstation.

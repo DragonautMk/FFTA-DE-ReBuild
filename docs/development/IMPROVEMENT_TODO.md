@@ -110,7 +110,7 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
 
 ### Validation and recovery follow-ups, in priority order
 
-- [ ] **Keep required checks active under optimized Python.** In
+- [x] **Keep required checks active under optimized Python.** In
       [stage_validation.py](../../scripts/stage_validation.py), both the CLI
       verify and reuse commands are invoked inside `assert` expressions.
       Optimized Python skips the calls and can still write
@@ -118,6 +118,11 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       into ordinary control flow, or refuse optimized execution at the entry
       point before starting a unit. Acceptance requires a failing verify to
       prevent a PASS receipt with either interpreter setting.
+      Done 4 December 2026: the library checks with `require()` (raises
+      `CheckFailed`, an `AssertionError`), runs the CLI calls outside the
+      checks and refuses to import under `-O` or `PYTHONOPTIMIZE`;
+      `validation_unit.run_unit` refuses optimized runners and children, which
+      also protects untracked drivers that use `assert`.
 - [ ] **Retry only the reader after successful CLI verification.** The
       [E680 retry](../rom_data_audio.md#e680-european-conditional-note-runtime)
       reused a retained dataset through a private driver. Add this path to

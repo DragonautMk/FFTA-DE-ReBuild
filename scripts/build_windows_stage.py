@@ -62,7 +62,8 @@ def cargo(stage, image, args, log):
     exe, = [m["executable"] for m in messages if m.get("reason") == "compiler-artifact"
             and m["target"]["name"] == "recomp" and m["target"]["kind"] == ["bin"] and m.get("executable")]
     exe = Path(exe)
-    assert exe.is_relative_to(cache) and exe.read_bytes()[:2] == b"MZ", exe
+    if not (exe.is_relative_to(cache) and exe.read_bytes()[:2] == b"MZ"):
+        raise SystemExit(f"{log}: unexpected Cargo output {exe}")
     return exe
 
 
@@ -72,8 +73,10 @@ def main():
     parser.add_argument("--keep-cache", action="store_true", help="keep <stage>/cargo-target")
     args = parser.parse_args()
     stage = args.stage.resolve()
-    assert stage.is_relative_to(ROOT / "stage") and stage != ROOT / "stage", "use a stage/<task> directory"
-    assert stage != ROOT / "stage/e614-validation", "e614 holds the shared canonical cache"
+    if not stage.is_relative_to(ROOT / "stage") or stage == ROOT / "stage":
+        parser.error("use a stage/<task> directory")
+    if stage == ROOT / "stage/e614-validation":
+        parser.error("e614 holds the shared canonical executables")
     image = f"ffta-toolchain-windows:{current_tag(RECIPES['windows'])}"
     subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL, check=True)
     before = tree_state()
