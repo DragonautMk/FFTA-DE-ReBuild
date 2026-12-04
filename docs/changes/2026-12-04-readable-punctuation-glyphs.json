@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "readable-punctuation-glyphs",
+  "title": "Readable EUR punctuation checked on shape and position",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`text_short::PUNCTUATION_GLYPHS` maps 11 glyphs to . , : ' - ! ? \u00a1 \u00bf ( ); `glyph_char` returns them.",
+    "A ROM-gated test checks each mark's solid row groups and its neighbors across all five languages: Spanish-only, string-initial and paired inverted marks, apostrophes between letters and absent from Spanish, mirrored parentheses with equal counts.",
+    "docs/rom_data_text.md documents the rules; DREF-11 is ticked."
+  ],
+  "validation": [
+    "Host `cargo test --locked -p gba-core --lib reference_field_names -- --include-ignored` with the EUR ROM: 6 passed, no warnings.",
+    "Readable glyphs reach 99.69\u201399.91% of pointer-catalog glyphs per language."
+  ],
+  "limitations": [
+    "Rare symbols (24\u201382 uses per language) and the capital accented I glyphs remain unmapped.",
+    "Archive (script) text was not measured; only the nine pointer catalogs."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/text_short.rs",
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_text.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_text.md"
+  ]
+}

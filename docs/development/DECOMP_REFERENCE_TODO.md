@@ -90,7 +90,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   in the debug tools and replay traces.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
-- [ ] DREF-11 Glyph-to-Unicode mapping for readable names. Done: digits, A–Z,
-  a–z and 29 accented letters (`text_short::glyph_char`), checked against the
-  font and per-language spelling ([readable glyph names](../rom_data_text.md#readable-glyph-names)).
-  Missing: punctuation and the capital accented I glyphs `0A`/`0B`, 1.3–1.9% of the glyphs.
+- [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
+  accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
+  on the font and on its use in the five languages ([readable glyph
+  names](../rom_data_text.md#readable-glyph-names)); 99.7–99.9% of pointer-catalog
+  glyphs read. Rare symbols and the capital accented I glyphs `0A`/`0B` stay `{gNNN}`.

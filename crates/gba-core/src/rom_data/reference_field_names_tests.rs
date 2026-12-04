@@ -118,13 +118,14 @@ fn glyph_char_covers_digits_letters_and_accents() {
     assert_eq!((glyph_char(0xb0), glyph_char(0xc9)), (Some('A'), Some('Z')));
     assert_eq!((glyph_char(0xca), glyph_char(0xe3)), (Some('a'), Some('z')));
     assert_eq!((glyph_char(0x1b), glyph_char(0x24)), (Some('ä'), Some('ñ')));
-    assert_eq!((glyph_char(0xa5), glyph_char(0xe4), glyph_char(0x0a), glyph_char(0x80b0)), (None, None, None, None));
+    assert_eq!((glyph_char(0x01), glyph_char(0xe4)), (Some('¿'), Some('.')));
+    assert_eq!((glyph_char(0xa5), glyph_char(0xef), glyph_char(0x0a), glyph_char(0x80b0)), (None, None, None, None));
     let text = Text {
         source_offset: 0,
         encoding: Encoding::Extended,
-        units: vec![Unit::Glyph { index: 0xb0 }, Unit::ControlByte { value: 0x40 }, Unit::Glyph { index: 0x17 }, Unit::Glyph { index: 0xe4 }],
+        units: vec![Unit::Glyph { index: 0xb0 }, Unit::ControlByte { value: 0x40 }, Unit::Glyph { index: 0x17 }, Unit::Glyph { index: 0xef }],
     };
-    assert_eq!(text.readable(), "A{40}ß{g0e4}");
+    assert_eq!(text.readable(), "A{40}ß{g0ef}");
 }
 
 /// Font slot pixel: 4bpp 8x8 tiles, tiles 0/1 the left column (top/bottom), 2/3 the right.
@@ -258,4 +259,99 @@ fn accented_glyphs_agree_with_font_and_languages() {
         let top = if plain.is_ascii_lowercase() { 5 } else { 3 };
         assert_eq!(mark(&rom, index, top), accent, "{c}");
     }
+}
+
+/// Runs of consecutive rows holding solid pixels in the left tile column, and the widest row.
+fn solid_groups(rom: &[u8], index: u16) -> (Vec<(usize, usize)>, usize) {
+    let rows = solid_rows(rom, index, 0..16, 0);
+    let mut groups: Vec<(usize, usize)> = Vec::new();
+    for (y, _) in rows.iter().enumerate().filter(|(_, r)| !r.is_empty()) {
+        match groups.last_mut() {
+            Some(last) if last.1 + 1 == y => last.1 = y,
+            _ => groups.push((y, y)),
+        }
+    }
+    (groups, rows.iter().map(BTreeSet::len).max().unwrap())
+}
+
+#[test]
+#[ignore = "requires user-owned EUR ROM via FFTA_TEST_ROM"]
+fn punctuation_glyphs_agree_with_shape_and_position() {
+    use super::text_catalogs::Catalog;
+    use super::text_short::{glyph_char, Unit, PUNCTUATION_GLYPHS};
+    let rom = std::fs::read(std::env::var("FFTA_TEST_ROM").unwrap()).unwrap();
+    let text = Catalog::from_rom(&rom).unwrap().decoded;
+    // Neighbors of each glyph use: S start, E end, L letter, D digit, _ space command 40 73.
+    #[derive(Default)]
+    struct Uses {
+        languages: [usize; 5],
+        around: Vec<(char, char)>,
+        opened_strings: usize,
+        closed_strings: usize,
+    }
+    let mut uses: BTreeMap<u16, Uses> = BTreeMap::new();
+    for catalog in &text.pointer_catalogs {
+        for (language, table) in catalog.languages.iter().enumerate() {
+            for &entry in &table.entries {
+                let units = &text.strings[usize::from(entry)].units;
+                let class = |i: Option<usize>| match i.and_then(|i| units.get(i)) {
+                    None if i.is_none() => 'S',
+                    None => 'E',
+                    Some(Unit::Glyph { index }) => match glyph_char(*index) {
+                        Some(c) if c.is_alphabetic() => 'L',
+                        Some(c) if c.is_ascii_digit() => 'D',
+                        _ => 'g',
+                    },
+                    Some(Unit::ControlByte { value: 0x40 }) if matches!(units.get(i.unwrap() + 1), Some(Unit::ControlByte { value: 0x73 })) => '_',
+                    Some(Unit::ControlByte { .. }) => 'c',
+                };
+                let glyphs: BTreeSet<u16> = units.iter().filter_map(|u| match *u { Unit::Glyph { index } => Some(index), _ => None }).collect();
+                for (i, unit) in units.iter().enumerate() {
+                    if let Unit::Glyph { index } = *unit {
+                        let entry = uses.entry(index).or_default();
+                        entry.languages[language] += 1;
+                        entry.around.push((class(i.checked_sub(1)), class(Some(i + 1))));
+                        if i == 0 {
+                            entry.opened_strings += 1;
+                            let closer = match index { 0x01 => 0xea, 0x30 => 0xeb, _ => 0 };
+                            entry.closed_strings += usize::from(glyphs.contains(&closer));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let share = |index: u16, accept: &dyn Fn(char, char) -> bool| {
+        let around = &uses[&index].around;
+        around.iter().filter(|&&(a, b)| accept(a, b)).count() as f64 / around.len() as f64
+    };
+    for &(index, c) in &PUNCTUATION_GLYPHS {
+        let (groups, width) = solid_groups(&rom, index);
+        let u = &uses[&index];
+        let one = |lo: usize, hi: usize| groups.len() == 1 && groups[0].0 >= lo && groups[0].1 <= hi;
+        let stroke_then_dot = groups.len() == 2 && groups[0].1 - groups[0].0 >= 2 && groups[1].1 - groups[1].0 <= 1;
+        let dot_then_stroke = groups.len() == 2 && groups[0].1 - groups[0].0 <= 1 && groups[1].1 - groups[1].0 >= 2;
+        let (shape, position) = match c {
+            '.' => (one(10, 12) && width == 1, share(index, &|a, b| a == 'L' && "E_g".contains(b)) > 0.5),
+            ',' => (groups.len() == 1 && groups[0].1 >= 13, share(index, &|a, b| (a == 'L' && b == '_') || (a == 'D' && b == 'D')) > 0.8),
+            ':' => (groups.len() == 2 && groups.iter().all(|g| g.1 - g.0 <= 1), share(index, &|_, b| "_E".contains(b)) > 0.8),
+            '\'' => (one(3, 6), share(index, &|a, b| a == 'L' && b == 'L') > 0.9 && u.languages[4] == 0),
+            '-' => (one(7, 9) && groups[0].0 == groups[0].1 && width >= 3, share(index, &|a, b| a == 'L' && b == 'L') > 0.7),
+            '!' | '?' => (stroke_then_dot && (width == 1) == (c == '!'), share(index, &|_, b| "E_".contains(b)) > 0.7),
+            '¡' | '¿' => (
+                dot_then_stroke && (width == 1) == (c == '¡'),
+                u.languages[..4].iter().all(|&n| n == 0)
+                    && u.opened_strings * 10 >= u.around.len() * 9
+                    && u.closed_strings * 10 >= u.opened_strings * 9,
+            ),
+            '(' | ')' => (one(3, 13) && groups[0].1 - groups[0].0 >= 8, true),
+            _ => panic!("no rule for {c}"),
+        };
+        assert!(shape, "{c}: shape {groups:?} width {width}");
+        assert!(position, "{c}: position {:?}", u.languages);
+    }
+    // Parentheses mirror each other and pair up in every language.
+    let mirrored: Vec<_> = solid_rows(&rom, 0xf7, 0..16, 0).iter().map(|r| r.iter().map(|x| 5 - x).collect::<BTreeSet<_>>()).collect();
+    assert_eq!(mirrored, solid_rows(&rom, 0xf8, 0..16, 0));
+    assert_eq!(uses[&0xf7].languages, uses[&0xf8].languages);
 }

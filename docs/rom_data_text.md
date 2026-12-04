@@ -1022,7 +1022,25 @@ independent checks in `accented_glyphs_agree_with_font_and_languages`:
 
 The capital accented I glyphs `0A` (Italian) and `0B` (Spanish) are bare stems
 without the capital's serifs. Their bodies do not match `I`, so they stay
-unmapped. With letters, digits and accents, 98.1–98.7% of the glyphs in the
-nine pointer catalogs are readable, depending on the language. Most of the rest
-are punctuation. It is used at similar rates in every language, needs its own
-check and stays unmapped.
+unmapped.
+
+`text_short::PUNCTUATION_GLYPHS` adds 11 punctuation marks. Each one passes
+`punctuation_glyphs_agree_with_shape_and_position` on two independent grounds:
+the solid-pixel row groups of its left tile column, and its neighbors in all
+five languages.
+
+| Glyph | Char | Shape | Position |
+|---|---|---|---|
+| `E4` | `.` | one dot, rows 10–12 | over 50% after a letter, before end, space or another mark |
+| `EC` | `,` | one group reaching row 13 | over 80% between a letter and a space, or between digits |
+| `EE` | `:` | two dots | over 80% before a space or the end |
+| `F4` | `'` | one group in rows 3–6 | over 90% between letters, never in Spanish |
+| `FE` | `-` | one row in rows 7–9, at least 3 wide | over 70% between letters |
+| `EB` / `EA` | `!` / `?` | stroke above a dot, 1 or 3 wide | over 70% before the end or a space |
+| `30` / `01` | `¡` / `¿` | dot above a stroke, 1 or 3 wide | Spanish only, at least 90% string-initial and closed by `!` / `?` |
+| `F7` / `F8` | `(` / `)` | one tall group, mirror images | equal counts in every language |
+
+With letters, digits, accents and punctuation, 99.69–99.91% of the glyphs in
+the nine pointer catalogs are readable. What remains is 24–82 uses per language
+of rare symbols, several of them standalone between spaces, and the capital
+accented I glyphs. They render as `{gNNN}`.

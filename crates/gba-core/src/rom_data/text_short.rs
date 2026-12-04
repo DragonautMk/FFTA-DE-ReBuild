@@ -49,15 +49,38 @@ pub const ACCENTED_GLYPHS: [(u16, char); 29] = [
     (0x2c, 'ü'),
 ];
 
+/// Punctuation: (glyph ID, character), each checked on its shape and its position in text
+/// (docs/rom_data_text.md, "Readable glyph names").
+pub const PUNCTUATION_GLYPHS: [(u16, char); 11] = [
+    (0x01, '¿'),
+    (0x30, '¡'),
+    (0xe4, '.'),
+    (0xea, '?'),
+    (0xeb, '!'),
+    (0xec, ','),
+    (0xee, ':'),
+    (0xf4, '\''),
+    (0xf7, '('),
+    (0xf8, ')'),
+    (0xfe, '-'),
+];
+
 /// Readable character of an EUR glyph ID, for diagnostics and tools only; text stays glyph IDs.
-/// Covers digits 0A6..=0AF, A–Z 0B0..=0C9, a–z 0CA..=0E3 and [`ACCENTED_GLYPHS`], checked
-/// against the font (docs/rom_data_text.md, "Readable glyph names"). Others return None.
+/// Covers digits 0A6..=0AF, A–Z 0B0..=0C9, a–z 0CA..=0E3, [`ACCENTED_GLYPHS`] and
+/// [`PUNCTUATION_GLYPHS`], checked against the font (docs/rom_data_text.md, "Readable glyph
+/// names"). Others return None.
 pub fn glyph_char(index: u16) -> Option<char> {
     let (base, first) = match index {
         0xa6..=0xaf => (0xa6, b'0'),
         0xb0..=0xc9 => (0xb0, b'A'),
         0xca..=0xe3 => (0xca, b'a'),
-        _ => return ACCENTED_GLYPHS.iter().find(|&&(id, _)| id == index).map(|&(_, c)| c),
+        _ => {
+            return ACCENTED_GLYPHS
+                .iter()
+                .chain(&PUNCTUATION_GLYPHS)
+                .find(|&&(id, _)| id == index)
+                .map(|&(_, c)| c)
+        }
     };
     Some(char::from(first + (index - base) as u8))
 }
