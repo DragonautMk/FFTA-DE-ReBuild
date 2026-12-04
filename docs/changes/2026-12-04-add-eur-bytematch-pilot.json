@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "add-eur-bytematch-pilot",
+  "title": "Generate a ByteMatch report for one verified EUR Thumb routine",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Build one generic EUR Thumb byte-load routine from independent C and compare it with a relocatable reference generated from the local authenticated ROM.",
+    "Write a scoped objdiff report with a source link. Keep the ROM and both comparison objects out of the report and document the local upload route."
+  ],
+  "validation": [
+    "ARM GCC 14.2.1 and objdiff 3.8.3 matched one function and four code bytes. Independent byte comparison and deterministic regeneration passed. Changing the load offset produced zero matched functions and bytes; an unsupported ROM left existing files untouched (bytematch-eur-pilot-hb61xoge)."
+  ],
+  "limitations": [
+    "The report covers one EUR routine. Public ingestion, source lookup on ByteMatch, USA and wider matching coverage remain open."
+  ],
+  "files": [
+    "matching/eur_pilot.c",
+    "scripts/bytematch_report.py",
+    "docs/development/ROM_COVERAGE.md"
+  ],
+  "references": [
+    "docs/development/ROM_COVERAGE.md"
+  ]
+}

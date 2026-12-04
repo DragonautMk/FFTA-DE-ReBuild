@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish the FFTA EUR pilot report to ByteMatch
+ConditionPathExists=%h/.config/ffta-bytematch/token.cred
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/ffta-bytematch/settings
+StateDirectory=ffta-bytematch
+UMask=0077
+LoadCredentialEncrypted=bytematch.token:%h/.config/ffta-bytematch/token.cred
+TimeoutStartSec=90s
+ExecStart=/usr/bin/python3 ${FFTA_BYTEMATCH_SCRIPT} --rom ${FFTA_BYTEMATCH_ROM} --compiler ${FFTA_BYTEMATCH_COMPILER} --objdiff ${FFTA_BYTEMATCH_OBJDIFF}

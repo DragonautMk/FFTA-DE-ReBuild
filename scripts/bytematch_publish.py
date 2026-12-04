@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Publish the EUR pilot report for the current public decomp commit."""
+
+import argparse
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+from bytematch_report import SOURCE, executable, generate_report, reference_code
+
+
+REPO = 'DragonautMk/FFTA-DE-ReBuild'
+VERSION = 'EUR-pilot'
+TIMEOUT = 20
+
+
+def published_commit():
+    with urlopen(f'https://api.github.com/repos/{REPO}/git/ref/heads/decomp',
+                 timeout=TIMEOUT) as response:
+        commit = json.load(response)['object']['sha']
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('GitHub returned an invalid commit ID')
+    return commit
+
+
+def report_for(commit, rom, compiler, objdiff):
+    with urlopen(f'https://raw.githubusercontent.com/{REPO}/{commit}/{SOURCE}',
+                 timeout=TIMEOUT) as response:
+        source_bytes = response.read(64 * 1024 + 1)
+    if len(source_bytes) > 64 * 1024:
+        raise ValueError('Published pilot source exceeds its size limit')
+    with tempfile.TemporaryDirectory(prefix='ffta-bytematch-source-') as name:
+        source = Path(name) / SOURCE.name
+        source.write_bytes(source_bytes)
+        return generate_report(reference_code(rom), executable(compiler), executable(objdiff), source)
+
+
+def upload(report, commit, credential):
+    token = credential.read_text(encoding='ascii').strip()
+    if not token or not token.isprintable():
+        raise ValueError('The ByteMatch credential is empty or invalid')
+    query = urlencode({'version': VERSION, 'commit': commit})
+    connection = http.client.HTTPSConnection('bytematch.dev', timeout=TIMEOUT)
+    try:
+        connection.request('POST', f'/api/v1/projects/{REPO}/reports?{query}',
+                           body=json.dumps(report).encode('utf-8'), headers={
+                               'Authorization': f'Bearer {token}',
+                               'Content-Type': 'application/json',
+                           })
+        with connection.getresponse() as response:
+            if not 200 <= response.status < 300:
+                raise ValueError(f'ByteMatch rejected the upload (HTTP {response.status})')
+            if VERSION not in json.load(response).get('stored', []):
+                raise ValueError('ByteMatch did not confirm the EUR pilot version')
+    finally:
+        connection.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rom', required=True, type=Path)
+    parser.add_argument('--compiler', default='arm-none-eabi-gcc')
+    parser.add_argument('--objdiff', default='objdiff-cli')
+    parser.add_argument('--dry-run', action='store_true', help='Build the report without uploading it')
+    args = parser.parse_args()
+    try:
+        commit = published_commit()
+        if args.dry_run:
+            report_for(commit, args.rom, args.compiler, args.objdiff)
+            print(f'ByteMatch report generated for {commit}')
+            return
+        state = Path(os.environ['STATE_DIRECTORY'])
+        previous = state / 'last-upload'
+        if previous.is_file() and previous.read_text(encoding='ascii').strip() == commit:
+            return
+        credential = Path(os.environ['CREDENTIALS_DIRECTORY']) / 'bytematch.token'
+        report = report_for(commit, args.rom, args.compiler, args.objdiff)
+        upload(report, commit, credential)
+        pending = state / 'last-upload.tmp'
+        pending.write_text(f'{commit}\n', encoding='ascii')
+        pending.replace(previous)
+        print(f'Published {VERSION} to ByteMatch for {commit}')
+    except (OSError, ValueError, KeyError, http.client.HTTPException, subprocess.SubprocessError) as error:
+        parser.exit(1, f'ByteMatch publication failed: {error}\n')
+
+
+if __name__ == '__main__':
+    main()
