@@ -6,11 +6,17 @@
 
 <p align="center">
   <b>An independently maintained native recompilation project for Final Fantasy Tactics Advance.</b><br>
-  Portable desktop builds, widescreen options and tools for players and developers.
+  Portable desktop builds, widescreen options and an Android preview.
 </p>
 
 <p align="center">
-  <a href="https://github.com/DragonautMk/FFTARecomp"><img src="https://img.shields.io/badge/repository-DragonautMk%2FFFTARecomp-blue" alt="Project repository"></a>
+  <a href="https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest">Download</a> ·
+  <a href="https://quiverlauncher.com/apps/final-fantasy-tactics-advance-ffta-de-rebuild">Quiver Launcher</a> ·
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves">ByteMatch</a> ·
+  <a href="https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/">ROM coverage map</a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/desktop-Windows%20%7C%20Linux-blue" alt="Desktop platforms">
   <img src="https://img.shields.io/badge/built%20with-Rust-orange" alt="Rust">
 </p>
@@ -20,26 +26,74 @@
 ## ✨ What is this?
 
 **FFTA DE-ReBuild** recompiles *Final Fantasy Tactics Advance* from a ROM supplied by
-the player into a native program. The desktop project supports USA and European
-ROMs and provides portable Windows and Linux builds without a console BIOS.
-The Linux archive has been tested on Ubuntu 26.04 x86_64; Steam Deck support
-has not been verified for that archive.
+the player into a native program. To play on Windows or Linux, use your own
+supported USA or European `.gba` file. The desktop builds run without a console
+BIOS.
 
 Formerly named FFTARecomp, this repository is an independently maintained fork of
 [Jorge262007/FFTARecomp](https://github.com/Jorge262007/FFTARecomp), which is
 based on [gba-recomp](https://github.com/JRickey/gba-recomp) by JRickey.
-Its development, documentation and releases are separate from the original
-project. For this fork, use the [project repository](https://github.com/DragonautMk/FFTARecomp)
-and its [releases page](https://github.com/DragonautMk/FFTARecomp/releases);
-availability and version numbers may differ from upstream. Existing executable names,
-package filenames and data directories retain `FFTARecomp` for compatibility.
+Executable names, packages and data directories retain `FFTARecomp` for
+compatibility.
 
-This fork has been developed with the help of AI. Current development focuses
-on decompiling the game and then recompiling it. The game is already playable,
-while this work continues.
+This fork has been developed with the help of AI. The game is playable while
+work continues on matching original GBA routines and extracting ROM resources.
 
-The Android port is maintained in a separate source tree; see its
-[README](AndroidPort/README.md) for its own instructions and status.
+## 🚀 Installation
+
+The current release is **v1.2.1**, with Windows and Linux portable builds,
+Linux and Steam Deck installer archives, and an Android ARM64 preview.
+[Latest downloads](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest) ·
+[v1.2.1 release notes](docs/releases/v1.2.1.md)
+
+### Quiver Launcher
+
+Quiver puts the desktop build in your library so you can install it, launch it
+and check for updates from one place. [Download Quiver Launcher](https://quiverlauncher.com/download/)
+
+1. Install the game for your desktop platform.
+   [FFTA DE-ReBuild on Quiver](https://quiverlauncher.com/apps/final-fantasy-tactics-advance-ffta-de-rebuild)
+2. Select **Play** and choose your supported ROM in the game's first-launch picker.
+
+Desktop packages built from the development branch add pre-launch ROM
+validation and controls for display mode, aspect ratio, FPS overlay and master
+volume in Quiver 4.1 or later.
+The [desktop integration guide](docs/portable.md#quiver-launcher-desktop-integration)
+covers setup and how to locate portable saves for backup.
+
+### Windows
+
+1. Extract `FFTARecomp-windows-portable.zip` to a writable folder.
+2. Run `FFTARecomp.exe` and choose your own FFTA USA/Europe ROM on first launch.
+
+### Linux / Steam Deck
+
+Extract the native `FFTARecomp-linux-portable.tar.gz` and run:
+
+```bash
+tar -xzf FFTARecomp-linux-portable.tar.gz
+cd FFTARecomp-portable
+./FFTARecomp
+```
+
+Choose your own FFTA USA/Europe ROM on first launch. The portable archive has
+been tested on Ubuntu 26.04 x86_64. The release includes a separate Steam Deck
+installer archive, with testing on Deck hardware still pending.
+[Linux runtime requirements](docs/portable.md#start-on-ubuntu--linux-x86_64)
+
+By default, the desktop portable builds keep settings, cartridge saves, backups
+and standard save-state slots inside `Data`. Close the game before moving the
+portable folder or copying a save. To import progress from another emulator,
+back up any existing `Data/saves/ffta.sav` and copy your raw `.sav` to that path.
+[Portable storage and migration](docs/portable.md#import-existing-progress-and-settings)
+
+### Android ARM64 preview
+
+Install `FFTARecomp-android-arm64-preview.apk` and select your ROM in the app.
+The APK in the v1.2.1 release is `1.2.0-android-preview.7` (build 34). If you are
+upgrading from 1.1.2, follow the save migration steps for the separate preview app.
+[Android README](AndroidPort/README.md) ·
+[Save migration](AndroidPort/android/README.md#preview-migration-and-signing)
 
 ## 🎮 Features
 
@@ -57,7 +111,6 @@ The Android port is maintained in a separate source tree; see its
 - ↩️ **Undo save/load:** undo the last save-state operation.
 - 🛟 **Automatic save backups:** keep two startup copies and restore from the menu.
 - 🐧 **Native Linux version.**
-- 🕹️ **Steam Deck:** a target for Linux builds; the current portable archive has not been verified on the device.
 - 📦 **Portable on Windows:** extract, pick your ROM and keep all data in one folder.
 - 📦 **Portable on Linux:** keep settings, saves and cache in the game folder.
 - 🐳 **Docker builds:** compile Linux and Windows editions with containerized build dependencies.
@@ -121,37 +174,6 @@ then release all its controls to save it. Escape and Guide remain available.
 |--------|----------|
 | Manual length | Changes the length of the text bubbles |
 | Size | Changes the size of the text bubbles |
-
-## 🚀 Installation
-
-Check this fork’s [releases](https://github.com/DragonautMk/FFTARecomp/releases)
-for available packages, or build them from source using the instructions below.
-
-### Windows
-
-1. Extract `FFTARecomp-windows-portable.zip` to a writable folder.
-2. Run `FFTARecomp.exe` and choose your own FFTA USA/Europe ROM on first launch.
-3. Move the whole folder to keep ROM, settings, saves, backups and state slots.
-
-There is no installer. To import existing progress, close the game and copy your
-raw `.sav` to `Data/saves/ffta.sav`, keeping a copy of any existing destination.
-See [portable storage, migration and builds](docs/portable.md).
-
-### Linux / Steam Deck
-
-Extract the native `FFTARecomp-linux-portable.tar.gz` and run:
-
-```bash
-tar -xzf FFTARecomp-linux-portable.tar.gz
-cd FFTARecomp-portable
-./FFTARecomp
-```
-
-Choose your own FFTA USA/Europe ROM on first launch. Settings, cartridge saves,
-backups and state slots stay inside `Data`; move the whole folder while closed.
-No Wine or installation step is needed. The current native archive is tested
-on Ubuntu 26.04 x86_64; see [portable requirements and migration](docs/portable.md).
-Steam Deck compatibility for this host-built archive has not been verified.
 
 ## 🔨 Building from source
 
@@ -243,8 +265,9 @@ shared tools stay directly in `scripts/`.
 
 - 👻 In the first level, some sprite silhouettes may appear on screen for 1 to 3 seconds. They don't show up again for the rest of the game.
 
-To report a problem or suggest an improvement, use the
-[GitHub issue forms](https://github.com/DragonautMk/FFTA-DE-ReBuild/issues/new/choose).
+When reporting a bug, include the build version, your platform, the ROM region
+and steps to reproduce it.
+[Report a bug or suggest an improvement](https://github.com/DragonautMk/FFTA-DE-ReBuild/issues/new/choose)
 
 ## ⚠️ Good to know
 
@@ -253,7 +276,8 @@ To report a problem or suggest an improvement, use the
 > ### 🛡️ Windows or your antivirus shows a warning?
 > **The executables are not code-signed**, so Windows SmartScreen or your antivirus may show a warning. Click **More info → Run anyway**, or right-click the `.zip` → Properties → tick **Unblock** before extracting.
 >
-> If you have any doubts, you can check the **VirusTotal report** included in each release.
+> The release notes list the published packages and their validation results.
+> [Release notes](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest)
 
 ## Cartridge save backups
 
@@ -276,6 +300,20 @@ See [save state behavior and compatibility](docs/save_states.md); use ordinary
 in-game `.sav` saves for transfer to a GBA or another emulator.
 
 ## Development history and project skills
+
+### Public progress reports
+
+- **Code matching.** ByteMatch shows matched bytes and functions for a verified
+  sample of original European Thumb routines. Use the history to follow its
+  measured progress or open a unit to inspect its functions and any linked
+  source. The headline percentage applies to that sample.
+  [ByteMatch EUR Thumb leaf sample](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves)
+- **ROM resources.** The ROM coverage map shows identified data ranges and the
+  evidence for their use. Use it to find a resource family by name or address.
+  [Public ROM coverage map](https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/) ·
+  [Coverage guide](docs/development/ROM_COVERAGE.md)
+
+### Local reports and contributions
 
 For local reports, generate and open `index.html` at the repository root. It
 collects coverage maps, graphics inspectors and comparisons with search and
