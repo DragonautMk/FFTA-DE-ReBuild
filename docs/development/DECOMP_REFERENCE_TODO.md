@@ -67,8 +67,15 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
 - [ ] DREF-03 Masked matching for the 7 functions and 5 named addresses still
   unmapped (the 5,352-byte `sub_080C32C0` and the tiny jump stubs likely need
   call-graph anchoring, not byte probes).
-- [ ] DREF-04 Run with `--dataset` against the current verified dataset and record
-  each table's owning resources and uncovered bytes.
+- [x] DREF-04 Run with `--dataset` against the current verified dataset: EUR
+  e392-d391, manifest `0de4fedad3c3…` (186 files, the E680 PASS dataset), hot in
+  `stage/e680-validation/staging/.../e680-e392-stage-n4xhmas8/work/resources`.
+  Each mapped table is covered completely by a single resource: ability
+  `gameplay.linked-metadata28`, job `gameplay.linked-metadata52`, item `gameplay.item-records`,
+  mission `gameplay.mission-records70`, map `graphics.bg-descriptors`, MPlay and song
+  tables `audio.m4a-directory`. 17 of 205 mapped code entries overlap a resource. In
+  each case it is only `engine.thumb-pc-literals`, the 4–12 literal-pool bytes inside
+  the function. No data resource claims bytes the reference identifies as code.
 - [x] DREF-05 Name the opaque catalogs from the reference field layouts:
   `metadata52` (jobs), `metadata28` (abilities), `mission_records70` (missions).
   Name tables and EUR checks: [field names](../rom_data_gameplay.md#job-ability-and-mission-field-names).

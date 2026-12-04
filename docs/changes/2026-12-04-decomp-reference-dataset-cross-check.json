@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "decomp-reference-dataset-cross-check",
+  "title": "Reference tables and code cross-checked against the EUR dataset",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "DECOMP_REFERENCE_TODO ticks DREF-04 with the dataset cross-check result."
+  ],
+  "validation": [
+    "`decomp_reference_map.py --dataset` (5.8 s, read-only) on EUR e392-d391, whose manifest SHA-256 0de4fedad3c3... equals the E680 PASS evidence: every mapped table overlaps exactly one resource over its full size (ability 9,716 B, job 6,032, item 12,032, mission 35,840, map 14,256, MPlay 36, songs 5,120). 17 of 205 mapped code entries overlap only engine.thumb-pc-literals (4\u201312 B of literal pool each); no other resource overlaps reference code."
+  ],
+  "limitations": [
+    "The dataset copy sits in a staging unit whose own command failed; only its manifest hash ties it to the PASS evidence, and only the manifest was read.",
+    "Coverage of unmapped code and of regions the reference does not document is not assessed."
+  ],
+  "files": [
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}
