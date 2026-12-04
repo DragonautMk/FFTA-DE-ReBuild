@@ -133,7 +133,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     the half-HP rule for AI class 2 holds at its boundary on both positive cases. Zero MP
     changes no evaluator result with flag 0, so the reference's MP check is not in this path
     ([rule checks](../rom_data_gameplay.md#rule-checks-by-edited-re-runs)).
-  - [ ] More AI rules and strategy profiles (priority byte, AI condition, flag ≠ 0 path),
+  - [x] AI priority: the EUR predicate `08132E64` gates the evaluator. Its argument is
+    action byte `0x10`, filled from ability byte `0x1A` or, for ability-0 actions, job
+    byte `0x32`, or 100 (shown by ROM edits). 0 always rejects, 100 always keeps
+    ([AI priority](../rom_data_gameplay.md#ai-priority)).
+  - [ ] More AI rules and strategy profiles (AI condition, when the priority is 100, flag ≠ 0 path),
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

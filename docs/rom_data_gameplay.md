@@ -8513,3 +8513,33 @@ frame 1,150, and captured frames confirmed the route.
   including abilities with ROM costs 6–32. So with flag 0 this evaluator does
   not make the reference's MP check; any MP check happens elsewhere, or only on
   another path.
+
+#### AI priority
+
+The reference's priority predicate (`sub_0812F1DC`) is EUR `08132E64`, found by
+the mapper with BL and literal words masked. The evaluator calls it at
+`080C6E38` with the low 16 bits of `r7`. The probe logs every predicate call
+(argument, result, and whether it ran inside an evaluator call). It can also
+re-run an evaluator call with the predicate's result forced, or replace ROM
+bytes in the interpreter's in-memory copy (`--rom-poke OFFSET:VALUE`, applied
+after the state loads; the file is never changed). Results on the slot-8 Wait
+replay, with the predicate counts also taken from the two final-battle replays:
+
+- **The predicate gates the evaluator.** Forcing its result to 0 turned every
+  accepted call into 0. Forcing 1 accepted the calls that it had rejected.
+- **Its argument is byte `0x10` of the action record** passed to the evaluator.
+  This held on all 80 predicate calls in those re-runs. That byte is filled
+  before the evaluator runs, so editing ROM during the call changes nothing.
+- **Sources of that byte.** For an ability action it is the ability's ROM byte
+  `0x1A` (`metadata28`), or 100. For the ability-0 action it is byte `0x32` of
+  the user's job record (`metadata52`), or 100; byte `0x32` is not one of the
+  48 getter properties. Edits made before the run proved both sources. Job 63
+  byte `0x32` 65→44 and job 48 byte `0x32` 30→77 changed those users'
+  ability-0 values to 44 and 77; ability 293 byte `0x1A` 60→57 changed its
+  value to 57. Values not edited were unchanged. When the byte is 100 instead
+  is not established.
+- **The predicate's law at the ends.** Argument 100 returned 1 in all 84 + 59
+  logged calls. Argument 0 (made by setting ability 293 and job 62 to 0)
+  returned 0 in all 10 calls. Values in between gave both results, as a random
+  test would. The keep rate (about `priority/100` in the reference) is not
+  measured here.

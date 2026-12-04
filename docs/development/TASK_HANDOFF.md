@@ -27,8 +27,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Also verified: `--ai-variants` (168 calls in slot-8 and royal-valley slot-2/3, deterministic):
   half-HP rule for class 2 holds on 2 positive cases; MP 0 changes nothing with flag 0.
   Royal-valley inputs: Start 30, A 120/240, Wait cycles every 400 from frame 1150.
-- Missing: other AI rules/profiles, flag != 0 path; action records; field names.
-- Resume: hook the priority byte (+0x1A) or AI condition (+0x18) branch with `--ai-variants`.
+- Priority: predicate 08132E64 gates the evaluator; arg = action byte 0x10 from ability 0x1A or
+  job 0x32 (or 100), proven by `--rom-poke`; 0 rejects, 100 keeps.
+- Missing: AI condition (+0x18), when priority is 100, flag != 0 path, profiles; field names.
+- Resume: same slot-8 Wait replay with `--rom-poke` on ability byte 0x18.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -173,8 +175,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: half-HP rule on 2 positive cases in 2 states, 168 deterministic re-runs; MP 0 has no evaluator effect.
-- Remaining work: priority/condition rules, strategy profiles, flag != 0, action records, field names.
-- Errors or blockers: slot-7 and DS-20 need different inputs to reach AI turns.
+- Last verified result: AI priority sources and predicate gate proven by forced results and ROM pokes (interpreter).
+- Remaining work: AI condition byte, priority-100 cases, flag != 0 path, strategy profiles, field names.
+- Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#rule-checks-by-edited-re-runs; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#ai-priority; docs/development/DECOMP_REFERENCE_TODO.md.

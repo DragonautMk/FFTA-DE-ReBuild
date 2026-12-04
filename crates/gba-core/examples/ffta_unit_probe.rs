@@ -22,6 +22,11 @@ const SLOT_STRIDE: u32 = 0x108;
 const EVALUATOR: u32 = 0x080c_6b58;
 const EFFECT_DISPATCH: u32 = 0x080c_6eb4;
 const EFFECT_TABLE: u32 = 0x080c_6ebc;
+/// EUR copy of the reference AI-priority predicate (`sub_0812F1DC`, masked match).
+const PRIORITY_PREDICATE: u32 = 0x0813_2e64;
+/// EUR ability table (`metadata28`) and the reference's AI priority byte offset.
+const ABILITY_TABLE: usize = 0x0071_0e04;
+const AI_PRIORITY: usize = 0x1a;
 
 fn peek(m: &Machine, addr: u32, len: u32) -> Option<u32> {
     let (mem, mask): (&[u8], u32) = match addr >> 24 {
@@ -94,6 +99,46 @@ fn evaluate_variant(m: &mut Machine, saved: &[u8], edit: impl Fn(&mut Machine)) 
     None
 }
 
+/// Like [`evaluate_variant`], with an optional byte of the in-memory ROM copy changed for the
+/// run (the file is never touched; restored before returning) and an optional forced result
+/// for every priority-predicate call. Returns the result and the predicate arguments seen.
+fn evaluate_priority_variant(
+    m: &mut Machine,
+    saved: &[u8],
+    rom_edit: Option<(usize, u8)>,
+    force: Option<u32>,
+) -> Option<(u32, Vec<u32>)> {
+    m.load_state(saved).ok()?;
+    let old = rom_edit.and_then(|(at, _)| m.bus.rom.get(at).copied());
+    if let Some((at, value)) = rom_edit {
+        *m.bus.rom.get_mut(at)? = value;
+    }
+    let (ret, sp) = (m.cpu.regs[14] & !1, m.cpu.regs[13]);
+    let (mut out, mut args, mut pending) = (None, Vec::new(), Vec::<(u32, u32)>::new());
+    for _ in 0..2_000_000 {
+        let pc = m.cpu.regs[15];
+        if let Some(i) = pending.iter().rposition(|p| p.0 == pc && p.1 == m.cpu.regs[13]) {
+            pending.remove(i);
+            if let Some(v) = force {
+                m.cpu.regs[0] = v;
+            }
+        }
+        if pc == PRIORITY_PREDICATE {
+            args.push(m.cpu.regs[0]);
+            pending.push((m.cpu.regs[14] & !1, m.cpu.regs[13]));
+        }
+        m.step();
+        if m.cpu.regs[15] == ret && m.cpu.regs[13] == sp && m.cpu.thumb() {
+            out = Some((m.cpu.regs[0], args));
+            break;
+        }
+    }
+    if let (Some((at, _)), Some(old)) = (rom_edit, old) {
+        m.bus.rom[at] = old;
+    }
+    out
+}
+
 struct Pending {
     ret: u32,
     sp: u32,
@@ -116,6 +161,12 @@ struct Report {
     /// (user, charge_time at evaluator entry)
     user_ct: BTreeSet<(u32, i32)>,
     effect_cases: BTreeMap<usize, u64>,
+    /// (priority argument, inside an evaluator call, result) -> count
+    priority_calls: BTreeMap<(u32, bool, u32), u64>,
+    /// (user, ability id, action byte 0x10) at evaluator entry
+    action_priority: BTreeMap<(u32, u32, u32), u64>,
+    /// (callee, r0, r1, result) for `--trace-calls` inside evaluator calls
+    traced_calls: BTreeMap<(u32, u32, u32, u32), u64>,
     /// (case, r6, *(u16 *)r6, r6 - current ability argument); `usize::MAX` in `effect_cases`
     /// counts jumps whose target differs from the table entry for that index.
     effect_sources: BTreeSet<(usize, u32, u32, i64)>,
@@ -141,9 +192,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut states = Vec::new();
     let mut shots: Vec<u64> = Vec::new();
     let mut experiments = 0usize;
+    let mut traced: Vec<u32> = Vec::new();
+    let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--ai-variants" {
+        if a == "--rom-poke" {
+            for item in it.next().ok_or("--rom-poke OFFSET:VALUE,...")?.split(',') {
+                let (o, v) = item.split_once(':').ok_or("--rom-poke OFFSET:VALUE")?;
+                pokes.push((usize::from_str_radix(o.trim_start_matches("0x"), 16)?, v.parse()?));
+            }
+        } else if a == "--trace-calls" {
+            for t in it.next().ok_or("--trace-calls HEX,...")?.split(',') {
+                traced.push(u32::from_str_radix(t.trim_start_matches("0x"), 16)?);
+            }
+        } else if a == "--ai-variants" {
             experiments = it.next().ok_or("--ai-variants N")?.parse()?;
         } else if a == "--shots" {
             for f in it.next().ok_or("--shots value")?.split(',') {
@@ -166,10 +228,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("STATE {path}: not loaded ({e})");
             continue;
         }
+        if !pokes.is_empty() && experiments > 0 {
+            return Err("--rom-poke cannot be combined with --ai-variants (state reloads check the ROM)".into());
+        }
+        // Edits the in-memory ROM copy only, after the state is loaded; the file is untouched.
+        for &(at, value) in &pokes {
+            *m.bus.rom.get_mut(at).ok_or("--rom-poke offset outside ROM")? = value;
+        }
         let start = m.bus.frames;
         let (mut r, mut pending) = (Report::default(), Vec::<Pending>::new());
         let mut evaluating = Vec::<Evaluation>::new();
         let mut tested = BTreeSet::<(u32, u32, u32)>::new();
+        let mut priority_pending = Vec::<(u32, u32, u32, bool)>::new();
+        let mut trace_pending = Vec::<(u32, u32, u32, u32, u32)>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
             m.bus.frame_ready = false;
@@ -199,6 +270,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         }
                     }
+                    if let Some(i) = priority_pending.iter().rposition(|p| p.0 == pc && p.1 == sp) {
+                        let (_, _, prio, inside) = priority_pending.remove(i);
+                        *r.priority_calls.entry((prio, inside, r0)).or_default() += 1;
+                    }
+                    if let Some(i) = trace_pending.iter().rposition(|p| p.0 == pc && p.1 == sp) {
+                        let (_, _, callee, a0, a1) = trace_pending.remove(i);
+                        if r.traced_calls.len() < 4000 {
+                            *r.traced_calls.entry((callee, a0, a1, r0)).or_default() += 1;
+                        }
+                    }
+                    if !evaluating.is_empty() && traced.contains(&pc) {
+                        trace_pending.push((m.cpu.regs[14] & !1, sp, pc, r0, m.cpu.regs[1]));
+                    }
+                    if pc == PRIORITY_PREDICATE {
+                        priority_pending.push((m.cpu.regs[14] & !1, sp, r0, !evaluating.is_empty()));
+                    }
                     if let Some(i) = evaluating.iter().rposition(|e| e.ret == pc && e.sp == sp) {
                         let e = evaluating.remove(i);
                         let entry = r.evaluations.entry(e.key).or_default();
@@ -214,6 +301,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let ability = m.cpu.regs[2];
                             let (user, target) = (r0, m.cpu.regs[1]);
                             let word = peek(&m, ability, 2).unwrap_or(u32::MAX);
+                            *r.action_priority.entry((user, word, peek(&m, ability + 0x10, 1).unwrap_or(u32::MAX))).or_default() += 1;
                             let mut expected = None;
                             if tested.len() < experiments && tested.insert((user, target, word)) {
                                 let saved = m.save_state()?;
@@ -226,10 +314,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 let below = evaluate_variant(&mut m, &saved, |m| poke16(m, hp_at, (max_hp / 2).saturating_sub(1).max(1) as u16));
                                 let half = evaluate_variant(&mut m, &saved, |m| poke16(m, hp_at, ((max_hp + 1) / 2) as u16));
                                 let no_mp = evaluate_variant(&mut m, &saved, |m| poke16(m, user + 0x1c, 0));
-                                let rec = (0x710e04 + 28 * word) as usize;
+                                let rec = ABILITY_TABLE + 28 * word as usize;
+                                let action: String = (0..20).map(|i| format!("{:02x}", peek(&m, ability + i, 1).unwrap_or(0))).collect();
+                                let rom_priority = m.bus.rom.get(rec + AI_PRIORITY).copied();
+                                let show = |v: Option<(u32, Vec<u32>)>| v.map_or("-".to_string(), |(r, a)| format!("{r}{a:?}"));
+                                let plain = show(evaluate_priority_variant(&mut m, &saved, None, None));
+                                let prio0 = show(evaluate_priority_variant(&mut m, &saved, Some((rec + AI_PRIORITY, 0)), None));
+                                let prio100 = show(evaluate_priority_variant(&mut m, &saved, Some((rec + AI_PRIORITY, 100)), None));
+                                let forced0 = show(evaluate_priority_variant(&mut m, &saved, None, Some(0)));
+                                let forced1 = show(evaluate_priority_variant(&mut m, &saved, None, Some(1)));
                                 let (cost, class) = m.bus.rom.get(rec..rec + 28).map_or((0, 0), |r| (r[4], r[0x19]));
                                 println!(
-                                    "  VARIANT user {user:08x} target {target:08x} ability {word} rom_cost {cost} rom_ai_class {class} hp {cur_hp}/{max_hp} mp {user_mp} -> base {base:x?} below_half {below:x?} half {half:x?} mp0 {no_mp:x?}"
+                                    "  VARIANT user {user:08x} target {target:08x} ability {word} rom_cost {cost} rom_ai_class {class} hp {cur_hp}/{max_hp} mp {user_mp} -> base {base:x?} below_half {below:x?} half {half:x?} mp0 {no_mp:x?} action {action} rom_priority {rom_priority:?} PRIO plain {plain} rom0 {prio0} rom100 {prio100} force0 {forced0} force1 {forced1}"
                                 );
                                 m.load_state(&saved)?;
                                 expected = Some(base.unwrap_or(u32::MAX));
@@ -307,6 +403,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
         }
+        if let Ok(dir) = std::env::var("FFTA_PROBE_PREVIEW_DIR") {
+            let dir = std::path::Path::new(&dir);
+            let _ = std::fs::write(dir.join("end-ewram.bin"), &m.bus.ewram);
+            let _ = std::fs::write(dir.join("end-iwram.bin"), &m.bus.iwram);
+        }
         let total: u64 = r.evaluations.values().map(|v| v.0).sum();
         let accepted: u64 = r.evaluations.values().map(|v| v.1).sum();
         println!(
@@ -316,6 +417,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         println!("  AI effect_cases {:?}", r.effect_cases);
         println!("  AI user_ct {:x?}", r.user_ct);
+        for ((user, word, prio), n) in &r.action_priority {
+            println!("  ACTION_PRIORITY user {user:08x} ability {word} byte10 {prio} x{n}");
+        }
+        for ((callee, a0, a1, result), n) in &r.traced_calls {
+            println!("  CALL {callee:08x} r0 {a0:#x} r1 {a1:#x} -> {result:#x} x{n}");
+        }
+        for ((prio, inside, result), n) in &r.priority_calls {
+            println!("  PRIORITY arg {prio} in_evaluator {inside} result {result} calls {n}");
+        }
         for (case, r6, word, delta) in &r.effect_sources {
             println!("  EFFECT case {case} r6 {r6:08x} word {word} r6-ability {delta}");
         }
