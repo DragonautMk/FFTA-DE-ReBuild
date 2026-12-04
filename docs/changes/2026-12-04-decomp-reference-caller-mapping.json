@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "decomp-reference-caller-mapping",
+  "title": "Map the last reference functions through their callers",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`decomp_reference_map.py` resolves code entries that byte matching leaves unmapped or ambiguous through their USA callers: each caller's masked \u00b124-byte window that occurs once in EUR yields the EUR BL target; unanimous votes are accepted and recorded with the caller count and the masked byte similarity.",
+    "DECOMP_REFERENCE_TODO ticks DREF-03 and updates the mapping figures."
+  ],
+  "validation": [
+    "Real ROMs in 4.8 s: all 173 functions (166 exact, 2 masked, 5 by callers) and all 45 named addresses (21 exact, 19 masked, 5 by callers); every caller vote unanimous (1\u201325 votes). Labels now hold 207 functions; the seed supplement adds 170 entries, 890 blocks and 7,952 code bytes.",
+    "test_decomp_reference_map: 5 tests pass, including a synthetic function whose EUR bytes all changed, found through its caller."
+  ],
+  "limitations": [
+    "Two entries rest on a single caller (sub_080C32C0, sub_081452C0).",
+    "Caller search scans at most 40 call sites per entry."
+  ],
+  "files": [
+    "scripts/decomp_reference_map.py",
+    "scripts/tests/test_decomp_reference_map.py",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

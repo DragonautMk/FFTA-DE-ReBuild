@@ -19,7 +19,7 @@ analysis time on the **EUR** ROM, which this project targets.
   `cargo build --release --locked -p recomp-core --example rom_code_ranges`, about 40 s)
   adds the seed measurement. `--labels stage/decomp-reference/debug-labels.toml` writes
   gba-labels v2 for the debug tools: copy it to `Data/config/debug-labels.toml` (or select
-  it in the debug GUI) and Inspect and code traces name the 198 mapped Thumb functions.
+  it in the debug GUI) and Inspect and code traces name the 207 mapped Thumb functions.
   Names keep the USA identity (`usa_sub_XXXXXXXX`); reference functions carry their
   byte-matched end, probed asm addresses none. Do not install it as `<rom>.labels.toml`
   unless the translation should also take these entries as seeds (DREF-12).
@@ -34,14 +34,14 @@ python3 scripts/decomp_reference_map.py --decomp ~/Work/reference/ffta-decomp \
 ## Verified mapping (reference commit f072a1f, 2026-12-04)
 
 Functions are matched by exact bytes, then with BL pairs and literal-pool words
-ignored. Tables are matched with pointer words ignored, and their pointers must
+ignored, then through their callers (DREF-03). Tables are matched with pointer words ignored, and their pointers must
 move by a single delta.
 
 | Reference item | EUR result | Our owner |
 |---|---|---|
-| 173 byte-matched C functions | 166 exact and unique; 7 not found | — |
+| 173 byte-matched C functions | all unique: 166 exact, 2 masked, 5 through callers | — |
 | Code shift USA→EUR | +14932 for 93 functions; also +14680, +100, +236, +15120, +4464 | — |
-| 45 named ROM addresses (asm and driver) | 40 unique (21 exact, 19 masked); 3 ambiguous, 2 not found | — |
+| 45 named ROM addresses (asm and driver) | all unique: 21 exact, 19 masked, 5 through callers | — |
 | MPlay table, 3 × 12 B | `0814F51C`, exact | `audio_directory::PLAYER_OFFSET` |
 | Song table, 640 × 8 B | `0814F540`, all pointers +14840 | `audio_directory::DIRECTORY_OFFSET` |
 | Ability table, 347 × 28 B | `08710E04`, 346 identical records (289 differs) | `metadata28::SOURCE` |
@@ -64,9 +64,14 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   and literal-slot methods, synthetic tests and no copied reference content.
 - [x] DREF-02 Map the documented ability, job, item, mission and map tables and
   the audio tables to EUR and find their current owners.
-- [ ] DREF-03 Masked matching for the 7 functions and 5 named addresses still
-  unmapped (the 5,352-byte `sub_080C32C0` and the tiny jump stubs likely need
-  call-graph anchoring, not byte probes).
+- [x] DREF-03 Map the remaining 5 functions and 5 named addresses. Each USA BL to an
+  unmapped entry gives a ±24-byte caller window (BL pairs and literals masked). A
+  window that occurs once in EUR names the target through its own BL, and only
+  unanimous votes are accepted. All 10 resolve, with 1–25 agreeing callers each and no
+  conflicts. Tiny stubs that occur several times now resolve to one copy, and their bytes
+  are identical. `sub_080C32C0` (5,352 B, one caller) matches 3,512 of 3,712 compared
+  bytes: an edited EUR version. After this, 207 Thumb entries map; 170 are not seeds
+  and add 7,952 analyzer code bytes (DREF-08 measured 163 and 6,844 before it).
 - [x] DREF-04 Run with `--dataset` against the current verified dataset: EUR
   e392-d391, manifest `0de4fedad3c3…` (186 files, the E680 PASS dataset), hot in
   `stage/e680-validation/staging/.../e680-e392-stage-n4xhmas8/work/resources`.

@@ -237,6 +237,55 @@ def map_tables(usa: bytes, eur: bytes, tables: dict[str, tuple[int, int, int]]) 
     return out
 
 
+def bl_target(rom: bytes, at: int) -> int | None:
+    """Target of a Thumb BL pair at ROM offset `at`, as a guest address."""
+    if at + 4 > len(rom):
+        return None
+    high, low = rom[at] | rom[at + 1] << 8, rom[at + 2] | rom[at + 3] << 8
+    if (high & 0xF800) != 0xF000 or (low & 0xF800) != 0xF800:
+        return None
+    offset = ((high & 0x7FF) << 12) | ((low & 0x7FF) << 1)
+    if offset & 0x400000:
+        offset -= 0x800000
+    return ROM_BASE + at + 4 + offset
+
+
+def map_by_callers(usa: bytes, eur: bytes, entries: list[dict], context: int = 24, sites: int = 40) -> None:
+    """Resolve unmapped code entries through their USA callers.
+
+    Each USA BL to an unmapped entry gives a window of surrounding code (BL pairs and literal
+    words masked); when it occurs once in EUR, the BL at the same position there names the
+    EUR entry. Unanimous votes are accepted; masked byte similarity is reported when sized."""
+    wanted = {int(e["usa"], 16): e for e in entries if e.get("status") != "unique" and e.get("kind", "code") == "code"}
+    if not wanted:
+        return
+    callers: dict[int, list[int]] = {address: [] for address in wanted}
+    for at in range(0, len(usa) - 3, 2):
+        if (usa[at + 1] & 0xF8) == 0xF0:  # cheap prefilter on the BL high half
+            target = bl_target(usa, at)
+            if target in callers and len(callers[target]) < sites:
+                callers[target].append(at)
+    for address, entry in wanted.items():
+        votes = Counter()
+        for at in callers[address]:
+            start = max(0, at - context)
+            window = usa[start:at + 4 + context]
+            hits = find(eur, window, thumb_mask(window)[0], 2, limit=2)
+            if len(hits) == 1 and (target := bl_target(eur, hits[0] + at - start)) is not None:
+                votes[target] += 1
+        if len(votes) != 1:
+            entry["callers"] = {"sites": len(callers[address]), "candidates": len(votes)}
+            continue
+        (target, count), = votes.items()
+        usa_off, eur_off, size = address - ROM_BASE, target - ROM_BASE, entry["size"]
+        mask = thumb_mask(usa[usa_off:usa_off + size])[0]
+        compared = [i for i, keep in enumerate(mask) if keep]
+        same = sum(usa[usa_off + i] == eur[eur_off + i] for i in compared)
+        entry.update(status="unique", method="call", eur=f"{target:08X}", shift=eur_off - usa_off,
+                     callers={"sites": len(callers[address]), "votes": count},
+                     similar_bytes=[same, len(compared)])
+
+
 def literal_ram(usa: bytes, eur: bytes, matched: list[dict], symbols: dict[str, dict]) -> dict:
     """RAM symbols and the RAM shift, from literal slots of matched functions."""
     by_address = {s["address"]: n for n, s in symbols.items() if not is_rom_pointer(s["address"])}
@@ -455,6 +504,7 @@ def main(argv: list[str] | None = None) -> dict:
     symbols = read_symbols(args.decomp)
     functions = map_functions(usa, eur, reference["functions"])
     named = map_named(usa, eur, symbols, {f["offset"] + ROM_BASE for f in reference["functions"]})
+    map_by_callers(usa, eur, functions + named)
     table_entries = map_tables(usa, eur, tables)
     text = map_text(usa, eur, eur_text_selectors(args.text_roots))
     ram = literal_ram(usa, eur, functions + [n for n in named if n["kind"] == "code"], symbols)

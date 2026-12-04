@@ -45,6 +45,14 @@ class MappingTests(unittest.TestCase):
         eur[SHIFT + 0x200:SHIFT + 0x200 + len(e_call)] = e_call
         e_table = b"".join(le(0x08004000 + SHIFT + 16 * i) + le(i, 2) + le(0x7F, 2) for i in range(40))
         eur[SHIFT + 0x1000:SHIFT + 0x1000 + len(e_table)] = e_table
+        # call: a function whose EUR bytes changed entirely, found through its caller's BL.
+        changed = rng.randbytes(16)
+        usa[0x300:0x310] = changed
+        offset = 0x300 - (0x400 + 4)
+        bl = le(0xF000 | ((offset >> 12) & 0x7FF), 2) + le(0xF800 | ((offset >> 1) & 0x7FF), 2)
+        usa[0x400:0x404] = bl
+        eur[SHIFT + 0x300:SHIFT + 0x310] = rng.randbytes(16)
+        eur[SHIFT + 0x400:SHIFT + 0x404] = bl
         self.usa, self.eur = self.root / "usa.gba", self.root / "eur.gba"
         self.usa.write_bytes(usa)
         self.eur.write_bytes(eur)
@@ -53,7 +61,7 @@ class MappingTests(unittest.TestCase):
         decomp.mkdir(parents=True)
         functions = [dict(name=f"sub_{m.ROM_BASE + off:08X}", offset=off, size=len(code),
                           sha256=hashlib.sha256(code).hexdigest())
-                     for off, code in ((0x100, plain), (0x200, call))]
+                     for off, code in ((0x100, plain), (0x200, call), (0x300, changed))]
         (decomp / "functions.json").write_text(json.dumps(
             dict(rom_sha1=hashlib.sha1(usa).hexdigest(), functions=functions)))
         (decomp / "symbols.txt").write_text("/* globals */\ngRam = 0x03001000;\n"
@@ -71,7 +79,8 @@ class MappingTests(unittest.TestCase):
 
     def test_exact_masked_literal_and_relocated_table(self):
         report = self.run_map("--table", "records=0x08001000:8:40")
-        exact, masked = report["functions"]
+        exact, masked, called = report["functions"]
+        self.assertEqual((called["method"], called["eur"], called["callers"]), ("call", "08001300", dict(sites=1, votes=1)))
         self.assertEqual((exact["method"], exact["shift"], exact["code_seed"]), ("exact", SHIFT, True))
         self.assertEqual((masked["method"], masked["shift"], masked["code_seed"]), ("masked", SHIFT, False))
         self.assertEqual(report["ram"]["symbols"], [dict(name="gRam", usa="03001000", eur="03001040",
@@ -95,9 +104,9 @@ class MappingTests(unittest.TestCase):
         analyzer.chmod(0o755)
         report = self.run_map("--analyzer", str(analyzer))
         self.assertEqual(report["summary"]["seed_supplement"],
-                         dict(reference_entries=2, new_entries=1, base_blocks=1, plus_blocks=2,
-                              base_code_bytes=4, added_code_bytes=4))
-        self.assertEqual((self.root / "out/reference-seeds.txt").read_text(), "08001101\n08001201\n")
+                         dict(reference_entries=3, new_entries=2, base_blocks=1, plus_blocks=3,
+                              base_code_bytes=4, added_code_bytes=8))
+        self.assertEqual((self.root / "out/reference-seeds.txt").read_text(), "08001101\n08001201\n08001301\n")
 
     def test_labels_name_functions_by_reference_identity(self):
         labels = self.root / "out/debug-labels.toml"
@@ -106,7 +115,7 @@ class MappingTests(unittest.TestCase):
         self.assertIn('format = "gba-labels"\nversion = 2', text)
         self.assertIn(f'sha256 = "{hashlib.sha256(self.eur.read_bytes()).hexdigest()}"', text)
         self.assertIn('name = "usa_sub_08000100"\naddress = 0x08001100\nend = 0x08001120\nmode = "thumb"', text)
-        self.assertEqual(text.count("[[functions]]"), 2)
+        self.assertEqual(text.count("[[functions]]"), 3)
 
     def test_wrong_usa_rom_or_seed_file_refuses(self):
         self.usa.write_bytes(b"\0" * SIZE)
