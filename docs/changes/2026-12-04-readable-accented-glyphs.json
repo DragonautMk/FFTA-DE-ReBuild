@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "readable-accented-glyphs",
+  "title": "Readable accented EUR letters checked on font and spelling",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`text_short::ACCENTED_GLYPHS` maps 29 glyph IDs to accented letters and \u00df; `glyph_char` returns them.",
+    "A ROM-gated test checks each accented glyph's body against its base letter, the shape of its mark (diaeresis, tilde, circumflex, acute, grave) and that only languages whose spelling has the letter use it.",
+    "docs/rom_data_text.md now describes font slots correctly as four 4bpp 8x8 tiles in two columns (the earlier text said 2-bit pixels in 16x16 halves; the row-extent check is unchanged because each row is four bytes of the left column)."
+  ],
+  "validation": [
+    "Host `cargo test --locked -p gba-core --lib reference_field_names -- --include-ignored` with the EUR ROM: 5 passed; `text_short` unit test passes.",
+    "Readable glyphs rise to 98.1\u201398.7% of pointer-catalog glyphs per language."
+  ],
+  "limitations": [
+    "Punctuation and the capital accented I glyphs 0A/0B (bare stems without serifs) remain unmapped.",
+    "rustfmt is unavailable for the pinned toolchain."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/text_short.rs",
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_text.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_text.md"
+  ]
+}

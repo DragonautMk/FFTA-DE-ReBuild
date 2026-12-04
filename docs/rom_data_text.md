@@ -979,8 +979,9 @@ glyphs as characters, other glyphs as `{gNNN}` (hex ID) and control bytes as
 | `0CA..0E3` | `a`–`z` |
 
 The check does not depend on the reference. Each font slot (`4954dc` + 128 ×
-ID) is read as 2-bit pixels in two 16×16 halves, and the test checks the first
-and last inked rows of the left half against Latin letter shapes:
+ID) holds four 4bpp 8×8 tiles: 0 and 1 form the left column, top and bottom,
+and 2 and 3 the right column. The test checks the first and last inked rows of
+the left column against Latin letter shapes:
 - capitals and digits span rows 3–12, and Q's tail ends at row 13;
 - lowercase letters start at the x-height, row 5, except b d f h i j k l t,
   which start at row 3;
@@ -997,7 +998,31 @@ The EUR languages 0–4 therefore read as English, French, German, Italian and
 Spanish. The code still does not label languages by name. The extended command
 `40 73` falls between words.
 
-Digits and letters cover 96.3–98.7% of the glyphs in the nine pointer catalogs,
-depending on the language. The rest are punctuation and accented letters
-(glyphs 17, 1B, 21 and 26 appear in "Weiß-", "Kämpfer", "Paladín" and "Ladrón")
-and stay unmapped until a check as strong as the one above confirms them.
+`text_short::ACCENTED_GLYPHS` adds 29 accented letters. Each one passes three
+independent checks in `accented_glyphs_agree_with_font_and_languages`:
+- **Body:** the solid pixels of rows 7–12 equal those of its base letter, with
+  a shift of at most one pixel. Accented i variants are offset by one.
+- **Mark:** the solid pixels above the body (row 5 for lowercase, row 3 for
+  capitals) have the named shape. A diaeresis is one row of separate dots. A
+  tilde is two rows of two dots, the lower row one column left. A circumflex is
+  a single top run over a split row. Acute and grave strokes lean right or left
+  going up.
+- **Spelling:** the pointer catalogs use the glyph only in languages whose
+  spelling has the letter. German alone uses ä ö ü ß and Ä Ö Ü. Spanish alone
+  uses á í ó ú ñ and Á É Ó Ú. French alone uses â ê î ô û ë ï. French and
+  Italian use à è ù, Italian alone uses ì ò, and French and Spanish use é.
+
+| Glyph IDs | Characters |
+|---|---|
+| `03 05 07 10 12 14 16` | Á Ä É Ó Ö Ú Ü |
+| `17` | ß (no base letter; German-only use) |
+| `18..1B`, `1C..1F`, `20..23` | à á â ä, è é ê ë, ì í î ï |
+| `24` | ñ |
+| `25..28`, `29..2C` | ò ó ô ö, ù ú û ü |
+
+The capital accented I glyphs `0A` (Italian) and `0B` (Spanish) are bare stems
+without the capital's serifs. Their bodies do not match `I`, so they stay
+unmapped. With letters, digits and accents, 98.1–98.7% of the glyphs in the
+nine pointer catalogs are readable, depending on the language. Most of the rest
+are punctuation. It is used at similar rates in every language, needs its own
+check and stays unmapped.
