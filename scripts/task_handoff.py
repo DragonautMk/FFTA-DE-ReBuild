@@ -33,6 +33,8 @@ LEGACY_FINAL_FIELDS = ('Task', 'Ultimo risultato verificato', 'Da completare',
                        'Errori o impedimenti', 'Prossima azione', 'Riferimenti')
 BEGIN = b'<!-- legacy-handoff-begin -->\n'
 END = b'<!-- legacy-handoff-end -->'
+TASK_ID = r'[A-Z][A-Z0-9-]+'
+TERMINAL = {'completed', 'rejected', 'closed', 'completato', 'respinto', 'chiuso'}
 
 
 def digest(data):
@@ -42,6 +44,28 @@ def digest(data):
 def field_values(text, english, legacy):
     """Read canonical fields and legacy aliases without permitting duplicate owners."""
     return re.findall(r'^- (?:' + re.escape(english) + '|' + re.escape(legacy) + r'): (.+)$', text, re.M)
+
+
+def terminal(value):
+    """Whether an outcome value or heading status starts with a terminal word."""
+    word = re.match(r'[^\W\d_]+', value.strip())
+    return bool(word) and word[0].lower() in TERMINAL
+
+
+def archived_ids(appendix):
+    """Task IDs that archive entries close: '### TASK-ID' headings, and
+    historical titled headings ('### E679 EUR ...', '### ID — closed DATE')
+    whose single State or Outcome field, or heading status, is terminal. A
+    timeout, scoped pass or other status leaves its ID open; the archive bytes
+    are not changed."""
+    closed = set(re.findall(r'^### (' + TASK_ID + r')$', appendix, re.M))
+    titled = r'^### (' + TASK_ID + r')[ \t]+([^\n]+)\n(.*?)(?=^### |\Z)'
+    for task, title, block in re.findall(titled, appendix, re.M | re.S):
+        fields = [field_values(block, *names) for names in (('State', 'Stato'), ('Outcome', 'Esito'))]
+        status = re.match(r'[—–-]\s*(.+)', title)
+        if any(len(values) == 1 and terminal(values[0]) for values in fields) or (status and terminal(status[1])):
+            closed.add(task)
+    return closed
 
 
 def validate_handoff(data):
@@ -100,7 +124,7 @@ def validate_queue_archive(handoff, archive, manifest):
     tasks = validate_handoff(handoff)
     closed = {x['id'] for x in manifest['closed_outcomes']}
     appendix = archive.split(END, 1)[1].decode('utf-8')
-    closed.update(re.findall(r'^### ([A-Z][A-Z0-9-]+)$', appendix, re.M))
+    closed.update(archived_ids(appendix))
     for task in set(tasks) & closed:
         block = handoff.decode('utf-8').split('\n### ' + task + '\n', 1)[1].split('\n##', 1)[0]
         if not re.search(r'^- (?:Reopening|Riapertura): \S.+', block, re.M):
@@ -137,13 +161,18 @@ def validate_transition(old_handoff, handoff, appended):
     old_tasks = validate_handoff(old_handoff)
     new_tasks = validate_handoff(handoff)
     history = appended.decode('utf-8')
+    for heading in re.findall(r'^### ([^\n]+)$', history, re.M):
+        # New entries keep the index uniform: '### TASK-ID' alone, or a
+        # heading that is not a task ID (such as moved evidence).
+        if re.match(TASK_ID + r'[ \t]', heading):
+            raise ValueError("New archive entries use a bare '### TASK-ID' heading: " + heading)
     for task in old_tasks.keys() - new_tasks.keys():
         match = re.search(r'^### ' + re.escape(task) + r'\n(.*?)(?=^### |\Z)', history, re.M | re.S)
         if not match:
             raise ValueError('Removed task needs an appended terminal outcome: ' + task)
         block = match[1]
         outcomes = field_values(block, 'Outcome', 'Esito')
-        if len(outcomes) != 1 or outcomes[0] not in {'completed', 'rejected', 'closed', 'completato', 'respinto', 'chiuso'}:
+        if len(outcomes) != 1 or outcomes[0] not in TERMINAL:
             raise ValueError('Partial tasks must stay operational: ' + task)
         for english, legacy in [('Verified criteria', 'Criteri verificati'), ('Evidence', 'Prove'), ('Limits', 'Limiti')]:
             values = field_values(block, english, legacy)

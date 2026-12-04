@@ -126,6 +126,32 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual((self.root / h.HANDOFF).read_bytes(), handoff())
         self.assertEqual((self.root / h.ARCHIVE).read_bytes(), self.archive + b'\nretained evidence\n')
 
+    def test_titled_historical_entries_with_terminal_outcomes_are_indexed(self):
+        appendix = (b'\n### E679 EUR M4A conditional note sources\n\n- Outcome: completed\n'
+                    b'\n### E650 European inline text at runtime\n\n- State: completed\n- Outcome: e377 serves it.\n'
+                    b'\n### U31-CLOSED \xe2\x80\x94 closed 2026-11-02\n\nProse only.\n'
+                    b'\n### U31-TIMEOUT \xe2\x80\x94 timeout 2026-11-02\n\n- Outcome: The supervisor stopped it.\n'
+                    b'\n### Handoff evidence moved 2026-12-04: TASK-ONE\n\nMoved lines.\n'
+                    b'\n### E680\n\n- Outcome: completed\n')
+        archive = self.archive + appendix
+        (self.root / h.ARCHIVE).write_bytes(archive)
+        self.assertEqual(h.archived_ids(appendix.decode()), {'E679', 'E650', 'U31-CLOSED', 'E680'})
+        # The open (suspended) tasks stay open and the archive bytes stay as written.
+        self.assertEqual(h.check(self.root)['archived_outcomes'], 4)
+        self.assertEqual((self.root / h.ARCHIVE).read_bytes(), archive)
+
+    def test_new_archive_entries_need_bare_task_headings(self):
+        entry = (b'\n- Outcome: completed\n- Verified criteria: acceptance checked\n'
+                 b'- Evidence: docs/changes/example.json\n- Limits: platform coverage recorded\n')
+        with self.assertRaisesRegex(ValueError, "bare '### TASK-ID' heading: TASK-ONE EUR runtime"):
+            self.publish(new=handoff(('TASK-TWO',)), archive=self.archive + b'\n### TASK-ONE EUR runtime\n' + entry)
+        self.assertEqual((self.root / h.ARCHIVE).read_bytes(), self.archive)
+        moved = self.archive + b'\n### Handoff evidence moved 2026-12-04: TASK-TWO\n\nMoved lines.\n'
+        self.publish(archive=moved)
+        self.publish(new=handoff(('TASK-TWO',)), archive=moved + b'\n### TASK-ONE\n' + entry,
+                     expected_archive=h.digest(moved))
+        self.assertEqual(h.check(self.root)['tasks'], 1)
+
     def test_closed_task_needs_concrete_reopening_reason(self):
         manifest = json.loads((self.root / h.MANIFEST).read_text())
         manifest['closed_outcomes'] = [{'id': 'TASK-ONE'}]

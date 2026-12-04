@@ -140,19 +140,34 @@ went from 8.8 GiB to 22 GiB on 3 December 2026.
       E680's 29 added spans and 184 unchanged resources give a reference case.
       Done 4 December 2026: `mode="extend"` in `stage_validation.Spec`; the
       E680 spec reproduces its CLI receipt (see §6 item 2).
-- [ ] **Tie the Windows build receipt to compiler inputs.** The
+- [x] **Tie the Windows build receipt to compiler inputs.** The
       [build helper](../../scripts/build_windows_stage.py) hashes the tracked
       Git diff. A new Rust module can be compiled while still untracked,
       and an unrelated documentation edit can invalidate a build. Fingerprint
       the relevant source files, manifests, build scripts and toolchain inputs
       before and after the build. Changing a new module must change the
       fingerprint. Editing only the task handoff must preserve it.
-- [ ] **Index completed units consistently.** The [handoff checker](../../scripts/task_handoff.py)
+      Done 4 December 2026: [build_inputs.py](../../scripts/build_inputs.py)
+      fingerprints the manifests, every non-ignored file under `crates/`
+      (tracked or not) and the repository files that Cargo's dep-info names;
+      `stage_validation` build units and `build_windows_stage.py` record
+      `inputs_sha256` and `inputs.json` and fail when an input changes during
+      the build. The E680 Linux test rebuild `2ri1wcnp` read 1,208 inputs,
+      ten of them outside `crates/` (assets and embedded scripts such as
+      `scripts/debug_artifacts.html`).
+- [x] **Index completed units consistently.** The [handoff checker](../../scripts/task_handoff.py)
       recognizes archive headings containing only an ID. The E679 and E680
       entries also contain descriptive titles. Recognize historical titled
       unit entries with a terminal outcome, and check the heading format of
       new entries. Both IDs should appear in the closed set while the
       original archive bytes and the suspended parent task are preserved.
+      Done 4 December 2026: `archived_ids` also closes titled entries whose
+      single State or Outcome, or heading status, is terminal: 2,280 to
+      2,414 archived outcomes (E649, E650–E663, E673–E680 and earlier
+      `ID — closed DATE` entries). A timeout, two scoped passes and a lease
+      recovery stay open; the archive bytes are unchanged and no open task
+      collides. Appended headings that start with a task ID followed by a
+      title are refused.
 
 ## 4. Project
 

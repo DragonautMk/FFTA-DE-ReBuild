@@ -136,7 +136,11 @@ records/CHANGELOG and re-render after merging another record.
 
 Archive updates must append to its exact existing bytes. Removing an operational
 ID requires a matching appended `### ID` entry with `Outcome: completed`, `rejected`
-or `closed`, and `Verified criteria`, `Evidence`, `Limits`. The writer assesses the
+or `closed`, and `Verified criteria`, `Evidence`, `Limits`. New entries keep that
+bare `### ID` heading; other headings, such as moved evidence, must not start with
+a task ID. The checker also indexes historical titled entries (`### E679 EUR …`,
+`### ID — closed DATE`) whose single State or Outcome, or heading status, is
+terminal. The writer assesses the
 criteria; the helper cannot certify runtime acceptance. New publications use the English
 headings and fields above. The checker also reads legacy Italian headings,
 fields and state/outcome tokens, allowing lossless migration and historical

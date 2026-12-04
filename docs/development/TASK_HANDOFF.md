@@ -15,15 +15,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
-### WORKFLOW-THIRD-REVIEW
-
-- State: active
-- Outcome: partial
-- Selection: user asked to resolve IMPROVEMENT_TODO §6 in order; owner Claude Code. Stage drivers and their outputs stay with their owner; retention packs only superseded PASS outputs.
-- Verified: §6 items 1–3 and 5–9 (959e3cf1, 07856b09, addb8e2e, bcd3295a, 7fda11e2, 3deb60fc, 02f7157c); item 4 native Linux mode for spec-based units: E680 Linux build `gy30u0m6` and unit `nhj43ayt` PASS, dataset equal to the Windows e392 one in 186 files, reader values equal to `7m5bxhu9`.
-- Missing: item 4 for historical units (their test inputs into specs when a Linux item is selected; no native mode for proof audits such as E679 `cttdyl0d`); §3 build-receipt compiler inputs and completed-unit index.
-- Resume: next §3 build-receipt input fingerprint in `stage_validation.build` (unit tests only, no build), then the completed-unit index in `task_handoff.py`. [IMPROVEMENT_TODO](IMPROVEMENT_TODO.md) §3 and §6.
-
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended

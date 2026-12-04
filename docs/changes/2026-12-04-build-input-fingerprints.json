@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "build-input-fingerprints",
+  "title": "Build receipts fingerprint the files the compiler read",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux"
+  ],
+  "changes": [
+    "scripts/build_inputs.py snapshots every repository file git does not ignore before a build and, afterwards, fingerprints the inputs: Cargo.toml, Cargo.lock, rust-toolchain.toml, the local .cargo/config.toml, every non-ignored file under crates/ (tracked or untracked, since the recomp build script declares rerun-if-changed=../) and the repository files named by Cargo's dep-info, such as embedded assets and scripts. It fails when an input changed during the build or the dep-info names a file missing from the snapshot.",
+    "stage_validation build units record inputs_sha256, input_files and extra_inputs in their receipt and keep inputs.json as evidence; Linux and Wine stage results name their build unit and its inputs_sha256.",
+    "scripts/build_windows_stage.py replaces the hash of the tracked Git diff with the same fingerprint: documentation edits no longer invalidate a build, an untracked module now counts, and bin/inputs.json lists the inputs. git_head stays as provenance."
+  ],
+  "validation": [
+    "E680 Linux test rebuild 2ri1wcnp PASS in 4 min 26 s with inputs_sha256 51f6a161...: 1,208 inputs, 1,194 under crates/ and ten named by the dep-info (assets/cursor.png, assets/gamecontrollerdb.txt and eight embedded scripts and reports).",
+    "test_build_inputs (3 tests, synthetic git workspace): a handoff edit and an unread asset keep the fingerprint; an untracked module or an embedded asset change it; an input edited during the build and a git-ignored dep-info file are refused.",
+    "test_build_windows_stage (2 tests, Docker and Cargo simulated): the receipt lists the inputs, a handoff edit during the build passes, and a source edit records AMBIGUOUS_SOURCES and fails; test_stage_validation adds the build-receipt wiring (21 tests pass)."
+  ],
+  "limitations": [
+    "Files that build scripts read are covered only inside crates/ and the manifests; the git revision and dirty flag that the recomp build script embeds are provenance and stay out of the fingerprint, so executable bytes can differ for one fingerprint.",
+    "Registry crates are identified by Cargo.lock and the toolchain by its pinned image, not by hashing their files."
+  ],
+  "files": [
+    "scripts/build_inputs.py",
+    "scripts/build_windows_stage.py",
+    "scripts/stage_validation.py",
+    "scripts/tests/test_build_inputs.py",
+    "scripts/tests/test_build_windows_stage.py",
+    "scripts/tests/test_stage_validation.py",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

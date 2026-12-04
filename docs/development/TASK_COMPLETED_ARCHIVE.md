@@ -30816,3 +30816,10 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Third appearances: 129 source choices; 03/0D/CA/F0 differ on one screen, CA green/F0 blue face (`dbg20-appearance-matrix-wine-5e8dfxho`); compatibility unverified.
 - Parameter chooser: decimal and hex displayed; Linux and Wine GUI PASS (`dbg20-hex-values-wine-oyxdakfz`).
 - Separate USA third-appearance value02: derived private entry/menu one-shot PASS (`dbg20-third-appearance-menu-xtrn7in4`); CH-0236 unchanged.
+
+### WORKFLOW-THIRD-REVIEW
+
+- Outcome: closed
+- Verified criteria: IMPROVEMENT_TODO §6 items 1–3 and 5–9 and the last two §3 items are done; item 4 is done for spec-based units (native Linux build and check). The Done notes in IMPROVEMENT_TODO record each acceptance.
+- Evidence: commits 959e3cf1, 07856b09, addb8e2e, bcd3295a, 7fda11e2, 3deb60fc, 02f7157c, 600b49c6 and the build-fingerprint/archive-index commit; E680 Linux build `gy30u0m6`, Linux unit `nhj43ayt` (dataset equal to Windows e392 in 186 files), Linux test rebuild `2ri1wcnp` (1,208 fingerprinted inputs); docs/changes/2026-12-04-*.json.
+- Limits: item 4 stays open for historical units, whose reader-test inputs must be recovered into tracked specs when their Linux item is selected; proof audits such as E679 `cttdyl0d` have no native mode. Linux remains a deferred platform scope.

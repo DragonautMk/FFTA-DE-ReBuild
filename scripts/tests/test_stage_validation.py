@@ -450,6 +450,31 @@ class PublishSpecTests(StageFixture):
             with self.assertRaisesRegex(stage.CheckFailed, "not a x86_64-unknown-linux-gnu executable"):
                 stage.compile_binary(work, "cli", False, stage.LINUX_TARGET)
 
+    def test_build_receipt_carries_the_input_fingerprint(self):
+        work, script = self.root / "build-work", self.root / "spec.py"
+        work.mkdir()
+        script.write_text("# spec\n")
+        row = {"executable": "bin/recomp", "sha256": "0" * 64, "features": "default"}
+        fields = {"inputs_sha256": "f" * 64, "input_files": 1, "extra_inputs": []}
+        env = {"FFTA_VALIDATION_WORK": str(work), "FFTA_STAGE_TARGET": stage.LINUX_TARGET}
+        with mock.patch.dict(os.environ, env), mock.patch.object(stage, "compile_binary", return_value=row), \
+                mock.patch.object(stage.build_inputs, "snapshot", return_value={"Cargo.lock": "1" * 64}), \
+                mock.patch.object(stage.build_inputs, "fingerprint",
+                                  return_value=(fields, {"Cargo.lock": "1" * 64})) as fingerprint:
+            stage.compile_executables(script)
+        fingerprint.assert_called_once_with({"Cargo.lock": "1" * 64}, stage.ROOT, work / "cargo-target",
+                                            exclude=[work])
+        result = json.loads((work / "result.json").read_text())
+        self.assertEqual((result["inputs_sha256"], result["target"]), ("f" * 64, stage.LINUX_TARGET))
+        self.assertEqual(json.loads((work / "inputs.json").read_text()), {"Cargo.lock": "1" * 64})
+        (work / "result.json").unlink()
+        with mock.patch.dict(os.environ, env), mock.patch.object(stage, "compile_binary", return_value=row), \
+                mock.patch.object(stage.build_inputs, "snapshot", return_value={}), \
+                mock.patch.object(stage.build_inputs, "fingerprint", side_effect=ValueError("1 build inputs changed")):
+            with self.assertRaisesRegex(stage.CheckFailed, "inputs changed"):
+                stage.compile_executables(script)
+        self.assertFalse((work / "result.json").exists())
+
     def test_windows_reference_is_the_one_published_dataset(self):
         wine_units = self.root / "stage/e614-validation/wine/target/validation/units"
         with mock.patch.object(stage, "WINE_ROOT", self.root / "stage/e614-validation/wine"):

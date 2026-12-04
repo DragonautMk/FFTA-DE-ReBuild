@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "titled-archive-entries-indexed",
+  "title": "The handoff checker indexes titled archive entries and requires bare headings for new ones",
+  "kind": "fixed",
+  "platforms": [],
+  "changes": [
+    "task_handoff.archived_ids closes, besides bare '### TASK-ID' headings, historical titled entries ('### E679 EUR ...', '### ID — closed DATE') whose single State or Outcome field, or heading status, starts with completed, rejected or closed (or the legacy Italian words). The archive bytes are unchanged.",
+    "Publishing refuses appended archive headings that start with a task ID followed by a title; moved-evidence headings that do not start with a task ID stay allowed. MEMORY_WORKFLOW.md states the rule."
+  ],
+  "validation": [
+    "On the current memory the closed set grows from 2,280 to 2,414 outcomes, including E649, E650-E663 and E673-E680; no open handoff task collides with it and task_handoff.py check passes.",
+    "A timeout, two scoped passes and a lease recovery stay open because their entries record no terminal word.",
+    "test_task_handoff: 14 tests pass, including titled Outcome/State/heading-status entries, an open timeout, preserved archive bytes and suspended tasks, and the refusal of a titled new entry next to an accepted moved-evidence heading."
+  ],
+  "limitations": [
+    "Terminal status is read from the first word of the field or heading status; ambiguous historical wording stays open rather than guessed."
+  ],
+  "files": [
+    "scripts/task_handoff.py",
+    "scripts/tests/test_task_handoff.py",
+    "docs/development/MEMORY_WORKFLOW.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ],
+  "references": [
+    "docs/development/MEMORY_WORKFLOW.md",
+    "docs/development/IMPROVEMENT_TODO.md"
+  ]
+}

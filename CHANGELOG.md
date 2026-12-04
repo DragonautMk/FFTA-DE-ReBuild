@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-04 — Validation acceptance checks hold under optimized Python ([record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — The handoff checker indexes titled archive entries and requires bare headings for new ones ([record](docs/changes/2026-12-04-titled-archive-entries-indexed.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Stage retention runs for every driver and packs superseded build executables ([record](docs/changes/2026-12-04-retention-for-every-stage-driver.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Spec-based publish units validate natively on Linux ([record](docs/changes/2026-12-04-native-linux-spec-validation.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Handoff evidence of two suspended tasks moved to the archive ([record](docs/changes/2026-12-04-handoff-headroom.json), [details](docs/changelog/2026-12.md))
@@ -14,6 +15,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-04 — Claude Code lists the project skills through .claude/skills ([record](docs/changes/2026-12-04-claude-code-skills-link.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Project-memory CI runs every browser-free script test under Python 3.12 ([record](docs/changes/2026-12-04-ci-runs-every-browser-free-test.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — CHANGELOG.md is a one-line index; the monthly history keeps the full text ([record](docs/changes/2026-12-04-changelog-index.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — Build receipts fingerprint the files the compiler read ([record](docs/changes/2026-12-04-build-input-fingerprints.json), [details](docs/changelog/2026-12.md))
 - 2026-12-03 — Add the workflow and disk-space improvement TODO ([record](docs/changes/2026-12-03-workflow-disk-improvement-todo.json), [details](docs/changelog/2026-12.md))
 - 2026-12-03 — Trace European shared indexed compact OBJ families ([record](docs/changes/2026-12-03-trace-european-shared-indexed-compact-obj.json), [details](docs/changelog/2026-12.md))
 - 2026-12-03 — Trace European compact OBJ constructor families ([record](docs/changes/2026-12-03-trace-european-remaining-compact-obj-constructors.json), [details](docs/changelog/2026-12.md))

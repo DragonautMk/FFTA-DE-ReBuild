@@ -7,7 +7,8 @@ with the `new_ranges` of a pinned proof unit (`mode="extend"`). Commands:
 
     SPEC build [--test-only]      Windows CLI and audit-test executables in a
                                   build unit under stage/<task>/build (offline
-                                  Docker toolchain, sources protected)
+                                  Docker toolchain, sources protected; the
+                                  receipt fingerprints the build's inputs)
     SPEC build --linux            the same executables for native Linux
     SPEC BUILD_UNIT               drive: stage unit that keeps the new dataset,
     SPEC CLI_EXE TEST_EXE         from a build unit or two executables
@@ -72,6 +73,7 @@ if sys.flags.optimize:
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from artifact_coordinator import NAME as LEASE  # noqa: E402
+import build_inputs  # noqa: E402
 import cold_storage  # noqa: E402
 from validation_unit import run_unit  # noqa: E402
 
@@ -423,6 +425,9 @@ def under_wine(spec, script):
     require(checksum(dataset / "manifest.toml") == result["manifest_sha256"])
     require(checksum(dataset / spec.filename) == result["resource_sha256"])
     result.update(wine_unit=unit.relative_to(ROOT).as_posix(), wine_server_drained=True)
+    if build:
+        result.update(build_unit=Path(build).relative_to(ROOT).as_posix(),
+                      build_inputs_sha256=passed(Path(build) / "evidence/result.json").get("inputs_sha256"))
     shutil.copyfile(script, stage / "driver.py")
     save(stage / "result.json", result)
 
@@ -493,14 +498,22 @@ def compile_binary(work, name, audit, target=WINDOWS_TARGET):
 
 def compile_executables(script):
     """Inside a build unit: the CLI (unless test-only) and the audit test for
-    FFTA_STAGE_TARGET (Windows by default)."""
+    FFTA_STAGE_TARGET (Windows by default). The receipt carries the
+    fingerprint of the files the build read (build_inputs), and inputs.json
+    lists them; an input that changes during the build fails the unit."""
     work = Path(os.environ["FFTA_VALIDATION_WORK"])
     target = os.environ.get("FFTA_STAGE_TARGET", WINDOWS_TARGET)
     shutil.copyfile(script, work / "driver.py")
+    before = build_inputs.snapshot(ROOT)
     artifacts = {} if os.environ.get("FFTA_STAGE_TEST_ONLY") == "1" else {"cli": compile_binary(work, "cli", False, target)}
     artifacts["test"] = compile_binary(work, "test", True, target)
+    try:
+        inputs, files = build_inputs.fingerprint(before, ROOT, work / "cargo-target", exclude=[work])
+    except ValueError as error:
+        raise CheckFailed(str(error)) from None
+    save(work / "inputs.json", files)
     save(work / "result.json", dict(status="PASS", target=target, toolchain_image=TARGETS[target]["image"],
-                                    artifacts=artifacts))
+                                    **inputs, artifacts=artifacts))
 
 
 def build(spec, script, test_only=False, target=WINDOWS_TARGET):
@@ -522,7 +535,8 @@ def build(spec, script, test_only=False, target=WINDOWS_TARGET):
              dict(min_free_gib=0, reserve_gib=0, space_exception=SPACE_EXCEPTION))
     return run_unit(Namespace(
         name=f"{spec.stem}-{'linux-' if linux else ''}{kind}", protect=list(map(str, protected)),
-        result=["result.json"], evidence=["driver.py", "test-build.log", *([] if test_only else ["cli-build.log"])],
+        result=["result.json"],
+        evidence=["driver.py", "inputs.json", "test-build.log", *([] if test_only else ["cli-build.log"])],
         env=[f"FFTA_STAGE_TEST_ONLY={int(test_only)}", f"FFTA_STAGE_TARGET={target}"], wine=False, wine_host=False,
         wineserver=None, timeout=7600, keep_work=None, keep_path=["bin"],
         keep_reason=f"{spec.task} {what} for its {platform} validation",
@@ -611,6 +625,7 @@ def linux_check(spec, script):
     require(inventory(work / "resources") == before, "the reader changed the dataset")
     result.update(receipt, platform="linux", target=LINUX_TARGET, toolchain_image=LINUX_IMAGE,
                   build_unit=build.relative_to(ROOT).as_posix(),
+                  build_inputs_sha256=passed(build / "evidence/result.json").get("inputs_sha256"),
                   executables={key: checksum(path) for key, path in built.items()},
                   windows_reference=dict(unit=unit.relative_to(ROOT).as_posix(),
                                          dataset=reference.relative_to(ROOT).as_posix()),
