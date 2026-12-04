@@ -164,9 +164,9 @@ Per-unit notes written in those files until 2026-12-02 are frozen in
 [ROM_DATA_TODO_COMPLETED.md](ROM_DATA_TODO_COMPLETED.md).
 Use the real session date and only validation actually performed.
 
-`render` writes [CHANGELOG.md](../../CHANGELOG.md) with the records dated after
-the release in `docs/releases/latest.json`, and the complete history as
-`docs/changelog/YYYY-MM.md`. When publishing a release, update `latest.json`
+`render` writes [CHANGELOG.md](../../CHANGELOG.md), one line per record dated
+after the release in `docs/releases/latest.json`, and the complete history,
+the only full text of each record, as `docs/changelog/YYYY-MM.md`. When publishing a release, update `latest.json`
 with its version and date and render again; see the
 [release workflow](RELEASE_WORKFLOW.md).
 

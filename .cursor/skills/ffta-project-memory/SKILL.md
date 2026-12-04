@@ -73,8 +73,8 @@ dependency-waiting states distinct. Pause/interruption never selects new work;
 check async handles/output/ownership without terminating other agents' jobs or
 inferring host inactivity from sandbox-only process visibility.
 
-`CHANGELOG.md` (unreleased records) and `docs/changelog/YYYY-MM.md` (full
-history) are generated from records; edit the JSON source rather than the
+`CHANGELOG.md` (a one-line index of unreleased records) and
+`docs/changelog/YYYY-MM.md` (full history) are generated from records; edit the JSON source rather than the
 generated Markdown. See `docs/development/MEMORY_WORKFLOW.md` for schema,
 commands, CI behavior and recovery from failed checks.
 

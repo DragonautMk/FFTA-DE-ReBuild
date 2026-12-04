@@ -302,8 +302,12 @@ then this list in order; the other §3 items join items 2 and 3.
       Done 4 December 2026 with item 1: a PASS build unit's `work` is packed
       once its stage keeps no hot dataset (`retired-build.json`); E672–E676
       went from 98 MiB to 35 MiB each, `verify` PASS.
-- [ ] **9. One generated changelog copy.** `CHANGELOG.md` repeats most of
+- [x] **9. One generated changelog copy.** `CHANGELOG.md` repeats most of
       `docs/changelog/2026-12.md`, so every record appears twice in diffs and
       merge conflicts. Acceptance: one full copy, the other a short index,
       with the release workflow unchanged.
+      Done 4 December 2026: `CHANGELOG.md` lists one line per unreleased
+      record (title, record and monthly-history links; 47 KB to 7 KB); the
+      monthly files keep the full text; `latest.json` and `render` still
+      start it over at each release.
 

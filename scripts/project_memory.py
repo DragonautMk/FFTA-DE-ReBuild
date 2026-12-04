@@ -92,20 +92,27 @@ def render_records(records, base='.'):
     return lines
 
 
+def render_index(records):
+    """One line per record: CHANGELOG.md lists unreleased work, the monthly
+    history keeps the full text, so each record's text exists once."""
+    return [f"- {r['date']} — {r['title']} ([record]({path}), [details](docs/changelog/{r['date'][:7]}.md))"
+            for path, r in records] + ['']
+
+
 def render(records, release=None):
-    """Return {repository path: content}: CHANGELOG.md for unreleased work plus monthly history."""
+    """Return {repository path: content}: CHANGELOG.md, an index of unreleased work, plus the full monthly history."""
     unreleased = [(p, r) for p, r in records if release is None or r['date'] > release[1]]
     months = {}
     for path, r in records:
         months.setdefault(r['date'][:7], []).append((path, r))
     since = f' since {release[0]} ({release[1]})' if release else ''
-    lines = ['# Changelog', '', f'Unreleased development changes{since}. Generated from `docs/changes/*.json`.',
-             'Edit the structured records, then run `python3 scripts/project_memory.py render`.',
-             'Release notes are in [docs/releases](docs/releases/); the full monthly history is in',
-             '[docs/changelog](docs/changelog/).', '']
+    lines = ['# Changelog', '', f'Unreleased development changes{since}, newest first. Generated from',
+             '`docs/changes/*.json`: edit the structured records, then run `python3 scripts/project_memory.py render`.',
+             'Each line links its record and the full text in the monthly history',
+             '([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).', '']
     if not unreleased:
         lines += ['No unreleased changes.', '']
-    outputs = {'CHANGELOG.md': '\n'.join(lines + render_records(unreleased))}
+    outputs = {'CHANGELOG.md': '\n'.join(lines + render_index(unreleased))}
     for month, items in months.items():
         head = [f'# Changelog — {month}', '', 'Generated from `docs/changes/*.json`; do not edit.', '']
         outputs[f'docs/changelog/{month}.md'] = '\n'.join(head + render_records(items, 'docs/changelog'))
