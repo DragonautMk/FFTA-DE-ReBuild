@@ -8537,12 +8537,51 @@ replay, with the predicate counts also taken from the two final-battle replays:
   byte `0x32` 65→44 and job 48 byte `0x32` 30→77 changed those users'
   ability-0 values to 44 and 77; ability 293 byte `0x1A` 60→57 changed its
   value to 57. Values not edited were unchanged. When the byte is 100 instead
-  is not established.
+  is described below.
 - **The predicate's law at the ends.** Argument 100 returned 1 in all 84 + 59
   logged calls. Argument 0 (made by setting ability 293 and job 62 to 0)
   returned 0 in all 10 calls. Values in between gave both results, as a random
   test would. The keep rate (about `priority/100` in the reference) is not
   measured here.
+
+#### Where priority 100 comes from
+
+`--watch-writes 2010000-2010800:64` records every store of 100 into the
+action-record area. In the phase-three replay all such stores come from one
+instruction, `080C6B2E`. It belongs to EUR `080C61D8` (USA `080C2940`, shift
++0x3898), which is called from `080C4014` and `080C4022`. The reference
+describes that USA function as the candidate sort; it does not mention this
+store.
+
+At the end of the function there is a loop over an array of candidate groups:
+
+| Field | Location |
+|---|---|
+| Group array | `[sp+0x24]` |
+| Group size | `0x328` bytes |
+| Group count | u16 at array `+0x2908` |
+| Group word 0 | a pointer, stride `0x90`: the same per-target structures as the banner entries |
+| Candidates | at group `+4`, stride `0x14`, at most 40; count u16 at group `+0x324` |
+| Candidate fields | ability id `+0`, signed value `+0x0C`, priority `+0x10` |
+
+The loop loads `r9 = 100` (`080C6A88`) and, per group:
+
+1. If there are at least two candidates and the first one's value is positive,
+   it walks forward. It remembers the last candidate whose value has the same
+   sign as the remembered one, skipping zeros. At the first sign change, the
+   remembered candidate gets priority 100.
+2. The last candidate of every group gets priority 100.
+
+The 100 makes the priority predicate keep that candidate always, so the random
+filter can never empty a group. `ffta_unit_probe --dump-candidates` prints every
+group before (`080C6A6E`) and after (`080C6B3A`) the loop. The rule above
+predicted the result for all 110 groups: 39 in phase three, 71 in slot-8.
+
+In those dumps the damage actions have positive values; abilities 26 and 27
+had negative values in one slot-8 group. That group (−105, −96) does not start
+positive, so only its last candidate got 100. No group had the positive-then-
+negative order that triggers step 1, so step 1 is read from the code only. At
+this point the candidates are not always in priority order (26 of 110 groups).
 
 #### Who reads the AI bytes
 

@@ -154,7 +154,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     accepted condition raising a one-line banner (for example 4 "fled", 16 "laws have
     changed", 52 "yellow card cancelled"). Byte `0x18` selects a post-action announcement,
     not an AI condition ([banner queue](../rom_data_gameplay.md#the-list-is-the-post-action-banner-queue)).
-  - [ ] Why each announcement case rejects, when the priority is 100, flag ≠ 0 path, strategy profiles,
+  - [x] Priority 100 (`--watch-writes`, `--dump-candidates`): `080C61D8` (USA `080C2940`)
+    stores 100 in the last candidate of each target group, and in the last positive
+    candidate before a sign change; 110 of 110 dumped groups match
+    ([priority 100](../rom_data_gameplay.md#where-priority-100-comes-from)).
+  - [ ] Why each announcement case rejects, flag ≠ 0 path, strategy profiles,
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

@@ -40,8 +40,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - The list is the post-action banner queue (`--watch-reads`, screenshots): byte 0x18 selects
   an announcement (4 fled, 15 new equipment, 16 laws changed, 19 zombie, 52 yellow card
   cancelled), not AI input (rom_data_gameplay.md#the-list-is-the-post-action-banner-queue).
-- Missing: per-case rejection rules, priority-100 source, flag != 0, profiles; field names.
-- Resume: the flag != 0 evaluator path, or the priority-100 source.
+- Priority 100: 080C61D8 (USA 080C2940) gives it to each target group's last candidate and the
+  last positive one before a sign change; 110/110 dumped groups match (--dump-candidates).
+- Missing: banner rejection rules, flag != 0 (never seen: all evaluations flag 0), profiles;
+  field names.
+- Resume: find who calls the evaluator with flag != 0 (static callers of 080C6B58).
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -186,8 +189,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: ability byte 0x18 selects the post-action banner (screenshots for 6 forced conditions).
-- Remaining work: banner rejection rules, priority-100 source, flag != 0, strategy profiles, field names.
+- Last verified result: priority-100 rule in 080C61D8, matching 110 of 110 candidate groups.
+- Remaining work: banner rejection rules, flag != 0, strategy profiles, field names.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#the-list-is-the-post-action-banner-queue; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#where-priority-100-comes-from; docs/development/DECOMP_REFERENCE_TODO.md.

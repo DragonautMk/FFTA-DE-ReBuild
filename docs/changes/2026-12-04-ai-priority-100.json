@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-priority-100",
+  "title": "Find where the AI sets action priority to 100",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --watch-writes START-END[:VALUE]` records stores into a range (optionally of one value), sharing the bus watch with `--watch-reads`; each hit now also reports LR and the value.",
+    "`ffta_unit_probe --dump-candidates` prints the AI candidate groups before and after the EUR loop that stores priority 100 (080C6A6E, 080C6B3A).",
+    "rom_data_gameplay.md documents EUR 080C61D8 (USA 080C2940): its candidate groups (0x328 bytes, count +0x2908, up to 40 candidates of 0x14 with ability, signed value +0x0C and priority +0x10) and the rule that gives 100 to each group's last candidate and to the last positive candidate before a sign change."
+  ],
+  "validation": [
+    "Release builds of `ffta_unit_probe` with and without `--features rom-data-read-audit`.",
+    "Phase-three replay with `--watch-writes 2010000-2010800:64`: every store of 100 comes from 080C6B2E. Candidate dumps in the phase-three and slot-8 replays: the rule predicts all 110 groups (39 + 71)."
+  ],
+  "limitations": [
+    "No dumped group started positive and then turned negative, so the sign-change branch is read from code only. The meaning of the signed value is inferred from damage abilities being positive."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

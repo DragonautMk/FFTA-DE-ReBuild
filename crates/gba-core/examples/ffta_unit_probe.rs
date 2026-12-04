@@ -29,6 +29,13 @@ const EFFECT_TABLE: u32 = 0x080c_6ebc;
 const PRIORITY_PREDICATE: u32 = 0x0813_2e64;
 /// EUR ability table (`metadata28`) and the reference's AI priority byte offset.
 const ABILITY_TABLE: usize = 0x0071_0e04;
+/// In the EUR candidate-list function that ends at `080C6B54`: the start and the end of
+/// its loop that stores priority 100 (`080C6A88`). `[sp+0x24]` holds the group array.
+const CANDIDATES_BEFORE: u32 = 0x080c_6a6e;
+const CANDIDATES_AFTER: u32 = 0x080c_6b3a;
+const CANDIDATE_GROUP: u32 = 0x328;
+const CANDIDATE_GROUP_COUNT: u32 = 0x2908;
+const CANDIDATE_COUNT: u32 = 0x324;
 const AI_PRIORITY: usize = 0x1a;
 
 fn peek(m: &Machine, addr: u32, len: u32) -> Option<u32> {
@@ -173,8 +180,11 @@ struct Report {
     /// (callee, caller, r0..r3, u16 at r1+0x10 on entry, result, first 12
     /// bytes at r0 after return)
     /// for `--trace-always`
-    /// (instruction, address, width) -> (count, first frame) for `--watch-reads`
-    watched_reads: BTreeMap<(u32, u32, u8), (u64, u64)>,
+    /// `--dump-candidates` lines
+    candidates: Vec<String>,
+    /// (instruction, lr after it, address, width, write, value) -> (count, first frame)
+    /// for `--watch-reads` and `--watch-writes`
+    watched_reads: BTreeMap<(u32, u32, u32, u8, bool, u32), (u64, u64)>,
     always_calls: BTreeMap<(u32, u32, [u32; 4], u32, u32, [u32; 3]), u64>,
     /// (case, r6, *(u16 *)r6, r6 - current ability argument); `usize::MAX` in `effect_cases`
     /// counts jumps whose target differs from the table entry for that index.
@@ -205,18 +215,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut traced_always: Vec<u32> = Vec::new();
     let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut watch_ai_bytes = false;
-    let mut watch_reads: Option<(u32, u32)> = None;
+    let mut dump_candidates = false;
+    // (start, end exclusive, writes instead of reads, optional value)
+    let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--watch-reads" {
+        if a == "--dump-candidates" {
+            dump_candidates = true;
+        } else if a == "--watch-reads" || a == "--watch-writes" {
             if !cfg!(feature = "rom-data-read-audit") {
-                return Err("--watch-reads needs --features rom-data-read-audit".into());
+                return Err("--watch-reads/--watch-writes need --features rom-data-read-audit".into());
             }
-            let range = it.next().ok_or("--watch-reads START-END (hex, end exclusive)")?;
+            if watch_reads.is_some() {
+                return Err("only one --watch-reads or --watch-writes range per run".into());
+            }
+            let spec = it.next().ok_or("--watch-reads|--watch-writes START-END[:VALUE] (hex, end exclusive)")?;
+            let (range, value) = match spec.split_once(':') {
+                Some((r, v)) => (r, Some(u32::from_str_radix(v.trim_start_matches("0x"), 16)?)),
+                None => (spec.as_str(), None),
+            };
             let (lo, hi) = range.split_once('-').ok_or("--watch-reads START-END")?;
             watch_reads = Some((
                 u32::from_str_radix(lo.trim_start_matches("0x"), 16)?,
                 u32::from_str_radix(hi.trim_start_matches("0x"), 16)?,
+                a == "--watch-writes",
+                value,
             ));
         } else if a == "--watch-ability-ai" {
             if !cfg!(feature = "rom-data-read-audit") {
@@ -276,8 +299,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         #[cfg(feature = "rom-data-read-audit")]
         let read_watch = match watch_reads {
-            Some((start, end)) => Some(gba_core::debug_memory::Capture::start(
-                gba_core::debug_memory::Watch { start, end, write: false, width: None, value: None },
+            Some((start, end, write, value)) => Some(gba_core::debug_memory::Capture::start(
+                gba_core::debug_memory::Watch { start, end, write, width: None, value },
             )?),
             None => None,
         };
@@ -332,6 +355,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if r.always_calls.len() < 4000 {
                             let out = [0, 4, 8].map(|o| peek(&m, args[0] + o, 4).unwrap_or(0));
                             *r.always_calls.entry((callee, ret, args, h10, r0, out)).or_default() += 1;
+                        }
+                    }
+                    if dump_candidates && (pc == CANDIDATES_BEFORE || pc == CANDIDATES_AFTER) && r.candidates.len() < 400 {
+                        let when = if pc == CANDIDATES_BEFORE { "before" } else { "after" };
+                        let frame = m.bus.frames - start;
+                        let base = peek(&m, sp + 0x24, 4).unwrap_or(0);
+                        let groups = peek(&m, base + CANDIDATE_GROUP_COUNT, 2).unwrap_or(0).min(16);
+                        for g in 0..groups {
+                            let group = base + g * CANDIDATE_GROUP;
+                            let n = peek(&m, group + CANDIDATE_COUNT, 2).unwrap_or(0).min(40);
+                            let entries: Vec<String> = (0..n)
+                                .map(|k| {
+                                    let e = group + 4 + k * 0x14;
+                                    let ability = peek(&m, e, 2).unwrap_or(0);
+                                    let value = peek(&m, e + 0x0c, 2).unwrap_or(0) as u16 as i16;
+                                    let prio = peek(&m, e + 0x10, 1).unwrap_or(0);
+                                    format!("{ability}/{value}/{prio}")
+                                })
+                                .collect();
+                            r.candidates.push(format!(
+                                "{when} frame {frame} group {g} word0 {:08x} entries {n} [ability/value/prio] {}",
+                                peek(&m, group, 4).unwrap_or(0),
+                                entries.join(" ")
+                            ));
                         }
                     }
                     if traced_always.contains(&pc) {
@@ -434,7 +481,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 steps += 1;
                 #[cfg(feature = "rom-data-read-audit")]
                 if let Some(hit) = read_watch.as_ref().and_then(|c| c.take_hit()) {
-                    let entry = r.watched_reads.entry((pc, hit.address, hit.width)).or_default();
+                    let key = (pc, m.cpu.regs[14], hit.address, hit.width, hit.write, hit.value);
+                    let entry = r.watched_reads.entry(key).or_default();
                     entry.0 += 1;
                     if entry.1 == 0 {
                         entry.1 = m.bus.frames - start;
@@ -505,8 +553,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((user, word, prio), n) in &r.action_priority {
             println!("  ACTION_PRIORITY user {user:08x} ability {word} byte10 {prio} x{n}");
         }
-        for ((pc, addr, width), (n, first)) in &r.watched_reads {
-            println!("  READ pc {pc:08x} addr {addr:08x} width {width} x{n} first frame {first}");
+        for line in &r.candidates {
+            println!("  CANDIDATES {line}");
+        }
+        for ((pc, lr, addr, width, write, value), (n, first)) in &r.watched_reads {
+            let kind = if *write { "WRITE" } else { "READ" };
+            println!("  {kind} pc {pc:08x} lr {lr:08x} addr {addr:08x} width {width} value {value:#x} x{n} first frame {first}");
         }
         for ((callee, caller, args, h10, result, out), n) in &r.always_calls {
             println!("  ALWAYS {callee:08x} from {caller:08x} args {args:08x?} r1+0x10 {h10} -> {result:#x} out {out:08x?} x{n}");
