@@ -8412,3 +8412,44 @@ Result: 63 ids load a field and 6 return an address.
 These names are leads, not observed in play: DREF-10 still has to tie them to
 runtime reads. The layout does not give where units live in RAM, and the
 reference's 0x108-byte slot stride is not re-derived here.
+
+### Runtime observation of the unit layout
+
+`cargo build --release --locked -p gba-core --example ffta_unit_probe` builds a
+private diagnostic (no ROM data, writes nothing). It loads EUR save states,
+including desktop `FFTA-SL1/2/3` slots, in the `gba-core` interpreter and runs N
+frames with optional held keys. On every original getter call it compares the
+returned value with a direct RAM read through `STAT_FIELDS`. It also logs the
+first argument of the EUR CT tick `080A1694`, turn manager `080A1774` and turn
+driver `080A18F8`. These are the reference's functions moved by +0x3718: each
+one's first 24 bytes equal USA, and they are the same callers of the speed getter
+`08131FF0`.
+
+Results on the private EUR states in `debug_saves/` (2026-12-04):
+
+- **Getter agreement.** Ten states (several are copies of the same scene) made 744 getter calls in 60 frames. A
+  1,800-frame replay made 4,352 more, and a 2,400-frame one 3,300 more. Every
+  result equals the direct read; no stat id above `0x44` occurred. Idle battle
+  screens call mostly `persistent_status_flags`.
+- **Live units.** In all five battle scenes checked, the getter's unit pointers
+  are `02000080 + 0x108·k` (clan side) and `02002FC4 + 0x108·k` (other units),
+  with at most 6 slots of each observed. `battle_list_index` runs 0..n−1 without
+  repeats.
+- **Visible values.** Slot previews agree with the decoded fields. One shows the
+  active unit at level 3 with HP 37/37 and MP 28/28; that unit has CT 1000 and
+  level 3 in RAM. Another shows HP 307/307, MP 124/124 at level 40. In the
+  phase-three scene the enemy HP 576, 470 and 475 equal the halfwords recorded
+  earlier for the same scene ([cheats](cheats.md)).
+- **Turn order.** A replay held Down, Down, then A four times from a command menu
+  (aimed at **Wait**), then no input for 1,500 frames. It entered the turn driver
+  and manager 21 times and the CT tick 18 times, always with `020159EC`. That
+  struct's word 0 was 12, the unit count. Twelve 0x108-byte slots from +4 held
+  copies of the 12 live units (same job, HP, tile and list index) with their own
+  CT values. This agrees with the reference's slot stride. Among the live units,
+  the actor's CT went from 1000 to 314, and another unit reached 1000 and became
+  the most-read unit.
+
+Confirmed by observation: `current_hp`, `max_hp`, `current_mp`, `max_mp`,
+`level`, `charge_time` (1000 marks the actor) and `battle_list_index`. The
+other names remain reference leads. Not established: the full capacity of the
+two live arrays, whether `020159EC` is fixed across battles, and the AI paths.

@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "unit-layout-runtime-probe",
+  "title": "Runtime observation of the EUR battle-unit layout",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "New private diagnostic `gba-core` example `ffta_unit_probe`: loads EUR save states (including desktop FFTA-SL1/2/3 slots) in the interpreter, runs frames with optional held keys, checks every original unit-stat getter result against a direct `STAT_FIELDS` read and logs the battle struct passed to the EUR CT tick, turn manager and turn driver.",
+    "rom_data_gameplay.md records where live units are (02000080 and 02002FC4 + 0x108*k), the turn struct seen at 020159EC (unit count, 12 copied slots of 0x108 bytes), and which names are confirmed by observation (HP, MP, level, CT, list index).",
+    "DREF-10: RAM location, runtime agreement and turn-order substeps checked; AI paths stay open."
+  ],
+  "validation": [
+    "Interpreter runs on the private EUR states: 8,396 getter results, all equal to the direct reads, none with a stat id above 0x44.",
+    "Slot previews show HP/MP/level values equal to the probed unit fields; a 1,800-frame replay with inputs entered the turn functions 18-21 times and moved the actor's CT from 1000 down.",
+    "The EUR turn functions are the reference functions moved by +0x3718: same speed-getter callers and equal 24-byte prologues."
+  ],
+  "limitations": [
+    "Observations use the interpreter on private (partly cheat-derived) states, not Windows or ordinary progression; the Wait input sequence was not visually confirmed.",
+    "Array capacity, stability of 020159EC across battles and the AI paths are not established."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

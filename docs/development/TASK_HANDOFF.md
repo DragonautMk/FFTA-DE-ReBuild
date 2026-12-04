@@ -15,6 +15,18 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
+### DREF-10
+
+- State: suspended
+- Outcome: partial
+- Authorization: user allowed Wine and needed resources (2026-12-04).
+- Verified: static layout `rom_data::unit_stats`; runtime probe `ffta_unit_probe`
+  (interpreter, private EUR states): 8,396 getter results equal direct reads; live units
+  02000080/02002FC4 + 0x108*k; turn struct 020159EC with 12 copied slots; HP/MP/level/CT/list
+  index confirmed (rom_data_gameplay.md#runtime-observation-of-the-unit-layout).
+- Missing: AI paths (evaluator cases, strategy profiles); other field names; array capacity.
+- Resume: pick an AI function from the reference, map it to EUR and hook it with `ffta_unit_probe`.
+
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended
@@ -157,9 +169,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-1-2-2 completed.
-- Last verified result: v1.2.2 is the public latest release at 31089684; all 18 asset sizes, SHA-256 digests and release notes match.
-- Remaining work: none for the release.
-- Errors or blockers: native Windows, complete Quiver client behavior and physical Steam Deck remain unverified.
-- Next action: keep main and decomp aligned with the release metadata commit.
-- References: docs/releases/v1.2.2.md; docs/changes/2026-12-04-publish-release-1-2-2.json.
+- Task: DREF-10 runtime unit layout (suspended, partial).
+- Last verified result: probe on private EUR states; all getter results equal STAT_FIELDS reads; units and turn struct located.
+- Remaining work: AI paths and the remaining unobserved field names.
+- Errors or blockers: none.
+- Next action: user choice; AI mapping can reuse `ffta_unit_probe`.
+- References: docs/rom_data_gameplay.md#runtime-observation-of-the-unit-layout; docs/development/DECOMP_REFERENCE_TODO.md.

@@ -118,9 +118,14 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     unit-stat getter `080CB7FC` into offsets and widths (63 loads, 6 addresses),
     identical to the reference layout; names are leads
     ([layout](../rom_data_gameplay.md#battle-unit-field-layout)).
-  - [ ] Where units live in RAM (battle struct, 0x108-byte slots) and runtime reads
-    of named fields in a replay. Needs Wine (authorization) or a saved state.
-  - [ ] Turn-order and AI paths.
+  - [x] Where units live in RAM and runtime reads: `ffta_unit_probe` on private EUR
+    states in the interpreter (no Wine needed). All 8,396 observed getter results equal
+    the direct reads. Live units are at `02000080`/`02002FC4` + 0x108·k. HP, MP, level,
+    CT and list index match slot previews and turn behavior
+    ([observation](../rom_data_gameplay.md#runtime-observation-of-the-unit-layout)).
+  - [x] Turn order: EUR CT tick `080A1694`, manager `080A1774` and driver `080A18F8` run
+    on a 12-slot, 0x108-stride struct (`020159EC` in the replay) that copies the live units.
+  - [ ] AI paths (evaluator cases, strategy profiles) and the remaining unobserved names.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph
