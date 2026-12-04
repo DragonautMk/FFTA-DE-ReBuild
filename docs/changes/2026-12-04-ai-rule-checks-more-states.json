@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-rule-checks-more-states",
+  "title": "AI rule checks extended to the final-battle states",
+  "kind": "docs",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md and DECOMP_REFERENCE_TODO record `--ai-variants` results from two more private EUR states (final battle; Start and A at deployment, then Wait cycles): 168 distinct evaluator calls in total."
+  ],
+  "validation": [
+    "All 168 unedited re-runs equal the real calls. Both accepted class-2 calls (abilities 294 and 122, two states) flip to 0 below half HP and stay 1 at exactly half; 0 of 151 class-0/1 calls change with HP; 0 of 168 change with user MP 0 (ROM costs up to 32).",
+    "Captured frames confirmed the deployment start and the player menus used by the input cycles."
+  ],
+  "limitations": [
+    "Two positive half-HP cases, flag 0 only, interpreter only; slot-7 and DS-20 did not reach AI turns with the same inputs."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

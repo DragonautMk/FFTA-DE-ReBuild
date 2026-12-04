@@ -24,10 +24,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   states): getter results equal direct reads; live units 02000080/02002FC4 + 0x108*k; turn struct
   020159EC; AI evaluator 080C6B58 called only by acting enemies, effect index checked on 84 jumps
   (rom_data_gameplay.md#ai-ability-evaluator-at-runtime).
-- Also verified: `--ai-variants` re-runs (102 calls, deterministic): half-HP rule for class 2 holds
-  on one positive case; MP 0 changes nothing with flag 0.
-- Missing: other AI rules/profiles, flag != 0 path, more positive cases; action records; field names.
-- Resume: run `--ai-variants` on other EUR battle states (slot-7, royal-valley slot-2/3) with Wait cycles.
+- Also verified: `--ai-variants` (168 calls in slot-8 and royal-valley slot-2/3, deterministic):
+  half-HP rule for class 2 holds on 2 positive cases; MP 0 changes nothing with flag 0.
+  Royal-valley inputs: Start 30, A 120/240, Wait cycles every 400 from frame 1150.
+- Missing: other AI rules/profiles, flag != 0 path; action records; field names.
+- Resume: hook the priority byte (+0x1A) or AI condition (+0x18) branch with `--ai-variants`.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -172,8 +173,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: AI rule re-runs: half-HP rule confirmed on one case; MP 0 has no evaluator effect (flag 0).
-- Remaining work: other AI rules and profiles, more states, action records, unobserved field names.
-- Errors or blockers: none.
+- Last verified result: half-HP rule on 2 positive cases in 2 states, 168 deterministic re-runs; MP 0 has no evaluator effect.
+- Remaining work: priority/condition rules, strategy profiles, flag != 0, action records, field names.
+- Errors or blockers: slot-7 and DS-20 need different inputs to reach AI turns.
 - Next action: user choice.
 - References: docs/rom_data_gameplay.md#rule-checks-by-edited-re-runs; docs/development/DECOMP_REFERENCE_TODO.md.

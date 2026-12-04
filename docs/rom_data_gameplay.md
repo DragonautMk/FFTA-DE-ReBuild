@@ -8495,16 +8495,21 @@ exactly half (`⌈max/2⌉`) and user MP 0. It prints the ROM ability record's b
 4 (`mp_cost`) and byte `0x19` (the reference's AI behavior class), treating the
 first halfword as the ability id.
 
-Results from the same Wait replay (102 distinct calls):
+Results from three replays (168 distinct calls). The slot-8 Wait replay gave
+102 calls. The two final-battle states gave 53 and 13: those replays pressed
+Start and confirmed with A at deployment, then used the same Wait cycles from
+frame 1,150, and captured frames confirmed the route.
 
 - Every unedited re-run returned the same result as the real call that followed.
-- **Half-HP rule:** in this sample only ability 294 has class 2. Against the one
-  target where it returned 1, HP below half turned the result into 0, while HP
-  exactly half kept 1. No call with class 0 or 1 changed with HP (92 calls,
-  abilities 0, 26, 27, 283 and 293). This matches the reference's rule (class-2
-  abilities are rejected when current HP is below half of max HP) on one
-  positive case. It also supports reading the first halfword as the ability id.
-- **MP cost:** setting the user's MP to 0 changed none of the 102 results,
-  including abilities with ROM costs 6–12. So with flag 0 this evaluator does
+- **Half-HP rule:** 17 calls used class-2 abilities (294, 122, 326). In the two
+  that returned 1 (ability 294 in one state, ability 122 in another), HP below
+  half turned the result into 0, while HP exactly half kept 1. For example, a
+  target with 396 max HP stayed accepted at 198 HP and was rejected at 197. None
+  of the 151 calls with class 0 or 1 changed with HP. This matches the
+  reference's rule (class-2 abilities are rejected when current HP is below half
+  of max HP) on two positive cases with no counterexample. It also supports
+  reading the first halfword as the ability id.
+- **MP cost:** setting the user's MP to 0 changed none of the 168 results,
+  including abilities with ROM costs 6–32. So with flag 0 this evaluator does
   not make the reference's MP check; any MP check happens elsewhere, or only on
   another path.
