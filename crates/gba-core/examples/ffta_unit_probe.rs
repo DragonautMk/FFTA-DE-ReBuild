@@ -167,6 +167,10 @@ struct Report {
     action_priority: BTreeMap<(u32, u32, u32), u64>,
     /// (callee, r0, r1, result) for `--trace-calls` inside evaluator calls
     traced_calls: BTreeMap<(u32, u32, u32, u32), u64>,
+    /// (callee, caller, r0..r3, u16 at r1+0x10 on entry, result, first 12
+    /// bytes at r0 after return)
+    /// for `--trace-always`
+    always_calls: BTreeMap<(u32, u32, [u32; 4], u32, u32, [u32; 3]), u64>,
     /// (case, r6, *(u16 *)r6, r6 - current ability argument); `usize::MAX` in `effect_cases`
     /// counts jumps whose target differs from the table entry for that index.
     effect_sources: BTreeSet<(usize, u32, u32, i64)>,
@@ -193,6 +197,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut shots: Vec<u64> = Vec::new();
     let mut experiments = 0usize;
     let mut traced: Vec<u32> = Vec::new();
+    let mut traced_always: Vec<u32> = Vec::new();
     let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut watch_ai_bytes = false;
     let mut it = args[3..].iter();
@@ -206,6 +211,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for item in it.next().ok_or("--rom-poke OFFSET:VALUE,...")?.split(',') {
                 let (o, v) = item.split_once(':').ok_or("--rom-poke OFFSET:VALUE")?;
                 pokes.push((usize::from_str_radix(o.trim_start_matches("0x"), 16)?, v.parse()?));
+            }
+        } else if a == "--trace-always" {
+            for t in it.next().ok_or("--trace-always HEX,...")?.split(',') {
+                traced_always.push(u32::from_str_radix(t.trim_start_matches("0x"), 16)?);
             }
         } else if a == "--trace-calls" {
             for t in it.next().ok_or("--trace-calls HEX,...")?.split(',') {
@@ -254,6 +263,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut tested = BTreeSet::<(u32, u32, u32)>::new();
         let mut priority_pending = Vec::<(u32, u32, u32, bool)>::new();
         let mut trace_pending = Vec::<(u32, u32, u32, u32, u32)>::new();
+        let mut always_pending = Vec::<(u32, u32, u32, [u32; 4], u32)>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
             m.bus.frame_ready = false;
@@ -292,6 +302,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if r.traced_calls.len() < 4000 {
                             *r.traced_calls.entry((callee, a0, a1, r0)).or_default() += 1;
                         }
+                    }
+                    if let Some(i) = always_pending.iter().rposition(|p| p.0 == pc && p.1 == sp) {
+                        let (ret, _, callee, args, h10) = always_pending.remove(i);
+                        if r.always_calls.len() < 4000 {
+                            let out = [0, 4, 8].map(|o| peek(&m, args[0] + o, 4).unwrap_or(0));
+                            *r.always_calls.entry((callee, ret, args, h10, r0, out)).or_default() += 1;
+                        }
+                    }
+                    if traced_always.contains(&pc) {
+                        let g = &m.cpu.regs;
+                        let h10 = peek(&m, g[1].wrapping_add(0x10), 2).unwrap_or(0);
+                        always_pending.push((g[14] & !1, sp, pc, [g[0], g[1], g[2], g[3]], h10));
                     }
                     if !evaluating.is_empty() && traced.contains(&pc) {
                         trace_pending.push((m.cpu.regs[14] & !1, sp, pc, r0, m.cpu.regs[1]));
@@ -449,6 +471,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  AI user_ct {:x?}", r.user_ct);
         for ((user, word, prio), n) in &r.action_priority {
             println!("  ACTION_PRIORITY user {user:08x} ability {word} byte10 {prio} x{n}");
+        }
+        for ((callee, caller, args, h10, result, out), n) in &r.always_calls {
+            println!("  ALWAYS {callee:08x} from {caller:08x} args {args:08x?} r1+0x10 {h10} -> {result:#x} out {out:08x?} x{n}");
         }
         for ((callee, a0, a1, result), n) in &r.traced_calls {
             println!("  CALL {callee:08x} r0 {a0:#x} r1 {a1:#x} -> {result:#x} x{n}");

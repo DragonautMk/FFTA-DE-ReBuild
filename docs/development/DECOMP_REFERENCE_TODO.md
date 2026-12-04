@@ -144,7 +144,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Regional AI-condition dispatch: EUR `080AAFC0` switches over 53 conditions, USA
     `080A78A0` over 19. In EUR, conditions 51–53 (abilities 341, 342, 344) get handlers;
     in USA they act as 0 (ROM test `eur_ai_condition_switch_extends_usa`).
-  - [ ] What each condition case decides, when the priority is 100, flag ≠ 0 path, strategy profiles,
+  - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
+    output entry, the turn struct and a target record. Mode 0 dispatches on the resolved
+    ability's byte `0x18`; an accepted case appends a 12-byte entry to the list at
+    `0200F8C0`. The byte is read during action resolution, not by the evaluator. Forced
+    conditions 3, 4, 15, 16, 19 and 52 were accepted; 1, 2, 5, 7, 11, 13 and 51 were
+    rejected ([condition function](../rom_data_gameplay.md#the-condition-function-at-runtime)).
+  - [ ] What the condition list entries trigger, why each case rejects, when the priority is 100, flag ≠ 0 path, strategy profiles,
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

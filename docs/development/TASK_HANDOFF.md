@@ -33,8 +33,13 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   080AAFC0 and its pokes changed nothing observable.
 - Condition: EUR 080AAFC0 switch has 53 cases vs USA 19; 51-53 (abilities 341/342/344) are
   EUR-only handlers (ROM test eur_ai_condition_switch_extends_usa).
-- Missing: what each condition case decides, priority-100 source, flag != 0, profiles; field names.
-- Resume: find a state where abilities 341/342/344 are used, or trace callers of 080AAF2C.
+- Condition function 080AAF2C (`--trace-always 80aaf2c`): reads byte 0x18 of the ability being
+  resolved (turn struct +0x10), not in the evaluator; accepted cases append a 12-byte entry to
+  0200F8C0. Forced on 313/332 (royal-valley slot-3): 3,4,15,16,19,52 accepted; 1,2,5,7,11,13,51
+  rejected (rom_data_gameplay.md#the-condition-function-at-runtime).
+- Missing: what list entries trigger and why cases reject, priority-100 source, flag != 0,
+  profiles; field names.
+- Resume: trace the consumer of the 0200F8C0 list, or the flag != 0 evaluator path.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -179,8 +184,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: regional AI-condition dispatch (EUR 53 cases, USA 19) with a passing ROM test.
-- Remaining work: condition case meanings, priority-100 source, flag != 0, strategy profiles, field names.
+- Last verified result: condition function 080AAF2C traced; byte 0x18 drives an action-resolution list (13 forced conditions).
+- Remaining work: list consumer and rejection reasons, priority-100 source, flag != 0, strategy profiles, field names.
 - Errors or blockers: none.
 - Next action: user choice.
-- References: docs/rom_data_gameplay.md#who-reads-the-ai-bytes; docs/development/DECOMP_REFERENCE_TODO.md.
+- References: docs/rom_data_gameplay.md#the-condition-function-at-runtime; docs/development/DECOMP_REFERENCE_TODO.md.

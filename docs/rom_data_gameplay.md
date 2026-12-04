@@ -8566,7 +8566,9 @@ the ROM-edit results above.
 
 Changing the AI condition of ability 293 (slot-8: 0→1, 2, 3, 5, 11, 13) or of
 abilities 313 and 332 (phase three: 0→1, 5, 13) left every evaluation, result,
-frame count and getter count identical to the control. Its meaning stays open.
+frame count and getter count identical to the control. The tracing below
+explains why. Slot-8 never reads the byte. In phase three the condition function
+rejects 1, 5 and 13.
 
 **The condition dispatch differs between USA and EUR.** At `080AAFC0` the
 reader loads byte `0x18` from the record in `r1` and stores it at `r5 + 4`.
@@ -8583,5 +8585,54 @@ versions differ in size:
 Cases 1–19 keep the USA grouping in EUR: {1, 8, 9}, {2, 6, 12, 14}, {4, 10,
 19}, {16, 17}, and singletons 3, 5, 7, 13 and 15. Their first 16 code bytes
 equal USA except for relocated addresses. The ROM-gated test
-`eur_ai_condition_switch_extends_usa` checks the EUR side. What each case
-decides is not established.
+`eur_ai_condition_switch_extends_usa` checks the EUR side.
+
+#### The condition function at runtime
+
+The switch belongs to EUR `080AAF2C` (USA `080A780C`). Its arguments are an
+output entry (`r0`), the turn struct `020159EC` (`r1`), a per-target record
+(`r2`) and a mode (`r3`). It exits through `080AB228` when the turn struct's
+first word or its ability id (`+0x10`) is zero. Otherwise it locates that
+ability's record and branches on the mode:
+
+| Mode | Call site | Output entry (`+0` word, `+4` code, `+6` half) |
+|---|---|---|
+| 1 | `080AB3B4` | code `0x12`, word copied from the target record; returns the ability id |
+| 2 | `080AB2FA` | code `0x187`, word from the target record, then two helper calls on target `+0x2A` |
+| 3 | `080AC1CE` | code `0x31` or `0x32`, chosen by `080CCE98(0x42)`; word 0 |
+| 0 | `080AB288`, `080AB3D8` | the ability's condition byte (`0x18`), through the switch |
+
+The caller at `080AB3D8` passes the list base `0200F8C0` plus 12 × count,
+where the count is a byte. It increments the count only when the result is
+nonzero, so an accepted condition appends a 12-byte entry to that list. A
+rejected condition still writes its code at `+4`, but the next accepted call
+overwrites it.
+
+`ffta_unit_probe --trace-always 80aaf2c` records every call and its output
+entry. In the phase-three replay (slot-3 of the royal-valley final, 12,000
+frames) the function ran ten times in mode 0 from `080AB3D8`. That covered
+abilities 313 (six target records, stride `0x2C` from `02015A0C`) and 332.
+Both have condition 0, so every call returned 0. The probe then repeated the
+replay with conditions forced on both abilities via `--rom-poke`:
+
+| Forced condition | Ability 313 | Ability 332, first target |
+|---|---|---|
+| 1, 2, 5, 7, 51 | rejected | rejected |
+| 11 (shared exit) | rejected | rejected |
+| 13 | rejected; word = a per-target pointer (`020223B4`) | rejected; word `02022444` / `020224D4` |
+| 3 | (not executed) | accepted: word `02022444`, code rewritten to `0x20` |
+| 4, 15, 19 | (not executed) | accepted: word `02022444`, `+8` = ROM pointer `0874FE26` |
+| 16, 52 | (not executed) | accepted: code only |
+
+"(Not executed)" means the run diverged after the accepted entry, so ability
+313 never came up. The words `020223B4`, `02022444` and `020224D4` are `0x90`
+apart, which suggests one structure per target. In the accepted cases, after
+the code at `+4`, bytes `+8`–`+B` hold the ROM pointer `0874FE26` (4, 15 and
+19) or zero (3, 16 and 52).
+
+**The byte is read during action resolution, not by the AI evaluator.** Its
+only reader is this function, which receives the turn struct of the action
+being resolved. An accepted condition adds an entry to a per-action list. A
+rejection leaves the run unchanged, which is why earlier edits to 1, 5 and 13
+had no visible effect. What the list entries trigger, and the conditions behind
+each rejection, remain open.
