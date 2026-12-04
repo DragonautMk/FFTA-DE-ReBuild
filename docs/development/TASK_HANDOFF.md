@@ -20,9 +20,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selection: user asked to resolve IMPROVEMENT_TODO §6 in order; owner Claude Code. Stage drivers and their outputs stay with their owner; retention packs only superseded PASS outputs.
-- Verified: §6 items 1, 5, 7 and 8 and the Python part of 6 (959e3cf1, 07856b09, addb8e2e); e388–e390 and E672–E676 build executables packed, verify PASS.
-- Missing: gba-core in Rust CI; items 2–4 and 9.
-- Resume: next a local `cargo test -p gba-core --locked` (stage/cargo-host, ~6 min, foreground; stop on failure and report), then `-p gba-core` in rust.yml. [IMPROVEMENT_TODO](IMPROVEMENT_TODO.md) §6.
+- Verified: §6 items 1 and 5–8 (959e3cf1, 07856b09, addb8e2e, bcd3295a and the gba-core CI commit); e388–e390 and E672–E676 build executables packed, verify PASS; gba-core 248 pass locally.
+- Missing: items 2–4 and 9.
+- Resume: next item 2 (declarative publish specs in scripts/stage_validation.py; no stage run without a new checkpoint). [IMPROVEMENT_TODO](IMPROVEMENT_TODO.md) §6.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -159,8 +159,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: QUIVER-DESKTOP-FIRST-RUN; user approved Quiver support.
-- Last verified result: portable launcher accepts a preplaced ROM; picker copies before validation.
-- Remaining work: validate USA/EUR before picker copy; test accepted and rejected selections and no overwrite.
-- Errors or blockers: catalog setup and in-launcher save/upgrade checks are separate.
-- Next action: patch launcher and run isolated focused tests.
-- References: crates/ffta-play/src/main.rs; docs/portable.md.
+- Last verified result: Linux launcher build and both ROM picker tests PASS; preplaced ROM handoff PASS.
+- Remaining work: Windows cross-build in progress. Verify catalog save paths with Quiver backup and restore code on synthetic files; record results. Catalog edit and client upgrade are separate.
+- Errors or blockers: browser host unavailable for the catalog.
+- Next action: complete the isolated checks; no changes to any real saves.
+- References: stage/quiver-desktop/target/validation/units/quiver-first-run-uj7fmmiq; docs/portable.md.

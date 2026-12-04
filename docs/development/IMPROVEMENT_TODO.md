@@ -279,7 +279,7 @@ then this list in order; the other §3 items join items 2 and 3.
       handoff keeps every open thread ID, missing criterion and "do not
       repeat" note with a link. 15,923 bytes, 4,557 bytes of headroom; the
       WORKFLOW-THIRD-REVIEW checkpoint uses 662 of them until it closes.
-- [ ] **6. CI runs every ROM-free test.** Project-memory CI runs 4 of the 30
+- [x] **6. CI runs every ROM-free test.** Project-memory CI runs 4 of the 30
       browser-free Python test modules, which take ~9 s together; three of
       the others fail unnoticed (`test_debug_artifacts` twice,
       `test_debug_operations` once). Rust CI skips `gba-core`, parallel-safe
@@ -288,9 +288,9 @@ then this list in order; the other §3 items join items 2 and 3.
       Python part done 4 December 2026: the three pass (stale fixtures: the
       coverage arguments lacked `output`; the asset-folder chooser in
       `play.rs` is a guarded, unmapped dialog), and CI runs all 28
-      browser-free modules (288 tests, ~9 s) under Python 3.12. Open:
-      `gba-core` in Rust CI, after a local run with a handoff checkpoint
-      (item 5 first).
+      browser-free modules (288 tests, ~9 s) under Python 3.12. Rust CI
+      runs `gba-core` too: locally 248 passed, 34 ROM-gated ignored, in
+      253 s (4 min 54 s with the build).
 - [x] **7. Project skills for Claude Code.** The skills live in
       `.cursor/skills`, which Claude Code does not list. Acceptance: a
       committed `.claude/skills` link exposes the same files.

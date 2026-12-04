@@ -80,6 +80,28 @@ Documentation: [TASK_HANDOFF.md](docs/development/TASK_HANDOFF.md), [TASK_COMPLE
 
 [Change record](docs/changes/2026-12-04-handoff-headroom.json)
 
+## 2026-12-04 — Rust CI runs the gba-core tests
+
+Type: changed. Platforms: CI, Linux workstation.
+
+**Changes**
+
+- The Rust CI test step adds -p gba-core to the same cargo test --locked invocation, so it shares the dependency build. Its tests run in parallel since the display-globals test lock (f269f9f5); ROM-gated tests stay ignored.
+
+**Validation**
+
+- Local cargo test --locked -p gba-core with toolchain 1.100.0 and the stage/cargo-host target: 248 passed, 0 failed, 34 ignored, tests 252.8 s, 4 min 54 s with the build.
+- The workflow YAML parses and the test command lists the eight crates.
+
+**Limitations**
+
+- GitHub runners have fewer cores than the workstation and no build cache, so the job takes longer; it keeps its 60-minute limit.
+- recomp and the experimental/Android crates are still not in Rust CI.
+
+Documentation: [2026-12-02-add-rust-ci-workflow.json](docs/changes/2026-12-02-add-rust-ci-workflow.json).
+
+[Change record](docs/changes/2026-12-04-gba-core-in-rust-ci.json)
+
 ## 2026-12-04 — Claude Code lists the project skills through .claude/skills
 
 Type: changed. Platforms: Linux workstation.
