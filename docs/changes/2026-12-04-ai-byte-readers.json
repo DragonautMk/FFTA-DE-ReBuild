@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "ai-byte-readers",
+  "title": "ROM readers of the ability AI bytes",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --watch-ability-ai` (needs `--features rom-data-read-audit`) records, through `read_audit::SiteCapture`, every ROM read of ability bytes 0x18-0x1B with the reading instruction.",
+    "rom_data_gameplay.md lists the readers: priority fetch 08137DB4 (reference sub_0813413C + 0x3C78; job byte 0x32 for ability 0, else ability 0x1A), class reads inside and outside the evaluator, and the single condition reader 080AAFC0."
+  ],
+  "validation": [
+    "Read captures on the slot-8 and phase-three replays; 45 of 48 prologue bytes of 08137DB4 equal USA, differing only in a literal that points to the EUR job table.",
+    "ROM pokes of the AI condition (ability 293: 1, 2, 3, 5, 11, 13; abilities 313 and 332: 1, 5, 13) left evaluations, results, frames and getter counts identical to the controls."
+  ],
+  "limitations": [
+    "The condition byte's meaning and the reader at 080AAFC0 are not established; interpreter and private states only."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "docs/development/TASK_HANDOFF.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

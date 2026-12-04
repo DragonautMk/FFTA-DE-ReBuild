@@ -8543,3 +8543,27 @@ replay, with the predicate counts also taken from the two final-battle replays:
   returned 0 in all 10 calls. Values in between gave both results, as a random
   test would. The keep rate (about `priority/100` in the reference) is not
   measured here.
+
+#### Who reads the AI bytes
+
+`ffta_unit_probe --watch-ability-ai` (build with `--features rom-data-read-audit`)
+records every ROM read of the aligned word holding bytes `0x18`–`0x1B` of each
+ability record, with the reading instruction. It uses the existing
+`read_audit::SiteCapture`. In the slot-8 and phase-three replays:
+
+| Byte | Read at | Abilities | Notes |
+|---|---|---|---|
+| `0x18` AI condition | `080AAFC0` | 313, 332 (phase three only) | not read at all in slot-8 |
+| `0x19` AI class | `080C6BF6` | those evaluated | inside the evaluator: the half-HP rule |
+| `0x19` AI class | `080C67D0`, `08137AEC` | those evaluated | outside the evaluator |
+| `0x1A` AI priority | `08137DDE` | those evaluated | inside the priority fetch below |
+
+The priority fetch is EUR `08137DB4`, the reference's `sub_0813413C` moved by
++0x3C78. 45 of its first 48 bytes equal USA; the only differences are its
+literal, which in EUR points to the job table `086E5464`. For ability 0 it
+returns job byte `0x32`; otherwise it returns ability byte `0x1A`. This matches
+the ROM-edit results above.
+
+Changing the AI condition of ability 293 (slot-8: 0→1, 2, 3, 5, 11, 13) or of
+abilities 313 and 332 (phase three: 0→1, 5, 13) left every evaluation, result,
+frame count and getter count identical to the control. Its meaning stays open.

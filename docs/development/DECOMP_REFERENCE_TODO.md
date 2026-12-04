@@ -137,7 +137,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     action byte `0x10`, filled from ability byte `0x1A` or, for ability-0 actions, job
     byte `0x32`, or 100 (shown by ROM edits). 0 always rejects, 100 always keeps
     ([AI priority](../rom_data_gameplay.md#ai-priority)).
-  - [ ] More AI rules and strategy profiles (AI condition, when the priority is 100, flag ≠ 0 path),
+  - [x] AI byte readers (`--watch-ability-ai`): priority fetch `08137DB4` (job byte `0x32`
+    for ability 0, else ability `0x1A`). Class `0x19` is read in the evaluator and at two
+    other sites. Condition `0x18` is read only at `080AAFC0`, and editing it changed nothing
+    observable ([readers](../rom_data_gameplay.md#who-reads-the-ai-bytes)).
+  - [ ] AI condition meaning, when the priority is 100, flag ≠ 0 path, strategy profiles,
     the EWRAM action records and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

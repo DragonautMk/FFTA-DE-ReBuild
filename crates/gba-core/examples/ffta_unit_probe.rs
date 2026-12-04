@@ -194,9 +194,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut experiments = 0usize;
     let mut traced: Vec<u32> = Vec::new();
     let mut pokes: Vec<(usize, u8)> = Vec::new();
+    let mut watch_ai_bytes = false;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--rom-poke" {
+        if a == "--watch-ability-ai" {
+            if !cfg!(feature = "rom-data-read-audit") {
+                return Err("--watch-ability-ai needs --features rom-data-read-audit".into());
+            }
+            watch_ai_bytes = true;
+        } else if a == "--rom-poke" {
             for item in it.next().ok_or("--rom-poke OFFSET:VALUE,...")?.split(',') {
                 let (o, v) = item.split_once(':').ok_or("--rom-poke OFFSET:VALUE")?;
                 pokes.push((usize::from_str_radix(o.trim_start_matches("0x"), 16)?, v.parse()?));
@@ -235,6 +241,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for &(at, value) in &pokes {
             *m.bus.rom.get_mut(at).ok_or("--rom-poke offset outside ROM")? = value;
         }
+        // Reads of the word holding each ability record's bytes 0x18..0x1b (AI condition,
+        // behavior class, priority), with the reading instruction.
+        let watch = watch_ai_bytes.then(|| {
+            gba_core::rom_data::read_audit::SiteCapture::start(
+                (0..347u32).map(|i| ABILITY_TABLE as u32 + 28 * i + 0x18),
+            )
+        });
         let start = m.bus.frames;
         let (mut r, mut pending) = (Report::default(), Vec::<Pending>::new());
         let mut evaluating = Vec::<Evaluation>::new();
@@ -402,6 +415,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((kind, ptr), n) in &r.battle {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
+        }
+        if let Some(capture) = watch {
+            let mut sites = BTreeMap::<(Option<u32>, u32, usize), BTreeSet<u32>>::new();
+            for read in capture.finish() {
+                let rel = read.read.physical_offset.wrapping_sub(ABILITY_TABLE as u32);
+                sites
+                    .entry((read.instruction.map(|i| i.pc), rel % 28, read.read.length))
+                    .or_default()
+                    .insert(rel / 28);
+            }
+            for ((pc, field, len), abilities) in &sites {
+                println!(
+                    "  AI_BYTE_READ pc {pc:08x?} field {field:#04x} len {len} abilities {} e.g. {:?}",
+                    abilities.len(),
+                    abilities.iter().take(6).collect::<Vec<_>>()
+                );
+            }
         }
         if let Ok(dir) = std::env::var("FFTA_PROBE_PREVIEW_DIR") {
             let dir = std::path::Path::new(&dir);
