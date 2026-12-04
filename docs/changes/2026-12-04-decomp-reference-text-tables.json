@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "decomp-reference-text-tables",
+  "title": "USA reference text tables paired with EUR text selectors",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`decomp_reference_map.py` reads the EUR pointer selectors from `text_roots.rs` and pairs each with a USA text table by string content. The USA start is found by voting from EUR English strings, then scored by identical entries. The report records identical entries per language, edited English entries and whether any moved to another index. The text pointer tables leave the byte-matched TABLES list.",
+    "docs/rom_data_text.md documents the pairing; DREF-07 is ticked and DREF-11 (glyph-to-Unicode) is added."
+  ],
+  "validation": [
+    "Real ROMs: all eight reference addresses are also the content-voted starts; the 92-entry selector 08016708 pairs with USA 08557E98. Language 0 matches English (758/767, 735/753, 101/107, 724/725, 60/92, 481/512, 51/52, 124/128, 79/84); edited strings stay at their index except two duplicated story names.",
+    "test_decomp_reference_map: 3 tests pass, including synthetic selector parsing and content pairing."
+  ],
+  "limitations": [
+    "Strings are compared as raw glyph and command bytes; no Unicode mapping is claimed.",
+    "Entry extents end at the next entry's start, or at the first 00/FF byte for the last entry."
+  ],
+  "files": [
+    "scripts/decomp_reference_map.py",
+    "scripts/tests/test_decomp_reference_map.py",
+    "docs/rom_data_text.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_text.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

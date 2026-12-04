@@ -934,3 +934,32 @@ All 17 Wine input guards pass and the server drains. The controlled test
 sets the language byte before entering the readers. The ordinary route
 from the already verified chooser to these rendered screens, translated
 execution, native Linux, USA and native Windows remain open.
+
+## USA reference text tables and EUR selectors
+
+`scripts/decomp_reference_map.py` pairs the USA decompilation reference's eight
+text pointer tables with the nine EUR pointer selectors (`text_roots.rs`). It
+compares strings, not table bytes. The USA table is located by voting: each
+EUR English string proposes the table starts that point at it, and the start
+with the most identical entries wins. Each found start equals the address the
+reference claims.
+
+| EUR reader | Entries | USA table | Identical per language 0–4 | English entries edited |
+|---|---:|---|---|---:|
+| 08016588 | 767 | 085567F0 (menus, ability names) | 758/100/177/197/151 | 9 |
+| 080165E8 | 753 | 08526680 (jobs, monsters, clans, items) | 735/139/111/103/77 | 18 |
+| 08016648 | 107 | 085516D0 (story names) | 101/73/80/74/62 | 6 |
+| 080166A8 | 725 | 085680DC (first names) | 724/578/722/646/501 | 1 |
+| 08016708 | 92 | 08557E98 (not in the reference) | 60/24/21/22/18 | 32 |
+| 08016768 | 512 | 0855A64C (mission names) | 481/132/129/131/130 | 31 |
+| 080167C8 | 52 | 08569034 (clan adjectives) | 51/8/10/3/6 | 1 |
+| 08016828 | 128 | 08565F14 (clan names) | 124/89/84/83/86 | 4 |
+| 08016888 | 84 | 085668B0 (places, shops) | 79/19/16/17/18 | 5 |
+
+The five languages share one index space with the USA tables. Language 0 is
+English: it matches the USA strings far more often than languages 1–4. No
+edited English string sits at another index, except two story names that also
+appear elsewhere. The edits are local. In the 92-entry table, for example, EUR
+replaces the USA spacing command `40 3e nn` with command `40 73`. A USA text id
+from the reference therefore selects the same entry in every EUR language.
+Glyph-to-Unicode mapping is still outside this contract (DREF-11).

@@ -41,7 +41,7 @@ move by a single delta.
 | Item table, 376 × 32 B | `086E0BD0`, exact | `items::SOURCE_OFFSET` |
 | Mission table, 512 × 70 B | `08713B3C`, exact | `mission_records70::SOURCE` |
 | Map table, 162 × 88 B | `087662A8`, exact | `bg_descriptors`, `runtime::background` |
-| Four USA text pointer tables | not found: EUR text is multilingual | text resources (see `docs/rom_data_text.md`) |
+| Eight USA text pointer tables | paired by content with EUR selectors; one shared index space, language 0 is English | `text_roots` ([table](../rom_data_text.md#usa-reference-text-tables-and-eur-selectors)) |
 | RAM symbols, including the RNG state `030034B0` | same addresses in EUR (literal slots, no conflicts) | — |
 
 All seven data tables found are already extracted at the same EUR offsets.
@@ -67,11 +67,15 @@ and RAM addresses. Only 41 of the 203 mapped code entries are in the committed
   Ordinary-use observation of the semantic names stays open with DREF-10.
 - [x] DREF-06 Find the one ability record that differs between USA and EUR:
   ability 289's AI condition is 13 in EUR (0 in USA), a regional data change.
-- [ ] DREF-07 Map the USA text tables to EUR text resources by content
-  (language-independent ids) rather than bytes.
+- [x] DREF-07 Map the USA text tables to EUR text resources by content:
+  all eight, plus the 92-entry EUR selector at USA 08557E98, share their
+  index space with every EUR language.
 - [ ] DREF-08 Feed the mapped function entries into the code-seed list, which
   holds 41 of the 203 mapped entries, and regenerate the coverage overview.
 - [ ] DREF-09 Use the RAM symbols (RNG state and unit structure) to name values
   in the debug tools and replay traces.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
+- [ ] DREF-11 Glyph-to-Unicode mapping for readable names. Lead: extended
+  codes `80B0..80C9` and `80CA..80E3` read as A–Z and a–z in edited strings.
+  Confirm against the extracted font slots, then cover compact codes and punctuation.

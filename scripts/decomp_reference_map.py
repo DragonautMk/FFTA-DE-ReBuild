@@ -44,11 +44,20 @@ TABLES = {
     "item": (0x0851D180, 0x20, 376),
     "mission": (0x0855AE4C, 0x46, 512),
     "map": (0x08569104, 0x58, 162),
-    "text.jobs-monsters-clans-items": (0x08526680, 4, 753),
-    "text.menus-abilities": (0x085567F0, 4, 767),
-    "text.mission-names": (0x0855A64C, 4, 512),
-    "text.clan-names": (0x08565F14, 4, 128),
 }
+# Text pointer tables the reference documents (USA address, entry count). EUR keeps one
+# table per language; they are matched by string content, not bytes (see map_text).
+TEXT_TABLES = {
+    "menus-abilities": (0x085567F0, 767),
+    "jobs-monsters-clans-items": (0x08526680, 753),
+    "story-names": (0x085516D0, 107),
+    "first-names": (0x085680DC, 725),
+    "mission-names": (0x0855A64C, 512),
+    "clan-adjectives": (0x08569034, 52),
+    "clan-names": (0x08565F14, 128),
+    "places-shops": (0x085668B0, 84),
+}
+TEXT_ROOTS = ROOT / "crates/gba-core/src/rom_data/text_roots.rs"
 
 
 def sha(data: bytes, name: str = "sha256") -> str:
@@ -249,6 +258,85 @@ def literal_ram(usa: bytes, eur: bytes, matched: list[dict], symbols: dict[str, 
     return {"symbols": found, "shifts": [[d, n] for d, n in shifts.most_common(6)]}
 
 
+def eur_text_selectors(path: Path) -> list[dict]:
+    """The authenticated EUR pointer selectors: reader, count and one root per language."""
+    source = path.read_text()
+    def block(name):  # the bracketed value after `pub const NAME: TYPE =`
+        at = source.index("=", source.index(f"pub const {name}")) + 1
+        depth, start = 0, source.index("[", at)
+        for i in range(start, len(source)):
+            depth += {"[": 1, "]": -1}.get(source[i], 0)
+            if depth == 0:
+                return source[start:i + 1]
+        raise SystemExit(f"{path}: unterminated {name}")
+    readers = [int(v, 16) for v in re.findall(r"0x([0-9a-f]+)", block("POINTER_READERS"))]
+    counts = [int(v) for v in re.findall(r"\d+", block("POINTER_COUNTS"))]
+    roots = [int(v, 16) for v in re.findall(r"0x([0-9a-f]+)", block("POINTER_ROOTS"))]
+    if not (len(readers) == len(counts) == len(roots) // 5):
+        raise SystemExit(f"{path}: unexpected pointer selector layout")
+    return [{"reader": readers[i], "count": counts[i], "roots": roots[5 * i:5 * i + 5]} for i in range(len(counts))]
+
+
+def strings(rom: bytes, table: int, count: int) -> list[bytes]:
+    """Each entry's bytes up to the next entry's start (or its terminator for the last one)."""
+    starts = [word(rom, table + 4 * i) - ROM_BASE for i in range(count)]
+    if not all(0 <= p < len(rom) for p in starts):
+        return []
+    ordered = sorted(set(starts))
+    out = []
+    for p in starts:
+        later = ordered[ordered.index(p) + 1] if p != ordered[-1] else None
+        end = later if later is not None and later - p <= 512 else p + 1
+        while later is None and end < min(len(rom), p + 512) and rom[end - 1] not in (0x00, 0xFF):
+            end += 1
+        out.append(rom[p:end])
+    return out
+
+
+def locate_text(usa: bytes, eur_english: list[bytes]) -> tuple[int, int] | None:
+    """USA table start whose entries best match the EUR English strings, and its score."""
+    votes = Counter()
+    for k, text in enumerate(eur_english[:24]):
+        if len(text) < 4:
+            continue
+        for hit in find(usa, text, None, 1, limit=4):
+            pointer = (ROM_BASE + hit).to_bytes(4, "little")
+            for slot in find(usa, pointer, None, 4, limit=4):
+                votes[slot - 4 * k] += 1
+    best = None
+    for start, _ in votes.most_common(4):
+        score = sum(a == b for a, b in zip(strings(usa, start, len(eur_english)), eur_english))
+        if best is None or score > best[1]:
+            best = (start, score)
+    return best
+
+
+def map_text(usa: bytes, eur: bytes, selectors: list[dict]) -> list[dict]:
+    """Pair each USA text table with an EUR selector by string content, per language."""
+    claims = {count: (name, address) for name, (address, count) in TEXT_TABLES.items()}
+    out = []
+    for selector in selectors:
+        count = selector["count"]
+        languages = [strings(eur, root, count) for root in selector["roots"]]
+        name, claimed = claims.get(count, (None, None))
+        found = locate_text(usa, languages[0]) if languages[0] else None
+        usa_table = claimed - ROM_BASE if claimed else (found[0] if found else None)
+        entry = {"eur_reader": f"{selector['reader']:08X}", "count": count, "reference_name": name,
+                 "reference_usa": f"{claimed:08X}" if claimed else None,
+                 "content_usa": f"{ROM_BASE + found[0]:08X}" if found else None}
+        usa_strings = strings(usa, usa_table, count) if usa_table is not None else []
+        if not usa_strings or not all(languages):
+            entry["status"] = "unreadable"  # a pointer leaves the ROM: not this selector's table
+        else:
+            same = [sum(a == b for a, b in zip(usa_strings, lang)) for lang in languages]
+            differing = [i for i in range(count) if usa_strings[i] != languages[0][i]]
+            entry |= {"identical_per_language": same, "english_language": same.index(max(same)),
+                      "english_edited": len(differing),
+                      "english_moved": sum(usa_strings[i] in languages[0] for i in differing)}
+        out.append(entry)
+    return out
+
+
 def dataset_ranges(dataset: Path) -> list[tuple[int, int, str]]:
     manifest = tomllib.loads((dataset / "manifest.toml").read_text())
     return [(s["offset"], s["offset"] + s["length"], r["id"])
@@ -289,6 +377,7 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--output", type=Path, required=True, help="JSON report (keep it under stage/)")
     parser.add_argument("--code-seeds", type=Path, default=CODE_SEEDS)
     parser.add_argument("--dataset", type=Path, help="dataset directory with manifest.toml, read-only")
+    parser.add_argument("--text-roots", type=Path, default=TEXT_ROOTS, help="EUR text selector constants")
     parser.add_argument("--table", action="append", default=[], metavar="NAME=ADDR:STRIDE:COUNT")
     args = parser.parse_args(argv)
 
@@ -308,6 +397,7 @@ def main(argv: list[str] | None = None) -> dict:
     functions = map_functions(usa, eur, reference["functions"])
     named = map_named(usa, eur, symbols, {f["offset"] + ROM_BASE for f in reference["functions"]})
     table_entries = map_tables(usa, eur, tables)
+    text = map_text(usa, eur, eur_text_selectors(args.text_roots))
     ram = literal_ram(usa, eur, functions + [n for n in named if n["kind"] == "code"], symbols)
     ranges = dataset_ranges(args.dataset) if args.dataset else None
     for group in (functions, named, table_entries):
@@ -320,7 +410,7 @@ def main(argv: list[str] | None = None) -> dict:
         "summary": {"functions": summary(functions), "named": summary(named), "tables": summary(table_entries),
                     "code_shifts": [[d, n] for d, n in Counter(
                         f["shift"] for f in functions if f.get("status") == "unique").most_common(6)]},
-        "functions": functions, "named": named, "tables": table_entries, "ram": ram,
+        "functions": functions, "named": named, "tables": table_entries, "text": text, "ram": ram,
     }
     if seeds is not None:
         mapped = [f for f in functions + named if "code_seed" in f]
@@ -331,6 +421,10 @@ def main(argv: list[str] | None = None) -> dict:
     for t in table_entries:
         print(f"table {t['name']}: {t['status']} {t.get('method', '')} USA {t['usa']} -> EUR {t.get('eur', '-')}"
               f" deltas {t.get('deltas', '-')}")
+    for t in text:
+        print(f"text {t['reference_name'] or '(not in reference)'}: EUR reader {t['eur_reader']} x{t['count']}"
+              f" reference USA {t['reference_usa']} content USA {t['content_usa']}"
+              f" identical/language {t.get('identical_per_language')} edited {t.get('english_edited')}")
     for s in ram["symbols"]:
         print(f"ram {s['name']}: USA {s['usa']} -> EUR {s['eur']} ({s['votes']} votes, {s['conflicts']} conflicts)")
     return report

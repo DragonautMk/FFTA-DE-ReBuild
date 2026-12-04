@@ -93,5 +93,36 @@ class MappingTests(unittest.TestCase):
             self.run_map()
 
 
+class TextTests(unittest.TestCase):
+    def test_selectors_parse_and_tables_pair_by_content(self):
+        with tempfile.TemporaryDirectory() as temp:
+            roots = Path(temp) / "text_roots.rs"
+            roots.write_text("pub const POINTER_READERS: [u32; 1] = [\n    0x8016588,\n];\n"
+                             "pub const POINTER_COUNTS: [usize; 1] = [3];\n"
+                             "pub const POINTER_ROOTS: [[u32; 5]; 1] = [\n"
+                             "    [0x100, 0x200, 0x300, 0x400, 0x500],\n];\n")
+            selectors = m.eur_text_selectors(roots)
+        self.assertEqual(selectors, [dict(reader=0x8016588, count=3, roots=[0x100, 0x200, 0x300, 0x400, 0x500])])
+
+        def rom(tables):  # {table offset: [strings]} with each table's strings after it
+            data = bytearray(0x1000)
+            for at, texts in tables.items():
+                cursor = at + 0x40
+                for i, text in enumerate(texts):
+                    data[at + 4 * i:at + 4 * i + 4] = le(m.ROM_BASE + cursor)
+                    data[cursor:cursor + len(text)] = text
+                    cursor += len(text)
+            return bytes(data)
+        english = [b"Alpha\xff", b"Bravo team\xff", b"Charlie\xff"]
+        edited = [english[0], b"Bravo squad\xff", english[2]]
+        other = [b"Alfa\xff", b"Bravo equipo\xff", b"Carlos\xff"]
+        eur = rom({0x100: edited, 0x200: other, 0x300: other, 0x400: other, 0x500: other})
+        usa = rom({0x800: english})
+        (entry,) = m.map_text(usa, eur, selectors)
+        self.assertEqual((entry["reference_name"], entry["content_usa"]), (None, "08000800"))
+        self.assertEqual(entry["identical_per_language"], [2, 0, 0, 0, 0])
+        self.assertEqual((entry["english_language"], entry["english_edited"], entry["english_moved"]), (0, 1, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
