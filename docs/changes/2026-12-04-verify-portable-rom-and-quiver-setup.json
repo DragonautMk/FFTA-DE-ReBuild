@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "verify-portable-rom-and-quiver-setup",
+  "title": "Validate the ROM before portable desktop setup",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Check the selected ROM against the shared USA and Europe SHA-256 identifiers before publishing ffta.gba. Keep the picker available after an unsupported selection and never replace an existing ROM.",
+    "Document the Quiver desktop setup fields and the narrowly scoped catalog backup paths for cartridge saves and standard save states."
+  ],
+  "validation": [
+    "Linux build and targeted tests passed for a rejected file, both user-owned ROM variants, an occupied destination, and a preplaced ROM handed to a stand-in runtime from an unrelated working directory (quiver-first-run-uj7fmmiq).",
+    "Offline Windows GNU cross-build produced a PE launcher using the cached MinGW toolchain (quiver-windows-launcher-15fgnruw).",
+    "Quiver backup and restore code at faead42265b6d49e405788fc66d638469b83f030 round-tripped synthetic .sav and nested .ffstate files and left the ROM, settings and debug state untouched (quiver-save-catalog-paths-jv_he_7m)."
+  ],
+  "limitations": [
+    "Catalog settings are proposed. The public entry and Quiver client were not changed; in-client update, restore, Windows runtime and Steam Deck controller validation remain open."
+  ],
+  "files": [
+    "Cargo.lock",
+    "crates/ffta-play/Cargo.toml",
+    "crates/ffta-play/src/main.rs",
+    "docs/portable.md"
+  ],
+  "references": [
+    "docs/portable.md"
+  ]
+}

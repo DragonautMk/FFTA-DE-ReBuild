@@ -5,16 +5,19 @@ Unreleased development changes since 1.2.1 (2026-11-30), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-04 — Validate the ROM before portable desktop setup ([record](docs/changes/2026-12-04-verify-portable-rom-and-quiver-setup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Validation acceptance checks hold under optimized Python ([record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — The handoff checker indexes titled archive entries and requires bare headings for new ones ([record](docs/changes/2026-12-04-titled-archive-entries-indexed.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Stage retention runs for every driver and packs superseded build executables ([record](docs/changes/2026-12-04-retention-for-every-stage-driver.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Spec-based publish units validate natively on Linux ([record](docs/changes/2026-12-04-native-linux-spec-validation.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Handoff evidence of two suspended tasks moved to the archive ([record](docs/changes/2026-12-04-handoff-headroom.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Rust CI runs the gba-core tests ([record](docs/changes/2026-12-04-gba-core-in-rust-ci.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — Expose portable audio and video settings in Quiver ([record](docs/changes/2026-12-04-expose-portable-settings-in-quiver.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Publish and proof units are tracked declarative specs ([record](docs/changes/2026-12-04-declarative-publish-and-proof-specs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Claude Code lists the project skills through .claude/skills ([record](docs/changes/2026-12-04-claude-code-skills-link.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Project-memory CI runs every browser-free script test under Python 3.12 ([record](docs/changes/2026-12-04-ci-runs-every-browser-free-test.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — CHANGELOG.md is a one-line index; the monthly history keeps the full text ([record](docs/changes/2026-12-04-changelog-index.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — Bundle native Quiver ROM setup with the desktop packages ([record](docs/changes/2026-12-04-bundle-quiver-desktop-setup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Build receipts fingerprint the files the compiler read ([record](docs/changes/2026-12-04-build-input-fingerprints.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Publish the EUR ByteMatch pilot from a local timer ([record](docs/changes/2026-12-04-automate-bytematch-pilot.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Generate a ByteMatch report for one verified EUR Thumb routine ([record](docs/changes/2026-12-04-add-eur-bytematch-pilot.json), [details](docs/changelog/2026-12.md))

@@ -1621,6 +1621,7 @@ name = "ffta-play"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "gba-core",
  "input-config",
  "rfd",
  "tempfile",

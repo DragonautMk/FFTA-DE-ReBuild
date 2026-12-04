@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "repo": "DragonautMk/FFTA-DE-ReBuild",
+  "inputs": [
+    {
+      "id": "ffta-rom",
+      "role": "game",
+      "label": "Final Fantasy Tactics Advance ROM",
+      "help": "Choose your unmodified USA or Europe cartridge dump.",
+      "formats": [{ "type": "file", "extensions": ["gba"] }]
+    }
+  ],
+  "start": {
+    "program": ["FFTARecomp.exe", "FFTARecomp"]
+  },
+  "prepare": {
+    "label": "Prepare your FFTA ROM",
+    "program": ["FFTARecomp.exe", "FFTARecomp"],
+    "args": ["--prepare-rom", "{input:ffta-rom}"],
+    "done": ["{install}/ffta.gba"]
+  },
+  "config": [
+    {
+      "id": "av",
+      "format": "ini",
+      "file": [
+        { "path": "{install}/Data/config/av.cfg", "if": "{install}/portable.txt" }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Startup display mode",
+      "in": "av",
+      "defaults": { "video.fullscreen": false },
+      "choices": [
+        { "label": "Windowed", "set": { "video.fullscreen": false } },
+        { "label": "Borderless fullscreen", "set": { "video.fullscreen": true } }
+      ]
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect ratio",
+      "in": "av",
+      "defaults": { "video.aspect": "16:9" },
+      "choices": [
+        { "label": "Auto", "set": { "video.aspect": "auto" } },
+        { "label": "Original (3:2)", "set": { "video.aspect": "3:2" } },
+        { "label": "16:10", "set": { "video.aspect": "16:10" } },
+        { "label": "16:9", "set": { "video.aspect": "16:9" } },
+        { "label": "20:9", "set": { "video.aspect": "20:9" } },
+        { "label": "21:9", "set": { "video.aspect": "21:9" } },
+        { "label": "32:9 (experimental)", "set": { "video.aspect": "32:9" } }
+      ]
+    },
+    {
+      "id": "fps",
+      "label": "FPS overlay",
+      "in": "av",
+      "defaults": { "video.fps": "off" },
+      "choices": [
+        { "label": "Off", "set": { "video.fps": "off" } },
+        { "label": "Internal", "set": { "video.fps": "internal" } },
+        { "label": "External", "set": { "video.fps": "external" } },
+        { "label": "Both", "set": { "video.fps": "both" } }
+      ]
+    },
+    {
+      "id": "volume",
+      "label": "Master volume",
+      "in": "av",
+      "defaults": { "audio.volume": 1 },
+      "slider": { "key": "audio.volume", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" }
+    }
+  ]
+}

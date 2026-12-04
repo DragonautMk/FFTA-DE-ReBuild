@@ -101,11 +101,11 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   - A full build of `recomp` this way takes about 2 minutes on the internal
     disk. The same build in the external `target/` took 10–40 minutes.
     Run it in the background anyway.
-- **Canonical Windows outputs:** `stage/e614-validation/cargo-target/…/recomp.exe`
-  is the latest E-unit build. Only it and the newest test exe remain there
-  (`retired-cache.json`); the Cargo cache itself was removed, so the next
-  host-MinGW build there starts cold. Its hash is in that E-unit's build receipt, for
-  example `stage/e669-validation/container-build/target/validation/units/*/evidence/result.json`.
+- **Selecting Windows outputs.** Use the executable path and SHA-256 from the
+  selected unit's build receipt. E614's shared output directory also holds
+  historical binaries. For a new build in an existing task directory, the
+  [stage build helper](../../scripts/build_windows_stage.py) records both
+  executables in `<stage>/bin/build.json`.
   - Don't overwrite another agent's canonical binary while its work may use it.
   - Use your own `stage/<task>/cargo-target`. Copying another cache didn't
     avoid a full rebuild in practice. Afterwards keep only the executable you
@@ -120,9 +120,12 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   - Use absolute exe paths. A relative path fails with `c0000135`.
   - Set `WINEDLLOVERRIDES='winemenubuilder.exe=d;winebth.sys=d'`, or the D-Bus
     overlay wrapper (see `ROM_DATA_VALIDATION.md`).
-- **Reference dataset:** each E-unit keeps its published dataset hot in
-  `stage/eNNN-validation/staging/target/validation/units/eNNN-eREV-stage-*/`.
-  The latest is E670 `e387-d386` (`e670-e387-stage-7_c0l0ee`). For a new
+- **Reference dataset.** Follow the last verified revision in the
+  [handoff](TASK_HANDOFF.md) to its feature document and passing receipt.
+  For a stage receipt, resolve its `dataset` path under that unit's `work/`.
+  A successful reader retry can reference a dataset retained by an earlier
+  unit. Follow the path recorded by that retry. In both cases check the
+  manifest SHA-256 against the passing receipt before reuse. For a new
   fixed registry table, copy `stage/e670-validation/spec_driver.py`: it only
   declares a `Spec` for `scripts/stage_validation.py`, which runs the CLI
   lifecycle, predecessor comparison and ROM-gated reader test under Wine.
@@ -134,9 +137,6 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
 - **Packaging defaults:** `package_ffta_portable.py` and
   `export_debug_assets.py` take executables from Cargo's target dir
   (`stage/cargo-host` here), not `target/`.
-  - Its `evidence/result.json` gives `dataset`, `revision` and `manifest_sha256`.
-  - The dataset itself is under `work/<dataset>`.
-  - Compare a refactor's output with it; don't re-extract with an old exe.
 - **CLI lifecycle check:** `scripts/rom_data_cli_wine_check.py --exe EXE --rom ROM --reference DIR`.
   It runs extract → verify → prepare (create) → no-write reuse, then compares
   bytes with the reference. It takes about 1 minute on the internal root, while
@@ -166,17 +166,23 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
 
 ## Leases after a failure
 
-- A timed-out or failed Wine unit keeps its prefix lease, in
-  `<root>/target/validation/wine-prefix/.debug-artifacts-lease/owner.json`,
-  with a token and a PID.
-- Release it only when all three hold:
-  - the token appears in **your own** unit's `unit-result.json`;
-  - that PID is dead;
-  - no Wine process of that prefix is left.
+1. Open the failed unit's `unit-result.json` and `command.log`. For nested
+   drivers, follow the Wine unit path in the outer log. Keep the failed
+   unit's `work/`, which can contain a verified dataset as well as diagnostics.
+2. If the Wine receipt records `wine_server_drained: true` and
+   `leases_retained: false`, the runner released that attempt's lease.
+   Diagnose the failed phase. A later owner can already be using the prefix.
+3. If the receipt reports a retained lease, compare its `wine_lease` with
+   `<wine_prefix>/.debug-artifacts-lease/owner.json`. Manual recovery of your
+   own lease requires a matching owner and host-visible confirmation that the
+   runner and Wine processes for that prefix have finished. If ownership or
+   process visibility is unclear, leave the lease in place. A sandbox preflight
+   failure can also occur before Wine acquires a lease.
 
-  Then remove that lease directory and the unit's partial `work/`.
-- Never remove another owner's lease. Never run `wineserver -k` or `pkill -f`
-  on a shared prefix; `pkill -f` can also kill your own shell.
+The [validation lifecycle](LOCAL_ARTIFACTS.md#default-lifecycle-for-new-validation)
+describes the preflight, server drain and retention rules. See the
+[E680 reader retry](../rom_data_audio.md#e680-european-conditional-note-runtime)
+for an example of reusing the dataset after a failed test.
 
 ## Reading the documentation cheaply
 

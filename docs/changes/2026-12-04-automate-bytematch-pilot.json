@@ -11,7 +11,8 @@
     "Track the public decomp branch with a systemd user timer, compile the pilot source from the reported commit, and upload the JSON using an encrypted local credential."
   ],
   "validation": [
-    "The local ROM and persistent tools reproduced the pilot. Simulated ByteMatch responses verified retry, acknowledgement and duplicate suppression. The systemd units and a round trip with a dummy encrypted credential passed."
+    "The local ROM and persistent tools reproduced the pilot. Simulated ByteMatch responses verified retry, acknowledgement and duplicate suppression. The systemd units and a round trip with a dummy encrypted credential passed.",
+    "The enabled user timer and first authenticated service run were verified. ByteMatch returned HTTP 200 for public EUR-pilot measures, history and C source lookup at commit 5d7c42912a6d17dcb4e47402268dc963e4fca9c6, with one function and four code bytes matched."
   ],
   "limitations": [
     "Live publication requires the project upload token in the systemd user credential store. After a period offline the timer publishes the newest commit."

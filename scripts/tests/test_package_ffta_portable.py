@@ -41,6 +41,7 @@ class Portable(unittest.TestCase):
         for name in ['COPYING','README.md','build.py','desktop_abi.c','libtcc.h','source.zip']:
             path=self.root/'TinyCC'/name;path.parent.mkdir(exist_ok=True);path.write_bytes(b'PUBLIC SYNTHETIC TinyCC')
         (self.root/'gamedb.sqlite').write_bytes(b'PUBLIC SYNTHETIC database')
+        shutil.copyfile(REAL_ROOT/'recomplauncher.json',self.root/'recomplauncher.json')
         # Unlisted files must not be discovered even inside otherwise public dirs.
         self.secret=b'UNSELECTED PERSONAL SENTINEL'
         for name in ['ffta.gba','gba_bios.bin','Data/saves/progress.sav','Data/config/input.cfg',
@@ -84,6 +85,17 @@ class Portable(unittest.TestCase):
         self.assertIn(b'[bundled](debug_tools.md)',payloads['docs/debug_tools.md'])
         self.assertIn(b'/Data/\n',payloads['.gitignore'])
         self.assertIn(b'/cheats/\n',payloads['.gitignore'])
+        self.assertEqual(payloads['recomplauncher.json'],(REAL_ROOT/'recomplauncher.json').read_bytes())
+        launcher_setup = json.loads(payloads['recomplauncher.json'])
+        launcher = 'FFTARecomp.exe' if manifest['platform'] == 'windows' else 'FFTARecomp'
+        self.assertIn(launcher, payloads)
+        self.assertIn(launcher, launcher_setup['start']['program'])
+        self.assertIn(launcher, launcher_setup['prepare']['program'])
+        self.assertEqual(launcher_setup['prepare']['args'], ['--prepare-rom', '{input:ffta-rom}'])
+        self.assertEqual(launcher_setup['prepare']['done'], ['{install}/ffta.gba'])
+        self.assertEqual(launcher_setup['config'][0]['file'], [
+            {'path': '{install}/Data/config/av.cfg', 'if': '{install}/portable.txt'},
+        ])
         return manifest
 
 
@@ -144,7 +156,7 @@ class Portable(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit,'must not replace'):self.build(dest=self.runtime/'recomp.exe')
 
     def test_docker_source_and_ignore_cover_the_complete_public_bundle(self):
-        inputs=set(package.DOC_FILES+package.TOOL_FILES)
+        inputs=set(package.DOC_FILES+package.TOOL_FILES) | {'recomplauncher.json'}
         for file in ['Dockerfile.linux','Dockerfile.windows']:
             sources=set()
             for line in (REAL_ROOT/file).read_text().splitlines():

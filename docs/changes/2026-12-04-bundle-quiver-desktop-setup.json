@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "bundle-quiver-desktop-setup",
+  "title": "Bundle native Quiver ROM setup with the desktop packages",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Ship the port setup manifest beside the launcher in the Windows ZIP and Linux tarball, including when built in Docker. Quiver 4.1 can ask for the ROM before the first Play.",
+    "Add a windowless portable ROM preparation command that uses the shared validator, asks the launcher to retry invalid inputs, and preserves an existing ROM and saves on repeated setup."
+  ],
+  "validation": [
+    "Linux command-line checks passed with the supported USA and Europe ROMs, invalid and missing files, repeated setup, and an unrelated working directory (quiver-package-linux-nx8z86qc). The Windows GNU launcher cross-build passed (quiver-package-windows-3mywx_i9).",
+    "Quiver v4.1.0 setup, file selection protocol, and archive merge code passed a packaged Linux launcher test, including retry and preservation of ROM, cartridge save, state, and controls during an update simulation (quiver-package-protocol-u7f_2unw).",
+    "Thirteen portable packaging checks and the Docker export cache test passed, including manifest inputs and private-file exclusion on both platforms."
+  ],
+  "limitations": [
+    "Catalog save metadata, full Quiver client validation, native Windows execution, Steam Deck, and release publication remain unverified."
+  ],
+  "files": [
+    ".dockerignore",
+    "Dockerfile.linux",
+    "Dockerfile.windows",
+    "crates/ffta-play/src/main.rs",
+    "docs/portable.md",
+    "recomplauncher.json",
+    "scripts/package_ffta_portable.py",
+    "scripts/tests/test_package_ffta_portable.py",
+    "scripts/tests/test_portable_resources.py"
+  ],
+  "references": [
+    "docs/portable.md"
+  ]
+}

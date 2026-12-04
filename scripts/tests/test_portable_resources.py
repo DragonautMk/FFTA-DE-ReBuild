@@ -27,7 +27,7 @@ class PortableResourceTests(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(('synthetic distributable: ' + name).encode())
                 # Every selected input the packager requires, from its own lists.
-                for name in ['gamedb.sqlite'] + ['Licenses/' + name for name in package.LICENSE_FILES] + [
+                for name in ['gamedb.sqlite', 'recomplauncher.json'] + ['Licenses/' + name for name in package.LICENSE_FILES] + [
                         'TinyCC/' + name for name in
                         ('COPYING', 'README.md', 'build.py', 'desktop_abi.c', 'libtcc.h', 'source.zip')] + [
                         *package.DOC_FILES, *package.TOOL_FILES]:

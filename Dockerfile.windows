@@ -34,6 +34,7 @@ COPY assets/ assets/
 COPY TinyCC/ TinyCC/
 COPY Licenses/ Licenses/
 COPY gamedb.sqlite ./
+COPY recomplauncher.json ./
 COPY scripts/package_ffta_portable.py scripts/
 COPY scripts/windows/test_wine.py scripts/windows/
 COPY docs/portable.md docs/docker.md docs/fps_overlay.md docs/menu_shortcuts.md docs/save_states.md docs/save_backups.md docs/rom_data.md docs/rom_data_runtime.md docs/

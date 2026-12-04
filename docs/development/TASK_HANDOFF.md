@@ -133,6 +133,14 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Missing: external disk health and filesystem integrity; Oct 26 remains separate.
 - Resume: diagnose connection and protect pending data before more transfers.
 
+### QUIVER-CATALOG-INTEGRATION
+
+- State: waiting
+- Outcome: partial
+- Verified: public v1.2.1 metadata names the Windows launcher but omitted `launcher.setupFiles` and `launcher.saves`. Bundled setup, update preservation and portable settings passed with Quiver 4.1 code; proposed save paths passed synthetic backup/restore.
+- Missing: apply save metadata to the existing catalog entry; verify first Play, settings, local restore, desktop update, and Steam Deck shortcut in Quiver. User deferred package publication.
+- Resume: requires authenticated catalog access and the Quiver client. See `docs/portable.md#quiver-launcher-desktop-integration`.
+
 ## Blockers, dependencies and shared resources
 
 - DEPS APK unverified after NDK r30 timeouts.
@@ -149,9 +157,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: QUIVER-DESKTOP-FIRST-RUN; user approved Quiver support.
-- Last verified result: Linux launcher build and both ROM picker tests PASS; preplaced ROM handoff PASS.
-- Remaining work: Windows cross-build in progress. Verify catalog save paths with Quiver backup and restore code on synthetic files; record results. Catalog edit and client upgrade are separate.
-- Errors or blockers: browser host unavailable for the catalog.
-- Next action: complete the isolated checks; no changes to any real saves.
-- References: stage/quiver-desktop/target/validation/units/quiver-first-run-uj7fmmiq; docs/portable.md.
+- Task: BYTEMATCH-PILOT-PUBLICATION completed.
+- Last verified result: user timer is enabled and active; public ByteMatch measures, history and C source lookup verified at `5d7c4291` for `EUR-pilot`.
+- Remaining work: none for the publication pilot.
+- Errors or blockers: none.
+- Next action: the timer checks published `decomp` while the user manager runs.
+- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-04-automate-bytematch-pilot.json.

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "expose-portable-settings-in-quiver",
+  "title": "Expose portable audio and video settings in Quiver",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Expose startup display mode, aspect ratio, FPS overlay and master volume in the Quiver Settings tab. Edit the existing portable av.cfg only when the user changes a setting and show the same defaults as the game."
+  ],
+  "validation": [
+    "Quiver v4.1.0 settings writer and the FFTA AvConfig parser round-trip all four controls on Linux. Tests cover a missing portable marker, fresh defaults without a write, and preservation of other settings, CRLF, comments, controller bindings and cartridge saves in an existing installation (quiver-port-settings-s8383_oe).",
+    "Twelve portable packaging tests passed, including the manifest path guard in both package formats."
+  ],
+  "limitations": [
+    "Tested against Quiver settings code and FFTA configuration parsing, without exercising the client UI or releasing packages. Catalog save settings and Steam Deck validation remain open."
+  ],
+  "files": [
+    "recomplauncher.json",
+    "docs/portable.md",
+    "scripts/tests/test_package_ffta_portable.py"
+  ],
+  "references": [
+    "docs/portable.md"
+  ]
+}

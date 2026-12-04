@@ -30817,9 +30817,44 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Parameter chooser: decimal and hex displayed; Linux and Wine GUI PASS (`dbg20-hex-values-wine-oyxdakfz`).
 - Separate USA third-appearance value02: derived private entry/menu one-shot PASS (`dbg20-third-appearance-menu-xtrn7in4`); CH-0236 unchanged.
 
+### QUIVER-DESKTOP-FIRST-RUN
+
+- Outcome: completed
+- Verified criteria: Linux picker rejects unsupported files before installing a ROM, accepts both supported variants, protects existing `ffta.gba`, and hands the preplaced ROM to the colocated runtime. Windows cross-build passed.
+- Evidence: `docs/changes/2026-12-04-verify-portable-rom-and-quiver-setup.json`.
+- Limits: Windows runtime, Quiver catalog application and in-client checks are outside the completed launcher scope.
+
+### QUIVER-PACKAGE-SETUP
+
+- Outcome: completed
+- Verified criteria: both desktop package formats carry the manifest; Linux and Windows launcher builds passed. Quiver 4.1 backend read the packaged manifest, requested a ROM, retried an invalid selection, prepared the supported ROM, and preserved ROM, saves and controls through an update simulation.
+- Evidence: `docs/changes/2026-12-04-bundle-quiver-desktop-setup.json`.
+- Limits: the full client, catalog save metadata, Windows runtime, Steam Deck and public release are separate pending work.
+
+### QUIVER-PORT-SETTINGS
+
+- Outcome: completed
+- Verified criteria: Quiver 4.1 and FFTA round-tripped startup display, aspect, FPS overlay and volume in portable av.cfg. Defaults remain implicit, and other settings, bindings and saves were preserved. Both archive formats carry the manifest.
+- Evidence: `docs/changes/2026-12-04-expose-portable-settings-in-quiver.json`.
+- Limits: settings writer and parser were tested on Linux. Client UI, catalog backup settings, Steam Deck and publication remain separate.
+
+### BYTEMATCH-EUR-PILOT
+
+- Outcome: completed
+- Verified criteria: canonical EUR input yields one exact four-byte Thumb match from independent C. The report is deterministic; a changed operand reports zero matches. The wrong-ROM check preserved existing files.
+- Evidence: `docs/changes/2026-12-04-add-eur-bytematch-pilot.json`.
+- Limits: public ingestion, source lookup, wider EUR and USA coverage are outside the completed pilot.
+
 ### WORKFLOW-THIRD-REVIEW
 
 - Outcome: closed
 - Verified criteria: IMPROVEMENT_TODO §6 items 1–3 and 5–9 and the last two §3 items are done; item 4 is done for spec-based units (native Linux build and check). The Done notes in IMPROVEMENT_TODO record each acceptance.
 - Evidence: commits 959e3cf1, 07856b09, addb8e2e, bcd3295a, 7fda11e2, 3deb60fc, 02f7157c, 600b49c6 and the build-fingerprint/archive-index commit; E680 Linux build `gy30u0m6`, Linux unit `nhj43ayt` (dataset equal to Windows e392 in 186 files), Linux test rebuild `2ri1wcnp` (1,208 fingerprinted inputs); docs/changes/2026-12-04-*.json.
 - Limits: item 4 stays open for historical units, whose reader-test inputs must be recovered into tracked specs when their Linux item is selected; proof audits such as E679 `cttdyl0d` have no native mode. Linux remains a deferred platform scope.
+
+### BYTEMATCH-PILOT-PUBLICATION
+
+- Outcome: completed
+- Verified criteria: public `decomp` commit `5d7c4291` has the pilot source. The enabled user timer and first authenticated service run passed. ByteMatch public measures, history and C source lookup confirm one function and four matched bytes.
+- Evidence: `docs/changes/2026-12-04-automate-bytematch-pilot.json`.
+- Limits: the published report covers the one-routine EUR pilot. The local timer reports the latest branch commit after offline periods.

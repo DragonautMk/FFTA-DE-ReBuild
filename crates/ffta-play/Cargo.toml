@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 dirs = "7.0.0"
+gba-core = { path = "../gba-core" }
 input-config = { path = "../input-config" }
 rfd = "0.18.0"
 tempfile = "3"

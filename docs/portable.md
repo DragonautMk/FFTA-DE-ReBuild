@@ -45,10 +45,12 @@ Extract `FFTARecomp-windows-portable.zip` into a writable folder and run
 
 There is no installation step, registry registration or
 shortcut creation. On first launch select your own supported FFTA USA/Europe
-ROM; the launcher copies it to `ffta.gba` beside the executables. Cancelling
-leaves setup unfinished. You can also put `ffta.gba` there manually. The first
-launch builds its translation cache using bundled TinyCC; no compiler install
-is needed. ROMs and BIOS images are not distributed.
+ROM. The file picker checks the ROM against the supported SHA-256 values before
+copying it to `ffta.gba` beside the executables. An unsupported selection returns
+to the picker, and cancelling leaves setup unfinished. If `ffta.gba` is already
+beside the executables, the launcher uses it directly. The first launch builds
+its translation cache using bundled TinyCC; no compiler install is needed.
+ROMs and BIOS images are not distributed.
 
 The `portable.txt` marker beside both executables enables portable storage.
 Paths resolve from the actual executable, including symlink resolution, rather
@@ -102,6 +104,53 @@ For debugging, [isolated sessions](debug_sessions.md) create a separate portable
 copy from the selected case. Their saves, settings, snapshots, resources and
 cache stay inside the copy, and the normal game remains paused. Menu-created
 copies live under `Data/debug-sessions/`; retain or move the whole closed folder.
+
+## Quiver Launcher desktop integration
+
+The [FFTA DE-ReBuild catalog entry](https://quiverlauncher.com/apps/final-fantasy-tactics-advance-ffta-de-rebuild)
+uses the GitHub release. The portable ZIP on Windows and portable tarball on
+Linux provide the same layout. For desktop launch, select `FFTARecomp.exe` on
+Windows and `FFTARecomp` on Linux. Use the directory containing the launcher and
+`portable.txt` as the root for ROM placement and backup paths.
+
+Both desktop archives ship [`recomplauncher.json`](../recomplauncher.json)
+beside the launcher. Quiver 4.1 or later can use it to ask for the ROM before
+first Play. The manifest runs `FFTARecomp --prepare-rom <ROM.gba>` without a
+window. This command checks and copies the selected ROM into the portable
+folder. It reuses any existing `ffta.gba`, so re-running setup after an update
+does not replace it or touch saves. The game still has its own file picker for
+direct launch.
+
+With the game closed, Quiver's **Settings** tab can set the startup display
+mode, aspect ratio, FPS overlay and master volume. The controls read and write
+the portable `Data/config/av.cfg` beside the game. Their defaults match FFTA and
+opening the tab or pressing Play leaves the file alone until a value is changed.
+
+The following settings can also be added to the existing Quiver entry. Quiver's
+[catalog schema](https://github.com/tgeorgiadis/quiver-launcher/blob/faead42265b6d49e405788fc66d638469b83f030/packages/api/src/index.ts)
+defines the fields.
+
+- `launcher.setupFiles`: one required file with ID `ffta-rom`, label
+  `Final Fantasy Tactics Advance ROM`, extension `gba`, root `app`, and
+  destination `ffta.gba`. Set `portInput` to `ffta-rom` so clients that read the
+  manifest use the same ROM input. Add the USA and Europe digests from the
+  [shared ROM identifiers](../crates/gba-core/src/ffta_rom.rs) as two
+  `accepted` entries with `algo: "sha256"`.
+- `launcher.saves.locations`: on Windows and Linux, root `app` with paths
+  `Data/saves/ffta.sav` and `Data/saves/SaveStates`. A portable copy can still
+  contain older extended slots under `SaveStates`; use a fresh test library
+  when checking backups of the standard slots. The private debug tree is
+  outside these paths. Leave `crossPlatform` unset pending a restore test.
+
+In a disposable desktop library, test first **Play** with each supported
+edition. Quiver should place `ffta.gba` beside the launcher, and the next Play
+should reuse that file. Create a test cartridge save and a standard slot, then
+try **Saves → Back up now** and **Restore** locally. After a Quiver-managed
+update, start the game and load both the cartridge save and the slot using the
+same ROM. Confirm that the controller settings still work. For a manually
+configured backup, use **Saves → Choose folder** and select `Data/saves` inside
+the test install. Test Steam Deck separately from a Steam shortcut in Gaming
+Mode.
 
 ## Import existing progress and settings
 

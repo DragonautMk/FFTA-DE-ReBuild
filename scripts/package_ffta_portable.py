@@ -116,6 +116,7 @@ def main(default_platform="windows", argv=None):
         runtime: args.runtime_dir / runtime,
         'tcc/' + library: args.runtime_dir / 'tcc' / library,
         'gamedb.sqlite': ROOT / 'gamedb.sqlite',
+        'recomplauncher.json': ROOT / 'recomplauncher.json',
     }
     for name in ('COPYING', 'README.md', 'build.py', 'desktop_abi.c', 'libtcc.h', 'source.zip'):
         files['TinyCC/' + name] = ROOT / 'TinyCC' / name
