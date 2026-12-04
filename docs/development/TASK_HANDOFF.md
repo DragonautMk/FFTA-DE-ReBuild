@@ -157,9 +157,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: BYTEMATCH-PILOT-PUBLICATION completed.
-- Last verified result: user timer is enabled and active; public ByteMatch measures, history and C source lookup verified at `5d7c4291` for `EUR-pilot`.
-- Remaining work: none for the publication pilot.
+- Task: BYTEMATCH-EUR-THUMB-BASELINE completed.
+- Last verified result: ByteMatch defaults to the published EUR-Thumb-leaves report at `11932f7e`. The updated user timer is enabled and active.
+- Remaining work: none for the scoped EUR publication.
 - Errors or blockers: none.
-- Next action: the timer checks published `decomp` while the user manager runs.
-- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-04-automate-bytematch-pilot.json.
+- Next action: the timer publishes the current public decomp revision when it changes.
+- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json.

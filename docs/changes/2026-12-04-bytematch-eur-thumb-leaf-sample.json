@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "bytematch-eur-thumb-leaf-sample",
+  "title": "Publish a verified EUR Thumb leaf sample to ByteMatch",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Generate an objdiff report from a hash-verified European ROM and Thumb call, body and return evidence. Use the existing C routine for the matching comparison.",
+    "Publish EUR-Thumb-leaves automatically from the source and retained seeds of the current public decomp revision."
+  ],
+  "validation": [
+    "GNU objdump independently checked 223 call sites and 42 nonoverlapping routine extents. GCC and objcopy confirmed the four matching bytes.",
+    "The local objdiff report and public default at 11932f7e both show 4 of 954 matched code bytes and 1 of 42 matched functions. EUR-pilot remains readable with its original totals.",
+    "The installed systemd user service published with the existing encrypted credential. The periodic timer remained enabled and active."
+  ],
+  "limitations": [
+    "Static single-block Thumb sample for the supported European ROM; whole-game function and byte totals are unavailable."
+  ],
+  "files": [
+    "scripts/bytematch_eur_leaves.py",
+    "scripts/bytematch_report.py",
+    "scripts/bytematch_publish.py",
+    "scripts/systemd/ffta-bytematch.service",
+    "docs/development/ROM_COVERAGE.md"
+  ],
+  "references": [
+    "docs/development/ROM_COVERAGE.md",
+    "docs/development/rom-coverage/code-seeds.json"
+  ]
+}

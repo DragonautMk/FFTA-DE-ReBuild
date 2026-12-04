@@ -1,5 +1,5 @@
 [Unit]
-Description=Publish the FFTA EUR pilot report to ByteMatch
+Description=Publish the FFTA EUR Thumb leaf report to ByteMatch
 ConditionPathExists=%h/.config/ffta-bytematch/token.cred
 
 [Service]

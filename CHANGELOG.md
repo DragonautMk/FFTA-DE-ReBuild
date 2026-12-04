@@ -17,6 +17,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-04 — Claude Code lists the project skills through .claude/skills ([record](docs/changes/2026-12-04-claude-code-skills-link.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Project-memory CI runs every browser-free script test under Python 3.12 ([record](docs/changes/2026-12-04-ci-runs-every-browser-free-test.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — CHANGELOG.md is a one-line index; the monthly history keeps the full text ([record](docs/changes/2026-12-04-changelog-index.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — Publish a verified EUR Thumb leaf sample to ByteMatch ([record](docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Bundle native Quiver ROM setup with the desktop packages ([record](docs/changes/2026-12-04-bundle-quiver-desktop-setup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Build receipts fingerprint the files the compiler read ([record](docs/changes/2026-12-04-build-input-fingerprints.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Publish the EUR ByteMatch pilot from a local timer ([record](docs/changes/2026-12-04-automate-bytematch-pilot.json), [details](docs/changelog/2026-12.md))

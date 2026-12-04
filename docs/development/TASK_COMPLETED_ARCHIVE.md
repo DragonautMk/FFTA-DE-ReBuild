@@ -30858,3 +30858,11 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: public `decomp` commit `5d7c4291` has the pilot source. The enabled user timer and first authenticated service run passed. ByteMatch public measures, history and C source lookup confirm one function and four matched bytes.
 - Evidence: `docs/changes/2026-12-04-automate-bytematch-pilot.json`.
 - Limits: the published report covers the one-routine EUR pilot. The local timer reports the latest branch commit after offline periods.
+
+
+### BYTEMATCH-EUR-THUMB-BASELINE
+
+- Outcome: completed
+- Verified criteria: locally verified objdiff routine inventory, successful authenticated upload, public default and periodic publisher.
+- Evidence: `docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json` and the public EUR-Thumb-leaves JSON linked in `docs/development/ROM_COVERAGE.md`.
+- Limits: the published percentage applies to the documented static EUR sample.

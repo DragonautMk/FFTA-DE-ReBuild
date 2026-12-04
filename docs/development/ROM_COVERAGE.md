@@ -52,14 +52,46 @@ describes the private-build route. Keep the token, ROM and comparison objects
 local. The [public JSON endpoint](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild.json?version=EUR-pilot)
 can confirm that the service received the report for the expected commit.
 
+## ByteMatch EUR Thumb leaf sample
+
+[EUR-Thumb-leaves](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves)
+reports code matches for a subset of the original European ROM. Its denominator
+covers single-block Thumb leaf routines with at least two direct Thumb calls and
+a conventional return. This is a static sample of the European edition. The game
+also has longer, branching and ARM routines outside this sample.
+
+The generator authenticates the ROM and uses the committed
+[code seeds](rom-coverage/code-seeds.json) to locate call blocks and their
+fallthroughs. It checks the Thumb BL pair, the straight-line body and the return,
+limits inspected blocks to 256 bytes, and excludes ambiguous instruction modes,
+interior entries and overlapping literal pools. The pilot has separate documented
+call sites. In objdiff every selected routine contributes its original code size.
+The [pilot C source](../../matching/eur_pilot.c) is the comparison for its routine.
+The other units contain original reference symbols with no comparison object.
+
+Generate and inspect the JSON locally:
+
+```bash
+python3 scripts/bytematch_report.py --thumb-leaves \
+  --rom 'rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba' \
+  --output stage/bytematch/EUR-Thumb-leaves/report.json
+```
+
+Compiler and objdiff paths can be supplied as for the pilot. Only report
+metadata leaves the PC. The
+[public JSON](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild.json?version=EUR-Thumb-leaves)
+exposes the report's revision, byte totals and function counts. Changes to the
+committed seeds can change the sample size. The original one-function history
+remains under `EUR-pilot`.
+
 ### Automatic publication on the local PC
 
 The systemd user timer checks public `decomp` every 15 minutes while the user
-service manager is running. It builds the report against the pilot source at
-that exact commit using the local ROM and tools. ByteMatch receives the report
-JSON. The timer records a commit after ByteMatch accepts it and retries a
-failed upload on the next check. After a period offline it uses the latest
-published commit.
+service manager is running. It takes the C source and seeds from that exact
+commit and generates the `EUR-Thumb-leaves` report with the local ROM and tools.
+The timer records a commit for this version after ByteMatch accepts it and
+retries a failed upload on the next check. After a period offline it uses the
+latest published commit.
 
 Install the [service](../../scripts/systemd/ffta-bytematch.service) and
 [timer](../../scripts/systemd/ffta-bytematch.timer) in the systemd user unit

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the EUR pilot report for the current public decomp commit."""
+"""Publish the EUR Thumb leaf report for the current public decomp commit."""
 
 import argparse
 import http.client
@@ -12,11 +12,12 @@ import tempfile
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from bytematch_report import SOURCE, executable, generate_report, reference_code
+from bytematch_eur_leaves import SEEDS_SOURCE
+from bytematch_report import LEAF_VERSION, SOURCE, executable, generate_report, reference_rom
 
 
 REPO = 'DragonautMk/FFTA-DE-ReBuild'
-VERSION = 'EUR-pilot'
+VERSION = LEAF_VERSION
 TIMEOUT = 20
 
 
@@ -29,16 +30,23 @@ def published_commit():
     return commit
 
 
-def report_for(commit, rom, compiler, objdiff):
-    with urlopen(f'https://raw.githubusercontent.com/{REPO}/{commit}/{SOURCE}',
+def published_file(commit, path, limit):
+    with urlopen(f'https://raw.githubusercontent.com/{REPO}/{commit}/{path}',
                  timeout=TIMEOUT) as response:
-        source_bytes = response.read(64 * 1024 + 1)
-    if len(source_bytes) > 64 * 1024:
-        raise ValueError('Published pilot source exceeds its size limit')
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f'Published file exceeds its size limit: {path}')
+    return data
+
+
+def report_for(commit, rom, compiler, objdiff):
+    source_bytes = published_file(commit, SOURCE.as_posix(), 64 * 1024)
+    seed_data = published_file(commit, SEEDS_SOURCE, 1024 * 1024)
     with tempfile.TemporaryDirectory(prefix='ffta-bytematch-source-') as name:
         source = Path(name) / SOURCE.name
         source.write_bytes(source_bytes)
-        return generate_report(reference_code(rom), executable(compiler), executable(objdiff), source)
+        return generate_report(reference_rom(rom), executable(compiler), executable(objdiff),
+                               source, seed_data=seed_data)
 
 
 def upload(report, commit, credential):
@@ -57,7 +65,7 @@ def upload(report, commit, credential):
             if not 200 <= response.status < 300:
                 raise ValueError(f'ByteMatch rejected the upload (HTTP {response.status})')
             if VERSION not in json.load(response).get('stored', []):
-                raise ValueError('ByteMatch did not confirm the EUR pilot version')
+                raise ValueError(f'ByteMatch did not confirm {VERSION}')
     finally:
         connection.close()
 
@@ -72,17 +80,17 @@ def main():
     try:
         commit = published_commit()
         if args.dry_run:
-            report_for(commit, args.rom, args.compiler, args.objdiff)
-            print(f'ByteMatch report generated for {commit}')
+            report = report_for(commit, args.rom, args.compiler, args.objdiff)
+            print(f'Generated {VERSION} for {commit}: {report["measures"]["total_functions"]} routines')
             return
         state = Path(os.environ['STATE_DIRECTORY'])
-        previous = state / 'last-upload'
+        previous = state / f'last-upload-{VERSION}'
         if previous.is_file() and previous.read_text(encoding='ascii').strip() == commit:
             return
         credential = Path(os.environ['CREDENTIALS_DIRECTORY']) / 'bytematch.token'
         report = report_for(commit, args.rom, args.compiler, args.objdiff)
         upload(report, commit, credential)
-        pending = state / 'last-upload.tmp'
+        pending = previous.with_suffix('.tmp')
         pending.write_text(f'{commit}\n', encoding='ascii')
         pending.replace(previous)
         print(f'Published {VERSION} to ByteMatch for {commit}')
