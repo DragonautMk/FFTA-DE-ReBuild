@@ -279,6 +279,12 @@ then this list in order; the other §3 items join items 2 and 3.
       `test_debug_operations` once). Rust CI skips `gba-core`, parallel-safe
       since `f269f9f5`. Acceptance: the three pass and CI runs all 30 modules
       and `gba-core`.
+      Python part done 4 December 2026: the three pass (stale fixtures: the
+      coverage arguments lacked `output`; the asset-folder chooser in
+      `play.rs` is a guarded, unmapped dialog), and CI runs all 28
+      browser-free modules (288 tests, ~9 s) under Python 3.12. Open:
+      `gba-core` in Rust CI, after a local run with a handoff checkpoint
+      (item 5 first).
 - [x] **7. Project skills for Claude Code.** The skills live in
       `.cursor/skills`, which Claude Code does not list. Acceptance: a
       committed `.claude/skills` link exposes the same files.

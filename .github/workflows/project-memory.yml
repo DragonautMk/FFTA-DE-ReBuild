@@ -11,16 +11,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
         with:
           fetch-depth: 0
+      # The scripts need Python 3.11+ (tomllib); 3.12 is the oldest checked.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Install archive codec
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y zstd
       - name: Test project tooling
+        # Every browser-free module, new ones included. The viewer modules
+        # that drive Chrome through viewer_browser_harness are not run here.
+        working-directory: scripts/tests
         run: |
-          python3 -m unittest discover -s scripts/tests -p test_project_memory.py
-          python3 -m unittest discover -s scripts/tests -p test_task_handoff.py
-          python3 -m unittest discover -s scripts/tests -p test_validation_unit.py
-          python3 -m unittest discover -s scripts/tests -p test_cold_storage.py
+          modules=$(grep -L -e viewer_browser_harness -e '_browser import' -e google-chrome test_*.py \
+                    | grep -v '_browser\.py$' | sed 's/\.py$//')
+          echo "$modules" | wc -l
+          python3 -m unittest $modules
       - name: Check bounded handoff and preserved history
         run: python3 scripts/task_handoff.py check
       - name: Check change documentation

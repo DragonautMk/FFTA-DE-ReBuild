@@ -228,8 +228,10 @@ latest parent does not cover that range. Include any omitted implementation
 paths in an accurate correction record and validate against the original base
 before publishing; keep the existing checker and coverage requirements.
 
-The [CI workflow](../../.github/workflows/project-memory.yml) runs tests and
-checks PR changes against their base commit, or push changes against the
+The [CI workflow](../../.github/workflows/project-memory.yml) runs every
+browser-free test module in `scripts/tests` under Python 3.12 (a new module
+joins automatically; the viewer modules that drive Chrome do not run there)
+and checks PR changes against their base commit, or push changes against the
 previous commit. An initial push without an available base validates metadata
 only. Checkout is pinned to v7.0.1 (Node 24) with full history so both comparison
 bases remain available. CI does not write files or publish changes. Enable the

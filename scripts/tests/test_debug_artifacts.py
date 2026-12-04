@@ -150,7 +150,7 @@ class DebugArtifactsTests(unittest.TestCase):
         self.assertEqual(coverage.explicit_cache_root(str(dataset)),str(cache))
         from types import SimpleNamespace
         for selected,lease_root in [(str(dataset),None),('namespace-hidden-readonly-input',str(cache))]:
-            args=SimpleNamespace(dataset=selected,dataset_cache=None,cache_lease=lease_root)
+            args=SimpleNamespace(dataset=selected,dataset_cache=None,cache_lease=lease_root,output=str(self.root/'coverage report'))
             def preparation(_):
                 with self.assertRaisesRegex(ValueError,'lease'):
                     old.prune_coverage_cache(cache,dataset,1)
@@ -177,7 +177,7 @@ class DebugArtifactsTests(unittest.TestCase):
             removed=old.prune_coverage_cache(cache,rom/'e10-d9',2,lease=held);self.assertEqual(removed,[str(rom/'e8-d7')]);self.assertTrue((rom/'e10-d9').exists())
             receipt=json.loads(next((cache/'.retention').glob('*.json')).read_text());self.assertEqual(receipt['status'],'complete');self.assertEqual(receipt['removed'],removed)
         from types import SimpleNamespace
-        args=SimpleNamespace(dataset=None,dataset_cache=str(cache))
+        args=SimpleNamespace(dataset=None,dataset_cache=str(cache),output=str(self.root/'coverage report'))
         def preparation(_):
             with self.assertRaisesRegex(ValueError,'lease'):
                 with coordinator.Lease(cache,'other-writer'):pass

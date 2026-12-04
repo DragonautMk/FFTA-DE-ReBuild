@@ -54,7 +54,16 @@ class DebugOperationInventoryTests(unittest.TestCase):
 
     def test_implicit_dialog_sites_and_open_menu_parameters_are_visible(self):
         play = (ROOT / 'crates/recomp/src/play.rs').read_text()
-        self.assertEqual(play.count('rfd::FileDialog::'), 0)
+        # The only play.rs dialog is the menu's asset-folder chooser. It maps
+        # to no debug operation and refuses debug sessions and recordings
+        # before opening, so automation never reaches it.
+        self.assertEqual(play.count('rfd::FileDialog::'), 1)
+        chooser = play.split('fn choose_asset_folder(&mut self) {')[1].split('\n    fn ')[0]
+        guard, _ = chooser.split('rfd::FileDialog::', 1)
+        self.assertIn('if self.debug_session || self.recording_active()', guard)
+        self.assertIn('return;', guard)
+        unmapped = self.code.split('=> return None')[0].rsplit('\n', 1)[-1]
+        self.assertIn('ChooseAssetFolder', unmapped)
         sites = {o['external_dialog']['site'] for o in self.operations if o['external_dialog']}
         self.assertEqual(sites, {'content_picker.rs::Picker::browse_file', 'content_picker.rs::Picker::browse_folder'})
         picker = (ROOT / 'crates/recomp/src/content_picker.rs').read_text()
