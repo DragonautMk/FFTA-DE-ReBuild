@@ -14,6 +14,19 @@ pub const WIDTH_ROOT: u32 = 0x4f885c;
 pub const GLYPH_BYTES: usize = 128;
 pub const MAX_STRING_BYTES: usize = 4096;
 
+/// Readable character of an EUR glyph ID, for diagnostics and tools only; text stays glyph IDs.
+/// Covers digits 0A6..=0AF, A–Z 0B0..=0C9 and a–z 0CA..=0E3, checked against the font's
+/// vertical extents (docs/rom_data_text.md, "Readable glyph names"). Other glyphs return None.
+pub fn glyph_char(index: u16) -> Option<char> {
+    let (base, first) = match index {
+        0xa6..=0xaf => (0xa6, b'0'),
+        0xb0..=0xc9 => (0xb0, b'A'),
+        0xca..=0xe3 => (0xca, b'a'),
+        _ => return None,
+    };
+    Some(char::from(first + (index - base) as u8))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Encoding {
@@ -113,6 +126,20 @@ impl Text {
             return Err("Text source exceeds guard".into());
         }
         Ok(bytes)
+    }
+
+    /// Diagnostic rendering: mapped glyphs as characters, other glyphs as `{gNNN}` (hex ID)
+    /// and control bytes as `{XX}`. Not a game text format and never parsed back.
+    pub fn readable(&self) -> String {
+        self.units
+            .iter()
+            .map(|unit| match *unit {
+                Unit::Glyph { index } => {
+                    glyph_char(index).map_or_else(|| format!("{{g{index:03x}}}"), String::from)
+                }
+                Unit::ControlByte { value } => format!("{{{value:02x}}}"),
+            })
+            .collect()
     }
 
     /// Output of original 08019d98, including the final zero byte.

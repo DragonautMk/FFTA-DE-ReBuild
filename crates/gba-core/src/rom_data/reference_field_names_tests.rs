@@ -1,4 +1,4 @@
-//! EUR checks behind the job, ability and mission field names taken from the USA
+//! EUR checks behind the job, ability, mission and glyph names taken from the USA
 //! decompilation reference. The ROM-gated test reads the user's EUR ROM through the
 //! authenticated catalogs; each assertion is a value distribution or a cross-catalog
 //! relation that the name implies.
@@ -109,4 +109,66 @@ fn reference_field_names_agree_with_eur_data() {
     assert!(rows.clone().all(|i| mission(i, "required_skill") <= 8));
     assert!(rows.clone().all(|i| mission(i, "clear_condition") <= 4));
     assert!(rows.clone().all(|i| mission(i, "hide_card_reward_2") == 0));
+}
+
+#[test]
+fn glyph_char_covers_digits_and_latin_letters_only() {
+    use super::text_short::{glyph_char, Encoding, Text, Unit};
+    assert_eq!((glyph_char(0xa6), glyph_char(0xaf)), (Some('0'), Some('9')));
+    assert_eq!((glyph_char(0xb0), glyph_char(0xc9)), (Some('A'), Some('Z')));
+    assert_eq!((glyph_char(0xca), glyph_char(0xe3)), (Some('a'), Some('z')));
+    assert_eq!((glyph_char(0xa5), glyph_char(0xe4), glyph_char(0x80b0)), (None, None, None));
+    let text = Text {
+        source_offset: 0,
+        encoding: Encoding::Extended,
+        units: vec![Unit::Glyph { index: 0xb0 }, Unit::ControlByte { value: 0x40 }, Unit::Glyph { index: 0x17 }],
+    };
+    assert_eq!(text.readable(), "A{40}{g017}");
+}
+
+/// First and last pixel rows of a glyph's left 16x16 half, read as 2-bit pixels.
+fn glyph_rows(rom: &[u8], index: u16) -> (usize, usize) {
+    use super::text_short::{GLYPH_BYTES, GLYPH_ROOT};
+    let at = GLYPH_ROOT as usize + usize::from(index) * GLYPH_BYTES;
+    let slot = &rom[at..at + GLYPH_BYTES / 2];
+    let rows: Vec<_> = (0..16).filter(|&y| slot[y * 4..y * 4 + 4].iter().any(|&b| b != 0)).collect();
+    (rows[0], *rows.last().unwrap())
+}
+
+#[test]
+#[ignore = "requires user-owned EUR ROM via FFTA_TEST_ROM"]
+fn glyph_chars_agree_with_font_metrics_and_names() {
+    use super::text_short::{glyph_char, Text};
+    use super::text_catalogs::{POINTER_COUNTS, POINTER_ROOTS};
+    let rom = std::fs::read(std::env::var("FFTA_TEST_ROM").unwrap()).unwrap();
+    assert_eq!(crate::ffta_rom::digest(&rom), crate::ffta_rom::EUROPE_SHA256);
+    // Typography: capitals and digits span rows 3..=12 (Q's tail 13); lowercase letters start at
+    // the x-height (row 5) unless they have an ascender or a dot, and descenders reach row 14.
+    for index in 0xa6..=0xe3u16 {
+        let c = glyph_char(index).unwrap();
+        let (top, bottom) = glyph_rows(&rom, index);
+        let expected_top = if c.is_ascii_lowercase() && !"bdfhijklt".contains(c) { 5 } else { 3 };
+        let expected_bottom = match c {
+            'g' | 'j' | 'p' | 'q' | 'y' => 14,
+            'Q' => 13,
+            _ => 12,
+        };
+        assert_eq!((top, bottom), (expected_top, expected_bottom), "glyph {index:#x} {c}");
+    }
+    // Names through the field names (DREF-05) and the shared text index space (DREF-07).
+    let text = |selector: usize, language: usize, id: u32| {
+        assert!((id as usize) < POINTER_COUNTS[selector]);
+        let slot = (POINTER_ROOTS[selector][language] + 4 * id) as usize;
+        let pointer = u32::from_le_bytes(rom[slot..slot + 4].try_into().unwrap()) as usize - 0x08000000;
+        Text::decode(&rom[pointer..], pointer as u32).unwrap().0.readable()
+    };
+    let jobs = metadata52::Catalog::from_rom(&rom).unwrap().decoded;
+    let name = metadata52::property_index("name_text_id").unwrap();
+    let soldier = jobs.records[2].packed_property(name).unwrap();
+    let names: Vec<_> = (0..5).map(|language| text(1, language, soldier)).collect();
+    assert_eq!(names, ["Soldier", "Soldat", "Soldat", "Soldato", "Soldado"]);
+    let abilities = metadata28::Catalog::from_rom(&rom).unwrap().decoded;
+    let ability = |row: u32| text(0, 0, abilities.lookup(row, 0).unwrap().value());
+    assert_eq!((ability(1), ability(289)), ("Cure".into(), "Munch".into()));
+    assert_eq!(text(5, 0, 3), "Herb{40}{73}Picking");
 }

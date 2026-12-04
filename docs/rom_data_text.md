@@ -963,3 +963,41 @@ appear elsewhere. The edits are local. In the 92-entry table, for example, EUR
 replaces the USA spacing command `40 3e nn` with command `40 73`. A USA text id
 from the reference therefore selects the same entry in every EUR language.
 Glyph-to-Unicode mapping is still outside this contract (DREF-11).
+
+## Readable glyph names
+
+`text_short::glyph_char` maps glyph IDs to characters for diagnostics and tools;
+text resources and the runtime keep glyph IDs. `Text::readable` renders mapped
+glyphs as characters, other glyphs as `{gNNN}` (hex ID) and control bytes as
+`{XX}`. The decoder's ID rule is unchanged: a compact byte selects glyph
+`byte - 1`, an extended code selects `code & 0x7fff`.
+
+| Glyph IDs | Characters |
+|---|---|
+| `0A6..0AF` | `0`–`9` |
+| `0B0..0C9` | `A`–`Z` |
+| `0CA..0E3` | `a`–`z` |
+
+The check does not depend on the reference. Each font slot (`4954dc` + 128 ×
+ID) is read as 2-bit pixels in two 16×16 halves, and the test checks the first
+and last inked rows of the left half against Latin letter shapes:
+- capitals and digits span rows 3–12, and Q's tail ends at row 13;
+- lowercase letters start at the x-height, row 5, except b d f h i j k l t,
+  which start at row 3;
+- g j p q y end at row 14.
+
+All 62 slots fit, which fixes the A–Z and a–z order. Cross-checks through the
+other catalogs:
+- Job 2's `name_text_id` selects "Soldier", "Soldat", "Soldat", "Soldato" and
+  "Soldado" in EUR languages 0–4.
+- Abilities 1 and 289 are named "Cure" and "Munch".
+- Mission 3 is "Herb{40}{73}Picking".
+
+The EUR languages 0–4 therefore read as English, French, German, Italian and
+Spanish. The code still does not label languages by name. The extended command
+`40 73` falls between words.
+
+Digits and letters cover 96.3–98.7% of the glyphs in the nine pointer catalogs,
+depending on the language. The rest are punctuation and accented letters
+(glyphs 17, 1B, 21 and 26 appear in "Weiß-", "Kämpfer", "Paladín" and "Ladrón")
+and stay unmapped until a check as strong as the one above confirms them.

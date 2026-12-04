@@ -84,10 +84,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   separate, labeled seed source; regenerate it only with the current dataset.
   Check whether the 163 functions are missing from the current native
   translation or only from the older translation the seeds were taken from.
+  Prerequisite: the native translation ELF of the EUR ROM. The shipped `recomp`
+  binaries contain no `b_XXXXXXXX` block symbols (checked on the E680 Linux build).
 - [ ] DREF-09 Use the RAM symbols (RNG state and unit structure) to name values
   in the debug tools and replay traces.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
-- [ ] DREF-11 Glyph-to-Unicode mapping for readable names. Lead: extended
-  codes `80B0..80C9` and `80CA..80E3` read as A–Z and a–z in edited strings.
-  Confirm against the extracted font slots, then cover compact codes and punctuation.
+- [ ] DREF-11 Glyph-to-Unicode mapping for readable names. Done: digits, A–Z and
+  a–z (`text_short::glyph_char`), checked against the font's row extents and three
+  cross-catalog names ([readable glyph names](../rom_data_text.md#readable-glyph-names)).
+  Missing: punctuation and accented letters, about 1–4% of the glyphs per language.
