@@ -26,6 +26,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tomllib
 
@@ -337,6 +338,39 @@ def map_text(usa: bytes, eur: bytes, selectors: list[dict]) -> list[dict]:
     return out
 
 
+def analyzer_ranges(analyzer: Path, rom: Path, seeds: list[int], path: Path) -> list[tuple[int, int]]:
+    """Run the coverage analyzer (rom_code_ranges) on a seed list; return its block spans."""
+    path.write_text("".join(f"{key:08x}\n" for key in seeds))
+    lines = subprocess.run([str(analyzer), str(rom), str(path)], check=True, capture_output=True,
+                           text=True).stdout.splitlines()
+    if len(lines) < 2 or not lines[0].endswith(f" seeds={len(seeds)}") or not lines[1].startswith("start\tend"):
+        raise SystemExit(f"{analyzer}: unexpected analyzer output")
+    return [(int(row.split("\t")[0]), int(row.split("\t")[1])) for row in lines[2:]]
+
+
+def union_bytes(spans: list[tuple[int, int]]) -> int:
+    total, end = 0, -1
+    for a, b in sorted(spans):
+        if b > end:
+            total += b - max(a, end)
+            end = b
+    return total
+
+
+def seed_supplement(analyzer: Path, rom: Path, seeds: set[int], entries: list[dict], work: Path) -> dict:
+    """Code bytes the mapped Thumb entries add to the analyzer beyond the committed seeds.
+
+    The committed seeds stay translation-derived; the supplement is a separate list."""
+    reference = sorted({int(e["eur"], 16) | 1 for e in entries if e.get("status") == "unique"})
+    new = [key for key in reference if key not in seeds]
+    (work / "reference-seeds.txt").write_text("".join(f"{key:08x}\n" for key in reference))
+    base = analyzer_ranges(analyzer, rom, sorted(seeds), work / "seeds-base.txt")
+    plus = analyzer_ranges(analyzer, rom, sorted(seeds | set(new)), work / "seeds-plus.txt")
+    return {"reference_entries": len(reference), "new_entries": len(new), "base_blocks": len(base),
+            "plus_blocks": len(plus), "base_code_bytes": union_bytes(base),
+            "added_code_bytes": union_bytes(plus) - union_bytes(base)}
+
+
 def dataset_ranges(dataset: Path) -> list[tuple[int, int, str]]:
     manifest = tomllib.loads((dataset / "manifest.toml").read_text())
     return [(s["offset"], s["offset"] + s["length"], r["id"])
@@ -378,6 +412,8 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--code-seeds", type=Path, default=CODE_SEEDS)
     parser.add_argument("--dataset", type=Path, help="dataset directory with manifest.toml, read-only")
     parser.add_argument("--text-roots", type=Path, default=TEXT_ROOTS, help="EUR text selector constants")
+    parser.add_argument("--analyzer", type=Path,
+                        help="rom_code_ranges executable: measure what the mapped entries add to the seeds")
     parser.add_argument("--table", action="append", default=[], metavar="NAME=ADDR:STRIDE:COUNT")
     args = parser.parse_args(argv)
 
@@ -416,6 +452,12 @@ def main(argv: list[str] | None = None) -> dict:
         mapped = [f for f in functions + named if "code_seed" in f]
         report["summary"]["code_seeds"] = {"checked": len(mapped), "seeded": sum(f["code_seed"] for f in mapped)}
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    if args.analyzer:
+        if seeds is None:
+            raise SystemExit("--analyzer needs the code seeds")
+        code = functions + [n for n in named if n["kind"] == "code" and n["file"] == "asm_symbols.txt"]
+        report["summary"]["seed_supplement"] = seed_supplement(args.analyzer, args.eur, seeds, code,
+                                                               args.output.parent)
     args.output.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report["summary"], indent=1))
     for t in table_entries:

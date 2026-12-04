@@ -15,6 +15,9 @@ analysis time on the **EUR** ROM, which this project targets.
 - `scripts/decomp_reference_map.py` reads the clone, the USA ROM and the EUR ROM
   and writes only addresses, sizes, methods and counts. Keep its report under
   `stage/decomp-reference/`. It needs no build, Wine or dataset and runs in about 1 s.
+  `--analyzer stage/cargo-host/release/examples/rom_code_ranges` (built with
+  `cargo build --release --locked -p recomp-core --example rom_code_ranges`, about 40 s)
+  adds the seed measurement.
 
 ```bash
 python3 scripts/decomp_reference_map.py --decomp ~/Work/reference/ffta-decomp \
@@ -47,8 +50,8 @@ move by a single delta.
 All seven data tables found are already extracted at the same EUR offsets.
 The decompilation therefore confirms those owners independently. What it adds
 is meaning: field names for catalogs we only describe structurally, and code
-and RAM addresses. Only 41 of the 203 mapped code entries are in the committed
-`code-seeds.json`.
+and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the committed
+`code-seeds.json` (DREF-08).
 
 ## Checklist
 
@@ -70,8 +73,17 @@ and RAM addresses. Only 41 of the 203 mapped code entries are in the committed
 - [x] DREF-07 Map the USA text tables to EUR text resources by content:
   all eight, plus the 92-entry EUR selector at USA 08557E98, share their
   index space with every EUR language.
-- [ ] DREF-08 Feed the mapped function entries into the code-seed list, which
-  holds 41 of the 203 mapped entries, and regenerate the coverage overview.
+- [x] DREF-08 Measure the mapped function entries against the code seeds.
+  The committed seeds stay as they are: they are translation-derived block symbols
+  authenticated by `evidence.json` and read by ByteMatch. `--analyzer` instead writes
+  `reference-seeds.txt` next to the report and runs `rom_code_ranges` with and
+  without it. Of 198 mapped Thumb entries, 163 are not seeds. All 163 are direct BL
+  targets, not pointer-only code. They add 792 blocks and 6,844 code bytes to the
+  260,472 the seeds give, about 2.6%.
+- [ ] DREF-12 Decide whether the coverage report takes reference entries as a
+  separate, labeled seed source; regenerate it only with the current dataset.
+  Check whether the 163 functions are missing from the current native
+  translation or only from the older translation the seeds were taken from.
 - [ ] DREF-09 Use the RAM symbols (RNG state and unit structure) to name values
   in the debug tools and replay traces.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation

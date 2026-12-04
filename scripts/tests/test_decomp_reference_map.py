@@ -83,6 +83,22 @@ class MappingTests(unittest.TestCase):
         self.assertEqual((named["size"], named["eur"]), (320, "08002000"))
         self.assertNotIn(b"\x0b\x23", (self.root / "out/map.json").read_bytes())  # no ROM bytes
 
+    def test_seed_supplement_measures_added_analyzer_blocks(self):
+        analyzer = self.root / "analyzer.py"  # one 4-byte block per seed, like a leaf-only analysis
+        analyzer.write_text("#!/usr/bin/env python3\nimport sys\n"
+                            "seeds = [int(l, 16) for l in open(sys.argv[2]).read().split()]\n"
+                            "print(f'# rom_bytes=0 rom_fnv64=0 seeds={len(seeds)}')\n"
+                            "print('start\\tend\\tmode\\tinstructions\\tretained_entry')\n"
+                            "for k in seeds:\n"
+                            "    a = (k & ~1) - 0x08000000\n"
+                            "    print(f'{a}\\t{a + 4}\\tthumb\\t2\\t1')\n")
+        analyzer.chmod(0o755)
+        report = self.run_map("--analyzer", str(analyzer))
+        self.assertEqual(report["summary"]["seed_supplement"],
+                         dict(reference_entries=2, new_entries=1, base_blocks=1, plus_blocks=2,
+                              base_code_bytes=4, added_code_bytes=4))
+        self.assertEqual((self.root / "out/reference-seeds.txt").read_text(), "08001101\n08001201\n")
+
     def test_wrong_usa_rom_or_seed_file_refuses(self):
         self.usa.write_bytes(b"\0" * SIZE)
         with self.assertRaisesRegex(SystemExit, "SHA-1 differs"):
