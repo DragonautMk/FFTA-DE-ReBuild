@@ -1,6 +1,7 @@
 """Stage validation with synthetic units: no ROM, Wine or Cargo."""
 from argparse import Namespace
 import contextlib
+import dataclasses
 import hashlib
 import os
 import io
@@ -384,11 +385,140 @@ class PublishSpecTests(StageFixture):
             stage.main(self.spec, script, ["build", "--test-only"])
             stage.main(self.spec, script, ["retry", str(self.proof), str(build)])
             stage.main(self.spec, script, [str(build)])
-        built.assert_called_once_with(self.spec, script, test_only=True)
+        built.assert_called_once_with(self.spec, script, test_only=True, target=stage.WINDOWS_TARGET)
         retried.assert_called_once_with(self.spec, script, self.proof, build)
         driven.assert_called_once_with(self.spec, script, build)
-        with self.assertRaises(SystemExit):
-            stage.main(self.spec, script, ["build", "--release"])
+        with mock.patch.object(stage, "build") as built, mock.patch.object(stage, "linux") as linux, \
+                mock.patch.object(stage, "linux_check") as linux_check:
+            stage.main(self.spec, script, ["build", "--linux"])
+            stage.main(self.spec, script, ["linux", str(build)])
+            stage.main(self.spec, script, ["linux-check"])
+        built.assert_called_once_with(self.spec, script, test_only=False, target=stage.LINUX_TARGET)
+        linux.assert_called_once_with(self.spec, script, build)
+        linux_check.assert_called_once_with(self.spec, script)
+        for argv in (["build", "--release"], ["build", "--linux", "--linux"]):
+            with self.assertRaises(SystemExit):
+                stage.main(self.spec, script, argv)
+
+    def linux_build_unit(self):
+        build = self.root / "stage/e900-validation/build/target/validation/units/e900-linux-build-l1l2l3l4"
+        (build / "work/bin").mkdir(parents=True)
+        (build / "evidence").mkdir()
+        artifacts = {}
+        for key, name in (("cli", "recomp"), ("test", "recomp-tests")):
+            (build / "work/bin" / name).write_bytes(b"\x7fELF " + name.encode())
+            artifacts[key] = {"executable": f"bin/{name}", "sha256": stage.checksum(build / "work/bin" / name)}
+        (build / "unit-result.json").write_text(json.dumps({"status": "PASS"}))
+        (build / "evidence/result.json").write_text(json.dumps(
+            {"status": "PASS", "target": stage.LINUX_TARGET, "artifacts": artifacts}))
+        return build
+
+    def published(self, unit, data):
+        """A PASS unit whose result names self.dataset as the published one."""
+        (unit / "evidence").mkdir(parents=True, exist_ok=True)
+        (unit / "unit-result.json").write_text(json.dumps({"status": "PASS"}))
+        (unit / "evidence/result.json").write_text(json.dumps(dict(
+            status="PASS", revision="e3-d2", manifest_sha256=stage.checksum(self.dataset / "manifest.toml"), **data)))
+        return unit
+
+    def test_linux_build_uses_the_linux_image_and_keeps_an_executable(self):
+        work = self.root / "work"
+        work.mkdir()
+        commands = []
+
+        def run(command, cwd, stderr, stdout, check, timeout):
+            commands.append(command)
+            executable = work / "cargo-target/x86_64-unknown-linux-gnu/release/recomp"
+            executable.parent.mkdir(parents=True, exist_ok=True)
+            executable.write_bytes(magic)
+            executable.chmod(0o755)
+            for row in ({"reason": "compiler-artifact", "target": {"name": "recomp", "kind": ["bin"]},
+                         "profile": {"test": False}, "executable": str(executable)},
+                        {"reason": "build-finished", "success": True}):
+                stdout.write((json.dumps(row) + "\n").encode())
+
+        magic = b"\x7fELF synthetic"
+        with mock.patch.object(stage.subprocess, "run", run):
+            row = stage.compile_binary(work, "cli", False, stage.LINUX_TARGET)
+            self.assertEqual(row["executable"], "bin/recomp")
+            self.assertTrue(os.access(work / "bin/recomp", os.X_OK))
+            command = commands[0]
+            self.assertIn(stage.LINUX_IMAGE, command)
+            self.assertEqual(command[command.index("--target") + 1], stage.LINUX_TARGET)
+            self.assertFalse([arg for arg in command if "mingw" in arg])
+            magic = b"MZ synthetic"
+            with self.assertRaisesRegex(stage.CheckFailed, "not a x86_64-unknown-linux-gnu executable"):
+                stage.compile_binary(work, "cli", False, stage.LINUX_TARGET)
+
+    def test_windows_reference_is_the_one_published_dataset(self):
+        wine_units = self.root / "stage/e614-validation/wine/target/validation/units"
+        with mock.patch.object(stage, "WINE_ROOT", self.root / "stage/e614-validation/wine"):
+            retry = self.published(wine_units / "e900-retry-wine-r1r2r3r4",
+                                   {"dataset": self.dataset.relative_to(self.root).as_posix()})
+            self.assertEqual(stage.windows_reference(self.spec)[::2], (self.dataset, retry))
+            self.published(self.stage_unit, {"dataset": self.label_dir})
+            with self.assertRaisesRegex(stage.CheckFailed, "found 2"):
+                stage.windows_reference(self.spec)
+            shutil.rmtree(retry)
+            self.assertEqual(stage.windows_reference(self.spec)[::2], (self.dataset, self.stage_unit))
+            (self.dataset / "manifest.toml").write_text("changed")
+            with self.assertRaisesRegex(stage.CheckFailed, "changed"):
+                stage.windows_reference(self.spec)
+
+    def test_linux_check_matches_the_windows_dataset_and_runs_the_reader_natively(self):
+        spec = dataclasses.replace(self.spec, test_env={"FFTA_X_DATASET": "dataset", "FFTA_X_RESULT": "result",
+                                                        "FFTA_X_PROOF": "proof"},
+                                   expected={"status": "PASS", "checks": 2}, positive=["checks"])
+        build, script = self.linux_build_unit(), self.root / "spec.py"
+        script.write_text("# spec\n")
+        wine_units = self.root / "stage/e614-validation/wine/target/validation/units"
+        self.published(wine_units / "e900-retry-wine-r1r2r3r4",
+                       {"dataset": self.dataset.relative_to(self.root).as_posix()})
+        seen = {}
+
+        def execute(exe, work, log, args, env=None, timeout=1800, native=False):
+            self.assertTrue(native)
+            self.assertFalse([arg for arg in [*args, *(env or {}).values()] if arg.startswith("Z:")])
+            if args[0] != "rom-data":
+                seen.update(env)
+                Path(env["FFTA_X_RESULT"]).write_text(json.dumps({"status": "PASS", "checks": 2}))
+                return "test t ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored"
+            verb, target = args[1], Path(args[3])
+            if verb == "verify":
+                return "ROM_DATA action=verified files=3 runtime=offline"
+            revision = target / spec.rom_hash / "v1/e3-d2"
+            generation = revision / "generation-native"
+            if (revision / "current").exists():
+                return f"ROM_DATA action=reused directory={generation}"
+            generation.mkdir(parents=True)
+            for name in ("manifest.toml", "a.bin", "r.bin"):
+                shutil.copyfile(self.dataset / name, generation / name)
+            (revision / "current").write_text("generation-native\n")
+            return f"ROM_DATA action=created directory={generation}"
+
+        for attempt in ("pass", "differs"):
+            work = self.root / f"work-{attempt}"
+            work.mkdir()
+            env = {"FFTA_VALIDATION_WORK": str(work), "FFTA_STAGE_BUILD": str(build)}
+            with mock.patch.dict(os.environ, env), mock.patch.object(stage, "execute", execute), \
+                    mock.patch.object(stage, "WINE_ROOT", self.root / "stage/e614-validation/wine"):
+                if attempt == "differs":
+                    # Same manifest, one more file: the Windows dataset no longer matches.
+                    (self.dataset / "extra.bin").write_bytes(b"x")
+                    with self.assertRaisesRegex(stage.CheckFailed, "differs from the Windows-published"):
+                        stage.linux_check(spec, script)
+                    self.assertFalse((work / "result.json").exists())
+                    continue
+                stage.linux_check(spec, script)
+            result = json.loads((work / "result.json").read_text())
+            self.assertEqual((result["platform"], result["linux"], result["usa"], result["checks"]),
+                             ("linux", "pass", "pending", 2))
+            self.assertTrue(result["equal_to_windows"] and result["cli_created_verified_reused"])
+            self.assertEqual(result["windows_reference"]["unit"],
+                             "stage/e614-validation/wine/target/validation/units/e900-retry-wine-r1r2r3r4")
+            self.assertEqual(seen["FFTA_STATE_TEST_ROM"], str(self.rom))
+            self.assertEqual(seen["FFTA_X_PROOF"], str(self.proof / "evidence/result.json"))
+            self.assertTrue(seen["FFTA_X_DATASET"].endswith("/v1/e3-d2/generation-native"))
 
 
 class ProofHelperTests(StageFixture):
@@ -441,7 +571,7 @@ class OptimizedPythonTests(unittest.TestCase):
                           resource="r", filename="r.json", format="raw", sources=[], test="t",
                           test_env={}, rom=rom, rom_hash=hashlib.sha256(b"synthetic rom").hexdigest())
 
-        def cli(spec, exe, work, verb, target, expected):
+        def cli(spec, exe, work, verb, target, expected, native=False):
             if expected == "created":
                 generation = target / spec.rom_hash / "v1" / spec.label / "generation-abc"
                 generation.mkdir(parents=True)

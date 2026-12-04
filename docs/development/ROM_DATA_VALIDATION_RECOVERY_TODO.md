@@ -81,6 +81,8 @@ changing another agent's selected goal.
   note and keymap producers and verify ordinary playback and translated paths.
 - [ ] **ROMDATA-05-EUR-M4A-CONDITIONAL-NOTE-VIEW-LINUX:** verify the source
   audit, affected publication and original and host readers on Linux.
+  E680 Linux unit `nhj43ayt` (4 December 2026) passes the publication and
+  the original and host readers; the E679 source audit `cttdyl0d` remains.
 - [ ] **ROMDATA-05-M4A-CONDITIONAL-NOTE-VIEW-USA:** authenticate the
   regional sources and readers before verifying USA behavior.
 - [ ] **ROMDATA-04-EUR-PHYSICAL-AUDIO-BANKS-ORDINARY:** reach the newly

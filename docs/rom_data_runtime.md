@@ -812,7 +812,10 @@ To add a fixed table (E670 `fdb21621` is the reference diff):
    `python3 scripts/stage_specs/eNNN.py BUILD_UNIT` (CLI lifecycle,
    predecessor comparison and reader test under Wine; superseded stage
    outputs are packed after PASS). If only the reader fails, rebuild the
-   test with `build --test-only` and run `retry WINE_UNIT BUILD_UNIT`. Proof
+   test with `build --test-only` and run `retry WINE_UNIT BUILD_UNIT`. For
+   native Linux, `build --linux` and then `linux LINUX_BUILD_UNIT` repeat the
+   CLI lifecycle and the reader test without Wine and require the dataset to
+   equal the Windows-published one file for file. Proof
    units import `scripts/stage_proof.py` (reference
    `scripts/stage_specs/e679_readers.py`); no spec loads another stage
    directory's scripts.

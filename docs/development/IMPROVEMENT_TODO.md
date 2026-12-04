@@ -286,6 +286,17 @@ then this list in order; the other §3 items join items 2 and 3.
       every registered ROM-gated reader test; the covered items are ticked
       with that evidence. Generating the follow-up list from structured
       records would stop the manual per-unit additions.
+      Partly done 4 December 2026: `SPEC build --linux` (pinned
+      `ffta-toolchain-linux` image, offline) and `SPEC linux LINUX_BUILD_UNIT`
+      validate a spec-based unit natively. E680: Linux build `gy30u0m6`
+      (5 min 40 s, 102 MiB kept) and Linux unit `nhj43ayt` (65 s) pass; the
+      native dataset equals the Windows-published e392 one in all 186 files
+      and the reader test returns the values of the Wine retry. Remaining:
+      the 716 ROM-gated reader tests take their own inputs (1,365
+      environment names) that only tracked specs declare, so each historical
+      Linux item needs its unit's inputs recovered into a spec; proof audits
+      such as E679 `cttdyl0d` have no native mode yet. No recovery item is
+      ticked: E680's Linux item also needs the E679 source audit.
 - [x] **5. Handoff headroom.** 20,323 of 20,480 bytes: ROM-DATA-FULL-EUR
       holds 7 KB and DBG2-20 5 KB of unit IDs. Acceptance: through
       `task_handoff.py update`, evidence IDs move to the archive or feature

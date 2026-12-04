@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-04 — Validation acceptance checks hold under optimized Python ([record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Stage retention runs for every driver and packs superseded build executables ([record](docs/changes/2026-12-04-retention-for-every-stage-driver.json), [details](docs/changelog/2026-12.md))
+- 2026-12-04 — Spec-based publish units validate natively on Linux ([record](docs/changes/2026-12-04-native-linux-spec-validation.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Handoff evidence of two suspended tasks moved to the archive ([record](docs/changes/2026-12-04-handoff-headroom.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Rust CI runs the gba-core tests ([record](docs/changes/2026-12-04-gba-core-in-rust-ci.json), [details](docs/changelog/2026-12.md))
 - 2026-12-04 — Publish and proof units are tracked declarative specs ([record](docs/changes/2026-12-04-declarative-publish-and-proof-specs.json), [details](docs/changelog/2026-12.md))

@@ -8,19 +8,24 @@ with the `new_ranges` of a pinned proof unit (`mode="extend"`). Commands:
     SPEC build [--test-only]      Windows CLI and audit-test executables in a
                                   build unit under stage/<task>/build (offline
                                   Docker toolchain, sources protected)
+    SPEC build --linux            the same executables for native Linux
     SPEC BUILD_UNIT               drive: stage unit that keeps the new dataset,
     SPEC CLI_EXE TEST_EXE         from a build unit or two executables
     SPEC sources DATASET          cheap re-check of a published dataset
     SPEC retry WINE_UNIT BUILD_UNIT
                                   repeat only the reader test on the dataset
                                   that a failed Wine unit created and verified
+    SPEC linux LINUX_BUILD_UNIT   native Linux unit under stage/<task>/linux:
+                                  the CLI lifecycle, a dataset byte-identical
+                                  to the Windows-published one, the reader test
     SPEC retire [--apply] [--keep-predecessor]
                                   list (or pack) superseded stage outputs
     python3 scripts/stage_validation.py retire [--apply]
                                   the same for any stage driver, without a spec
 
 Nested modes run inside the units: `wine` (the stage unit's leased Wine
-unit), `check` (CLI lifecycle and reader test), `compile` and `retry-check`.
+unit), `check` (CLI lifecycle and reader test), `compile`, `retry-check` and
+`linux-check`.
 
 Retention: only the newest PASS dataset per ROM stays hot, plus datasets named
 in stage/retention-keep.json ({"<generation path>": "<consumer and reason>"})
@@ -79,8 +84,20 @@ KEEP_FILE = ROOT / "stage/retention-keep.json"
 HANDOFF = ROOT / "docs/development/TASK_HANDOFF.md"
 SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
 WINDOWS_TARGET = "x86_64-pc-windows-gnu"
+LINUX_TARGET = "x86_64-unknown-linux-gnu"
 # Offline Rust + MinGW image of the E672-E680 build units (local Docker digest).
 TOOLCHAIN_IMAGE = "sha256:3a242d0f2189c2fdbc89da5e7e7e3af06e38df4a3575d034b68b1f0640ce45c5"
+# ffta-toolchain-linux:4d03ce78575926c3227a: Rust 1.100.0 on Debian Bookworm
+# with the ALSA and udev headers that `recomp` links (local Docker digest).
+LINUX_IMAGE = "sha256:0d01808a3be2e4748f3e88d83381621458f52b9f50c7290da5f17264eb54498e"
+MINGW = "/usr/bin/x86_64-w64-mingw32-"
+# Per target: toolchain image, Cargo environment, executable suffix and magic.
+TARGETS = {
+    WINDOWS_TARGET: dict(image=TOOLCHAIN_IMAGE, suffix=".exe", magic=b"MZ", env=[
+        f"CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER={MINGW}gcc", f"CC_x86_64_pc_windows_gnu={MINGW}gcc",
+        f"AR_x86_64_pc_windows_gnu={MINGW}ar"]),
+    LINUX_TARGET: dict(image=LINUX_IMAGE, suffix="", magic=b"\x7fELF", env=[]),
+}
 CARGO_REGISTRY = Path.home() / ".cargo/registry"
 
 
@@ -169,19 +186,33 @@ def win(path):
     return "Z:" + str(path).replace("/", "\\")
 
 
-def wine(exe, work, log, args, env=None, timeout=1800):
+def host_path(path, native=False):
+    """A path as the executable sees it: native, or Wine's Z: drive."""
+    return str(path) if native else win(path)
+
+
+def execute(exe, work, log, args, env=None, timeout=1800, native=False):
+    """Run exe under Wine (or natively), keep its output in work/log and require exit 0."""
     environment = dict(os.environ, **(env or {}))
-    environment.setdefault("WINEDLLOVERRIDES", DLL_OVERRIDES)
-    proc = subprocess.run(["wine", str(exe), *args], capture_output=True, text=True,
-                          errors="replace", env=environment, timeout=timeout)
+    command = [str(exe), *args]
+    if not native:
+        environment.setdefault("WINEDLLOVERRIDES", DLL_OVERRIDES)
+        command.insert(0, "wine")
+    proc = subprocess.run(command, capture_output=True, text=True, errors="replace", env=environment,
+                          timeout=timeout)
     text = proc.stdout + proc.stderr
     (work / log).write_text(text, encoding="utf-8")
     require(proc.returncode == 0, f"{log}: exit {proc.returncode}")
     return text
 
 
-def cli(spec, exe, work, verb, target, expected):
-    text = wine(exe, work, f"{verb}-{expected}.log", ["rom-data", verb, win(spec.rom), win(target)])
+def wine(exe, work, log, args, env=None, timeout=1800):
+    return execute(exe, work, log, args, env, timeout)
+
+
+def cli(spec, exe, work, verb, target, expected, native=False):
+    text = execute(exe, work, f"{verb}-{expected}.log",
+                   ["rom-data", verb, host_path(spec.rom, native), host_path(target, native)], native=native)
     line, = (line for line in text.splitlines() if line.startswith(f"ROM_DATA action={expected} "))
     return line
 
@@ -204,12 +235,12 @@ def wine_unit(name, script, verb, protected, result, evidence, env=(), timeout=1
     return unit
 
 
-def build_executables(build):
-    """{"cli": path, "test": path} (or only "test") from a PASS Windows build
-    unit, each executable checked against the unit's receipt."""
+def build_executables(build, target=WINDOWS_TARGET):
+    """{"cli": path, "test": path} (or only "test") from a PASS build unit for
+    target, each executable checked against the unit's receipt."""
     passed(build / "unit-result.json")
     receipt = passed(build / "evidence/result.json")
-    require(receipt["target"] == WINDOWS_TARGET, f"{build}: target {receipt['target']}")
+    require(receipt["target"] == target, f"{build}: target {receipt['target']}")
     result = {}
     for key, row in receipt["artifacts"].items():
         path = build / "work" / row["executable"]
@@ -309,13 +340,14 @@ def check_sources(spec, dataset, proof=None):
     return resource["sha256"], len(old["resources"]), len(new["resources"]) + 1
 
 
-def reader_test(spec, test_exe, work, dataset):
-    """Run the ROM-gated reader test under Wine; return its checked result."""
+def reader_test(spec, test_exe, work, dataset, native=False):
+    """Run the ROM-gated reader test under Wine (or natively); return its checked result."""
     test_result = work / "test-result.json"
     paths = dict(previous=spec.previous, dataset=dataset, result=test_result, proof=spec.proof_file)
-    env = dict(FFTA_STATE_TEST_ROM=win(spec.rom), **{k: win(paths[v]) for k, v in spec.test_env.items()})
-    log = wine(test_exe, work, "wine-test.log",
-               [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout)
+    env = dict(FFTA_STATE_TEST_ROM=host_path(spec.rom, native),
+               **{k: host_path(paths[v], native) for k, v in spec.test_env.items()})
+    log = execute(test_exe, work, "linux-test.log" if native else "wine-test.log",
+                  [spec.test, "--ignored", "--exact", "--nocapture", "--test-threads=1"], env, spec.timeout, native)
     require("1 passed; 0 failed; 0 ignored" in log, "the reader test did not pass")
     result = passed(test_result)
     require(all(result.get(key) == value for key, value in spec.expected.items()), result)
@@ -326,37 +358,45 @@ def reader_test(spec, test_exe, work, dataset):
 PENDING = dict(ordinary="pending", translated="pending", linux="pending", usa="pending", native_windows="pending")
 
 
-def check(spec):
-    work = Path(os.environ["FFTA_VALIDATION_WORK"])
-    stage = Path(os.environ["FFTA_STAGE_WORK"])
-    require(stage.parent.parent == spec.stage / "staging/target/validation/units", f"unexpected stage unit {stage}")
-    cli_exe, test_exe = Path(os.environ["FFTA_STAGE_CLI"]), Path(os.environ["FFTA_STAGE_TEST"])
+def lifecycle(spec, exe, work, resources, proof, native=False):
+    """CLI `prepare` creates the dataset in resources, the sources are checked,
+    `verify` accepts it and a second `prepare` reuses it without writes.
+    Returns (dataset, CLI receipt, inventory of resources)."""
     require(checksum(spec.rom) == spec.rom_hash)
     require(checksum(spec.previous / "manifest.toml") == spec.previous_manifest_sha)
-    proof = proof_result(spec)
-    resources = stage / "resources"
     resources.mkdir()
-    created = cli(spec, cli_exe, work, "prepare", resources, "created")
+    created = cli(spec, exe, work, "prepare", resources, "created", native=native)
     revision = resources / spec.rom_hash / "v1" / spec.label
     generation = (revision / "current").read_text().strip()
     require(re.fullmatch(r"generation-[a-zA-Z0-9_-]+", generation))
     dataset = revision / generation
-    require(created.endswith(f" directory={win(dataset)}"))
+    require(created.endswith(f" directory={host_path(dataset, native)}"))
     resource_sha, unchanged, files = check_sources(spec, dataset, proof)
     require(sum(path.is_file() for path in dataset.iterdir()) == files)
     before = inventory(resources)
-    verified = cli(spec, cli_exe, work, "verify", dataset, "verified")
+    verified = cli(spec, exe, work, "verify", dataset, "verified", native=native)
     require(f" files={files} runtime=offline" in verified, f"verify did not accept the dataset: {verified}")
-    reused = cli(spec, cli_exe, work, "prepare", resources, "reused")
-    require(reused.endswith(f" directory={win(dataset)}"), f"prepare did not reuse the dataset: {reused}")
+    reused = cli(spec, exe, work, "prepare", resources, "reused", native=native)
+    require(reused.endswith(f" directory={host_path(dataset, native)}"), f"prepare did not reuse the dataset: {reused}")
     require(inventory(resources) == before)
-    # The stage unit keeps the dataset manifest as evidence; the receipt keeps its hash.
-    receipt = dict(status="PASS", revision=spec.label, dataset=dataset.relative_to(stage).as_posix(),
+    receipt = dict(status="PASS", revision=spec.label, dataset=dataset.relative_to(resources.parent).as_posix(),
                    manifest_sha256=checksum(dataset / "manifest.toml"), resource_sha256=resource_sha,
                    predecessor_manifest_sha256=spec.previous_manifest_sha, unchanged_resources=unchanged,
                    verified_files=files, cli_created_verified_reused=True)
     if proof is not None:
         receipt["proof_sha256"] = spec.proof_sha
+    return dataset, receipt, before
+
+
+def check(spec):
+    work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    stage = Path(os.environ["FFTA_STAGE_WORK"])
+    require(stage.parent.parent == spec.stage / "staging/target/validation/units", f"unexpected stage unit {stage}")
+    cli_exe, test_exe = Path(os.environ["FFTA_STAGE_CLI"]), Path(os.environ["FFTA_STAGE_TEST"])
+    proof = proof_result(spec)
+    resources = stage / "resources"
+    # The stage unit keeps the dataset manifest as evidence; the receipt keeps its hash.
+    dataset, receipt, before = lifecycle(spec, cli_exe, work, resources, proof)
     save(work / "cli-result.json", receipt)
     result = reader_test(spec, test_exe, work, dataset)
     require(inventory(resources) == before)
@@ -415,22 +455,21 @@ def drive(spec, script, *executables):
     ), root=staging)
 
 
-def compile_binary(work, name, audit):
-    """Build recomp.exe (or its audit test executable) offline in the pinned
-    toolchain image; return its artifact row."""
-    cargo_home, target = work / "cargo-home", work / "cargo-target"
+def compile_binary(work, name, audit, target=WINDOWS_TARGET):
+    """Build recomp (or its audit test executable) for target offline in the
+    pinned toolchain image; return its artifact row."""
+    config = TARGETS[target]
+    cargo_home, output_dir = work / "cargo-home", work / "cargo-target"
     (cargo_home / "registry").mkdir(parents=True, exist_ok=True)
     command = [
         "docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
         "--mount", f"type=bind,src={ROOT},dst={ROOT}",
         "--mount", f"type=bind,src={CARGO_REGISTRY},dst={cargo_home}/registry,readonly",
         "--workdir", str(ROOT), "--env", f"CARGO_HOME={cargo_home}",
-        "--env", f"CARGO_TARGET_DIR={target}", "--env", f"CARGO_BUILD_BUILD_DIR={target}",
-        "--env", "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=/usr/bin/x86_64-w64-mingw32-gcc",
-        "--env", "CC_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-gcc",
-        "--env", "AR_x86_64_pc_windows_gnu=/usr/bin/x86_64-w64-mingw32-ar",
-        TOOLCHAIN_IMAGE, "cargo", "test" if audit else "build", "--offline", "--locked", "--release",
-        "--target", WINDOWS_TARGET, "-p", "recomp", "--bin", "recomp", "--message-format=json-render-diagnostics",
+        "--env", f"CARGO_TARGET_DIR={output_dir}", "--env", f"CARGO_BUILD_BUILD_DIR={output_dir}",
+        *(arg for variable in config["env"] for arg in ("--env", variable)),
+        config["image"], "cargo", "test" if audit else "build", "--offline", "--locked", "--release",
+        "--target", target, "-p", "recomp", "--bin", "recomp", "--message-format=json-render-diagnostics",
     ]
     if audit:
         command += ["--features", "rom-data-read-audit", "--no-run"]
@@ -443,41 +482,52 @@ def compile_binary(work, name, audit):
                  and entry["target"]["name"] == "recomp" and entry["target"]["kind"] == ["bin"]
                  and entry["profile"]["test"] == audit and entry["executable"]]
     executable = Path(artifact["executable"])
-    require(executable.is_relative_to(target), f"unexpected Cargo output {executable}")
-    binary = work / "bin" / ("recomp-tests.exe" if audit else "recomp.exe")
+    require(executable.is_relative_to(output_dir), f"unexpected Cargo output {executable}")
+    binary = work / "bin" / (("recomp-tests" if audit else "recomp") + config["suffix"])
     binary.parent.mkdir(exist_ok=True)
-    shutil.copyfile(executable, binary)
-    require(binary.read_bytes()[:2] == b"MZ", f"{binary} is not a Windows executable")
+    shutil.copy2(executable, binary)
+    require(binary.read_bytes()[:len(config["magic"])] == config["magic"], f"{binary} is not a {target} executable")
     return dict(executable=binary.relative_to(work).as_posix(), sha256=checksum(binary),
                 features="rom-data-read-audit" if audit else "default")
 
 
-def compile_windows(script):
-    """Inside a build unit: the CLI (unless test-only) and the audit test."""
+def compile_executables(script):
+    """Inside a build unit: the CLI (unless test-only) and the audit test for
+    FFTA_STAGE_TARGET (Windows by default)."""
     work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    target = os.environ.get("FFTA_STAGE_TARGET", WINDOWS_TARGET)
     shutil.copyfile(script, work / "driver.py")
-    artifacts = {} if os.environ.get("FFTA_STAGE_TEST_ONLY") == "1" else {"cli": compile_binary(work, "cli", False)}
-    artifacts["test"] = compile_binary(work, "test", True)
-    save(work / "result.json", dict(status="PASS", target=WINDOWS_TARGET, toolchain_image=TOOLCHAIN_IMAGE,
+    artifacts = {} if os.environ.get("FFTA_STAGE_TEST_ONLY") == "1" else {"cli": compile_binary(work, "cli", False, target)}
+    artifacts["test"] = compile_binary(work, "test", True, target)
+    save(work / "result.json", dict(status="PASS", target=target, toolchain_image=TARGETS[target]["image"],
                                     artifacts=artifacts))
 
 
-def build(spec, script, test_only=False):
-    """Windows executables for this spec in a validation unit under
-    stage/<task>/build: offline, in the pinned toolchain image, with the
-    workspace sources protected for the whole build."""
+def build(spec, script, test_only=False, target=WINDOWS_TARGET):
+    """Executables for this spec in a validation unit under stage/<task>/build:
+    offline, in the pinned toolchain image of target, with the workspace
+    sources protected for the whole build."""
     output = spec.stage / "build"
     output.mkdir(parents=True, exist_ok=True)
     protected = [script, Path(__file__).resolve(), ROOT / "Cargo.toml", ROOT / "Cargo.lock",
                  ROOT / "rust-toolchain.toml", ROOT / "crates"]
+    linux = target == LINUX_TARGET
+    platform = "Linux" if linux else "Wine"
     what = "test executable" if test_only else "CLI and test executables"
+    # e680-conditional-audio-{windows-build,test-rebuild,linux-build,linux-test-rebuild}
+    kind = "test-rebuild" if test_only else "build" if linux else "windows-build"
+    # Windows E-unit builds keep the recorded no-floor exception; Linux builds
+    # use the standard floor plus the release build's scratch (2-4 GiB).
+    space = (dict(min_free_gib=5, reserve_gib=4, space_exception=None) if linux else
+             dict(min_free_gib=0, reserve_gib=0, space_exception=SPACE_EXCEPTION))
     return run_unit(Namespace(
-        name=f"{spec.stem}-{'test-rebuild' if test_only else 'windows-build'}", protect=list(map(str, protected)),
+        name=f"{spec.stem}-{'linux-' if linux else ''}{kind}", protect=list(map(str, protected)),
         result=["result.json"], evidence=["driver.py", "test-build.log", *([] if test_only else ["cli-build.log"])],
-        env=[f"FFTA_STAGE_TEST_ONLY={int(test_only)}"], wine=False, wine_host=False, wineserver=None,
-        timeout=7600, keep_work=None, keep_path=["bin"], keep_reason=f"{spec.task} {what} for its Wine validation",
-        keep_hot=f"{spec.task} {what} needed for its Wine validation", min_free_gib=0, reserve_gib=0,
-        space_exception=SPACE_EXCEPTION, command=[sys.executable, str(script), "compile"],
+        env=[f"FFTA_STAGE_TEST_ONLY={int(test_only)}", f"FFTA_STAGE_TARGET={target}"], wine=False, wine_host=False,
+        wineserver=None, timeout=7600, keep_work=None, keep_path=["bin"],
+        keep_reason=f"{spec.task} {what} for its {platform} validation",
+        keep_hot=f"{spec.task} {what} needed for its {platform} validation", **space,
+        command=[sys.executable, str(script), "compile"],
     ), root=output)
 
 
@@ -523,6 +573,72 @@ def retry(spec, script, failed, build):
     return wine_unit(f"{spec.stem}-retry-wine", script, "retry-check", protected, ["result.json"],
                      ["test-result.json", "wine-test.log"], [f"FFTA_STAGE_FAILED={failed}", f"FFTA_STAGE_BUILD={build}"],
                      spec.timeout)
+
+
+def windows_reference(spec):
+    """(dataset, result, unit) of the spec's Windows-published dataset: its
+    PASS stage unit, or the PASS reader-only retry of a failed one."""
+    found = []
+    for unit in sorted((spec.stage / "staging/target/validation/units").glob(f"{spec.task}-*-stage-*")):
+        result = unit / "evidence/result.json"
+        if result.is_file() and (data := json.loads(result.read_text()))["status"] == "PASS":
+            found.append((unit / "work" / data["dataset"], data, unit))
+    for unit in sorted((WINE_ROOT / "target/validation/units").glob(f"{spec.stem}-retry-wine-*")):
+        result = unit / "evidence/result.json"
+        if result.is_file() and (data := json.loads(result.read_text()))["status"] == "PASS":
+            found.append((ROOT / data["dataset"], data, unit))
+    require(len(found) == 1, f"expected one Windows-published {spec.label} dataset, found {len(found)}")
+    dataset, data, unit = found[0]
+    passed(unit / "unit-result.json")
+    require(data["revision"] == spec.label, f"{unit.name}: revision {data['revision']}")
+    require(checksum(dataset / "manifest.toml") == data["manifest_sha256"], f"{dataset} changed")
+    return dataset, data, unit
+
+
+def linux_check(spec, script):
+    """Inside the Linux unit: the native CLI lifecycle, a dataset identical
+    file for file to the Windows-published one, and the reader test run
+    natively with the same expected result."""
+    work = Path(os.environ["FFTA_VALIDATION_WORK"])
+    build = Path(os.environ["FFTA_STAGE_BUILD"])
+    built = build_executables(build, LINUX_TARGET)
+    reference, published, unit = windows_reference(spec)
+    dataset, receipt, before = lifecycle(spec, built["cli"], work, work / "resources", proof_result(spec), native=True)
+    require(inventory(dataset) == inventory(reference), "the Linux dataset differs from the Windows-published one")
+    require(receipt["manifest_sha256"] == published["manifest_sha256"])
+    save(work / "cli-result.json", receipt)
+    result = reader_test(spec, built["test"], work, dataset, native=True)
+    require(inventory(work / "resources") == before, "the reader changed the dataset")
+    result.update(receipt, platform="linux", target=LINUX_TARGET, toolchain_image=LINUX_IMAGE,
+                  build_unit=build.relative_to(ROOT).as_posix(),
+                  executables={key: checksum(path) for key, path in built.items()},
+                  windows_reference=dict(unit=unit.relative_to(ROOT).as_posix(),
+                                         dataset=reference.relative_to(ROOT).as_posix()),
+                  equal_to_windows=True, **dict(PENDING, linux="pass"))
+    shutil.copyfile(script, work / "driver.py")
+    save(work / "result.json", result)
+
+
+def linux(spec, script, build):
+    """Native Linux unit under stage/<task>/linux (linux_check). Its dataset is
+    scratch, removed on PASS: the Windows-published one stays the reference."""
+    built = build_executables(build, LINUX_TARGET)
+    reference, _, unit = windows_reference(spec)
+    output = spec.stage / "linux"
+    output.mkdir(parents=True, exist_ok=True)
+    protected = [script, Path(__file__).resolve(), spec.rom, spec.previous, *proof_inputs(spec),
+                 *build_receipts(build), *built.values(), reference, unit / "unit-result.json",
+                 unit / "evidence/result.json"]
+    return run_unit(Namespace(
+        name=f"{spec.stem}-linux", protect=list(map(str, protected)), result=["result.json", "cli-result.json"],
+        evidence=["driver.py", "test-result.json", "linux-test.log", "prepare-created.log", "verify-verified.log",
+                  "prepare-reused.log"],
+        env=[f"FFTA_STAGE_BUILD={build}"], wine=False, wine_host=False, wineserver=None,
+        timeout=spec.timeout + 600, keep_work=None, keep_path=[], keep_reason=None, keep_hot=None,
+        # Peak growth: one native dataset (~0.55 GiB for EUR) plus logs.
+        min_free_gib=5, reserve_gib=1, space_exception=None,
+        command=[sys.executable, str(script), "linux-check"],
+    ), root=output)
 
 
 def stage_datasets(rom_hash=None):
@@ -742,11 +858,13 @@ def main(spec, script, argv=None):
     elif argv == ["wine"]:
         under_wine(spec, script)
     elif argv == ["compile"]:
-        compile_windows(script)
+        compile_executables(script)
     elif argv == ["retry-check"]:
         retry_check(spec)
-    elif argv[:1] == ["build"] and argv[1:] in ([], ["--test-only"]):
-        build(spec, script, test_only=argv[1:] == ["--test-only"])
+    elif argv == ["linux-check"]:
+        linux_check(spec, script)
+    elif argv[:1] == ["build"] and sorted(argv[1:]) in ([], ["--test-only"], ["--linux"], ["--linux", "--test-only"]):
+        build(spec, script, test_only="--test-only" in argv, target=LINUX_TARGET if "--linux" in argv else WINDOWS_TARGET)
     elif argv[:1] == ["retire"] and set(argv[1:]) <= {"--apply", "--keep-predecessor"}:
         retire_superseded(spec, apply="--apply" in argv, keep_predecessor="--keep-predecessor" in argv)
     elif len(argv) == 2 and argv[0] == "sources":
@@ -754,6 +872,8 @@ def main(spec, script, argv=None):
                                   check_sources(spec, Path(argv[1]).resolve(), proof_result(spec))))))
     elif len(argv) == 3 and argv[0] == "retry":
         retry(spec, script, *(Path(arg).resolve() for arg in argv[1:]))
+    elif len(argv) == 2 and argv[0] == "linux":
+        linux(spec, script, Path(argv[1]).resolve())
     elif len(argv) in (1, 2) and all(Path(arg).exists() for arg in argv):
         drive(spec, script, *(Path(arg).resolve() for arg in argv))
     else:

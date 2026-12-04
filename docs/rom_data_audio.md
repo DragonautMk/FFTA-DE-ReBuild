@@ -1049,5 +1049,10 @@ reused its retained dataset. Both Wine servers drained. The dataset manifest
 SHA-256 is `0de4fedad3c306f8ed0a484820101e2f2d921c59b060e4e39d47ad5bd40b7161`;
 the physical audio resource SHA-256 is
 `5e29374485fee77964e084d7158a765d72e4ecb2cd3b20e5f264176539c58afb`.
-Physical keymap boundaries, ordinary and translated playback, Linux, USA and
-native Windows remain open. No performance measurements were made.
+
+On native Linux, unit `nhj43ayt` (build `gy30u0m6`, pinned Bookworm
+toolchain) created, verified and reused a dataset identical file for file to
+the Windows-published `e392-d391` one, and the same reader test returned the
+values of `7m5bxhu9`. The Linux run of the E679 source audit, physical keymap
+boundaries, ordinary and translated playback, USA and native Windows remain
+open. No performance measurements were made.
