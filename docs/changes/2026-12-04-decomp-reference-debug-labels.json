@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "decomp-reference-debug-labels",
+  "title": "Reference function names for the debug tools",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`decomp_reference_map.py --labels PATH` writes gba-labels v2 bound to the EUR SHA-256 with the 198 mapped Thumb functions: reference functions with their byte-matched end, probed asm addresses without one, address-derived names prefixed `usa_` so they are not read as EUR addresses.",
+    "DECOMP_REFERENCE_TODO documents installing it as `Data/config/debug-labels.toml` for Inspect and code traces, and why not as `<rom>.labels.toml`; DREF-09 records the remaining RAM names."
+  ],
+  "validation": [
+    "A temporary recomp-core test (not committed) parsed the real file with `recomp_core::labels::Labels::parse`: 198 ROM entries, 198 names, 168 ends, 0 skipped.",
+    "test_decomp_reference_map: 5 tests pass, including the labels output."
+  ],
+  "limitations": [
+    "RAM globals have no label kind yet; no runtime GUI or Inspect run was made with the file installed.",
+    "Audio-driver addresses are excluded because their instruction mode is not established."
+  ],
+  "files": [
+    "scripts/decomp_reference_map.py",
+    "scripts/tests/test_decomp_reference_map.py",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ]
+}

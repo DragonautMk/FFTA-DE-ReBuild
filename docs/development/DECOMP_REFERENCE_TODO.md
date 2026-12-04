@@ -17,7 +17,12 @@ analysis time on the **EUR** ROM, which this project targets.
   `stage/decomp-reference/`. It needs no build, Wine or dataset and runs in about 1 s.
   `--analyzer stage/cargo-host/release/examples/rom_code_ranges` (built with
   `cargo build --release --locked -p recomp-core --example rom_code_ranges`, about 40 s)
-  adds the seed measurement.
+  adds the seed measurement. `--labels stage/decomp-reference/debug-labels.toml` writes
+  gba-labels v2 for the debug tools: copy it to `Data/config/debug-labels.toml` (or select
+  it in the debug GUI) and Inspect and code traces name the 198 mapped Thumb functions.
+  Names keep the USA identity (`usa_sub_XXXXXXXX`); reference functions carry their
+  byte-matched end, probed asm addresses none. Do not install it as `<rom>.labels.toml`
+  unless the translation should also take these entries as seeds (DREF-12).
 
 ```bash
 python3 scripts/decomp_reference_map.py --decomp ~/Work/reference/ffta-decomp \
@@ -86,8 +91,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   translation or only from the older translation the seeds were taken from.
   Prerequisite: the native translation ELF of the EUR ROM. The shipped `recomp`
   binaries contain no `b_XXXXXXXX` block symbols (checked on the E680 Linux build).
-- [ ] DREF-09 Use the RAM symbols (RNG state and unit structure) to name values
-  in the debug tools and replay traces.
+- [ ] DREF-09 Use the reference names in the debug tools and replay traces. Done:
+  function names through `--labels` (parsed by `recomp_core::labels`: 198 entries,
+  168 with extents, none skipped). Missing: RAM names. The label format has no data
+  records; the EUR-confirmed globals (RNG state `030034B0`, `030034B8`, `020021B4`,
+  same literal counts as USA) need a data-label kind or a fixed gameplay-panel field.
 - [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29

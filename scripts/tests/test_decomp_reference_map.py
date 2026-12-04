@@ -99,6 +99,15 @@ class MappingTests(unittest.TestCase):
                               base_code_bytes=4, added_code_bytes=4))
         self.assertEqual((self.root / "out/reference-seeds.txt").read_text(), "08001101\n08001201\n")
 
+    def test_labels_name_functions_by_reference_identity(self):
+        labels = self.root / "out/debug-labels.toml"
+        self.run_map("--labels", str(labels))
+        text = labels.read_text()
+        self.assertIn('format = "gba-labels"\nversion = 2', text)
+        self.assertIn(f'sha256 = "{hashlib.sha256(self.eur.read_bytes()).hexdigest()}"', text)
+        self.assertIn('name = "usa_sub_08000100"\naddress = 0x08001100\nend = 0x08001120\nmode = "thumb"', text)
+        self.assertEqual(text.count("[[functions]]"), 2)
+
     def test_wrong_usa_rom_or_seed_file_refuses(self):
         self.usa.write_bytes(b"\0" * SIZE)
         with self.assertRaisesRegex(SystemExit, "SHA-1 differs"):
