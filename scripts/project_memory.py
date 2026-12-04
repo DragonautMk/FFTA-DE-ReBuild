@@ -112,7 +112,9 @@ def render(records, release=None):
              '([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).', '']
     if not unreleased:
         lines += ['No unreleased changes.', '']
-    outputs = {'CHANGELOG.md': '\n'.join(lines + render_index(unreleased))}
+    else:
+        lines += render_index(unreleased)
+    outputs = {'CHANGELOG.md': '\n'.join(lines)}
     for month, items in months.items():
         head = [f'# Changelog — {month}', '', 'Generated from `docs/changes/*.json`; do not edit.', '']
         outputs[f'docs/changelog/{month}.md'] = '\n'.join(head + render_records(items, 'docs/changelog'))

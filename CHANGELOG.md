@@ -1,51 +1,8 @@
 # Changelog
 
-Unreleased development changes since 1.2.1 (2026-11-30), newest first. Generated from
+Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated from
 `docs/changes/*.json`: edit the structured records, then run `python3 scripts/project_memory.py render`.
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
-- 2026-12-04 — Validate the ROM before portable desktop setup ([record](docs/changes/2026-12-04-verify-portable-rom-and-quiver-setup.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Validation acceptance checks hold under optimized Python ([record](docs/changes/2026-12-04-validation-checks-under-optimized-python.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — The handoff checker indexes titled archive entries and requires bare headings for new ones ([record](docs/changes/2026-12-04-titled-archive-entries-indexed.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Stage retention runs for every driver and packs superseded build executables ([record](docs/changes/2026-12-04-retention-for-every-stage-driver.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Spec-based publish units validate natively on Linux ([record](docs/changes/2026-12-04-native-linux-spec-validation.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Handoff evidence of two suspended tasks moved to the archive ([record](docs/changes/2026-12-04-handoff-headroom.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Rust CI runs the gba-core tests ([record](docs/changes/2026-12-04-gba-core-in-rust-ci.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Expose portable audio and video settings in Quiver ([record](docs/changes/2026-12-04-expose-portable-settings-in-quiver.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Publish and proof units are tracked declarative specs ([record](docs/changes/2026-12-04-declarative-publish-and-proof-specs.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Claude Code lists the project skills through .claude/skills ([record](docs/changes/2026-12-04-claude-code-skills-link.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Project-memory CI runs every browser-free script test under Python 3.12 ([record](docs/changes/2026-12-04-ci-runs-every-browser-free-test.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — CHANGELOG.md is a one-line index; the monthly history keeps the full text ([record](docs/changes/2026-12-04-changelog-index.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Publish a verified EUR Thumb leaf sample to ByteMatch ([record](docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Bundle native Quiver ROM setup with the desktop packages ([record](docs/changes/2026-12-04-bundle-quiver-desktop-setup.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Build receipts fingerprint the files the compiler read ([record](docs/changes/2026-12-04-build-input-fingerprints.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Publish the EUR ByteMatch pilot from a local timer ([record](docs/changes/2026-12-04-automate-bytematch-pilot.json), [details](docs/changelog/2026-12.md))
-- 2026-12-04 — Generate a ByteMatch report for one verified EUR Thumb routine ([record](docs/changes/2026-12-04-add-eur-bytematch-pilot.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Add the workflow and disk-space improvement TODO ([record](docs/changes/2026-12-03-workflow-disk-improvement-todo.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Trace European shared indexed compact OBJ families ([record](docs/changes/2026-12-03-trace-european-shared-indexed-compact-obj.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Trace European compact OBJ constructor families ([record](docs/changes/2026-12-03-trace-european-remaining-compact-obj-constructors.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Trace European M4A conditional note sources ([record](docs/changes/2026-12-03-trace-european-m4a-conditional-note-sources.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Trace European five-slot compact OBJ sources ([record](docs/changes/2026-12-03-trace-european-five-slot-compact-obj.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Trace European configuration and callback sources ([record](docs/changes/2026-12-03-trace-european-configuration-callback-sources.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Shared stage-validation library, toolchain prune helper and internal-disk reclaim ([record](docs/changes/2026-12-03-stage-validation-library-and-disk-reclaim.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Keep only the newest stage dataset; named keeps; drive retires after PASS ([record](docs/changes/2026-12-03-stage-dataset-newest-only-retention.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Serve the European tiered draw rows (E670) ([record](docs/changes/2026-12-03-serve-european-tiered-draw-rows.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Pack retired stage datasets, keep handoff-cited ones, read-only disk report ([record](docs/changes/2026-12-03-reversible-retirement-disk-report.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Publish European shared indexed compact OBJ families ([record](docs/changes/2026-12-03-publish-european-shared-indexed-compact-obj.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Publish European compact OBJ constructor families ([record](docs/changes/2026-12-03-publish-european-remaining-compact-obj-constructors.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Publish European M4A conditional note sources ([record](docs/changes/2026-12-03-publish-european-m4a-conditional-note-sources.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Publish European five-slot compact OBJ sources ([record](docs/changes/2026-12-03-publish-european-five-slot-compact-obj.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Publish European configuration and callback sources ([record](docs/changes/2026-12-03-publish-european-configuration-callback-sources.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Parallel gba-core tests, Windows stage build helper, handoff prepare/preview, stage dataset retirement ([record](docs/changes/2026-12-03-parallel-tests-build-helper-handoff-tools.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Move the 10 computed packed-source resources to the registry ([record](docs/changes/2026-12-03-move-computed-packed-sources-to-registry.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — External NTFS volume moved from ntfs-3g to the kernel ntfs3 driver ([record](docs/changes/2026-12-03-external-disk-ntfs3.json), [details](docs/changelog/2026-12.md))
-- 2026-12-03 — Owner-approved conservative cleanup and automatic Docker build-cache pruning ([record](docs/changes/2026-12-03-approved-conservative-cleanup.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Validate the packed-source registry under Wine and run validation units on a chosen root ([record](docs/changes/2026-12-02-validate-packed-source-registry-on-wine.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Trace European indexed pair and membership tables ([record](docs/changes/2026-12-02-trace-european-indexed-pair-membership-tables.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Simplify project memory: write each fact once and split the changelog by release and month ([record](docs/changes/2026-12-02-simplify-project-memory-process.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Move the 16 remaining static packed-source resources to the registry ([record](docs/changes/2026-12-02-move-static-packed-sources-to-registry.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Initialize the IWRAM helper for indexed OBJ verification ([record](docs/changes/2026-12-02-initialize-indexed-obj-iwram-helper.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Implement European indexed pair and membership tables ([record](docs/changes/2026-12-02-implement-indexed-pair-membership-tables.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Run ROM-free Rust tests in CI on every push and pull request ([record](docs/changes/2026-12-02-add-rust-ci-workflow.json), [details](docs/changelog/2026-12.md))
-- 2026-12-02 — Declare raw packed-source ROM resources in one registry ([record](docs/changes/2026-12-02-add-packed-source-registry.json), [details](docs/changelog/2026-12.md))
+No unreleased changes.

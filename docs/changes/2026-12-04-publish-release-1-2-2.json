@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "slug": "publish-release-1-2-2",
+  "title": "Publish the 1.2.2 release",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "Android"
+  ],
+  "changes": [
+    "Publish the 1.2.2 desktop packages, Linux and Steam Deck installer archives, Android preview and migration helper with release notes, checksums and source provenance.",
+    "Advance main to the verified release commit and publish the v1.2.2 tag and GitHub release.",
+    "Keep the generated changelog properly terminated when a release leaves no unreleased records."
+  ],
+  "validation": [
+    "Windows built with 981 Wine tests and two host tests passed; Linux built with 982 tests passed. Both packaged launchers passed EUR and USA ROM setup, invalid input and isolated save-preservation checks.",
+    "The Linux installer passed 12 tests. Both installer archives contain the verified portable runtime and require glibc 2.35 or newer.",
+    "Android passed 38 Kotlin tests and the signer matches the existing preview; the APK is byte-identical to the 1.2.1 release.",
+    "The published v1.2.2 tag resolves to 31089684 and the latest GitHub release contains 18 assets with matching sizes, SHA-256 digests and release notes.",
+    "All six project-memory tests passed, including the empty post-release changelog regression."
+  ],
+  "limitations": [
+    "Native Windows, complete Quiver client behavior and physical Steam Deck remain unverified. Tests needing private ROM fixtures or a graphics adapter were ignored."
+  ],
+  "files": [
+    "docs/releases/v1.2.2.md",
+    "docs/releases/latest.json",
+    "scripts/project_memory.py",
+    "scripts/tests/test_project_memory.py"
+  ],
+  "references": [
+    "docs/releases/v1.2.2.md"
+  ]
+}

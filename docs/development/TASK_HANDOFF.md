@@ -157,9 +157,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: BYTEMATCH-EUR-THUMB-BASELINE completed.
-- Last verified result: ByteMatch defaults to the published EUR-Thumb-leaves report at `11932f7e`. The updated user timer is enabled and active.
-- Remaining work: none for the scoped EUR publication.
-- Errors or blockers: none.
-- Next action: the timer publishes the current public decomp revision when it changes.
-- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json.
+- Task: RELEASE-1-2-2 completed.
+- Last verified result: v1.2.2 is the public latest release at 31089684; all 18 asset sizes, SHA-256 digests and release notes match.
+- Remaining work: none for the release.
+- Errors or blockers: native Windows, complete Quiver client behavior and physical Steam Deck remain unverified.
+- Next action: keep main and decomp aligned with the release metadata commit.
+- References: docs/releases/v1.2.2.md; docs/changes/2026-12-04-publish-release-1-2-2.json.

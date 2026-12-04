@@ -30866,3 +30866,11 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: locally verified objdiff routine inventory, successful authenticated upload, public default and periodic publisher.
 - Evidence: `docs/changes/2026-12-04-bytematch-eur-thumb-leaf-sample.json` and the public EUR-Thumb-leaves JSON linked in `docs/development/ROM_COVERAGE.md`.
 - Limits: the published percentage applies to the documented static EUR sample.
+
+
+### RELEASE-1-2-2
+
+- Outcome: completed
+- Verified criteria: Windows, Linux, Android and Linux/Steam Deck installer archives built from 31089684; tests, desktop EUR/USA setup and save preservation, Android signer, local and public checksums, tag and release publication passed.
+- Evidence: `docs/releases/v1.2.2.md`; `docs/changes/2026-12-04-publish-release-1-2-2.json`; retained validation receipts under `stage/release-1.2.2/target/validation/units/`.
+- Limits: native Windows, complete Quiver client behavior and physical Steam Deck remain unverified. Initial setup attempts zgcncigl and vhabbl7g failed for local test-path/permissions errors; corrected retries passed.

@@ -123,6 +123,13 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse((self.root / 'docs/changelog/2026-09.md').exists())
         self.command('check', '--metadata-only')
 
+        (releases / 'latest.json').write_text('{"version": "1.1", "date": "2026-11-02"}')
+        self.command('render')
+        text = changelog.read_text()
+        self.assertTrue(text.endswith('No unreleased changes.\n'))
+        self.assertFalse(text.endswith('\n\n'))
+        self.command('check', '--metadata-only')
+
 
 if __name__ == '__main__':
     unittest.main()
