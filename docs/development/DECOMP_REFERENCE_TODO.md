@@ -165,7 +165,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     status gates (42 × threshold 10, 43 × threshold 49 on `Rand() % 101`, same as USA).
     The reference's profile tool is a USA ROM patcher and stays out of scope
     ([gates](../rom_data_gameplay.md#status-effect-gates)).
-  - [ ] Why each announcement case rejects, action-record fields other than ability `+0`,
+  - [x] Announcement case rules: each case's test of the target record (flags `+0x0C`,
+    amounts `+0x22`/`+0x24`/`+0x26`, id `+0x2A`); 112 of 112 traced calls match, with the
+    flag/amount/id-dependent accepts read from code only
+    ([rules](../rom_data_gameplay.md#announcement-case-rules)).
+  - [ ] Action-record fields other than ability `+0`,
     effect `+4`, value `+0x0C` and priority `+0x10`, and the remaining unobserved unit fields.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked

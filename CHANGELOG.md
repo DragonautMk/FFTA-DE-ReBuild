@@ -5,4 +5,4 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
-No unreleased changes.
+- 2026-12-05 — Read the announcement case rules ([record](docs/changes/2026-12-05-announcement-case-rules.json), [details](docs/changelog/2026-12.md))

@@ -8750,5 +8750,35 @@ EUR ROM's Italian; the English is a translation:
 So byte `0x18` selects which **post-action announcement** an ability may raise,
 and the switch decides whether the outcome warrants it. `0874FE26` is the
 target's name text (Montblanc). `02022444` is the per-target structure, stride
-`0x90`. The reference's name "AI condition" does not describe it. The
-rejection rules of each case remain unread.
+`0x90`. The reference's name "AI condition" does not describe it.
+
+#### Announcement case rules
+
+The case bodies (`080AB0B8`–`080AB232`) test the target record passed in `r2`
+(stride `0x2C`): a flag halfword at `+0x0C`, signed halfwords at `+0x22`,
+`+0x24` and `+0x26`, and a halfword id at `+0x2A`. An accepted case stores
+the turn struct's first word at entry `+0`, a number at `+6` and a pointer at
+`+8`. "Fallback" means: accept only when flag `0x1000` is set, with
+`+6 = |id − 1|`.
+
+| Conditions | Abilities (EUR) | Accepts when | Entry `+6` / `+8` |
+|---|---|---|---|
+| 1, 8, 9 | 13, 339, 343; 170; 184 | flag `0x0004`, else fallback | `\|+0x22\|` / 0 |
+| 2, 6, 12, 14 | 81; 168; 217; 226 | flag `0x0008`, else fallback | `\|+0x24\|` / 0 |
+| 7 | 169 | flag `0x2000`, else fallback | `\|+0x26\|` / 0 |
+| 3 | 83, 137 | always; id 0 changes the code to `0x20` ("found nothing") | 0 / text for the id |
+| 13 | 224, 225, 289 | id ≠ 0 | 0 / text for the id |
+| 5 | 163–167, 171 | flag `0x1000`; then a check through `08132xxx` picks one of two text sources | 0 / text |
+| 4, 10, 19, 15 | 91, 126, 181; 188; 307; 265 | always | 0 / target's name |
+| 51 (EUR only) | 341 | `+0x22` ≠ 0 | 0 / target's name |
+| 16, 17, 52, 53 | 326, 346; 288; 342; 344 | always | unchanged |
+| 11, 18, 20–50 | 202–210 use 11 | never (shared exit) | — |
+
+The probe's `--trace-always` also records the `0x2C` bytes at `r2` on entry.
+With them, the replays of the condition table above were checked against these
+rules: 112 of 112 calls matched (13 runs, conditions 0–5, 7, 13, 15, 16, 19, 51
+and 52). In that state every target record had flags `0x8081` and zeros at
+`+0x22`–`+0x27` and `+0x2A`. So these runs prove the rejecting branches and the
+cases that always accept. The branches that accept on a flag, an amount or an
+id are read from the code only. What sets the flag bits and the amounts in the
+target record is not traced.
