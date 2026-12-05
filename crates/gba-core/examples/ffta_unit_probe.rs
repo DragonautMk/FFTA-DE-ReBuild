@@ -5,11 +5,20 @@
 //!
 //! Usage: ffta_unit_probe ROM FRAMES STATE... [--keys FRAME:HEX,...] [--shots FRAME,...]
 //! `--shots` writes the frame buffer as PPM into `FFTA_PROBE_PREVIEW_DIR` (keep it in scratch).
+//! `--save-end PATH` writes the machine state after the last frame (raw core state, which
+//! this probe loads back; keep it in scratch, it is private game data).
+//! `--save-ram PATH` writes EWRAM then IWRAM after the last frame (scratch only).
+//! `--auto-wait` replaces `--keys` with a closed loop: every 12 frames it presses Down
+//! until the battle command cursor (`MENU_CURSOR`) is on Wait (2), then A. Every clan
+//! turn ends in Wait, so enemies act on their own.
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
 //! `--job-race` compares each live unit's `race` with the race of its `active_job` and
 //! `base_job` rows in the job catalog (`metadata52`).
 //! `--equipment-names SELECTOR` prints each live unit's job name and the names of its five
 //! equipped items, reading item text ids (item record offset 0) through text selector N.
+//! `--abilities` prints, once, every ability with its name, its four effect-id bytes
+//! (`+0x0C`, 1 is filler) and the jobs whose ability list includes it as an action
+//! ability, through the EUR race ability tables (`RACE_TABLES`).
 //! `--summary` prints one line per state: battle unit count, then side, level and job of
 //! each live unit.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
@@ -30,6 +39,12 @@ const CT_TICK: u32 = 0x080a_1694;
 const TURN_MANAGER: u32 = 0x080a_1774;
 const TURN_DRIVER: u32 = 0x080a_18f8;
 const SLOT_STRIDE: u32 = 0x108;
+/// EUR race ability tables: one pointer per race to 8-byte entries, ability id at `+4`
+/// (the reference's USA table at `0851BA84`, found in EUR by its content).
+const RACE_TABLES: usize = 0x006d_f4d4;
+/// Battle command-menu cursor (0 Move, 1 Action, 2 Wait, 3 Status), found by diffing RAM
+/// after each cursor position.
+const MENU_CURSOR: u32 = 0x0202_dde1;
 /// EUR speed getter called by the turn functions (`unit` in r0).
 const SPEED_GETTER: u32 = 0x0813_1ff0;
 /// Turn struct `020159EC`: word 0 counts the units, then one 0x108-byte copy per unit.
@@ -277,6 +292,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut equipment_names: Option<usize> = None;
     let mut dump_unit: Option<(u32, u32)> = None;
     let mut summary = false;
+    let mut list_abilities = false;
+    let mut save_end: Option<String> = None;
+    let mut save_ram: Option<String> = None;
+    let mut auto_wait = false;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -284,6 +303,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--auto-wait" {
+            auto_wait = true;
+        } else if a == "--save-ram" {
+            save_ram = Some(it.next().ok_or("--save-ram PATH")?.clone());
+        } else if a == "--save-end" {
+            save_end = Some(it.next().ok_or("--save-end PATH")?.clone());
+        } else if a == "--abilities" {
+            list_abilities = true;
         } else if a == "--summary" {
             summary = true;
         } else if a == "--dump-unit" {
@@ -366,6 +393,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     keys.sort();
+    if list_abilities {
+        use gba_core::rom_data::metadata52;
+        let jobs = metadata52::Catalog::from_rom(&rom)?.decoded;
+        let abilities = gba_core::rom_data::metadata28::Catalog::from_rom(&rom)?.decoded;
+        let prop = |name| metadata52::property_index(name).unwrap_or(0);
+        let word = |at: usize| rom.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let mut taught: BTreeMap<u32, Vec<String>> = BTreeMap::new();
+        for (row, job) in jobs.records.iter().enumerate() {
+            let (Some(race), Some(first), Some(last), Some(name)) = (
+                job.packed_property(prop("race")),
+                job.packed_property(prop("ability_list_start")),
+                job.packed_property(prop("ability_list_end")),
+                job.packed_property(prop("name_text_id")),
+            ) else { continue };
+            if first == 0 { continue; }
+            let race = race as usize;
+            let (Some(start), Some(end)) = (word(RACE_TABLES + 4 * race), word(RACE_TABLES + 4 * race + 4)) else { continue };
+            let (start, end) = ((start & 0x01ff_ffff) as usize, (end & 0x01ff_ffff) as usize);
+            for index in first..=last {
+                let at = start + 8 * index as usize;
+                if at + 8 > end { break; }
+                // Entry byte 6: 1 action ability; 3 and 5 (reaction, support) index other tables.
+                if rom.get(at + 6) != Some(&1) { continue; }
+                let id = rom.get(at + 4..at + 6).map_or(0, |b| u32::from(u16::from_le_bytes([b[0], b[1]])));
+                taught.entry(id).or_default().push(format!("{row}:{}", rom_text(&rom, 1, name)));
+            }
+        }
+        for id in 1..gba_core::rom_data::metadata28::RECORD_COUNT as u32 {
+            let at = ABILITY_TABLE + 28 * id as usize;
+            let effects: Vec<u8> = rom.get(at + 12..at + 16).map_or(vec![], |b| b.to_vec());
+            let name = abilities.lookup(id, 0).map_or(String::new(), |l| rom_text(&rom, 0, l.value()));
+            println!("ABILITY {id} {name} | effects {effects:?} | jobs {}", taught.get(&id).map_or(String::new(), |j| j.join(", ")));
+        }
+    }
     for path in &states {
         let mut m = Machine::new(rom.clone());
         let bytes = std::fs::read(path)?;
@@ -517,6 +578,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut tick_outcomes = BTreeMap::<String, u32>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
+            if auto_wait {
+                m.bus.keys = match (f % 12, peek(&m, MENU_CURSOR, 1)) {
+                    (0..=3, Some(2)) => 0x3fe,
+                    (0..=3, Some(_)) => 0x37f,
+                    _ => 0x3ff,
+                };
+            }
             m.bus.frame_ready = false;
             let mut steps = 0u64;
             while !m.bus.frame_ready && steps < 5_000_000 {
@@ -794,6 +862,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = std::fs::write(std::path::Path::new(&dir).join(format!("shot-{f}.ppm")), ppm);
                 }
             }
+        }
+        if let Some(out) = &save_end {
+            std::fs::write(out, m.save_state()?)?;
+        }
+        if let Some(out) = &save_ram {
+            std::fs::write(out, [&m.bus.ewram[..], &m.bus.iwram[..]].concat())?;
         }
         println!(
             "STATE {path}: frames {start}..{} getter_calls {} agree {} disagree {} out_of_range {} units {}",

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "status-classes",
+  "title": "Map which jobs inflict each status and measure them in play",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --abilities` lists every ability's four effect ids and the jobs that learn it as an action, read from the EUR race ability tables at 0x6DF4D4.",
+    "`ffta_unit_probe --auto-wait` passes each player turn with Wait by reading the battle-command cursor byte 0x0202DDE1; `--save-end` and `--save-ram` write the final state and an EWRAM+IWRAM dump.",
+    "rom_data_gameplay.md has a job → status table with the effect id of each status and the measurements from 93 replays."
+  ],
+  "validation": [
+    "93 auto-wait replays (10,000 frames each) of the debug states in battle with a unit at level 40+: sleep, confuse, doom and addle were set to 3 by Sleep, Nightmare, Fire Veil, Life Render and Oblivion, besides silence, charm, slow, haste and shell; every live decrement but one doom fell at the target's own turn; sleep ended when the target lost HP (2 of 2)."
+  ],
+  "limitations": [
+    "Stop, immobilize, disable, zombie, blind, poison and toad were not inflicted; their effect ids are inferred from ability names. Results come from the interpreter, not from screen confirmation."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

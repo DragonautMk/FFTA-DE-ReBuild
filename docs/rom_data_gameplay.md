@@ -8577,9 +8577,55 @@ The actor is the live unit whose `charge_time` was 1000 at that frame (2026-12-0
   ends charm.
 - `kos_inflicted` is a running total: the Soldier's was already 154.
 
-Not observed: stop, sleep, confuse, immobilize, disable, addle, doom and zombie. Five
-of the 13 replays stopped changing early because the input cycle did not match their
-screens.
+### Which jobs inflict each status
+
+`ffta_unit_probe --abilities` lists each ability with its four effect ids (ability
+record bytes `+0x0C..+0x0F`; 1 is filler, 63 is damage) and the jobs that learn it
+as an action. Job → ability comes from the EUR race tables at `0x6DF4D4`: one
+pointer per race to 8-byte entries, with the u16 ability id at `+4` and the type at
+byte 6 (1 action, 3 reaction, 5 support). Job bytes 46/47 give the job's 1-based
+range in its race's list. Only type-1 entries are counted.
+
+The replays below confirmed one effect id per status. The other rows group
+abilities by the same effect id or by their names (marked *inferred*).
+
+| Status | Effect id | Jobs and abilities | Evidence |
+|---|---|---|---|
+| silence | 110, 111 | Gunner (Silenshot 110, observed); Templar, Time Mage (Silence 111), Assassin (Aphonia 111) | observed |
+| charm | 140 | Gunner (Charmshot); Kiss, learned by no job | observed |
+| slow | 103, 104 | Ninja (Earth Veil 103), Time Mage (Slow 104), Assassin (Ague 104); Totema (Spellbind 103) | observed |
+| haste | 105 | Time Mage, Templar (Haste) | observed |
+| sleep | 97 | Red Mage (Sleep), Assassin (Nightmare), Animist (Sheep Count) | observed |
+| confuse | 93 | Ninja (Fire Veil), Gunner (Confushot) | observed |
+| doom | 170, 171 | Assassin (Nightmare), Fencer (Checkmate), Sniper (Death Sickle); monster Life Render 171 | observed |
+| addle | 132, 188 | Ninja, Assassin (Oblivion 132, observed); Hunter (Addle 188, inferred) | observed |
+| shell | 45 | White Mage (Shell) | observed |
+| stop | 47, 48 | Time Mage (Stop), Assassin (Shadowbind), Juggler (Ring), Runeseeker (Stillness), Gunner (Stopshot 47) | inferred |
+| disable | 27 | Ninja (Earth Veil), Totema (Spellbind); monster Hand Slap | inferred: listed with slow, never set |
+| blind, poison, toad, immobilize, zombie | — | see `--abilities` output | inferred |
+
+Nightmare carries both 170 and 97 and set doom and sleep. Earth Veil carries 103
+and 27 but set only slow.
+
+Measurements (2026-12-05): `--auto-wait` passes each player turn with **Wait** by
+reading the battle-command cursor byte `0x0202DDE1` (0 Move, 1 Action, 2 Wait,
+3 Status) and pressing Down until it is 2. It replayed the 93 debug states that are
+in battle with a unit at level 40 or more, 10,000 frames each, with `--track-fields`.
+Results on the live unit arrays (the turn copies at `0x020159F0` count down and
+reset within single frames and were ignored):
+
+- Every set value was 3: addle 1, charm 2, confuse 1, doom 2, haste 2, shell 7,
+  silence 1, sleep 2, slow 5.
+- Every decrement of a live duration (shell 7, haste 2, slow 2, silence, confuse,
+  addle, doom 1 each) happened in the frame the target's own `charge_time` reached
+  1000. Doom also counted down once at another frame.
+- Sleep ended in the frame the target lost HP (2 of 2), as did charm and one slow.
+- One unit's doom and confuse both went to 0 when its HP returned to maximum with no
+  ability being resolved, probably at the end of the battle; not checked on screen.
+- Knockouts: `kos_inflicted` and `kos_suffered` rose together for Omega (4),
+  Death (2), Thundaga, Firaga, Mug, Heart Render and 6 plain attacks.
+
+Still not observed: stop, immobilize, disable, zombie, blind, poison and toad.
 
 ### AI ability evaluator at runtime
 

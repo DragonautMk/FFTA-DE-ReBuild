@@ -48,8 +48,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Status durations (--summary over 3,204 unique states; 13 advanced-battle replays): Silenshot,
   Charmshot, Earth Veil, Haste set silence/charm/slow/haste to 3; -1 at each target turn (CT
   1000); damage ends charm (rom_data_gameplay.md#status-durations-in-play).
-- Missing: ability state +0x34 (undecoded); stop/sleep/confuse/immobilize/disable/addle/doom/
-  zombie and removal counters not seen; turn copies' shared charge_carry.
+- Status jobs (--abilities, --auto-wait over 93 level-40+ battle states, 2026-12-05): sleep 97,
+  confuse 93, doom 170/171, addle 132 also set to 3, -1 at target turns; sleep ends on damage
+  (rom_data_gameplay.md#which-jobs-inflict-each-status, docs/changes/2026-12-05-status-classes.json).
+- Missing: ability state +0x34 (undecoded); stop/immobilize/disable/zombie and removal
+  counters not seen; turn copies' shared charge_carry.
 - Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
   (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
 
