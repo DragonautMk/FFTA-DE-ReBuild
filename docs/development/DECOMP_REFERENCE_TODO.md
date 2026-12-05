@@ -169,8 +169,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     amounts `+0x22`/`+0x24`/`+0x26`, id `+0x2A`); 112 of 112 traced calls match, with the
     flag/amount/id-dependent accepts read from code only
     ([rules](../rom_data_gameplay.md#announcement-case-rules)).
-  - [ ] Action-record fields other than ability `+0`,
-    effect `+4`, value `+0x0C` and priority `+0x10`, and the remaining unobserved unit fields.
+  - [x] All 69 unit stats through the original getter (`--call-getter`): 59,616 of 59,616
+    direct calls equal the static layout in 18 states. Candidate-record fields profiled over
+    245 records ([candidate fields](../rom_data_gameplay.md#other-candidate-record-fields)).
+  - [ ] Parent criteria carried in from DREF-05 and DREF-09: observe the semantic field names
+    in ordinary use, and show typed fields such as the RNG state in a gameplay panel.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

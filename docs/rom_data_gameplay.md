@@ -8454,6 +8454,15 @@ Confirmed by observation: `current_hp`, `max_hp`, `current_mp`, `max_mp`,
 other names remain reference leads. Not established: the full capacity of the
 two live arrays, whether `020159EC` is fixed across battles, and the AI paths.
 
+- **Every stat through the original getter.** `--call-getter` calls `080CB7FC`
+  directly for all 69 stat ids. It does this for 24 slots of each live array, in
+  System mode with IRQs masked, from each loaded state. It compares every result
+  with the `STAT_FIELDS` read. All 18 private EUR states (15 desktop slots and the
+  royal-valley slots 2–4) agreed on 3,312 of 3,312 calls each: 59,616 in total,
+  no differences and no calls that failed to return. The layout's offsets and
+  access widths are therefore those the game uses for every stat id. This does
+  not confirm the reference's names for the fields.
+
 ### AI ability evaluator at runtime
 
 The reference's AI ability evaluator `(user, target, ability, flag)` is the EUR
@@ -8595,7 +8604,7 @@ At the end of the function there is a loop over an array of candidate groups:
 | Group count | u16 at array `+0x2908` |
 | Group word 0 | a pointer, stride `0x90`: the same per-target structures as the banner entries |
 | Candidates | at group `+4`, stride `0x14`, at most 40; count u16 at group `+0x324` |
-| Candidate fields | ability id `+0`, signed value `+0x0C`, priority `+0x10` |
+| Candidate fields | ability id `+0`, signed value `+0x0C`, priority `+0x10`; others below |
 
 The loop loads `r9 = 100` (`080C6A88`) and, per group:
 
@@ -8628,6 +8637,27 @@ self-targets and 50% for other targets. Its USA strategy profiles edit these
 two constants together with the priority bytes. In EUR the constants and their
 number are the same, so those levers sit in the same places relative to the
 evaluator. The profile tool itself patches USA ROMs and is outside this port.
+
+#### Other candidate-record fields
+
+The probe's `--dump-candidates` also prints each record's raw `0x14` bytes.
+Short replays of slot-8 and phase three (6,000 frames each) gave 245 records
+over 17 abilities:
+
+| Offset | Observed | Reading |
+|---|---|---|
+| `+0x02` | always 0 | padding or unused |
+| `+0x04` | 21, 28, 38 or 81 | evaluator effect kind of the first effect; for abilities 26 and 27 it is 21 for some targets and 38 for others |
+| `+0x06` | 0, 35, 51 or 61 | second effect's kind; nonzero exactly for abilities 283, 293 and 331, which have a second ROM effect |
+| `+0x08` | 0, or 1 for ability 331 | third slot; 331 is the only ability here with a third ROM effect |
+| `+0x0A` | 1, 2 or 3 | number of ROM effect ids other than filler 1 (attack: 1; 283 and 293: 2; 331: 3) |
+| `+0x0E` | equal to `+0x0C` except four ability-0 records (105 vs 118) | a second value, related to `+0x0C` but not always equal |
+| `+0x11` | 2 for abilities 26, 27 and 46, else 0 | not established |
+| `+0x12` | always 0 | padding or unused |
+
+The effect-kind values index the evaluator's own case table, not the ROM
+effect ids at ability `+0x0C`. The readings in the last column rest on these 17
+abilities only.
 
 #### Who reads the AI bytes
 

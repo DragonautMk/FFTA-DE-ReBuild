@@ -109,6 +109,25 @@ fn evaluate_variant(m: &mut Machine, saved: &[u8], edit: impl Fn(&mut Machine)) 
     None
 }
 
+/// Call the original unit-stat getter directly: from a saved machine, in System mode with
+/// IRQs masked, run `GETTER(unit, stat)` until it returns to a sentinel address.
+fn call_getter(m: &mut Machine, saved: &[u8], unit: u32, stat: u32) -> Option<u32> {
+    const SENTINEL: u32 = 0x0800_0000;
+    m.load_state(saved).ok()?;
+    m.cpu.set_cpsr((m.cpu.cpsr & !0x1f) | 0x1f | 0x80 | 0x20);
+    m.cpu.regs[0] = unit;
+    m.cpu.regs[1] = stat;
+    m.cpu.regs[14] = SENTINEL | 1;
+    m.cpu.regs[15] = GETTER;
+    for _ in 0..100_000 {
+        m.step();
+        if m.cpu.regs[15] == SENTINEL {
+            return Some(m.cpu.regs[0]);
+        }
+    }
+    None
+}
+
 /// Like [`evaluate_variant`], with an optional byte of the in-memory ROM copy changed for the
 /// run (the file is never touched; restored before returning) and an optional forced result
 /// for every priority-predicate call. Returns the result and the predicate arguments seen.
@@ -218,12 +237,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pokes: Vec<(usize, u8)> = Vec::new();
     let mut watch_ai_bytes = false;
     let mut dump_candidates = false;
+    let mut call_all_stats = false;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
     let mut it = args[3..].iter();
     while let Some(a) = it.next() {
-        if a == "--reg-at" {
+        if a == "--call-getter" {
+            call_all_stats = true;
+        } else if a == "--reg-at" {
             for item in it.next().ok_or("--reg-at PC:REG,... (hex PC, decimal register)")?.split(',') {
                 let (pc, reg) = item.split_once(':').ok_or("--reg-at PC:REG")?;
                 let reg: usize = reg.trim_start_matches('r').parse()?;
@@ -292,6 +314,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let bytes = std::fs::read(path)?;
         if let Err(e) = m.load_state(unwrap_slot(&bytes, path)?) {
             println!("STATE {path}: not loaded ({e})");
+            continue;
+        }
+        if call_all_stats {
+            // Every stat of every slot in both live arrays, through the original getter,
+            // compared with the static layout's direct read.
+            let saved = m.save_state()?;
+            let (mut agree, mut differ, mut failed) = (0u32, Vec::new(), 0u32);
+            let mut per_stat = vec![0u32; STAT_COUNT];
+            for base in [0x0200_0080u32, 0x0200_2fc4] {
+                for k in 0..24 {
+                    let unit = base + k * SLOT_STRIDE;
+                    for stat in 0..STAT_COUNT {
+                        let direct = field(&m, unit, stat);
+                        match call_getter(&mut m, &saved, unit, stat as u32) {
+                            Some(v) if Some(v) == direct => {
+                                agree += 1;
+                                per_stat[stat] += 1;
+                            }
+                            Some(v) => differ.push(format!(
+                                "unit {unit:08x} {} getter {v:#x} direct {direct:x?}",
+                                STAT_NAMES[stat]
+                            )),
+                            None => failed += 1,
+                        }
+                    }
+                }
+            }
+            m.load_state(&saved)?;
+            let covered = per_stat.iter().filter(|&&n| n > 0).count();
+            println!(
+                "GETTER_ALL {path}: agree {agree} differ {} no_return {failed} stats_covered {covered}/{STAT_COUNT}",
+                differ.len()
+            );
+            for line in differ.iter().take(20) {
+                println!("  DIFFER {line}");
+            }
             continue;
         }
         if !pokes.is_empty() && experiments > 0 {
@@ -383,11 +441,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     let ability = peek(&m, e, 2).unwrap_or(0);
                                     let value = peek(&m, e + 0x0c, 2).unwrap_or(0) as u16 as i16;
                                     let prio = peek(&m, e + 0x10, 1).unwrap_or(0);
-                                    format!("{ability}/{value}/{prio}")
+                                    let raw: String = (0..0x14)
+                                        .map(|o| format!("{:02x}", peek(&m, e + o, 1).unwrap_or(0)))
+                                        .collect();
+                                    format!("{ability}/{value}/{prio}/{raw}")
                                 })
                                 .collect();
                             r.candidates.push(format!(
-                                "{when} frame {frame} group {g} word0 {:08x} entries {n} [ability/value/prio] {}",
+                                "{when} frame {frame} group {g} word0 {:08x} entries {n} [ability/value/prio/raw] {}",
                                 peek(&m, group, 4).unwrap_or(0),
                                 entries.join(" ")
                             ));
