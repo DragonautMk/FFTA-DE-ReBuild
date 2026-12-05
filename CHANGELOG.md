@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-05 — Measure status durations in advanced battles ([record](docs/changes/2026-12-05-status-durations-in-play.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Map which jobs inflict each status and measure them in play ([record](docs/changes/2026-12-05-status-classes.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Show live battle units and the RNG state in a debug panel ([record](docs/changes/2026-12-05-live-unit-panel.json), [details](docs/changelog/2026-12.md))
+- 2026-12-05 — Map blind, poison and toad to live status flag bits ([record](docs/changes/2026-12-05-live-status-flags.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Keep desktop builds running when the log directory is unavailable ([record](docs/changes/2026-12-05-fallback-desktop-build-logs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Read the announcement case rules ([record](docs/changes/2026-12-05-announcement-case-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Decode the unit ability state and observe stop, protect, immobilize and disable ([record](docs/changes/2026-12-05-ability-state-and-stop.json), [details](docs/changelog/2026-12.md))

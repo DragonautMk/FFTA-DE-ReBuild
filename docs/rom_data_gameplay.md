@@ -8545,10 +8545,16 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
     than AP gain (recruitment or generation, not established).
   - Learned with less than the cost (`0x80`–`0x9D`, `0xC0`): 125 bytes, for example
     `0x80` on Marche's and other starting units' first abilities in an early save.
-  - The clans of the advanced validation states have `0xEE` on every byte, including
-    beyond their race lists: an edited save, excluded from the counts.
+  - The clans of the advanced validation states, which come from downloaded late-game
+    saves, have `0xEE` on every byte, including the two bytes past the 142-entry human
+    list. Their origin (an AP cap or an edited save) is not established; they are
+    excluded from the counts.
 
-  AP gained at the end of a battle was not observed.
+  AP gain was not observed. The USA Prison Break results screen (debug-save slot 62,
+  **40 AP** shown) was advanced with A through the rewards to the map; no write
+  reached the clan array (`--watch-writes 02000080-02001940`, `--allow-usa`), and
+  that clan has `0xEE` everywhere. The EUR dispatch-return saves (slots 1 and 2)
+  stayed on the day-18 map because the A-only input does not start travel.
 
 - **Knockouts and MP.** A 30,000-frame royal-valley replay (the same input cycle)
   ran until frame 13,251. At frame 6,389 an enemy took a clan unit from 127 HP to 0.
@@ -8667,7 +8673,28 @@ with three RNG seeds each (102 runs, 15,000 frames):
 - Shell was set 62 times; its 80 decrements and 8 clears were all at the target's turn.
 - No Totema used Spellbind.
 
-Still not observed: zombie, blind, poison and toad.
+Blind, poison and toad have no duration byte: they are bits of `live_status_flags`
+(`+0xE8`, typed as an address in the field table, so `--track-fields` skipped it).
+`--track-raw` prints every changed byte of the live slots; seven replays rerun with
+it, chosen because they resolved those abilities, gave:
+
+| Byte | Bit | Set by |
+|---|---|---|
+| `+0xE9` | 0 (`0x01`) | Toad (Alchemist) → **toad** |
+| `+0xE9` | 1 (`0x02`) | Abyss (2) → **poison** |
+| `+0xE9` | 2 (`0x04`) | Blackout (Archer), Blindshot (Gunner) → **blind** |
+| `+0xEA` | 6 | Earth Veil (also sets `slow_duration`) |
+| `+0xEB` | 0 | Shell (2) |
+| `+0xEB` | 6 | Aim: Legs (also sets `immobilize_duration`) |
+| `+0xEC` | 0 | Oblivion (also sets `addle_duration`) |
+
+So the flags mirror the durations: each status has a bit, and timed statuses also
+have a turn counter. A knockout cleared the blind bit (one unit) and the poison bit
+(another) in the frame its HP reached 0; the shell and immobilize bits were cleared
+at turn changes. Per-turn poison damage was not isolated: the poisoned
+units also took other damage.
+
+Still not observed: zombie.
 
 ### AI ability evaluator at runtime
 

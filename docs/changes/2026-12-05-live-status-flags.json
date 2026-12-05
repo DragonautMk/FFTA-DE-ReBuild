@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "live-status-flags",
+  "title": "Map blind, poison and toad to live status flag bits",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --track-raw` prints every changed byte of the live unit slots with the ability being resolved; `--allow-usa` admits the USA ROM for RAM-only dumps.",
+    "rom_data_gameplay.md maps the observed bits of live_status_flags (+0xE8) to statuses and records the AP-gain attempts."
+  ],
+  "validation": [
+    "Seven replays that resolved Toad, Abyss, Blackout or Blindshot, rerun with --track-raw: +0xE9 bit 0 toad, bit 1 poison, bit 2 blind; slow, shell, immobilize and addle also set bits in +0xEA..+0xEC; a knockout cleared blind and poison.",
+    "USA Prison Break results (slot 62) advanced to the map with no write to the clan array."
+  ],
+  "limitations": [
+    "Zombie was not inflicted and per-turn poison damage was not isolated. AP gain remains unobserved: the results save's clan has 0xEE everywhere and the dispatch saves need travel input."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

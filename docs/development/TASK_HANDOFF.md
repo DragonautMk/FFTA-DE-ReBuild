@@ -55,8 +55,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   --rng-seed: 116 replays saw Stop (set to 2) and protect; 102 Archer/Totema replays saw
   immobilize and disable (3; disable ends only on KO)
   (docs/changes/2026-12-05-ability-state-and-stop.json).
-- Missing: zombie/blind/poison/toad, AP gain, 0xE4 bytes,
-  removal counters; turn copies' shared charge_carry.
+- Blind/poison/toad = +0xE9 bits 2/1/0 (live_status_flags; --track-raw), --allow-usa for
+  RAM dumps (docs/changes/2026-12-05-live-status-flags.json).
+- AP gain: USA slot 62 (Prison Break results, 40 AP) wrote nothing to the clan array (clan all
+  0xEE); EUR slots 1/2 (dispatch, day 18) need travel input, A alone does not move.
+- Missing: zombie, AP gain (ordinary save before reward), 0xE4/0xEE bytes, removal counters,
+  turn copies' shared charge_carry.
 - Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
   (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
 

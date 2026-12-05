@@ -8,6 +8,8 @@
 //! `--save-end PATH` writes the machine state after the last frame (raw core state, which
 //! this probe loads back; keep it in scratch, it is private game data).
 //! `--save-ram PATH` writes EWRAM then IWRAM after the last frame (scratch only).
+//! `--track-raw` prints every changed byte of the live unit slots (`RAW f=.. addr off:old->new`)
+//! with the ability being resolved, for state kept outside the named fields.
 //! `--rng-seed HEX` overwrites the RNG word at `0x030034B0` after loading, to vary AI choices.
 //! `--auto-wait` replaces `--keys` with a closed loop: every 12 frames it presses Down
 //! until the battle command cursor (`MENU_CURSOR`) is on Wait (2), then A. Every clan
@@ -273,7 +275,10 @@ struct Evaluation {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     let rom = std::fs::read(args.get(1).ok_or("ROM")?)?;
-    if ffta_rom::digest(&rom) != ffta_rom::EUROPE_SHA256 {
+    // `--allow-usa` admits the USA ROM for RAM-only dumps (`--dump-unit`, `--summary`); ROM
+    // tables named here are EUR offsets, so their lookups are not valid on USA.
+    let usa_ok = args.iter().any(|a| a == "--allow-usa") && ffta_rom::digest(&rom) == ffta_rom::SHA256;
+    if ffta_rom::digest(&rom) != ffta_rom::EUROPE_SHA256 && !usa_ok {
         return Err("EUR ROM required".into());
     }
     let frames: u64 = args.get(2).ok_or("FRAMES")?.parse()?;
@@ -298,6 +303,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut save_ram: Option<String> = None;
     let mut auto_wait = false;
     let mut rng_seed: Option<u32> = None;
+    let mut track_raw = false;
+    let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
+    let mut raw_lines = 0usize;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -305,6 +313,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--allow-usa" {
+        } else if a == "--track-raw" {
+            track_raw = true;
         } else if a == "--rng-seed" {
             rng_seed = Some(u32::from_str_radix(it.next().ok_or("--rng-seed HEX")?, 16)?);
         } else if a == "--auto-wait" {
@@ -821,6 +832,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     entry.0 += 1;
                     if entry.1 == 0 {
                         entry.1 = m.bus.frames - start;
+                    }
+                }
+            }
+            if track_raw {
+                let view = gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram);
+                for u in &view.units {
+                    let now: Vec<u8> = (0..SLOT_STRIDE).map(|o| peek(&m, u.address + o, 1).unwrap_or(0) as u8).collect();
+                    if let Some(before) = raw_tracked.insert(u.address, now.clone()) {
+                        let changed: Vec<String> = (0..now.len())
+                            .filter(|&o| before[o] != now[o])
+                            .map(|o| format!("{o:02x}:{:02x}->{:02x}", before[o], now[o]))
+                            .collect();
+                        if !changed.is_empty() && raw_lines < 50_000 {
+                            let ability = peek(&m, TURN_COPIES + 0xc, 2).unwrap_or(0);
+                            println!("  RAW f={f} addr={:08x} {} ability={ability}:{}", u.address, changed.join(" "), ability_name(&m, ability));
+                            raw_lines += 1;
+                        }
                     }
                 }
             }
