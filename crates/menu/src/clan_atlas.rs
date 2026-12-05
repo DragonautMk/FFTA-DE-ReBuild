@@ -405,6 +405,7 @@ pub(super) fn debug_rows(section: usize) -> &'static [Row] {
             Row::StartUiTrace,
             Row::SaveUiReport,
             Row::ToggleEventConsole,
+            Row::ToggleUnitPanel,
             Row::StartAudioCapture,
             Row::SaveAudioReport,
             Row::StartCodeTrace,

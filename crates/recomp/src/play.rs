@@ -654,6 +654,7 @@ struct PlayApp {
     events: crate::debug_events::Hub,
     event_console: std::rc::Rc<std::cell::RefCell<crate::debug_console::Window>>,
     event_console_panel: Option<crate::debug_console_panel::Panel>,
+    unit_panel: Option<crate::debug_unit_panel::Panel>,
     command_console_panel: Option<crate::debug_command_panel::Panel>,
     command_pad_handoff: Option<u8>,
     selections: crate::debug_events::Selections,
@@ -1981,6 +1982,16 @@ impl PlayApp {
             match crate::debug_console_panel::Panel::open(event_loop,&mut self.event_console.borrow_mut(),self.av.menu_language) {
                 Ok(panel)=>self.event_console_panel=Some(panel),
                 Err(e)=>{self.menu.diagnosis_result(format!("Cannot open event console: {e}"));self.menu_dirty=true;}
+            }
+        }
+    }
+    fn toggle_unit_panel(&mut self, event_loop:&ActiveEventLoop) {
+        if let Some(panel)=self.unit_panel.as_mut() {
+            if panel.is_visible() { panel.hide(); } else { panel.show(self.av.menu_language); }
+        } else {
+            match crate::debug_unit_panel::Panel::open(event_loop,self.av.menu_language) {
+                Ok(panel)=>self.unit_panel=Some(panel),
+                Err(e)=>{self.menu.diagnosis_result(menu::i18n::format(self.av.menu_language,"Cannot open unit panel: {error}",&[("error",e)]));self.menu_dirty=true;}
             }
         }
     }
@@ -4564,6 +4575,7 @@ impl PlayApp {
                     menu::MenuAction::StartAudioCapture=>self.workbench.open(&mut self.menu,menu::DebugTool::Audio),
                     menu::MenuAction::SaveAudioReport=>{if let Err(e)=self.debug_action(&crate::debug_control::Action::AudioReport){self.menu.diagnosis_result(e);self.menu_dirty=true;}},
                     menu::MenuAction::ToggleEventConsole=>self.toggle_event_console(event_loop),
+                    menu::MenuAction::ToggleUnitPanel=>self.toggle_unit_panel(event_loop),
                     menu::MenuAction::OpenCommandConsole=>self.open_command_console(event_loop),
                     menu::MenuAction::StartUiTrace=>{if let Err(e)=self.debug_action(&crate::debug_control::Action::UiStart){self.menu.diagnosis_result(e);self.menu_dirty=true;}},
                     menu::MenuAction::SaveUiReport=>{if let Err(e)=self.debug_action(&crate::debug_control::Action::UiReport){self.menu.diagnosis_result(e);self.menu_dirty=true;}},
@@ -4960,6 +4972,10 @@ impl ApplicationHandler for PlayApp {
             if let Some(panel)=self.command_console_panel.as_mut(){if panel.event(&event,&profiles,&catalogs,&cheats,&requests){panel.hide();self.command_pad_handoff=Some(0);}}
             return;
         }
+        if self.unit_panel.as_ref().is_some_and(|panel|panel.owns(id)) {
+            if let Some(panel)=self.unit_panel.as_mut() { if panel.event(&event) { panel.hide(); } }
+            return;
+        }
         if self.event_console_panel.as_ref().is_some_and(|panel|panel.owns(id)) {
             let shortcut=matches!(&event,WindowEvent::KeyboardInput{event:winit::event::KeyEvent{physical_key:PhysicalKey::Code(code),state:ElementState::Pressed,repeat:false,..},is_synthetic:false,..} if self.console_key(*code));
             let root=input_config::exe_dir();
@@ -5000,6 +5016,9 @@ impl ApplicationHandler for PlayApp {
         self.lifecycle_poll();
         if let Some(panel)=self.event_console_panel.as_mut() {
             if let Err(error)=panel.draw_if_due(&self.event_console.borrow()){eprintln!("event console: {error}");}
+        }
+        if let Some(panel)=self.unit_panel.as_mut() {
+            if let Err(error)=panel.draw_if_due(&self.machine.bus.ewram,&self.machine.bus.iwram){eprintln!("unit panel: {error}");}
         }
         if self.command_console_panel.as_ref().is_some_and(|p|p.wants_observation()){
             let pending=self.control_server.as_ref().map_or(serde_json::Value::Null,|s|s.pending_status());
@@ -5619,6 +5638,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         events,
         event_console: Default::default(),
         event_console_panel: None,
+        unit_panel: None,
         command_console_panel: None,
         command_pad_handoff: None,
         selections: Default::default(),

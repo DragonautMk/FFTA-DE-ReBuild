@@ -8463,6 +8463,23 @@ two live arrays, whether `020159EC` is fixed across battles, and the AI paths.
   access widths are therefore those the game uses for every stat id. This does
   not confirm the reference's names for the fields.
 
+### Unit panel in play
+
+`gba_core::ffta_units::battle_view` reads the two live arrays (24 slots each)
+through `STAT_FIELDS` and the RNG state word `030034B0`. It hides slots with no
+maximum HP or a level outside 1–99, and sorts by `battle_list_index`. Turn
+struct word 0 counts as a battle only when it is 1–48. The desktop runtime shows
+the result in **Debug > Traces and inspectors > Unit panel**, a separate
+read-only window redrawn every 250 ms; it never writes guest memory or changes
+timing. Columns marked `*` (job, speed) keep the reference's names as leads.
+
+On private EUR states rendered offline through the same code (2026-12-05), a
+desktop battle slot showed 12 units with list indices 0–11. The active unit at
+level 3, HP 37/37, MP 28/28 had CT 1000, as the game's own turn display shows.
+The royal-valley phase-three scene showed no battle count and the enemy HP 576,
+470 and 475 recorded earlier. Outside battle the clan array holds the whole
+roster, so the panel lists more than 20 units there.
+
 ### AI ability evaluator at runtime
 
 The reference's AI ability evaluator `(user, target, ability, flag)` is the EUR

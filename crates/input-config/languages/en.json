@@ -752,6 +752,16 @@
     "Cannot save slot {slot}: {error}": "Cannot save slot {slot}: {error}",
     "Cannot load slot {slot}: {error}": "Cannot load slot {slot}: {error}",
     "Slot {slot} is empty.": "Slot {slot} is empty.",
-    "Last .sav modification: {stamp}": "Last .sav modification: {stamp}"
+    "Last .sav modification: {stamp}": "Last .sav modification: {stamp}",
+    "Unit panel": "Unit panel",
+    "* Reference name, not yet confirmed in play": "* Reference name, not yet confirmed in play",
+    "Read-only view, refreshed four times a second  ·  Esc Hide": "Read-only view, refreshed four times a second  ·  Esc Hide",
+    "Battle: {count} units  ·  RNG state {rng}": "Battle: {count} units  ·  RNG state {rng}",
+    "No battle detected  ·  RNG state {rng}": "No battle detected  ·  RNG state {rng}",
+    "List\tSide\tSlot\tJob*\tLv\tHP\tMP\tCT\tSpeed*": "List\tSide\tSlot\tJob*\tLv\tHP\tMP\tCT\tSpeed*",
+    "Clan": "Clan",
+    "Other": "Other",
+    "Cannot open unit panel: {error}": "Cannot open unit panel: {error}",
+    "… {count} more": "… {count} more"
   }
 }

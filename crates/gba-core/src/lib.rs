@@ -25,6 +25,7 @@ pub mod ffta_rom;
 pub mod ffta_shop_mouse;
 pub mod ffta_sprites;
 pub mod ffta_stage;
+pub mod ffta_units;
 pub mod gax;
 pub mod hle;
 pub mod hostclock;

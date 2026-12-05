@@ -52,6 +52,7 @@ mod debug_ui;
 mod debug_events;
 mod debug_console;
 mod debug_console_panel;
+mod debug_unit_panel;
 mod debug_lifecycle;
 mod debug_audio;
 mod debug_code;

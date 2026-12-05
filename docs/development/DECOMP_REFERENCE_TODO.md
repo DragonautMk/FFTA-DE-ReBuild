@@ -172,8 +172,12 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] All 69 unit stats through the original getter (`--call-getter`): 59,616 of 59,616
     direct calls equal the static layout in 18 states. Candidate-record fields profiled over
     245 records ([candidate fields](../rom_data_gameplay.md#other-candidate-record-fields)).
-  - [ ] Parent criteria carried in from DREF-05 and DREF-09: observe the semantic field names
-    in ordinary use, and show typed fields such as the RNG state in a gameplay panel.
+  - [x] Gameplay panel (from DREF-09): **Debug > Traces and inspectors > Unit panel** shows
+    the live units' typed fields and the RNG state word, read-only
+    ([unit panel](../rom_data_gameplay.md#unit-panel-in-play)).
+  - [ ] Parent criterion carried in from DREF-05: observe the semantic field names in
+    ordinary use. HP, MP, level, CT and list index are confirmed; job, speed and the other
+    fields remain reference leads.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "live-unit-panel",
+  "title": "Show live battle units and the RNG state in a debug panel",
+  "kind": "added",
+  "platforms": [
+    "Windows",
+    "Linux"
+  ],
+  "changes": [
+    "**Debug > Traces and inspectors > Unit panel** opens a read-only window listing the live units (list index, side, slot, job, level, HP, MP, CT, speed) and the RNG state word, redrawn every 250 ms; Escape or closing hides it.",
+    "`gba_core::ffta_units::battle_view` decodes the two live unit arrays through `unit_stats::STAT_FIELDS`; `menu::unit_panel` draws it; English and Italian catalog entries cover every label."
+  ],
+  "validation": [
+    "Unit tests: `gba-core` ffta_units (2), `menu` (159 including 3 new), `input-config` (41 plus catalog checks), recomp `presentation_localizes_labels_and_keeps_values` in the pinned Linux toolchain container.",
+    "Full `recomp` binary suite in that container: 464 passed, 25 failed; the base commit gives the same 25 failures (463 passed), all in debug_graphics, debug_issue, debug_recording, debug_replay and diagnostics.",
+    "Offline renders of private EUR states through the panel code: a battle slot showed 12 units, the active one with CT 1000 and HP 37/37 as in the game's display; the royal-valley scene showed the known enemy HP 576, 470 and 475.",
+    "Windows release build of `recomp` in the pinned Windows toolchain container."
+  ],
+  "limitations": [
+    "Not yet opened in an interactive session on Windows or Wine. Job and speed keep the reference's names; the arrays' full capacity is not established, so 24 slots of each are scanned."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_units.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/menu/src/unit_panel.rs",
+    "crates/menu/src/lib.rs",
+    "crates/menu/src/clan_atlas.rs",
+    "crates/recomp/src/debug_unit_panel.rs",
+    "crates/recomp/src/debug_operations.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "crates/input-config/languages/en.json",
+    "crates/input-config/languages/it.json",
+    "docs/debug_tools.md",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/debug_tools.md"
+  ]
+}

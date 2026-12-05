@@ -43,6 +43,11 @@ describes the platforms and scenarios actually verified.
 5. Open **Debug > Traces and inspectors > Event console**, or press F9 with
    Debug enabled, to observe bounded events. Escape hides the console. See
    [event controls and limits](debug_events.md).
+   **Debug > Traces and inspectors > Unit panel** opens a read-only window
+   with the live battle units (list index, side, slot, job, level, HP, MP, CT,
+   speed) and the RNG state word, refreshed four times a second; Escape hides
+   it. It works in the normal game too, because it only reads guest RAM. See
+   [the unit layout](rom_data_gameplay.md#unit-panel-in-play).
 6. **Debug > Scripts and tools** offers declared host adapters, typed recipes
    and guest-script metadata. Host adapters require an explicitly selected
    Python 3.11+ executable; Details and selection do not run them. Recipe save,

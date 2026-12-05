@@ -752,6 +752,16 @@
     "Cannot save slot {slot}: {error}": "Impossibile salvare lo slot {slot}: {error}",
     "Cannot load slot {slot}: {error}": "Impossibile caricare lo slot {slot}: {error}",
     "Slot {slot} is empty.": "Lo slot {slot} è vuoto.",
-    "Last .sav modification: {stamp}": "Ultima modifica file .sav: {stamp}"
+    "Last .sav modification: {stamp}": "Ultima modifica file .sav: {stamp}",
+    "Unit panel": "Pannello unità",
+    "* Reference name, not yet confirmed in play": "* Nome del riferimento, non ancora confermato in gioco",
+    "Read-only view, refreshed four times a second  ·  Esc Hide": "Vista in sola lettura, aggiornata quattro volte al secondo  ·  Esc Nascondi",
+    "Battle: {count} units  ·  RNG state {rng}": "Battaglia: {count} unità  ·  Stato RNG {rng}",
+    "No battle detected  ·  RNG state {rng}": "Nessuna battaglia rilevata  ·  Stato RNG {rng}",
+    "List\tSide\tSlot\tJob*\tLv\tHP\tMP\tCT\tSpeed*": "Lista\tLato\tSlot\tJob*\tLiv\tHP\tMP\tCT\tVelocità*",
+    "Clan": "Clan",
+    "Other": "Altro",
+    "Cannot open unit panel: {error}": "Impossibile aprire il pannello unità: {error}",
+    "… {count} more": "… altre {count}"
   }
 }
