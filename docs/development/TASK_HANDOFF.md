@@ -51,8 +51,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Status jobs (--abilities, --auto-wait over 93 level-40+ battle states, 2026-12-05): sleep 97,
   confuse 93, doom 170/171, addle 132 also set to 3, -1 at target turns; sleep ends on damage
   (rom_data_gameplay.md#which-jobs-inflict-each-status, docs/changes/2026-12-05-status-classes.json).
-- Missing: ability state +0x34 (undecoded); stop/immobilize/disable/zombie and removal
-  counters not seen; turn copies' shared charge_carry.
+- Ability state +0x34: bit 7 learned, bits 0-6 AP/10 vs race entry byte 7 (1,930+49 bytes);
+  --rng-seed: 116 replays saw Stop (set to 2) and protect
+  (docs/changes/2026-12-05-ability-state-and-stop.json).
+- Missing: immobilize/disable/zombie (no Archer enemies in the states), AP gain, 0xE4 bytes,
+  removal counters; turn copies' shared charge_carry.
 - Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
   (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
 

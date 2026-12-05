@@ -8531,10 +8531,24 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   for Black Mages, staffs for White Mages and Summoners, rapiers for Fencers. The five
   `equipped_item_N` fields are an unordered list: the weapon sits in slot 0, 1, 2 or 3
   depending on the unit.
-- **Ability state.** `--dump-unit 34-d8` shows many `0xE4` bytes and others of the form
-  `0x80 + n`. Monsters with eight race abilities have `0xE4` at positions 13–19, so it
-  is not one byte per race ability; `+0xD0` onwards already holds other fields (CT).
-  Not decoded.
+- **Ability state.** `+0x34` is a 12-byte header followed by one byte per entry of the
+  unit's race ability list (EUR race tables at `0x6DF4D4`); `+0xD0` onwards holds other
+  fields (CT). Bit 7 means the ability is learned and bits 0–6 count AP in tens; race
+  entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
+  32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):
+  - Learned with exactly the cost (`0x8A`/`0x94`/`0x9E`/`0xA8` for 10/20/30/40):
+    1,930 bytes, on action, reaction and support entries.
+  - Not learned: all 49 values without bit 7 (`0x03`–`0x1D`) are below their cost, so
+    they hold partial AP.
+  - `0xE4` (learned, 100 regardless of cost): 280 bytes on clan units and on some
+    entries of each enemy's current job range, so it is written by something other
+    than AP gain (recruitment or generation, not established).
+  - Learned with less than the cost (`0x80`–`0x9D`, `0xC0`): 125 bytes, for example
+    `0x80` on Marche's and other starting units' first abilities in an early save.
+  - The clans of the advanced validation states have `0xEE` on every byte, including
+    beyond their race lists: an edited save, excluded from the counts.
+
+  AP gained at the end of a battle was not observed.
 
 - **Knockouts and MP.** A 30,000-frame royal-valley replay (the same input cycle)
   ran until frame 13,251. At frame 6,389 an enemy took a clan unit from 127 HP to 0.
@@ -8543,7 +8557,7 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   one enemy's `current_mp` fell 241 → 217 while two clan units lost HP in the same and
   next frame, as an area spell would.
 
-Not yet observed in play: the ability state, most status durations (see below) and
+Not yet observed in play: AP gain, most status durations (see below) and
 the other removal counters. The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 
@@ -8591,7 +8605,7 @@ abilities by the same effect id or by their names (marked *inferred*).
 
 | Status | Effect id | Jobs and abilities | Evidence |
 |---|---|---|---|
-| silence | 110, 111 | Gunner (Silenshot 110, observed); Templar, Time Mage (Silence 111), Assassin (Aphonia 111) | observed |
+| silence | 110, 111 | Gunner (Silenshot 110), Ninja (Water Veil 110), Time Mage (Silence 111), Assassin (Aphonia 111); Templar (Silence) | observed |
 | charm | 140 | Gunner (Charmshot); Kiss, learned by no job | observed |
 | slow | 103, 104 | Ninja (Earth Veil 103), Time Mage (Slow 104), Assassin (Ague 104); Totema (Spellbind 103) | observed |
 | haste | 105 | Time Mage, Templar (Haste) | observed |
@@ -8600,7 +8614,8 @@ abilities by the same effect id or by their names (marked *inferred*).
 | doom | 170, 171 | Assassin (Nightmare), Fencer (Checkmate), Sniper (Death Sickle); monster Life Render 171 | observed |
 | addle | 132, 188 | Ninja, Assassin (Oblivion 132, observed); Hunter (Addle 188, inferred) | observed |
 | shell | 45 | White Mage (Shell) | observed |
-| stop | 47, 48 | Time Mage (Stop), Assassin (Shadowbind), Juggler (Ring), Runeseeker (Stillness), Gunner (Stopshot 47) | inferred |
+| protect | 78 | White Mage (Protect) | observed |
+| stop | 48, 47 | Time Mage (Stop 48, observed); Assassin (Shadowbind), Juggler (Ring), Runeseeker (Stillness), Gunner (Stopshot 47) | observed once |
 | disable | 27 | Ninja (Earth Veil), Totema (Spellbind); monster Hand Slap | inferred: listed with slow, never set |
 | blind, poison, toad, immobilize, zombie | — | see `--abilities` output | inferred |
 
@@ -8625,7 +8640,24 @@ reset within single frames and were ignored):
 - Knockouts: `kos_inflicted` and `kos_suffered` rose together for Omega (4),
   Death (2), Thundaga, Firaga, Mug, Heart Render and 6 plain attacks.
 
-Still not observed: stop, immobilize, disable, zombie, blind, poison and toad.
+A second pass (`--rng-seed HEX` overwrites the RNG word `0x030034B0` after loading)
+replayed 12 states of the main advanced battle with 8 seeds each and 5 states of the
+Time Mage battle with 4 seeds, 15,000 frames each (116 runs):
+
+- Every status but stop was again set to 3: silence 10 (Water Veil 5, Silence 2,
+  Silenshot 2, Aphonia 1), slow 13, protect 9, confuse 5, haste 5, shell 4, doom 4,
+  addle 3, sleep 3.
+- **Stop** (Time Mage's Stop) set `stop_duration` to **2**, in one run. It fell 2 → 1
+  at a frame where the stopped unit's live CT was rewritten 740 → 332, not at its own
+  turn, and 1 → 0 in the frame its CT reached 1000.
+- Decrements at the target's own turn: 54 of 62.
+- Sleep ended on HP loss 3 of 3; confuse, addle and slow also ended on HP loss
+  (1, 1 and 3 times).
+- A knockout cleared doom (Omega: HP 210 → 0, doom 2 → 0, `kos_suffered` 0 → 1). No
+  doom countdown reached 0 within the replays.
+
+Still not observed: immobilize, disable, zombie, blind, poison and toad. The enemies
+that know Aim: Legs/Arm (Archer) and Zombify do not appear in these battles.
 
 ### AI ability evaluator at runtime
 

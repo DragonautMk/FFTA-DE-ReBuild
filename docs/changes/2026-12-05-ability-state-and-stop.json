@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "ability-state-and-stop",
+  "title": "Decode the unit ability state and observe stop and protect",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --rng-seed HEX` overwrites the RNG word after loading, to vary AI choices between replays.",
+    "rom_data_gameplay.md decodes the ability-state bytes at unit +0x34 (bit 7 learned, bits 0-6 AP in tens against the race entry's cost) and adds stop, protect and the second-pass status measurements."
+  ],
+  "validation": [
+    "Ability-state dumps of clan units from 32 states with distinct clans: 1,930 learned bytes equal 0x80 plus the cost, all 49 unlearned bytes are below the cost.",
+    "116 seeded auto-wait replays (15,000 frames each): Stop set stop_duration to 2; nine other statuses set to 3; 54 of 62 decrements at the target's own turn; a knockout cleared doom."
+  ],
+  "limitations": [
+    "0xE4 and learned-below-cost bytes are not explained, and AP gain at the end of a battle was not observed. Immobilize, disable, zombie, blind, poison and toad were not inflicted. Results come from the interpreter, not from screen confirmation."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -8,6 +8,7 @@
 //! `--save-end PATH` writes the machine state after the last frame (raw core state, which
 //! this probe loads back; keep it in scratch, it is private game data).
 //! `--save-ram PATH` writes EWRAM then IWRAM after the last frame (scratch only).
+//! `--rng-seed HEX` overwrites the RNG word at `0x030034B0` after loading, to vary AI choices.
 //! `--auto-wait` replaces `--keys` with a closed loop: every 12 frames it presses Down
 //! until the battle command cursor (`MENU_CURSOR`) is on Wait (2), then A. Every clan
 //! turn ends in Wait, so enemies act on their own.
@@ -296,6 +297,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut save_end: Option<String> = None;
     let mut save_ram: Option<String> = None;
     let mut auto_wait = false;
+    let mut rng_seed: Option<u32> = None;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -303,6 +305,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--rng-seed" {
+            rng_seed = Some(u32::from_str_radix(it.next().ok_or("--rng-seed HEX")?, 16)?);
         } else if a == "--auto-wait" {
             auto_wait = true;
         } else if a == "--save-ram" {
@@ -537,6 +541,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if !pokes.is_empty() && experiments > 0 {
             return Err("--rom-poke cannot be combined with --ai-variants (state reloads check the ROM)".into());
+        }
+        if let Some(seed) = rng_seed {
+            poke16(&mut m, gba_core::ffta_units::RNG_STATE, seed as u16);
+            poke16(&mut m, gba_core::ffta_units::RNG_STATE + 2, (seed >> 16) as u16);
         }
         // Edits the in-memory ROM copy only, after the state is loaded; the file is untouched.
         for &(at, value) in &pokes {
