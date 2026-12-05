@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "fallback-desktop-build-logs",
+  "title": "Keep desktop builds running when the log directory is unavailable",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Fall back to stage/build-logs when the regular target/build-logs directory cannot be created, preserving per-run failure logs and the latest successful log.",
+    "Report both directory errors and retain a temporary diagnostic log if neither location is available."
+  ],
+  "validation": [
+    "Desktop launcher regression tests: 22 passed, including unavailable primary and fallback directories and failed builds for Linux and Windows.",
+    "ROM coverage launcher regression tests: 10 passed; Bash syntax and git diff --check passed."
+  ],
+  "limitations": [
+    "A full Linux Docker build was not repeated because free disk space was below the validation reserve; a full Windows build was not repeated."
+  ],
+  "files": [
+    "scripts/linux/build_terminal.sh",
+    "scripts/linux/build_linux_docker.sh",
+    "scripts/linux/build_windows_docker.sh",
+    "scripts/tests/test_build_linux_docker.py",
+    "docs/docker.md"
+  ],
+  "references": [
+    "docs/docker.md"
+  ]
+}

@@ -125,12 +125,14 @@ checkout. The coverage recipe already refreshes its Git archive at extraction.
 
 The Bash launchers for Linux builds, Windows builds and ROM coverage exit
 immediately on success. Each replaces its own `*-latest.log` under
-`target/build-logs/`. On failure, the launcher displays the exit code,
-diagnostic lines and the path to the individual run log. If it cannot create
-the usual log, it tries the temporary directory (`TMPDIR`, default `/tmp`).
-When either stdout or stderr goes to a terminal, the launcher waits there for
-Enter, even with redirected input. When both outputs are captured, it returns
-the failure code immediately.
+`target/build-logs/`. When that directory is unavailable, the Linux and Windows
+build launchers announce and use `stage/build-logs/` instead. On failure, the
+launcher displays the exit code, diagnostic lines and the path to the
+individual run log. If no configured log directory is available, it tries to
+write a diagnostic log in the temporary directory (`TMPDIR`, default `/tmp`)
+and reports the failure. When either stdout or stderr goes to a terminal, the
+launcher waits there for Enter, even with redirected input. When both outputs
+are captured, it returns the failure code immediately.
 
 ## Compress local validation artifacts (Linux)
 

@@ -17,8 +17,23 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest"><img src="https://img.shields.io/github/v/release/DragonautMk/FFTA-DE-ReBuild" alt="Latest release"></a>
+  <a href="https://github.com/DragonautMk/FFTA-DE-ReBuild/actions/workflows/rust.yml"><img src="https://github.com/DragonautMk/FFTA-DE-ReBuild/actions/workflows/rust.yml/badge.svg?branch=main" alt="Rust tests on main"></a>
+  <a href="https://github.com/DragonautMk/FFTA-DE-ReBuild/actions/workflows/project-memory.yml"><img src="https://github.com/DragonautMk/FFTA-DE-ReBuild/actions/workflows/project-memory.yml/badge.svg?branch=main" alt="Project memory checks on main"></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/desktop-Windows%20%7C%20Linux-blue" alt="Desktop platforms">
   <img src="https://img.shields.io/badge/built%20with-Rust-orange" alt="Rust">
+</p>
+
+<p align="center">
+  <b>ByteMatch: European Thumb leaf sample</b><br>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Code&amp;measure=matched_code_percent&amp;version=EUR-Thumb-leaves" alt="ByteMatch matched code in the EUR Thumb sample"></a>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Functions&amp;measure=matched_functions&amp;version=EUR-Thumb-leaves" alt="ByteMatch matched functions in the EUR Thumb sample"></a>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Linked&amp;measure=complete_code_percent&amp;version=EUR-Thumb-leaves" alt="ByteMatch fully linked code in the EUR Thumb sample"></a>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Units&amp;measure=complete_units&amp;version=EUR-Thumb-leaves" alt="ByteMatch completed units in the EUR Thumb sample"></a><br>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.json?version=EUR-Thumb-leaves">Report JSON</a>
 </p>
 
 ---

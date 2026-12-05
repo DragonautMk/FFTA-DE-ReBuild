@@ -17,12 +17,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### BUILD-LOG-FALLBACK
 
-- State: active
+- State: waiting
 - Outcome: partial
-- Selection: Linux build cannot create target/build-logs; Windows shares the launcher.
-- Verified: target is unwritable; /tmp/ffta-linux-c0k0n9.log records the failure before Docker.
-- Missing: durable fallback logging and regression checks without affecting other builders.
-- Resume: fix shared logging for desktop launchers, verify success/failure paths and rerun Linux build if resources permit.
+- Verified: stage log fallback implemented; 22 desktop and 10 coverage tests pass.
+- Missing: full Linux Docker build and real Windows build.
+- Blocker: about 7.3 GiB free, below 5 GiB floor plus 4 GiB build reserve; target offline.
+- Resume: recover space, then rerun the Linux build with validation_unit and reserve 4 GiB.
 
 ### DREF-10
 
@@ -201,9 +201,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: BUILD-LOG-FALLBACK active.
-- Last verified result: Linux build stopped before Docker because target/build-logs is unwritable.
-- Remaining work: implement and verify desktop build log fallback.
-- Errors or blockers: target/out are unmounted; a separate filesystem investigation remains open.
-- Next action: update the desktop launcher logging and focused checks.
-- References: scripts/linux/build_terminal.sh; scripts/tests/test_build_linux_docker.py.
+- Task: BUILD-LOG-FALLBACK waiting; README badge request completed.
+- Last verified result: desktop log fallback and 32 focused tests pass; badges and JSON return HTTP 200.
+- Remaining work: full Linux and Windows build verification.
+- Errors or blockers: insufficient disk headroom; external target filesystem remains offline.
+- Next action: recover space and run the Linux build with a 4 GiB reserve.
+- References: docs/docker.md; docs/changes/2026-12-05-fallback-desktop-build-logs.json.
