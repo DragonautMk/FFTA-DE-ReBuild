@@ -29,4 +29,5 @@ main() {
 }
 
 source "$repo_dir/scripts/linux/build_terminal.sh"
-run_logged_build windows 'Windows build' "$repo_dir/target/build-logs" "$@"
+FFTA_BUILD_LOG_FALLBACK="$repo_dir/stage/build-logs" \
+    run_logged_build windows 'Windows build' "$repo_dir/target/build-logs" "$@"

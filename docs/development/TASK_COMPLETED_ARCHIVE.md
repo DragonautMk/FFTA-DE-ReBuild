@@ -30881,3 +30881,11 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: job (48), ability (34 + 6 unselected) and mission (29 of 65) name tables; EUR distribution and cross-catalog checks pass, plus the regional ability 289 change (DREF-06).
 - Evidence: docs/changes/2026-12-04-reference-field-names-jobs-abilities-missions.json; `cargo test -p gba-core --lib reference_field_names -- --include-ignored` 2 passed.
 - Limits: semantic names lack ordinary-use observation (DREF-10); rustfmt unavailable; no Windows/Wine run.
+
+
+### CLEANUP-20261205
+
+- Outcome: completed
+- Verified criteria: four closed Quiver diagnostic artifacts were compressed locally and independently verified; unique allocated reduction was 480129024 bytes. Duplicate-archive compaction found no candidates.
+- Evidence: `stage/storage-cleanup-20261205/result.json`; `stage/quiver-desktop/target/cold-storage/`.
+- Limits: BuildKit automatic garbage collection during inspection removed the Linux and Windows compilation caches; reusable dependency caches and toolchain images remained. Internal free space rose from 338534400 to about 14664294400 bytes while other work was active. Workspace target/out remained unmounted; target's read-only superblock recorded EFSBADCRC. Unreadable process details were recorded and process names checked.

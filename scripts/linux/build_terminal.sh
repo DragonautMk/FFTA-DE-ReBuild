@@ -47,9 +47,21 @@ run_logged_build() (
         log_file=$result
     else
         status=$?
-        detail="Could not create the build log: $result"
-        log_file=$(mktemp -- "${TMPDIR:-/tmp}/ffta-$name-XXXXXX.log" 2>/dev/null) || :
-        exit "$status"
+        primary_error=$result
+        fallback_dir=${FFTA_BUILD_LOG_FALLBACK:-}
+        if [[ -n "$fallback_dir" ]] &&
+           result=$( { mkdir -p -- "$fallback_dir" && mktemp -- "$fallback_dir/$name-$(date +%Y%m%d-%H%M%S)-XXXXXX.log"; } 2>&1); then
+            printf 'Cannot write build logs under %s. Using %s.\n' "$log_dir" "$fallback_dir" >&2
+            log_dir=$fallback_dir
+            log_file=$result
+        else
+            detail="Could not create the build log: $primary_error"
+            if [[ -n "$fallback_dir" ]]; then
+                detail+=$'\n'"Fallback build log directory $fallback_dir: $result"
+            fi
+            log_file=$(mktemp -- "${TMPDIR:-/tmp}/ffta-$name-XXXXXX.log" 2>/dev/null) || :
+            exit "$status"
+        fi
     fi
     printf '%s log: %s\n' "$title" "$log_file"
 

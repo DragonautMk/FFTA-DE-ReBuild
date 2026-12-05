@@ -137,10 +137,38 @@ sys.exit(int(os.environ.get('DOCKER_TEST_STATUS', '0')))
     def test_redirected_input_and_error_still_pause_in_visible_terminal(self):
         self.check_failure_terminal(17, b'fixture compiler error', status='17', redirected=True)
 
+    def test_unavailable_primary_log_runs_build_with_stage_fallback(self):
+        target = self.repo / 'target'
+        target.mkdir()
+        (target / 'build-logs').write_text('existing file')
+        result = subprocess.run(['bash', str(self.script)], cwd=self.directory,
+                                env=self.environment, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        fallback = self.repo / 'stage/build-logs' / f'{self.platform}-latest.log'
+        self.assertIn('builder stdout', fallback.read_text())
+        self.assertIn('builder stderr', fallback.read_text())
+        self.assertIn(str(fallback.parent), result.stderr)
+        self.assertEqual((target / 'build-logs').read_text(), 'existing file')
+        self.assertTrue(self.arguments.is_file())
+
+    def test_fallback_log_retains_failed_build_and_status(self):
+        target = self.repo / 'target'
+        target.mkdir()
+        (target / 'build-logs').touch()
+        result = subprocess.run(['bash', str(self.script)], cwd=self.directory,
+                                env=dict(self.environment, DOCKER_TEST_STATUS='17'),
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 17)
+        self.assertIn('fixture compiler error', result.stderr)
+        logs = list((self.repo / 'stage/build-logs').glob(f'{self.platform}-*.log'))
+        self.assertEqual(len(logs), 1)
+        self.assertIn('failed (exit 17)', logs[0].read_text())
+
     def test_log_setup_error_pauses_and_keeps_a_fallback_log(self):
         target = self.repo / 'target'
         target.mkdir()
         (target / 'build-logs').touch()
+        (self.repo / 'stage').touch()
         self.check_failure_terminal(1, b'Could not create the build log', redirected=True)
         fallback, = self.directory.glob(f'ffta-{self.platform}-*.log')
         self.assertIn('failed (exit 1)', fallback.read_text())

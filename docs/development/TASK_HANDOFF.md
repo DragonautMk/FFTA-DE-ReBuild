@@ -15,39 +15,35 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
+### BUILD-LOG-FALLBACK
+
+- State: active
+- Outcome: partial
+- Selection: Linux build cannot create target/build-logs; Windows shares the launcher.
+- Verified: target is unwritable; /tmp/ffta-linux-c0k0n9.log records the failure before Docker.
+- Missing: durable fallback logging and regression checks without affecting other builders.
+- Resume: fix shared logging for desktop launchers, verify success/failure paths and rerun Linux build if resources permit.
+
 ### DREF-10
 
 - State: suspended
 - Outcome: partial
 - Authorization: user allowed Wine and needed resources (2026-12-04).
-- Verified: static layout `rom_data::unit_stats`; `ffta_unit_probe` (interpreter, private EUR
-  states): getter results equal direct reads; live units 02000080/02002FC4 + 0x108*k; turn struct
-  020159EC; AI evaluator 080C6B58 called only by acting enemies, effect index checked on 84 jumps
-  (rom_data_gameplay.md#ai-ability-evaluator-at-runtime).
-- Also verified: `--ai-variants` (168 calls in slot-8 and royal-valley slot-2/3, deterministic):
-  half-HP rule for class 2 holds on 2 positive cases; MP 0 changes nothing with flag 0.
-  Royal-valley inputs: Start 30, A 120/240, Wait cycles every 400 from frame 1150.
-- Priority: predicate 08132E64 gates the evaluator; arg = action byte 0x10 from ability 0x1A or
-  job 0x32 (or 100), proven by `--rom-poke`; 0 rejects, 100 keeps.
-- Readers (`--watch-ability-ai`, audit feature): priority fetch 08137DB4; condition read only at
-  080AAFC0 and its pokes changed nothing observable.
-- Condition: EUR 080AAFC0 switch has 53 cases vs USA 19; 51-53 (abilities 341/342/344) are
-  EUR-only handlers (ROM test eur_ai_condition_switch_extends_usa).
-- Condition function 080AAF2C (`--trace-always 80aaf2c`): reads byte 0x18 of the ability being
-  resolved (turn struct +0x10), not in the evaluator; accepted cases append a 12-byte entry to
-  0200F8C0. Forced on 313/332 (royal-valley slot-3): 3,4,15,16,19,52 accepted; 1,2,5,7,11,13,51
-  rejected (rom_data_gameplay.md#the-condition-function-at-runtime).
-- The list is the post-action banner queue (`--watch-reads`, screenshots): byte 0x18 selects
-  an announcement (4 fled, 15 new equipment, 16 laws changed, 19 zombie, 52 yellow card
-  cancelled), not AI input (rom_data_gameplay.md#the-list-is-the-post-action-banner-queue).
-- Priority 100: 080C61D8 (USA 080C2940) gives it to each target group's last candidate and the
-  last positive one before a sign change; 110/110 dumped groups match (--dump-candidates).
-- Flag: bit 3 of AI-context byte 0x54AF (020156A7); no ROM site or observed store sets it, so
-  EUR always evaluates with flag 0 (rom_data_gameplay.md#the-evaluator-flag-is-always-0).
-- Profiles: game-side levers verified (priority bytes, priority 100, status gates 42x10/43x49 as
-  USA); the reference's profile tool is a USA patcher, out of scope.
-- Missing: banner rejection rules, other action-record fields, unobserved unit fields.
-- Resume: user decision whether these long-tail items keep DREF-10 open.
+- Verified: every DREF-10 substep is ticked with its evidence in DECOMP_REFERENCE_TODO.md and
+  rom_data_gameplay.md (unit layout and getter 59,616/59,616, live arrays, turn struct 020159EC,
+  AI evaluator/priority/flag, byte 0x18 = post-action banner queue, status gates); probe is
+  crates/gba-core/examples/ffta_unit_probe.rs.
+- Unit panel (user choice 2026-12-05): Debug > Traces and inspectors > Unit panel, read-only
+  window with live units and RNG word (ffta_units, menu::unit_panel, debug_unit_panel); tests
+  pass, full recomp suite has the base commit's same 25 container failures; Windows release
+  build OK (stage/dref10-panel/bin/recomp.exe sha 4e3785d8); offline renders of private states match the game
+  (rom_data_gameplay.md#unit-panel-in-play, docs/changes/2026-12-05-live-unit-panel.json).
+- Field names in play (--track-fields, --job-race, 2026-12-05): CT tick adds effective speed
+  from 08131FF0; job rows match unit race 203/203; other array = 12 records (panel limited);
+  rom_data_gameplay.md#field-names-in-ordinary-play, docs/changes/2026-12-05-unit-fields-in-play.json.
+- Missing: fields not yet seen changing (resistances, equipment, ability state, status
+  durations, KO counters); turn copies' shared charge_carry; interactive Wine look at the panel.
+- Resume: replays that equip/hit with statuses to watch those fields with --track-fields.
 
 ### U31-P0-UPSTREAM-AUDIT
 
@@ -163,9 +159,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: waiting
 - Outcome: partial
 - Selection: release refresh move deferred after external disk errors.
-- Verified: Dec 2 USB disconnects and loop57/58 write errors; mounts currently rw.
-- Missing: external disk health and filesystem integrity; Oct 26 remains separate.
-- Resume: diagnose connection and protect pending data before more transfers.
+- Verified: Dec 5 USB UUID is mounted at Volume1; Volume is occupied by a different NTFS partition. target/out workspace binds are absent. Read-only target superblock records one EFSBADCRC on Dec 3; out reports clean. Inspection mounts closed.
+- Missing: offline target filesystem assessment, disk health and stable mount path; Oct 26 remains separate.
+- Resume: protect data, assess target without writes and restore the correct mounts before relying on the external images.
 
 ### QUIVER-CATALOG-INTEGRATION
 
@@ -191,9 +187,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: DREF-10 runtime unit, turn and AI observation (suspended, partial).
-- Last verified result: EUR status gates equal USA (42 x 10, 43 x 49); evaluator flag always 0.
-- Remaining work: banner rejection rules, other action-record fields, unobserved unit fields.
-- Errors or blockers: none.
-- Next action: user choice.
-- References: docs/rom_data_gameplay.md#status-effect-gates; docs/development/DECOMP_REFERENCE_TODO.md.
+- Task: BUILD-LOG-FALLBACK active.
+- Last verified result: Linux build stopped before Docker because target/build-logs is unwritable.
+- Remaining work: implement and verify desktop build log fallback.
+- Errors or blockers: target/out are unmounted; a separate filesystem investigation remains open.
+- Next action: update the desktop launcher logging and focused checks.
+- References: scripts/linux/build_terminal.sh; scripts/tests/test_build_linux_docker.py.
