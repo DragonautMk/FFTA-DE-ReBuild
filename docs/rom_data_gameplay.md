@@ -8518,8 +8518,34 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   one moment. One unit's `tile_height` toggles 0 ↔ 1 about every 400 frames, so that
   name stays a lead.
 
-Not yet observed in play: the resistances, equipment, ability state, status
-durations and the knockout counters.
+- **Resistances.** Across the 98 distinct unit records in the 18 states,
+  `resistance_fire` … `resistance_dark` (`+0x0D`–`+0x14`) equal, in order, the eight
+  3-bit `resistance_slot_0`–`7` of the unit's `active_job` row. `resistance_neutral`
+  (`+0x0C`) is 1 in every record; job bits 0–2 of byte 18, before slot 0, are 0. This
+  shows the eight values come from the job; which element each one is stays the
+  reference's naming.
+- **Equipment.** `--equipment-names 1` prints each unit's job and item names. Item
+  record halfword 0 is a text id in the job-name catalog (selector 1). In the 49
+  distinct units, the 12 monsters carry nothing, and 35 of 37 playable units carry
+  equipment that suits the job: bows for Archers and Snipers, lances for Dragoons, rods
+  for Black Mages, staffs for White Mages and Summoners, rapiers for Fencers. The five
+  `equipped_item_N` fields are an unordered list: the weapon sits in slot 0, 1, 2 or 3
+  depending on the unit.
+- **Ability state.** `--dump-unit 34-d8` shows many `0xE4` bytes and others of the form
+  `0x80 + n`. Monsters with eight race abilities have `0xE4` at positions 13–19, so it
+  is not one byte per race ability; `+0xD0` onwards already holds other fields (CT).
+  Not decoded.
+
+- **Knockouts and MP.** A 30,000-frame royal-valley replay (the same input cycle)
+  ran until frame 13,251. At frame 6,389 an enemy took a clan unit from 127 HP to 0.
+  In the same frame the victim's `kos_suffered` and the attacker's `kos_inflicted` went
+  0 → 1, and at frame 6,915 the attacker's `judge_points` went 0 → 1. At frame 10,811
+  one enemy's `current_mp` fell 241 → 217 while two clan units lost HP in the same and
+  next frame, as an area spell would.
+
+Not yet observed in play: the ability state, the status durations and the other
+removal counters. The other three long replays (slots 7, 8 and 12) stopped changing
+early, because the input cycle no longer matched their screens.
 
 ### AI ability evaluator at runtime
 

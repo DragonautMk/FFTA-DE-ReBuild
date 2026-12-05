@@ -179,9 +179,14 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     effective speed from `08131FF0` (328 and 218 exact steps in two replays); 203 of 203
     units' job rows have the unit's race; the other array holds 12 records. Position, HP
     and experience change as named ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: observe the fields not yet seen
-    changing (resistances, equipment, ability state, status durations, knockout counters)
-    and explain the turn copies' `charge_carry`.
+  - [x] Resistances, equipment and knockouts (`--equipment-names`, `--dump-unit`): the eight
+    element resistances equal the job's resistance slots in 98 of 98 records; equipped items
+    name job-appropriate gear (monsters carry none); a KO raised the victim's `kos_suffered`
+    and the attacker's `kos_inflicted` in the same frame
+    ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: decode the ability state
+    (`+0x34`), observe status durations and the other removal counters, and explain the
+    turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

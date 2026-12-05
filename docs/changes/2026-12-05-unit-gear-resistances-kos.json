@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "unit-gear-resistances-kos",
+  "title": "Check unit resistances, equipment and knockout counters",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe` gains `--equipment-names SELECTOR` (job and equipped item names), `--dump-unit START-END` (raw slot bytes) and `--track-ticks` (the per-tick CT lines, now separate from `--track-fields`).",
+    "rom_data_gameplay.md records the resistance, equipment, knockout and MP observations; the ability state stays undecoded."
+  ],
+  "validation": [
+    "18 private EUR states: element resistances equal the active job's eight resistance slots in 98 of 98 distinct unit records; 49 distinct units show job-appropriate equipment and no gear on the 12 monsters.",
+    "30,000-frame royal-valley replay with `--track-fields`: one knockout raised the victim's `kos_suffered` and the attacker's `kos_inflicted` in the same frame; MP fell for a caster as two units lost HP."
+  ],
+  "limitations": [
+    "Status durations, the other removal counters and the ability state were not seen in use. Element order within the resistances is the reference's naming. The knockout was not confirmed on screen."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

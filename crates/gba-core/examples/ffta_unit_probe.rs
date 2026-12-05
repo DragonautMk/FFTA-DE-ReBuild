@@ -8,8 +8,12 @@
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
 //! `--job-race` compares each live unit's `race` with the race of its `active_job` and
 //! `base_job` rows in the job catalog (`metadata52`).
+//! `--equipment-names SELECTOR` prints each live unit's job name and the names of its five
+//! equipped items, reading item text ids (item record offset 0) through text selector N.
+//! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
-//! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play.
+//! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play;
+//! `--track-ticks` adds each turn copy's CT before and after every CT tick.
 // The watch options are used only with `--features rom-data-read-audit`;
 // without it they are refused, so their settings stay unread.
 #![cfg_attr(not(feature = "rom-data-read-audit"), allow(unused_variables, unused_assignments))]
@@ -253,6 +257,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut call_all_stats = false;
     let mut track_fields = false;
     let mut job_race = false;
+    let mut track_ticks = false;
+    let mut equipment_names: Option<usize> = None;
+    let mut dump_unit: Option<(u32, u32)> = None;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -260,6 +267,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--dump-unit" {
+            let spec = it.next().ok_or("--dump-unit START-END")?;
+            let (lo, hi) = spec.split_once('-').ok_or("--dump-unit START-END")?;
+            let (lo, hi) = (u32::from_str_radix(lo.trim_start_matches("0x"), 16)?, u32::from_str_radix(hi.trim_start_matches("0x"), 16)?);
+            if lo >= hi || hi > SLOT_STRIDE {
+                return Err("--dump-unit range must lie inside the 0x108-byte slot".into());
+            }
+            dump_unit = Some((lo, hi));
+        } else if a == "--equipment-names" {
+            equipment_names = Some(it.next().ok_or("--equipment-names SELECTOR")?.parse()?);
+        } else if a == "--track-ticks" {
+            track_ticks = true;
         } else if a == "--job-race" {
             job_race = true;
         } else if a == "--track-fields" {
@@ -334,6 +353,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Err(e) = m.load_state(unwrap_slot(&bytes, path)?) {
             println!("STATE {path}: not loaded ({e})");
             continue;
+        }
+        if let Some((lo, hi)) = dump_unit {
+            for u in gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram).units {
+                let bytes: String = (lo..hi).map(|o| format!("{:02x}", peek(&m, u.address + o, 1).unwrap_or(0))).collect();
+                println!("  DUMP {:08x} job {} race {} {bytes}", u.address, u.active_job,
+                    field(&m, u.address, usize::from(unit_stats::stat_index("race").unwrap_or(0))).unwrap_or(0));
+            }
+        }
+        if let Some(selector) = equipment_names {
+            use gba_core::rom_data::text_catalogs::{POINTER_COUNTS, POINTER_ROOTS};
+            let rom = &m.bus.rom;
+            let text = |selector: usize, id: u32| -> String {
+                if selector >= POINTER_COUNTS.len() || id as usize >= POINTER_COUNTS[selector] {
+                    return format!("<{id}>");
+                }
+                let slot = (POINTER_ROOTS[selector][0] + 4 * id) as usize;
+                let Some(word) = rom.get(slot..slot + 4) else { return format!("<{id}>") };
+                let at = (u32::from_le_bytes(word.try_into().unwrap()) & 0x01ff_ffff) as usize;
+                rom.get(at..)
+                    .and_then(|b| gba_core::rom_data::text_short::Text::decode(b, at as u32).ok())
+                    .map_or(format!("<{id}>"), |(t, _)| t.readable())
+            };
+            let jobs = gba_core::rom_data::metadata52::Catalog::from_rom(rom)?.decoded;
+            let job_name = gba_core::rom_data::metadata52::property_index("name_text_id").unwrap_or(0);
+            let item_text = |item: u32| {
+                let at = (gba_core::rom_data::items::SOURCE_OFFSET + 32 * item) as usize;
+                rom.get(at..at + 2).map_or(0, |b| u32::from(u16::from_le_bytes([b[0], b[1]])))
+            };
+            for u in gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram).units {
+                let job = jobs.records.get(u.active_job as usize).and_then(|r| r.packed_property(job_name));
+                let items: Vec<String> = (0..5)
+                    .map(|i| {
+                        let id = field(&m, u.address, usize::from(unit_stats::stat_index(&format!("equipped_item_{i}")).unwrap_or(0))).unwrap_or(0);
+                        if id == 0 { "-".into() } else { format!("{id}:{}", text(selector, item_text(id))) }
+                    })
+                    .collect();
+                println!("  EQUIP {:08x} job {}:{} | {}", u.address, u.active_job, job.map_or("?".into(), |n| text(1, n)), items.join(" | "));
+            }
         }
         if job_race {
             let jobs = gba_core::rom_data::metadata52::Catalog::from_rom(&m.bus.rom)?.decoded;
@@ -477,7 +534,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 else { format!("ct {ct0}->{ct1} speed {speed}") };
                             *tick_outcomes.entry(outcome).or_default() += 1;
                             let carry = |v: &[Option<u32>]| v[ix("charge_carry")].unwrap_or(0);
-                            if track_lines < 50_000 {
+                            if track_ticks && track_lines < 50_000 {
                                 println!(
                                     "  TICKEV f={f} list={} ct {ct0}->{ct1} speed {speed} carry {}->{} eff {}",
                                     old[ix("battle_list_index")].unwrap_or(0), carry(&old), carry(&now),

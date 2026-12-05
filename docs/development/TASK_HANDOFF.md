@@ -41,9 +41,13 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Field names in play (--track-fields, --job-race, 2026-12-05): CT tick adds effective speed
   from 08131FF0; job rows match unit race 203/203; other array = 12 records (panel limited);
   rom_data_gameplay.md#field-names-in-ordinary-play, docs/changes/2026-12-05-unit-fields-in-play.json.
-- Missing: fields not yet seen changing (resistances, equipment, ability state, status
-  durations, KO counters); turn copies' shared charge_carry; interactive Wine look at the panel.
-- Resume: replays that equip/hit with statuses to watch those fields with --track-fields.
+- Gear/resistances/KOs (--equipment-names, --dump-unit): resistances = job slots 98/98;
+  equipped items job-appropriate; one KO updated kos_suffered/kos_inflicted
+  (docs/changes/2026-12-05-unit-gear-resistances-kos.json).
+- Missing: ability state +0x34 (undecoded), status durations, other removal counters, turn
+  copies' shared charge_carry; interactive Wine look at the panel.
+- Resume: replays where statuses land (royal-valley input cycle runs to frame ~13,250;
+  slots 7/8/12 stall with that cycle) and decode +0x34 against ability AP costs.
 
 ### U31-P0-UPSTREAM-AUDIT
 
