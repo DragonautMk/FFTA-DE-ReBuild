@@ -52,9 +52,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   confuse 93, doom 170/171, addle 132 also set to 3, -1 at target turns; sleep ends on damage
   (rom_data_gameplay.md#which-jobs-inflict-each-status, docs/changes/2026-12-05-status-classes.json).
 - Ability state +0x34: bit 7 learned, bits 0-6 AP/10 vs race entry byte 7 (1,930+49 bytes);
-  --rng-seed: 116 replays saw Stop (set to 2) and protect
+  --rng-seed: 116 replays saw Stop (set to 2) and protect; 102 Archer/Totema replays saw
+  immobilize and disable (3; disable ends only on KO)
   (docs/changes/2026-12-05-ability-state-and-stop.json).
-- Missing: immobilize/disable/zombie (no Archer enemies in the states), AP gain, 0xE4 bytes,
+- Missing: zombie/blind/poison/toad, AP gain, 0xE4 bytes,
   removal counters; turn copies' shared charge_carry.
 - Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
   (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.

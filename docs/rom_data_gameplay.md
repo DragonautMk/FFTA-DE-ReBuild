@@ -8616,8 +8616,9 @@ abilities by the same effect id or by their names (marked *inferred*).
 | shell | 45 | White Mage (Shell) | observed |
 | protect | 78 | White Mage (Protect) | observed |
 | stop | 48, 47 | Time Mage (Stop 48, observed); Assassin (Shadowbind), Juggler (Ring), Runeseeker (Stillness), Gunner (Stopshot 47) | observed once |
-| disable | 27 | Ninja (Earth Veil), Totema (Spellbind); monster Hand Slap | inferred: listed with slow, never set |
-| blind, poison, toad, immobilize, zombie | — | see `--abilities` output | inferred |
+| immobilize | 73 | Archer (Aim: Legs) | observed |
+| disable | 69, 27 | Archer (Aim: Arm 69, observed); Ninja (Earth Veil 27), Totema (Spellbind 27), monster Hand Slap 27: never set | observed |
+| blind, poison, toad, zombie | — | see `--abilities` output | inferred |
 
 Nightmare carries both 170 and 97 and set doom and sleep. Earth Veil carries 103
 and 27 but set only slow.
@@ -8656,8 +8657,17 @@ Time Mage battle with 4 seeds, 15,000 frames each (116 runs):
 - A knockout cleared doom (Omega: HP 210 → 0, doom 2 → 0, `kos_suffered` 0 → 1). No
   doom countdown reached 0 within the replays.
 
-Still not observed: immobilize, disable, zombie, blind, poison and toad. The enemies
-that know Aim: Legs/Arm (Archer) and Zombify do not appear in these battles.
+A third pass replayed the 34 summarized battle states with an enemy Archer or Totema,
+with three RNG seeds each (102 runs, 15,000 frames):
+
+- Aim: Legs set `immobilize_duration` to 3 (22 times); all 44 decrements and 20 clears
+  fell at the target's own turn, so immobilize lasts its three turns.
+- Aim: Arm set `disable_duration` to 3 (2 times). Damage did not end it (26 → 16 → 7
+  HP kept 3 → 2), but a knockout cleared it in the same frame both times.
+- Shell was set 62 times; its 80 decrements and 8 clears were all at the target's turn.
+- No Totema used Spellbind.
+
+Still not observed: zombie, blind, poison and toad.
 
 ### AI ability evaluator at runtime
 

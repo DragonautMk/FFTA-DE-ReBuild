@@ -194,8 +194,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Ability state `+0x34`: bit 7 learned, bits 0–6 AP in tens against the race entry's
     cost (1,930 + 49 bytes agree); 116 seeded replays observed stop (set to 2) and protect
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: observe immobilize, disable and
-    zombie, AP gain and the removal counters, and explain `0xE4` ability bytes and the turn
+  - [ ] Parent criterion carried in from DREF-05, remainder: observe zombie (Archer Aim: Legs/Arm
+    set immobilize and disable to 3: [status jobs](../rom_data_gameplay.md#which-jobs-inflict-each-status)), AP gain and the removal counters, and explain `0xE4` ability bytes and the turn
     copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
