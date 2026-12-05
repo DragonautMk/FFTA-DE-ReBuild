@@ -32,7 +32,7 @@ pub fn draw(view: &Display<'_>, pixels: &mut [[u8; 4]], width: usize, height: us
     canvas.text(margin, 10.0, view.language.text("Unit panel"), [232, 224, 195], 20.0, true, available);
     canvas.text(margin, 35.0, view.status, [181, 204, 205], 13.0, false, available);
     cells(&mut canvas, margin, 56.0, view.header, [231, 210, 147], available);
-    let bottom = (h - 40.0).max(76.0);
+    let bottom = (h - 24.0).max(76.0);
     let capacity = ((bottom - 76.0 + 1.0) / 17.0).max(0.0) as usize;
     let shown = if view.rows.len() > capacity { capacity.saturating_sub(1) } else { view.rows.len() };
     for (i, row) in view.rows.iter().take(shown).enumerate() {
@@ -42,7 +42,6 @@ pub fn draw(view: &Display<'_>, pixels: &mut [[u8; 4]], width: usize, height: us
         let more = crate::i18n::format(view.language, "… {count} more", &[("count", (view.rows.len() - shown).to_string())]);
         canvas.text(margin, 76.0 + shown as f32 * 17.0, &more, [165, 183, 187], 13.0, false, available);
     }
-    canvas.text(margin, (h - 34.0).max(0.0), view.language.text("* Reference name, not yet confirmed in play"), [165, 183, 187], 12.0, false, available);
     canvas.text(margin, (h - 18.0).max(0.0), view.language.text("Read-only view, refreshed four times a second  ·  Esc Hide"), [165, 183, 187], 12.0, false, available);
     canvas.finish(pixels);
 }
@@ -57,8 +56,8 @@ mod tests {
     fn panel_draws_localized_title_rows_and_notes() {
         let rows = ["0\tOther\t0\t12\t40\t300/576".to_string()];
         for (language, title, note) in [
-            (Language::default(), "Unit panel", "* Reference name, not yet confirmed in play"),
-            (Language::parse("it"), "Pannello unità", "* Nome del riferimento, non ancora confermato in gioco"),
+            (Language::default(), "Unit panel", "Read-only view, refreshed four times a second  ·  Esc Hide"),
+            (Language::parse("it"), "Pannello unità", "Vista in sola lettura, aggiornata quattro volte al secondo  ·  Esc Nascondi"),
         ] {
             let (w, h) = (640, 240);
             let mut px = vec![[0, 0, 0, 255]; w * h];
@@ -81,8 +80,8 @@ mod tests {
             .unwrap()
             .runs;
         let texts: Vec<&str> = runs.iter().map(|r| r.text.as_str()).collect();
-        // 240 px leave room for 7 rows: 6 rows and the remainder line.
-        assert!(texts.contains(&"5") && !texts.contains(&"6"), "{texts:?}");
-        assert!(texts.contains(&"… 14 more"), "{texts:?}");
+        // 240 px leave room for 8 rows: 7 rows and the remainder line.
+        assert!(texts.contains(&"6") && !texts.contains(&"7"), "{texts:?}");
+        assert!(texts.contains(&"… 13 more"), "{texts:?}");
     }
 }

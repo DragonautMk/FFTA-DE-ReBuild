@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "unit-fields-in-play",
+  "title": "Observe unit field names in ordinary play",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --track-fields` prints every changed stat of the live units each frame, and around each CT tick the turn copies' CT with the effective speed from `08131FF0`; `--job-race` checks unit race against the job catalog.",
+    "The unit panel reads 12 records of the other unit array instead of 24, so non-unit data past it no longer shows as units; job and speed lose their unconfirmed-name marks."
+  ],
+  "validation": [
+    "Two 6,000-frame EUR replays with Wait cycles: 328 of 2,031 and 218 of 1,523 CT increases equal the copy's effective speed (about 10 and 5 expected by chance).",
+    "`--job-race` on 18 private EUR states: 203 of 203 units match on active and base job; other-array slots 13–21 failed in 9 states before the limit.",
+    "Tests: `gba-core` ffta_units (2), `menu` unit_panel (3), `input-config` (41 plus catalog checks); `recomp` type-check with the pkg-config stub."
+  ],
+  "limitations": [
+    "Many CT changes in the turn copies, and the shared `charge_carry` movements, are not explained. Resistances, equipment, ability state, status durations and knockout counters were not seen changing. The recomp crate's own tests were not rerun in the container."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "crates/gba-core/src/ffta_units.rs",
+    "crates/menu/src/unit_panel.rs",
+    "crates/recomp/src/debug_unit_panel.rs",
+    "crates/input-config/languages/en.json",
+    "crates/input-config/languages/it.json",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -8451,8 +8451,10 @@ Results on the private EUR states in `debug_saves/` (2026-12-04):
 
 Confirmed by observation: `current_hp`, `max_hp`, `current_mp`, `max_mp`,
 `level`, `charge_time` (1000 marks the actor) and `battle_list_index`. The
-other names remain reference leads. Not established: the full capacity of the
-two live arrays, whether `020159EC` is fixed across battles, and the AI paths.
+other names remain reference leads; [field names in ordinary
+play](#field-names-in-ordinary-play) adds speed, jobs and others. Not established:
+the clan array's full capacity, whether `020159EC` is fixed across battles, and the
+AI paths.
 
 - **Every stat through the original getter.** `--call-getter` calls `080CB7FC`
   directly for all 69 stat ids. It does this for 24 slots of each live array, in
@@ -8465,13 +8467,13 @@ two live arrays, whether `020159EC` is fixed across battles, and the AI paths.
 
 ### Unit panel in play
 
-`gba_core::ffta_units::battle_view` reads the two live arrays (24 slots each)
-through `STAT_FIELDS` and the RNG state word `030034B0`. It hides slots with no
+`gba_core::ffta_units::battle_view` reads 24 clan slots and the other array's 12
+records through `STAT_FIELDS`, and the RNG state word `030034B0`. It hides slots with no
 maximum HP or a level outside 1–99, and sorts by `battle_list_index`. Turn
 struct word 0 counts as a battle only when it is 1–48. The desktop runtime shows
 the result in **Debug > Traces and inspectors > Unit panel**, a separate
 read-only window redrawn every 250 ms; it never writes guest memory or changes
-timing. Columns marked `*` (job, speed) keep the reference's names as leads.
+timing.
 
 On private EUR states rendered offline through the same code (2026-12-05), a
 desktop battle slot showed 12 units with list indices 0–11. The active unit at
@@ -8479,6 +8481,45 @@ level 3, HP 37/37, MP 28/28 had CT 1000, as the game's own turn display shows.
 The royal-valley phase-three scene showed no battle count and the enemy HP 576,
 470 and 475 recorded earlier. Outside battle the clan array holds the whole
 roster, so the panel lists more than 20 units there.
+
+### Field names in ordinary play
+
+`ffta_unit_probe --track-fields` prints every stat that changes in a live unit, frame by
+frame. At each entry of the CT tick `080A1694` it also snapshots the turn struct's
+copies, calls the speed getter `08131FF0` on each, and prints each copy's CT before and
+after the tick. `--job-race` compares each unit's `race` with the job catalog row
+(`metadata52`) of its `active_job` and `base_job`. Two 6,000-frame replays ran with
+**Wait** taken every 400 frames: slot-8 (Down, Down, then A four times) and
+royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
+2026-12-05:
+
+- **Speed.** Many ticks add exactly the effective speed returned by `08131FF0`:
+  328 of 2,031 CT increases in slot-8 and 218 of 1,523 in royal-valley. If the step
+  were another unit's speed, about 10 and 5 would match. The effective speed equals
+  the `speed` field for 20 of 22 units; two show 110 → 115 and 133 → 135. The source
+  of those bonuses is not identified.
+- **CT in the copies and in the live units.** In the turn struct's copies, a unit
+  that reaches 1000 restarts at CT 0. Its `charge_carry` then refills by its
+  effective speed up to 500, and the overflow passes into CT (39 cases). In other
+  tick calls `charge_carry` moves together for every unit (for example 500 → 190 → 307)
+  and CT jumps by amounts that are not speed steps. The copies appear to simulate
+  the coming turn order. Those calls are not explained. The live units' `charge_time`
+  changes only at turn changes, where the game writes it back rounded to tens (838 →
+  840, 676 → 660) and resets the actor (1000 → 500 on **Wait**).
+- **Jobs.** In all 18 private states, every unit's `race` equals the race of its
+  `active_job` and `base_job` rows: 203 of 203 units, with many states copies of the
+  same scenes. Other-array slots 13–21 failed the check in 9 states (unit races such
+  as 153 or 195). This agrees with the reference's fixed array of twelve records
+  there, so the panel reads 12 slots of that array.
+- **Other changes seen.** `tile_x`/`tile_y` change when a unit moves. `current_hp`
+  drops during enemy turns (37 → 27, 241 → 127, 307 → 180). `experience` rises after
+  the unit acts (+6, +10). `recent_targets` became 255 for every unit at once and then
+  242 for one actor. `persistent_status_flags` went 1 → 129 for the six clan units at
+  one moment. One unit's `tile_height` toggles 0 ↔ 1 about every 400 frames, so that
+  name stays a lead.
+
+Not yet observed in play: the resistances, equipment, ability state, status
+durations and the knockout counters.
 
 ### AI ability evaluator at runtime
 

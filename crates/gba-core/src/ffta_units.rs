@@ -13,9 +13,13 @@ pub const CLAN_UNITS: u32 = 0x0200_0080;
 /// Other live units (enemies, guests), `0x108` bytes apart.
 pub const OTHER_UNITS: u32 = 0x0200_2fc4;
 pub const SLOT_STRIDE: u32 = 0x108;
-/// Slots scanned per array. The arrays' full capacity is not established; at most six
-/// slots of each were seen in use.
-pub const SLOTS_PER_ARRAY: u32 = 24;
+/// Clan slots scanned. Outside battle the array holds the roster; slots up to 19 were
+/// seen in use, and the array's full capacity is not established.
+pub const CLAN_SLOTS: u32 = 24;
+/// The other array is a fixed array of twelve records (the reference's battle sweep).
+/// In EUR states outside battle, slots 13–21 held data whose job race contradicts the
+/// unit race, so slots past 11 are not units.
+pub const OTHER_SLOTS: u32 = 12;
 /// Turn struct; its first word held the battle's unit count in every observed battle.
 pub const TURN_STRUCT: u32 = 0x0201_59ec;
 /// RNG state word (IWRAM).
@@ -30,7 +34,9 @@ pub enum Side {
 }
 
 /// One live unit. HP, MP, level, charge time and list index were confirmed against the
-/// game's own display; `active_job` and `speed` keep the reference's names as leads.
+/// game's own display. `active_job` names a job row of the unit's race, and `speed` is the
+/// base of the effective speed the CT tick adds (docs/rom_data_gameplay.md, "Field names
+/// in ordinary play").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unit {
     pub side: Side,
@@ -118,7 +124,10 @@ pub fn battle_view(ewram: &[u8], iwram: &[u8]) -> BattleView {
     let count = word(ewram, iwram, TURN_STRUCT).filter(|n| (1..=MAX_UNITS).contains(n));
     let mut units: Vec<Unit> = [Side::Clan, Side::Other]
         .into_iter()
-        .flat_map(|side| (0..SLOTS_PER_ARRAY).filter_map(move |slot| unit(ewram, iwram, side, slot)))
+        .flat_map(|side| {
+            let slots = if side == Side::Clan { CLAN_SLOTS } else { OTHER_SLOTS };
+            (0..slots).filter_map(move |slot| unit(ewram, iwram, side, slot))
+        })
         .collect();
     units.sort_by_key(|u| (u.list_index, u.side == Side::Other, u.slot));
     BattleView {
@@ -159,6 +168,9 @@ mod tests {
         // A slot with HP but an impossible level stays hidden.
         put(&mut ewram, OTHER_UNITS + SLOT_STRIDE, "max_hp", 50);
         put(&mut ewram, OTHER_UNITS + SLOT_STRIDE, "level", 0);
+        // Past the other array's twelve records nothing is a unit.
+        put(&mut ewram, OTHER_UNITS + OTHER_SLOTS * SLOT_STRIDE, "max_hp", 50);
+        put(&mut ewram, OTHER_UNITS + OTHER_SLOTS * SLOT_STRIDE, "level", 5);
         ewram[(TURN_STRUCT & 0x3ffff) as usize] = 2;
         iwram[(RNG_STATE & 0x7fff) as usize..][..4].copy_from_slice(&0x1234_5678u32.to_le_bytes());
         let view = battle_view(&ewram, &iwram);

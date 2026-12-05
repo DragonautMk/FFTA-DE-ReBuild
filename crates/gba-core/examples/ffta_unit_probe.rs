@@ -6,6 +6,10 @@
 //! Usage: ffta_unit_probe ROM FRAMES STATE... [--keys FRAME:HEX,...] [--shots FRAME,...]
 //! `--shots` writes the frame buffer as PPM into `FFTA_PROBE_PREVIEW_DIR` (keep it in scratch).
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
+//! `--job-race` compares each live unit's `race` with the race of its `active_job` and
+//! `base_job` rows in the job catalog (`metadata52`).
+//! `--track-fields` prints, after every frame, each stat that changed in a live unit
+//! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play.
 // The watch options are used only with `--features rom-data-read-audit`;
 // without it they are refused, so their settings stay unread.
 #![cfg_attr(not(feature = "rom-data-read-audit"), allow(unused_variables, unused_assignments))]
@@ -20,6 +24,10 @@ const CT_TICK: u32 = 0x080a_1694;
 const TURN_MANAGER: u32 = 0x080a_1774;
 const TURN_DRIVER: u32 = 0x080a_18f8;
 const SLOT_STRIDE: u32 = 0x108;
+/// EUR speed getter called by the turn functions (`unit` in r0).
+const SPEED_GETTER: u32 = 0x0813_1ff0;
+/// Turn struct `020159EC`: word 0 counts the units, then one 0x108-byte copy per unit.
+const TURN_COPIES: u32 = 0x0201_59f0;
 /// EUR copy of the reference AI ability evaluator `(user, target, ability, flag)` and its
 /// 92-case effect dispatch (`mov pc, r0` with index `*(u16 *)ability - 1`).
 const EVALUATOR: u32 = 0x080c_6b58;
@@ -112,13 +120,18 @@ fn evaluate_variant(m: &mut Machine, saved: &[u8], edit: impl Fn(&mut Machine)) 
 /// Call the original unit-stat getter directly: from a saved machine, in System mode with
 /// IRQs masked, run `GETTER(unit, stat)` until it returns to a sentinel address.
 fn call_getter(m: &mut Machine, saved: &[u8], unit: u32, stat: u32) -> Option<u32> {
+    call_thumb(m, saved, GETTER, unit, stat)
+}
+
+/// Call any original Thumb function `(r0, r1)` the same way as [`call_getter`].
+fn call_thumb(m: &mut Machine, saved: &[u8], function: u32, r0: u32, r1: u32) -> Option<u32> {
     const SENTINEL: u32 = 0x0800_0000;
     m.load_state(saved).ok()?;
     m.cpu.set_cpsr((m.cpu.cpsr & !0x1f) | 0x1f | 0x80 | 0x20);
-    m.cpu.regs[0] = unit;
-    m.cpu.regs[1] = stat;
+    m.cpu.regs[0] = r0;
+    m.cpu.regs[1] = r1;
     m.cpu.regs[14] = SENTINEL | 1;
-    m.cpu.regs[15] = GETTER;
+    m.cpu.regs[15] = function;
     for _ in 0..100_000 {
         m.step();
         if m.cpu.regs[15] == SENTINEL {
@@ -238,6 +251,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut watch_ai_bytes = false;
     let mut dump_candidates = false;
     let mut call_all_stats = false;
+    let mut track_fields = false;
+    let mut job_race = false;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -245,6 +260,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--job-race" {
+            job_race = true;
+        } else if a == "--track-fields" {
+            track_fields = true;
         } else if a == "--reg-at" {
             for item in it.next().ok_or("--reg-at PC:REG,... (hex PC, decimal register)")?.split(',') {
                 let (pc, reg) = item.split_once(':').ok_or("--reg-at PC:REG")?;
@@ -316,6 +335,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("STATE {path}: not loaded ({e})");
             continue;
         }
+        if job_race {
+            let jobs = gba_core::rom_data::metadata52::Catalog::from_rom(&m.bus.rom)?.decoded;
+            let race_of = |row: u32| {
+                let p = gba_core::rom_data::metadata52::property_index("race")?;
+                jobs.records.get(row as usize)?.packed_property(p)
+            };
+            let (mut same, mut differ) = (BTreeMap::<&str, u32>::new(), Vec::new());
+            for u in gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram).units {
+                let get = |n| field(&m, u.address, usize::from(unit_stats::stat_index(n).unwrap_or(0)));
+                let race = get("race");
+                for name in ["active_job", "base_job"] {
+                    let job = get(name).unwrap_or(u32::MAX);
+                    if race_of(job).is_some() && race_of(job) == race {
+                        *same.entry(name).or_default() += 1;
+                    } else {
+                        differ.push(format!("{:08x} {name} {job} job race {:?} unit race {race:?}", u.address, race_of(job)));
+                    }
+                }
+            }
+            let slots: Vec<String> = gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram)
+                .units
+                .iter()
+                .map(|u| format!("{}{}", if u.side == gba_core::ffta_units::Side::Clan { "c" } else { "o" }, u.slot))
+                .collect();
+            println!("JOBRACE {path}: same {same:?} differ {} slots {}", differ.len(), slots.join(","));
+            for d in differ.iter().take(12) {
+                println!("  JOBRACE differ {d}");
+            }
+        }
         if call_all_stats {
             // Every stat of every slot in both live arrays, through the original getter,
             // compared with the static layout's direct read.
@@ -381,6 +429,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut priority_pending = Vec::<(u32, u32, u32, bool)>::new();
         let mut trace_pending = Vec::<(u32, u32, u32, u32, u32)>::new();
         let mut always_pending = Vec::<(u32, u32, u32, [u32; 4], u32, String)>::new();
+        let mut tracked = BTreeMap::<u32, Vec<Option<u32>>>::new();
+        let mut track_lines = 0usize;
+        // CT tick calls: (return, sp, per copy (address, fields before)); outcome counts.
+        let mut tick_pending = Vec::<(u32, u32, Vec<(u32, Vec<Option<u32>>, Option<u32>)>)>::new();
+        let mut tick_outcomes = BTreeMap::<String, u32>::new();
         for f in 0..frames {
             m.bus.keys = keys.iter().rev().find(|(at, _)| *at <= f).map_or(0x3ff, |k| k.1);
             m.bus.frame_ready = false;
@@ -407,6 +460,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         ));
                                     }
                                 }
+                            }
+                        }
+                    }
+                    if let Some(i) = tick_pending.iter().rposition(|p| p.0 == pc && p.1 == sp) {
+                        let (_, _, before) = tick_pending.remove(i);
+                        let ix = |n| usize::from(unit_stats::stat_index(n).unwrap_or(0));
+                        for (address, old, effective) in before {
+                            let now: Vec<Option<u32>> = (0..STAT_COUNT).map(|s| field(&m, address, s)).collect();
+                            let (ct0, ct1) = (old[ix("charge_time")].unwrap_or(0), now[ix("charge_time")].unwrap_or(0));
+                            let speed = old[ix("speed")].unwrap_or(0);
+                            let delta = ct1 as i64 - ct0 as i64;
+                            let outcome = if effective.is_some_and(|e| delta == i64::from(e)) { "ct+=effective".to_string() }
+                                else if delta == i64::from(speed) { "ct+=speed".to_string() }
+                                else if delta == 0 { "ct unchanged".to_string() }
+                                else { format!("ct {ct0}->{ct1} speed {speed}") };
+                            *tick_outcomes.entry(outcome).or_default() += 1;
+                            let carry = |v: &[Option<u32>]| v[ix("charge_carry")].unwrap_or(0);
+                            if track_lines < 50_000 {
+                                println!(
+                                    "  TICKEV f={f} list={} ct {ct0}->{ct1} speed {speed} carry {}->{} eff {}",
+                                    old[ix("battle_list_index")].unwrap_or(0), carry(&old), carry(&now),
+                                    effective.map_or(-1, i64::from)
+                                );
+                                track_lines += 1;
+                            }
+                            for s in (0..STAT_COUNT).filter(|&s| s != ix("charge_time") && old[s] != now[s]) {
+                                *tick_outcomes.entry(format!("also changed {}", STAT_NAMES[s])).or_default() += 1;
                             }
                         }
                     }
@@ -550,7 +630,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             unit: r0,
                             stat: (m.cpu.regs[1] & 0xff) as usize,
                         }),
-                        CT_TICK => *r.battle.entry(("ct_tick", r0)).or_default() += 1,
+                        CT_TICK => {
+                            *r.battle.entry(("ct_tick", r0)).or_default() += 1;
+                            if track_fields {
+                                let count = peek(&m, r0, 4).unwrap_or(0).min(48);
+                                let saved = m.save_state()?;
+                                let copies = (0..count)
+                                    .map(|k| {
+                                        let a = r0 + 4 + k * SLOT_STRIDE;
+                                        let fields = (0..STAT_COUNT).map(|s| field(&m, a, s)).collect();
+                                        let effective = call_thumb(&mut m, &saved, SPEED_GETTER, a, 0);
+                                        (a, fields, effective)
+                                    })
+                                    .collect();
+                                m.load_state(&saved)?;
+                                tick_pending.push((m.cpu.regs[14] & !1, m.cpu.regs[13], copies));
+                            }
+                        }
                         TURN_MANAGER => *r.battle.entry(("turn_manager", r0)).or_default() += 1,
                         TURN_DRIVER => *r.battle.entry(("turn_driver", r0)).or_default() += 1,
                         _ => {}
@@ -568,6 +664,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     entry.0 += 1;
                     if entry.1 == 0 {
                         entry.1 = m.bus.frames - start;
+                    }
+                }
+            }
+            if track_fields {
+                // Address-typed stats are pointers into the slot; only loaded values can change.
+                // Live units, then the turn struct's copies (`TURN_COPIES`, one per counted unit).
+                let view = gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram);
+                let copies = (0..view.unit_count.unwrap_or(0)).map(|k| (TURN_COPIES + k * SLOT_STRIDE, true));
+                let watched: Vec<(u32, bool)> = view.units.iter().map(|u| (u.address, false)).chain(copies).collect();
+                for (address, copy) in watched {
+                    let now: Vec<Option<u32>> = (0..STAT_COUNT)
+                        .map(|s| (STAT_FIELDS[s].1 != Access::Address).then(|| field(&m, address, s)).flatten())
+                        .collect();
+                    let list = now[usize::from(unit_stats::stat_index("battle_list_index").unwrap_or(0))].unwrap_or(0);
+                    let u = (list, address);
+                    let kind = if copy { "COPY" } else { "UNIT" };
+                    match tracked.insert(address, now.clone()) {
+                        None => {
+                            let all: Vec<String> = (0..STAT_COUNT)
+                                .filter_map(|s| now[s].map(|v| format!("{}={v}", STAT_NAMES[s])))
+                                .collect();
+                            println!("  {kind} f={f} list={} addr={:08x} {}", u.0, u.1, all.join(" "));
+                        }
+                        Some(before) => {
+                            for s in (0..STAT_COUNT).filter(|&s| before[s] != now[s]) {
+                                if track_lines < 50_000 {
+                                    println!(
+                                        "  FIELD f={f} list={} addr={:08x} {} {}->{}",
+                                        u.0, u.1, STAT_NAMES[s],
+                                        before[s].map_or(-1, |v| v as i64), now[s].map_or(-1, |v| v as i64)
+                                    );
+                                }
+                                track_lines += 1;
+                            }
+                        }
                     }
                 }
             }
@@ -592,6 +723,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         for d in &r.disagree {
             println!("  DISAGREE {d}");
+        }
+        for (outcome, n) in &tick_outcomes {
+            println!("  TICK {outcome} x{n}");
         }
         let used: Vec<String> =
             r.stats.iter().map(|(s, n)| format!("{}={n}", STAT_NAMES[*s])).collect();

@@ -175,9 +175,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Gameplay panel (from DREF-09): **Debug > Traces and inspectors > Unit panel** shows
     the live units' typed fields and the RNG state word, read-only
     ([unit panel](../rom_data_gameplay.md#unit-panel-in-play)).
-  - [ ] Parent criterion carried in from DREF-05: observe the semantic field names in
-    ordinary use. HP, MP, level, CT and list index are confirmed; job, speed and the other
-    fields remain reference leads.
+  - [x] Field names in ordinary play (`--track-fields`, `--job-race`): the CT tick adds the
+    effective speed from `08131FF0` (328 and 218 exact steps in two replays); 203 of 203
+    units' job rows have the unit's race; the other array holds 12 records. Position, HP
+    and experience change as named ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: observe the fields not yet seen
+    changing (resistances, equipment, ability state, status durations, knockout counters)
+    and explain the turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

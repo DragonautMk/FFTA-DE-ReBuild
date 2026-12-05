@@ -13,7 +13,7 @@ pub(crate) fn presentation(view: &BattleView, language: Language) -> (String, St
         Some(count) => tr(language, "Battle: {count} units  ·  RNG state {rng}", &[("count", count.to_string()), ("rng", rng)]),
         None => tr(language, "No battle detected  ·  RNG state {rng}", &[("rng", rng)]),
     };
-    let header = language.text("List\tSide\tSlot\tJob*\tLv\tHP\tMP\tCT\tSpeed*").to_string();
+    let header = language.text("List\tSide\tSlot\tJob\tLv\tHP\tMP\tCT\tSpeed").to_string();
     let rows = view.units.iter().map(|u| {
         let side = language.text(match u.side { Side::Clan => "Clan", Side::Other => "Other" });
         format!("{}\t{}\t{}\t{}\t{}\t{}/{}\t{}/{}\t{}\t{}",
