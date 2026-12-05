@@ -10,6 +10,8 @@
 //! `base_job` rows in the job catalog (`metadata52`).
 //! `--equipment-names SELECTOR` prints each live unit's job name and the names of its five
 //! equipped items, reading item text ids (item record offset 0) through text selector N.
+//! `--summary` prints one line per state: battle unit count, then side, level and job of
+//! each live unit.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
 //! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play;
@@ -77,6 +79,20 @@ fn field(m: &Machine, unit: u32, stat: usize) -> Option<u32> {
 /// Desktop slot envelope (`FFTA-SL1/2/3`): magic, u64 core length, preview SHA-256, a
 /// 240x160 RGBA preview, then the core state (which carries its own checksum). The preview
 /// is written beside the scratch directory given by `FFTA_PROBE_PREVIEW_DIR` as PPM.
+/// English text `id` of text selector `selector` (0 abilities, 1 jobs and items).
+fn rom_text(rom: &[u8], selector: usize, id: u32) -> String {
+    use gba_core::rom_data::text_catalogs::{POINTER_COUNTS, POINTER_ROOTS};
+    if selector >= POINTER_COUNTS.len() || id as usize >= POINTER_COUNTS[selector] {
+        return format!("<{id}>");
+    }
+    let slot = (POINTER_ROOTS[selector][0] + 4 * id) as usize;
+    let Some(word) = rom.get(slot..slot + 4) else { return format!("<{id}>") };
+    let at = (u32::from_le_bytes(word.try_into().unwrap_or([0; 4])) & 0x01ff_ffff) as usize;
+    rom.get(at..)
+        .and_then(|b| gba_core::rom_data::text_short::Text::decode(b, at as u32).ok())
+        .map_or(format!("<{id}>"), |(t, _)| t.readable().replace("{40}{73}", " "))
+}
+
 fn unwrap_slot<'a>(bytes: &'a [u8], path: &str) -> Result<&'a [u8], String> {
     const PREVIEW: usize = 240 * 160 * 4;
     const PREFIX: usize = 48 + PREVIEW;
@@ -260,6 +276,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut track_ticks = false;
     let mut equipment_names: Option<usize> = None;
     let mut dump_unit: Option<(u32, u32)> = None;
+    let mut summary = false;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
@@ -267,6 +284,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--summary" {
+            summary = true;
         } else if a == "--dump-unit" {
             let spec = it.next().ok_or("--dump-unit START-END")?;
             let (lo, hi) = spec.split_once('-').ok_or("--dump-unit START-END")?;
@@ -354,6 +373,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("STATE {path}: not loaded ({e})");
             continue;
         }
+        if summary {
+            let view = gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram);
+            let units: Vec<String> = view
+                .units
+                .iter()
+                .map(|u| format!("{}{}:L{}:J{}", if u.side == gba_core::ffta_units::Side::Clan { "c" } else { "o" }, u.slot, u.level, u.active_job))
+                .collect();
+            println!("SUMMARY {path} count={:?} {}", view.unit_count, units.join(" "));
+        }
         if let Some((lo, hi)) = dump_unit {
             for u in gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram).units {
                 let bytes: String = (lo..hi).map(|o| format!("{:02x}", peek(&m, u.address + o, 1).unwrap_or(0))).collect();
@@ -362,19 +390,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         if let Some(selector) = equipment_names {
-            use gba_core::rom_data::text_catalogs::{POINTER_COUNTS, POINTER_ROOTS};
             let rom = &m.bus.rom;
-            let text = |selector: usize, id: u32| -> String {
-                if selector >= POINTER_COUNTS.len() || id as usize >= POINTER_COUNTS[selector] {
-                    return format!("<{id}>");
-                }
-                let slot = (POINTER_ROOTS[selector][0] + 4 * id) as usize;
-                let Some(word) = rom.get(slot..slot + 4) else { return format!("<{id}>") };
-                let at = (u32::from_le_bytes(word.try_into().unwrap()) & 0x01ff_ffff) as usize;
-                rom.get(at..)
-                    .and_then(|b| gba_core::rom_data::text_short::Text::decode(b, at as u32).ok())
-                    .map_or(format!("<{id}>"), |(t, _)| t.readable())
-            };
+            let text = |selector: usize, id: u32| rom_text(rom, selector, id);
             let jobs = gba_core::rom_data::metadata52::Catalog::from_rom(rom)?.decoded;
             let job_name = gba_core::rom_data::metadata52::property_index("name_text_id").unwrap_or(0);
             let item_text = |item: u32| {
@@ -487,6 +504,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut trace_pending = Vec::<(u32, u32, u32, u32, u32)>::new();
         let mut always_pending = Vec::<(u32, u32, u32, [u32; 4], u32, String)>::new();
         let mut tracked = BTreeMap::<u32, Vec<Option<u32>>>::new();
+        let abilities = if track_fields { Some(gba_core::rom_data::metadata28::Catalog::from_rom(&m.bus.rom)?.decoded) } else { None };
+        let ability_name = |m: &Machine, id: u32| -> String {
+            match abilities.as_ref().and_then(|a| a.lookup(id, 0)) {
+                Some(l) if id != 0 => rom_text(&m.bus.rom, 0, l.value()),
+                _ => String::new(),
+            }
+        };
         let mut track_lines = 0usize;
         // CT tick calls: (return, sp, per copy (address, fields before)); outcome counts.
         let mut tick_pending = Vec::<(u32, u32, Vec<(u32, Vec<Option<u32>>, Option<u32>)>)>::new();
@@ -747,10 +771,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Some(before) => {
                             for s in (0..STAT_COUNT).filter(|&s| before[s] != now[s]) {
                                 if track_lines < 50_000 {
+                                    let ability = peek(&m, TURN_COPIES + 0xc, 2).unwrap_or(0);
                                     println!(
-                                        "  FIELD f={f} list={} addr={:08x} {} {}->{}",
+                                        "  FIELD f={f} list={} addr={:08x} {} {}->{} ability={ability}:{}",
                                         u.0, u.1, STAT_NAMES[s],
-                                        before[s].map_or(-1, |v| v as i64), now[s].map_or(-1, |v| v as i64)
+                                        before[s].map_or(-1, |v| v as i64), now[s].map_or(-1, |v| v as i64),
+                                        ability_name(&m, ability)
                                     );
                                 }
                                 track_lines += 1;

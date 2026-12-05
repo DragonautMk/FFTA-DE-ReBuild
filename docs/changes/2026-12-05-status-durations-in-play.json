@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "slug": "status-durations-in-play",
+  "title": "Measure status durations in advanced battles",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --summary` prints each state's battle unit count and every live unit's side, level and job, to find states with advanced units; every `--track-fields` change line now names the ability being resolved (turn struct `+0x10`).",
+    "rom_data_gameplay.md tabulates which abilities set which status durations, who used them, and when the durations fall."
+  ],
+  "validation": [
+    "`--summary` over all 3,204 unique `.ffstate` files under debug_saves (38 s, 14 processes): 1,334 load on EUR, 175 in battle, four battles with clan units at level 35–50.",
+    "13 replays of those battles (12,000 frames each) plus royal-valley: silence, charm, slow and haste were set to 3 by Silenshot, Charmshot, Earth Veil and Haste; 3 of 3 decrements fell in the frame the target's CT reached 1000; charm ended when the unit took damage."
+  ],
+  "limitations": [
+    "Stop, sleep, confuse, immobilize, disable, addle, doom and zombie were not inflicted. Five replays stalled because the input cycle did not match their screens. Results come from the interpreter, not from screen confirmation."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

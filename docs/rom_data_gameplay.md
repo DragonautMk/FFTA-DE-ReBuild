@@ -8543,9 +8543,43 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   one enemy's `current_mp` fell 241 → 217 while two clan units lost HP in the same and
   next frame, as an area spell would.
 
-Not yet observed in play: the ability state, the status durations and the other
-removal counters. The other three long replays (slots 7, 8 and 12) stopped changing
+Not yet observed in play: the ability state, most status durations (see below) and
+the other removal counters. The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
+
+### Status durations in play
+
+To find states with advanced units, `ffta_unit_probe --summary` loaded every
+`.ffstate` under `debug_saves/`: 5,164 files, 3,204 unique by SHA-256. 1,334 load
+on EUR and 175 are in battle, with nine distinct unit compositions. Four of those
+battles have clan units at level 35–50. Their enemies include an Assassin, a Gunner,
+an Illusionist, an Alchemist, a Time Mage and Red, Blue, White and Black Mages.
+Thirteen states from those four battles ran for 12,000 frames with the **Wait**
+cycle and `--track-fields`. Every changed-field line now also names the ability
+being resolved: halfword `+0x10` of the turn struct, named through the ability
+catalog and text selector 0.
+
+The actor is the live unit whose `charge_time` was 1000 at that frame (2026-12-05):
+
+| Field | Change | Ability | Actor → target |
+|---|---|---|---|
+| `silence_duration` | 0 → 3 | 241 Silenshot | enemy Gunner → Soldier (Marche) |
+| `charm_duration` | 0 → 3 | 239 Charmshot | enemy Gunner → Soldier |
+| `slow_duration` | 0 → 3 | 151 Earth Veil | enemy Ninja → clan Black Mage |
+| `haste_duration` | 0 → 3 | 42 Haste | enemy Time Mage → enemy Alchemist, and itself |
+| `kos_suffered` / `kos_inflicted` | +1 each | 0 (attack) | an enemy Assassin was knocked out during its own attack turn, and the Soldier's count went 154 → 155 (consistent with a counter-attack; not confirmed on screen) |
+| `kos_suffered` / `kos_inflicted` | +1 each | 328 Alpha | royal-valley enemy Li-grim → clan Black Mage |
+
+- Every status was set to 3. Each decrement (silence 3 → 2, haste 3 → 2 → 1: 3 of 3)
+  happened in the frame the target's own `charge_time` reached 1000. The durations
+  therefore count the unit's turns, not time.
+- `charm_duration` went 3 → 0 in the frame the charmed unit lost 76 HP, so damage
+  ends charm.
+- `kos_inflicted` is a running total: the Soldier's was already 154.
+
+Not observed: stop, sleep, confuse, immobilize, disable, addle, doom and zombie. Five
+of the 13 replays stopped changing early because the input cycle did not match their
+screens.
 
 ### AI ability evaluator at runtime
 

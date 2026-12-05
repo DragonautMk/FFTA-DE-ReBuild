@@ -8,5 +8,6 @@ Each line links its record and the full text in the monthly history
 - 2026-12-05 — Check every unit stat through the original getter ([record](docs/changes/2026-12-05-unit-getter-all-stats.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Check unit resistances, equipment and knockout counters ([record](docs/changes/2026-12-05-unit-gear-resistances-kos.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Observe unit field names in ordinary play ([record](docs/changes/2026-12-05-unit-fields-in-play.json), [details](docs/changelog/2026-12.md))
+- 2026-12-05 — Measure status durations in advanced battles ([record](docs/changes/2026-12-05-status-durations-in-play.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Show live battle units and the RNG state in a debug panel ([record](docs/changes/2026-12-05-live-unit-panel.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Read the announcement case rules ([record](docs/changes/2026-12-05-announcement-case-rules.json), [details](docs/changelog/2026-12.md))

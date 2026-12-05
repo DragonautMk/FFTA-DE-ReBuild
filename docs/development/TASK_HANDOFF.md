@@ -44,10 +44,14 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Gear/resistances/KOs (--equipment-names, --dump-unit): resistances = job slots 98/98;
   equipped items job-appropriate; one KO updated kos_suffered/kos_inflicted
   (docs/changes/2026-12-05-unit-gear-resistances-kos.json).
-- Missing: ability state +0x34 (undecoded), status durations, other removal counters, turn
-  copies' shared charge_carry; interactive Wine look at the panel.
-- Resume: replays where statuses land (royal-valley input cycle runs to frame ~13,250;
-  slots 7/8/12 stall with that cycle) and decode +0x34 against ability AP costs.
+- User opened the unit panel live (2026-12-05): works.
+- Status durations (--summary over 3,204 unique states; 13 advanced-battle replays): Silenshot,
+  Charmshot, Earth Veil, Haste set silence/charm/slow/haste to 3; -1 at each target turn (CT
+  1000); damage ends charm (rom_data_gameplay.md#status-durations-in-play).
+- Missing: ability state +0x34 (undecoded); stop/sleep/confuse/immobilize/disable/addle/doom/
+  zombie and removal counters not seen; turn copies' shared charge_carry.
+- Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
+  (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
 
 ### U31-P0-UPSTREAM-AUDIT
 

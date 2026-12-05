@@ -184,9 +184,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     name job-appropriate gear (monsters carry none); a KO raised the victim's `kos_suffered`
     and the attacker's `kos_inflicted` in the same frame
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [x] Status durations in play (`--summary` over 3,204 unique states, then 13 advanced-battle
+    replays): Silenshot, Charmshot, Earth Veil and Haste set silence, charm, slow and haste to
+    3, which falls by one at each of the target's turns; damage ends charm
+    ([status durations](../rom_data_gameplay.md#status-durations-in-play)).
   - [ ] Parent criterion carried in from DREF-05, remainder: decode the ability state
-    (`+0x34`), observe status durations and the other removal counters, and explain the
-    turn copies' `charge_carry`.
+    (`+0x34`), observe the remaining statuses (stop, sleep, confuse, immobilize, disable,
+    addle, doom, zombie) and removal counters, and explain the turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph
