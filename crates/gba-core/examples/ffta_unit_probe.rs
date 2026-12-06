@@ -10,6 +10,7 @@
 //! `--save-ram PATH` writes EWRAM then IWRAM after the last frame (scratch only).
 //! `--track-raw` prints every changed byte of the live unit slots (`RAW f=.. addr off:old->new`)
 //! with the ability being resolved, for state kept outside the named fields.
+//! `--ram-poke ADDR:BYTE,...` (hex) writes RAM bytes after loading, for scratch experiments.
 //! `--rng-seed HEX` overwrites the RNG word at `0x030034B0` after loading, to vary AI choices.
 //! `--auto-wait` replaces `--keys` with a closed loop: every 12 frames it presses Down
 //! until the battle command cursor (`MENU_CURSOR`) is on Wait (2), then A. Every clan
@@ -304,6 +305,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut auto_wait = false;
     let mut rng_seed: Option<u32> = None;
     let mut track_raw = false;
+    let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
     let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
     let mut raw_lines = 0usize;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
@@ -313,6 +315,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--ram-poke" {
+            for item in it.next().ok_or("--ram-poke ADDR:BYTE,...")?.split(',') {
+                let (at, v) = item.split_once(':').ok_or("--ram-poke ADDR:BYTE")?;
+                ram_pokes.push((u32::from_str_radix(at, 16)?, u8::from_str_radix(v, 16)?));
+            }
         } else if a == "--allow-usa" {
         } else if a == "--track-raw" {
             track_raw = true;
@@ -552,6 +559,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if !pokes.is_empty() && experiments > 0 {
             return Err("--rom-poke cannot be combined with --ai-variants (state reloads check the ROM)".into());
+        }
+        for &(at, value) in &ram_pokes {
+            let (mem, mask): (&mut [u8], u32) = match at >> 24 {
+                0x02 => (&mut m.bus.ewram, 0x3ffff),
+                0x03 => (&mut m.bus.iwram, 0x7fff),
+                _ => return Err("--ram-poke address must be in EWRAM or IWRAM".into()),
+            };
+            mem[(at & mask) as usize] = value;
         }
         if let Some(seed) = rng_seed {
             poke16(&mut m, gba_core::ffta_units::RNG_STATE, seed as u16);

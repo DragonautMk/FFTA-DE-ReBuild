@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-06 — Measure AP gain on the ability-state bytes ([record](docs/changes/2026-12-06-ap-gain.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Check every unit stat through the original getter ([record](docs/changes/2026-12-05-unit-getter-all-stats.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Check unit resistances, equipment and knockout counters ([record](docs/changes/2026-12-05-unit-gear-resistances-kos.json), [details](docs/changelog/2026-12.md))
 - 2026-12-05 — Observe unit field names in ordinary play ([record](docs/changes/2026-12-05-unit-fields-in-play.json), [details](docs/changelog/2026-12.md))

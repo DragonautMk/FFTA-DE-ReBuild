@@ -8550,11 +8550,28 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
     list. Their origin (an AP cap or an edited save) is not established; they are
     excluded from the counts.
 
-  AP gain was not observed. The USA Prison Break results screen (debug-save slot 62,
-  **40 AP** shown) was advanced with A through the rewards to the map; no write
-  reached the clan array (`--watch-writes 02000080-02001940`, `--allow-usa`), and
-  that clan has `0xEE` everywhere. The EUR dispatch-return saves (slots 1 and 2)
-  stayed on the day-18 map because the A-only input does not start travel.
+  **AP gain** (2026-12-06). EUR debug-save slot 1 (DS-01, day 18, Sigmund away on the
+  Mad Alchemist dispatch) was driven to Sprohm (Right 22 frames, Up 8, then A); day 19
+  shows Sigmund's results with **50 AP**. Sigmund (`02000290`, Ninja) has one nonzero
+  ability byte, entry 48 = ability 148 Throw (cost 10), already `0x8A`, so an unchanged
+  run wrote no ability byte. With `--ram-poke` setting that byte first, the reward wrote
+  it once from `0804AF88` (frame 1,301, results screen):
+
+  | Before | After | Meaning |
+  |---|---|---|
+  | `0x00` | `0x05` | +5 tens = 50 AP |
+  | `0x02` | `0x07` | +5, still below the cost |
+  | `0x80` | `0x85` | AP also added to an ability learned below its cost |
+  | `0x06`, `0x09` | `0x8A` | capped at the cost and bit 7 set; the screen showed "Sigmund mastered Throw." |
+  | `0x88` | `0x8A` | capped at the cost |
+  | `0x0A` | not written | already at the cost |
+
+  The counter stops at the cost, so `0xEE` (110) and `0xE4` (100) on abilities that
+  cost less are not produced by AP gain. Sigmund's `persistent_status_flags` was 4
+  while he was away and was written 0 on his return (frame 1,980).
+
+  The USA Prison Break results screen (slot 62, **40 AP**), advanced to the map, wrote
+  nothing to the clan array; that clan has `0xEE` everywhere.
 
 - **Knockouts and MP.** A 30,000-frame royal-valley replay (the same input cycle)
   ran until frame 13,251. At frame 6,389 an enemy took a clan unit from 127 HP to 0.
@@ -8563,8 +8580,8 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   one enemy's `current_mp` fell 241 → 217 while two clan units lost HP in the same and
   next frame, as an area spell would.
 
-Not yet observed in play: AP gain, most status durations (see below) and
-the other removal counters. The other three long replays (slots 7, 8 and 12) stopped changing
+Not yet observed in play: the removal counters other than knockouts (statuses: see below).
+The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 
 ### Status durations in play
