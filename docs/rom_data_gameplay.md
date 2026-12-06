@@ -8581,6 +8581,21 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   next frame, as an area spell would.
 
 Not yet observed in play: the removal counters other than knockouts (statuses: see below).
+Dismissing a unit does not touch them (2026-12-06): from EUR debug-save slot 1, Party →
+No. 4 (Hildegard, Fencer) → Leave Clan → Yes removed her record and moved every later
+clan record up one slot (`02000398` took the next unit's fields, and so on) in a single
+frame; `other_removals`, `parley_removals` and `oust_removals` stayed 0 on every unit.
+Marche's and Montblanc's Leave Clan entries do not act.
+
+Losing and prison did not touch them either:
+- EUR debug-save slot 20 (DS-20), flee → **Yes** → defeat → map: no removal counter
+  changed. One unit's `persistent_status_flags` went `0x81` → `0x01` after the defeat;
+  the dispatched unit's went 4 → 0 when it returned.
+- USA slot 6 (DS-06, Totema with a Target All violation), with `--allow-usa`: four
+  enemies' `kos_suffered` rose and Marche's `kos_inflicted` went 154 → 158; his
+  `judge_points` went 99 → 0 and his flags `0x481` → `0x4E9` → `0x489` around the red card
+  and prison. No removal counter changed. At the Game Over (frame 2,674) every clan
+  counter became 0 as the game restarted.
 The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 

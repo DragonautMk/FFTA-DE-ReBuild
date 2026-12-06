@@ -599,7 +599,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut trace_pending = Vec::<(u32, u32, u32, u32, u32)>::new();
         let mut always_pending = Vec::<(u32, u32, u32, [u32; 4], u32, String)>::new();
         let mut tracked = BTreeMap::<u32, Vec<Option<u32>>>::new();
-        let abilities = if track_fields { Some(gba_core::rom_data::metadata28::Catalog::from_rom(&m.bus.rom)?.decoded) } else { None };
+        let abilities = if track_fields && !usa_ok { Some(gba_core::rom_data::metadata28::Catalog::from_rom(&m.bus.rom)?.decoded) } else { None };
         let ability_name = |m: &Machine, id: u32| -> String {
             match abilities.as_ref().and_then(|a| a.lookup(id, 0)) {
                 Some(l) if id != 0 => rom_text(&m.bus.rom, 0, l.value()),
