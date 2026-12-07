@@ -15,58 +15,40 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Running or suspended tasks
 
+### RELEASE-122-ANTIVIRUS
+
+- State: waiting
+- Outcome: partial
+- Verified: ZIP hash matches GitHub; ClamAV 28204 clean; Bkav review sent 2026-12-07.
+- Missing: cause, vendor verdict and binary provenance.
+- Resume: await reply; /root/sol_vt_check requested gpt-6.1-sol xhigh (unconfirmed).
+
 ### BUILD-LOG-FALLBACK
 
 - State: waiting
 - Outcome: partial
-- Verified: stage log fallback implemented; 22 desktop and 10 coverage tests pass.
-- Missing: full Linux Docker build and real Windows build.
-- Blocker: about 7.3 GiB free, below 5 GiB floor plus 4 GiB build reserve; target offline.
-- Resume: recover space, then rerun the Linux build with validation_unit and reserve 4 GiB.
+- Verified: stage fallback; 22 desktop and 10 coverage tests pass.
+- Missing: full Linux/Windows builds.
+- Resume: validation_unit with 4 GiB reserve and 5 GiB floor; target offline.
 
 ### DREF-10
 
 - State: suspended
 - Outcome: partial
 - Authorization: user allowed Wine and needed resources (2026-12-04).
-- Verified: every DREF-10 substep is ticked with its evidence in DECOMP_REFERENCE_TODO.md and
-  rom_data_gameplay.md (unit layout and getter 59,616/59,616, live arrays, turn struct 020159EC,
-  AI evaluator/priority/flag, byte 0x18 = post-action banner queue, status gates); probe is
-  crates/gba-core/examples/ffta_unit_probe.rs.
-- Unit panel (user choice 2026-12-05): Debug > Traces and inspectors > Unit panel, read-only
-  window with live units and RNG word (ffta_units, menu::unit_panel, debug_unit_panel); tests
-  pass, full recomp suite has the base commit's same 25 container failures; Windows release
-  build OK (stage/dref10-panel/bin/recomp.exe sha 4e3785d8); offline renders of private states match the game
-  (rom_data_gameplay.md#unit-panel-in-play, docs/changes/2026-12-05-live-unit-panel.json).
-- Field names in play (--track-fields, --job-race, 2026-12-05): CT tick adds effective speed
-  from 08131FF0; job rows match unit race 203/203; other array = 12 records (panel limited);
-  rom_data_gameplay.md#field-names-in-ordinary-play, docs/changes/2026-12-05-unit-fields-in-play.json.
-- Gear/resistances/KOs (--equipment-names, --dump-unit): resistances = job slots 98/98;
-  equipped items job-appropriate; one KO updated kos_suffered/kos_inflicted
-  (docs/changes/2026-12-05-unit-gear-resistances-kos.json).
-- User opened the unit panel live (2026-12-05): works.
-- Status durations (--summary over 3,204 unique states; 13 advanced-battle replays): Silenshot,
-  Charmshot, Earth Veil, Haste set silence/charm/slow/haste to 3; -1 at each target turn (CT
-  1000); damage ends charm (rom_data_gameplay.md#status-durations-in-play).
-- Status jobs (--abilities, --auto-wait over 93 level-40+ battle states, 2026-12-05): sleep 97,
-  confuse 93, doom 170/171, addle 132 also set to 3, -1 at target turns; sleep ends on damage
-  (rom_data_gameplay.md#which-jobs-inflict-each-status, docs/changes/2026-12-05-status-classes.json).
-- Ability state +0x34: bit 7 learned, bits 0-6 AP/10 vs race entry byte 7 (1,930+49 bytes);
-  --rng-seed: 116 replays saw Stop (set to 2) and protect; 102 Archer/Totema replays saw
-  immobilize and disable (3; disable ends only on KO)
-  (docs/changes/2026-12-05-ability-state-and-stop.json).
-- Blind/poison/toad = +0xE9 bits 2/1/0 (live_status_flags; --track-raw), --allow-usa for
-  RAM dumps (docs/changes/2026-12-05-live-status-flags.json).
-- AP gain (2026-12-06): EUR slot 1 -> Sprohm (Right 22f, Up 8f, A) -> day 19, Sigmund 50 AP:
-  Throw byte +5, capped at cost with bit 7 (0804AF88; --ram-poke; changes/2026-12-06-ap-gain).
-- Zombie = +0xE9 bit 3 (enemy poked into Vampire job 69/race 17; 2026-12-07); dismissal, flight
-  (EUR slot 20) and red card (USA slot 6) leave removal counters 0. Work files:
-  stage/dref10-work (scratchpad gets wiped).
-- Missing: removal-counter trigger (user idea: <6 clan units then lose a battle), zombie_countdown,
-  0xE4/0xEE bytes, turn copies' shared charge_carry.
-- Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
-  (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
-
+- Verified: substeps ticked with evidence in DECOMP_REFERENCE_TODO.md and rom_data_gameplay.md
+  (unit layout, live arrays, turn struct, AI evaluator, field names in play, status durations
+  and jobs, live_status_flags bits incl. zombie, ability state + AP gain); records
+  docs/changes/2026-12-0[5-7]-*.json; probe crates/gba-core/examples/ffta_unit_probe.rs.
+- Unit panel: Debug > Traces and inspectors > Unit panel; user confirmed it works (2026-12-05).
+- Removal counters done: Parley/Oust/Wyrmtamer raise the removed target's +0xF4/+0xF5/+0xF3
+  (docs/changes/2026-12-07-{parley-counter,oust-wyrmtamer-counters}.json). Job pokes must be
+  made on the world map, before the battle loads.
+- zombie_countdown done (docs/changes/2026-12-07-zombie-countdown.json); cm/z6 = after the
+  zombie KO, the battle is lost by frame ~15,000 under --auto-wait.
+- Missing: 0xE4/0xEE bytes, turn copies' charge_carry, +0x101 (1->2 at zombie revival).
+- Resume: work files in stage/dref10-work (scratchpad gets wiped): summary.txt (all states),
+  bisk.txt; cm/ holds the Paladin chain (q1 map day 19, i5 Parley target, j6 at 56%).
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended
@@ -209,9 +191,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: BUILD-LOG-FALLBACK waiting; README badge request completed.
-- Last verified result: desktop log fallback and 32 focused tests pass; badges and JSON return HTTP 200.
-- Remaining work: full Linux and Windows build verification.
-- Errors or blockers: insufficient disk headroom; external target filesystem remains offline.
-- Next action: recover space and run the Linux build with a 4 GiB reserve.
-- References: docs/docker.md; docs/changes/2026-12-05-fallback-desktop-build-logs.json.
+- Task: RELEASE-122-ANTIVIRUS waiting.
+- Last verified result: Bkav review sent; ClamAV 28204 clean.
+- Remaining work: vendor review and resolution.
+- Errors or blockers: response pending; live VT unavailable.
+- Next action: check response and reanalyse when Bkav replies.
+- References: stage/vt-validation/bkav-review-draft.md; unit release122-clamav-n5rqo0lo.
