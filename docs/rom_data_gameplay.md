@@ -8506,6 +8506,25 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   the coming turn order. Those calls are not explained. The live units' `charge_time`
   changes only at turn changes, where the game writes it back rounded to tens (838 →
   840, 676 → 660) and resets the actor (1000 → 500 on **Wait**).
+
+  **Turn struct and its copies explained** (2026-12-07). The "copies" at `0x020159F0` are
+  the unit slots of a 0xE1C-byte battle struct at `0x020159EC` (word 0 = unit count,
+  slot *i* at `+4 + i*0x108`). `080A15AC` rebuilds it: it clears the struct, stores
+  pointers to the live records in a list at `+0xD6C`, bubble-sorts that list by each
+  unit's `+0x104` byte and copies the records into the slots. `080A16A0` is the CT tick
+  on the slots, the same algorithm the reference documents for its turn-order code: for
+  each unit that passes the skip checks, `CT += effective speed + charge_carry` and
+  `charge_carry = 0`; when the highest CT exceeds 1000, `delta = min(max − 1000, 500)` is
+  removed from every unit, and `charge_carry` receives `delta` (or the whole CT when the
+  unit had less). `080A2F70` copies each slot back into the live record named by the
+  `+0xD6C` list. In the Clan Dip battle (below) this copy-back happened once per turn,
+  while the slots were rebuilt and ticked again in consecutive frames; those repeated
+  ticks are the unexplained calls above, and the KO'd zombie's countdown also ran down
+  inside them. Applying the tick formula to the live values before the frame-168
+  copy-back reproduces the CT of six of seven units after it (347, 299, 633, 1000, 673,
+  633) and the common `charge_carry` 117 for all seven, after two ticks; the seventh
+  (Marche) fits an effective speed of 115 for a `speed` field of 110, the bonus noted
+  under **Speed**. The KO'd unit kept charging.
 - **Jobs.** In all 18 private states, every unit's `race` equals the race of its
   `active_job` and `base_job` rows: 203 of 203 units, with many states copies of the
   same scenes. Other-array slots 13–21 failed the check in 9 states (unit races such
@@ -8567,7 +8586,15 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   | `0x0A` | not written | already at the cost |
 
   The counter stops at the cost, so `0xEE` (110) and `0xE4` (100) on abilities that
-  cost less are not produced by AP gain. Sigmund's `persistent_status_flags` was 4
+  cost less are not produced by AP gain. `0xE4` is a constant (2026-12-07): `080CD9E8`, called from
+  `080CD406` when a unit record is built, walks the race list and, for every entry whose
+  bit is set in a bitmask at `+0x14` of its source record, stores `0xE4` and calls
+  `080D0A98`. Watching the first enemy's ability bytes while the Clan Dip battle loaded,
+  this store wrote `0xE4` to three entries at frame 472. `080CDC74` stores `0xE4` into one
+  entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
+  (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
+  game code was found that writes `0xEE` to an ability byte; that value comes from the
+  saves' own data (edited or generated outside these paths, not established). Sigmund's `persistent_status_flags` was 4
   while he was away and was written 0 on his return (frame 1,980).
 
   The USA Prison Break results screen (slot 62, **40 AP**), advanced to the map, wrote
@@ -8787,13 +8814,23 @@ Fight:
   `kos_suffered` 0 → 1 and Marche's `kos_inflicted` +1; a "3" appears over the body. The
   same KO without the zombie bit left the countdown at 0 (two runs each).
 - With `--auto-wait` the live countdown fell 3 → 2 → 1 → 0 at frames 1,354, 5,671 and
-  9,092 of the replay, at his own turns. The turn-order copy at `02015c00` repeatedly
-  counted the same value down to 0 in consecutive frames, as a turn-order preview would.
+  9,092 of the replay, apparently once per turn that the KO made him skip (see `+0x101`
+  below). His slot in the battle struct (`02015c00`) counted the same value down to 0 in
+  consecutive frames, during the repeated ticks described under **CT in the copies**.
 - 43 frames after reaching 0, his `current_hp` went 0 → 26 (half of 53, rounded down).
-  At frame 9,200 `+0xE9` was still `0x08` and `kos_suffered` still 1; the unclassified
-  byte `+0x101` had gone 1 → 2 in the frame the countdown reached 0.
+  At frame 9,200 `+0xE9` was still `0x08` and `kos_suffered` still 1; `+0x101` (below)
+  had gone 1 → 2 in the frame the countdown reached 0.
 So a knocked-out zombie returns with half HP after three of its turns and stays a zombie.
 The battle then ended in defeat (Marche fell); the cure behaviour was not observed.
+
+**`+0x101` counts turns taken** (2026-12-07). In the same replay every deployed unit's
+`+0x101` rose by one in the frame its turn began, the same frame as its own status
+decrements (Marche's `immobilize_duration` 3 → 2 with `+0x101` 1 → 2, and so on): 15
+increments over 10,000 frames, by one each. Benched clan units kept 0. The KO'd Hans was
+the exception: his three countdown steps came in frames where another unit's turn began,
+without touching his `+0x101`; it rose 1 → 2 only when he revived. So `+0x101` counts the
+turns a unit actually takes in the current battle, and a knocked-out unit's turns pass
+without counting.
 
 ### AI ability evaluator at runtime
 

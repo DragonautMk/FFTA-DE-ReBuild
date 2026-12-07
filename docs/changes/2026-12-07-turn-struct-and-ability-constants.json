@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "turn-struct-and-ability-constants",
+  "title": "Explain the turn copies, the 0xE4 ability byte and +0x101",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe ROM --disasm ADDR:COUNT` prints Thumb instructions from the ROM through the armv4t decoder.",
+    "rom_data_gameplay.md explains the turn copies as the battle struct at 0x020159EC (rebuild 080A15AC, CT tick 080A16A0, copy-back 080A2F70), the 0xE4 ability byte as a constant from the unit builder 080CD9E8, and +0x101 as a per-battle count of turns taken."
+  ],
+  "validation": [
+    "Write watches in the Clan Dip battle: copy-back by 080A2F70 once per turn into Marche's live record; 0xE4 stores at 080CDA8C on frame 472 while the battle loaded; the tick formula reproduces six of seven live CT values and the common carry 117 at frame 168.",
+    "+0x101 rose by one at each of 15 turn starts in a 10,000-frame --auto-wait replay, stayed 0 on benched units and skipped the KO'd unit's turns."
+  ],
+  "limitations": [
+    "What triggers the repeated struct rebuilds is not identified; the source records of 080CD9E8 were not located; 0xEE's origin is only narrowed (no immediate store into ability bytes); Marche's +5 speed bonus is unexplained."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

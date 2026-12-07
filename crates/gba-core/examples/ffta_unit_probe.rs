@@ -282,6 +282,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if ffta_rom::digest(&rom) != ffta_rom::EUROPE_SHA256 && !usa_ok {
         return Err("EUR ROM required".into());
     }
+    // `ROM --disasm ADDR:COUNT` prints COUNT Thumb instructions from ROM address ADDR and exits.
+    if args.get(2).map(String::as_str) == Some("--disasm") {
+        let spec = args.get(3).ok_or("--disasm ADDR:COUNT")?;
+        let (addr, count) = spec.split_once(':').ok_or("--disasm ADDR:COUNT")?;
+        let mut pc = u32::from_str_radix(addr.trim_start_matches("0x"), 16)? & !1;
+        for _ in 0..count.parse::<usize>()? {
+            let off = (pc - 0x0800_0000) as usize;
+            let half = u16::from_le_bytes([rom[off], rom[off + 1]]);
+            println!("{pc:08x}: {half:04x}  {}", armv4t::decode_thumb(half, pc).disasm());
+            pc += 2;
+        }
+        return Ok(());
+    }
     let frames: u64 = args.get(2).ok_or("FRAMES")?.parse()?;
     let mut keys: Vec<(u64, u16)> = vec![(0, 0x3ff)];
     let mut states = Vec::new();

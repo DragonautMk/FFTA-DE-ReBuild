@@ -211,8 +211,13 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] A knocked-out zombie sets `zombie_countdown` to 3, loses one per own turn and
     revives with half HP at 0, still a zombie
     ([status jobs](../rom_data_gameplay.md#which-jobs-inflict-each-status)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: explain `0xE4`/`0xEE` ability bytes and the
-    turn copies' `charge_carry`.
+  - [x] `0xE4` is a constant written by the unit builder `080CD9E8` for each race entry set
+    in its source bitmask; no game code writes `0xEE` to ability bytes. The turn copies
+    are the slots of the battle struct at `0x020159EC`, ticked by `080A16A0`
+    (`charge_carry` = the common normalisation delta) and copied back by `080A2F70`;
+    `+0x101` counts turns taken ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: what calls the repeated
+    struct rebuilds and ticks, and where `0xEE` comes from.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

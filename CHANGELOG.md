@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-07 — Observe zombie_countdown on a knocked-out zombie ([record](docs/changes/2026-12-07-zombie-countdown.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe zombie and check removal counters on dismissal, defeat and prison ([record](docs/changes/2026-12-07-zombie-and-removals.json), [details](docs/changelog/2026-12.md))
+- 2026-12-07 — Explain the turn copies, the 0xE4 ability byte and +0x101 ([record](docs/changes/2026-12-07-turn-struct-and-ability-constants.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Parley raising the removed unit's parley_removals ([record](docs/changes/2026-12-07-parley-counter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Oust and Wyrmtamer raising the removed unit's counters ([record](docs/changes/2026-12-07-oust-wyrmtamer-counters.json), [details](docs/changelog/2026-12.md))
 - 2026-12-06 — Measure AP gain on the ability-state bytes ([record](docs/changes/2026-12-06-ap-gain.json), [details](docs/changelog/2026-12.md))
