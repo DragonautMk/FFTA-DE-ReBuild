@@ -59,7 +59,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
   RAM dumps (docs/changes/2026-12-05-live-status-flags.json).
 - AP gain (2026-12-06): EUR slot 1 -> Sprohm (Right 22f, Up 8f, A) -> day 19, Sigmund 50 AP:
   Throw byte +5, capped at cost with bit 7 (0804AF88; --ram-poke; changes/2026-12-06-ap-gain).
-- Missing: zombie, 0xE4/0xEE bytes, removal counters, turn copies' shared charge_carry.
+- Zombie = +0xE9 bit 3 (enemy poked into Vampire job 69/race 17; 2026-12-07); dismissal, flight
+  (EUR slot 20) and red card (USA slot 6) leave removal counters 0. Work files:
+  stage/dref10-work (scratchpad gets wiped).
+- Missing: removal-counter trigger (user idea: <6 clan units then lose a battle), zombie_countdown,
+  0xE4/0xEE bytes, turn copies' shared charge_carry.
 - Resume: advanced battles in debug_saves/historical/target/validation/units/e130-*/e128-*
   (picks: scratch list lost; rerun --summary); drive the clan's own status abilities.
 

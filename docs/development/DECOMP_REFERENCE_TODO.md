@@ -201,8 +201,12 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] AP gain: a 50-AP dispatch reward adds 5 to the ability byte, caps it at the cost and
     sets bit 7 ("mastered" on screen), from `0804AF88`
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: observe zombie and the removal
-    counters, and explain `0xE4`/`0xEE` ability bytes and the turn copies' `charge_carry`.
+  - [x] Zombie is `+0xE9` bit 3, set by a RAM-made Vampire's Zombify; dismissal, flight and a
+    red card leave the removal counters at 0
+    ([status jobs](../rom_data_gameplay.md#which-jobs-inflict-each-status)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: find what raises the removal
+    counters (suggested: a defeat with fewer than six clan units), observe zombie_countdown,
+    and explain `0xE4`/`0xEE` ability bytes and the turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

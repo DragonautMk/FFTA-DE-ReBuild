@@ -8715,6 +8715,7 @@ it, chosen because they resolved those abilities, gave:
 | `+0xE9` | 0 (`0x01`) | Toad (Alchemist) → **toad** |
 | `+0xE9` | 1 (`0x02`) | Abyss (2) → **poison** |
 | `+0xE9` | 2 (`0x04`) | Blackout (Archer), Blindshot (Gunner) → **blind** |
+| `+0xE9` | 3 (`0x08`) | Zombify (Vampire) → **zombie** |
 | `+0xEA` | 6 | Earth Veil (also sets `slow_duration`) |
 | `+0xEB` | 0 | Shell (2) |
 | `+0xEB` | 6 | Aim: Legs (also sets `immobilize_duration`) |
@@ -8726,7 +8727,17 @@ have a turn counter. A knockout cleared the blind bit (one unit) and the poison 
 at turn changes. Per-turn poison damage was not isolated: the poisoned
 units also took other damage.
 
-Still not observed: zombie.
+**Zombie** (2026-12-07). No class in the race lists has Zombify as an action (type 1);
+it is entry 8 of race 17's list with type 4, inside the range of job 69 (Vampire,
+entries 5–9). No saved battle has a Zombie or Vampire. The enemy Biskmatar at
+`02002FC4` was turned into a Vampire with `--ram-poke` (job bytes `+0x05`/`+0x07` = 69,
+race `+0x06` = 17, ability bytes cleared and entries 5–9 set to `0xE4`) in five battle
+states that pass turns under `--auto-wait`. Their unchanged copies all advanced.
+In 15 interrupted 15,000-frame runs with RNG seeds it used Zombify once (the same
+event in two runs from identical states): `+0xE9` bit 3 was set on clan unit `02000188`, with no change to
+`zombie_countdown`. The unit lost HP afterwards (226 → 88 → 72) and was not knocked
+out within the run, so the countdown and the cure behaviour were not observed.
+Type-4 race entries were not counted in the job → status table above.
 
 ### AI ability evaluator at runtime
 

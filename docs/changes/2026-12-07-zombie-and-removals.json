@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "zombie-and-removals",
+  "title": "Observe zombie and check removal counters on dismissal, defeat and prison",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "`ffta_unit_probe --track-fields` works with `--allow-usa` (without ability names).",
+    "rom_data_gameplay.md records the zombie flag bit, how Zombify was reached (Vampire job 69, race 17, type-4 entry) and the removal counters across dismissal, flight and a red card."
+  ],
+  "validation": [
+    "An enemy turned into a Vampire with --ram-poke in battle states that advance unchanged: Zombify set +0xE9 bit 3 on the target; zombie_countdown unchanged while the unit lived.",
+    "EUR slot 1 Leave Clan, EUR slot 20 flight to defeat and USA slot 6 red card to Game Over: other_removals, parley_removals and oust_removals stayed 0; dismissal compacts the clan array."
+  ],
+  "limitations": [
+    "One zombie event, without knockout or cure; the Vampire was produced by a RAM edit. The removal counters' trigger is still unknown; the suggested defeat with fewer than six units is untested."
+  ],
+  "files": [
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
