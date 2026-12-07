@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "dispatch-base-score",
+  "title": "Read the dispatch base score and name the favored dispatch job",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md gives the dispatch base score from the EUR weight table 086E79A2 (2*level + maxHP/15 + maxMP/15 + (attack+defense+magic power+resistance)/10, +10 for advanced jobs per 080CBD74), the favored-job x12/10 step, and corrects the item-value helper to 080CE1EC.",
+    "mission_records70 selector 51 is named dispatch_favored_job (35 of 65 named), with value checks in reference_field_names_tests."
+  ],
+  "validation": [
+    "Disassembly of 080D2DB0..080D2F42, 080CBD74, 080CCD48 and the four stat leaves; job names joined through the canonical-job table 086E6C44; cargo test --release --locked -p gba-core --lib reference_field_names -- --include-ignored with FFTA_TEST_ROM: 7 passed."
+  ],
+  "limitations": [
+    "Static reading only; the stat helpers' equipment adjustments are not broken down and no dispatch grade was observed in play."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/mission_records70.rs",
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -126,15 +126,16 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     terrain run format were checked on EUR. The decoded terrain equals the live grid
     in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
     Flag values other than water, and the metatile bits, stay open.
-  - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR
-    and five selectors were named (48, 49, 50, 52, 59;
+  - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
+    including the base score (weights `086E79A2`, +10 for advanced jobs), and six
+    selectors were named (48–52, 59;
     [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
     The acceptance predicate `080D2900` was read too. Its item scan cannot match
     (no −375), but the pub UI uses `0805FF70`, which subtracts 375. The predicate only
     gates missions while the 64-node pool is full (`080D3704`). Eight month
     rollovers on IN-08 called `080D3704` at every day change, but the board stayed
-    at 52–53 nodes and the predicate was never reached. Also open: the base-score calls and the cancellation rule in
-    play.
+    at 52–53 nodes and the predicate was never reached. Open: the cancellation
+    rule in play.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR

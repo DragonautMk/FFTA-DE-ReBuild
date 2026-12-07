@@ -8346,11 +8346,11 @@ serialized format, dataset file or runtime path:
 - `metadata28::SELECTOR_NAMES` names the 34 ability selectors. Selectors 11–31
   are bits 0–20 of `flags10`. `UNSELECTED_FIELDS` names bytes that no selector
   reads: AP cost in tens, description text, the three AI bytes and padding.
-- `mission_records70::SELECTOR_NAMES` names 34 of the 65 mission selectors.
+- `mission_records70::SELECTOR_NAMES` names 35 of the 65 mission selectors.
   These are type, deadline and clear rules, gil, AP, item and clan-point
   rewards, required items and skills, the fee, cancellation, hidden reward
-  previews and the five dispatch fields
-  ([below](#mission-dispatch-rating-eur)). The other 31 stay `unnamed_N`.
+  previews and the six dispatch fields
+  ([below](#mission-dispatch-rating-eur)). The other 30 stay `unnamed_N`.
 
 The names are leads from the USA reference. One was kept only where an EUR
 check agrees with what the name implies. `reference_field_names_tests` runs
@@ -8380,20 +8380,33 @@ re-derived.
 When a unit is dispatched on a mission, the rating function at EUR `080D2D44`
 (r0 a dispatch record whose low 10 bits hold the mission index and whose bytes `+4`/`+5` hold two items, r1 the unit, r2 a flag) returns a grade from 0 to 5.
 It was read on EUR by disassembly (2026-12-07, DREF-13). The reference names the
-same function in USA. This section adds names for five mission selectors:
+same function in USA. This section adds names for six mission selectors:
 
 1. **Blocked job** (selector 52, `+0x3C` bits 2–7). If it is non-zero and equals
    the unit's canonical job (`080CCD48` on unit `+0x07`), the grade is **0**.
 2. **Excluded item** (selector 53, `+0x3D`). When r2 is set, a match with either
    item byte of the dispatch record also gives 0. All 512 missions leave it 0.
-3. The base score comes from the unit's stats, through the calls between
-   `080D2DB0` and `080D2E96`, which are not broken down here.
-4. **Clan-skill bonus** (selector 49, `+0x3A` bits 1–4, codes 1–8; selector 50,
+3. **Base score.** Six (divisor, weight) pairs from the byte table at `086E79A2`
+   give `2 × level + max HP / 15 + max MP / 15 + (attack + defense + magic power
+   + resistance) / 10`, with integer division per term. The unit fields are
+   `+0x09`, `+0x1A` and `+0x1E`. The four combat values come through
+   `080CDE48`/`080CDEC0` with selector 1 or 2, whose leaves start from `+0x20`,
+   `+0x22`, `+0x24` and `+0x26`. A seventh pair (0, 0) adds nothing, and an
+   eighth adds **10** when `080CBD74` returns 0. That function returns 1 for the
+   canonical jobs 1, 4, 6, 7, 10, 12, 16, 21, 24 and 30: Soldier, Thief, White
+   Mage, Black Mage, Archer, Warrior, White Monk, Beastmaster, Fencer and Animist,
+   the jobs that need no other job first. Every advanced job gets the +10.
+   Canonical codes come from byte `+1` of the 2-byte rows at `086E6C44`, indexed
+   by the unit's job.
+4. **Favored job** (selector 51, 6 bits from `+0x3B` bit 4). If it equals the
+   unit's canonical job, the score becomes `score × 12 / 10`. 167 missions set
+   one, with codes ≤ 34.
+5. **Clan-skill bonus** (selector 49, `+0x3A` bits 1–4, codes 1–8; selector 50,
    7 bits from `+0x3A` bit 5). If the clan's level in that skill (byte pairs at
    `020021B4`) reaches the value, the score becomes `score × 105 / 100`.
-5. The highest value of the unit's four item slots (`+0x2A..+0x30`, through
-   `080CDEF8(item, 10)`) is added.
-6. **Threshold** (selector 59, u16 at `+0x43`). A score above it gives grade 1.
+6. The highest value of the unit's four item slots (`+0x2A..+0x30`, through
+   `080CE1EC(item, 10)`) is added.
+7. **Threshold** (selector 59, u16 at `+0x43`). A score above it gives grade 1.
    Otherwise, with `gap = threshold − score`: gap ≤ 9 gives 2, ≤ 29 gives 3,
    ≤ 49 gives 4, and more gives 5.
 

@@ -19,6 +19,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-07 — Map the enemy unit template layout and close DREF-10 ([record](docs/changes/2026-12-07-enemy-template-layout.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Trace 0xEE ability bytes to the All Jobs & All Abilities cheat ([record](docs/changes/2026-12-07-ee-ability-cheat.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Name the required dispatch job and check the AI Zombie test on EUR ([record](docs/changes/2026-12-07-dispatch-roster-and-zombie-test.json), [details](docs/changelog/2026-12.md))
+- 2026-12-07 — Read the dispatch base score and name the favored dispatch job ([record](docs/changes/2026-12-07-dispatch-base-score.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Refresh the public ROM coverage snapshot and import the EUR status-flag map ([record](docs/changes/2026-12-07-coverage-refresh-and-status-flags.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Map the 92 internal effect cases to abilities and status bits on EUR ([record](docs/changes/2026-12-07-ai-effect-cases.json), [details](docs/changelog/2026-12.md))
 - 2026-12-06 — Measure AP gain on the ability-state bytes ([record](docs/changes/2026-12-06-ap-gain.json), [details](docs/changelog/2026-12.md))
