@@ -77,6 +77,57 @@ overlays at `02003CB0` and `02005CB0` are also live calculated data; the first
 buffer is reused as packet decompression scratch. These EWRAM/VRAM buffers
 are not additional static assets to export.
 
+## Descriptor fields and terrain cells in play
+
+The USA decompilation names the descriptor fields that the loader above consumes.
+These names were checked on EUR (2026-12-07, DREF-13) against the 162 descriptors at
+`087662A8` and against live battle RAM:
+
+| field | name | EUR evidence |
+|---|---|---|
+| `+0x00` | map tile graphics | wrapper byte `0x20` on 82 maps and `0x22` on 80 (FFTA's own compression) |
+| `+0x04` | tile arrangement (paired program) | fills the two 64×64 planes at `020091A0`; 9 maps reuse another map's block |
+| `+0x08` | clipping tilemap (halfword program) | fills the 8192 bytes at `0200D1A0`; 6 maps reuse another map's block |
+| `+0x0C` | palette | plain LZ77 (`0x10`) on 159 maps, raw wrapper `0x00` on 3 |
+| `+0x10` | terrain: height and cell flags (auxiliary program) | decoded grid equals the live grid at `02007CB0` byte for byte (below); 9 maps reuse another map's block |
+| `+0x14..+0x1C` | tile-animation metadata, tiles and destination | non-zero on 83 of 162 maps |
+
+A wrapper starts with a type byte (`0x11` LZ77, `0x01` raw) and a 24-bit
+`FFFFFF`. Any other 24-bit value is the index of the map whose block is reused.
+
+**Terrain format.** The decompressed `+0x10` block is a list of runs:
+`u16 destination, u16 byte count, bytes`. Four zero bytes end the list. Each
+destination is a byte offset into the 512-byte grid: 16 columns of two-byte cells
+(height, flags), the same layout as the live-cell helper `0801DD68`. Map 0 decodes
+456 bytes into 196 cells, a 14×14 field; the most common sizes are 14×14 (19 maps)
+and 15×12 (12 maps). Heights range from 1 to 31.
+
+Across all maps the flag byte takes only the values 0, 1, 2, 3, 4, 8 and 9:
+
+| flag value | cells |
+|---:|---:|
+| 0 | 21,305 |
+| 1 | 1,540 |
+| 2 | 805 |
+| 3 | 5 |
+| 4 | 216 |
+| 8 | 977 |
+| 9 | 73 |
+
+The reference reads 0 as walkable, 1 as impassable and 2 as water.
+Water fits the loader code: `0801DDA8` lowers the reported height by one when
+flag bit 1 is set, which is what standing in water would need. The other values,
+and the in-play meaning of each bit, are not yet observed.
+
+**Live check.** `ffta_unit_probe --dump-ram 02007CB0-02007EB0 --dump-ram
+02007F10-02007F12` was run on two saved battles with descriptor indices 62 and 84.
+The 512-byte live grid equals the statically decoded `+0x10` grid of that
+descriptor, both heights and flags. So the stored index at `02007F10` is the
+descriptor row. In both mid-battle states the live grid was still exactly the ROM terrain.
+
+The reference's metatile and clipping bit meanings (flip and palette bits) were
+established there by rendering, not by reading code, and are not imported.
+
 ## Scope and remaining sources
 
 `0801DFB4` uses the same live pointer and width with a ten-byte stride and

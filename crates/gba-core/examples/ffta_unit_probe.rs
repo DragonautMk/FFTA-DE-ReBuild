@@ -26,6 +26,7 @@
 //! `--summary` prints one line per state: battle unit count, then side, level and job of
 //! each live unit.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
+//! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
 //! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play;
 //! `--track-ticks` adds each turn copy's CT before and after every CT tick.
@@ -313,6 +314,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut track_ticks = false;
     let mut equipment_names: Option<usize> = None;
     let mut dump_unit: Option<(u32, u32)> = None;
+    let mut dump_ram: Vec<(u32, u32)> = Vec::new();
     let mut summary = false;
     let mut list_abilities = false;
     let mut save_end: Option<String> = None;
@@ -356,6 +358,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             list_abilities = true;
         } else if a == "--summary" {
             summary = true;
+        } else if a == "--dump-ram" {
+            let spec = it.next().ok_or("--dump-ram START-END")?;
+            let (lo, hi) = spec.split_once('-').ok_or("--dump-ram START-END")?;
+            dump_ram.push((u32::from_str_radix(lo, 16)?, u32::from_str_radix(hi, 16)?));
         } else if a == "--dump-unit" {
             let spec = it.next().ok_or("--dump-unit START-END")?;
             let (lo, hi) = spec.split_once('-').ok_or("--dump-unit START-END")?;
@@ -485,6 +491,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|u| format!("{}{}:L{}:J{}", if u.side == gba_core::ffta_units::Side::Clan { "c" } else { "o" }, u.slot, u.level, u.active_job))
                 .collect();
             println!("SUMMARY {path} count={:?} {}", view.unit_count, units.join(" "));
+        }
+        for &(lo, hi) in &dump_ram {
+            let bytes: String = (lo..hi).map(|at| format!("{:02x}", peek(&m, at, 1).unwrap_or(0))).collect();
+            println!("  RAM {lo:08x} {bytes}");
         }
         if let Some((lo, hi)) = dump_unit {
             for u in gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram).units {

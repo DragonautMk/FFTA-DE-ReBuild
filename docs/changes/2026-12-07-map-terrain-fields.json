@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "map-terrain-fields",
+  "title": "Name the map descriptor fields and verify the terrain run format on EUR",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_maps.md names the map descriptor fields (+0x00 graphics, +0x04 arrangement, +0x08 clipping, +0x0C palette, +0x10 terrain, +0x14..+0x1C animation), documents the redirect wrapper and the terrain run format, and tabulates the terrain flag values.",
+    "ffta_unit_probe gains --dump-ram START-END for printing guest memory ranges.",
+    "DREF-13 ticks the map-data import."
+  ],
+  "validation": [
+    "All 162 EUR terrain blocks decode (9 redirects; map 0 gives 196 cells, 14x14, from 456 bytes); in two saved battles (descriptors 62 and 84) the live 512-byte grid at 02007CB0 equals the decoded ROM grid byte for byte. cargo build of the probe passes."
+  ],
+  "limitations": [
+    "Terrain flag meanings other than water (bit 1, tied to 0801DDA8) are reference readings, not observed in play; metatile flip/palette bits are not imported. The decoder is a scratch script in stage/dref13-work, not a project tool."
+  ],
+  "files": [
+    "docs/rom_data_maps.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md",
+    "crates/gba-core/examples/ffta_unit_probe.rs"
+  ],
+  "references": [
+    "docs/rom_data_maps.md"
+  ]
+}

@@ -121,8 +121,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     were joined on EUR to abilities (descriptor table `087133F8`) and to the status
     bits each case body tests ([effect cases](../rom_data_gameplay.md#effect-cases-and-status-bits)).
     Zombify's helper `08134CC4` is still unchecked on EUR.
-  - [ ] Map data (`map-data`): 162 map entries, the tile-arrangement, terrain and
-    clipping layout. Check them against the extracted map resources.
+  - [x] Map data (`map-data`): descriptor field names, the redirect wrapper and the
+    terrain run format were checked on EUR. The decoded terrain equals the live grid
+    in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
+    Flag values other than water, and the metatile bits, stay open.
   - [ ] Mission data (`mission-data`): acceptance, cancellation and hidden-reward
     rules. Compare them with `gameplay.mission-records70`.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation

@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-07 — Identify the turn-order forecast, enemy ability templates and Marche's speed bonus ([record](docs/changes/2026-12-07-turn-forecast-and-templates.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Parley raising the removed unit's parley_removals ([record](docs/changes/2026-12-07-parley-counter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Oust and Wyrmtamer raising the removed unit's counters ([record](docs/changes/2026-12-07-oust-wyrmtamer-counters.json), [details](docs/changelog/2026-12.md))
+- 2026-12-07 — Name the map descriptor fields and verify the terrain run format on EUR ([record](docs/changes/2026-12-07-map-terrain-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Map the enemy unit template layout and close DREF-10 ([record](docs/changes/2026-12-07-enemy-template-layout.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Trace 0xEE ability bytes to the All Jobs & All Abilities cheat ([record](docs/changes/2026-12-07-ee-ability-cheat.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Refresh the public ROM coverage snapshot and import the EUR status-flag map ([record](docs/changes/2026-12-07-coverage-refresh-and-status-flags.json), [details](docs/changelog/2026-12.md))
