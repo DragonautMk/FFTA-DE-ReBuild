@@ -125,8 +125,12 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     terrain run format were checked on EUR. The decoded terrain equals the live grid
     in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
     Flag values other than water, and the metatile bits, stay open.
-  - [ ] Mission data (`mission-data`): acceptance, cancellation and hidden-reward
-    rules. Compare them with `gameplay.mission-records70`.
+  - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR
+    and four selectors were named (49, 50, 52, 59;
+    [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
+    Open: selector 48 (required dispatch job), the base-score calls, and in-play
+    checks of the acceptance rule (required items, skill level) and the
+    cancellation rule.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR

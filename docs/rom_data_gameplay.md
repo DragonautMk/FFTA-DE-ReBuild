@@ -8346,10 +8346,11 @@ serialized format, dataset file or runtime path:
 - `metadata28::SELECTOR_NAMES` names the 34 ability selectors. Selectors 11–31
   are bits 0–20 of `flags10`. `UNSELECTED_FIELDS` names bytes that no selector
   reads: AP cost in tens, description text, the three AI bytes and padding.
-- `mission_records70::SELECTOR_NAMES` names 29 of the 65 mission selectors.
+- `mission_records70::SELECTOR_NAMES` names 33 of the 65 mission selectors.
   These are type, deadline and clear rules, gil, AP, item and clan-point
-  rewards, required items and skills, the fee, cancellation and hidden reward
-  previews. The other 36 stay `unnamed_N`.
+  rewards, required items and skills, the fee, cancellation, hidden reward
+  previews and the four dispatch-rating fields
+  ([below](#mission-dispatch-rating-eur)). The other 32 stay `unnamed_N`.
 
 The names are leads from the USA reference. One was kept only where an EUR
 check agrees with what the name implies. `reference_field_names_tests` runs
@@ -8373,6 +8374,34 @@ tell them apart. Semantic names such as base stats, growths, AI bytes and
 reward units still lack an ordinary-use observation in our runtime. Unit
 names, text ids and the reference's executed accessor proofs were not
 re-derived.
+
+### Mission dispatch rating (EUR)
+
+When a unit is dispatched on a mission, the rating function at EUR `080D2D44`
+(r0 a dispatch record whose low 10 bits hold the mission index and whose bytes `+4`/`+5` hold two items, r1 the unit, r2 a flag) returns a grade from 0 to 5.
+It was read on EUR by disassembly (2026-12-07, DREF-13). The reference names the
+same function in USA; three of the four fields below are named here for the first
+time:
+
+1. **Blocked job** (selector 52, `+0x3C` bits 2–7). If it is non-zero and equals
+   the unit's canonical job (`080CBD48` on unit `+0x07`), the grade is **0**.
+2. **Excluded item** (selector 53, `+0x3D`). When r2 is set, a match with either
+   item byte of the dispatch record also gives 0. All 512 missions leave it 0.
+3. The base score comes from the unit's stats, through the calls between
+   `080D2DB0` and `080D2E96`, which are not broken down here.
+4. **Clan-skill bonus** (selector 49, `+0x3A` bits 1–4, codes 1–8; selector 50,
+   7 bits from `+0x3A` bit 5). If the clan's level in that skill (byte pairs at
+   `020021B4`) reaches the value, the score becomes `score × 105 / 100`.
+5. The highest value of the unit's four item slots (`+0x2A..+0x30`, through
+   `080CDEF8(item, 10)`) is added.
+6. **Threshold** (selector 59, u16 at `+0x43`). A score above it gives grade 1.
+   Otherwise, with `gap = threshold − score`: gap ≤ 9 gives 2, ≤ 29 gives 3,
+   ≤ 49 gives 4, and more gives 5.
+
+EUR data: 161 missions set a skill and level pair, always both or neither, with
+codes ≤ 8. Eleven missions block a job. The threshold reaches 356 and is 0 on 293
+missions. `reference_field_names_tests` checks these facts. Selector 48 (the
+reference's required dispatch job) stays unnamed: its three callers were not read.
 
 ## Battle-unit field layout
 

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "mission-dispatch-rating",
+  "title": "Read the EUR mission dispatch rating and name four mission selectors",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "mission_records70::SELECTOR_NAMES names selectors 49 dispatch_skill, 50 dispatch_skill_level, 52 dispatch_blocked_job and 59 dispatch_threshold (33 of 65 named).",
+    "rom_data_gameplay.md documents the dispatch rating 080D2D44: blocked job gives 0, a met clan-skill level multiplies the score by 105/100, the best item value is added, and the gap to the threshold maps to grades 1-5.",
+    "reference_field_names_tests checks the EUR value sets of the new fields; DREF-13 records the mission progress."
+  ],
+  "validation": [
+    "cargo test --release --locked -p gba-core --lib reference_field_names -- --include-ignored with FFTA_TEST_ROM: 7 passed."
+  ],
+  "limitations": [
+    "Static reading only; no dispatch was replayed. Selector 48 and the base-score calls are not read; no Windows/Wine run."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/mission_records70.rs",
+    "crates/gba-core/src/rom_data/reference_field_names_tests.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

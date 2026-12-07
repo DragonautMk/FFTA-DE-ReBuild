@@ -109,6 +109,12 @@ fn reference_field_names_agree_with_eur_data() {
     assert!(rows.clone().all(|i| mission(i, "required_skill") <= 8));
     assert!(rows.clone().all(|i| mission(i, "clear_condition") <= 4));
     assert!(rows.clone().all(|i| mission(i, "hide_card_reward_2") == 0));
+    // Dispatch rating (EUR 080D2D44): a clan skill code and level pair, set together.
+    assert!(rows.clone().all(|i| mission(i, "dispatch_skill") <= 8));
+    assert!(rows.clone().all(|i| (mission(i, "dispatch_skill") == 0) == (mission(i, "dispatch_skill_level") == 0)));
+    assert_eq!(rows.clone().filter(|&i| mission(i, "dispatch_skill") != 0).count(), 161);
+    assert_eq!(rows.clone().filter(|&i| mission(i, "dispatch_blocked_job") != 0).count(), 11);
+    assert_eq!(rows.clone().map(|i| mission(i, "dispatch_threshold")).max(), Some(356));
 }
 
 #[test]
