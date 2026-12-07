@@ -8582,8 +8582,7 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
     `0x80` on Marche's and other starting units' first abilities in an early save.
   - The clans of the advanced validation states, which come from downloaded late-game
     saves, have `0xEE` on every byte, including the two bytes past the 142-entry human
-    list. Their origin (an AP cap or an edited save) is not established; they are
-    excluded from the counts.
+    list; they come from a cheat (below) and are excluded from the counts.
 
   **AP gain** (2026-12-06). EUR debug-save slot 1 (DS-01, day 18, Sigmund away on the
   Mad Alchemist dispatch) was driven to Sprohm (Right 22 frames, Up 8, then A); day 19
@@ -8613,8 +8612,18 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   from `080CDC74`, which reads template byte `+0x29`. `080CDC74` stores `0xE4` into one
   entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
   (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
-  game code was found that writes `0xEE` to an ability byte; that value comes from the
-  saves' own data (edited or generated outside these paths, not established). Sigmund's `persistent_status_flags` was 4
+  game code was found that writes `0xEE` to an ability byte. **`0xEE` comes from a cheat**
+  (2026-12-07). The 616 loadable debug states with `0xEE` clan ability bytes are the
+  user-supplied `royal-valley-final-2026-11-06` snapshots (whose archive README records
+  cheat ancestry), two cheat-interface test units and validation units of the late-game
+  series e129–e132 (lineage judged by unit names, not re-traced). The related IN-04
+  pre-final-battle `.sav` already contains the value. In that 64 KiB
+  cartridge save each unit record already holds 144 `0xEE` bytes at record offset `+0x40`
+  (40 runs, stride 0x108), so the game reloads the value as stored. The local cheat
+  catalog's CodeBreaker entries CH-0060 to CH-0079 ("All Jobs & All Abilities", one per
+  clan slot) are halfword slides `4200xxxx EEEE 00000048 0002`: 0x48 halfwords of `0xEEEE`
+  from clan slot *k*'s `+0x40`, exactly 144 bytes through `+0xCF`, including the bytes
+  past a 142-entry list. Sigmund's `persistent_status_flags` was 4
   while he was away and was written 0 on his return (frame 1,980).
 
   The USA Prison Break results screen (slot 62, **40 AP**), advanced to the map, wrote

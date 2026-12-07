@@ -220,7 +220,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     (rank at battle object `+0x5C`); enemy `0xE4` bytes come from ROM templates at
     `0x086FAED8` (bitmask `+0x14`); Marche's +5 speed is item 84
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: where `0xEE` comes from.
+  - [x] `0xEE` is written by the "All Jobs & All Abilities" CodeBreaker slides (CH-0060 to
+    CH-0079) and stored in the IN-04 cartridge save the late-game states descend from
+    ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph
