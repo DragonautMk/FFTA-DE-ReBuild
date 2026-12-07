@@ -8609,7 +8609,28 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   templates: for the five Clan Dip enemies `08128748` passed `0x086FAED8 + 0x30 * k`, and
   for every enemy bit *n* of the template's bitmask at `+0x14` matched the `0xE4` byte at
   ability-state offset `+0x0D + n` (16 of 16 bytes). One more `0xE4` on one enemy came
-  from `080CDC74`, which reads template byte `+0x29`. `080CDC74` stores `0xE4` into one
+  from `080CDC74`, which receives the template address `+0x29` but picks the entry from
+  `080CBC60(unit, 0x21)` instead.
+
+  **Enemy template layout** (2026-12-07), from the builder `080CCF9C(unit, template,
+  level)` and the five Clan Dip templates compared with the records it built:
+
+  | Template | Use in the builder | Clan Dip check |
+  |---|---|---|
+  | `+0x00` | unit type → `+0x04`; types 20–23 also set flag `0x1000` in `+0x28` | 1 on all five; the type-20 Biskmatar has flags `0x1001` |
+  | `+0x01` | job → `+0x05` and `+0x07` | 11, 2, 33, 31, 39 |
+  | `+0x02` | → `+0x08` (secondary set) | 0 |
+  | `+0x04` | level variance: a random 0…n is added to the level argument | 0; all built at level 5 |
+  | `+0x05`–`+0x07` | → `tile_x`, `tile_y`, `tile_height` | written (1, 3, 0 for the first) and overwritten in the same frame by the battle setup (`08128796`, `0812879C`, `081287C8`, from `081286D8`) with the map placement (9, 4, 1) |
+  | `+0x08`–`+0x11` | five u16 item ids, checked by item type | match `equipped_item_0..2` |
+  | `+0x12` | u16 stored as a byte at unit `+0x105` | 0 |
+  | `+0x14`… | learned-ability bitmask (bits seen up to 126, byte `+0x23`) | 16 of 16 `0xE4` bytes |
+  | `+0x28` | not read in the parts examined | 0x3E and 0x29 on two enemies |
+  | `+0x2A` | u16 OR-ed into `persistent_status_flags` | `0x8000` → flags `0x8001` |
+  | `+0x2C` | nonzero: passed to a name lookup whose pointer goes to `+0x00`; unit `+0x106` = 1 | 0 |
+  | `+0x2D` | nonzero: stored at unit `+0x100` | 0 |
+
+  Readings of the unused rows are limited to these five templates. `080CDC74` stores `0xE4` into one
   entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
   (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
   game code was found that writes `0xEE` to an ability byte. **`0xEE` comes from a cheat**

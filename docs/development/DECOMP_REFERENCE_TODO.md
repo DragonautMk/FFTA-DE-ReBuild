@@ -112,7 +112,7 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   region base `gEwram` is left out. Their extents are unknown, so each marks its start
   byte (`size = 1`). The recomp-core loader parses the EUR file with none skipped.
   Typed fields such as the RNG state in a gameplay panel stay with DREF-10.
-- [ ] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
+- [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
     unit-stat getter `080CB7FC` into offsets and widths (63 loads, 6 addresses),
@@ -222,6 +222,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
   - [x] `0xEE` is written by the "All Jobs & All Abilities" CodeBreaker slides (CH-0060 to
     CH-0079) and stored in the IN-04 cartridge save the late-game states descend from
+    ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [x] Enemy template layout (unit type, job, level variance, tiles, items, ability bitmask,
+    flags, name) from the builder `080CCF9C`; `+0x28` unexplained
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
