@@ -8596,6 +8596,17 @@ Losing and prison did not touch them either:
   `judge_points` went 99 → 0 and his flags `0x481` → `0x4E9` → `0x489` around the red card
   and prison. No removal counter changed. At the Game Over (frame 2,674) every clan
   counter became 0 as the game restarted.
+
+The three counters belong to abilities that remove a target from the battle: Parley
+(Paladin, ability 91), Oust (Hunter, 181) and Wyrmtamer (Dragoon, 126) and similar
+outcomes for `other_removals` (field comments in the reference). No saved battle has
+an enemy with these jobs. With the Biskmatar poked into a Hunter or Paladin (2026-12-07),
+16 runs with its whole job range learned and 12 with only Oust or only Parley learned
+never used them; the AI chose damage or a plain attack. Driving a clan unit instead
+failed: poking Marche's job bytes (`+0x07`, `+0x08`, live record and turn copy) during
+the F-03 deployment or later left his Action menu on the Thief set, so the menu is fixed
+before deployment. No deployed clan unit in the saved battles is a Paladin, Hunter or
+Dragoon.
 The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 
