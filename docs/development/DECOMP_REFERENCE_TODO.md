@@ -131,8 +131,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
     The acceptance predicate `080D2900` was read too. Its item scan cannot match
     (no −375), but the pub UI uses `0805FF70`, which subtracts 375. The predicate only
-    gates missions while the 64-node pool is full (`080D3704`); that effect is not
-    observed in play. Also open: the base-score calls and the cancellation rule in
+    gates missions while the 64-node pool is full (`080D3704`). Eight month
+    rollovers on IN-08 called `080D3704` at every day change, but the board stayed
+    at 52–53 nodes and the predicate was never reached. Also open: the base-score calls and the cancellation rule in
     play.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.

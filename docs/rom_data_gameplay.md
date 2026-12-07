@@ -8431,9 +8431,20 @@ from:
   64 or more, and skips the mission when the predicate fails.
 - `080D29AC`, which filters a list by type when `r6 = 1`.
 
-So with a full pool, item-gated missions are probably never added. This matches
-the code but was not observed: none of 17 pub states called `080D3704`,
-`080D29AC` or `080D2900` within 600 idle frames.
+So with a full pool, item-gated missions are probably never added. That effect is
+not observed in play:
+
+- **Pub states.** None of 17 pub states called `080D3704`, `080D29AC` or `080D2900`
+  within 600 idle frames.
+- **Month rollovers.** The test used a scratch copy of IN-08 (world map). The day is
+  byte `02002FBB` and the next byte down, `02002FBA`, is the month: the writer
+  `08037584` resets the day to 1 after 20 and advances the month. Each trip was made
+  with the day poked to 20; an encounter was dismissed with Surrender. Every day
+  change called `080D3704` from `080D5552` (r0 = 0) and `080D6974` (r0 = 1). Across
+  eight month changes the board's 12-byte nodes went 34 → 42 → 41 → 48 → 51 → 53 →
+  53 → 52 → 52.
+- **Result.** The 64 needed for the gate was never reached, so `080D2900` was never
+  called. In this save the flawed item scan has no effect.
 
 **Required job** (selector 48, `+0x39` bits 3–7 with `+0x3A` bit 0) is not part of
 the grade; it filters the candidate list. The roster builder at `0806349C` walks the
