@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "oust-wyrmtamer-counters",
+  "title": "Observe Oust and Wyrmtamer raising the removed unit's counters",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md records Oust (Hunter) raising the target's oust_removals (+0xF5) and Wyrmtamer (Dragoon) raising the target's other_removals (+0xF3), with their target restrictions."
+  ],
+  "validation": [
+    "Clan Dip engagement from EUR slot 1, Marche made a Hunter or Dragoon on the world map with --ram-poke: Oust on Hans with race 7 or 16 and Wyrmtamer with race 9 showed 'Hans escaped!' and raised his counter 0 → 1; Oust on his own race and Wyrmtamer on race 7 were not accepted; Marche's counters unchanged."
+  ],
+  "limitations": [
+    "Jobs, races and the target's low HP all come from RAM edits; no real monster or dragon was the target. Hit rates for Oust and Wyrmtamer were not read."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

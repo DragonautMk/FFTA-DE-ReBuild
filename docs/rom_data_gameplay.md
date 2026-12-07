@@ -8623,9 +8623,19 @@ used Parley:
 
 So the counter belongs to the removed unit, like `kos_suffered`, not to the user. The
 reference reads the shared removal hit formula as a target-HP threshold of
-`50 + 10 * parley_removals - kos_inflicted`, which matches 0% at 53 HP. Oust (Hunter) and
-Wyrmtamer (Dragoon) were not exercised; the reference sends them to `oust_removals` and
-`other_removals`.
+`50 + 10 * parley_removals - kos_inflicted`, which matches 0% at 53 HP.
+
+Oust and Wyrmtamer behave the same way, also on the removed unit. From the same map state
+Marche was made a Hunter (job 12, race-1 entries 129–140 learned) and, separately, a
+Dragoon (job 14, race byte `+0x06` set to 2, entries 12–21 learned); both menus showed the
+job's abilities. Against Hans with his HP poked to 10:
+- Oust ignored the confirm button while Hans kept his own race; with his race byte
+  (`+0x06`) poked to 7 or 16 (monster races) it offered "Do it", then "Hans escaped!"
+  and his `oust_removals` (`+0xF5`) went 0 → 1.
+- Wyrmtamer accepted Hans only with race 9 (Icedrake, Firewyrm, Thundrake), not 7; then
+  "Hans escaped!" and his `other_removals` (`+0xF3`) went 0 → 1 (two runs, one with
+  `--rng-seed`).
+Marche's counters never changed. Oust therefore targets monsters and Wyrmtamer dragons.
 The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 

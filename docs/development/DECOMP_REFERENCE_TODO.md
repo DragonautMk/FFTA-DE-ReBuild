@@ -204,11 +204,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Zombie is `+0xE9` bit 3, set by a RAM-made Vampire's Zombify; dismissal, flight and a
     red card leave the removal counters at 0
     ([status jobs](../rom_data_gameplay.md#which-jobs-inflict-each-status)).
-  - [x] A successful Parley raises the removed target's `parley_removals` (`+0xF4`), not the
-    user's; a failed one changes nothing
+  - [x] A successful Parley, Oust or Wyrmtamer raises the removed target's `parley_removals`
+    (`+0xF4`), `oust_removals` (`+0xF5`) or `other_removals` (`+0xF3`), not the user's; a
+    failed Parley changes nothing; Oust needs a monster, Wyrmtamer a dragon
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: observe Oust/Wyrmtamer on
-    `oust_removals`/`other_removals`, observe zombie_countdown,
+  - [ ] Parent criterion carried in from DREF-05, remainder: observe zombie_countdown,
     and explain `0xE4`/`0xEE` ability bytes and the turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
