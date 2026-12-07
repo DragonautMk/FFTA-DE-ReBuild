@@ -8894,7 +8894,7 @@ setters clear the bit, then set it again when `r1` is non-zero. `+0xE8` bit 0 ha
 accessor, and `+0xED` bit 7 has only a setter (`080D1DD4`).
 
 Status names come from the USA decompilation's behaviour evidence (effect handler →
-setter). Bold names were also observed in EUR play ([status durations](#status-durations-in-play),
+setter). Bold names were also observed in EUR play, as a live bit or a duration ([status durations](#status-durations-in-play),
 [which jobs inflict each status](#which-jobs-inflict-each-status)). An arrow gives the
 status's turn-duration byte.
 
@@ -8902,9 +8902,9 @@ status's turn-duration byte.
 |---|---|---|---|---|---|---|---|---|
 | `+0xE8` | — | Quicken | Auto-Life | Regen | Astra | Reflect | Petrify | Berserk |
 | `+0xE9` | **Frog** | **Poison** | **Blind** | **Zombie** | Conceal | Defending | Boost | Hibernate |
-| `+0xEA` | Advice | Mow Down speed penalty | Morphed | Cover | Doom → `+0xD9` | **Haste** → `+0xDA` | **Slow** → `+0xDB` | Stop → `+0xDC` |
-| `+0xEB` | Shell → `+0xDD` | Protect → `+0xDE` | Sleep → `+0xDF` | **Silence** → `+0xE0` | Confuse → `+0xE1` | **Charm** → `+0xE2` | Immobilize → `+0xE3` | Disable → `+0xE4` |
-| `+0xEC` | Addle → `+0xE5` | Expert Guard | Speed Down | Attack Up | Attack Down | Magic Up | Magic Down | Defense Up |
+| `+0xEA` | Advice | Mow Down speed penalty | Morphed | Cover | **Doom** → `+0xD9` | **Haste** → `+0xDA` | **Slow** → `+0xDB` | **Stop** → `+0xDC` |
+| `+0xEB` | **Shell** → `+0xDD` | **Protect** → `+0xDE` | **Sleep** → `+0xDF` | **Silence** → `+0xE0` | **Confuse** → `+0xE1` | **Charm** → `+0xE2` | **Immobilize** → `+0xE3` | **Disable** → `+0xE4` |
+| `+0xEC` | **Addle** → `+0xE5` | Expert Guard | Speed Down | Attack Up | Attack Down | Magic Up | Magic Down | Defense Up |
 | `+0xED` | Defense Down | Resistance Up | Resistance Down | Controlled | Petrify critical-HP snapshot | *unnamed* | *unnamed* | *unnamed* |
 
 - **Durations.** Thirteen getter/setter pairs, 8 bytes apart, read and write
@@ -9097,6 +9097,147 @@ self-targets and 50% for other targets. Its USA strategy profiles edit these
 two constants together with the priority bytes. In EUR the constants and their
 number are the same, so those levers sit in the same places relative to the
 evaluator. The profile tool itself patches USA ROMs and is outside this port.
+
+#### Effect cases and status bits
+
+Each ability record carries four raw effect ids (bytes `+0x0C..+0x0F`). The raw id
+indexes a table of 4-byte descriptors that starts right after the ability table, at
+EUR `087133F8`. Descriptor byte `+0x01` is an **internal case id** from 1 to 92: the
+same space the evaluator switch at `080C6EBC` dispatches on. The raw ids and the case
+ids are two different numberings. Several raw ids share one case, for example
+Poison 125 and Poison Claw 124 → case 61, or Blind 87 and Blindshot 85 → case 35.
+
+The table below was derived on EUR (2026-12-07) by joining three things:
+
+- every ability's raw effects, except filler 1 and damage 63, through the
+  descriptor table;
+- each case body's Thumb `BL` targets, matched against the verified
+  [status accessors](#status-flags-and-their-accessors-eur);
+- the `Rand() % 101` gate scan from [status-effect gates](#status-effect-gates).
+
+"Reads" gives the status bits the evaluator tests before scoring a case, written
+`byte.bit` (`EB.7` is `+0xEB` bit 7). Ability names are followed by their raw effect
+ids. Names with text placeholders are omitted, and longer lists are truncated.
+
+| case | gate | reads | abilities (raw effect ids) |
+|---|---|---|---|
+| 1 |  |  | Earth Veil 27, Hand Slap 27, Spellbind 27, Suffocate 28 |
+| 2 |  |  | Quicken 29, Smile 29 |
+| 3 | yes | `EC.3` `EC.5` `EC.7` `ED.1` | Dragon Force 30 |
+| 4 |  |  | Doom Archer 31 |
+| 5 |  |  | Matra Magic 32 |
+| 6 |  |  | Knife 33 |
+| 7 |  |  | Judge 34, Judge Sword 208 |
+| 8 |  |  | Exodus 151, Heart Render 35, Magic Hammer 35, Magicbreak 35, Manastrike 35, +3 |
+| 9 |  |  | Elixir 162, Ether 36 |
+| 10 | yes | `E8.4` | Astra 37, Mog Shield 37 |
+| 11 |  |  | Chakra 38, Esuna 38, First Aid 38, Mog Aid 38, Nurse 38, +2 |
+| 12 | yes | `E9.0` | Frogsong 40, Poison Frog 39, Toad 40 |
+| 13 |  | `E9.0` | Maiden Kiss 41 |
+| 14 |  |  | Cover 42 |
+| 15 | yes |  | Gil Toss 26 |
+| 16 |  |  | Draw Weapon 17 |
+| 17 | yes | `EA.0` | Advice 44 |
+| 18 |  |  | Elementalshift 46 |
+| 19 | yes | `EA.7` | Ring 48, Shadowbind 48, Stillness 48, Stop 48, Stopshot 47 |
+| 20 | yes | `EC.2` | Howl of Rage 49, Shadowstick 49, Speedbreak 49, Warcry 49 |
+| 21 |  |  | Adrammelech 153, Angel Whisper 180, Backdraft 18, Beatdown 66, Blitz 65, +67 |
+| 22 | yes | `EB.7` | Aim: Arm 69, Dagger 68, Fire Whip 68, Resonate 4 |
+| 23 |  | `EB.7` | Bandage 70 |
+| 24 | yes | `EB.6` | Aim: Legs 73, Goo 73, Heavy Dust 72, Wood Veil 72 |
+| 25 |  | `EB.6` | Bandage 74 |
+| 26 |  |  | Furycircle 75, Mog Attack 75, Presence 75, Rush 75, Tremor 75 |
+| 27 | yes | `E8.7` | Catnip 77, Firebomb 76, Provoke 155 |
+| 28 | yes | `EA.5` `EA.7` `EA.6` | Hastebreak 79 |
+| 29 |  | `EB.7` `EB.6` `E9.2` `E8.7` | Aim: Vitals 80 |
+| 30 |  | `EB.7` `EB.6` `EA.6` `EA.7` | Acid 81 |
+| 31 | yes | `E8.3` | Aura 195, Kirin 165 |
+| 32 | yes | `E8.5` | Carbuncle 82, Reflect 82 |
+| 33 | yes | `E8.2` | Angel Whisper 166, Aura 166, Auto-Life 166 |
+| 34 |  |  | Mog Peek 83, Sensor 83 |
+| 35 | yes | `E9.2` | Blackout 87, Blind 87, Blindshot 85, Devil Gaze 86, Metal Veil 85, +3 |
+| 36 |  | `E9.2` | Eye Drops 88 |
+| 37 | yes | `EA.1` | Mow Down 22 |
+| 38 |  |  | Angel Whisper 168, Chakra 91, Cuisine 89, Cura 168, Curaga 168, +26 |
+| 39 |  |  | Full-Life 14, Phoenix 14 |
+| 40 |  |  | Aim: Wallet 43, Mug 192 |
+| 41 | yes | `EB.5` `EB.4` | Ball 95, Confushot 93, Evil Gaze 169, Fire Veil 93, Stare 94 |
+| 42 | yes | `EA.4` | Black Ingot 13, Checkmate 170, Death Sickle 170, Kiss 170, Life Render 171, +1 |
+| 43 | yes | `EA.6` `E9.2` `EB.4` `EB.3` `E9.0` `E9.1` `EB.2` | Bad Breath 96 |
+| 44 |  |  | Burial 183, Exorcise 183, Oust 187, Parley 157, Wyrmtamer 191 |
+| 45 | yes | `EB.2` | Azoth 201, Chroma Gem 8, Night 161, Nightmare 97, Sheep Count 97, +1 |
+| 46 | yes | `E8.6` | Blaster 98, Break 98, Rockseal 98 |
+| 47 |  | `E8.6` | Soft 99 |
+| 48 | yes | `ED.0` `ED.2` | Guard-Off 100 |
+| 49 |  |  | Aim: Armor 101 |
+| 50 | yes |  | Death 173, LV5 Death 148, Last Breath 173, Roulette 172 |
+| 51 | yes | `EA.6` | Ague 104, Earth Veil 103, Sliprain 103, Slow 104, Spellbind 103 |
+| 52 | yes | `EA.5` | Haste 105, Red Spring 9 |
+| 53 |  |  | Amber Gleam 106, Blue Screw 10, Dispel 106, Holy Sign 106, Hunting 10, +1 |
+| 54 |  |  | Soundwave 107 |
+| 55 | yes | `EC.1` | Expert Guard 108 |
+| 56 | yes | `EB.3` | Aphonia 111, Devil Gaze 110, Silence 111, Silenshot 110, Water Veil 110 |
+| 57 |  | `EB.3` | Echo Grass 112 |
+| 58 |  |  | Hibernate 113 |
+| 59 | yes |  | Steal: Ability 122, Steal: Access. 117, Steal: Armor 118, Steal: EXP 116, Steal: Gil 115, +4 |
+| 60 | yes | `E9.4` | Conceal 123 |
+| 61 | yes | `E9.1` | Abyss 124, Beso Toxico 124, Bio 124, Green Gear 11, Miasma 124, +4 |
+| 62 | yes | `E9.1` | Antidote 126 |
+| 63 | yes |  | Zombify 127 |
+| 64 |  |  | Holy Water 128 |
+| 65 | yes |  | Munch 176 |
+| 66 | yes |  | Aim: Weapon 129 |
+| 67 | yes |  | Drop Weapon 156 |
+| 68 |  |  | Life 15, Phoenix Tail 15, Raise 15, Revive 15 |
+| 69 | yes | `EC.4` | Circle 130, Logos 130, Powerbreak 130 |
+| 70 | yes | `E9.6` | Boost 131, Cheer 131 |
+| 71 | yes | `EC.0` | Addle 188, Oblivion 132 |
+| 72 | yes | `ED.0` | LV3 Def-less 146 |
+| 73 | yes | `EC.7` | Mighty Guard 133 |
+| 74 |  |  | Capture 189 |
+| 75 |  |  | Hurl 134 |
+| 76 | yes | `EC.6` | Circle 136, Logos 136, Mindbreak 137 |
+| 77 | yes | `ED.2` | LV3 Def-less 147 |
+| 78 | yes | `ED.1` | Mighty Guard 138 |
+| 79 |  |  | Cureall 139 |
+| 80 | yes | `EB.4` `EB.5` | Charmshot 140, Cupid 142, Kiss 140, Logos 142, Tail Wag 142 |
+| 81 |  |  | Blank Card 143, Lawshift 143 |
+| 82 | yes | `EB.1` | Barrier 78, Protect 78, Yellow Spring 3 |
+| 83 | yes | `EB.0` | Barrier 45, Shell 45, Yellow Spring 5 |
+| 84 |  |  | Defense 135, Mog Guard 135 |
+| 85 |  |  |  |
+| 86 |  |  | Bomb 193, Bug 193, Dragon 193, Fairy 193, Flan 193, +8 |
+| 87 |  |  | Bomb 200, Bug 200, Dragon 200, Flan 200, Floateye 200, +4 |
+| 88 |  |  | Abate 203 |
+| 89 |  |  | Bind 204 |
+| 90 |  |  | JP Gift 205 |
+| 91 |  |  | Yellow Clip 206 |
+| 92 |  | `28:0040` | Yellow Card 207 |
+
+- **Inflict and cancel pairs.** Each inflicting case has a neighbour, one id higher,
+  that tests the same bit without a gate: 12/13 Frog and Maiden Kiss, 22/23 Disable and
+  Bandage, 24/25 Immobilize and Bandage, 35/36 Blind and Eye Drops, 46/47 Petrify and
+  Soft, 56/57 Silence and Echo Grass. 61/62 Poison and Antidote also pair, but the
+  scan finds the gate in both.
+- **Composite cases** test several bits. Dragon Force (3) tests the four "Up" bits.
+  Hastebreak (28) tests Haste, Stop and Slow. Bad Breath (43) tests the seven statuses
+  it inflicts. Aim: Vitals (29) and Acid (30) test what they inflict, and Guard-Off (48)
+  tests Defense Down and Resistance Down.
+- **No status read.** Cases 1–2, 4–9, 11, 14–16, 18, 21, 26, 34, 38–40, 44, 49, 50,
+  53, 54, 58, 59, 63–68, 74, 75, 79, 81 and 84–91 call no status accessor. They
+  include damage (21), healing (11, 38), revival (39, 68), stealing (40, 59) and
+  removal (44: Parley, Oust, Wyrmtamer, Burial and Exorcise, which matches the
+  [removal counters](#field-names-in-ordinary-play) measured in play). Zombify (63)
+  calls `08134CC4` instead. The USA reference names that function as a Zombie test
+  of both the live and the persistent bit; this is not yet checked on EUR.
+- **Yellow Card (92)** reads persistent `+0x28` mask `0x0040`. Its neighbour
+  Yellow Clip (91) is the switch's shared exit and has no body of its own.
+- **Statuses without a test.** Cover (14), Hibernate (58), Defending (84), Controlled
+  (86) and Morphed (87) have abilities, but their cases test no status bit. Expert
+  Guard (55) does test `EC.1`.
+
+The descriptor's other bytes (`+0x00`, mostly 8, and `+0x02`, mostly 21–24) are
+not interpreted here.
 
 #### Other candidate-record fields
 

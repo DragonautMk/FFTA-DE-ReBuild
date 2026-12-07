@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "ai-effect-cases",
+  "title": "Map the 92 internal effect cases to abilities and status bits on EUR",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md documents the EUR raw-effect descriptor table at 087133F8 (byte +0x01 selects one of 92 internal cases) and tabulates each case's abilities, Rand()%101 gate and the status bits its evaluator body tests.",
+    "The status-flag table marks the bits and durations observed in EUR play.",
+    "DREF-13 ticks the AI effect-id import."
+  ],
+  "validation": [
+    "Thumb BL targets of every case body (jump table 080C6EBC) matched against the verified status accessors; the 346 ability records joined through the descriptor table; known pairs agree with prior replays (Zombify 127 -> 63, Poison 125 -> 61, Sleep 97 -> 45) and case 44 groups the removal abilities measured for the Parley/Oust/Wyrmtamer counters."
+  ],
+  "limitations": [
+    "Static analysis only; no new replay. Zombify's helper 08134CC4 is not yet checked on EUR. Descriptor bytes +0x00 and +0x02 are uninterpreted. Scratch scripts stay in stage/dref13-work."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -117,8 +117,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Unit status flags: all 93 live-bit accessors, 26 duration accessors and 9
     persistent `+0x28` getters were checked on EUR by disassembly
     ([status flags](../rom_data_gameplay.md#status-flags-and-their-accessors-eur)).
-  - [ ] AI effect ids → status bits (`ai-effect-status-map`): map the evaluator's
-    internal ids to the setters above.
+  - [x] AI effect ids → status bits (`ai-effect-status-map`): all 92 internal cases
+    were joined on EUR to abilities (descriptor table `087133F8`) and to the status
+    bits each case body tests ([effect cases](../rom_data_gameplay.md#effect-cases-and-status-bits)).
+    Zombify's helper `08134CC4` is still unchecked on EUR.
   - [ ] Map data (`map-data`): 162 map entries, the tile-arrangement, terrain and
     clipping layout. Check them against the extracted map resources.
   - [ ] Mission data (`mission-data`): acceptance, cancellation and hidden-reward
