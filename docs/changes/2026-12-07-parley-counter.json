@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "parley-counter",
+  "title": "Observe Parley raising the removed unit's parley_removals",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md records a Paladin Marche (made with --ram-poke on the world map) using Parley in a clan engagement: a successful Parley raises the target's +0xF4, not the user's."
+  ],
+  "validation": [
+    "EUR slot 1 → Sprohm → Clan Dip engagement: Parley at 53/53 target HP previewed 0% and failed with no counter change; with the target's HP poked to 10/53 it previewed 56%, the target left the map and its parley_removals went 0 → 1 in four runs (three RNG seeds); Marche's counters stayed unchanged."
+  ],
+  "limitations": [
+    "The Paladin job and the low target HP come from RAM edits. Oust and Wyrmtamer (oust_removals, other_removals) were not exercised; the HP-threshold formula is taken from the reference and only its 0%/56% endpoints were seen."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

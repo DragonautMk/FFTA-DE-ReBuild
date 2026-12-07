@@ -8580,7 +8580,8 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   one enemy's `current_mp` fell 241 → 217 while two clan units lost HP in the same and
   next frame, as an area spell would.
 
-Not yet observed in play: the removal counters other than knockouts (statuses: see below).
+Removal counters other than knockouts (statuses: see below): in these tests only a
+successful Parley changed one (result below).
 Dismissing a unit does not touch them (2026-12-06): from EUR debug-save slot 1, Party →
 No. 4 (Hildegard, Fencer) → Leave Clan → Yes removed her record and moved every later
 clan record up one slot (`02000398` took the next unit's fields, and so on) in a single
@@ -8602,11 +8603,29 @@ The three counters belong to abilities that remove a target from the battle: Par
 outcomes for `other_removals` (field comments in the reference). No saved battle has
 an enemy with these jobs. With the Biskmatar poked into a Hunter or Paladin (2026-12-07),
 16 runs with its whole job range learned and 12 with only Oust or only Parley learned
-never used them; the AI chose damage or a plain attack. Driving a clan unit instead
-failed: poking Marche's job bytes (`+0x07`, `+0x08`, live record and turn copy) during
-the F-03 deployment or later left his Action menu on the Thief set, so the menu is fixed
-before deployment. No deployed clan unit in the saved battles is a Paladin, Hunter or
-Dragoon.
+never used them; the AI chose damage or a plain attack. Poking Marche's job bytes
+(`+0x07`, `+0x08`, live record and turn copy) during a deployment or later left his
+Action menu on the Thief set: the battle menu reads the record when the battle loads.
+
+**Parley raises the target's counter (2026-12-07).** From EUR debug-save slot 1, Marche
+was made a Paladin on the world map with `--ram-poke` (`+0x05`/`+0x07` = 3 and his
+ability bytes for the Paladin range set to `0xE4`); the Party screen then shows
+"Paladin". After travelling to Sprohm, accepting a mission and engaging the nearby clan
+("Clan Dip"), his battle Action list held the Paladin abilities (under the label
+"Steal"). He moved next to an enemy, "Hans" (record `020033e4`, job 39), and
+used Parley:
+- At 53/53 HP the preview showed a 0% hit; executed, it failed and no counter changed.
+  Poking `parley_removals` on Marche or on Hans, or `+0xF3`/`+0xF5` on Marche, to 5 kept
+  the preview at 0%.
+- With Hans's current HP (`+0x18`) poked to 10/53 the preview showed 56%. Executed (four
+  runs, three with `--rng-seed`), Hans left the map and his own `parley_removals`
+  (`+0xF4`) went 0 → 1 in the same frame; Marche's counters did not change.
+
+So the counter belongs to the removed unit, like `kos_suffered`, not to the user. The
+reference reads the shared removal hit formula as a target-HP threshold of
+`50 + 10 * parley_removals - kos_inflicted`, which matches 0% at 53 HP. Oust (Hunter) and
+Wyrmtamer (Dragoon) were not exercised; the reference sends them to `oust_removals` and
+`other_removals`.
 The other three long replays (slots 7, 8 and 12) stopped changing
 early, because the input cycle no longer matched their screens.
 
