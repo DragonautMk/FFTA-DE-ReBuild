@@ -114,10 +114,37 @@ Across all maps the flag byte takes only the values 0, 1, 2, 3, 4, 8 and 9:
 | 8 | 977 |
 | 9 | 73 |
 
-The reference reads 0 as walkable, 1 as impassable and 2 as water.
-Water fits the loader code: `0801DDA8` lowers the reported height by one when
-flag bit 1 is set, which is what standing in water would need. The other values,
-and the in-play meaning of each bit, are not yet observed.
+The reference reads 0 as walkable, 1 as impassable and 2 as water. On EUR the
+flag reader `0801DE78` has 43 callers, and they test only three bits:
+
+- **Bit 3 (`0x08`)** is tested at 21 sites, 19 of them in `08025D54..08026318`.
+  There a neighbour cell counts only if it is in bounds and has bit 3 clear; two
+  more sites at `081087xx` test mask 9 (bits 0 and 3). Bit 3 therefore marks
+  cells outside the playable field.
+- **Bit 0 (`0x01`)** is tested at 7 battle sites (`0809AC90`, `0809B044`,
+  `080A365A`, `080A37A4`, `080A39E4`, `081320A6`, `0814C1A6`). The candidate-cell
+  loops at `0809AC90` and `080A365A` skip cells with bit 0 or bit 3 set.
+- **Bit 1 (`0x02`)** is tested at `0801D2AE`, `0809E7D8` and `08135878`.
+  `08027A60` compares the whole flag with 2. `0801DDA8` lowers the reported height
+  by one when bit 1 is set, which fits standing in water.
+
+Bit 2 (value 4, 216 cells) is never tested through this reader.
+
+**Unit positions in play.** Grids and live units (HP > 0, tile `+0xF6/+0xF7`) were
+read in 1,191 saved states. Validation states with edited units were excluded,
+leaving 22 distinct battle situations:
+
+| cell | live units |
+|---|---:|
+| flag 0 | 274 |
+| flag 2 | 2 |
+| flag 8 | 3, all the final boss on the raised dais (height 25) in Royal Valley |
+| flag 1 | 0 |
+| no cell (height 0, flag 0) | 15, units parked off the field |
+
+So no unit ever stood on a bit-0 cell, consistent with "impassable". Bit 3 cells
+hold only a scripted boss outside the movable field. The meaning of value 4 is
+still unobserved.
 
 **Live check.** `ffta_unit_probe --dump-ram 02007CB0-02007EB0 --dump-ram
 02007F10-02007F12` was run on two saved battles with descriptor indices 62 and 84.

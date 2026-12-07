@@ -125,7 +125,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Map data (`map-data`): descriptor field names, the redirect wrapper and the
     terrain run format were checked on EUR. The decoded terrain equals the live grid
     in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
-    Flag values other than water, and the metatile bits, stay open.
+    Flag bits 0, 1 and 3 are tied to their code readers and to unit positions in
+    22 battle situations. Value 4 and the metatile bits stay open.
   - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
     including the base score (weights `086E79A2`, +10 for advanced jobs), and six
     selectors were named (48–52, 59;

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "terrain-flag-bits",
+  "title": "Tie terrain flag bits to their EUR readers and to unit positions",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_maps.md lists the 43 callers of the terrain flag reader 0801DE78 by tested bit (bit 3 off-field neighbour test, bit 0 skipped by battle candidate loops, bit 1 water), and the flags under live units in 22 natural battle situations."
+  ],
+  "validation": [
+    "Static BL scan and disassembly of the callers; ffta_unit_probe --dump-ram 02007CB0-02007EB0 --dump-unit 18-FA over 1,191 saved states, validation states with edited units excluded: 274 units on flag 0, 2 on water, 3 on flag 8 (final boss dais), none on flag 1."
+  ],
+  "limitations": [
+    "No movement-range capture; value 4 (bit 2) is not read through 0801DE78 and remains unexplained."
+  ],
+  "files": [
+    "docs/rom_data_maps.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_maps.md"
+  ]
+}
