@@ -120,17 +120,17 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] AI effect ids → status bits (`ai-effect-status-map`): all 92 internal cases
     were joined on EUR to abilities (descriptor table `087133F8`) and to the status
     bits each case body tests ([effect cases](../rom_data_gameplay.md#effect-cases-and-status-bits)).
-    Zombify's helper `08134CC4` is still unchecked on EUR.
+    Zombify's helper `08134CC4` wraps the Zombie test `08134588`
+    (persistent `0x0800`, otherwise live `E9.3`).
   - [x] Map data (`map-data`): descriptor field names, the redirect wrapper and the
     terrain run format were checked on EUR. The decoded terrain equals the live grid
     in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
     Flag values other than water, and the metatile bits, stay open.
   - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR
-    and four selectors were named (49, 50, 52, 59;
+    and five selectors were named (48, 49, 50, 52, 59;
     [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
-    Open: selector 48 (required dispatch job), the base-score calls, and in-play
-    checks of the acceptance rule (required items, skill level) and the
-    cancellation rule.
+    Open: the base-score calls, and in-play checks of the acceptance rule
+    (required items, skill level) and the cancellation rule.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR

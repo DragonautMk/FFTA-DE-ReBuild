@@ -241,7 +241,7 @@ pub const SELECTOR_NAMES: [&str; 65] = [
     "unnamed_45",
     "required_skill",
     "required_skill_level",
-    "unnamed_48",
+    "dispatch_required_job",
     "dispatch_skill",
     "dispatch_skill_level",
     "unnamed_51",

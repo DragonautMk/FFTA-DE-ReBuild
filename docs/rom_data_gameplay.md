@@ -8346,11 +8346,11 @@ serialized format, dataset file or runtime path:
 - `metadata28::SELECTOR_NAMES` names the 34 ability selectors. Selectors 11–31
   are bits 0–20 of `flags10`. `UNSELECTED_FIELDS` names bytes that no selector
   reads: AP cost in tens, description text, the three AI bytes and padding.
-- `mission_records70::SELECTOR_NAMES` names 33 of the 65 mission selectors.
+- `mission_records70::SELECTOR_NAMES` names 34 of the 65 mission selectors.
   These are type, deadline and clear rules, gil, AP, item and clan-point
   rewards, required items and skills, the fee, cancellation, hidden reward
-  previews and the four dispatch-rating fields
-  ([below](#mission-dispatch-rating-eur)). The other 32 stay `unnamed_N`.
+  previews and the five dispatch fields
+  ([below](#mission-dispatch-rating-eur)). The other 31 stay `unnamed_N`.
 
 The names are leads from the USA reference. One was kept only where an EUR
 check agrees with what the name implies. `reference_field_names_tests` runs
@@ -8380,11 +8380,10 @@ re-derived.
 When a unit is dispatched on a mission, the rating function at EUR `080D2D44`
 (r0 a dispatch record whose low 10 bits hold the mission index and whose bytes `+4`/`+5` hold two items, r1 the unit, r2 a flag) returns a grade from 0 to 5.
 It was read on EUR by disassembly (2026-12-07, DREF-13). The reference names the
-same function in USA; three of the four fields below are named here for the first
-time:
+same function in USA. This section adds names for five mission selectors:
 
 1. **Blocked job** (selector 52, `+0x3C` bits 2–7). If it is non-zero and equals
-   the unit's canonical job (`080CBD48` on unit `+0x07`), the grade is **0**.
+   the unit's canonical job (`080CCD48` on unit `+0x07`), the grade is **0**.
 2. **Excluded item** (selector 53, `+0x3D`). When r2 is set, a match with either
    item byte of the dispatch record also gives 0. All 512 missions leave it 0.
 3. The base score comes from the unit's stats, through the calls between
@@ -8400,8 +8399,16 @@ time:
 
 EUR data: 161 missions set a skill and level pair, always both or neither, with
 codes ≤ 8. Eleven missions block a job. The threshold reaches 356 and is 0 on 293
-missions. `reference_field_names_tests` checks these facts. Selector 48 (the
-reference's required dispatch job) stays unnamed: its three callers were not read.
+missions. `reference_field_names_tests` checks these facts.
+
+**Required job** (selector 48, `+0x39` bits 3–7 with `+0x3A` bit 0) is not part of
+the grade; it filters the candidate list. The roster builder at `0806349C` walks the
+24 clan slots (`02000080`, stride `0x108`). It skips empty slots (`+0x04 = 0`),
+units of type 2 or 8 (`080CBAEC`, a test of `+0x04`), and units with persistent
+flag `0x0004`, `0x0008` or `0x0010` (getters `080CBC68`, `080CBC30` and `080CBC4C`;
+the `0x0010` getter is not in the reference's list).
+When a mission is given and its selector 48 is non-zero, it keeps only units whose
+canonical job (`080CCD48`) equals that value. Twenty missions set it.
 
 ## Battle-unit field layout
 
@@ -8948,9 +8955,11 @@ status's turn-duration byte.
 - **Persistent flags** (u16 `+0x28`). The EUR getters were checked at
   `080CBB98..080CBCBC` (USA + `0x3958`). Their masks are `0x0004`, `0x0008`,
   `0x0020`, `0x0040` (Yellow Card), `0x0100`, `0x1000` (also set by template types
-  20–23), `0x2000`, `0x4000` and `0x8000` (AI-controlled side). `0x0800` is the
-  persistent Zombie bit; it has no getter in this family, and the Zombie check
-  also accepts it.
+  20–23), `0x2000`, `0x4000` and `0x8000` (AI-controlled side). A tenth getter in
+  the same family, `080CBC4C`, tests `0x0010`; the dispatch roster skips units with
+  it set ([dispatch rating](#mission-dispatch-rating-eur)). `0x0800` is the
+  persistent Zombie bit. It has no getter in this family, and the Zombie test
+  `08134588` accepts it.
 
 ### AI ability evaluator at runtime
 
@@ -9257,8 +9266,10 @@ ids. Names with text placeholders are omitted, and longer lists are truncated.
   include damage (21), healing (11, 38), revival (39, 68), stealing (40, 59) and
   removal (44: Parley, Oust, Wyrmtamer, Burial and Exorcise, which matches the
   [removal counters](#field-names-in-ordinary-play) measured in play). Zombify (63)
-  calls `08134CC4` instead. The USA reference names that function as a Zombie test
-  of both the live and the persistent bit; this is not yet checked on EUR.
+  reads no single status accessor. After the gate it skips targets whose persistent
+  `+0x28` (stat `0x1B` through `080CB7FC`) has `0x0800`. It then calls `08134CC4`,
+  a wrapper of the Zombie test `08134588`: 1 if persistent `0x0800` is set,
+  otherwise the live getter `080D13F8` (`E9.3`). Checked on EUR by disassembly.
 - **Yellow Card (92)** reads persistent `+0x28` mask `0x0040`. Its neighbour
   Yellow Clip (91) is the switch's shared exit and has no body of its own.
 - **Statuses without a test.** Cover (14), Hibernate (58), Defending (84), Controlled
