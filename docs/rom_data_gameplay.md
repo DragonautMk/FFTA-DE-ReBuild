@@ -8401,6 +8401,24 @@ EUR data: 161 missions set a skill and level pair, always both or neither, with
 codes ≤ 8. Eleven missions block a job. The threshold reaches 356 and is 0 on 293
 missions. `reference_field_names_tests` checks these facts.
 
+**Acceptance predicate** (`080D2900`, read on EUR). Called with the mission index
+from `080D29FE` and `080D3C8C`, it returns 1 or 0:
+
+- For each of the two required items (selectors 42, 44), when non-zero, it scans 64
+  four-byte entries from `02002B08` for a byte equal to the item. If none matches,
+  it returns 0.
+- For the required skill (selector 46), when non-zero, it reads the clan's level byte
+  at `020021B4 + 2 × code`. It returns 0 if that level is below selector 47.
+
+**Open contradiction.** The getter returns required items as `byte + 375`
+(`080D21A6` → `080CEEEC`), always ≥ 376. The scan, however, compares a single byte
+(`ldrb`), which cannot reach that value. In one saved state the list held 0x30 and
+0x67, which looks like ids stored without the 375 offset. Read statically, the
+predicate would reject every mission that requires an item, and 92 missions do.
+That contradicts how the game is known to behave, so either the list's meaning or a
+caller path differs. This needs a check in play: a pub with an item-gated mission
+and the item held.
+
 **Required job** (selector 48, `+0x39` bits 3–7 with `+0x3A` bit 0) is not part of
 the grade; it filters the candidate list. The roster builder at `0806349C` walks the
 24 clan slots (`02000080`, stride `0x108`). It skips empty slots (`+0x04 = 0`),

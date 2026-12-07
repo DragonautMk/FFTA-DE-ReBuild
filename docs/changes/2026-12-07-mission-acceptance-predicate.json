@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "mission-acceptance-predicate",
+  "title": "Read the EUR mission acceptance predicate and record its item-scan contradiction",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md documents the acceptance predicate 080D2900 (64-entry scan of 02002B08 for each required item, clan-skill level test) and an open contradiction: the getter returns required items as byte+375 while the scan compares single bytes."
+  ],
+  "validation": [
+    "Disassembly of 080D2900, its callers 080D29FE/080D3C8C and the getter path 080D21A6 -> 080CEEEC with ffta_unit_probe --disasm; ffta_unit_probe --dump-ram 02002B08-02002C08 on one saved state."
+  ],
+  "limitations": [
+    "Not checked in play; the meaning of the 02002B08 list is unproven."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
