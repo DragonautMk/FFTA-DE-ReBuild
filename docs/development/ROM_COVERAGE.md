@@ -122,18 +122,25 @@ Use `journalctl --user -u ffta-bytematch.service -n 20` to check the latest
 upload and `systemctl --user list-timers ffta-bytematch.timer` to check the
 schedule.
 
-## Historical coverage snapshot
+## Current coverage snapshot
 
-The **DBG-07 verification of October 28, 2026** uses the already authenticated **e76-d75** EUR snapshot without new extraction: ROM SHA-256 `8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, manifest `bd0881e0c16abbf9602a1faefd2243defbd64be3c884b37962b24081060ddf3b`. The extractor committed during verification is e79-d78, so the page explicitly identifies a **historical dataset**. The default path continues to follow the latest commit; dataset generation and evidence review are separate.
+The **December 7, 2026 refresh** (COVERAGE-REFRESH-20261207) rebuilt the EUR dataset at extractor generation **e392-d391** from commit `b7cc9512` and published the minimal public summary in `docs/development/rom-coverage/`. ROM SHA-256 `8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, manifest `0de4fedad3c306f8ed0a484820101e2f2d921c59b060e4e39d47ad5bd40b7161`. All 185 resources and their ROM ranges were verified before the analysis; no audits were imported.
 
-- **Candidate code:** 260,472 B, **1.55%**, from 28,455 retained ROM entry points; 404 RAM entries excluded. This does not measure executed code or completed decompilation.
-- **Identified data available to the runtime:** 10,325,073 B, **61.54%**, in **68 families**. Each decoded file and ROM interval is hash-verified; the runtime remains opt-in. No source-only remainder exists in this snapshot.
-- **Positive ordinary consumption:** **51 of 68 families**, inherited from e61 evidence only when decoded files and sources match. Thirteen families have evidence awaiting review; a new map does not automatically promote historical records. Positive family intervals cover 9,789,234 B, not bytes read.
-- **Imported audits:** three existing **DS-20-EUR** reports, union of **31,061 B observed**; the long audit is **TRUNCATED**. Both complete short audits observe **12,416 B**. Selecting only the short typed audit: 11,495 B Typed and 997 B Raw, with 76 B overlap. These are not newly validated scenes.
-- **Data shared by reference:** at least 1,359,934 B, **8.11%**, in **294 intervals**. Shared reads between different DS cases are another layer; three reports for DS-20 alone do not demonstrate sharing between different scenes.
-- **Unclassified:** 6,253,479 B, **37.27%**, after data, header and candidate code. This does not mean free or unused space. Audits do not reduce it.
+| Category | Bytes | Share | October 28 (e76-d75) |
+|---|---:|---:|---:|
+| Candidate code | 260,472 | **1.55%** | 1.55% |
+| Identified data available to the runtime | 12,771,811 | **76.13%** | 61.54% |
+| Ordinary resource extents | 7,533,780 | **44.90%** | — |
+| Data shared by reference | 1,359,934 | 8.11% | 8.11% |
+| Unclassified | 3,845,375 | **22.92%** | 37.27% |
 
-The categories **must not be added**. There are 24,120 B with multiple owner families and **61,996 B of code/data overlap**, to investigate as classification conflicts. The analyzer can interpret data as instructions. The distributed database contains zero functions for this ROM; extents are not inferred from the next symbol. The 188 B technical header `0x4..0xc0` remains separate from the initial branch.
+- **Candidate code** still comes from the same 28,455 retained ROM entry points (404 RAM entries excluded). It is a static-analysis estimate, not executed code or completed decompilation, so new reverse-engineering notes do not move it.
+- **Identified data** now spans **185 families** (68 in October), each hash-verified. Positive ordinary consumption is inherited only from the reviewed e61-d60 evidence: **44 of 185 families**, with 137 awaiting review.
+- **Unclassified** is what remains after data, header and candidate code; it is not free space.
+
+The categories **must not be added**: 24,120 B have multiple owner families and 100,630 B (0.60%) overlap code and data, up from 61,996 B as more data families were mapped. The 188 B technical header `0x4..0xc0` stays separate.
+
+The October 28 DBG-07 snapshot (e76-d75, 68 families, 61.54% identified, 37.27% unclassified, three DS-20-EUR audits) is kept only as the comparison column above.
 
 <a id="interpretazione-delle-prove"></a>
 

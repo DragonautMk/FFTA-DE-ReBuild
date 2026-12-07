@@ -8882,6 +8882,47 @@ without touching his `+0x101`; it rose 1 → 2 only when he revived. So `+0x101`
 turns a unit actually takes in the current battle, and a knocked-out unit's turns pass
 without counting.
 
+### Status flags and their accessors (EUR)
+
+The six live status bytes `+0xE8..+0xED` each have one getter and one setter per bit
+in two parallel ROM families. The [reference map](development/DECOMP_REFERENCE_TODO.md)
+places the EUR getters at `080D1308..080D1740` and the setters at `080D1770..080D1DD4`
+(USA + `0x3A54`). `ffta_unit_probe --disasm` checked all 93 accessors on EUR
+(2026-12-07): each one loads exactly the expected byte and tests or writes exactly
+the expected mask. Getters are 24 bytes (`add r0,#byte; ldrb; and mask; bool`), and
+setters clear the bit, then set it again when `r1` is non-zero. `+0xE8` bit 0 has no
+accessor, and `+0xED` bit 7 has only a setter (`080D1DD4`).
+
+Status names come from the USA decompilation's behaviour evidence (effect handler →
+setter). Bold names were also observed in EUR play ([status durations](#status-durations-in-play),
+[which jobs inflict each status](#which-jobs-inflict-each-status)). An arrow gives the
+status's turn-duration byte.
+
+| byte | bit 0 | bit 1 | bit 2 | bit 3 | bit 4 | bit 5 | bit 6 | bit 7 |
+|---|---|---|---|---|---|---|---|---|
+| `+0xE8` | — | Quicken | Auto-Life | Regen | Astra | Reflect | Petrify | Berserk |
+| `+0xE9` | **Frog** | **Poison** | **Blind** | **Zombie** | Conceal | Defending | Boost | Hibernate |
+| `+0xEA` | Advice | Mow Down speed penalty | Morphed | Cover | Doom → `+0xD9` | **Haste** → `+0xDA` | **Slow** → `+0xDB` | Stop → `+0xDC` |
+| `+0xEB` | Shell → `+0xDD` | Protect → `+0xDE` | Sleep → `+0xDF` | **Silence** → `+0xE0` | Confuse → `+0xE1` | **Charm** → `+0xE2` | Immobilize → `+0xE3` | Disable → `+0xE4` |
+| `+0xEC` | Addle → `+0xE5` | Expert Guard | Speed Down | Attack Up | Attack Down | Magic Up | Magic Down | Defense Up |
+| `+0xED` | Defense Down | Resistance Up | Resistance Down | Controlled | Petrify critical-HP snapshot | *unnamed* | *unnamed* | *unnamed* |
+
+- **Durations.** Thirteen getter/setter pairs, 8 bytes apart, read and write
+  `+0xD9..+0xE5`. Getters are at `080D1DFC..080D1E5C` and setters at
+  `080D1E74..080D1ED4`; all 26 were checked on EUR.
+- **Status links.** `+0xD8` is the Zombie revival countdown ([Zombie, above](#which-jobs-inflict-each-status)).
+  `+0xE6` is a status link id (Cover stores the protected unit's `+0x104`), and
+  `+0xE7` packs the last two distinct target ids in nibbles, starting at `0xFF`.
+  These two are USA leads, not yet observed on EUR.
+- **Unnamed bits.** `+0xED` bits 5–7 stay unnamed in the reference. Bit 6 excludes a
+  unit from CT charging and from targeting, but no retail code sets it.
+- **Persistent flags** (u16 `+0x28`). The EUR getters were checked at
+  `080CBB98..080CBCBC` (USA + `0x3958`). Their masks are `0x0004`, `0x0008`,
+  `0x0020`, `0x0040` (Yellow Card), `0x0100`, `0x1000` (also set by template types
+  20–23), `0x2000`, `0x4000` and `0x8000` (AI-controlled side). `0x0800` is the
+  persistent Zombie bit; it has no getter in this family, and the Zombie check
+  also accepts it.
+
 ### AI ability evaluator at runtime
 
 The reference's AI ability evaluator `(user, target, ability, flag)` is the EUR

@@ -112,6 +112,17 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   region base `gEwram` is left out. Their extents are unknown, so each marks its start
   byte (`size = 1`). The recomp-core loader parses the EUR file with none skipped.
   Typed fields such as the RNG state in a gameplay panel stay with DREF-10.
+- [ ] DREF-13 Import the remaining reference findings that our documentation lacks,
+  re-derived on EUR (read-only reference; no copied text, code or data).
+  - [x] Unit status flags: all 93 live-bit accessors, 26 duration accessors and 9
+    persistent `+0x28` getters were checked on EUR by disassembly
+    ([status flags](../rom_data_gameplay.md#status-flags-and-their-accessors-eur)).
+  - [ ] AI effect ids → status bits (`ai-effect-status-map`): map the evaluator's
+    internal ids to the setters above.
+  - [ ] Map data (`map-data`): 162 map entries, the tile-arrangement, terrain and
+    clipping layout. Check them against the extracted map resources.
+  - [ ] Mission data (`mission-data`): acceptance, cancellation and hidden-reward
+    rules. Compare them with `gameplay.mission-records70`.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
