@@ -8468,6 +8468,29 @@ the `0x0010` getter is not in the reference's list).
 When a mission is given and its selector 48 is non-zero, it keeps only units whose
 canonical job (`080CCD48`) equals that value. Twenty missions set it.
 
+### Mission fields on the pub screen (EUR)
+
+The pub's mission details were read in play (2026-12-07) from the state
+`rom-data-conditional-records8-pub/01-back-to-pub-options`, with `ffta_unit_probe
+--keys`. Missions → A, then Right twice on each detail. The listed missions were
+identified from the board nodes at `020025C8`: each node's `+0` points to a 16-byte
+entry whose low 10 bits are the mission index.
+
+| mission | name on screen | clear (selectors 17/18) | gil (selector 30) | cancellation (selector 55) |
+|---:|---|---|---:|---|
+| 6 | Desert Peril | 0 → "Win battle" | 35 → 7000 | 0 → "No Cancellations" |
+| 255 | Giza Plains | 3, 3 → "[Dpatch] enemies:3" | 12 → 2400 | 1 → "Cancellations Accepted" |
+| 40 | Village Hunt | 0 → "Win battle" | 21 → 4200 | 1 → "Cancellations Accepted" |
+| 128 | Watching You | 2, 2 → "[Dpatch] battles:2" | 14 → 2800 | 1 → "Cancellations Accepted" |
+| 58 | White Flowers | 0 → "Win battle" | 8 → 1600 | 1 → "Cancellations Accepted" |
+| 182 | Mad Alchemist | 1, 10 → "[Dpatch] days:10" | 17 → 3400 | 1 → "Cancellations Accepted" |
+
+All six show "–" for required items, skills and jobs, and all six records have 0
+there. So the cancellation bit (`+0x41` bit 2), the clear codes (0 win battle,
+1 days, 2 battles, 3 enemies, with selector 18 as the count) and the ×200 gil
+reward agree with the game's own screen. The requirement fields are only checked
+at zero here.
+
 ## Battle-unit field layout
 
 `rom_data::unit_stats` gives the byte layout of a battle unit, read off the

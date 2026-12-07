@@ -134,8 +134,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     (no −375), but the pub UI uses `0805FF70`, which subtracts 375. The predicate only
     gates missions while the 64-node pool is full (`080D3704`). Eight month
     rollovers on IN-08 called `080D3704` at every day change, but the board stayed
-    at 52–53 nodes and the predicate was never reached. Open: the cancellation
-    rule in play.
+    at 52–53 nodes and the predicate was never reached. Cancellation, clear codes
+    and gil were confirmed on the pub screen for six missions
+    ([pub screen](../rom_data_gameplay.md#mission-fields-on-the-pub-screen-eur)).
+    Open: a board with 64 nodes, to observe the predicate.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR

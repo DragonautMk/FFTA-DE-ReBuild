@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "mission-pub-screen",
+  "title": "Confirm mission cancellation, clear and reward fields on the EUR pub screen",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md tabulates six pub missions (6, 255, 40, 128, 58, 182) identified through the board nodes at 020025C8, with their clear codes, gil rewards and cancellation bits against the details screens."
+  ],
+  "validation": [
+    "ffta_unit_probe --keys navigation of the pub mission list in an existing EUR pub state, pages 2 and 3 of each detail captured; all six cancellation texts, clear conditions/counts and gil values match the records."
+  ],
+  "limitations": [
+    "Required items, skills and jobs are only seen at zero; no cancellation was executed."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
