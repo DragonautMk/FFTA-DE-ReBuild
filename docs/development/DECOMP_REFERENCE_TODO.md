@@ -216,8 +216,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     are the slots of the battle struct at `0x020159EC`, ticked by `080A16A0`
     (`charge_carry` = the common normalisation delta) and copied back by `080A2F70`;
     `+0x101` counts turns taken ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: what calls the repeated
-    struct rebuilds and ticks, and where `0xEE` comes from.
+  - [x] The repeated ticks are the 20-turn forecast `080A2EA4` behind the panel's "TO n/7"
+    (rank at battle object `+0x5C`); enemy `0xE4` bytes come from ROM templates at
+    `0x086FAED8` (bitmask `+0x14`); Marche's +5 speed is item 84
+    ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: where `0xEE` comes from.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

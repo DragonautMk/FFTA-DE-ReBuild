@@ -236,6 +236,8 @@ struct Report {
     stats: BTreeMap<usize, u64>,
     units: BTreeMap<u32, u64>,
     battle: BTreeMap<(&'static str, u32), u64>,
+    /// `--count-calls`: (entry, caller lr) -> (calls, first frame, last frame, distinct (r0, r1))
+    entry_calls: BTreeMap<(u32, u32), (u64, u64, u64, BTreeSet<(u32, u32)>)>,
     /// (user, target, ability word 0, flag) -> (calls, nonzero results, last result)
     evaluations: BTreeMap<(u32, u32, u32, u32), (u64, u64, u32)>,
     ability_pointers: BTreeSet<u32>,
@@ -317,6 +319,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut save_ram: Option<String> = None;
     let mut auto_wait = false;
     let mut rng_seed: Option<u32> = None;
+    let mut count_calls: BTreeSet<u32> = BTreeSet::new();
     let mut track_raw = false;
     let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
     let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
@@ -336,6 +339,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else if a == "--allow-usa" {
         } else if a == "--track-raw" {
             track_raw = true;
+        } else if a == "--count-calls" {
+            // `--count-calls ADDR,...`: count Thumb entries to these addresses per caller.
+            for s in it.next().ok_or("--count-calls ADDR,...")?.split(',') {
+                count_calls.insert(u32::from_str_radix(s.trim_start_matches("0x"), 16)? & !1);
+            }
         } else if a == "--rng-seed" {
             rng_seed = Some(u32::from_str_radix(it.next().ok_or("--rng-seed HEX")?, 16)?);
         } else if a == "--auto-wait" {
@@ -760,6 +768,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             println!("  REPLAY_CHECK {}", if x == r0 { "same" } else { "differs" });
                         }
                     }
+                    if count_calls.contains(&pc) {
+                        let frame = m.bus.frames;
+                        let e = r.entry_calls.entry((pc, m.cpu.regs[14] & !1)).or_insert((0, frame, frame, BTreeSet::new()));
+                        e.0 += 1;
+                        e.2 = frame;
+                        if e.3.len() < 16 {
+                            e.3.insert((m.cpu.regs[0], m.cpu.regs[1]));
+                        }
+                    }
                     match pc {
                         EVALUATOR => {
                             let ability = m.cpu.regs[2];
@@ -954,6 +971,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((kind, ptr), n) in &r.battle {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
+        }
+        for ((entry, lr), (n, first, last, args)) in &r.entry_calls {
+            let args: Vec<String> = args.iter().map(|(a, b)| format!("{a:08x}/{b:08x}")).collect();
+            println!("  CALLS {entry:08x} lr={lr:08x} calls={n} frames={first}..{last} r0/r1 {}", args.join(" "));
         }
         #[cfg(feature = "rom-data-read-audit")]
         if let Some(capture) = watch {

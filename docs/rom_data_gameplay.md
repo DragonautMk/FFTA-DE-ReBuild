@@ -8525,6 +8525,22 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   633) and the common `charge_carry` 117 for all seven, after two ticks; the seventh
   (Marche) fits an effective speed of 115 for a `speed` field of 110, the bonus noted
   under **Speed**. The KO'd unit kept charging.
+
+  The repeated ticks are a **turn-order forecast**. Counting entries with
+  `--count-calls` over 2,000 frames of that battle: the real advance `080A2F68` (rebuild,
+  `080A18F8` advance, copy-back) ran twice, once per turn, and in the next frame
+  `080A2EA4` ran, called from `0809D188` inside the per-frame battle routine `08095EA0`.
+  `080A2EA4(source, out, n)` allocates the 0xE1C-byte struct (so `0x020159EC` is a heap
+  block), rebuilds it, then n times advances to the next actor, zeroes that slot's CT and
+  carry and appends the actor's record pointer to `out`; then it frees the struct.
+  `0809D188` asks for n = 20 and writes a rank into halfword `+0x5C` of each unit's battle
+  object (`0x90`-byte objects from `0x020223B4`), in order of first appearance. That rank
+  plus one is the "TO n/7" on the unit panel: Marche (acting) had 0 and the panel showed
+  "TO 1/7"; Hans had 3 and showed "TO 4/7".
+
+  Marche's +5 is equipment: the EUR item table (`0x6E0BD0`, 0x20-byte rows; the
+  reference's USA table matches row for row) gives item 84, which he carries, a speed byte
+  (`+0x14`) of 5.
 - **Jobs.** In all 18 private states, every unit's `race` equals the race of its
   `active_job` and `base_job` rows: 203 of 203 units, with many states copies of the
   same scenes. Other-array slots 13–21 failed the check in 9 states (unit races such
@@ -8590,7 +8606,11 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   `080CD406` when a unit record is built, walks the race list and, for every entry whose
   bit is set in a bitmask at `+0x14` of its source record, stores `0xE4` and calls
   `080D0A98`. Watching the first enemy's ability bytes while the Clan Dip battle loaded,
-  this store wrote `0xE4` to three entries at frame 472. `080CDC74` stores `0xE4` into one
+  this store wrote `0xE4` to three entries at frame 472. Its source records are ROM
+  templates: for the five Clan Dip enemies `08128748` passed `0x086FAED8 + 0x30 * k`, and
+  for every enemy bit *n* of the template's bitmask at `+0x14` matched the `0xE4` byte at
+  ability-state offset `+0x0D + n` (16 of 16 bytes). One more `0xE4` on one enemy came
+  from `080CDC74`, which reads template byte `+0x29`. `080CDC74` stores `0xE4` into one
   entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
   (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
   game code was found that writes `0xEE` to an ability byte; that value comes from the
