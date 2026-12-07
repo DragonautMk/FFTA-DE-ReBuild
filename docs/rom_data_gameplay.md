@@ -8410,14 +8410,30 @@ from `080D29FE` and `080D3C8C`, it returns 1 or 0:
 - For the required skill (selector 46), when non-zero, it reads the clan's level byte
   at `020021B4 + 2 × code`. It returns 0 if that level is below selector 47.
 
-**Open contradiction.** The getter returns required items as `byte + 375`
-(`080D21A6` → `080CEEEC`), always ≥ 376. The scan, however, compares a single byte
-(`ldrb`), which cannot reach that value. In one saved state the list held 0x30 and
-0x67, which looks like ids stored without the 375 offset. Read statically, the
-predicate would reject every mission that requires an item, and 92 missions do.
-That contradicts how the game is known to behave, so either the list's meaning or a
-caller path differs. This needs a check in play: a pub with an item-gated mission
-and the item held.
+**The item scan, resolved statically.** The getter returns required items as
+`byte + 375` (`080D21A6` → `080CEEEC`), always ≥ 376, but this scan compares single
+bytes (`ldrb`). The list holds raw bytes: in 5 of the 6 distinct lists found in
+1,191 saved states, held bytes match the missions' raw `+0x36`/`+0x37` values (for
+example DS-20 holds 0x30, required by missions 240 and 243). Each list entry is 4
+bytes: raw item, flags (bit 0 "used"), u16 mission.
+
+So `080D2900` can never find a required item. The pub UI does not depend on it.
+Its item lookup `0805FF70`, called from `08060350`/`080603A0`, first subtracts 375
+(literal `0xFE89`, that is −0x177). It then takes the first free entry
+(`+2 = 0`) with that raw byte, marks it used, and stores the mission in it. This
+matches the earlier in-play evidence: the Gold Vessel was accepted for Swimming
+Meet, and Girl In Love was refused without the White Thread (USA, see
+[debug saves](development/debug%20saves.md)). The flawed predicate is reached only
+from:
+
+- `080D3704`, which walks all missions and links them into 12-byte nodes from a
+  64-node pool. It calls the predicate at `080D3C8C` only once the pool count is
+  64 or more, and skips the mission when the predicate fails.
+- `080D29AC`, which filters a list by type when `r6 = 1`.
+
+So with a full pool, item-gated missions are probably never added. This matches
+the code but was not observed: none of 17 pub states called `080D3704`,
+`080D29AC` or `080D2900` within 600 idle frames.
 
 **Required job** (selector 48, `+0x39` bits 3–7 with `+0x3A` bit 0) is not part of
 the grade; it filters the candidate list. The roster builder at `0806349C` walks the

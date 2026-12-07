@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-07 — Identify the turn-order forecast, enemy ability templates and Marche's speed bonus ([record](docs/changes/2026-12-07-turn-forecast-and-templates.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Parley raising the removed unit's parley_removals ([record](docs/changes/2026-12-07-parley-counter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Oust and Wyrmtamer raising the removed unit's counters ([record](docs/changes/2026-12-07-oust-wyrmtamer-counters.json), [details](docs/changelog/2026-12.md))
+- 2026-12-07 — Resolve the mission required-item contradiction from EUR code and saved states ([record](docs/changes/2026-12-07-mission-item-scan-resolved.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Read the EUR mission dispatch rating and name four mission selectors ([record](docs/changes/2026-12-07-mission-dispatch-rating.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Read the EUR mission acceptance predicate and record its item-scan contradiction ([record](docs/changes/2026-12-07-mission-acceptance-predicate.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Name the map descriptor fields and verify the terrain run format on EUR ([record](docs/changes/2026-12-07-map-terrain-fields.json), [details](docs/changelog/2026-12.md))

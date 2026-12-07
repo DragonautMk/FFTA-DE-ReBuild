@@ -129,10 +129,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR
     and five selectors were named (48, 49, 50, 52, 59;
     [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
-    The acceptance predicate `080D2900` was read too. Open: its required-item scan
-    compares a byte with ids ≥ 376 (contradiction documented in the same section),
-    which needs an in-play check with an item-gated mission. Also open: the
-    base-score calls and the cancellation rule in play.
+    The acceptance predicate `080D2900` was read too. Its item scan cannot match
+    (no −375), but the pub UI uses `0805FF70`, which subtracts 375. The predicate only
+    gates missions while the 64-node pool is full (`080D3704`); that effect is not
+    observed in play. Also open: the base-score calls and the cancellation rule in
+    play.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
