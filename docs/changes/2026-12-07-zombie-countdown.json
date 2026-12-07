@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "slug": "zombie-countdown",
+  "title": "Observe zombie_countdown on a knocked-out zombie",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md records that a knocked-out zombie gets zombie_countdown 3, loses one per own turn and revives with half HP at 0, keeping the zombie flag."
+  ],
+  "validation": [
+    "Clan Dip engagement from EUR slot 1: enemy Hans poked to +0xE9 = 0x08 and 1 HP, knocked out by Marche: countdown 0 → 3 in the KO frame (two of four seeds hit; the control KO without the bit left it 0 in two runs); an --auto-wait replay showed 3 → 2 → 1 → 0 and current_hp 0 → 26 of 53; a dump at frame 9,200 still had +0xE9 = 0x08."
+  ],
+  "limitations": [
+    "The zombie bit came from a RAM edit, not Zombify; one revival observed; cure behaviour and the meaning of +0x101 (1 → 2 at revival) unknown."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

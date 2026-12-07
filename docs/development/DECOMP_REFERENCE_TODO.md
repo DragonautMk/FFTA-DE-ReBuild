@@ -208,8 +208,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     (`+0xF4`), `oust_removals` (`+0xF5`) or `other_removals` (`+0xF3`), not the user's; a
     failed Parley changes nothing; Oust needs a monster, Wyrmtamer a dragon
     ([ordinary play](../rom_data_gameplay.md#field-names-in-ordinary-play)).
-  - [ ] Parent criterion carried in from DREF-05, remainder: observe zombie_countdown,
-    and explain `0xE4`/`0xEE` ability bytes and the turn copies' `charge_carry`.
+  - [x] A knocked-out zombie sets `zombie_countdown` to 3, loses one per own turn and
+    revives with half HP at 0, still a zombie
+    ([status jobs](../rom_data_gameplay.md#which-jobs-inflict-each-status)).
+  - [ ] Parent criterion carried in from DREF-05, remainder: explain `0xE4`/`0xEE` ability bytes and the
+    turn copies' `charge_carry`.
 - [x] DREF-11 Glyph-to-Unicode mapping for readable names: digits, A–Z, a–z, 29
   accented letters and 11 punctuation marks (`text_short::glyph_char`), each checked
   on the font and on its use in the five languages ([readable glyph

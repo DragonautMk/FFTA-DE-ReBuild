@@ -8779,6 +8779,22 @@ event in two runs from identical states): `+0xE9` bit 3 was set on clan unit `02
 out within the run, so the countdown and the cure behaviour were not observed.
 Type-4 race entries were not counted in the job → status table above.
 
+**Zombie knockout and revival** (2026-12-07). In the Clan Dip engagement described under
+[field names in ordinary play](#field-names-in-ordinary-play), the enemy Hans
+(`020033e4`) got `+0xE9 = 0x08` and 1 HP by `--ram-poke`, and Marche knocked him out with
+Fight:
+- In the KO frame his `zombie_countdown` (`+0xD8`) went 0 → 3, together with
+  `kos_suffered` 0 → 1 and Marche's `kos_inflicted` +1; a "3" appears over the body. The
+  same KO without the zombie bit left the countdown at 0 (two runs each).
+- With `--auto-wait` the live countdown fell 3 → 2 → 1 → 0 at frames 1,354, 5,671 and
+  9,092 of the replay, at his own turns. The turn-order copy at `02015c00` repeatedly
+  counted the same value down to 0 in consecutive frames, as a turn-order preview would.
+- 43 frames after reaching 0, his `current_hp` went 0 → 26 (half of 53, rounded down).
+  At frame 9,200 `+0xE9` was still `0x08` and `kos_suffered` still 1; the unclassified
+  byte `+0x101` had gone 1 → 2 in the frame the countdown reached 0.
+So a knocked-out zombie returns with half HP after three of its turns and stays a zombie.
+The battle then ended in defeat (Marche fell); the cure behaviour was not observed.
+
 ### AI ability evaluator at runtime
 
 The reference's AI ability evaluator `(user, target, ability, flag)` is the EUR

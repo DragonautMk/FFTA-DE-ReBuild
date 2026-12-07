@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-07 — Observe zombie_countdown on a knocked-out zombie ([record](docs/changes/2026-12-07-zombie-countdown.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe zombie and check removal counters on dismissal, defeat and prison ([record](docs/changes/2026-12-07-zombie-and-removals.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Parley raising the removed unit's parley_removals ([record](docs/changes/2026-12-07-parley-counter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe Oust and Wyrmtamer raising the removed unit's counters ([record](docs/changes/2026-12-07-oust-wyrmtamer-counters.json), [details](docs/changelog/2026-12.md))
