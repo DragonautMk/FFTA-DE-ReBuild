@@ -148,11 +148,36 @@ when `+0x3D` is 4, and 3 when `+0x3D` is 5 and it was 1 or 2.
 
 Across the 116 job rows, `movement_style_low` is 0–3 and never 4, so
 `08132070` refuses bit-2 cells to every unit with unchanged bytes.
-`movement_style_high` is 4 only for jobs 49, 50, 69 (Vampire), 70 and 71, and it
-is 2 for most jobs. In 302 saved battle states, live units had `+0xFC` 1 or 3 and
-`+0xFD` 1, 2, 3 or 5. So value-4 cells block ordinary movement, with a separate case
-for movement style 4. They occur only on maps 130 and 151–154, and no saved state
-is on those maps. The effect was not observed in play.
+`movement_style_high` is 4 only for jobs 49 (Bomb), 50 (Grenade), 69 (Vampire),
+70 (Sprite) and 71 (Titania), and it is 2 for most jobs. In 302 saved battle
+states, live units had `+0xFC` 1 or 3 and `+0xFD` 1, 2, 3 or 5. Value-4 cells
+occur only on maps 130 and 151–154.
+
+**Value 4 is lava (observed 2026-12-08).** No saved battle uses those maps, so
+the White Flowers battle entry (private Giza navigation state) was replayed with
+the map setter `0801B270` given argument `0x83` (`ffta_unit_probe --set-reg`).
+The battle loaded map 130, a cave, with `02007F10` = 130; its live grid holds
+the 11 value-4 cells of the static decoding, and they are the red lava tiles.
+
+- Opening Move calls `0809AF2C` once per grid cell. It records each cell in the
+  movement grid at `02021A1C` through `0814CB84` (cell x, y, height, then a
+  blocked flag). A cell with bit 0 or bit 3 is stored as blocked with height 0.
+  A water cell is passable one level lower for `+0xFD` = 2 and blocked (height
+  kept) outside 2–4. A bit-2 cell is blocked (height kept) unless `+0xFD` is 4.
+  On map 130 that branch ran for exactly the 11 lava cells, and the 114 plain
+  cells took the passable branch.
+- On screen the blue Move range leaves the lava tiles out. With `+0xFD` forced to 4
+  at the check (`--set-reg 0809B0CA:0:4`), the range covers them, and Marsh moved
+  onto lava cells (5,3) and (4,7) and ended his turn there. Without the override,
+  the same inputs left him in place.
+- `08132070(unit, x, y)`, called directly on the live battle, refused all 11 lava
+  cells with `+0xFC` 1 and accepted them with `+0xFC` 4; plain cells were accepted.
+  It was not called during ordinary movement. Its callers `0809C6FC`/`0809C736`
+  are a different path, not identified.
+
+So lava blocks walking units, and the floating monsters with movement style 4
+cross it and may stop on it. Damage from standing on lava was not seen: a unit
+placed on lava by the forced map kept full HP over its first turn.
 
 **Unit positions in play.** Grids and live units (HP > 0, tile `+0xF6/+0xF7`) were
 read in 1,191 saved states. Validation states with edited units were excluded,
@@ -167,8 +192,8 @@ leaving 22 distinct battle situations:
 | no cell (height 0, flag 0) | 15, units parked off the field |
 
 So no unit ever stood on a bit-0 cell, consistent with "impassable". Bit 3 cells
-hold only a scripted boss outside the movable field. No unit stood on a value-4
-cell either; no saved battle uses the maps that have them.
+hold only a scripted boss outside the movable field. No saved battle uses the maps
+with value-4 cells; the forced-map check above covers them.
 
 **Live check.** `ffta_unit_probe --dump-ram 02007CB0-02007EB0 --dump-ram
 02007F10-02007F12` was run on two saved battles with descriptor indices 62 and 84.

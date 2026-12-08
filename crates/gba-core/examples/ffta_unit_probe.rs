@@ -27,8 +27,10 @@
 //! each live unit.
 //! `ROM --text SELECTOR:FROM-TO` prints entries of an EUR text catalog and exits.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
+//! `--set-reg PC:REG:VALUE,...` overwrites a register whenever Thumb execution reaches PC
+//! (for example a setter's argument), printing the old value; use only on scratch runs.
 //! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
-//! `--call FUNC:R0[:R1],...` calls original Thumb functions from a copy of the loaded state
+//! `--call FUNC:R0[:R1[:R2[:R3]]],...` calls original Thumb functions from a copy of the loaded state
 //! (System mode, IRQs masked) and prints r0 at return; the run then continues unchanged.
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
 //! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play;
@@ -163,16 +165,15 @@ fn evaluate_variant(m: &mut Machine, saved: &[u8], edit: impl Fn(&mut Machine)) 
 /// Call the original unit-stat getter directly: from a saved machine, in System mode with
 /// IRQs masked, run `GETTER(unit, stat)` until it returns to a sentinel address.
 fn call_getter(m: &mut Machine, saved: &[u8], unit: u32, stat: u32) -> Option<u32> {
-    call_thumb(m, saved, GETTER, unit, stat)
+    call_thumb(m, saved, GETTER, [unit, stat, 0, 0])
 }
 
 /// Call any original Thumb function `(r0, r1)` the same way as [`call_getter`].
-fn call_thumb(m: &mut Machine, saved: &[u8], function: u32, r0: u32, r1: u32) -> Option<u32> {
+fn call_thumb(m: &mut Machine, saved: &[u8], function: u32, args: [u32; 4]) -> Option<u32> {
     const SENTINEL: u32 = 0x0800_0000;
     m.load_state(saved).ok()?;
     m.cpu.set_cpsr((m.cpu.cpsr & !0x1f) | 0x1f | 0x80 | 0x20);
-    m.cpu.regs[0] = r0;
-    m.cpu.regs[1] = r1;
+    m.cpu.regs[..4].copy_from_slice(&args);
     m.cpu.regs[14] = SENTINEL | 1;
     m.cpu.regs[15] = function;
     for _ in 0..100_000 {
@@ -338,10 +339,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut count_calls: BTreeSet<u32> = BTreeSet::new();
     let mut track_raw = false;
     let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
-    let mut calls: Vec<(u32, u32, u32)> = Vec::new();
+    let mut calls: Vec<(u32, [u32; 4])> = Vec::new();
     let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
     let mut raw_lines = 0usize;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
+    let mut set_reg: Vec<(u32, usize, u32)> = Vec::new();
     // (start, end exclusive, writes instead of reads, optional value)
     let mut watch_reads: Option<(u32, u32, bool, Option<u32>)> = None;
     let mut it = args[3..].iter();
@@ -349,14 +351,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if a == "--call-getter" {
             call_all_stats = true;
         } else if a == "--call" {
-            // `--call FUNC:R0[:R1],...` (hex): after loading and pokes, call each original
-            // Thumb function from a copy of the state and print r0 at return.
-            for item in it.next().ok_or("--call FUNC:R0[:R1],...")?.split(',') {
+            // `--call FUNC:R0[:R1[:R2[:R3]]],...` (hex): after loading and pokes, call each
+            // original Thumb function from a copy of the state and print r0 at return.
+            for item in it.next().ok_or("--call FUNC:R0[:R1[:R2[:R3]]],...")?.split(',') {
                 let mut f = item.split(':').map(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16));
                 let func = f.next().ok_or("--call FUNC:R0")??;
-                let r0 = f.next().ok_or("--call FUNC:R0")??;
-                let r1 = f.next().transpose()?.unwrap_or(0);
-                calls.push((func & !1, r0, r1));
+                let mut args = [f.next().ok_or("--call FUNC:R0")??, 0, 0, 0];
+                for slot in &mut args[1..] {
+                    *slot = f.next().transpose()?.unwrap_or(0);
+                }
+                if f.next().is_some() {
+                    return Err("--call takes at most four arguments".into());
+                }
+                calls.push((func & !1, args));
             }
         } else if a == "--ram-poke" {
             for item in it.next().ok_or("--ram-poke ADDR:BYTE,...")?.split(',') {
@@ -403,6 +410,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             job_race = true;
         } else if a == "--track-fields" {
             track_fields = true;
+        } else if a == "--set-reg" {
+            for item in it.next().ok_or("--set-reg PC:REG:VALUE,... (hex PC and value, decimal register)")?.split(',') {
+                let mut parts = item.split(':');
+                let (Some(pc), Some(reg), Some(v), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+                    return Err("--set-reg PC:REG:VALUE".into());
+                };
+                let reg: usize = reg.trim_start_matches('r').parse()?;
+                if reg > 12 {
+                    return Err("--set-reg register must be 0..12".into());
+                }
+                set_reg.push((u32::from_str_radix(pc.trim_start_matches("0x"), 16)?, reg,
+                    u32::from_str_radix(v.trim_start_matches("0x"), 16)?));
+            }
         } else if a == "--reg-at" {
             for item in it.next().ok_or("--reg-at PC:REG,... (hex PC, decimal register)")?.split(',') {
                 let (pc, reg) = item.split_once(':').ok_or("--reg-at PC:REG")?;
@@ -626,10 +646,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if !calls.is_empty() {
             let saved = m.save_state()?;
-            for &(func, r0, r1) in &calls {
-                match call_thumb(&mut m, &saved, func, r0, r1) {
-                    Some(v) => println!("CALL {func:08x}({r0:#x}, {r1:#x}) = {v:#x}"),
-                    None => println!("CALL {func:08x}({r0:#x}, {r1:#x}) did not return"),
+            for &(func, args) in &calls {
+                let shown = args.map(|a| format!("{a:#x}")).join(", ");
+                match call_thumb(&mut m, &saved, func, args) {
+                    Some(v) => println!("CALL {func:08x}({shown}) = {v:#x}"),
+                    None => println!("CALL {func:08x}({shown}) did not return"),
                 }
             }
             m.load_state(&saved)?;
@@ -783,6 +804,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             ));
                         }
                     }
+                    for &(at, reg, value) in &set_reg {
+                        if pc == at {
+                            println!("  SETREG frame {} pc {at:08x} r{reg} {:#x} -> {value:#x}", m.bus.frames - start, m.cpu.regs[reg]);
+                            m.cpu.regs[reg] = value;
+                        }
+                    }
                     for &(at, reg) in &reg_at {
                         if pc == at && r.registers.len() < 4000 {
                             *r.registers.entry((at, reg, m.cpu.regs[reg])).or_default() += 1;
@@ -897,7 +924,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     .map(|k| {
                                         let a = r0 + 4 + k * SLOT_STRIDE;
                                         let fields = (0..STAT_COUNT).map(|s| field(&m, a, s)).collect();
-                                        let effective = call_thumb(&mut m, &saved, SPEED_GETTER, a, 0);
+                                        let effective = call_thumb(&mut m, &saved, SPEED_GETTER, [a, 0, 0, 0]);
                                         (a, fields, effective)
                                     })
                                     .collect();
