@@ -8511,8 +8511,17 @@ parts in EWRAM:
 | 2 | bits 0–1 the same halfword's bits 12–13; bits 2–4 state, set to 2 (0 when record `+0x02 & 7` is 4 or 5) |
 | 3 | days, record halfword `+0x0E` bits 3–10; 0xFF when that is 0 |
 | 6–7 | RNG modulo 310 |
-| 8–9, 10–11 | rewards from record `+0x22` and `+0x24`; 0xFFFF or above 0xFFF0 draws from RNG tables at `086E9124` and `086E900C` |
-| 12–13, 14–15 | record `+0x26` and `+0x28`; 0xFF draws from RNG (`080D5CC8`) |
+| 8–9, 10–11 | rewards from record `+0x22` and `+0x24`; 0xFFFF draws one of 20 halfwords at `086E9124`; 0xFFF1 + c draws one of the 20 at `086E900C + 40c` |
+| 12–13, 14–15 | record `+0x26` and `+0x28`; 0xFF draws from `080D5CC8` (below) |
+
+`080D5CC8` draws by story tier. The tier count is 1, plus one for the last set
+of the story flags `0x206`, `0x209`, `0x20C`, `0x211`, `0x215` and `0x21D`
+(`080CCE98`: bit `id & 7` of byte `02001F70 + (id >> 3)`). Each tier t adds the
+value `0xAB + t` with weight 1, then its 20 items at `086E8994 + 40t`. An item adds
+itself if bit 0x80 of its record halfword `086E8AAC + 16·id + 2` is set, and
+`id + 0x55` if bit 0x40 is set. One RNG draw picks among all these. Every random
+field of the 91 game-built entries in three states lies in the set this model
+gives.
 
 It copies the buffer into the first free entry, then links a free node:
 
@@ -8551,9 +8560,25 @@ for missions 53, 69, 158 and 198, which need items, even though IN-08 holds them
 it returns 1 for missions without requirements. For skill-gated missions 39 and 77 it
 returns 1 with the skill at 99, and 0 after `020021B6` is poked to 5.
 
-Limits: the random reward fields are left at 0. A posted mission also needs its
-progress flags to make sense; a mission already completed was not tested. The
-mission-item list at `02002B08` is not touched by posting.
+`mission_board.py` draws the random fields with this model, using Python's RNG
+(`--seed`). Limits: a posted mission also needs its progress flags to make sense;
+a mission already completed was not tested. The mission-item list at `02002B08`
+is not touched by posting.
+
+**The pub's item lookup `0805FF70`.** It returns a pointer, not a flag. It
+subtracts 375 from the item id, then scans a list of pointers to `02002B08`
+entries: the count is byte `+0x11AA` and the list starts at `+0x1248`, both from the
+pub work area whose address is at `0200F448`. It returns the first entry with that
+raw byte and `+2 = 0` (free), or 0. The pub menu setup `0805F45C` clears that
+area; the list is filled on the "Choose what to bring" screen. On IN-08
+(world map) the work-area pointer is stale (`0x37676582`), which explains the 0 a
+direct call returned there. Test on the pub state above, with mission 240 posted
+(it needs raw item 48, held once):
+
+- Accepting it filled the list (count 1, pointer `02002B08`) and reserved the item
+  (entry `30 01 F0 00`: used, mission 240).
+- `0805FF70(48 + 375)` then returns 0, because the entry is taken. With `+2`
+  poked back to 0 it returns `0x02002B08`; with 48 or 422 it returns 0.
 
 ## Battle-unit field layout
 
