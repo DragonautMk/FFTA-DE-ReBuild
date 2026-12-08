@@ -8732,8 +8732,14 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
 - **Speed.** Many ticks add exactly the effective speed returned by `08131FF0`:
   328 of 2,031 CT increases in slot-8 and 218 of 1,523 in royal-valley. If the step
   were another unit's speed, about 10 and 5 would match. The effective speed equals
-  the `speed` field for 20 of 22 units; two show 110 → 115 and 133 → 135. The source
-  of those bonuses is not identified.
+  the `speed` field for 20 of 22 units; two show 110 → 115 and 133 → 135.
+  **The bonus is equipment** (2026-12-08). `08131FF0` starts from `080CDFC8`, which adds
+  item property `0x0E` (through the item getter `080CE1EC`) of each non-zero item id in
+  the five halfwords `+0x2A..+0x33` to the signed `+0xD2` speed field and clamps the sum at
+  0. It then halves it once if Speed Down (`+0xEC` bit 2) or the Mow Down speed penalty
+  (`+0xEA` bit 1) is set, doubles it for Haste (`+0xEA` bit 5) and halves it for Slow
+  (`+0xEA` bit 6). Calling `080CDFC8` on every unit of 40 private battle states gave
+  205 of 205 results equal to this sum, 12 of them above the speed field.
 - **CT in the copies and in the live units.** In the turn struct's copies, a unit
   that reaches 1000 restarts at CT 0. Its `charge_carry` then refills by its
   effective speed up to 500, and the overflow passes into CT (39 cases). In other
@@ -8815,7 +8821,11 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   Clan units keep an ability of their current job (Thief: Steal: Armor or Steal: EXP;
   Archer: Take Aim or Boost; Sage: Water; Animist: Sheep Count; White Mage: Esuna; a
   Ninja: Potion), unchanged across a dispatch, so it reads as the last ability
-  used or chosen. Its readers were not found in battle frames. `+0xD0` onwards holds other
+  used or chosen. Its readers were not found in battle frames: `--watch-reads` over the
+  live units and the turn-struct slots in the 3,530-frame enemy-turn replay saw only the
+  block copy `03005F04` (from the rebuild `080A15AC` and the copy-back `080A2F70`), and
+  of the 14 `ldrh [rN, #0x38]` sites in `08090000..08140000` the one examined, `080AAC44`,
+  uses another structure (the other 13 are not checked). `+0xD0` onwards holds other
   fields (CT). In the per-entry bytes, bit 7 means the ability is learned and bits 0–6 count AP in tens; race
   entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
   32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):
@@ -9336,8 +9346,15 @@ predicted the result for all 110 groups: 39 in phase three, 71 in slot-8.
 In those dumps the damage actions have positive values; abilities 26 and 27
 had negative values in one slot-8 group. That group (−105, −96) does not start
 positive, so only its last candidate got 100. No group had the positive-then-
-negative order that triggers step 1, so step 1 is read from the code only. At
-this point the candidates are not always in priority order (26 of 110 groups).
+negative order that triggers step 1 there. At this point the candidates are not
+always in priority order (26 of 110 groups).
+
+A wider run (2026-12-08) observed step 1: `--dump-candidates --auto-wait` for 1,500
+frames on each of 302 private battle states dumped 834 groups, and the rule predicted
+all 834. In 28 of them step 1 marked a candidate other than the last. For example, a
+river-map group of abilities 177, 173, 0, 172 with values 104, 90, 103, −100 left
+with priorities 80, 80, 100, 100: ability 0 (the last positive before −100) and the
+last candidate. Another (0, 172, 177 with 105, −100, 105) gave 100, 30, 100.
 
 #### Status-effect gates
 

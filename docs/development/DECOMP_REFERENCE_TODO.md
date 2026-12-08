@@ -199,7 +199,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     not an AI condition ([banner queue](../rom_data_gameplay.md#the-list-is-the-post-action-banner-queue)).
   - [x] Priority 100 (`--watch-writes`, `--dump-candidates`): `080C61D8` (USA `080C2940`)
     stores 100 in the last candidate of each target group, and in the last positive
-    candidate before a sign change; 110 of 110 dumped groups match
+    candidate before a sign change; 110 of 110 dumped groups match, and 834 of 834 in a
+    302-state scan where 28 groups took the sign-change branch
     ([priority 100](../rom_data_gameplay.md#where-priority-100-comes-from)).
   - [x] Evaluator flag: bit 3 of AI-context byte `0x54AF` (`020156A7`), which no code sets
     (ROM site list and `--watch-writes` in three replays), so EUR always passes flag 0
