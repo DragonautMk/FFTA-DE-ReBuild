@@ -30910,3 +30910,17 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: status flags, AI effect cases, map descriptor/terrain fields and mission data imported from the read-only reference and re-derived on EUR. Mission data: dispatch rating, acceptance predicate 080D2900, item-scan resolution, board rollovers, pub-screen fields, and the pub board layout with RAM insertion; a board filled to 64 showed the full-board path (candidates skipped by 080D2900, unavailable entries evicted).
 - Evidence: commits 16970f1c, d22aedcf, fd4b02af, a3468c8d, d83f4757, 0d13d730, b6a5954b, 30a4db05, 0f1e244a, 1d719038, 975991ee, 26b99257; DECOMP_REFERENCE_TODO.md DREF-13; rom_data_gameplay.md "Pub mission board (EUR)"; scripts/mission_board.py.
 - Limits: terrain value 4 (bit 2) unexplained; random reward fields not modelled by mission_board.py; posting completed missions untested; 0805FF70 direct call returned 0 outside the pub; scratch in stage/dref13-work (gitignored).
+
+### DREF-12
+
+- Outcome: completed
+- Verified criteria: decision made: reference entries are an opt-in, labeled coverage layer (rom_coverage.py --reference-seeds, both Docker launchers) that never changes code_candidates, the committed seeds or the public overview; dataset e392-d391 primary layers equal the published report, reference adds 7,952 bytes. Current EUR translation (v1.2.2 recomp = HEAD translator) holds none of the 170 non-seed reference entries; 81 run in 120 saved states, 27 are interpreter-fallback entries in one battle (PERF-07 lead). Follow-ups closed: 0805FF70 explained, mission reward draws modelled, terrain value 4 tied to movement style, enemy template +0x28/+0x29 = reaction/support.
+- Evidence: commits e4779a46, 4573488f, 9a4cc3c2; ROM_COVERAGE.md "Reference-derived code (opt-in layer)"; docs/changes/2026-12-08-*.json.
+- Limits: reference list stays local (no license); committed seeds unchanged (they feed public ByteMatch); value-4 cells unobserved in play (no saved battle on maps 130/151-154); scratch in stage/dref12-work (translation eur.so, reports, recorded labels moved out of the release-1.2.2 unit).
+
+### PERF-07-REFERENCE-ENTRIES
+
+- Outcome: completed
+- Verified criteria: 27 reference entries added to the EUR native_rom_entries (18 -> 45, +106 blocks). Baseline/candidate translations under one Linux runtime: framebuffer/OAM every frame and final serialized state equal at 600/1500/3000 frames on five battle states; fallback steps -0.5..-1.4%. Timing pairs +0.51% (enemy-turn start) and -0.49% (DS-20), mixed: no speedup.
+- Evidence: docs/changes/2026-12-08-translate-reference-fallback-entries.json; stage/perf07-ref/{verify,timing,timing-ds20}/ and *.out.
+- Limits: idle input only; no audio-stream, Windows/Wine, GUI or export gates; ~620 other battle fallback entries remain interpreted.
