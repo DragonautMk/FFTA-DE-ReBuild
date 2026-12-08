@@ -112,7 +112,7 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   region base `gEwram` is left out. Their extents are unknown, so each marks its start
   byte (`size = 1`). The recomp-core loader parses the EUR file with none skipped.
   Typed fields such as the RNG state in a gameplay panel stay with DREF-10.
-- [ ] DREF-13 Import the remaining reference findings that our documentation lacks,
+- [x] DREF-13 Import the remaining reference findings that our documentation lacks,
   re-derived on EUR (read-only reference; no copied text, code or data).
   - [x] Unit status flags: all 93 live-bit accessors, 26 duration accessors and 9
     persistent `+0x28` getters were checked on EUR by disassembly
@@ -127,7 +127,7 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     in two battles ([map fields](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play)).
     Flag bits 0, 1 and 3 are tied to their code readers and to unit positions in
     22 battle situations. Value 4 and the metatile bits stay open.
-  - [ ] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
+  - [x] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
     including the base score (weights `086E79A2`, +10 for advanced jobs), and six
     selectors were named (48–52, 59;
     [dispatch rating](../rom_data_gameplay.md#mission-dispatch-rating-eur)).
@@ -138,7 +138,11 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     at 52–53 nodes and the predicate was never reached. Cancellation, clear codes
     and gil were confirmed on the pub screen for six missions
     ([pub screen](../rom_data_gameplay.md#mission-fields-on-the-pub-screen-eur)).
-    Open: a board with 64 nodes, to observe the predicate.
+    A board filled to 64 by RAM edits (`scripts/mission_board.py`) then showed the
+    full-board path in a rollover: the predicate skipped item-gated candidates and
+    picked unavailable entries for eviction. Inserted missions also showed non-zero
+    required items and skills on the pub screen
+    ([pub mission board](../rom_data_gameplay.md#pub-mission-board-eur)).
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR

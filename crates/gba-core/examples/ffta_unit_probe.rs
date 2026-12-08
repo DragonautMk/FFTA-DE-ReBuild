@@ -27,6 +27,8 @@
 //! each live unit.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
 //! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
+//! `--call FUNC:R0[:R1],...` calls original Thumb functions from a copy of the loaded state
+//! (System mode, IRQs masked) and prints r0 at return; the run then continues unchanged.
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
 //! (`gba_core::ffta_units::battle_view`), to compare reference names with ordinary play;
 //! `--track-ticks` adds each turn copy's CT before and after every CT tick.
@@ -324,6 +326,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut count_calls: BTreeSet<u32> = BTreeSet::new();
     let mut track_raw = false;
     let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
+    let mut calls: Vec<(u32, u32, u32)> = Vec::new();
     let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
     let mut raw_lines = 0usize;
     let mut reg_at: Vec<(u32, usize)> = Vec::new();
@@ -333,6 +336,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while let Some(a) = it.next() {
         if a == "--call-getter" {
             call_all_stats = true;
+        } else if a == "--call" {
+            // `--call FUNC:R0[:R1],...` (hex): after loading and pokes, call each original
+            // Thumb function from a copy of the state and print r0 at return.
+            for item in it.next().ok_or("--call FUNC:R0[:R1],...")?.split(',') {
+                let mut f = item.split(':').map(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16));
+                let func = f.next().ok_or("--call FUNC:R0")??;
+                let r0 = f.next().ok_or("--call FUNC:R0")??;
+                let r1 = f.next().transpose()?.unwrap_or(0);
+                calls.push((func & !1, r0, r1));
+            }
         } else if a == "--ram-poke" {
             for item in it.next().ok_or("--ram-poke ADDR:BYTE,...")?.split(',') {
                 let (at, v) = item.split_once(':').ok_or("--ram-poke ADDR:BYTE")?;
@@ -598,6 +611,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => return Err("--ram-poke address must be in EWRAM or IWRAM".into()),
             };
             mem[(at & mask) as usize] = value;
+        }
+        if !calls.is_empty() {
+            let saved = m.save_state()?;
+            for &(func, r0, r1) in &calls {
+                match call_thumb(&mut m, &saved, func, r0, r1) {
+                    Some(v) => println!("CALL {func:08x}({r0:#x}, {r1:#x}) = {v:#x}"),
+                    None => println!("CALL {func:08x}({r0:#x}, {r1:#x}) did not return"),
+                }
+            }
+            m.load_state(&saved)?;
         }
         if let Some(seed) = rng_seed {
             poke16(&mut m, gba_core::ffta_units::RNG_STATE, seed as u16);

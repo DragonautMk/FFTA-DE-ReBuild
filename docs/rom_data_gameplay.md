@@ -8442,10 +8442,11 @@ from:
 - `080D3704`, which walks all missions and links them into 12-byte nodes from a
   64-node pool. It calls the predicate at `080D3C8C` only once the pool count is
   64 or more, and skips the mission when the predicate fails.
-- `080D29AC`, which filters a list by type when `r6 = 1`.
+- `080D29AC`, which picks the entry to evict from a full board (see
+  [Pub mission board](#pub-mission-board-eur)).
 
-So with a full pool, item-gated missions are probably never added. That effect is
-not observed in play:
+So with a full pool, item-gated missions are never added. Natural play did not
+reach a full pool:
 
 - **Pub states.** None of 17 pub states called `080D3704`, `080D29AC` or `080D2900`
   within 600 idle frames.
@@ -8457,7 +8458,8 @@ not observed in play:
   eight month changes the board's 12-byte nodes went 34 → 42 → 41 → 48 → 51 → 53 →
   53 → 52 → 52.
 - **Result.** The 64 needed for the gate was never reached, so `080D2900` was never
-  called. In this save the flawed item scan has no effect.
+  called. A board filled by RAM edits did reach it: see
+  [Pub mission board](#pub-mission-board-eur).
 
 **Required job** (selector 48, `+0x39` bits 3–7 with `+0x3A` bit 0) is not part of
 the grade; it filters the candidate list. The roster builder at `0806349C` walks the
@@ -8488,8 +8490,70 @@ entry whose low 10 bits are the mission index.
 All six show "–" for required items, skills and jobs, and all six records have 0
 there. So the cancellation bit (`+0x41` bit 2), the clear codes (0 win battle,
 1 days, 2 battles, 3 enemies, with selector 18 as the count) and the ×200 gil
-reward agree with the game's own screen. The requirement fields are only checked
-at zero here.
+reward agree with the game's own screen. Non-zero requirements are checked in
+[Pub mission board](#pub-mission-board-eur).
+
+### Pub mission board (EUR)
+
+Read from `080D3704` on EUR and tested in play (2026-12-08). The board has three
+parts in EWRAM:
+
+- **Entries**: 64 × 16 bytes at `020021C8`. A slot is free when its low 10 bits are 0.
+- **Nodes**: 64 × 12 bytes at `020025C8`, `{entry pointer, previous, next}`. A node is
+  free when its entry pointer is 0.
+- **Head**: the first node's address, at `020028C8`.
+
+`080D3704` builds a new entry in a 16-byte buffer at `03002850`, cleared first:
+
+| bytes | contents |
+|---|---|
+| 0–1 | bits 0–9 mission index; bits 10–15 the record halfword `+0x10` bits 6–11 |
+| 2 | bits 0–1 the same halfword's bits 12–13; bits 2–4 state, set to 2 (0 when record `+0x02 & 7` is 4 or 5) |
+| 3 | days, record halfword `+0x0E` bits 3–10; 0xFF when that is 0 |
+| 6–7 | RNG modulo 310 |
+| 8–9, 10–11 | rewards from record `+0x22` and `+0x24`; 0xFFFF or above 0xFFF0 draws from RNG tables at `086E9124` and `086E900C` |
+| 12–13, 14–15 | record `+0x26` and `+0x28`; 0xFF draws from RNG (`080D5CC8`) |
+
+It copies the buffer into the first free entry, then links a free node:
+
+- Record `+0x41` bit 0 set: at the head (`080D3C18`). With no free entry it calls
+  `080D27FC` instead.
+- Bit 0 clear, fewer than 64 nodes: at the tail (`080D3F88`).
+- Bit 0 clear, 64 nodes: it calls `080D2900` on the new mission and skips it on 0.
+  Otherwise `080D29AC(1, 2)` walks back from the tail for a victim: state 2,
+  `080D2900` = 0, and mission index outside `0x150`–`0x166`. The victim is unlinked,
+  its entry cleared, and the new mission is appended at the tail.
+
+On posted entries, byte 3 counts down by day and the state changes (seen: 0, 1, 2, 3);
+byte 1 bits 2–7 were also 0 on most entries in state 3.
+
+**Insertion by RAM, tested.** `scripts/mission_board.py` builds entries the same
+way and prints a `--ram-poke` list for `ffta_unit_probe`. On 34 game-built entries
+in IN-08 its output matches every byte except the countdown, the state and the
+random fields. Two tests:
+
+- **Pub screen.** Missions 53 (required item byte 21) and 39 (skill 1, level 10) were
+  posted at the head in `rom-data-conditional-records8-pub/01-back-to-pub-options`.
+  Both appear in the pub list, as Staring Eyes (900) and Twin Swords (3000). Their
+  details show "Req. Items: Ahriman Eye" (21 + 375 = item 396) and "Req. Skills:
+  Combat/Lv.10". So the pub reads the required item as byte + 375 and skill code 1
+  as Combat.
+- **Full board.** Thirty item-gated missions (138–190) filled IN-08 to 64 nodes; then
+  a month rollover ran (`stage/dref13-work/cycle.sh` method: day 20, travel, Surrender).
+  `080D2900` was called from `080D3C90` for missions 134, 135, 217, 231, 246 and 250,
+  and from `080D2A02` (the victim search) for board entries. 134, 135 and 217 were
+  appended at the tail; 231, 246 and 250 were skipped. Missions 183, 185, 188, 189 and
+  190, the inserted entries nearest the tail, were evicted. Missions 44 and 384 were
+  linked at the head. The board stayed at 64 nodes.
+
+Direct calls of `080D2900` on IN-08 (`ffta_unit_probe --call`) agree. It returns 0
+for missions 53, 69, 158 and 198, which need items, even though IN-08 holds them;
+it returns 1 for missions without requirements. For skill-gated missions 39 and 77 it
+returns 1 with the skill at 99, and 0 after `020021B6` is poked to 5.
+
+Limits: the random reward fields are left at 0. A posted mission also needs its
+progress flags to make sense; a mission already completed was not tested. The
+mission-item list at `02002B08` is not touched by posting.
 
 ## Battle-unit field layout
 

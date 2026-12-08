@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "slug": "mission-board-insertion",
+  "title": "Post missions on the pub board by RAM and observe the full-board path",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "rom_data_gameplay.md describes the EUR pub board (entries 020021C8, nodes 020025C8, head 020028C8), the entry builder of 080D3704, head/tail linking and the full-board eviction through 080D2900 and 080D29AC.",
+    "scripts/mission_board.py lists a board from a RAM dump and prints --ram-poke lists that post missions the way the game does.",
+    "ffta_unit_probe gains --call FUNC:R0[:R1],... to call a Thumb function on the loaded state and print its return value."
+  ],
+  "validation": [
+    "mission_board.py output matches 34 game-built entries on IN-08 except countdown, state and random fields.",
+    "Pub screen: inserted missions 53 and 39 listed as Staring Eyes and Twin Swords, with Req. Items Ahriman Eye and Req. Skills Combat/Lv.10.",
+    "IN-08 filled to 64 nodes, month rollover: 080D2900 called from 080D3C90 and 080D2A02; 3 candidates appended, 3 item-gated candidates skipped, 5 unavailable inserted entries evicted.",
+    "--call on IN-08: 080D2900 returns 0 for item-gated missions 53, 69, 158, 198 and 1 for missions without requirements; skill-gated 39 and 77 follow the clan skill level."
+  ],
+  "limitations": [
+    "Random reward fields are left at 0; posting already completed missions was not tested; the 0805FF70 direct call returned 0 outside the pub and was not explained."
+  ],
+  "files": [
+    "scripts/mission_board.py",
+    "crates/gba-core/examples/ffta_unit_probe.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
