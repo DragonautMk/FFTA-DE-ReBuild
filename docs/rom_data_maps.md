@@ -173,7 +173,14 @@ the 11 value-4 cells of the static decoding, and they are the red lava tiles.
 - `08132070(unit, x, y)`, called directly on the live battle, refused all 11 lava
   cells with `+0xFC` 1 and accepted them with `+0xFC` 4; plain cells were accepted.
   It was not called during ordinary movement. Its callers `0809C6FC`/`0809C736`
-  are a different path, not identified.
+  are in `0809C594(unit, …, x, y)`, which also compares the cell's height with the
+  unit's own cell (`08135710`/`08135726`). `0809C594` is reached from `0809E1AC`
+  (called by `080A5AD0`) and from `08135E80`, the function of the 25th 12-byte record
+  of a (flag, function, value) table at `083AD7EC`; `08135E80` sets bit 3 of the
+  effect record's `+0x26` when the move succeeds. This looks like a forced move of
+  a target, but no run has shown it: `--count-calls` on `0809C594`, `0809E1AC`,
+  `08135E80` and `08132070` stayed at zero in 302 private battle states (1,500
+  frames each with `--auto-wait`).
 
 So lava blocks walking units, and the floating monsters with movement style 4
 cross it and may stop on it. Damage from standing on lava was not seen: a unit
