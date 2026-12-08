@@ -30889,3 +30889,24 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: four closed Quiver diagnostic artifacts were compressed locally and independently verified; unique allocated reduction was 480129024 bytes. Duplicate-archive compaction found no candidates.
 - Evidence: `stage/storage-cleanup-20261205/result.json`; `stage/quiver-desktop/target/cold-storage/`.
 - Limits: BuildKit automatic garbage collection during inspection removed the Linux and Windows compilation caches; reusable dependency caches and toolchain images remained. Internal free space rose from 338534400 to about 14664294400 bytes while other work was active. Workspace target/out remained unmounted; target's read-only superblock recorded EFSBADCRC. Unreadable process details were recorded and process names checked.
+
+### DREF-10
+
+- Outcome: completed
+- Verified criteria: unit layout, live arrays, turn struct, AI evaluator, status durations and jobs, live_status_flags bits, AP gain, removal counters (Parley/Oust/Wyrmtamer on the removed unit), zombie countdown and revival, +0x101 turn counter, turn-order forecast behind "TO n/7", 0xE4 builder constant and enemy templates, 0xEE traced to the All Abilities cheat.
+- Evidence: DECOMP_REFERENCE_TODO.md DREF-10 substeps; rom_data_gameplay.md; docs/changes/2026-12-0[5-7]-*.json; probe crates/gba-core/examples/ffta_unit_probe.rs (--track-fields, --track-raw, --ram-poke, --disasm, --count-calls).
+- Limits: jobs, races, HP and zombie state in the battle tests came from RAM edits; enemy template byte +0x28 unexplained; no Windows/Wine run; scratch states stay in stage/dref10-work (gitignored).
+
+### COVERAGE-REFRESH-20261207
+
+- Outcome: completed
+- Verified criteria: EUR coverage report regenerated at e392-d391 (185 resources and ranges verified) and published to docs/development/rom-coverage/: identified 76.13%, unclassified 22.92%, candidate code 1.55%; ROM_COVERAGE.md has the current snapshot table. Status-flag accessors (93 live, 26 duration, 9 persistent) checked on EUR and documented; remaining reference imports moved to DREF-13.
+- Evidence: docs/changes/2026-12-07-coverage-refresh-and-status-flags.json; stage/rom-coverage/rom-coverage-local/coverage.json; stage/rom-coverage/run2.log.
+- Limits: --compare rejects the minimal public JSON; ordinary-consumption evidence still from e61-d60 (44/185 positive, 137 pending review); target/out were not mounted.
+
+### DREF-13
+
+- Outcome: completed
+- Verified criteria: status flags, AI effect cases, map descriptor/terrain fields and mission data imported from the read-only reference and re-derived on EUR. Mission data: dispatch rating, acceptance predicate 080D2900, item-scan resolution, board rollovers, pub-screen fields, and the pub board layout with RAM insertion; a board filled to 64 showed the full-board path (candidates skipped by 080D2900, unavailable entries evicted).
+- Evidence: commits 16970f1c, d22aedcf, fd4b02af, a3468c8d, d83f4757, 0d13d730, b6a5954b, 30a4db05, 0f1e244a, 1d719038, 975991ee, 26b99257; DECOMP_REFERENCE_TODO.md DREF-13; rom_data_gameplay.md "Pub mission board (EUR)"; scripts/mission_board.py.
+- Limits: terrain value 4 (bit 2) unexplained; random reward fields not modelled by mission_board.py; posting completed missions untested; 0805FF70 direct call returned 0 outside the pub; scratch in stage/dref13-work (gitignored).

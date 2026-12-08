@@ -31,24 +31,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Missing: full Linux/Windows builds.
 - Resume: validation_unit with 4 GiB reserve and 5 GiB floor; target offline.
 
-### DREF-10
-
-- State: suspended
-- Outcome: partial
-- Authorization: user allowed Wine and needed resources (2026-12-04).
-- Verified: substeps ticked with evidence in DECOMP_REFERENCE_TODO.md and rom_data_gameplay.md
-  (unit layout, live arrays, turn struct, AI evaluator, field names in play, status durations
-  and jobs, live_status_flags bits incl. zombie, ability state + AP gain); records
-  docs/changes/2026-12-0[5-7]-*.json; probe crates/gba-core/examples/ffta_unit_probe.rs.
-- Unit panel: Debug > Traces and inspectors > Unit panel; user confirmed it works (2026-12-05).
-- Removal counters done: Parley/Oust/Wyrmtamer raise the removed target's +0xF4/+0xF5/+0xF3
-  (docs/changes/2026-12-07-{parley-counter,oust-wyrmtamer-counters}.json). Job pokes must be
-  made on the world map, before the battle loads.
-- zombie_countdown done (docs/changes/2026-12-07-zombie-countdown.json); cm/z6 = after the
-  zombie KO, the battle is lost by frame ~15,000 under --auto-wait.
-- Missing: 0xE4/0xEE bytes, turn copies' charge_carry, +0x101 (1->2 at zombie revival).
-- Resume: work files in stage/dref10-work (scratchpad gets wiped): summary.txt (all states),
-  bisk.txt; cm/ holds the Paladin chain (q1 map day 19, i5 Parley target, j6 at 56%).
 ### U31-P0-UPSTREAM-AUDIT
 
 - State: suspended
