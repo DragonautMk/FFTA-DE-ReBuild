@@ -8740,6 +8740,9 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   (`+0xEA` bit 1) is set, doubles it for Haste (`+0xEA` bit 5) and halves it for Slow
   (`+0xEA` bit 6). Calling `080CDFC8` on every unit of 40 private battle states gave
   205 of 205 results equal to this sum, 12 of them above the speed field.
+  `08131FF0` equaled the base for all 1,281 units of the 302 states (none had those
+  statuses). RAM pokes of the status bits on one unit with base 123 confirmed the order:
+  Haste 246, Slow 61, both 123, Speed Down or Mow Down or both 61, Mow Down with Haste 122.
 - **CT in the copies and in the live units.** In the turn struct's copies, a unit
   that reaches 1000 restarts at CT 0. Its `charge_carry` then refills by its
   effective speed up to 500, and the overflow passes into CT (39 cases). In other
