@@ -8561,9 +8561,23 @@ it returns 1 for missions without requirements. For skill-gated missions 39 and 
 returns 1 with the skill at 99, and 0 after `020021B6` is poked to 5.
 
 `mission_board.py` draws the random fields with this model, using Python's RNG
-(`--seed`). Limits: a posted mission also needs its progress flags to make sense;
-a mission already completed was not tested. The mission-item list at `02002B08`
-is not touched by posting.
+(`--seed`). Limits: a posted mission also needs its progress flags to make sense.
+The mission-item list at `02002B08` is not touched by posting.
+
+**Cleared missions.** Flag `0x2FF + mission` (same bitfield as the story flags,
+`080CCE98`) marks a cleared mission. `080D22FC` counts how many of the 300 missions
+listed at `086E9A5C` (3–315, `FFFF`-terminated) have it set; it ran at every day
+change in IN-08, which has 358 such flags, against 16 in early saves. The pub
+screen shows "★CLEARED" next to the rank when the flag is set: Wanted! (mission 30)
+shows it, and it disappears when `02001FD3` bit 5 is cleared. `mission_board.py
+list` prints `cleared` for those entries. The game itself keeps cleared missions
+on the board (mission 279, state 3, in the pub state below).
+
+Posting cleared missions 30 and 124 at the head of
+`rom-data-conditional-records8-pub/01-back-to-pub-options` works like any other:
+both are listed (Wanted! 600, Bangaa Wanted 300), and Wanted! can be taken again
+(fee 7749 → 7149 gil, "Accept these conditions?", the entry goes to state 0 and
+leaves the list). Clearing the flag only removes the badge.
 
 **The pub's item lookup `0805FF70`.** It returns a pointer, not a flag. It
 subtracts 375 from the item id, then scans a list of pointers to `02002B08`

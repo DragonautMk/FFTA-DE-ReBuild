@@ -25,6 +25,7 @@ ANY_REWARD = 0x6E9124                  # 20 halfwords: record value 0xFFFF
 CLASS_REWARD = 0x6E900C                # 20 halfwords per class: 0xFFF1 + class
 TIER_ITEMS, ITEM_RECORDS = 0x6E8994, 0x6E8AAC
 STORY_FLAGS = 0x1F70                   # 080CCE98: bit (id & 7) of byte id >> 3
+CLEARED_BASE = 0x2FF                   # flag 0x2FF + mission: "CLEARED" on the pub screen
 TIER_FLAGS = (0x206, 0x209, 0x20C, 0x211, 0x215, 0x21D)
 
 
@@ -143,7 +144,9 @@ def main():
     rom, ram = open(a.rom, 'rb').read(), open(a.ram, 'rb').read()[:0x3000]
     if a.command == 'list':
         for e in walk(ram):
-            print(f'{mission_of(e):3d} state {(e[2] >> 2) & 7} days {e[3]:3d} entry {e.hex()}')
+            m = mission_of(e)
+            cleared = ' cleared' if story_flag(ram, CLEARED_BASE + m) else ''
+            print(f'{m:3d} state {(e[2] >> 2) & 7} days {e[3]:3d} entry {e.hex()}{cleared}')
         print(f'{len(walk(ram))} nodes')
         return
     new, rng = ram, random.Random(a.seed)

@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "date": "2026-12-08",
+ "slug": "cleared-mission-flag",
+ "title": "Identify the cleared-mission flag and post cleared missions to the pub board",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "mission_board.py list marks entries whose flag 0x2FF + mission is set as cleared.",
+  "rom_data_gameplay.md documents the cleared flag, the 300-mission count at 080D22FC/086E9A5C and the repost test."
+ ],
+ "validation": [
+  "080CCE98 calls during an IN-08 day change: 300 consecutive flags 0x302.. from 080D22FC; IN-08 has 358 such flags, early saves 16.",
+  "Pub state: posting cleared missions 30 and 124 lists both; Wanted! shows the CLEARED badge, is accepted again (fee 7749 -> 7149) and its entry goes to state 0; with 02001FD3 bit 5 cleared the badge disappears."
+ ],
+ "limitations": [
+  "When the game sets the flag (report or battle end) was not traced: a dispatch clear in the progression-gates saves did not set it. Clearing a reposted mission again was not played through."
+ ],
+ "files": [
+  "scripts/mission_board.py",
+  "docs/rom_data_gameplay.md",
+  "docs/development/DECOMP_REFERENCE_TODO.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-08-mission-board-insertion.json"
+ ]
+}

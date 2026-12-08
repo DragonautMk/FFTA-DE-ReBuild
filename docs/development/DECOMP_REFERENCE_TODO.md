@@ -147,7 +147,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     A board filled to 64 by RAM edits (`scripts/mission_board.py`) then showed the
     full-board path in a rollover: the predicate skipped item-gated candidates and
     picked unavailable entries for eviction. Inserted missions also showed non-zero
-    required items and skills on the pub screen
+    required items and skills on the pub screen. Cleared missions (flag
+    `0x2FF + mission`, the "★CLEARED" badge) can be posted and taken again
     ([pub mission board](../rom_data_gameplay.md#pub-mission-board-eur)).
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
