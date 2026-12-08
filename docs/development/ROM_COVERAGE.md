@@ -11,6 +11,43 @@ The family treemap sizes each rectangle by the union of that family's identified
 
 The [public overview](https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/) is published by GitHub Pages from the `/docs` folder on the `decomp` branch. Generate the detailed report locally, then run `python3 scripts/rom_coverage_public.py target/rom-coverage-local/coverage.json` to update the aggregate overview. Review the resulting public files before committing. Pages publishes the committed snapshot. Candidate code is not a percentage of functions decompiled or matched.
 
+## Reference-derived code (opt-in layer)
+
+`--reference-seeds FILE` (`-ReferenceSeedsPath` on Windows) adds Thumb entries
+mapped from a reference project as a separate, labeled layer. The analyzer
+runs again with the native seeds plus these entries. The extra code goes in
+`reference_code_candidates` (and `reference_code_unclassified`, its part outside
+every other layer). `code_candidates`, `unclassified` and the public overview stay
+derived from native seeds only, and the report keeps only the list's digest and
+counts. The list itself stays local: it comes from the read-only ffta-decomp map
+(`scripts/decomp_reference_map.py --analyzer`, written to
+`stage/decomp-reference/reference-seeds.txt`), which has no license.
+
+Measured on 2026-12-08 with dataset e392-d391 (DREF-12):
+
+| seed source | ROM entries | code bytes |
+|---|---:|---:|
+| retained native seeds (`code-seeds.json`, translation `ab7aa180…`) | 28,455 | 260,472 |
+| current native translation (`e6e4a88f…`, see below) | 28,792 | 264,748 |
+| retained seeds + reference | 28,625 | 268,424 |
+| current translation + reference | 28,962 | 272,540 |
+
+- **The current translation** was built with the v1.2.2 Linux `recomp` (`build --ram
+  --gamedb gamedb.sqlite`, `RECOMP_EXHAUSTIVE=1`, as `play` builds its cache). Since
+  v1.2.2 the translator crates have changed only in label data records, which stay
+  outside seeds and the digest, and `gamedb.sqlite` is identical. Its 29,196 block
+  symbols include every retained seed plus 337 more ROM entries.
+- **None of the 170 reference entries** absent from the retained seeds is in the
+  current translation either. The gap is not an artifact of the older seeds.
+- **The committed seeds stay unchanged.** They also drive the public ByteMatch
+  sample, so moving them to the current translation is a separate decision.
+- **Many of these functions run.** In 120 random saved states (600 frames each),
+  81 of the 170 were called. In one battle state, `recomp runc --record-labels`
+  on the current translation recorded 27 of them among 650 interpreter-fallback
+  ROM entries; they include the unit status-flag accessors (`080D1320`–`080D1740`,
+  about 20,000 calls per 600 frames). So the reference entries are real, mostly
+  untranslated code. They are a lead for native coverage, not for the map.
+
 ## ByteMatch EUR pilot
 
 The ByteMatch pilot compares one four-byte Thumb routine. The original code at

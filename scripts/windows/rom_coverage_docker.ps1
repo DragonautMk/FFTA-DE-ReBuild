@@ -4,6 +4,7 @@ param(
     [string]$RomPath = 'rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba',
     [string]$DatasetDir,
     [string]$TranslationPath,
+    [string]$ReferenceSeedsPath,
     [string[]]$AuditPath = @(),
     [string]$ComparePath,
     [string]$OutputDir = 'target/rom-coverage-local',
@@ -31,6 +32,7 @@ try {
 $romFile = Get-ProjectPath $RomPath
 $dataset = if ($DatasetDir) { Get-ProjectPath $DatasetDir } else { $null }
 $translation = if ($TranslationPath) { Get-ProjectPath $TranslationPath } else { $null }
+$referenceSeeds = if ($ReferenceSeedsPath) { Get-ProjectPath $ReferenceSeedsPath } else { $null }
 $evidence = Get-ProjectPath $EvidencePath
 $output = Get-ProjectPath $OutputDir
 $audits = @($AuditPath | ForEach-Object { Get-ProjectPath $_ })
@@ -39,6 +41,7 @@ $inputs = @($romFile, $evidence) + $audits
 if ($comparison) { $inputs += $comparison }
 if ($dataset) { $inputs += Join-Path $dataset 'manifest.toml' }
 if ($translation) { $inputs += $translation }
+if ($referenceSeeds) { $inputs += $referenceSeeds }
 foreach ($file in $inputs) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required input file does not exist: $file" }
 }
@@ -112,6 +115,10 @@ if ($dataset) {
 if ($translation) {
     $runArgs += @('--mount', "type=bind,source=$translation,target=/input/translation.dll,readonly")
     $generatorArgs += @('--translation', '/input/translation.dll')
+}
+if ($referenceSeeds) {
+    $runArgs += @('--mount', "type=bind,source=$referenceSeeds,target=/input/reference-seeds.txt,readonly")
+    $generatorArgs += @('--reference-seeds', '/input/reference-seeds.txt')
 }
 for ($i = 0; $i -lt $audits.Count; $i++) {
     $runArgs += @('--mount', "type=bind,source=$($audits[$i]),target=/input/audit-$i.json,readonly")

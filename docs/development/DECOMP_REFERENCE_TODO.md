@@ -98,12 +98,15 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   without it. Of 198 mapped Thumb entries, 163 are not seeds. All 163 are direct BL
   targets, not pointer-only code. They add 792 blocks and 6,844 code bytes to the
   260,472 the seeds give, about 2.6%.
-- [ ] DREF-12 Decide whether the coverage report takes reference entries as a
-  separate, labeled seed source; regenerate it only with the current dataset.
-  Check whether the 163 functions are missing from the current native
-  translation or only from the older translation the seeds were taken from.
-  Prerequisite: the native translation ELF of the EUR ROM. The shipped `recomp`
-  binaries contain no `b_XXXXXXXX` block symbols (checked on the E680 Linux build).
+- [x] DREF-12 Decide whether the coverage report takes reference entries as a
+  separate, labeled seed source. Decision: yes, opt-in. `rom_coverage.py
+  --reference-seeds` (and both Docker launchers) adds `reference_code_candidates`
+  without touching `code_candidates`, the committed seeds or the public overview.
+  The list stays local (unlicensed reference). With dataset e392-d391 the primary
+  layers equal the published report and the reference adds 7,952 bytes, 7,792 of
+  them unclassified. A current EUR translation (v1.2.2 `recomp`, same translator as
+  HEAD) holds none of the 170 non-seed entries, and many of them run as interpreter
+  fallback in play ([reference-derived code](ROM_COVERAGE.md#reference-derived-code-opt-in-layer)).
 - [x] DREF-09 Use the reference names in the debug tools and replay traces. Functions:
   `--labels` writes 207 entries, 173 with extents. RAM: gba-labels v2 gained
   `[[data]]` records (name, address, size; diagnostics only, outside seeds and digest)

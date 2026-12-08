@@ -6,12 +6,13 @@ work_dir="$repo_dir/target"
 rom_path='rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba'
 dataset_dir=''
 translation_path=''
+reference_path=''
 audit_paths=()
 comparison_path=''
 output_dir="$work_dir/rom-coverage-local"
 evidence_path='docs/development/rom-coverage/evidence.json'
 usage() {
-    printf 'Usage: %s [--rom FILE] [--dataset DIR] [--translation FILE] [--output DIR] [--evidence FILE] [--audit REPORT ...] [--compare COVERAGE_JSON]\n' "$0"
+    printf 'Usage: %s [--rom FILE] [--dataset DIR] [--translation FILE] [--reference-seeds FILE] [--output DIR] [--evidence FILE] [--audit REPORT ...] [--compare COVERAGE_JSON]\n' "$0"
     printf 'Default: prepare the latest committed extractor dataset and use versioned code-entry metadata.\n'
     printf 'Relative paths start at the project root. Logs are in build-logs/ under target/ or, if unavailable, out/rom-coverage/.\n'
 }
@@ -19,7 +20,7 @@ main() {
 while (( $# )); do
     case "$1" in
         --help|-h) usage; exit 0 ;;
-        --rom|--dataset|--translation|--output|--evidence|--audit|--compare)
+        --rom|--dataset|--translation|--reference-seeds|--output|--evidence|--audit|--compare)
             if (( $# < 2 )) || [[ -z "$2" ]]; then
                 printf 'Missing value for %s\n' "$1" >&2; exit 2
             fi
@@ -27,6 +28,7 @@ while (( $# )); do
                 --rom) rom_path=$2 ;;
                 --dataset) dataset_dir=$2 ;;
                 --translation) translation_path=$2 ;;
+                --reference-seeds) reference_path=$2 ;;
                 --output) output_dir=$2 ;;
                 --evidence) evidence_path=$2 ;;
                 --audit) audit_paths+=("$2") ;;
@@ -56,6 +58,10 @@ fi
 if [[ -n "$translation_path" ]]; then
     translation_path=$(resolve_path "$translation_path")
     inputs+=("$translation_path")
+fi
+if [[ -n "$reference_path" ]]; then
+    reference_path=$(resolve_path "$reference_path")
+    inputs+=("$reference_path")
 fi
 for i in "${!audit_paths[@]}"; do
     audit_paths[$i]=$(resolve_path "${audit_paths[$i]}")
@@ -105,6 +111,11 @@ if [[ -n "$translation_path" ]]; then
     translation_path=$(resolve_path "$(cd -- "$(dirname -- "$translation_path")" && pwd -P)/$(basename -- "$translation_path")")
     mounts+=(--mount "type=bind,source=$translation_path,target=/input/translation.dll,readonly")
     args+=(--translation /input/translation.dll)
+fi
+if [[ -n "$reference_path" ]]; then
+    reference_path=$(resolve_path "$(cd -- "$(dirname -- "$reference_path")" && pwd -P)/$(basename -- "$reference_path")")
+    mounts+=(--mount "type=bind,source=$reference_path,target=/input/reference-seeds.txt,readonly")
+    args+=(--reference-seeds /input/reference-seeds.txt)
 fi
 for i in "${!audit_paths[@]}"; do
     path=${audit_paths[$i]}

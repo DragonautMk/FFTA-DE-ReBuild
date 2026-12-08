@@ -532,6 +532,12 @@ do not repeat the ordinary baseline to cover them.
   8.85%, step_inner 7.64% self; cost percentages, not speedup or cost of
   individual missing entries. Isolated binary with symbols, normal runtime
   restored by hash. Rejected selectors and caches remain closed.
+  **PERF-07-REFERENCE-ENTRIES — lead, not selected (2026-12-08).** 170 function
+  entries mapped from the read-only decomp reference are absent from the current
+  EUR translation; 27 are interpreter-fallback entries in one battle state,
+  including the status-flag accessors at about 20,000 calls per 600 frames
+  ([measurement](ROM_COVERAGE.md#reference-derived-code-opt-in-layer)). Any seeding
+  must pass the same parity and timing gates as the rejected attempt below.
   **PERF-07-IMMUTABLE-ROM-SEEDS — rejected for production.** 18 already observed
   ROM entries, no new RAM seeds: 28859->29196 blocks. Baseline reconstructed
   byte-for-byte identical to previous translation. All 3530 frames/OAM,

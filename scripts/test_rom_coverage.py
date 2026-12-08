@@ -158,6 +158,31 @@ class CoverageRefreshTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing evidence'):
             coverage.resource_evidence(resource, evidence)
 
+    def test_reference_seeds_form_a_separate_layer_and_reject_foreign_entries(self):
+        rom = bytes(256)
+        with tempfile.TemporaryDirectory() as tmp:
+            ref = Path(tmp) / 'reference.txt'
+            ref.write_text('# mapped entries\n08000041\n08000011 # already native\n')
+            self.assertEqual(coverage.load_reference_seeds(ref, rom), [0x08000011, 0x08000041])
+            calls = []
+            def analyzer(rom_path, analyzer, rom, seed_file, seeds):
+                calls.append(seeds)
+                return [[16, 48], [64, 96]], {}, len(seeds), 0
+            with mock.patch.object(coverage, 'run_analyzer', analyzer):
+                added, info = coverage.reference_code('rom', 'unused', rom, Path(tmp),
+                                                      [0x08000011], [[16, 48]], ref)
+            self.assertEqual(calls, [[0x08000011, 0x08000041]])
+            self.assertEqual(added, [[64, 96]])
+            self.assertEqual((info['entries'], info['entries_not_in_native_seeds'], info['added_bytes']),
+                             (2, 1, 32))
+            self.assertEqual(info['list_sha256'], coverage.sha(ref))
+            ref.write_text('09000001\n')
+            with self.assertRaisesRegex(ValueError, 'outside the ROM'):
+                coverage.load_reference_seeds(ref, rom)
+            ref.write_text('# nothing\n')
+            with self.assertRaisesRegex(ValueError, 'empty'):
+                coverage.load_reference_seeds(ref, rom)
+
     def test_new_resources_migrate_source_only_without_inheriting_ordinary_use(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); dataset = root / 'dataset'; dataset.mkdir()
@@ -185,7 +210,7 @@ class CoverageRefreshTests(unittest.TestCase):
                  mock.patch.object(coverage.tomllib, 'loads', return_value=manifest), \
                  mock.patch.object(coverage, 'extractor_generation', return_value=(65,64)), \
                  mock.patch.object(coverage, 'collect_sharing', return_value=[]), \
-                 mock.patch.object(coverage, 'code_ranges', return_value=([],{})):
+                 mock.patch.object(coverage, 'code_ranges', return_value=([],[],{})):
                 (dataset/'manifest.toml').write_text('mocked parser')
                 report = coverage.build(args)
                 self.assertEqual(report['pending_review'], ['new'])

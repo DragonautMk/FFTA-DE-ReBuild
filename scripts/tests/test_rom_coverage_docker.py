@@ -122,6 +122,19 @@ exit "${DOCKER_TEST_RUN_STATUS:-0}"
         self.assertEqual(self.run_script('--help').returncode, 0)
         self.assertEqual(latest.read_bytes(), previous)
 
+    def test_reference_seeds_are_mounted_read_only_and_checked_first(self):
+        result = self.run_script('--reference-seeds', 'stage/absent seeds.txt')
+        self.assertEqual(result.returncode, 2)
+        self.assertIsNone(self.call('buildx'))
+        seeds = self.repo / 'stage/reference seeds.txt'
+        seeds.parent.mkdir(parents=True)
+        seeds.write_text('08000001\n')
+        result = self.run_script('--reference-seeds', 'stage/reference seeds.txt')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.call('run')
+        self.assertIn(f'type=bind,source={seeds},target=/input/reference-seeds.txt,readonly', run)
+        self.assertEqual(run[run.index('--reference-seeds') + 1], '/input/reference-seeds.txt')
+
     def test_docs_output_is_rejected(self):
         result = self.run_script('--output', 'docs/development/rom-coverage')
         self.assertNotEqual(result.returncode, 0)

@@ -50,21 +50,8 @@ def retained_seeds(path, evidence, rom):
     return seeds, metadata
 
 
-def code_ranges(rom_path, translation, analyzer, rom, work, seed_path, evidence):
-    if translation is not None:
-        symbols = subprocess.check_output(["nm", "--defined-only", str(translation)], text=True)
-        entries = {(int(addr, 16) | (mode == "t")) for addr, mode in
-                   re.findall(r"\bb_([0-9a-fA-F]{8})_([ta])\b", symbols)}
-        seeds = sorted(key for key in entries if 0x08000000 <= (key & ~1) < 0x08000000 + len(rom))
-        excluded = len(entries) - len(seeds)
-        translation_digest = sha(translation)
-    else:
-        seeds, metadata = retained_seeds(seed_path, evidence, rom)
-        excluded = metadata["excluded_non_rom_entries"]
-        translation_digest = metadata["translation_sha256"]
-    if not seeds:
-        raise ValueError("no native ROM entry symbols in translation")
-    seed_file = work / "seeds.txt"
+def run_analyzer(rom_path, analyzer, rom, seed_file, seeds):
+    """Run rom_code_ranges on SEEDS and check the identity line and every row."""
     seed_file.write_text("".join(f"{key:08x}\n" for key in seeds))
     lines = subprocess.check_output([str(analyzer.resolve()), str(rom_path.resolve()),
                                      str(seed_file)], text=True).splitlines()
@@ -89,7 +76,26 @@ def code_ranges(rom_path, translation, analyzer, rom, work, seed_path, evidence)
         instruction_visits += int(count)
     if retained != len(seeds):
         raise ValueError("retained entry missing from analysis")
-    return union(spans), {
+    return spans, by_mode, retained, instruction_visits
+
+
+def code_ranges(rom_path, translation, analyzer, rom, work, seed_path, evidence):
+    if translation is not None:
+        symbols = subprocess.check_output(["nm", "--defined-only", str(translation)], text=True)
+        entries = {(int(addr, 16) | (mode == "t")) for addr, mode in
+                   re.findall(r"\bb_([0-9a-fA-F]{8})_([ta])\b", symbols)}
+        seeds = sorted(key for key in entries if 0x08000000 <= (key & ~1) < 0x08000000 + len(rom))
+        excluded = len(entries) - len(seeds)
+        translation_digest = sha(translation)
+    else:
+        seeds, metadata = retained_seeds(seed_path, evidence, rom)
+        excluded = metadata["excluded_non_rom_entries"]
+        translation_digest = metadata["translation_sha256"]
+    if not seeds:
+        raise ValueError("no native ROM entry symbols in translation")
+    seed_file = work / "seeds.txt"
+    spans, by_mode, retained, instruction_visits = run_analyzer(rom_path, analyzer, rom, seed_file, seeds)
+    return union(spans), seeds, {
         "method": "Current recursive analyzer seeded by retained native ROM block symbols; speculative candidates, not executed-byte coverage or semantic function coverage.",
         "retained_rom_entries": len(seeds), "excluded_non_rom_entries": excluded,
         "discovered_blocks": len(spans), "instruction_visits_with_overlap": instruction_visits,
@@ -99,6 +105,43 @@ def code_ranges(rom_path, translation, analyzer, rom, work, seed_path, evidence)
         "entry_source": "native ELF" if translation is not None else "reviewed address metadata",
         "analyzer_source_sha256": sha(ROOT / "crates/recomp-core/src/analyze.rs"),
         "seeds_sha256": sha(seed_file),
+    }
+
+
+def load_reference_seeds(path, rom):
+    """Read a local list of Thumb entries mapped from a reference project.
+
+    One hexadecimal ROM address per line (bit 0 set for Thumb); `#` starts a
+    comment. The list stays local: the report keeps only its digest and counts.
+    """
+    seeds = []
+    for line in pathlib.Path(path).read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            key = int(line, 16)
+            if not 0x08000000 <= (key & ~1) < 0x08000000 + len(rom):
+                raise ValueError(f"reference seed outside the ROM: {line}")
+            seeds.append(key)
+    if not seeds:
+        raise ValueError("empty reference seed list")
+    return sorted(set(seeds))
+
+
+def reference_code(rom_path, analyzer, rom, work, base_seeds, code, path):
+    """Code the analyzer adds when reference entries join the native seeds.
+
+    A separate, labeled layer: it never enters code_candidates, so the primary
+    map and the unclassified share stay derived from native seeds only.
+    """
+    reference = load_reference_seeds(path, rom)
+    new = [key for key in reference if key not in set(base_seeds)]
+    spans, _, _, _ = run_analyzer(rom_path, analyzer, rom, work / "reference-seeds.txt",
+                                  sorted(set(base_seeds) | set(reference)))
+    added = intersection(union(spans), complement(code, len(rom)))
+    return added, {
+        "label": "reference-derived entries (local, opt-in); not native translation coverage",
+        "entries": len(reference), "entries_not_in_native_seeds": len(new),
+        "list_sha256": sha(path), "added_bytes": length(added),
     }
 
 
@@ -299,9 +342,14 @@ def build(args):
     data = union(all_data)
     print("Static code analysis from retained entry points", flush=True)
     with tempfile.TemporaryDirectory() as work:
-        code, code_info = code_ranges(rom_path, pathlib.Path(args.translation) if args.translation else None,
-                                      pathlib.Path(args.analyzer), rom, pathlib.Path(work),
-                                      pathlib.Path(args.code_seeds), evidence)
+        code, seeds, code_info = code_ranges(rom_path, pathlib.Path(args.translation) if args.translation else None,
+                                             pathlib.Path(args.analyzer), rom, pathlib.Path(work),
+                                             pathlib.Path(args.code_seeds), evidence)
+        reference = None
+        if getattr(args, "reference_seeds", None):
+            reference, code_info["reference_seeds"] = reference_code(
+                rom_path, pathlib.Path(args.analyzer), rom, pathlib.Path(work), seeds, code,
+                pathlib.Path(args.reference_seeds))
     db_path = ROOT / "gamedb.sqlite"
     with sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True) as db:
         code_info["gamedb_functions_for_rom"] = db.execute(
@@ -317,6 +365,9 @@ def build(args):
               "shared_references": shared, "multiple_resource_owners": owner_overlap,
               "header_metadata": header, "unclassified": unknown,
               "code_data_overlap": intersection(code, data)}
+    if reference is not None:
+        layers["reference_code_candidates"] = reference
+        layers["reference_code_unclassified"] = intersection(reference, unknown)
     totals = {name: length(spans) for name, spans in layers.items()}
     totals.update({"rom": len(rom), "identified_families": len(records),
                    "runtime_families": len(manifest["resources"]),
@@ -357,6 +408,8 @@ def main():
     parser.add_argument("--translation", help="optional original retained ELF; default uses versioned seed metadata")
     parser.add_argument("--code-seeds", default=str(ROOT / "docs/development/rom-coverage/code-seeds.json"))
     parser.add_argument("--analyzer", required=True, help="rom_code_ranges executable")
+    parser.add_argument("--reference-seeds", help="local list of reference-mapped Thumb entries; "
+                        "reported as a separate labeled layer, never merged into code_candidates")
     parser.add_argument("--evidence", default=str(ROOT / "docs/development/rom-coverage/evidence.json"))
     parser.add_argument("--audit", action="append", default=[], help="DBG06 rom-audit.json, repeatable; metadata only")
     parser.add_argument("--compare", help="previous coverage.json, same ROM; default compares the existing output")
