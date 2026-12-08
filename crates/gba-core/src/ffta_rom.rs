@@ -28,6 +28,8 @@ fn version_for_sha256(hash: &str) -> Option<Version> {
 }
 /// Additional immutable ROM entries verified with full-state/audio replay.
 /// These are addresses only, not guest bytes or RAM snapshot translations.
+/// The 2026-12-08 additions are function entries that a read-only decomp
+/// reference maps and that fell back to the interpreter in battle (PERF-07).
 pub fn native_rom_entries(hash: &str) -> &'static [u32] {
     match hash {
         EUROPE_SHA256 => &[
@@ -38,16 +40,43 @@ pub fn native_rom_entries(hash: &str) -> &'static [u32] {
             0x0802_2f01,
             0x0802_2f19,
             0x0802_2f47,
+            0x0802_2f99,
+            0x0802_2fad,
             0x0802_3125,
             0x0802_314f,
             0x0802_315d,
             0x0802_3169,
             0x0802_3175,
+            0x0805_f15d,
             0x0809_21cf,
             0x0809_21d5,
             0x0809_2485,
             0x0809_248d,
             0x0809_2493,
+            0x080c_bbd9,
+            0x080d_1321,
+            0x080d_1339,
+            0x080d_1351,
+            0x080d_1369,
+            0x080d_13e1,
+            0x080d_13f9,
+            0x080d_1429,
+            0x080d_1441,
+            0x080d_1459,
+            0x080d_14a1,
+            0x080d_14e9,
+            0x080d_1549,
+            0x080d_1561,
+            0x080d_1579,
+            0x080d_1591,
+            0x080d_15a9,
+            0x080d_15c1,
+            0x080d_15d9,
+            0x080d_15f1,
+            0x080d_1609,
+            0x080d_1621,
+            0x080d_16f9,
+            0x0813_4cc5,
             0x0814_5c19,
         ],
         _ => &[],

@@ -532,12 +532,18 @@ do not repeat the ordinary baseline to cover them.
   8.85%, step_inner 7.64% self; cost percentages, not speedup or cost of
   individual missing entries. Isolated binary with symbols, normal runtime
   restored by hash. Rejected selectors and caches remain closed.
-  **PERF-07-REFERENCE-ENTRIES — lead, not selected (2026-12-08).** 170 function
-  entries mapped from the read-only decomp reference are absent from the current
-  EUR translation; 27 are interpreter-fallback entries in one battle state,
-  including the status-flag accessors at about 20,000 calls per 600 frames
-  ([measurement](ROM_COVERAGE.md#reference-derived-code-opt-in-layer)). Any seeding
-  must pass the same parity and timing gates as the rejected attempt below.
+  **PERF-07-REFERENCE-ENTRIES — retained, performance-neutral (2026-12-08).**
+  27 function entries mapped from the read-only decomp reference fell back to the
+  interpreter in one battle state (including the status-flag accessors at about
+  20,000 calls per 600 frames; [measurement](ROM_COVERAGE.md#reference-derived-code-opt-in-layer)).
+  They now extend the exact-EUR `native_rom_entries` list (18 -> 45), adding 106
+  translated blocks. One Linux runtime with baseline/candidate translations
+  matched framebuffer/OAM at every frame and the final serialized state at 600,
+  1500 and 3000 frames on five battle states (idle input); interpreter steps fell
+  0.5-1.4%. Five alternating timing pairs per state: enemy-turn start +0.51%,
+  DS-20 -0.49% median, mixed pairs: no speedup beyond noise. Kept because coverage
+  is correct, not as PERF-07 progress. Windows/Wine, GUI and export not rerun.
+  [Record](../changes/2026-12-08-translate-reference-fallback-entries.json).
   **PERF-07-IMMUTABLE-ROM-SEEDS — rejected for production.** 18 already observed
   ROM entries, no new RAM seeds: 28859->29196 blocks. Baseline reconstructed
   byte-for-byte identical to previous translation. All 3530 frames/OAM,

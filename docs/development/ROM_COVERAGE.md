@@ -46,7 +46,8 @@ Measured on 2026-12-08 with dataset e392-d391 (DREF-12):
   on the current translation recorded 27 of them among 650 interpreter-fallback
   ROM entries; they include the unit status-flag accessors (`080D1320`–`080D1740`,
   about 20,000 calls per 600 frames). So the reference entries are real, mostly
-  untranslated code. They are a lead for native coverage, not for the map.
+  untranslated code. Those 27 are now native translation hints for the EUR image
+  (PERF-07-REFERENCE-ENTRIES); the committed seeds still exclude them.
 
 ## ByteMatch EUR pilot
 
