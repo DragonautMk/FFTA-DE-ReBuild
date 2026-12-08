@@ -115,7 +115,7 @@ Across all maps the flag byte takes only the values 0, 1, 2, 3, 4, 8 and 9:
 | 9 | 73 |
 
 The reference reads 0 as walkable, 1 as impassable and 2 as water. On EUR the
-flag reader `0801DE78` has 43 callers, and they test only three bits:
+flag reader `0801DE78` has 43 callers. They test these bits:
 
 - **Bit 3 (`0x08`)** is tested at 21 sites, 19 of them in `08025D54..08026318`.
   There a neighbour cell counts only if it is in bounds and has bit 3 clear; two
@@ -128,7 +128,31 @@ flag reader `0801DE78` has 43 callers, and they test only three bits:
   `08027A60` compares the whole flag with 2. `0801DDA8` lowers the reported height
   by one when bit 1 is set, which fits standing in water.
 
-Bit 2 (value 4, 216 cells) is never tested through this reader.
+- **Bit 2 (`0x04`)** is tested at two sites, which an earlier pass (2026-12-07)
+  missed. Both sit in functions that test all four bits against the unit's
+  movement bytes (see below).
+
+**Bit 2 and the unit's movement bytes** (2026-12-08). Unit bytes `+0xFC` and
+`+0xFD` are filled by `080CDD30` from the job properties 34 and 35
+(`movement_style_low`/`movement_style_high`, through getter `080CCC48`). Some
+values are then overridden (jump table at `080CDD84`, indexed by `+0x3D − 2`):
+`+0xFC` becomes 1 when `080D0D5C` holds and 3 when `+0x3D` is 6; `+0xFD` becomes 5
+when `+0x3D` is 4, and 3 when `+0x3D` is 5 and it was 1 or 2.
+
+- `08132070(unit, x, y)` returns 1 when the unit may occupy the cell. The cell
+  must be in the 16×16 grid and exist (`0801DDEC`), with bits 0 and 3 clear. A bit-1
+  cell needs `+0xFD` 2–4, and a bit-2 cell needs `+0xFC` = 4. Its callers are
+  `0809C6FC` and `0809C736`.
+- `0809AF2C` (flag read at `0809B044`) passes 1 instead of 0 to `0814CB84` for a
+  bit-2 cell unless `+0xFD` is 4.
+
+Across the 116 job rows, `movement_style_low` is 0–3 and never 4, so
+`08132070` refuses bit-2 cells to every unit with unchanged bytes.
+`movement_style_high` is 4 only for jobs 49, 50, 69 (Vampire), 70 and 71, and it
+is 2 for most jobs. In 302 saved battle states, live units had `+0xFC` 1 or 3 and
+`+0xFD` 1, 2, 3 or 5. So value-4 cells block ordinary movement, with a separate case
+for movement style 4. They occur only on maps 130 and 151–154, and no saved state
+is on those maps. The effect was not observed in play.
 
 **Unit positions in play.** Grids and live units (HP > 0, tile `+0xF6/+0xF7`) were
 read in 1,191 saved states. Validation states with edited units were excluded,
@@ -143,8 +167,8 @@ leaving 22 distinct battle situations:
 | no cell (height 0, flag 0) | 15, units parked off the field |
 
 So no unit ever stood on a bit-0 cell, consistent with "impassable". Bit 3 cells
-hold only a scripted boss outside the movable field. The meaning of value 4 is
-still unobserved.
+hold only a scripted boss outside the movable field. No unit stood on a value-4
+cell either; no saved battle uses the maps that have them.
 
 **Live check.** `ffta_unit_probe --dump-ram 02007CB0-02007EB0 --dump-ram
 02007F10-02007F12` was run on two saved battles with descriptor indices 62 and 84.

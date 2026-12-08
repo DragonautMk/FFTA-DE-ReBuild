@@ -25,6 +25,7 @@
 //! ability, through the EUR race ability tables (`RACE_TABLES`).
 //! `--summary` prints one line per state: battle unit count, then side, level and job of
 //! each live unit.
+//! `ROM --text SELECTOR:FROM-TO` prints entries of an EUR text catalog and exits.
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
 //! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
 //! `--call FUNC:R0[:R1],...` calls original Thumb functions from a copy of the loaded state
@@ -287,6 +288,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if ffta_rom::digest(&rom) != ffta_rom::EUROPE_SHA256 && !usa_ok {
         return Err("EUR ROM required".into());
     }
+    // `ROM --text SELECTOR:FROM-TO` prints those entries of a text catalog (EUR, English) and exits.
+    if args.get(2).map(String::as_str) == Some("--text") {
+        let spec = args.get(3).ok_or("--text SELECTOR:FROM-TO")?;
+        let (sel, range) = spec.split_once(':').ok_or("--text SELECTOR:FROM-TO")?;
+        let (from, to) = range.split_once('-').ok_or("--text SELECTOR:FROM-TO")?;
+        let sel: usize = sel.parse()?;
+        for id in from.parse::<u32>()?..=to.parse::<u32>()? {
+            println!("TEXT {sel}:{id} {}", rom_text(&rom, sel, id));
+        }
+        return Ok(());
+    }
     // `ROM --disasm ADDR:COUNT` prints COUNT Thumb instructions from ROM address ADDR and exits.
     if args.get(2).map(String::as_str) == Some("--disasm") {
         let spec = args.get(3).ok_or("--disasm ADDR:COUNT")?;
@@ -476,7 +488,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for index in first..=last {
                 let at = start + 8 * index as usize;
                 if at + 8 > end { break; }
-                // Entry byte 6: 1 action ability; 3 and 5 (reaction, support) index other tables.
+                // Entry byte 6: 1 action, 2 reaction, 3 support, 4 spell entries, 5 combo.
                 if rom.get(at + 6) != Some(&1) { continue; }
                 let id = rom.get(at + 4..at + 6).map_or(0, |b| u32::from(u16::from_le_bytes([b[0], b[1]])));
                 taught.entry(id).or_default().push(format!("{row}:{}", rom_text(&rom, 1, name)));

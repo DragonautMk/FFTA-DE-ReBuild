@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-08 — Explain terrain value 4 and the enemy template reaction/support bytes ([record](docs/changes/2026-12-08-terrain-bit2-and-template-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Report reference-mapped code entries as a separate, opt-in coverage layer ([record](docs/changes/2026-12-08-reference-seed-layer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Model the random mission rewards and explain the pub item lookup ([record](docs/changes/2026-12-08-mission-rewards-and-item-lookup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Post missions on the pub board by RAM and observe the full-board path ([record](docs/changes/2026-12-08-mission-board-insertion.json), [details](docs/changelog/2026-12.md))

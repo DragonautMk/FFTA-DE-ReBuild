@@ -8773,8 +8773,13 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   `equipped_item_N` fields are an unordered list: the weapon sits in slot 0, 1, 2 or 3
   depending on the unit.
 - **Ability state.** `+0x34` is a 12-byte header followed by one byte per entry of the
-  unit's race ability list (EUR race tables at `0x6DF4D4`); `+0xD0` onwards holds other
-  fields (CT). Bit 7 means the ability is learned and bits 0–6 count AP in tens; race
+  unit's race ability list (EUR race tables at `0x6DF4D4`). In the header, `+0x34` is
+  the list length, and `+0x3A`, `+0x3B` and `+0x3C` are the equipped reaction,
+  support and combo as indices into that list (getters `080D0EEC`, `080D0F00`,
+  `080D0F14`; `080D0F28` returns the entry's ability id). Checked on 2026-12-08 on
+  the Clan Dip units: Shieldbearer (support) on two clan units, Combat Combo on
+  Marche, and the enemies' template values below. `+0xD0` onwards holds other
+  fields (CT). In the per-entry bytes, bit 7 means the ability is learned and bits 0–6 count AP in tens; race
   entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
   32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):
   - Learned with exactly the cost (`0x8A`/`0x94`/`0x9E`/`0xA8` for 10/20/30/40):
@@ -8831,7 +8836,8 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   | `+0x08`–`+0x11` | five u16 item ids, checked by item type | match `equipped_item_0..2` |
   | `+0x12` | u16 stored as a byte at unit `+0x105` | 0 |
   | `+0x14`… | learned-ability bitmask (bits seen up to 126, byte `+0x23`) | 16 of 16 `0xE4` bytes |
-  | `+0x28` | not read in the parts examined | 0x3E and 0x29 on two enemies |
+  | `+0x28` | reaction ability, as a race-list index → unit `+0x3A` (`080CDAAE`, in `080CD9E8`; 0 keeps the default) | 62 Block Arrows, 41 Counter |
+  | `+0x29` | support ability, as a race-list index → unit `+0x3B` (`080CDAB8`) | 127 Concentrate on the first enemy |
   | `+0x2A` | u16 OR-ed into `persistent_status_flags` | `0x8000` → flags `0x8001` |
   | `+0x2C` | nonzero: passed to a name lookup whose pointer goes to `+0x00`; unit `+0x106` = 1 | 0 |
   | `+0x2D` | nonzero: stored at unit `+0x100` | 0 |
@@ -8958,7 +8964,10 @@ The actor is the live unit whose `charge_time` was 1000 at that frame (2026-12-0
 record bytes `+0x0C..+0x0F`; 1 is filler, 63 is damage) and the jobs that learn it
 as an action. Job → ability comes from the EUR race tables at `0x6DF4D4`: one
 pointer per race to 8-byte entries, with the u16 ability id at `+4` and the type at
-byte 6 (1 action, 3 reaction, 5 support). Job bytes 46/47 give the job's 1-based
+byte 6 and the name's text id (selector 0) at `+0`. Byte 6 is the kind: 1 action
+(464 entries), 2 reaction (74, Counter, Reflex), 3 support (72, Shieldbearer,
+Doublehand), 5 combo (42, Combat Combo), 4 spell entries (17, Fire, Fira) and 0
+fillers. Job bytes 46/47 give the job's 1-based
 range in its race's list. Only type-1 entries are counted.
 
 The replays below confirmed one effect id per status. The other rows group
