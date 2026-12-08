@@ -131,8 +131,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     Flag bits 0–3 are tied to their code readers, bits 0, 1 and 3 also to unit
     positions in 22 battle situations. Bit 2 (value 4) is lava: a battle forced onto
     map 130 showed it outside the Move range, crossable and stoppable only with
-    movement style 4 (Bomb, Grenade, Vampire, Sprite, Titania). The metatile bits
-    stay open.
+    movement style 4 (Bomb, Grenade, Vampire, Sprite, Titania). The BG planes hold
+    hardware text-BG entries (copied unchanged to VRAM); the block's own metatile bits
+    stay open until the plane producer is read.
   - [x] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
     including the base score (weights `086E79A2`, +10 for advanced jobs), and six
     selectors were named (48–52, 59;
@@ -149,7 +150,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     picked unavailable entries for eviction. Inserted missions also showed non-zero
     required items and skills on the pub screen. Cleared missions (flag
     `0x2FF + mission`, the "★CLEARED" badge) can be posted and taken again
-    ([pub mission board](../rom_data_gameplay.md#pub-mission-board-eur)).
+    ([pub mission board](../rom_data_gameplay.md#pub-mission-board-eur)). Three callers
+    of the setter `080CCECC` set it (static read); a run that executes them is still missing.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
@@ -182,6 +184,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
   - [x] Regional AI-condition dispatch: EUR `080AAFC0` switches over 53 conditions, USA
     `080A78A0` over 19. In EUR, conditions 51–53 (abilities 341, 342, 344) get handlers;
     in USA they act as 0 (ROM test `eur_ai_condition_switch_extends_usa`).
+    A scan of 302 private battle states (1,500 frames each, `--auto-wait
+    --watch-ability-ai`) saw no condition-byte read for those three abilities, so
+    ordinary-play use still needs a state where a unit uses one of them.
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
     output entry, the turn struct and a target record. Mode 0 dispatches on the resolved
     ability's byte `0x18`; an accepted case appends a 12-byte entry to the list at

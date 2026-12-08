@@ -8573,6 +8573,22 @@ shows it, and it disappears when `02001FD3` bit 5 is cleared. `mission_board.py
 list` prints `cleared` for those entries. The game itself keeps cleared missions
 on the board (mission 279, state 3, in the pub state below).
 
+The flag setter is `080CCECC(id, value)`, the write counterpart of `080CCE98`.
+Three of its 176 call sites pass `0x2FF + mission` with value 1 (static read;
+no run has yet been seen to execute them):
+
+| Caller (entry) | Mission id from | Condition |
+|---|---|---|
+| `08063AB4` | halfword `+0xCE` of its work area | a state machine with 12 states; the set is in a branch taken when bit 0 of a word in that area is set |
+| `080D49A8` | 9-bit id in record bytes `+4`/`+5` | record byte `+3` bit 7 set (cleared on entry) and `(+5 & 0xFE) == 0xC8` |
+| `080D5990` | 10-bit id in record bytes `+0`/`+1` | its second argument is non-zero |
+
+The last two also index a `0x46`-byte-per-mission ROM table at `08713B3C` with
+the same id. No call site computes `0x2FF + mission` with value 0, but both
+record functions clear the constant id `0x36D` (mission 110's position) when a
+value they compare equals `0x2E` (`080D4B7C`, `080D5B58`); whether that id is
+used as mission 110's flag is not established.
+
 Posting cleared missions 30 and 124 at the head of
 `rom-data-conditional-records8-pub/01-back-to-pub-options` works like any other:
 both are listed (Wanted! 600, Bangaa Wanted 300), and Wanted! can be taken again

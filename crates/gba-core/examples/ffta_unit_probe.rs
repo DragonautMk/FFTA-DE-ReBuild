@@ -1060,9 +1060,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             for ((pc, field, len), abilities) in &sites {
                 println!(
-                    "  AI_BYTE_READ pc {pc:08x?} field {field:#04x} len {len} abilities {} e.g. {:?}",
+                    "  AI_BYTE_READ pc {pc:08x?} field {field:#04x} len {len} abilities {} ids {:?}",
                     abilities.len(),
-                    abilities.iter().take(6).collect::<Vec<_>>()
+                    abilities
                 );
             }
         }

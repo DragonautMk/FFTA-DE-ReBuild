@@ -202,7 +202,16 @@ descriptor, both heights and flags. So the stored index at `02007F10` is the
 descriptor row. In both mid-battle states the live grid was still exactly the ROM terrain.
 
 The reference's metatile and clipping bit meanings (flip and palette bits) were
-established there by rendering, not by reading code, and are not imported.
+established there by rendering, not by reading code, and are not imported. A partial
+check on EUR (2026-12-08): the halfwords of the two calculated planes at
+`020091A0` are copied unchanged into the BG maps at `06006000`/`06007000`
+(`ffta_stage.rs` verifies this from the DMA), so plane entries follow the hardware
+text-BG format (tile bits 0–9, flips 10–11, palette 12–15). In four live battles
+(White Flowers, a river map, the DS-20 map and the forced map 130) the planes hold
+942–1,850 non-zero entries, all with palettes 0–4 and none with a flip bit. The
+block's own entries, such as the common `0x9085` with bit 15 set, are therefore
+rewritten by the paired-program producer rather than copied, and the reference's
+bit meanings for them stay unconfirmed until that producer is read.
 
 ## Scope and remaining sources
 

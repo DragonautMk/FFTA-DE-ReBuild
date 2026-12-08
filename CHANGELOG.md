@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-08 — Report reference-mapped code entries as a separate, opt-in coverage layer ([record](docs/changes/2026-12-08-reference-seed-layer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Model the random mission rewards and explain the pub item lookup ([record](docs/changes/2026-12-08-mission-rewards-and-item-lookup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Post missions on the pub board by RAM and observe the full-board path ([record](docs/changes/2026-12-08-mission-board-insertion.json), [details](docs/changelog/2026-12.md))
+- 2026-12-08 — Check the BG plane entry format in battle and find the cleared-mission flag setters ([record](docs/changes/2026-12-08-metatile-planes-and-cleared-setters.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Identify the cleared-mission flag and post cleared missions to the pub board ([record](docs/changes/2026-12-08-cleared-mission-flag.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Explain unit +0x38 and the effect descriptor bytes +0x00, +0x02 and +0x03 ([record](docs/changes/2026-12-08-ability-header-and-effect-descriptors.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe zombie_countdown on a knocked-out zombie ([record](docs/changes/2026-12-07-zombie-countdown.json), [details](docs/changelog/2026-12.md))
