@@ -12,6 +12,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-08 — Model the random mission rewards and explain the pub item lookup ([record](docs/changes/2026-12-08-mission-rewards-and-item-lookup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Post missions on the pub board by RAM and observe the full-board path ([record](docs/changes/2026-12-08-mission-board-insertion.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Identify the cleared-mission flag and post cleared missions to the pub board ([record](docs/changes/2026-12-08-cleared-mission-flag.json), [details](docs/changelog/2026-12.md))
+- 2026-12-08 — Explain unit +0x38 and the effect descriptor bytes +0x00, +0x02 and +0x03 ([record](docs/changes/2026-12-08-ability-header-and-effect-descriptors.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe zombie_countdown on a knocked-out zombie ([record](docs/changes/2026-12-07-zombie-countdown.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Observe zombie and check removal counters on dismissal, defeat and prison ([record](docs/changes/2026-12-07-zombie-and-removals.json), [details](docs/changelog/2026-12.md))
 - 2026-12-07 — Explain the turn copies, the 0xE4 ability byte and +0x101 ([record](docs/changes/2026-12-07-turn-struct-and-ability-constants.json), [details](docs/changelog/2026-12.md))

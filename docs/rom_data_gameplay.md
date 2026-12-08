@@ -8792,7 +8792,14 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   support and combo as indices into that list (getters `080D0EEC`, `080D0F00`,
   `080D0F14`; `080D0F28` returns the entry's ability id). Checked on 2026-12-08 on
   the Clan Dip units: Shieldbearer (support) on two clan units, Combat Combo on
-  Marche, and the enemies' template values below. `+0xD0` onwards holds other
+  Marche, and the enemies' template values below. `+0x38` (u16) holds an ability id, not a list
+  index: `08131820(unit, target, ability, …)` stores it there. In the enemy-turn
+  replay it was called 13 times from `08131D66`, once per live unit, with ability 294
+  (Hastebreak) while an enemy chose its action, and the turn copy-back then kept 294.
+  Clan units keep an ability of their current job (Thief: Steal: Armor or Steal: EXP;
+  Archer: Take Aim or Boost; Sage: Water; Animist: Sheep Count; White Mage: Esuna; a
+  Ninja: Potion), unchanged across a dispatch, so it reads as the last ability
+  used or chosen. Its readers were not found in battle frames. `+0xD0` onwards holds other
   fields (CT). In the per-entry bytes, bit 7 means the ability is learned and bits 0–6 count AP in tens; race
   entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
   32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):
@@ -9337,6 +9344,22 @@ EUR `087133F8`. Descriptor byte `+0x01` is an **internal case id** from 1 to 92:
 same space the evaluator switch at `080C6EBC` dispatches on. The raw ids and the case
 ids are two different numberings. Several raw ids share one case, for example
 Poison 125 and Poison Claw 124 → case 61, or Blind 87 and Blindshot 85 → case 35.
+
+The other three descriptor bytes select original routines (2026-12-08). Each one
+indexes a table of Thumb function pointers, and the reads were seen in the enemy-turn
+replay (`--watch-reads` on the descriptor table):
+
+| byte | table | entries | read at | role |
+|---|---|---:|---|---|
+| `+0x00` | `083AD638` | 29 (max used 26) | `08134C56`, `08134C9C` | effect handler; value `0x1C` takes a separate path |
+| `+0x02` | `083AD6AC` | 32 (max used 31) | `081350D4`, `0813510C` | hit chance: the routine returns a byte, forced to 100 when `080D10EC(target)` holds |
+| `+0x03` | `083AD72C` | ≥ 45 (max used 44) | `081357B4` | amount: the result is scaled, adjusted by five cases, and `08135768` clamps it to −999…999 |
+
+On the 194 descriptors, `+0x03` is 0 on status-only effects (Poison 125, Blind 87,
+Esuna 38, Quicken 29) and non-zero where an amount exists: damage 63 uses 30,
+Ether 36 uses 34, Elixir 162 uses 22, Gil Toss 26 uses 2. Poison 125 and Poison
+Claw 124 share case 61 but use hit routines `0x15` and `0x18`. The individual
+routines are not read one by one.
 
 The table below was derived on EUR (2026-12-07) by joining three things:
 
