@@ -30,6 +30,7 @@
 //! `--dump-unit START-END` prints those slot bytes (hex offsets, end exclusive) of each live unit.
 //! `--set-reg PC:REG:VALUE,...` overwrites a register whenever Thumb execution reaches PC
 //! (for example a setter's argument), printing the old value; use only on scratch runs.
+//! `--pc-hist N` prints the N most executed Thumb PCs over the run (to locate a stalled loop).
 //! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
 //! `--call FUNC:R0[:R1[:R2[:R3]]],...` calls original Thumb functions from a copy of the loaded state
 //! (System mode, IRQs masked) and prints r0 at return; the run then continues unchanged.
@@ -244,6 +245,7 @@ struct Report {
     battle: BTreeMap<(&'static str, u32), u64>,
     /// `--count-calls`: (entry, caller lr) -> (calls, first frame, last frame, distinct (r0, r1))
     entry_calls: BTreeMap<(u32, u32), (u64, u64, u64, BTreeSet<(u32, u32)>)>,
+    pc_hist: BTreeMap<u32, u64>,
     /// (user, target, ability word 0, flag) -> (calls, nonzero results, last result)
     evaluations: BTreeMap<(u32, u32, u32, u32), (u64, u64, u32)>,
     ability_pointers: BTreeSet<u32>,
@@ -338,6 +340,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut auto_wait = false;
     let mut rng_seed: Option<u32> = None;
     let mut count_calls: BTreeSet<u32> = BTreeSet::new();
+    let mut pc_hist_top = 0usize;
     let mut track_raw = false;
     let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
     let mut cond_writes: Vec<(u32, u16, u32, u16, u32, u32)> = Vec::new();
@@ -389,6 +392,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else if a == "--allow-usa" {
         } else if a == "--track-raw" {
             track_raw = true;
+        } else if a == "--pc-hist" {
+            // `--pc-hist N`: print the N most executed Thumb PCs (to locate a stalled loop).
+            pc_hist_top = it.next().ok_or("--pc-hist N")?.parse()?;
         } else if a == "--count-calls" {
             // `--count-calls ADDR,...`: count Thumb entries to these addresses per caller.
             for s in it.next().ok_or("--count-calls ADDR,...")?.split(',') {
@@ -867,6 +873,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             println!("  REPLAY_CHECK {}", if x == r0 { "same" } else { "differs" });
                         }
                     }
+                    if pc_hist_top > 0 {
+                        *r.pc_hist.entry(pc).or_default() += 1;
+                    }
                     if count_calls.contains(&pc) {
                         let frame = m.bus.frames;
                         let e = r.entry_calls.entry((pc, m.cpu.regs[14] & !1)).or_insert((0, frame, frame, BTreeSet::new()));
@@ -1073,6 +1082,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((kind, ptr), n) in &r.battle {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
+        }
+        if pc_hist_top > 0 {
+            let mut hot: Vec<(&u32, &u64)> = r.pc_hist.iter().collect();
+            hot.sort_by(|a, b| b.1.cmp(a.1));
+            for (pc, n) in hot.into_iter().take(pc_hist_top) {
+                println!("  PCHIST {pc:08x} {n}");
+            }
         }
         for ((entry, lr), (n, first, last, args)) in &r.entry_calls {
             let args: Vec<String> = args.iter().map(|(a, b)| format!("{a:08x}/{b:08x}")).collect();

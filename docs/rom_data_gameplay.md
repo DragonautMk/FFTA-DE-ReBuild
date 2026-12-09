@@ -9737,6 +9737,36 @@ an Advanced Law list of **Judge Sword** (343), **Yellow Card** (344, 20 MP) and
 So the three abilities work, apart from Palaistra's end, but no observed unit has the
 jobs that list them.
 
+**Unused judge content, follow-up** (2026-12-09, IN-08, ROM pokes only in the probe).
+- **Job rows.** Jobs 112–114 are named "Judge" (job-name text 69), 115 "Judgemaster"
+  (68). All four are race 23; 112–114 have kind 1 (the playable value) and index 1–3
+  in the race, 115 kind 2 and index 4. Their stat bytes `+0x17..+0x27` differ per row
+  (for example `+0x17`: 65, 85, 75, 72; `+0x20`: 82, 94, 102, 93). The only code that
+  compares with these ids besides the ability menu found so far is `080CE7B6`, which
+  skips one counter update for jobs 13, 27, 28, 37, 83 and 112–115 (Warrior, Sage,
+  Fencer, Mog Knight, Runeseeker, Judge, Judgemaster; job read through getter
+  `080CB7FC` case 4). No instruction stores an immediate 112–114 into a unit's job
+  byte; the three `movs #0x73` stores at `08006F8E`, `08007052` and `08007158` write a
+  two-byte block tag ("ps"), not a job.
+- **Party screen.** With Cid's job bytes set to 112, 113 or 114 on the world map, his
+  unit screen shows the title "Judge" with unchanged stats (they are stored in the
+  unit), and **Change Jobs** stays disabled, as it is for the Judgemaster. Pick
+  Abilities → Info lists every learned race-23 entry, not the job's range.
+- **Ability records.** 343 is a copy of 339 (both named "Judge Sword") except for the
+  halfword `+0x14` (0x152 against 0x14E); `+0x14` runs 0x14D–0x155 for abilities
+  338–346. 345 Palaistra matches 113 Wild Swing in effect (`0x3F`), shape bytes
+  `+0x08..+0x0A` (3, 4, 2) and flags, and differs in `+0x14` (0x154/0x6E), `+0x19`
+  (2/1) and `+0x1A` (0x28/0x50). Race 23's list entry 8 (`086E0B3C`) is name 0x21D,
+  description 0x1DC, ability 0x159, 1, AP 20.
+- **Palaistra's stall is the judge sprite.** Setting 345's `+0x14` to 0x6E, `+0x19`
+  to 1 or `+0x1A` to 0x50 did not end Cid's stall. Replacing list entry 8's ability
+  with 113 made Cid announce "Wild Swing" and stall the same way. During the stall
+  the CPU mostly waits for VBlank (`0800044C`), so tasks run but the action never
+  ends. With Bangaa list entry 44 (`086DFB84`, first of job 17) replaced by 345, Safra
+  used Palaistra on Cid (107 at 45%, a miss): the swing played and her turn menu
+  returned. Palaistra therefore works for a Bangaa; the judge sprite lacks the
+  all-direction swing motion that 113 and 345 use.
+
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
 `086E8AAC` (200 records; the reference's USA table at `08528F34`, matched exactly by
