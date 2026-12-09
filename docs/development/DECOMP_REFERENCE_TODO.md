@@ -194,7 +194,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     count `+0x103`), not through ability 344's condition 53; a second offence gave the red
     card (`+0x102`, `0x0068`, removed from the field). Law record fields are decoded.
     Abilities 338–345 are race 23's list; in IN-08 the clan Judgemaster Cid has 338–342
-    learned and keeps 341 (JP Gift) at `+0x38`, so a battle with Cid can exercise them.
+    learned and keeps 341 (JP Gift) at `+0x38`. In a clan engagement Cid used JP Gift
+    (condition 51, "Safra received JP!") and Yellow Clip (condition 52, "Yellow card
+    canceled!"); 343 and 344 are not offered to him and remain unobserved.
     Law cards are traded at Cadoan's Card Keeper (Rate `080CFC78`, Rank `+0x00`).
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
     output entry, the turn struct and a target record. Mode 0 dispatches on the resolved

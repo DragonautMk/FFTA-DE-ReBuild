@@ -14,6 +14,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-09 — Award a judge point by a knockout and check abilities 341-344 ([record](docs/changes/2026-12-09-judge-points-knockout.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Check the final battle's Judgemaster for abilities 341-344 ([record](docs/changes/2026-12-09-final-battle-judge-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Observe the cleared-mission flag set at a won mission, locate the active laws and test lava damage ([record](docs/changes/2026-12-09-cleared-flag-run-laws-lava.json), [details](docs/changelog/2026-12.md))
+- 2026-12-09 — Use JP Gift and Yellow Clip with Cid in a clan engagement ([record](docs/changes/2026-12-09-cid-judge-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Find the Card Keeper trade screen and the judge abilities' race list ([record](docs/changes/2026-12-09-card-keeper-and-cid.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Translate 27 reference-mapped battle functions that fell back to the interpreter ([record](docs/changes/2026-12-08-translate-reference-fallback-entries.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Observe terrain value 4 as lava by forcing a battle onto map 130 ([record](docs/changes/2026-12-08-terrain-value4-lava.json), [details](docs/changelog/2026-12.md))

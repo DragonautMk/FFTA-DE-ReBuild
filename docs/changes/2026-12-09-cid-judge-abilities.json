@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "cid-judge-abilities",
+ "title": "Use JP Gift and Yellow Clip with Cid in a clan engagement",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: Cid's Advanced Law lists abilities 338-342; JP Gift (condition 51) moved a judge point and showed 'Safra received JP!'; Yellow Clip (condition 52) cleared a forced yellow card and showed 'Yellow card canceled!'; 343 and 344 are not offered.",
+  "DECOMP_REFERENCE_TODO.md: judge-ability line updated."
+ ],
+ "validation": [
+  "EUR IN-08 driven with --keys: travel to an engagement with the Blue Geniuses, Cid and Safra deployed, Advanced Law used on Safra; --reg-at 80aafca:0, --watch-ability-ai and --watch-reads on the 341-344 records; RAM reads of Cid's and Safra's +0xD6, +0x28 and +0x103."
+ ],
+ "limitations": [
+  "Safra's yellow card was poked; Safra was at the judge-point cap; abilities 343 and 344 were not exercised; IN-08's ancestry is unknown."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/development/DECOMP_REFERENCE_TODO.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-card-keeper-and-cid.json"
+ ]
+}

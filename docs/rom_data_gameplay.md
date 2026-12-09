@@ -9699,6 +9699,23 @@ Judgemaster (roster record `02001838`, race byte 0x17, job byte 0x73) whose acti
 keeps from the last action, is 341 (JP Gift). So JP Gift and Yellow Clip are learnable
 abilities of the Judgemaster's Advanced Law, available to the player through Cid.
 
+**Cid uses them in battle** (2026-12-09). From IN-08, travelling between towns drew an
+engagement by the clan "Blue Geniuses" at Sprohm; Cid and Safra (a Bonecrusher, judge
+points 10) were deployed side by side. Cid's Action menu has Fight, Advanced Law and Item;
+Advanced Law lists Abate (338, 32 MP), Judge Sword (339), Bind (340, 16 MP), JP Gift (341)
+and Yellow Clip (342, 8 MP). Both reach adjacent tiles.
+- **JP Gift** ("Give own JP!", preview +1 at 100%) on Safra: the announcement switch read
+  ability 341's byte `0x18` at `080AAFC0` (value 0x33, condition 51) and accepted it
+  (`r0` = 0x33 at `080AAFCA`); the banner read "Safra received JP!". Cid's judge points
+  went from 1 to 0; Safra's stayed at 10, the cap.
+- **Yellow Clip** ("Nullify a yellow card!") on Safra with a yellow card poked (`+0x28`
+  `0x0481` → `0x04C1`, `+0x103` = 1): byte `0x18` of ability 342 read 0x34 (condition 52),
+  accepted, banner "Yellow card canceled!"; Safra's `+0x28` returned to `0x0481` and `+0x103`
+  to 0, her judge points unchanged.
+- Setting Cid's entries 6 and 7 (abilities 343 and 344) to `0xE4`, before the battle
+  started or during it, left the list at those five abilities. Ability 344 (Yellow Card,
+  condition 53) and 343 stay unobserved.
+
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
 `086E8AAC` (200 records; the reference's USA table at `08528F34`, matched exactly by
@@ -9817,7 +9834,7 @@ about 800 frames later every live and timed status byte (`+0xD8..+0xED`) was cle
 Abilities 341, 342 and 344 use descriptors 205–207 (handler 8, internal cases 90, 91 and
 92, the AI cases described under [effect cases](#effect-cases-and-status-bits)). Neither
 card above read them, nor did a run where the enemies knocked out clan units set to 1 HP,
-so where the game uses these abilities is still unobserved. The user-supplied final-battle
+so these readers do not use them; Cid's Advanced Law does (below, for 341 and 342). The user-supplied final-battle
 snapshots (phases 2 and 3) include a job-106 Judgemaster as an enemy; 5,000 frames of each
 phase after START with `--auto-wait` read the condition byte of abilities 331, 332 and 334
 and the AI bytes of abilities 23–336, but never a record of 341–344.
