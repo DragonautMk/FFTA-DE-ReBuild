@@ -9796,6 +9796,17 @@ snapshots (phases 2 and 3) include a job-106 Judgemaster as an enemy; 5,000 fram
 phase after START with `--auto-wait` read the condition byte of abilities 331, 332 and 334
 and the AI bytes of abilities 23–336, but never a record of 341–344.
 
+**Judge points on a knockout** (2026-12-09). In DS-20 Polly (judge points 1, "GP" on her
+panel) moved next to the Bangaa at `020030cc` (HP poked to 1, Stop poked on `+0xEA` so the
+hit showed 100%) and used Attacca. The target dropped to 0 HP, a star appeared over Polly
+and her halfword `+0xD6` went from 1 to 2 (Exp 69 → 83 at `+0x0A`). The store is at
+`080BF3B8`: for each 8-byte entry of a list on the action struct (count byte `+0x6E`) it adds
+the entry's byte `+4` to the unit's `+0xD6` and caps the sum at 10; the same block calls
+`080CC38C(0x43, 1)`. `--watch-reads 08713340-087133B0` (the 28-byte records of abilities
+341–344 in the table at `08710E04`) saw no read during the attack, the knockout and the
+award. So `+0xD6` holds the judge points: both cards above clear them. Ability 341
+(JP Gift) is not what awards them.
+
 #### Announcement case rules
 
 The case bodies (`080AB0B8`–`080AB232`) test the target record passed in `r2`

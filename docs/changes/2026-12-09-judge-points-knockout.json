@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "judge-points-knockout",
+ "title": "Award a judge point by a knockout and check abilities 341-344",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: a player knockout in DS-20 raised Polly's judge points (+0xD6) from 1 to 2 through the store at 080BF3B8 (capped at 10), with no read of the records of abilities 341-344; +0xD6, cleared by both cards, is the judge-point count."
+ ],
+ "validation": [
+  "DS-20 driven by --keys: Move, Action, Attack on the Bangaa at 020030cc with HP poked to 1 and Stop poked so the hit showed 100%; --watch-writes on 02000576 and --watch-reads 08713340-087133B0; RAM diff of Polly's record before and after."
+ ],
+ "limitations": [
+  "HP and Stop were forced with --ram-poke; one knockout by one unit; where the game uses abilities 341-344 is still unobserved."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-law-card-readers.json"
+ ]
+}
