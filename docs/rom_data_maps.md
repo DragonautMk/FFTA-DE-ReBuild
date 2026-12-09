@@ -221,9 +221,17 @@ check on EUR (2026-12-08): the halfwords of the two calculated planes at
 text-BG format (tile bits 0–9, flips 10–11, palette 12–15). In four live battles
 (White Flowers, a river map, the DS-20 map and the forced map 130) the planes hold
 942–1,850 non-zero entries, all with palettes 0–4 and none with a flip bit. The
-block's own entries, such as the common `0x9085` with bit 15 set, are therefore
-rewritten by the paired-program producer rather than copied, and the reference's
-bit meanings for them stay unconfirmed until that producer is read.
+block value `0x9085` is not a screen entry itself: bit 15 of a paired-program dictionary
+halfword marks an explicit pair and is masked off (`0x7FFF_7FFF`, see the paired-program
+format in [graphics](rom_data_graphics.md)), so it writes `0x1085`, tile `0x85` with
+palette 1.
+
+**All paired programs** (2026-12-09). Decoding the 122 paired programs of the EUR ROM
+with `bg_packet_data::Catalog` gives 168,272 written halfwords. None has a flip bit
+(bits 10–11). Palettes are 0–7 (0: 97,120, 1: 18,180, 2: 29,250, 3: 13,719, 4: 5,720,
+5: 3,875, 6: 357, 7: 51); 8–15 cannot occur because bit 15 is the marker. So the planes'
+metatile bits are the hardware text-BG fields after the marker is removed, and the
+programs never flip a tile.
 
 The writers (2026-12-09, `--watch-writes 020091A0-0200D1A0` while the White Flowers
 battle loads from the private Giza navigation state): in frames 194–196 a decompressor
@@ -232,8 +240,10 @@ in `08005526..0800580E`, called from `0801B76B` for a map block whose type byte 
 `0801FE94` overwrites rectangles inside them: it stores pairs of halfwords and skips
 cells outside 0–31 in x or y. Its 471 word stores held palettes 0–4 and no flip bit,
 the format seen in play. It has five callers (`08020432`, `08020788`, `0802095C`,
-`0802150C`, `080218D0`); where their source values come from is not read, so the
-decompressed block's bit meanings are still unconfirmed.
+`0802150C`, `080218D0`). In this load the one call came from `08020432` with two ROM
+pointers, `08822FFC` and `0882329C`, `r2` = 5 and a `0x800` stack argument; this is the
+original paired-program interpreter (EUR `0801FE94`, USA `0801ED24`) already used by the
+offline decoder.
 
 ## Scope and remaining sources
 

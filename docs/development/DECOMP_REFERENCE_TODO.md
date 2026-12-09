@@ -131,9 +131,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     Flag bits 0–3 are tied to their code readers, bits 0, 1 and 3 also to unit
     positions in 22 battle situations. Bit 2 (value 4) is lava: a battle forced onto
     map 130 showed it outside the Move range, crossable and stoppable only with
-    movement style 4 (Bomb, Grenade, Vampire, Sprite, Titania). The BG planes hold
-    hardware text-BG entries (copied unchanged to VRAM); the block's own metatile bits
-    stay open until the plane producer is read.
+    movement style 4 (Bomb, Grenade, Vampire, Sprite, Titania). The metatile bits are
+    the hardware text-BG fields once the paired-program marker (bit 15) is removed: the
+    122 programs write 168,272 halfwords with palettes 0–7 and no flip bit.
   - [x] Mission data (`mission-data`): the dispatch rating `080D2D44` was read on EUR,
     including the base score (weights `086E79A2`, +10 for advanced jobs), and six
     selectors were named (48–52, 59;
