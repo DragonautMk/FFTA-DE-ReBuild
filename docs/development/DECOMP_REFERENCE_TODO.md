@@ -189,7 +189,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     --watch-ability-ai`) saw no condition-byte read for those three abilities, so
     ordinary-play use still needs a state where a unit uses one of them. They belong to the
     judge (race 23); active laws are at `02003C33`/`02003C34` (records `086E8AAC`), and no
-    law id 1–120 was broken by the enemies in 2,000 auto-wait frames.
+    law id 1–120 was broken by the enemies in 2,000 auto-wait frames. A player Potion under
+    an Items ban drew the judge's yellow card through `08138688` (persistent `0x0040`,
+    count `+0x103`), not through ability 344's condition 53.
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
     output entry, the turn struct and a target record. Mode 0 dispatches on the resolved
     ability's byte `0x18`; an accepted case appends a 12-byte entry to the list at

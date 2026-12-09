@@ -9702,9 +9702,33 @@ its Laws panel shows one ban, Thunder ("Tuono"), and one recommendation, Wind
 
 Replacing the river battle's law with each id 1–120 (`--ram-poke`, which stays in RAM)
 and running 2,000 frames of `--auto-wait` raised no non-zero announcement condition
-(`r0` at `080AAFCA`): the enemies did not break any of them, and the probe's units only
-wait. Conditions 51–53 therefore remain observed only when forced (above); seeing the
-judge use them needs a player action that breaks the active law.
+(`r0` at `080AAFCA`): the enemies broke none of them, and the probe's units only wait.
+
+**Law names on screen.** With DS-20's law replaced by each id and the Laws panel opened
+(System → Leggi), the ban column shows these names (game text, verbatim). DS-20's own law
+23 shows Tuono (Thunder), with recommendation Aria (Wind). The names are read off the
+panel, not decoded from the record.
+
+| Ids | Ban shown (Italian build) |
+|---|---|
+| 1–10 | 1 Talenti, 2 Tecniche, 3 Magia Color., 4 Cavalleria, 5 Preghiera, 6 Difesa, 7 Elementi, 8 Caccia, 9 Carica, 10 Magia Temp. |
+| 11–20 | 11 Mira, 12 Precisione, 13 Balistica, 14 Rubare, 15 Accerchiam., 16 Controllo, 17 Trasformismo, 18 Richiamo, 19 Invocazione, 20 Oggetti |
+| 21–30 | 21 Fuoco, 22 Gelo, 23 Tuono, 24 Sacro, 25 Aria, 26 dummy, 27 dummy, 28 dummy, 29 dummy, 30 Coalizione |
+| 31–40 | 31 dummy, 32 dummy, 33 Copiare, 34 Attacco, 35 Area Bersaglio, 36 Colpisci Tutti, 37 Spade, 38 Lame, 39 Sciabole, 40 Spade Nobili |
+| 41–50 | 41 Bastarde, 42 Spadoni, 43 Pugnali, 44 Stocchi, 45 Katane, 46 Lance, 47 Strumenti, 48 Nocche, 49 Anima, 50 Missili |
+| 51–60 | 51 Oscuro, 52 Aste, 53 Rami, 54 Mazze, 55 Mani Nude, 56 Danno > 100, 57 Cura < 50, 58 Cura < 100, 59 Cura > 50, 60 Cura > 100 |
+
+**A broken law in ordinary play** (2026-12-09). In DS-20 with law 20 (Oggetti, Items) Polly used
+a Potion on herself (Action → Items → Potion → Execute). The matcher `08138040` ran once
+with Polly as source and target (from `08138CEE`), the judge walked to her and the banner
+"Polly: Yellow card!" ("Cartellino giallo!") appeared. The announcement switch read only
+the Potion's condition (251, value 0); no record of abilities 341–344 was read and the
+banner list at `0200F8C0` was only cleared. The card was given by `08138688(unit, …)`,
+which on Polly's record cleared `+0xD6`, incremented byte `+0x103` (0 → 1; the increment
+is skipped at 9 or when the byte read by `080CCF00(0x0D)` is 1) and set persistent
+`+0x28` bit `0x0040` (Yellow Card; 0x0081 → 0x00C1). Its other branch increments byte
+`+0x102` and sets `0x0068` instead. So the judge's yellow card does not go through
+ability 344's condition 53; where abilities 341–344 are used remains unobserved.
 
 #### Announcement case rules
 

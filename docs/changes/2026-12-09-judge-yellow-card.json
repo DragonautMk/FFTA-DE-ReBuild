@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "judge-yellow-card",
+ "title": "Break a law in ordinary play and trace the judge's yellow card",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: on-screen names of law ids 1-60 and the yellow card path: matcher 08138040, then 08138688 sets persistent +0x28 bit 0x0040 and increments +0x103, without reading abilities 341-344."
+ ],
+ "validation": [
+  "DS-20 Laws panel screenshots for law ids 1-120 poked into 02003C34.",
+  "DS-20 with law 20: Polly used a Potion on herself through the menus; screenshots show the judge and 'Polly: Cartellino giallo!'; --count-calls 8138040, --reg-at 80aafca:0, --watch-ability-ai, --watch-writes on 0200F8C0 and on Polly's record identify the writes."
+ ],
+ "limitations": [
+  "Only the yellow-card branch ran; the +0x102/0x0068 branch and the use of abilities 341-344 remain unobserved.",
+  "Law record fields are still not decoded."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/development/DECOMP_REFERENCE_TODO.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-cleared-flag-run-laws-lava.json"
+ ]
+}
