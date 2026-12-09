@@ -9748,8 +9748,10 @@ and ids above 0xAA index 4-byte records at `08399734` (171–176 have byte 0 = 6
   equals `02002E5E`, × 1 when it equals `02002E5F`. For cards above 0xAA it is byte 0 × 4,
   × 8 or × 2 when `02002E5E` or `02002E5F` is 9. Its five callers (`08054014` … `08055214`)
   sit in a UI module (`08053DB8..08055400`) that also reads the card list at `02002E64`;
-  which screen it is was not identified (not the world map Laws panel, Clan menu or the
-  Sprohm shop, which do not call it).
+  which screen it is was not identified. These do not call it or read `02002E5E..02002E77`:
+  the world map Laws panel, Party (whose unit panel shows two card counters, both 0 in
+  IN-13), Clan → Mission Item, Area List, System, the Sprohm shop (IN-13) and the Baguba Port
+  shop's Buy, Sell and Trade Items and its pub (IN-19).
 - `080CFB3C` (called from `0800986E`) fills `02002E5E`–`02002E61` with `rand(9)+1`, never 3 or
   5, each pair with two different values. `080CFBF8`, called from the day-advance routine
   `08037584` every fourth call (a 2-bit counter in bits 2–3 of `02002E58`), copies

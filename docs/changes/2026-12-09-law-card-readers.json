@@ -8,7 +8,7 @@
   "Linux"
  ],
  "changes": [
-  "rom_data_gameplay.md: law record +0x00 (rank 1-7), +0x02 bits 7/6 (law or anti-law card draw), +0x0E (category 1-9) and the always-zero +0x03/+0x0F, with the static card readers: the card value 080CFC78, the market categories 02002E5E-02002E61 and their four-day rotation, the reward draw 080D5CC8 and the hand check 080288A6."
+  "rom_data_gameplay.md: law record +0x00 (rank 1-7), +0x02 bits 7/6 (law or anti-law card draw), +0x0E (category 1-9) and the always-zero +0x03/+0x0F, with the static card readers: the card value 080CFC78, the market categories 02002E5E-02002E61 and their four-day rotation, the reward draw 080D5CC8 and the hand check 080288A6; the screens checked that do not use the card list."
  ],
  "validation": [
   "All 24 ROM loads of the table address disassembled with the probe's --disasm; callers found by a BL scan; world map Laws panel, Clan menu and Sprohm shop checked with --watch-reads/--count-calls on IN-13; --watch-reads of the law table over 600 --auto-wait frames in the 302 battle states."
