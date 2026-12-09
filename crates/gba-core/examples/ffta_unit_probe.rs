@@ -31,7 +31,8 @@
 //! `--set-reg PC:REG:VALUE,...` overwrites a register whenever Thumb execution reaches PC
 //! (for example a setter's argument), printing the old value; use only on scratch runs.
 //! `--pc-hist N` prints the N most executed Thumb PCs over the run (to locate a stalled loop).
-//! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive).
+//! `--dump-ram START-END` prints the guest bytes in that address range (hex, end exclusive)
+//! after loading (`RAM`) and again after the last frame (`RAMEND`).
 //! `--call FUNC:R0[:R1[:R2[:R3]]],...` calls original Thumb functions from a copy of the loaded state
 //! (System mode, IRQs masked) and prints r0 at return; the run then continues unchanged.
 //! `--track-fields` prints, after every frame, each stat that changed in a live unit
@@ -1082,6 +1083,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for ((kind, ptr), n) in &r.battle {
             let count = peek(&m, *ptr, 4).unwrap_or(u32::MAX);
             println!("  BATTLE {kind} r0={ptr:08x} calls={n} word0={count}");
+        }
+        for &(lo, hi) in &dump_ram {
+            let bytes: String = (lo..hi).map(|at| format!("{:02x}", peek(&m, at, 1).unwrap_or(0))).collect();
+            println!("  RAMEND {lo:08x} {bytes}");
         }
         if pc_hist_top > 0 {
             let mut hot: Vec<(&u32, &u64)> = r.pc_hist.iter().collect();

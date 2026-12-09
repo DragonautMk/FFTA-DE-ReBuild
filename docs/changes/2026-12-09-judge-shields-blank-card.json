@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "judge-shields-blank-card",
+ "title": "Find the Judge jobs' shield rule and test Blank Card",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: 080CE5F0 computes per-item equip flags; shields pass only for jobs 2, 3, 13, 27, 28, 37, 83 and 112-115, so the Judge rows share the Judgemaster's shield rule. Job 77 'Official' holds only Blank Card 346; injected on Cid, Blank Card rerolls the active laws through 08137210 -> 0802ECC8(rand() % 20), the battle-start law setup. Palaistra HP results from a run with end-of-run reads.",
+  "ffta_unit_probe: --dump-ram also prints the range after the last frame (RAMEND); before, it printed only the loaded state."
+ ],
+ "validation": [
+  "EUR IN-08: --reg-at on 080CE7C6/7CA/7D0 with Cid's job poked to 115, 112, 104 and 7 on the Equip Items screen; Blank Card through a --rom-poke of race-23 entry 8, screenshots, --watch-writes on 02003C30-02003C40, --count-calls 0802ECC8 and RAMEND of the law buffer; RAMEND of Safra's and Cid's HP for Palaistra and Wild Swing."
+ ],
+ "limitations": [
+  "Category 2's meaning beyond shields and the 0x80 flag's later use are not decoded; Official was not injected on a Hume unit; the six law rerolls are matched to the unit count, not traced per unit. Earlier session results read with --dump-ram after a run showed initial values; the judge-point and card results differ from the initial values, so they came from reloaded end states."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "crates/gba-core/examples/ffta_unit_probe.rs"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-unused-judge-content.json"
+ ]
+}

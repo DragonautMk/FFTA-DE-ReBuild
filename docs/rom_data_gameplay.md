@@ -9765,7 +9765,30 @@ jobs that list them.
   ends. With Bangaa list entry 44 (`086DFB84`, first of job 17) replaced by 345, Safra
   used Palaistra on Cid (107 at 45%, a miss): the swing played and her turn menu
   returned. Palaistra therefore works for a Bangaa; the judge sprite lacks the
-  all-direction swing motion that 113 and 345 use.
+  all-direction swing motion that 113 and 345 use. In a later run Cid's Palaistra took
+  Safra from 342 to 45 HP and his Wild Swing from 342 to 73 before the stall; Safra's
+  Palaistra left Cid at 540.
+- **Judge jobs and shields.** `080CE5F0` computes the equip flags of one item for a
+  unit (343 calls when Cid's Equip Items opens, one per listed item). For items of
+  category 2 (getter case 6 = 2: ids 0x28–0x33, Defender to Sequence, and the shields
+  0xFD–0x108), a shield passes through `080CE7D0` only if the unit's active job
+  (getter `080CB7FC` case 4, `+0x07`) is 2 or 3 (Soldier, Paladin) or one of 13, 27,
+  28, 37, 83, 112–115; otherwise it falls through `080CE7C6`/`080CE7CA`. Run on Cid's
+  Equip Items, jobs 115 and 112 took `080CE7D0` for all eleven shields; jobs 104 (the
+  battle Judge) and 7 (White Mage) took `080CE7CA`. The Judge rows 112–114 thus share
+  the Judgemaster's shield rule (Cid has a Sacri Shield equipped).
+- **Official and Blank Card.** Job 77 is "Official" (job-name text 122): Hume, kind 1,
+  command set 1, race-list range 141–141, the single entry `086DFA1C` = Blank Card 346
+  (name 0x21E, AP 100). No unit has job 77 in the 302 battle states; job 78, which has
+  no name or range, appears once, on a 10-HP level-1 placeholder unit. With race 23's
+  entry 8 replaced by 346, Cid used Blank Card (target confirmation, then "The laws have
+  changed!", announcement condition 16 at `080AAFCA`), and his turn continued. The
+  active laws went from 2, 47, 17 to 1, 8, 42. The effect is `08137210`: unless bit
+  0x10 of the action's `+0x26` is set, it calls `0802ECC8(rand() % 20)`. `0802ECC8` is
+  the law setup that battle start runs with byte `02001F6B` (`0802EEF0`, also
+  `08064F66`): it clears `02003C33..02003C3B` and rebuilds the laws from the 40-byte
+  set records at `086E8994`, selected by byte `02001F6A`. In this battle it ran six
+  times on confirmation, matching the six units on the field; the last result stays.
 
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
