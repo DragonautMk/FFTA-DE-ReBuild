@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "red-card-law-records",
+ "title": "Observe the judge's red card and decode the law record fields",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: second-offence branch of 08138688 (+0x102, persistent 0x0068, +0xF0 = 2, statuses cleared); law record bytes +0x01 (paired recommendation), +0x04 (kind) and +0x05..+0x0B (parameters); abilities 341-344 map to descriptors 205-207 (cases 90-92)."
+ ],
+ "validation": [
+  "DS-20 Potion under law 20 with Polly's +0x28/+0x103 poked: red card on screen, --watch-writes on Polly's record.",
+  "Law records 1-60 compared byte by byte with the panel names and recommendations from the screenshots.",
+  "Clan units set to 1 HP in the river battle: 3,000 auto-wait frames with --reg-at 80aafca:0 and --watch-ability-ai saw no condition 51-53."
+ ],
+ "limitations": [
+  "The red-card run started from a poked yellow-card state, not from two real offences.",
+  "Law record bytes +0x00, +0x02..+0x03 and +0x0C..+0x0F are not identified; where abilities 341-344 are used is still unobserved."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/development/DECOMP_REFERENCE_TODO.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-judge-yellow-card.json"
+ ]
+}

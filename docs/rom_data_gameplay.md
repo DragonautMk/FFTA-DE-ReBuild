@@ -9718,6 +9718,15 @@ panel, not decoded from the record.
 | 41–50 | 41 Bastarde, 42 Spadoni, 43 Pugnali, 44 Stocchi, 45 Katane, 46 Lance, 47 Strumenti, 48 Nocche, 49 Anima, 50 Missili |
 | 51–60 | 51 Oscuro, 52 Aste, 53 Rami, 54 Mazze, 55 Mani Nude, 56 Danno > 100, 57 Cura < 50, 58 Cura < 100, 59 Cura > 50, 60 Cura > 100 |
 
+**Law record fields** (16 bytes, read against the panel names above):
+
+| Byte | Meaning |
+|---|---|
+| `+0x01` | id of the paired recommendation shown next to the ban (0 = none): 1↔2, 21→22, 23→25, 20→51, 34→3, 5→15, 50→37 all match the panel |
+| `+0x04` | kind: 1 command sets, 2 element, 3 and 5 `dummy`, 4 Coalizione, 6 Copiare, 7 Attacco, 8 Area Bersaglio, 9 Colpisci Tutti, 10 weapon type, 12 damage above, 13 healing below, 14 healing above |
+| `+0x05..+0x0B` | parameters: up to seven command-set ids (kind 1; Talenti lists four, Tecniche seven), one element (kind 2: Fuoco 1, Aria 2, Gelo 5, Tuono 6, Sacro 7, Oscuro 8), one weapon type (kind 10; Missili lists three), or a threshold (kinds 12–14: 50 or 100, matching the names) |
+| `+0x00`, `+0x02..+0x03`, `+0x0C..+0x0F` | not identified (`+0x00` is 1–6, `+0x0F` is 0 in ids 1–60) |
+
 **A broken law in ordinary play** (2026-12-09). In DS-20 with law 20 (Oggetti, Items) Polly used
 a Potion on herself (Action → Items → Potion → Execute). The matcher `08138040` ran once
 with Polly as source and target (from `08138CEE`), the judge walked to her and the banner
@@ -9728,7 +9737,18 @@ which on Polly's record cleared `+0xD6`, incremented byte `+0x103` (0 → 1; the
 is skipped at 9 or when the byte read by `080CCF00(0x0D)` is 1) and set persistent
 `+0x28` bit `0x0040` (Yellow Card; 0x0081 → 0x00C1). Its other branch increments byte
 `+0x102` and sets `0x0068` instead. So the judge's yellow card does not go through
-ability 344's condition 53; where abilities 341–344 are used remains unobserved.
+ability 344's condition 53.
+
+**Second offence: red card.** Repeating the same Potion with Polly's `+0x28` poked to
+`0x00C1` (Yellow Card) and `+0x103` to 1 took the other branch: the judge showed a red card
+on screen and Polly left the field. `08138688` cleared `+0xD6`, set `+0x102` to 1,
+`+0x28` to `0x00E9` (adding `0x0008` and `0x0020` to Yellow Card) and byte `+0xF0` to 2;
+about 800 frames later every live and timed status byte (`+0xD8..+0xED`) was cleared.
+
+Abilities 341, 342 and 344 use descriptors 205–207 (handler 8, internal cases 90, 91 and
+92, the AI cases described under [effect cases](#effect-cases-and-status-bits)). Neither
+card above read them, nor did a run where the enemies knocked out clan units set to 1 HP,
+so where the game uses these abilities is still unobserved.
 
 #### Announcement case rules
 
