@@ -9689,6 +9689,9 @@ target's name text (Montblanc). `02022444` is the per-target structure, stride
 
 #### Active laws and the judge abilities (EUR)
 
+The unused content found here (Judge jobs 112–114, the Judgement and Blank Card
+commands, abilities 343–346) is summarized in [Cut and unused content](rom_data_cut_content.md).
+
 Abilities 341 JP Gift, 342 Yellow Clip and 344 Yellow Card (conditions 51–53) belong to
 race 23, the race of jobs 104/105 (Judge) and 106 (Judgemaster) and of the judge unit
 present in battle (DS-20: `type` 20, job 104). The race ability lists (pointers at
@@ -9717,9 +9720,11 @@ and Yellow Clip (342, 8 MP). Both reach adjacent tiles.
 - Setting Cid's entries 6 and 7 (abilities 343 and 344) to `0xE4`, before the battle
   started or during it, left the list at those five abilities. The menu walks the race
   list from a start to an end index (`08027F3C`, bytes `+4`/`+5` of a descriptor), and
-  the job table (`0x6E5464`, 52-byte records) holds command set, start and end at
-  `+45..+47`: job 115 (Cid) has set 2 with entries 1–5, jobs **112, 113 and 114** set 2
-  with entries 6–8 (abilities 343–345), jobs 104–107 none. No unit in the 302 battle
+  the job table (`0x6E5464`, 52-byte records) holds the start and end at `+46..+47`
+  (`+45`, read as a command set at first, is 1 for Soldier and Official and 2 for
+  Paladin and the judge rows; the command is `+0x10`, see below): job 115 (Cid) has
+  entries 1–5, jobs **112, 113 and 114** entries 6–8 (abilities 343–345), jobs 104–107
+  none. No unit in the 302 battle
   states has job 112–114.
 
 **Injected jobs 112–114** (2026-12-09). With Cid's job bytes (`+0x05`, `+0x07`) set to
@@ -9739,11 +9744,11 @@ jobs that list them.
 
 **Unused judge content, follow-up** (2026-12-09, IN-08, ROM pokes only in the probe).
 - **Job rows.** Jobs 112–114 are named "Judge" (job-name text 69), 115 "Judgemaster"
-  (68). All four are race 23; 112–114 have kind 1 (the playable value) and index 1–3
-  in the race, 115 kind 2 and index 4. Their stat bytes `+0x17..+0x27` differ per row
+  (68). All four are race 23 with kind 1 (`+0x06`, the value of party jobs; the
+  battle judges 104–107 have 2) and index 1–4 in the race (`+0x02`). Their stat bytes `+0x17..+0x27` differ per row
   (for example `+0x17`: 65, 85, 75, 72; `+0x20`: 82, 94, 102, 93). The only code that
-  compares with these ids besides the ability menu found so far is `080CE7B6`, which
-  skips one counter update for jobs 13, 27, 28, 37, 83 and 112–115 (Warrior, Sage,
+  compares with these ids besides the ability menu found so far is `080CE7B6`, the
+  shield rule of the equip-flag routine (below), for jobs 13, 27, 28, 37, 83 and 112–115 (Warrior, Sage,
   Fencer, Mog Knight, Runeseeker, Judge, Judgemaster; job read through getter
   `080CB7FC` case 4). No instruction stores an immediate 112–114 into a unit's job
   byte; the three `movs #0x73` stores at `08006F8E`, `08007052` and `08007158` write a
@@ -9753,10 +9758,11 @@ jobs that list them.
   unit), and **Change Jobs** stays disabled, as it is for the Judgemaster. Pick
   Abilities → Info lists every learned race-23 entry, not the job's range.
 - **Ability records.** 343 is a copy of 339 (both named "Judge Sword") except for the
-  halfword `+0x14` (0x152 against 0x14E); `+0x14` runs 0x14D–0x155 for abilities
+  name id `+0x00` (0x21B against 0x217) and the halfword `+0x14` (0x152 against 0x14E); `+0x14` runs 0x14D–0x155 for abilities
   338–346. 345 Palaistra matches 113 Wild Swing in effect (`0x3F`), shape bytes
-  `+0x08..+0x0A` (3, 4, 2) and flags, and differs in `+0x14` (0x154/0x6E), `+0x19`
-  (2/1) and `+0x1A` (0x28/0x50). Race 23's list entry 8 (`086E0B3C`) is name 0x21D,
+  `+0x08..+0x0A` (3, 4, 2) and most flags, and differs in the name and description ids
+  (`+0x00`, `+0x16`), `+0x11` (0x32/0x72), `+0x14` (0x154/0x6E), `+0x19` (2/1) and
+  `+0x1A` (0x28/0x50). Race 23's list entry 8 (`086E0B3C`) is name 0x21D,
   description 0x1DC, ability 0x159, 1, AP 20.
 - **Palaistra's stall is the judge sprite.** Setting 345's `+0x14` to 0x6E, `+0x19`
   to 1 or `+0x1A` to 0x50 did not end Cid's stall. Replacing list entry 8's ability
