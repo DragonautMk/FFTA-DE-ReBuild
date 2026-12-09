@@ -12,6 +12,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-09 — Read the law table's card fields: rank, draw flags and category ([record](docs/changes/2026-12-09-law-card-readers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Break a law in ordinary play and trace the judge's yellow card ([record](docs/changes/2026-12-09-judge-yellow-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Award a judge point by a knockout and check abilities 341-344 ([record](docs/changes/2026-12-09-judge-points-knockout.json), [details](docs/changelog/2026-12.md))
+- 2026-12-09 — Inject jobs 112-114 and use abilities 343-345 ([record](docs/changes/2026-12-09-injected-judge-jobs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Check the final battle's Judgemaster for abilities 341-344 ([record](docs/changes/2026-12-09-final-battle-judge-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Observe the cleared-mission flag set at a won mission, locate the active laws and test lava damage ([record](docs/changes/2026-12-09-cleared-flag-run-laws-lava.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Use JP Gift and Yellow Clip with Cid in a clan engagement ([record](docs/changes/2026-12-09-cid-judge-abilities.json), [details](docs/changelog/2026-12.md))

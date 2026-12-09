@@ -8838,7 +8838,9 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   block copy `03005F04` (from the rebuild `080A15AC` and the copy-back `080A2F70`), and
   of the 14 `ldrh [rN, #0x38]` sites in `08090000..08140000`, `080AAC44` uses another
   structure, and `--reg-at` on all 14 base registers over 31 private battle states (1,500
-  `--auto-wait` frames each) saw only `080A3D6E` run, on a stack buffer in IWRAM. `+0xD0` onwards holds other
+  `--auto-wait` frames each) saw only `080A3D6E` run, on a stack buffer in IWRAM. In the
+  IN-08 engagement, `--watch-reads` on Cid's `+0x38` (value 341) over Cid's JP Gift turn and
+  the next 800 frames saw only the same block copy, from `080A165F`. `+0xD0` onwards holds other
   fields (CT). In the per-entry bytes, bit 7 means the ability is learned and bits 0–6 count AP in tens; race
   entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
   32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):
@@ -9713,8 +9715,27 @@ and Yellow Clip (342, 8 MP). Both reach adjacent tiles.
   accepted, banner "Yellow card canceled!"; Safra's `+0x28` returned to `0x0481` and `+0x103`
   to 0, her judge points unchanged.
 - Setting Cid's entries 6 and 7 (abilities 343 and 344) to `0xE4`, before the battle
-  started or during it, left the list at those five abilities. Ability 344 (Yellow Card,
-  condition 53) and 343 stay unobserved.
+  started or during it, left the list at those five abilities. The menu walks the race
+  list from a start to an end index (`08027F3C`, bytes `+4`/`+5` of a descriptor), and
+  the job table (`0x6E5464`, 52-byte records) holds command set, start and end at
+  `+45..+47`: job 115 (Cid) has set 2 with entries 1–5, jobs **112, 113 and 114** set 2
+  with entries 6–8 (abilities 343–345), jobs 104–107 none. No unit in the 302 battle
+  states has job 112–114.
+
+**Injected jobs 112–114** (2026-12-09). With Cid's job bytes (`+0x05`, `+0x07`) set to
+112, 113 or 114 and entries 6–8 set to `0xE4` before "Begin battle?", each battle gave him
+an Advanced Law list of **Judge Sword** (343), **Yellow Card** (344, 20 MP) and
+**Palaistra** (345); the three jobs gave the same list. With job 112, against Safra:
+- **Yellow Card** ("Yellow-card a foe!", 100%): banner "Yellow Card"; Safra's `+0x28`
+  `0x0481` → `0x04C1` and `+0x103` 0 → 1, judge points unchanged at 10. Ability 344's
+  byte `0x18` (`087133BC`) was not read and the announcement switch did not run.
+- **Judge Sword** 343 ("Damage & steal JP!", 284 at 69%, 100% with Stop poked on Safra):
+  HP 342 → 77, judge points: Safra 10 → 8, Cid 1 → 3, banner "2 JP stolen!"; the switch
+  ran with condition 1.
+- **Palaistra** 345 ("All-direction damage!"): Safra's HP 342 → 81, then the scene stayed
+  dark with Cid's sprite gone for over 1,700 frames; the action did not finish.
+So the three abilities work, apart from Palaistra's end, but no observed unit has the
+jobs that list them.
 
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
