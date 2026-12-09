@@ -193,6 +193,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     an Items ban drew the judge's yellow card through `08138688` (persistent `0x0040`,
     count `+0x103`), not through ability 344's condition 53; a second offence gave the red
     card (`+0x102`, `0x0068`, removed from the field). Law record fields are decoded.
+    Abilities 338–345 are race 23's list; in IN-08 the clan Judgemaster Cid has 338–342
+    learned and keeps 341 (JP Gift) at `+0x38`, so a battle with Cid can exercise them.
+    Law cards are traded at Cadoan's Card Keeper (Rate `080CFC78`, Rank `+0x00`).
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
     output entry, the turn struct and a target record. Mode 0 dispatches on the resolved
     ability's byte `0x18`; an accepted case appends a 12-byte entry to the list at

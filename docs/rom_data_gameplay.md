@@ -9687,10 +9687,17 @@ target's name text (Montblanc). `02022444` is the per-target structure, stride
 
 #### Active laws and the judge abilities (EUR)
 
-Abilities 341 JP Gift, 342 Yellow Clip and 344 Yellow Card (conditions 51–53) are not
-taught by any job. Jobs 104/105 (Judge) and 106 (Judgemaster) have race 23, the race
-of the judge unit present in battle (DS-20: `type` 20, job 104), so in ordinary play
-they belong to the judge.
+Abilities 341 JP Gift, 342 Yellow Clip and 344 Yellow Card (conditions 51–53) belong to
+race 23, the race of jobs 104/105 (Judge) and 106 (Judgemaster) and of the judge unit
+present in battle (DS-20: `type` 20, job 104). The race ability lists (pointers at
+`086DF4D4`, 8-byte entries: two halfwords, the ability id, a byte 1 and the AP cost) give
+race 23 the list at `086E0AFC`: an empty entry, then abilities 338–345, with the AP costs of
+their records (341: 10, 342: 20, 343: 10, 344: 100). In IN-08 the clan has **Cid**, a level-50
+Judgemaster (roster record `02001838`, race byte 0x17, job byte 0x73) whose action set is
+"Advanced Law". His ability state has list length 9 (`+0x34`), entries 1–5 (abilities
+338–342) at `0xE4` (learned) and 6–8 (343–345) at 0, and `+0x38`, the ability the record
+keeps from the last action, is 341 (JP Gift). So JP Gift and Yellow Clip are learnable
+abilities of the Judgemaster's Advanced Law, available to the player through Cid.
 
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
@@ -9748,20 +9755,37 @@ and ids above 0xAA index 4-byte records at `08399734` (171–176 have byte 0 = 6
   equals `02002E5E`, × 1 when it equals `02002E5F`. For cards above 0xAA it is byte 0 × 4,
   × 8 or × 2 when `02002E5E` or `02002E5F` is 9. Its five callers (`08054014` … `08055214`)
   sit in a UI module (`08053DB8..08055400`) that also reads the card list at `02002E64`;
-  which screen it is was not identified. These do not call it or read `02002E5E..02002E77`:
-  the world map Laws panel, Party (whose unit panel shows two card counters, both 0 in
-  IN-13), Clan → Mission Item, Area List, System, the Sprohm shop (IN-13) and the Baguba Port
-  shop's Buy, Sell and Trade Items and its pub (IN-19).
+  the screen is the **Card Keeper** in Cadoan (below). Earlier saves do not reach it: the
+  world map Laws panel, Party, Clan → Mission Item, Area List, System, the Sprohm shop
+  (IN-13) and the Baguba Port shop and pub (IN-19) neither call it nor read
+  `02002E5E..02002E77`. (The yellow and red icons on the Party unit panel are that unit's
+  yellow- and red-card counts, not law cards.)
 - `080CFB3C` (called from `0800986E`) fills `02002E5E`–`02002E61` with `rand(9)+1`, never 3 or
   5, each pair with two different values. `080CFBF8`, called from the day-advance routine
   `08037584` every fourth call (a 2-bit counter in bits 2–3 of `02002E58`), copies
   `02002E60`/`02002E61` into `02002E5E`/`02002E5F` and draws a new pair. Categories 3 and 5
-  (the `dummy` laws and 56–61) are never chosen.
+  (the `dummy` laws and 56–61) are never chosen. Observed in IN-08: travelling to Cyril
+  (Madmoon day 2 → 4) ran it from `080375D7`; `02002E58` went from `0x0B` to `0x03` and the
+  four bytes from `06 08 08 01` to `08 01 04 09`.
 - `080288A6`, in a loop over twenty card slots, marks an anti-law card usable when its law
   is in the active list (`02003C34`; the loop bound is byte `02003C32`, 2 in DS-20,
   where the count `02003C33` is 1; empty slots are skipped) and a card 0xAB–0xB0 usable when
   an active law has `+0x00` equal to card − 0xAA.
 - The world map Laws panel (L) reads only `+0x01` (`0803AFCA`), for the listed laws.
+
+**The Card Keeper** (2026-12-09, EUR IN-08, a late save: row byte `02001F6A` = 6). In
+IN-08 the Clan menu has a **Law Cards** entry (the 20 owned cards; discarding is offered)
+and a pub rumour, "Ezel's Secret Shop", says a shop for law card traders opened in Cadoan.
+Cadoan's town menu has **Card Keeper** (Trade, Gossip, Leave). Trade lists the 16 cards of
+`02002E64` (`02 03 6d 02 57 03 58 …`: law cards with a pink icon, anti-law cards such as
+`6d` = Holy, law 24, with a yellow one) and shows for the selected card **Rate**
+(`080CFC78`, called from `08054018`) and **Rank** (`080D0480`, `+0x00`). With `02002E5E` = 8
+and `02002E5F` = 1: Techniques (law 2, rank 6, category 1) shows Rate 6 (rank × 1); Color
+Magic (law 3, rank 5, category 2) and Holy show Rate 10 (rank × 2). Choosing a card opens
+the player's cards, each with its RANK; the panel adds up Cards and Rank. Offering Ganging
+Up and Instruments (rank 3 each) for Techniques (Rate 6) gave "That looks like a trade to
+me."; one of them alone (Cards 1, Rank 3) did not. So a trade needs offered ranks adding
+up to the Rate, and the market categories halve or double what a card costs.
 
 A `--watch-reads` scan of the law table over 600 `--auto-wait` frames in the 302 battle
 states saw, besides the readers of `+0x01`, `+0x04` and `+0x05..+0x0B` listed above, one card
@@ -9807,7 +9831,7 @@ the entry's byte `+4` to the unit's `+0xD6` and caps the sum at 10; the same blo
 `080CC38C(0x43, 1)`. `--watch-reads 08713340-087133B0` (the 28-byte records of abilities
 341–344 in the table at `08710E04`) saw no read during the attack, the knockout and the
 award. So `+0xD6` holds the judge points: both cards above clear them. Ability 341
-(JP Gift) is not what awards them.
+(JP Gift) is not what awards them for a knockout.
 
 #### Announcement case rules
 
