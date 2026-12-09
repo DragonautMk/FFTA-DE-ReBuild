@@ -9749,7 +9749,10 @@ about 800 frames later every live and timed status byte (`+0xD8..+0xED`) was cle
 Abilities 341, 342 and 344 use descriptors 205–207 (handler 8, internal cases 90, 91 and
 92, the AI cases described under [effect cases](#effect-cases-and-status-bits)). Neither
 card above read them, nor did a run where the enemies knocked out clan units set to 1 HP,
-so where the game uses these abilities is still unobserved.
+so where the game uses these abilities is still unobserved. The user-supplied final-battle
+snapshots (phases 2 and 3) include a job-106 Judgemaster as an enemy; 5,000 frames of each
+phase after START with `--auto-wait` read the condition byte of abilities 331, 332 and 334
+and the AI bytes of abilities 23–336, but never a record of 341–344.
 
 #### Announcement case rules
 

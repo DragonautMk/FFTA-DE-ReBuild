@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "final-battle-judge-abilities",
+ "title": "Check the final battle's Judgemaster for abilities 341-344",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: the final-battle phases with a job-106 Judgemaster never read abilities 341-344 in 5,000 auto-wait frames each."
+ ],
+ "validation": [
+  "User-supplied final-battle snapshots, slots 2 and 3: START pressed, then 5,000 frames with --auto-wait, --reg-at 80aafca:0 and --watch-ability-ai; screenshots of the deployment screen."
+ ],
+ "limitations": [
+  "The snapshots carry cheat ancestry; only the AI's own turns were observed, and the probe's units only wait."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-red-card-law-records.json"
+ ]
+}

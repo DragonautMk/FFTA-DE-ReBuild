@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-09 — Find the BG plane writers at battle load and check the +0x38 halfword sites at runtime ([record](docs/changes/2026-12-09-metatile-writers-and-0x38-sites.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Settle the metatile bits over all paired BG programs ([record](docs/changes/2026-12-09-metatile-bits-all-programs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Break a law in ordinary play and trace the judge's yellow card ([record](docs/changes/2026-12-09-judge-yellow-card.json), [details](docs/changelog/2026-12.md))
+- 2026-12-09 — Check the final battle's Judgemaster for abilities 341-344 ([record](docs/changes/2026-12-09-final-battle-judge-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Observe the cleared-mission flag set at a won mission, locate the active laws and test lava damage ([record](docs/changes/2026-12-09-cleared-flag-run-laws-lava.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Translate 27 reference-mapped battle functions that fell back to the interpreter ([record](docs/changes/2026-12-08-translate-reference-fallback-entries.json), [details](docs/changelog/2026-12.md))
 - 2026-12-08 — Observe terrain value 4 as lava by forcing a battle onto map 130 ([record](docs/changes/2026-12-08-terrain-value4-lava.json), [details](docs/changelog/2026-12.md))
