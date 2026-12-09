@@ -9789,6 +9789,18 @@ jobs that list them.
   `08064F66`): it clears `02003C33..02003C3B` and rebuilds the laws from the 40-byte
   set records at `086E8994`, selected by byte `02001F6A`. In this battle it ran six
   times on confirmation, matching the six units on the field; the last result stays.
+- **Unit command bytes.** A unit's primary command is stored in the unit at `+0x35`
+  and its secondary at `+0x36` (Cid 0x47 and 1, Item; Safra 0x16 and 6, Sacred Tech);
+  the Action menu reads them, not the job. A job change writes `+0x35` from the job
+  row's byte `+0x10` (job getter `080CBEC8` field 0x0C, store at `080CC61C`; Safra
+  White Monk 0x16 → 0x17). `+0x10` is 0x47 for job 115, **0x48 for jobs 112–114** and
+  **0x49 for job 77**, 0 for the battle judges 104–107. The command-name catalog
+  (text selector 0) has 176 "Advanced Law", 177 "Judgement" and 178 "Blank Card".
+  With the job bytes, `+0x35` and the list entries set before "Begin battle?", Cid's
+  Action menu showed **Judgement** (Judge Sword, Yellow Card, Palaistra) for job 112
+  and **Blank Card** (Blank Card) for job 77; without `+0x35` both showed Advanced Law.
+  Blank Card under job 77 (race byte set to 1) changed the laws 2, 47, 17 to 17, 24,
+  33. Cid's sprite does not follow the job or race bytes.
 
 The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
 from `02003C34` are law ids. Each id indexes a 16-byte record of the table at

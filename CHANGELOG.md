@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-09 — Settle the metatile bits over all paired BG programs ([record](docs/changes/2026-12-09-metatile-bits-all-programs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Find the readers of law record bytes +0x0C and +0x0D ([record](docs/changes/2026-12-09-law-record-readers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Read the law table's card fields: rank, draw flags and category ([record](docs/changes/2026-12-09-law-card-readers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-09 — Restore the Judgement and Blank Card commands ([record](docs/changes/2026-12-09-judgement-blank-card-commands.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Break a law in ordinary play and trace the judge's yellow card ([record](docs/changes/2026-12-09-judge-yellow-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Find the Judge jobs' shield rule and test Blank Card ([record](docs/changes/2026-12-09-judge-shields-blank-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Award a judge point by a knockout and check abilities 341-344 ([record](docs/changes/2026-12-09-judge-points-knockout.json), [details](docs/changelog/2026-12.md))

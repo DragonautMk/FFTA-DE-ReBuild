@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "date": "2026-12-09",
+ "slug": "judgement-blank-card-commands",
+ "title": "Restore the Judgement and Blank Card commands",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: units store their primary/secondary command at +0x35/+0x36; a job change copies the job row's +0x10. Jobs 112-114 have command 0x48 'Judgement' and job 77 'Official' 0x49 'Blank Card'; set in battle, they show those menus with abilities 343-345 and 346. Blank Card under job 77 rerolled the laws."
+ ],
+ "validation": [
+  "EUR IN-08: --watch-writes on Safra's +0x35 during a Change Jobs confirmation; --call 080CBEC8 for jobs 2, 3, 17, 18, 77, 104, 112-115; --ram-poke of Cid's job, race, +0x35 and list bytes before 'Begin battle?', Action menu screenshots; Blank Card with RAMEND of 02003C32."
+ ],
+ "limitations": [
+  "The command-index to text mapping was not located as a table; the names were read on screen. Changing jobs to 77 or 112-114 through the game's own Change Jobs screen was not tested."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-judge-shields-blank-card.json"
+ ]
+}
