@@ -8836,8 +8836,9 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   used or chosen. Its readers were not found in battle frames: `--watch-reads` over the
   live units and the turn-struct slots in the 3,530-frame enemy-turn replay saw only the
   block copy `03005F04` (from the rebuild `080A15AC` and the copy-back `080A2F70`), and
-  of the 14 `ldrh [rN, #0x38]` sites in `08090000..08140000` the one examined, `080AAC44`,
-  uses another structure (the other 13 are not checked). `+0xD0` onwards holds other
+  of the 14 `ldrh [rN, #0x38]` sites in `08090000..08140000`, `080AAC44` uses another
+  structure, and `--reg-at` on all 14 base registers over 31 private battle states (1,500
+  `--auto-wait` frames each) saw only `080A3D6E` run, on a stack buffer in IWRAM. `+0xD0` onwards holds other
   fields (CT). In the per-entry bytes, bit 7 means the ability is learned and bits 0–6 count AP in tens; race
   entry byte 7 is the AP cost in tens (10, 20, 30, 40 or 100). Dumps of clan units from
   32 states with distinct clans, plus the enemies of one advanced battle (2026-12-05):

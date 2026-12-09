@@ -225,6 +225,16 @@ block's own entries, such as the common `0x9085` with bit 15 set, are therefore
 rewritten by the paired-program producer rather than copied, and the reference's
 bit meanings for them stay unconfirmed until that producer is read.
 
+The writers (2026-12-09, `--watch-writes 020091A0-0200D1A0` while the White Flowers
+battle loads from the private Giza navigation state): in frames 194–196 a decompressor
+in `08005526..0800580E`, called from `0801B76B` for a map block whose type byte is
+`0x22` (payload at `+8`), fills all 4,096 bytes of both planes. In frame 201
+`0801FE94` overwrites rectangles inside them: it stores pairs of halfwords and skips
+cells outside 0–31 in x or y. Its 471 word stores held palettes 0–4 and no flip bit,
+the format seen in play. It has five callers (`08020432`, `08020788`, `0802095C`,
+`0802150C`, `080218D0`); where their source values come from is not read, so the
+decompressed block's bit meanings are still unconfirmed.
+
 ## Scope and remaining sources
 
 `0801DFB4` uses the same live pointer and width with a ten-byte stride and
