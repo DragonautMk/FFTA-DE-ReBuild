@@ -15,6 +15,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-09 — Break a law in ordinary play and trace the judge's yellow card ([record](docs/changes/2026-12-09-judge-yellow-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Find the Judge jobs' shield rule and test Blank Card ([record](docs/changes/2026-12-09-judge-shields-blank-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Award a judge point by a knockout and check abilities 341-344 ([record](docs/changes/2026-12-09-judge-points-knockout.json), [details](docs/changelog/2026-12.md))
+- 2026-12-09 — Find the missions that use the Judge and Official jobs ([record](docs/changes/2026-12-09-judge-missions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Inject jobs 112-114 and use abilities 343-345 ([record](docs/changes/2026-12-09-injected-judge-jobs.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Check the final battle's Judgemaster for abilities 341-344 ([record](docs/changes/2026-12-09-final-battle-judge-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Summarize the cut Judge and Official content ([record](docs/changes/2026-12-09-cut-content-summary.json), [details](docs/changelog/2026-12.md))

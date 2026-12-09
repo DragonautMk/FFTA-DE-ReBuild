@@ -198,9 +198,10 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     (condition 51, "Safra received JP!") and Yellow Clip (condition 52, "Yellow card
     canceled!"). 343–345 are listed only by jobs 112–114 (job table `+46..+47`); injected,
     they work: Yellow Card sets the card without condition 53, Judge Sword steals 2 JP,
-    Palaistra stalls after its damage only when the judge sprite performs it (Wild Swing
-    stalls the same way on Cid; Palaistra completes on a Bangaa). The cut Judge jobs,
-    their Judgement command, job 77 "Official" and Blank Card are summarized in
+    Palaistra stalls after its damage only when Cid's sprite performs it (Wild Swing
+    stalls the same way on Cid; Palaistra completes on a Bangaa). Jobs 112–114 (command
+    Judgement) and 77 "Official" (command Blank Card) are enemies of missions 382–396
+    (encounter headers 429–442), not player content; see
     [rom_data_cut_content.md](../rom_data_cut_content.md).
     Law cards are traded at Cadoan's Card Keeper (Rate `080CFC78`, Rank `+0x00`).
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an

@@ -9689,8 +9689,8 @@ target's name text (Montblanc). `02022444` is the per-target structure, stride
 
 #### Active laws and the judge abilities (EUR)
 
-The unused content found here (Judge jobs 112–114, the Judgement and Blank Card
-commands, abilities 343–346) is summarized in [Cut and unused content](rom_data_cut_content.md).
+The judge and official content found here (Judge jobs 112–114, the Judgement and Blank
+Card commands, abilities 343–346) is summarized in [Enemy-only and unused content](rom_data_cut_content.md).
 
 Abilities 341 JP Gift, 342 Yellow Clip and 344 Yellow Card (conditions 51–53) belong to
 race 23, the race of jobs 104/105 (Judge) and 106 (Judgemaster) and of the judge unit
@@ -9721,11 +9721,36 @@ and Yellow Clip (342, 8 MP). Both reach adjacent tiles.
   started or during it, left the list at those five abilities. The menu walks the race
   list from a start to an end index (`08027F3C`, bytes `+4`/`+5` of a descriptor), and
   the job table (`0x6E5464`, 52-byte records) holds the start and end at `+46..+47`
-  (`+45`, read as a command set at first, is 1 for Soldier and Official and 2 for
-  Paladin and the judge rows; the command is `+0x10`, see below): job 115 (Cid) has
+  (`+45` is `equipment_set`, not a command set: 1 for Soldier and Official, 2 for
+  Paladin and the judge rows; the command is `+0x10`, `a_ability_index`, see below): job 115 (Cid) has
   entries 1–5, jobs **112, 113 and 114** entries 6–8 (abilities 343–345), jobs 104–107
-  none. No unit in the 302 battle
-  states has job 112–114.
+  none. No unit in the 302 battle states has job 112–114; they are enemies of Cid's late
+  missions (next paragraph).
+
+**Where the judge and official jobs appear** (2026-12-09, static read of the EUR ROM).
+The enemy templates (48 bytes from `086EA048`) are grouped by the 442 encounter headers at
+`0870C8CC` (40 bytes: `+0x00` unit count, `+0x04` template pointer); the table ends at
+the ability table `08710E04`. Headers 429–442 are reached from missions 373–396 (mission
+records `08713B3C`, byte `+0x45` = event row; event rows `0871C760`, halfword `+2` =
+header, passed to the setter `08009CF0`). In the IN-08 engagement the live header
+indices were `02002170` = 177 (one template) and `02002172` = 272, whose templates have
+jobs 22, 24, 7, 42, the four enemies in battle; the river battle's 198 holds the Clan
+Dip jobs. Mission names are text selector 5:
+
+| Mission | Header | Units of note (template `+0x00` type, `+0x01` job) |
+|---|---|---|
+| 382 Cleanup Time | 442 | type 94, job 115 Judgemaster, flags `0x2000` (as Babus in 379 With Babus) |
+| 388 No Arms Rule, 389 Kissing Rule, 391 No Full HP, 392 No Literacy, 394 No Answers, 395 No Jumping | 430, 432–434, 436, 437 | leader: secondary job (`+0x02`) 77 "Official", `+0x2D` = 122, flags `0xC000` |
+| 390 Immunity Pass | 431 | leader type 91, job 112 Judge, name field `+0x2C` = 106 |
+| 393 Favoritism | 435 | leader type 92, job 113 Judge, name field 105 |
+| 396 Decision Time | 438 | types 90, 91, 92 with jobs 114, 112, 113 |
+
+Template `+0x2D` is stored at unit `+0x100`, which `080CCC48` returns instead of the job
+name for slot 0; 122 is the job-name text "Official". So those leaders show the title
+"Official" and carry the Official job as secondary, whose command is Blank Card. Jobs
+112–114, 77, their commands and abilities 343–346 are therefore enemy content of these
+missions, not unused data. No save state from these missions was available, so their
+battles were not run.
 
 **Injected jobs 112–114** (2026-12-09). With Cid's job bytes (`+0x05`, `+0x07`) set to
 112, 113 or 114 and entries 6–8 set to `0xE4` before "Begin battle?", each battle gave him
@@ -9739,10 +9764,9 @@ an Advanced Law list of **Judge Sword** (343), **Yellow Card** (344, 20 MP) and
   ran with condition 1.
 - **Palaistra** 345 ("All-direction damage!"): Safra's HP 342 → 81, then the scene stayed
   dark with Cid's sprite gone for over 1,700 frames; the action did not finish.
-So the three abilities work, apart from Palaistra's end, but no observed unit has the
-jobs that list them.
+So the three abilities work on Cid, apart from Palaistra's end.
 
-**Unused judge content, follow-up** (2026-12-09, IN-08, ROM pokes only in the probe).
+**Judge content, follow-up** (2026-12-09, IN-08, ROM pokes only in the probe).
 - **Job rows.** Jobs 112–114 are named "Judge" (job-name text 69), 115 "Judgemaster"
   (68). All four are race 23 with kind 1 (`+0x06`, the value of party jobs; the
   battle judges 104–107 have 2) and index 1–4 in the race (`+0x02`). Their stat bytes `+0x17..+0x27` differ per row
@@ -9764,14 +9788,15 @@ jobs that list them.
   (`+0x00`, `+0x16`), `+0x11` (0x32/0x72), `+0x14` (0x154/0x6E), `+0x19` (2/1) and
   `+0x1A` (0x28/0x50). Race 23's list entry 8 (`086E0B3C`) is name 0x21D,
   description 0x1DC, ability 0x159, 1, AP 20.
-- **Palaistra's stall is the judge sprite.** Setting 345's `+0x14` to 0x6E, `+0x19`
+- **Palaistra's stall is Cid's sprite.** Setting 345's `+0x14` to 0x6E, `+0x19`
   to 1 or `+0x1A` to 0x50 did not end Cid's stall. Replacing list entry 8's ability
   with 113 made Cid announce "Wild Swing" and stall the same way. During the stall
   the CPU mostly waits for VBlank (`0800044C`), so tasks run but the action never
   ends. With Bangaa list entry 44 (`086DFB84`, first of job 17) replaced by 345, Safra
   used Palaistra on Cid (107 at 45%, a miss): the swing played and her turn menu
-  returned. Palaistra therefore works for a Bangaa; the judge sprite lacks the
-  all-direction swing motion that 113 and 345 use. In a later run Cid's Palaistra took
+  returned. Palaistra therefore works for a Bangaa; Cid's character sprite lacks the
+  all-direction swing motion that 113 and 345 use. The enemy judges of missions 390,
+  393 and 396 have their own unit types (90–92) and were not tested. In a later run Cid's Palaistra took
   Safra from 342 to 45 HP and his Wild Swing from 342 to 73 before the stall; Safra's
   Palaistra left Cid at 540.
 - **Judge jobs and shields.** `080CE5F0` computes the equip flags of one item for a
@@ -9784,8 +9809,9 @@ jobs that list them.
   battle Judge) and 7 (White Mage) took `080CE7CA`. The Judge rows 112–114 thus share
   the Judgemaster's shield rule (Cid has a Sacri Shield equipped).
 - **Official and Blank Card.** Job 77 is "Official" (job-name text 122): Hume, kind 1,
-  command set 1, race-list range 141–141, the single entry `086DFA1C` = Blank Card 346
-  (name 0x21E, AP 100). No unit has job 77 in the 302 battle states; job 78, which has
+  equipment set 1, race-list range 141–141, the single entry `086DFA1C` = Blank Card 346
+  (name 0x21E, AP 100). No unit has job 77 in the 302 battle states (it is the secondary
+  job of the mission leaders above); job 78, which has
   no name or range, appears once, on a 10-HP level-1 placeholder unit. With race 23's
   entry 8 replaced by 346, Cid used Blank Card (target confirmation, then "The laws have
   changed!", announcement condition 16 at `080AAFCA`), and his turn continued. The

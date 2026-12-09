@@ -31,7 +31,9 @@ entry is disabled for race 23. An unlock flag was not searched for.
 - **Rows.** Job table `0x6E5464` (52-byte records). Jobs 112–114 are named
   "Judge" (job-name text 69), race 23, kind 1 (`+0x06`, the party value; the
   battle judges 104–107 have 2), index 1–3 in the race (`+0x02`), command
-  `+0x10` = 0x48, race-list range `+0x2E..+0x2F` = 6–8. Their stat bytes
+  `+0x10` (`a_ability_index` in `rom_data::metadata52`) = 0x48, equipment set
+  `+0x2D` = 2 (as Paladin and the Judgemaster), race-list range `+0x2E..+0x2F` =
+  6–8, job requirement `+0x30` = 0. Their stat bytes
   `+0x17..+0x27` differ from each other and from the Judgemaster (job 115, the
   one Cid has: index 4, command 0x47 "Advanced Law", range 1–5).
 - **Abilities.** Race 23's list (`086E0AFC`) holds 338–345; entries 6–8 are
@@ -61,7 +63,7 @@ read.
 ## Job 77 "Official" and Blank Card
 
 - **Row.** Job 77, job-name text 122 "Official": Hume (race 1), kind 1, command
-  `+0x10` = 0x49, range 141–141. Hume list entry 141 (`086DFA1C`) is ability 346
+  `+0x10` = 0x49, equipment set 1 (as Soldier), range 141–141. Hume list entry 141 (`086DFA1C`) is ability 346
   Blank Card (AP 100). Job 78, without name or range, appeared once on a 10-HP
   level-1 placeholder unit; jobs 79–80 have no name either.
 - **Effect.** Blank Card targets every unit. Its effect `08137210` calls the
