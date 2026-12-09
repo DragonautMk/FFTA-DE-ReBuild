@@ -1,30 +1,55 @@
-# Cut and unused content (EUR)
+# Enemy-only and unused content (EUR)
 
-This page lists game content that the EUR ROM contains but ordinary play never
-reaches, found while decoding laws, cards and the judge abilities. Each entry
-says what exists, how it was reached in tests and what breaks. The tests used
-RAM and ROM pokes in the private `ffta_unit_probe` only; nothing here changes
-the ROM, saves or runtime. The evidence and addresses are in
+This page lists game content of the EUR ROM that the player cannot use and that
+the project's save states do not reach. It began as a list of cut content; a
+later read of the encounter tables showed that the judge and official jobs are
+enemies of Cid's late missions. Each entry says where the content appears, how
+it was tested and what breaks. Tests used RAM and ROM pokes in the private
+`ffta_unit_probe` only; nothing here changes the ROM, saves or runtime. The
+evidence and addresses are in
 [Active laws and the judge abilities](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur);
 this page is the summary for a later optional bonus feature.
 
 ## Summary
 
-| Content | In the ROM | Reachable in play | Works when forced |
+| Content | Where it appears | Player can use it | Works on a player unit when forced |
 |---|---|---|---|
-| Jobs 112–114 "Judge" | Party-kind job rows, race 23, own stats | No | Yes, except Palaistra on the judge sprite |
+| Jobs 112–114 "Judge" | Enemies in missions 390, 393, 396 | No | Yes, except Palaistra on Cid's sprite |
 | Command 0x48 "Judgement" | Command of jobs 112–114 | No | Yes |
-| Ability 343 Judge Sword | Second "Judge Sword", nearly a copy of 339 | No | Yes |
-| Ability 344 Yellow Card | Gives a yellow card | No | Yes |
-| Ability 345 Palaistra | All-direction swing, like Wild Swing | No | On a Bangaa; stalls on the judge sprite |
-| Job 77 "Official" | Hume party-kind row | No | Yes |
+| Ability 343 Judge Sword | Judgement command | No | Yes |
+| Ability 344 Yellow Card | Judgement command | No | Yes |
+| Ability 345 Palaistra | Judgement command | No | On a Bangaa; stalls on Cid's sprite |
+| Job 77 "Official" | Secondary job of leaders in missions 388, 389, 391, 392, 394, 395 | No | Yes |
 | Command 0x49 "Blank Card" | Command of job 77 | No | Yes |
-| Ability 346 Blank Card | Rerolls the active laws | No | Yes |
+| Ability 346 Blank Card | Blank Card command | No | Yes |
 | Laws 26–29, 31, 32 | Records named "dummy" on the Laws panel | Not observed | Not tested |
+| Missions 374–376, 397–400 | Mission names "dummy" | Not observed | Not tested |
 
-"Not reachable" means: no code found that assigns these jobs or commands, no
-unit has them in the 302 EUR battle states, and the party screen's Change Jobs
-entry is disabled for race 23. An unlock flag was not searched for.
+The player cannot get these jobs: no code assigns them to a party unit, and
+the party screen's Change Jobs entry is disabled for race 23. An unlock flag
+was not searched for. None of the 302 EUR battle states comes from missions
+373–396, so the enemy use was read from the tables, not seen in play.
+
+## Where the jobs appear
+
+The enemy templates (48 bytes from `086EA048`) are grouped by 442 encounter
+headers at `0870C8CC` (40 bytes; `+0x00` unit count, `+0x04` template
+pointer). A mission record (`08713B3C`, 70 bytes) names an event row with byte
+`+0x45`; the event row (`0871C760`, 12 bytes) names the header with halfword
+`+2`. Live check: the IN-08 engagement had header 272, whose four templates are
+the four enemies in that battle.
+
+| Mission (text selector 5) | Header | Units of note |
+|---|---|---|
+| 382 Cleanup Time | 442 | Judgemaster (job 115, unit type 94), flags `0x2000` as Babus in 379 With Babus |
+| 388 No Arms Rule, 389 Kissing Rule, 391 No Full HP, 392 No Literacy, 394 No Answers, 395 No Jumping | 430, 432–434, 436, 437 | Leader with secondary job 77 and title override 122 "Official" |
+| 390 Immunity Pass | 431 | Leader: Judge, job 112, unit type 91 |
+| 393 Favoritism | 435 | Leader: Judge, job 113, unit type 92 |
+| 396 Decision Time | 438 | Three Judges: jobs 114, 112, 113, unit types 90, 91, 92 |
+
+Template byte `+0x2D` is stored at unit `+0x100`; `080CCC48` returns it instead
+of the job name, so the leaders show the title "Official". Their secondary job
+77 gives them the Blank Card command, which rerolls the laws (below).
 
 ## The Judge jobs (112–114) and the Judgement command
 
@@ -33,20 +58,20 @@ entry is disabled for race 23. An unlock flag was not searched for.
   battle judges 104–107 have 2), index 1–3 in the race (`+0x02`), command
   `+0x10` (`a_ability_index` in `rom_data::metadata52`) = 0x48, equipment set
   `+0x2D` = 2 (as Paladin and the Judgemaster), race-list range `+0x2E..+0x2F` =
-  6–8, job requirement `+0x30` = 0. Their stat bytes
-  `+0x17..+0x27` differ from each other and from the Judgemaster (job 115, the
-  one Cid has: index 4, command 0x47 "Advanced Law", range 1–5).
+  6–8, job requirement `+0x30` = 0. Their stat bytes `+0x17..+0x27` differ from
+  each other and from the Judgemaster (job 115, the one Cid has: index 4,
+  command 0x47 "Advanced Law", range 1–5).
 - **Abilities.** Race 23's list (`086E0AFC`) holds 338–345; entries 6–8 are
   343 Judge Sword, 344 Yellow Card (20 MP) and 345 Palaistra.
 - **Equipment.** The equip-flag routine `080CE5F0` accepts shields only for jobs
   2, 3, 13, 27, 28, 37, 83 and 112–115; jobs 112 and 115 both pass, the battle
-  judge 104 does not. The Judge rows share the Judgemaster's shield rule.
+  judge 104 does not.
 - **Party screen.** With the job bytes set, the unit screen shows the title
   "Judge"; stats are stored in the unit and do not change.
 
 ## Abilities 343–345
 
-| Ability | Record (`08710E04`, 28 bytes) | Forced test on Safra or Cid |
+| Ability | Record (`08710E04`, 28 bytes) | Forced test with Cid |
 |---|---|---|
 | 343 Judge Sword ("Damage & steal JP!") | Same as 339 except the name id `+0x00` (0x21B, 0x217 in 339; both read "Judge Sword") and `+0x14` (0x152, 0x14E) | Damage, steals 2 judge points ("2 JP stolen!") |
 | 344 Yellow Card ("Yellow-card a foe!") | Effect 0xCF, condition byte `+0x18` = 0x35 | Sets the yellow card (`+0x28` bit 0x40, `+0x103` = 1); condition 53 not read |
@@ -55,17 +80,16 @@ entry is disabled for race 23. An unlock flag was not searched for.
 **Palaistra's stall.** It depends on who performs the swing, not on the record:
 Wild Swing put in Cid's list stalls the same way; Palaistra put in a Bangaa's
 list (Safra) plays its swing and her turn continues. Changing 345's `+0x14`,
-`+0x19` or `+0x1A` to Wild Swing's values did not help. The judge sprite
-apparently lacks the all-direction swing motion; a bonus would have to give
-Palaistra to a race that has it or add the motion. The sprite data was not
-read.
+`+0x19` or `+0x1A` to Wild Swing's values did not help. Cid's character sprite
+apparently lacks the all-direction swing motion. The enemy judges (unit types
+90–92) have their own sprites and were not tested. A bonus that gives
+Palaistra to Cid would have to avoid this or add the motion.
 
 ## Job 77 "Official" and Blank Card
 
 - **Row.** Job 77, job-name text 122 "Official": Hume (race 1), kind 1, command
-  `+0x10` = 0x49, equipment set 1 (as Soldier), range 141–141. Hume list entry 141 (`086DFA1C`) is ability 346
-  Blank Card (AP 100). Job 78, without name or range, appeared once on a 10-HP
-  level-1 placeholder unit; jobs 79–80 have no name either.
+  `+0x10` = 0x49, equipment set 1 (as Soldier), range 141–141. Hume list entry
+  141 (`086DFA1C`) is ability 346 Blank Card (AP 100).
 - **Effect.** Blank Card targets every unit. Its effect `08137210` calls the
   battle-start law setup `0802ECC8` with `rand() % 20` instead of byte
   `02001F6B`; the setup rebuilds the laws at `02003C33..02003C3B` from the set
@@ -74,12 +98,12 @@ read.
   another run, 17, 24, 33; the banner reads "The laws have changed!"
   (announcement condition 16).
 
-## Enabling the content on a unit
+## Enabling the content on a player unit
 
 A unit's commands are stored in the unit, not derived from the job at display
 time: primary `+0x35`, secondary `+0x36`. A real job change copies the job
-row's `+0x10` into `+0x35` (`080CC61C`). To give a unit a cut job, set, before
-the battle starts:
+row's `+0x10` into `+0x35` (`080CC61C`). To give a unit one of these jobs, set,
+before the battle starts:
 
 | Unit byte | Judge | Official |
 |---|---|---|
@@ -95,19 +119,24 @@ follows the character, not the job or race bytes, so Cid kept his sprite.
 
 ## Other unnamed or unused rows
 
-These rows exist but were not tested; they may be cut content or support data
-for story units:
+These rows exist but were not tested:
 
-- Jobs 74–76: empty rows (race 0). Jobs 78–82, 85: no name, no command.
+- Jobs 74–76: empty rows (race 0). Jobs 78–82, 85: no name, no command; job 78
+  appeared once on a 10-HP level-1 placeholder unit.
 - Jobs 87, 89, 102: no name, with commands 0x42, 0x44, 0x46 next to the named
   rows 86 Biskmatar, 88 Li-grim and 97–101 Totema (commands 0x41, 0x43, 0x45).
 - Jobs 90–96: story roles without commands (New Kid, Librarian, Class Head,
-  PE Head, D.J., Nurse, Custodian); 109–111: Box, Statue, Sphere.
-- Laws 26–29, 31 and 32 show "dummy" on the Laws panel.
+  PE Head, D.J., Nurse, Custodian), all in encounter header 30; 109–111: Box,
+  Statue, Sphere.
+- Laws 26–29, 31 and 32 show "dummy" on the Laws panel; missions 374–376 and
+  397–400 are named "dummy".
 
 ## Open questions
 
+- Missions 373–396 in play: the enemy judges' and officials' actions, and
+  whether the officials use Blank Card.
 - Whether a flag or condition can enable Change Jobs for race 23.
-- The table that maps command indexes to their names (the names were read on
-  screen: 0x47 Advanced Law, 0x48 Judgement, 0x49 Blank Card).
-- The missing motion in the judge sprite, read from the sprite data.
+- The table that maps command indexes to their names (read on screen: 0x47
+  Advanced Law, 0x48 Judgement, 0x49 Blank Card).
+- The names behind template name fields 105, 106 and 6 (the lookup is not a
+  plain selector-3 index).
