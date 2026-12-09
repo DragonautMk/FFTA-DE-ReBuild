@@ -9726,7 +9726,9 @@ panel, not decoded from the record.
 | `+0x01` | id of the paired recommendation shown next to the ban (0 = none): 1↔2, 21→22, 23→25, 20→51, 34→3, 5→15, 50→37 all match the panel |
 | `+0x04` | kind: 1 command sets, 2 element, 3 and 5 `dummy`, 4 Coalizione, 6 Copiare, 7 Attacco, 8 Area Bersaglio, 9 Colpisci Tutti, 10 weapon type, 12 damage above, 13 healing below, 14 healing above |
 | `+0x05..+0x0B` | parameters: up to seven command-set ids (kind 1; Talenti lists four, Tecniche seven), one element (kind 2: Fuoco 1, Aria 2, Gelo 5, Tuono 6, Sacro 7, Oscuro 8), one weapon type (kind 10; Missili lists three), or a threshold (kinds 12–14: 50 or 100, matching the names) |
-| `+0x00`, `+0x02..+0x03`, `+0x0C..+0x0F` | not identified (`+0x00` is 1–6, `+0x0F` is 0 in ids 1–60) |
+| `+0x0C` | read by the active-law loop at `08138D1C` when a law is broken: 1 takes one branch (law 20 in the yellow-card run), 2–3 another that sets bit `0x10` of a record's `+0x26`, other values neither. Ids 1–60: 0 for 14, 30–32, 51–53, 57–60; 3 for 26–29; 1 for the rest |
+| `+0x0D` | read by `0802EFD8` during the same violation and stored in the high nibble of byte `+1` of a record near the law list (literal `02003C3C`). Ids 1–60: 1 for 1–7, 9–15, 19, 35–36, 51–56; 2 for 8, 16–18; 3 for 20; 4 for 21–25, 30; 5 for 26–29; 6 for 34; 7 for 37–50; 8 for 31–33, 57–60 |
+| `+0x00`, `+0x02..+0x03`, `+0x0E..+0x0F` | not read in that violation (`+0x00` is 1–6, `+0x0F` is 0 in ids 1–60) |
 
 **A broken law in ordinary play** (2026-12-09). In DS-20 with law 20 (Oggetti, Items) Polly used
 a Potion on herself (Action → Items → Potion → Execute). The matcher `08138040` ran once
