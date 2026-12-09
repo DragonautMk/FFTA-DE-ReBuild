@@ -9728,7 +9728,47 @@ panel, not decoded from the record.
 | `+0x05..+0x0B` | parameters: up to seven command-set ids (kind 1; Talenti lists four, Tecniche seven), one element (kind 2: Fuoco 1, Aria 2, Gelo 5, Tuono 6, Sacro 7, Oscuro 8), one weapon type (kind 10; Missili lists three), or a threshold (kinds 12–14: 50 or 100, matching the names) |
 | `+0x0C` | read by the active-law loop at `08138D1C` when a law is broken: 1 takes one branch (law 20 in the yellow-card run), 2–3 another that sets bit `0x10` of a record's `+0x26`, other values neither. Ids 1–60: 0 for 14, 30–32, 51–53, 57–60; 3 for 26–29; 1 for the rest |
 | `+0x0D` | read by `0802EFD8` during the same violation and stored in the high nibble of byte `+1` of a record near the law list (literal `02003C3C`). Ids 1–60: 1 for 1–7, 9–15, 19, 35–36, 51–56; 2 for 8, 16–18; 3 for 20; 4 for 21–25, 30; 5 for 26–29; 6 for 34; 7 for 37–50; 8 for 31–33, 57–60 |
-| `+0x00`, `+0x02..+0x03`, `+0x0E..+0x0F` | not read in that violation (`+0x00` is 1–6, `+0x0F` is 0 in ids 1–60) |
+| `+0x00` | rank 1–7 (7 only for ids 83–85), not read in that violation; read by three card paths (static, below): the card value `080CFC78`, the getter `080D0480` and the hand check at `080288A6` |
+| `+0x02` | flag halfword; only bits 7 and 6 have readers. Bit 7: may be drawn as a law card; bit 6: may be drawn as an anti-law card (id + 0x55). Ids 1–25, 30, 33–50, 62–76 and 82 have both, 61 only bit 6, the others neither. The low bits (values 0, 2, 4, 8, 12, 16, 20, 32, 36, 40, 56) have no reader among the 24 table loads |
+| `+0x0E` | category 1–9: 1 and 2 split ids 1–25 and 51, 3 = 26–29, 4 = 30 and 33–36, 5 = 31–32 and 56–61, 6 = 37–50 and 52–55, 7 = 62–76, 8 = 77–82, 9 = 83–85. Compared with the market bytes `02002E5E`/`02002E5F` by `080CFC78` |
+| `+0x03`, `+0x0F` | 0 in all 85 records; no reader |
+
+**Card readers of the law table** (static, 2026-12-09). The ROM loads the table address
+(`086E8AAC`) at 24 sites. Ids 1–0x55 are law cards, 0x56–0xAA the anti-law card of id − 0x55,
+and ids above 0xAA index 4-byte records at `08399734` (171–176 have byte 0 = 6, 177 has 7).
+
+- `080CF994` (the E670 builder, below) turns a drawn law id into an anti-law card always when
+  bit 7 of `+0x02` is clear, never when only bit 7 is set, and with `rand(2)` when bits 7
+  and 6 are both set.
+- `080D5CC8`, called from `08047F18`, `08047F64`, `08049A04`, `080D3B54` and `080D3B7E`,
+  draws one card from the first 1–7 groups of `6e8994` (the count comes from story flags, as
+  in E620). Each listed law weighs 1 if bit 7 of `+0x02` is set (gives the law card), plus 1
+  if bit 6 is set (gives the anti-law card); each group adds 1 for card 0xAB + group.
+- `080CFC78(card)` returns a value: for a law or anti-law card `+0x00` × 2, × 4 when `+0x0E`
+  equals `02002E5E`, × 1 when it equals `02002E5F`. For cards above 0xAA it is byte 0 × 4,
+  × 8 or × 2 when `02002E5E` or `02002E5F` is 9. Its five callers (`08054014` … `08055214`)
+  sit in a UI module (`08053DB8..08055400`) that also reads the card list at `02002E64`;
+  which screen it is was not identified (not the world map Laws panel, Clan menu or the
+  Sprohm shop, which do not call it).
+- `080CFB3C` (called from `0800986E`) fills `02002E5E`–`02002E61` with `rand(9)+1`, never 3 or
+  5, each pair with two different values. `080CFBF8`, called from the day-advance routine
+  `08037584` every fourth call (a 2-bit counter in bits 2–3 of `02002E58`), copies
+  `02002E60`/`02002E61` into `02002E5E`/`02002E5F` and draws a new pair. Categories 3 and 5
+  (the `dummy` laws and 56–61) are never chosen.
+- `080288A6`, in a loop over twenty card slots, marks an anti-law card usable when its law
+  is in the active list (`02003C34`; the loop bound is byte `02003C32`, 2 in DS-20,
+  where the count `02003C33` is 1; empty slots are skipped) and a card 0xAB–0xB0 usable when
+  an active law has `+0x00` equal to card − 0xAA.
+- The world map Laws panel (L) reads only `+0x01` (`0803AFCA`), for the listed laws.
+
+A `--watch-reads` scan of the law table over 600 `--auto-wait` frames in the 302 battle
+states saw, besides the readers of `+0x01`, `+0x04` and `+0x05..+0x0B` listed above, one card
+path: in `river-deploy-start-2` (and `river-magic-menu-3`) the builder `080CF994` ran once at
+frame 43, called from `08128A8C`, and read `+0x02` at `080CFAD0`. Row byte `02001F6A` was 0.
+The list at `02002E64` went from 10 to 16 cards (`42 2c 73 9f 29 9d 96 43 6e 4b 2c 22 32 2b
+46 73`): all from row 0, five anti-law cards (`73`, `9f`, `9d`, `96`, `6e`) and eleven law cards, every
+one of a law with bits 7 and 6 set, as the rule above allows. The other card paths
+(`080CFC78`, `080CFBF8`, `080D5CC8`, `080288A6`) are static readings and were not observed.
 
 **A broken law in ordinary play** (2026-12-09). In DS-20 with law 20 (Oggetti, Items) Polly used
 a Potion on herself (Action → Items → Potion → Execute). The matcher `08138040` ran once
