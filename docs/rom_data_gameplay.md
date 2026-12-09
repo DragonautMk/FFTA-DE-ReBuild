@@ -8574,14 +8574,23 @@ list` prints `cleared` for those entries. The game itself keeps cleared missions
 on the board (mission 279, state 3, in the pub state below).
 
 The flag setter is `080CCECC(id, value)`, the write counterpart of `080CCE98`.
-Three of its 176 call sites pass `0x2FF + mission` with value 1 (static read;
-no run has yet been seen to execute them):
+Three of its 176 call sites pass `0x2FF + mission` with value 1:
 
 | Caller (entry) | Mission id from | Condition |
 |---|---|---|
 | `08063AB4` | halfword `+0xCE` of its work area | a state machine with 12 states; the set is in a branch taken when bit 0 of a word in that area is set |
 | `080D49A8` | 9-bit id in record bytes `+4`/`+5` | record byte `+3` bit 7 set (cleared on entry) and `(+5 & 0xFE) == 0xC8` |
 | `080D5990` | 10-bit id in record bytes `+0`/`+1` | its second argument is non-zero |
+
+**Observed at a won mission battle** (2026-12-08). Four private Giza states have mission
+58 (board entry `02002268`, bytes `3A 00 16 00 00 00 C8 00`, state 0) under
+way. With the CH-0341 cheat ("Win After 1st Attack", decoded by the project decoder as
+a zero slide over the eight unit HP fields while `0200F59E` is 4 or 260) replayed per frame
+by `ffta_unit_probe --cond-write`, the battle ended after the first enemy action. Pressing
+A through the result screens, `080D5990(02002268, 1)` ran once from `0804A664` and
+`080CCECC` set bit 1 of `02001FD7`, flag `0x339` = `0x2FF + 58`. In a river encounter
+won the same way (not a mission) `080D49A8` ran with a record whose `+5` byte is not
+`0xC8`/`0xC9` and set nothing; no other cleared flag changed in 15 battles won this way.
 
 The last two also index a `0x46`-byte-per-mission ROM table at `08713B3C` with
 the same id. No call site computes `0x2FF + mission` with value 0, but both
@@ -9674,6 +9683,28 @@ So byte `0x18` selects which **post-action announcement** an ability may raise,
 and the switch decides whether the outcome warrants it. `0874FE26` is the
 target's name text (Montblanc). `02022444` is the per-target structure, stride
 `0x90`. The reference's name "AI condition" does not describe it.
+
+#### Active laws and the judge abilities (EUR)
+
+Abilities 341 JP Gift, 342 Yellow Clip and 344 Yellow Card (conditions 51–53) are not
+taught by any job. Jobs 104/105 (Judge) and 106 (Judgemaster) have race 23, the race
+of the judge unit present in battle (DS-20: `type` 20, job 104), so in ordinary play
+they belong to the judge.
+
+The battle's active laws are in EWRAM: byte `02003C33` is their count and halfwords
+from `02003C34` are law ids. Each id indexes a 16-byte record of the table at
+`086E8AAC` (200 records; the reference's USA table at `08528F34`, matched exactly by
+`decomp_reference_map.py --table`). The loop at `08138800` (USA `08134B88`, shift
+`+0x3C78`, found by masked byte comparison) passes `0x086E8AAC + id × 16` for each
+active law to the matcher `08138040` (USA `081343C8`). DS-20 has one law, id 23, and
+its Laws panel shows one ban, Thunder ("Tuono"), and one recommendation, Wind
+("Aria"); the river battle has id 4.
+
+Replacing the river battle's law with each id 1–120 (`--ram-poke`, which stays in RAM)
+and running 2,000 frames of `--auto-wait` raised no non-zero announcement condition
+(`r0` at `080AAFCA`): the enemies did not break any of them, and the probe's units only
+wait. Conditions 51–53 therefore remain observed only when forced (above); seeing the
+judge use them needs a player action that breaks the active law.
 
 #### Announcement case rules
 

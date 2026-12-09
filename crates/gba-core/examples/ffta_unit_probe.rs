@@ -15,6 +15,7 @@
 //! `--auto-wait` replaces `--keys` with a closed loop: every 12 frames it presses Down
 //! until the battle command cursor (`MENU_CURSOR`) is on Wait (2), then A. Every clan
 //! turn ends in Wait, so enemies act on their own.
+//! `--cond-write` applies a conditional halfword slide at each frame start (cheat replay).
 //! `--keys` holds KEYINPUT (active-low, 0x3ff = released) from the given relative frame on.
 //! `--job-race` compares each live unit's `race` with the race of its `active_job` and
 //! `base_job` rows in the job catalog (`metadata52`).
@@ -339,6 +340,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut count_calls: BTreeSet<u32> = BTreeSet::new();
     let mut track_raw = false;
     let mut ram_pokes: Vec<(u32, u8)> = Vec::new();
+    let mut cond_writes: Vec<(u32, u16, u32, u16, u32, u32)> = Vec::new();
     let mut calls: Vec<(u32, [u32; 4])> = Vec::new();
     let mut raw_tracked: std::collections::HashMap<u32, Vec<u8>> = std::collections::HashMap::new();
     let mut raw_lines = 0usize;
@@ -364,6 +366,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return Err("--call takes at most four arguments".into());
                 }
                 calls.push((func & !1, args));
+            }
+        } else if a == "--cond-write" {
+            // `--cond-write CADDR:CVAL:ADDR:VALUE:COUNT:STRIDE,...` (hex): at each frame start,
+            // when the EWRAM halfword at CADDR equals CVAL, store VALUE into COUNT halfwords
+            // from ADDR at STRIDE (a CodeBreaker conditional slide, applied per frame).
+            for item in it.next().ok_or("--cond-write CADDR:CVAL:ADDR:VALUE:COUNT:STRIDE,...")?.split(',') {
+                let v: Vec<u32> = item.split(':').map(|x| u32::from_str_radix(x, 16)).collect::<Result<_, _>>()?;
+                let [ca, cv, at, value, count, stride] = v[..] else {
+                    return Err("--cond-write CADDR:CVAL:ADDR:VALUE:COUNT:STRIDE".into());
+                };
+                if [ca, at].iter().any(|a| a >> 24 != 0x02) {
+                    return Err("--cond-write addresses must be in EWRAM".into());
+                }
+                cond_writes.push((ca, cv as u16, at, value as u16, count, stride));
             }
         } else if a == "--ram-poke" {
             for item in it.next().ok_or("--ram-poke ADDR:BYTE,...")?.split(',') {
@@ -694,6 +710,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
         let mut track_lines = 0usize;
+        let mut cond_hits = 0u32;
         // CT tick calls: (return, sp, per copy (address, fields before)); outcome counts.
         let mut tick_pending = Vec::<(u32, u32, Vec<(u32, Vec<Option<u32>>, Option<u32>)>)>::new();
         let mut tick_outcomes = BTreeMap::<String, u32>::new();
@@ -705,6 +722,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     (0..=3, Some(_)) => 0x37f,
                     _ => 0x3ff,
                 };
+            }
+            for &(ca, cv, at, value, count, stride) in &cond_writes {
+                let i = (ca & 0x3fffe) as usize;
+                if u16::from_le_bytes([m.bus.ewram[i], m.bus.ewram[i + 1]]) == cv {
+                    for k in 0..count {
+                        let j = ((at + k * stride) & 0x3fffe) as usize;
+                        m.bus.ewram[j..j + 2].copy_from_slice(&value.to_le_bytes());
+                    }
+                    cond_hits += 1;
+                }
             }
             m.bus.frame_ready = false;
             let mut steps = 0u64;
@@ -1031,6 +1058,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             r.out_of_range,
             r.units.len()
         );
+        if !cond_writes.is_empty() {
+            println!("  COND_WRITE frames {cond_hits}");
+        }
         for d in &r.disagree {
             println!("  DISAGREE {d}");
         }

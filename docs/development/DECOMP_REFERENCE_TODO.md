@@ -151,7 +151,8 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     required items and skills on the pub screen. Cleared missions (flag
     `0x2FF + mission`, the "★CLEARED" badge) can be posted and taken again
     ([pub mission board](../rom_data_gameplay.md#pub-mission-board-eur)). Three callers
-    of the setter `080CCECC` set it (static read); a run that executes them is still missing.
+    of the setter `080CCECC` set it; `080D5990` was seen setting mission 58's flag when a Giza
+    mission battle was won with the CH-0341 cheat replayed per frame.
 - [x] DREF-10 Map the reference's unit-structure, turn-order and AI documentation
   onto runtime reads that our replays can observe.
   - [x] Static unit layout: `rom_data::unit_stats` decodes the 69 cases of the EUR
@@ -186,7 +187,9 @@ and RAM addresses. Of the 198 mapped Thumb function entries, 163 are not in the 
     in USA they act as 0 (ROM test `eur_ai_condition_switch_extends_usa`).
     A scan of 302 private battle states (1,500 frames each, `--auto-wait
     --watch-ability-ai`) saw no condition-byte read for those three abilities, so
-    ordinary-play use still needs a state where a unit uses one of them.
+    ordinary-play use still needs a state where a unit uses one of them. They belong to the
+    judge (race 23); active laws are at `02003C33`/`02003C34` (records `086E8AAC`), and no
+    law id 1–120 was broken by the enemies in 2,000 auto-wait frames.
   - [x] Condition function at runtime (`--trace-always 80aaf2c`): EUR `080AAF2C` gets an
     output entry, the turn struct and a target record. Mode 0 dispatches on the resolved
     ability's byte `0x18`; an accepted case appends a 12-byte entry to the list at

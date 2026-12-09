@@ -182,6 +182,11 @@ the 11 value-4 cells of the static decoding, and they are the red lava tiles.
   `08135E80` and `08132070` stayed at zero in 302 private battle states (1,500
   frames each with `--auto-wait`).
 
+Lava did no damage in the one run that tested it (2026-12-08). Marsh, left on lava cell
+(5,3) by the forced-style move above, stayed there for 2,500 more frames of `--auto-wait`
+(seven turn-struct copy-backs). His HP fell once, 71 → 38, from an enemy Goblin Punch
+shown on screen (store `080A59B0`), and no other write changed it.
+
 So lava blocks walking units, and the floating monsters with movement style 4
 cross it and may stop on it. Damage from standing on lava was not seen: a unit
 placed on lava by the forced map kept full HP over its first turn.
