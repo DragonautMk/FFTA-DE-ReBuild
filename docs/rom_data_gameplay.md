@@ -9960,8 +9960,14 @@ and 36 "Target All"; byte `02002190` = 2 gives law 20. Otherwise the laws are dr
 the seven groups at `086E8994`, which never list 26–29, 31, 32, 51–60, 77–81 or 83–85.
 Laws 26–29, 31, 32, 51–60, 77–81 and 83–85 also lack both card bits in `+0x02`. So laws
 26–29, 31, 32 and 85 have no source in the code read so far; 51–60 and 77–81 have
-real names (weapon types, damage and healing thresholds, "Dmg2" races) but were not
-traced to any writer.
+real names (weapon types, damage and healing thresholds, "Dmg2" races) but no source
+either. The ROM loads the list address (`02003C34`, or `3C34` added to `02000000`) at 25
+literal sites; the stores among them are the battle-start setup `0802ECC8` (also run
+by Blank Card), the list compaction `0802EA68` (it only shifts ids over empty slots),
+law-card use at `08030430` (a card ≤ 0x55 stores its own id; an anti-law card above
+0x55 clears its law, `0803040C`), and the link module's copy of the list into its own
+buffer (`08066510`). Cards exist only for laws with a card bit, so none of these paths
+can produce laws 26–29, 31, 32, 51–60, 77–81 or 85 in retail.
 
 Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-wait`):
 

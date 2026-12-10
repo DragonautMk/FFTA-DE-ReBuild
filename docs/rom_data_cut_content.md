@@ -178,7 +178,9 @@ These rows exist; of them only the laws were tested:
   unfinished feature. Law 85, named "(not used)", is an allow list
   with only command 0x1E, the Morpher's Morph; forced, it works and the enemy AI
   avoids every other action. Laws 51–60 and 77–81 have real names but are never
-  drawn and carry no card bits; no writer was traced. Details:
+  drawn and carry no card bits; the only stores into the active list (battle
+  start, Blank Card, law cards, compaction) cannot produce them, so they are
+  unreachable in retail. Details:
   [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
 
 ## Dormant fields and flags
@@ -200,4 +202,3 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 - Why the judgement scene hangs after a law 31 or 32 violation, and whether the
   original hardware hangs too.
-- Whether any code writes laws 51–60 or 77–81 into the active list.

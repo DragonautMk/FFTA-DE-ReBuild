@@ -8,6 +8,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — See an Official play Blank Card in the injected missions ([record](docs/changes/2026-12-10-official-blank-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Explain why only laws 31 and 32 reach the per-turn judgement ([record](docs/changes/2026-12-10-law-turn-path.json), [details](docs/changelog/2026-12.md))
+- 2026-12-10 — List the writers of the active law list ([record](docs/changes/2026-12-10-law-list-writers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Name the judge leaders and correct Cid's side in mission 382 ([record](docs/changes/2026-12-10-judge-leader-names.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Run the Judge and Official missions by injecting their encounters ([record](docs/changes/2026-12-10-injected-judge-missions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Census of the dummy missions and the dormant fields ([record](docs/changes/2026-12-10-dummy-missions-dormant-fields.json), [details](docs/changelog/2026-12.md))

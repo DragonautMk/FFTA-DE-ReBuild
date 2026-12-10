@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "law-list-writers",
+ "title": "List the writers of the active law list",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: the stores into the active law list are the battle-start setup 0802ECC8 (also Blank Card), the compaction 0802EA68, law-card use 08030430 and the anti-law clear 0803040C; the link module only copies the list. None can produce laws 26-29, 31, 32, 51-60, 77-81 or 85, so they are unreachable in retail."
+ ],
+ "validation": [
+  "Literal scan for 02003C34, 3C34, 3C36 and 3C33 and disassembly of each site's function."
+ ],
+ "limitations": [
+  "Indirect writers through other base registers were not searched."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-unused-laws.json"
+ ]
+}
