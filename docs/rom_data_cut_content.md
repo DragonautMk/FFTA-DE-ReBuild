@@ -74,7 +74,8 @@ Details and evidence are in
 - **Rows.** Job table `0x6E5464` (52-byte records). Jobs 112–114 are named
   "Judge" (job-name text 69), race 23, kind 1 (`+0x06`, the party value; the
   battle judges 104–107 have 2), index 1–3 in the race (`+0x02`), command
-  `+0x10` (`a_ability_index` in `rom_data::metadata52`) = 0x48, equipment set
+  `+0x10` (`a_ability_index` in `rom_data::metadata52`) = 0x48 (command table
+  `086E6DBC` row 72: name text 177 "Judgement"), equipment set
   `+0x2D` = 2 (as Paladin and the Judgemaster), race-list range `+0x2E..+0x2F` =
   6–8, job requirement `+0x30` = 0. Their stat bytes `+0x17..+0x27` differ from
   each other and from the Judgemaster (job 115, the one Cid has: index 4,
@@ -195,8 +196,6 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 - Whether an Official leader ever plays Blank Card: the AI evaluates it, but
   one 12,500-frame run of mission 388 never chose it.
 - Whether a flag or condition can enable Change Jobs for race 23.
-- The table that maps command indexes to their names (read on screen: 0x47
-  Advanced Law, 0x48 Judgement, 0x49 Blank Card).
 - The names behind template name fields 105 and 6 (the lookup is not a plain
   selector-3 index); field 106 is shown as "Mike" on the header 431 leader.
 - Why the judgement scene hangs after a law 31 or 32 violation, and whether the

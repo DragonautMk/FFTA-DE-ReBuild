@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "command-table-names",
+ "title": "Name the fields of the command table at 086E6DBC",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: the 74-row table at 086E6DBC is the command table; +0x00 is the command name in text selector 0 (Advanced Law, Judgement, Blank Card, Morph, magic commands checked) and +0x02 is always +0x00 + 405.",
+  "rom_data_cut_content.md: the command-name open question is closed and the Judgement row is linked to its table row."
+ ],
+ "validation": [
+  "Static read of all 74 rows against text selector 0, job +0x10 values and the command names seen in battle menus earlier in this series."
+ ],
+ "limitations": [
+  "The catalog behind +0x02 was not identified."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-law-turn-path.json"
+ ]
+}

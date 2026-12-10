@@ -6417,6 +6417,14 @@ rejected. Original readers reconstruct two little-endian 16-bit fields from
 each row. Eleven aligned root literals were found; other indirect references
 and the semantic names of the fields remain unproved.
 
+**Field names** (2026-12-10). The table is the command table, indexed by the unit's
+command bytes `+0x35`/`+0x36` and by job `+0x10`. Halfword `+0x00` is the command's name
+id in text selector 0: 1 Item, 9 White Magic, 10 Black Magic, 30 Morph (job 26's
+command), 71 Advanced Law, 72 Judgement and 73 Blank Card, the last three matching
+the names shown in battle menus. Halfword `+0x02` equals `+0x00` + 405 in all 73
+non-empty rows (row 0 is 0, 0); in selector 0 those ids are other text ("Dummy" for
+581–583), so `+0x02` likely indexes another catalog, probably the help text.
+
 The metadata52 search at `0cce28` enumerates rows 0–115. For suitable original
 search inputs, property 12 supplies each nonzero index 1–73 to a list consumed
 by the reader at `080300`. The authenticated metadata has four `ff` routing
