@@ -65,8 +65,11 @@ header argument (setter `08009CF0`), then left to the enemy AI. Results:
   side, a guest: his `+0x28` is `0x2001`, without the AI-side bit `0x8000` that
   the five enemies have (`0xC001`, `0x8001`). He used Judge Sword (339).
 - Header 430 (388): the Official leader carries secondary command 0x49; the AI
-  evaluated Blank Card but did not use it in about 12,500 frames, and the laws
-  did not change.
+  evaluated Blank Card but did not use it in about 12,500 frames.
+- Headers 432–437 (389, 391–395): in 434 (392 No Literacy) the Official used
+  **Blank Card** ("The laws have changed!", laws 2, 47, 17 → 73, 61, 3); in the
+  other four Official battles it was evaluated but not used. In 435 (393)
+  Reinhold, the Judge 113 leader, used Palaistra.
 
 Details and evidence are in
 [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
@@ -195,8 +198,6 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Whether an Official leader ever plays Blank Card: the AI evaluates it, but
-  one 12,500-frame run of mission 388 never chose it.
 - Whether a flag or condition can enable Change Jobs for race 23.
 - Why the judgement scene hangs after a law 31 or 32 violation, and whether the
   original hardware hangs too.

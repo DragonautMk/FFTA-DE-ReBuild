@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "official-blank-card",
+ "title": "See an Official play Blank Card in the injected missions",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: injected headers 432-437 (missions 389, 391-395); in header 434 (392 No Literacy) the Official leader used Blank Card and the laws changed from 2, 47, 17 to 73, 61, 3; the other Official leaders only evaluated it; Reinhold (Judge 113, mission 393) used Palaistra; Blank Card's AI case 81 returns 1 without a target test."
+ ],
+ "validation": [
+  "stage/open2/injectall.sh runs (h1 + --set-reg 8009cf0:1:<header>, then --auto-wait 8000 frames with --watch-reads on 087132FC-087133F8 and law/HP dumps) and a 1500-frame continuation of header 434 with --count-calls 802ecc8,8137210 and screenshots of both banners; disassembly of the AI case table 080C6EBC."
+ ],
+ "limitations": [
+  "Encounters injected into an IN-08 engagement, one run per header; what makes the AI choose Blank Card was not traced."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-injected-judge-missions.json"
+ ]
+}
