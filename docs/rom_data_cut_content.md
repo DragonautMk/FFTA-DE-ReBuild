@@ -167,7 +167,9 @@ These rows exist; of them only the laws were tested:
   sets, so they never trigger. Kind 5 (31 "Full HP", 32 "HP ≥ 1/2") is checked once
   per turn by `0813929C`: a unit at 100 % or 50 % HP or more breaks it, and in two
   battles the judgement scene that follows never finished (judge sprite on the
-  blue backdrop, input ignored). Law 85, named "(not used)", is an allow list
+  blue backdrop, input ignored). Only kind 5 can produce a violation in that
+  per-turn pass, so this judgement path is dead in retail, which fits an
+  unfinished feature. Law 85, named "(not used)", is an allow list
   with only command 0x1E, the Morpher's Morph; forced, it works and the enemy AI
   avoids every other action. Laws 51–60 and 77–81 have real names but are never
   drawn and carry no card bits; no writer was traced. Details:

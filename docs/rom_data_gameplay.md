@@ -9955,6 +9955,13 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   judge sprite on the blue backdrop and stayed there. A presses for 1,500 frames from
   the stalled state did not move it on. Whether the original game also hangs is
   unproven, but the sequence that follows this violation never completes here.
+  The handlers explain why only these laws reach it: with the per-unit stack byte set,
+  every kind except 5 returns "no violation" at once (kinds 1–4, 6–17 and 19 run their
+  check only when the byte is clear and otherwise branch to `0813815A`; kind 18 is a
+  no-op), so the turn routine's violation branch (`0809691C` → `081387B0`, which then
+  appends battle-script commands such as 0x11 to the list at `[sp + 0x84]`) is reached
+  only by laws 31 and 32, which retail never draws. The hang therefore sits in a path
+  the finished game never runs.
 - The enemy Judge leader of header 431 (name field 106) is shown as "Mike".
 
 **Card readers of the law table** (static, 2026-12-09). The ROM loads the table address

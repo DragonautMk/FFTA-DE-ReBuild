@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "law-turn-path",
+ "title": "Explain why only laws 31 and 32 reach the per-turn judgement",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: with the per-unit stack byte set, every law kind except 5 returns no violation, so the turn routine's violation branch (0809691C -> 081387B0) is reached only by laws 31 and 32, which retail never draws; the observed hang lies in that dead path."
+ ],
+ "validation": [
+  "Disassembly of the first instructions of all 20 handlers of the matcher table at 081380A4 and of the turn routine around 0809690E."
+ ],
+ "limitations": [
+  "The battle-script sequence that hangs was not traced."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-unused-laws.json"
+ ]
+}

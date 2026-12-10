@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))
+- 2026-12-10 — Explain why only laws 31 and 32 reach the per-turn judgement ([record](docs/changes/2026-12-10-law-turn-path.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Run the Judge and Official missions by injecting their encounters ([record](docs/changes/2026-12-10-injected-judge-missions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Census of the dummy missions and the dormant fields ([record](docs/changes/2026-12-10-dummy-missions-dormant-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Identify the game flag behind ability property bit 20 ([record](docs/changes/2026-12-10-ability-bit20-link-flag.json), [details](docs/changelog/2026-12.md))
