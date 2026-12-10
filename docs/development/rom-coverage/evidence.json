@@ -793,6 +793,177 @@
       ],
       "decoded_sha256": "677f2e62cb4e85c53f0cfefbfae7c3959fd6665df10f6b07e7df58dfb051af6c",
       "sources_sha256": "df9990f728be6814a5aa6fa0543f1f10ba8e2a17a41c6d8011308b7a45015d5d"
+    },
+    "gameplay.world-roads": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-07 after load 680 reads/1055 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "f19748d8807a78027a7e595bf14bc4c93acaa4fb52afa956c98bdd469c93203d",
+      "sources_sha256": "17b099858457824d08f5e9fe77408fb315b4f9b1095c2bd5835b35fcc52174e3"
+    },
+    "gameplay.encounter-unit-templates": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-08 world-map travel into a random battle 532 reads/552 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "037cd9f9783fc98b95fb9b69d05fb1e09bf2f3888072c7bd17f9ef6e42153788",
+      "sources_sha256": "d85981535de90bede905f46fefdb72c146680df28e7260ccca52ca192d963aff"
+    },
+    "gameplay.encounter-coordinates": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-08 world-map travel into a random battle 86 reads/86 source B; Royal Valley final slot 2 330 reads/330 source B; Royal Valley final slot 3 330 reads/330 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "91a2222cad4575095fe73f8a8a5ddc3d0f89a68482e01a6f3c79ea8cf66807e7",
+      "sources_sha256": "0e604dc04fc7863b954b1c5960aa23f285f997ef207c02e95aa34441343e6fc9"
+    },
+    "gameplay.linked-metadata28": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: header 431 battle 622 reads/979 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "590ba29559b1f5a44212f3ac9e09eab723c14dcc32c5a8e4642097ec64b60966",
+      "sources_sha256": "141238bd62f951b9103c9bff897b74022919f14d096e68532b2d712ae26c6b46"
+    },
+    "gameplay.linked-records4": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: header 431 battle 456 reads/456 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "dc06db432d88980a7d5733b8dd3f22c722c0a09b58faae52de577388d9919aa3",
+      "sources_sha256": "67baf319fe48a91f5ad036b4c3be8ee481a90e25c0d9cd8d6843c64d2abf93e1"
+    },
+    "gameplay.conditional-packed-lookup": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-08 world-map travel into a random battle 4 reads/4 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "1960b9bc69696642eec89ac34c70aaf09c774824019a1c09ae96b8239655760d",
+      "sources_sha256": "26393abcab8e4fe11d9646cd547703ba2fede5301026ab93de0abce82bece184"
+    },
+    "gameplay.conditional-descriptor-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: header 431 battle 55 reads/124 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "31f6b49dc4ca7c7efc8138a1ec46bef0b325bcf2011606aabdf799294ea370c7",
+      "sources_sha256": "f35a0ef8ea68ee0124a4b47767c308e1fb21bd6a821a29d297887e2aba301c80"
+    },
+    "gameplay.conditional-descriptor-bank-zero": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: header 431 battle 3 reads/12 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "e12f26c1103ebac6f472b3eba602b5edc4161638e0b555c6d8fddac7168d1215",
+      "sources_sha256": "beb7721ac7e9842457d6bc5a9c302f5ed60a2099f4523ddaa8eb5a6464bcf776"
+    },
+    "graphics.conditional-compact-obj-catalog": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 10368 reads/11904 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "9cb5b35e8ade7a14fe3ee6d2063ed32c1b465d6e5c4a39e1c5bd7f4c06db6d12",
+      "sources_sha256": "05cc233494e2e4d96d100ffe7d516535583545e75d714ed2147bdca275660b21"
+    },
+    "graphics.script39-special-poses": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 4028 reads/4820 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "307409651176a6dbf5e7dd7729653c8d8801bcb35de340baeed447119bb76c3d",
+      "sources_sha256": "e8366ead70acafed90a824141ab7d0c412ff4bbc7580282454501040926cc57d"
+    },
+    "engine.constructor-template64": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 288 reads/1152 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2491fae5edeb38c697deeec7e1c8300c5c0003d9e0085d18f0dbd756336cd5ee",
+      "sources_sha256": "df4b2e08227c5ee2eba0ab16fb29cb0310588018087677bf0946d092ff7199b6"
+    },
+    "graphics.observed-tilemap": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-08 world-map travel into a random battle 162 reads/328 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "a25a1e11eae787db2d392bce4b2330493ed73b99140e5c3066843f4024f7db2d",
+      "sources_sha256": "207753f1304bf87ce0c0e5f7c30ea50f9f9c63d9a625fcf84e6b0904afccd0ab"
+    },
+    "graphics.observed-tilemap-descriptor": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 28 reads/49 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "7ba11d83abac489a76e210cb31ffa90c3b08879de65da0cb6e150aa26eb77ea8",
+      "sources_sha256": "f99e2e585582ad159f93055cfc4b6d9e238d29c8b032616ef7cb95b944c1040a"
+    },
+    "graphics.observed-tilemap-row": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 35 reads/80 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "9ec148850597e08588cce092b4ec71912d8f7ea42693ae9c36caa7ca36cf0944",
+      "sources_sha256": "288b2d6c2eb36ab2abe6f77d8e4ca3233a395745b79c3154c14391a535796356"
+    },
+    "engine.script-byte-lookup-3ad16e": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 1 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "1bc39aa93d50dfb69844f20285d0b119fba91fba49674b1d0d479b22387db047",
+      "sources_sha256": "2792ad4a56854c8f421db6a00d91e387d529db9f0729147f79168e32b5813e0f"
+    },
+    "engine.soil-scoped-values": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 1 reads/4 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ea7fef329c21d66dc2135879cd364080e8f7411860366e19378eb7778fea24c7",
+      "sources_sha256": "230a5d05524d1afbd68aae92f215d5b90788367e88d329117f4d6cf121661dc6"
+    },
+    "engine.firaga-stack-initialization": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 19 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "e60b68edb5f15c0cc0a0847cc3f47b25486f4bf7efb94d3e3cf1a85eed5e0f08",
+      "sources_sha256": "c08c0cac2f6fe997f859b6c87199943983d1c0b134a3155a4374564d5409d59e"
+    },
+    "engine.white-flowers-signed-bytes": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: IN-13 after load 21 reads/21 source B; IN-07 after load 24 reads/24 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "e6927c3b2490e82cf4b8d273ebf11571460ee537df16c63c90f15b8ebdda63b2",
+      "sources_sha256": "694be4d5fcaf20217fe761d3be9d38e5a5e81f7fe8c8aa38d6a7d4f13babfae7"
+    },
+    "graphics.tilemap-transfer-directory": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 2500-3000-frame ordinary scenes: Royal Valley final slot 4 5 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "8bd9e7e321fcf6bf8cd768a722c027950641728a555c02fb3b0349bae6c1338f",
+      "sources_sha256": "9ae5e936891364ebdb40894d12cdf81b1c6810c7eec9046dfe2bfec9368a4764"
     }
   },
   "source_only": [

@@ -87,8 +87,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selected: 2026-12-10, user asked to extract/connect the largest tables first.
-- Verified: unclassified 3.85 MB = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered data (no large table left). 37 families (3.26 MB, incl. text.catalogs) got e392 ordinary-use evidence from Linux runc --rom-data scenes; ordinary extents 44.90% -> 64.22%, families 44 -> 81 (record 2026-12-10-review-e392-ordinary-use).
-- Missing: unreviewed families still without reads: unit-obj-alternate-battle 410 KB, encounter-unit-templates 137 KB, unit-obj-script-registry-generic, script39 poses, etc.; 25 families have no ROM_DATA_USE counter (tilemap-type3-transfers 326 KB, background-effect-graphics 177 KB, physical-unit-obj-bank 154 KB, ...). Windows/Wine pair not run.
+- Verified: unclassified 3.85 MB = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered data (no large table left). 37 families (3.26 MB, incl. text.catalogs) got e392 ordinary-use evidence from Linux runc --rom-data scenes; ordinary extents 44.90% -> 64.22%, families 44 -> 81 (record 2026-12-10-review-e392-ordinary-use). Second pass (random-encounter travel, header-431/DS-20 battles, Royal Valley final slots, IN-07/IN-13) bound 19 more families (224,723 B): 65.56%, 100/185.
+- Missing: families still without reads: unit-obj-alternate-battle 410 KB (rare terrain condition), unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations; 25 families have no ROM_DATA_USE counter (tilemap-type3-transfers 326 KB, background-effect-graphics 177 KB, physical-unit-obj-bank 154 KB, ...). Windows/Wine pair not run.
 - Resume: stage/romdata-review-e392 (recomp audit build, out/rom.so, resources/, parse.py, *.input); add scenes that start battles from the world map or use alternate palettes; counters for counter-less families need code.
 
 ## Incomplete tasks and open criteria
@@ -183,8 +183,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ROMDATA-REVIEW-E392 (ordinary-use review of e392 families, Linux).
-- Last verified result: 37 families positive; public coverage 64.22% ordinary extents, 81/185 families.
+- Last verified result: 56 families positive in two passes; public coverage 65.56% ordinary extents, 100/185 families.
 - Remaining work: families without reads or without counters (see task).
 - Errors or blockers: external target/out unmounted, so the Docker coverage launcher cannot run; host rom_coverage.py used instead.
-- Next action: battle-start and alternate-palette scenes for unit-obj-alternate-battle and encounter-unit-templates.
-- References: stage/romdata-review-e392/coverage/coverage.json; docs/changes/2026-12-10-review-e392-ordinary-use.json.
+- Next action: add ROM_DATA_USE counters for the 25 counter-less families (largest: tilemap-type3-transfers, background-effect-graphics, physical-unit-obj-bank), then rerun the same scenes.
+- References: stage/romdata-review-e392/coverage2/coverage.json; docs/changes/2026-12-10-review-e392-ordinary-use.json.

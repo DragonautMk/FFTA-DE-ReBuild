@@ -1,31 +1,33 @@
 {
- "schema": 1,
- "date": "2026-12-10",
- "slug": "review-e392-ordinary-use",
- "title": "Re-review ordinary use of 37 ROM data families at e392",
- "kind": "docs",
- "platforms": [
-  "Linux"
- ],
- "changes": [
-  "evidence.json: 37 families of the e392 dataset (3,257,435 source bytes) now carry ordinary-use evidence bound to their e392 content and source hashes, among them text.catalogs, graphics.indexed-archives, graphics.obj-custom-banks, graphics.ui-custom-banks, graphics.ui-raw-transfers, gameplay.mission-records70 and audio.m4a-directory. Seven of them had earlier e61 evidence that no longer applied because their content grew.",
-  "ROM_COVERAGE.md and the public overview: ordinary resource extents rise from 7,533,780 to 10,774,703 bytes (44.90% to 64.22% of the ROM), ordinary-positive families from 44 to 81; the unclassified 3.85 MB are classified as padding (2.58 MB), code area (about 1.17 MB) and about 160 KB of scattered data."
- ],
- "validation": [
-  "Linux recomp built in the pinned ffta-toolchain-linux image with rom-data-read-audit (stage/romdata-review-e392), native translation built locally, dataset e392-d391 prepared by the runtime with a manifest identical to the coverage dataset (SHA-256 0de4feda...).",
-  "recomp runc --rom-data on five ordinary save-state scenes (IN-08 world map idle 600 frames; IN-08 world-map menus, header 236 battle start, IN-19 shop and IN-19 pub 1500 frames each with gba-input v1 key scripts); positive ROM_DATA_USE bus reads from the decoded resources for each listed family.",
-  "scripts/rom_coverage.py on the same e392 dataset with the host-built rom_code_ranges analyzer and --compare against the December 8 report: only ordinary_resource_extents and the ordinary family count changed; all 185 resources authenticated. scripts/rom_coverage_public.py regenerated docs/development/rom-coverage/."
- ],
- "limitations": [
-  "Linux only; no Windows/Wine pair or full-state comparison against ROM-backed runs; the scenes are entered from save states, not from boot; each family is proven only on the listed scenes; a story-battle state (header 3) stalled on a blue screen and contributed nothing."
- ],
- "files": [
-  "docs/development/rom-coverage/evidence.json",
-  "docs/development/rom-coverage/coverage.json",
-  "docs/development/rom-coverage/index.html",
-  "docs/development/ROM_COVERAGE.md"
- ],
- "references": [
-  "docs/development/ROM_COVERAGE.md"
- ]
+  "schema": 1,
+  "date": "2026-12-10",
+  "slug": "review-e392-ordinary-use",
+  "title": "Re-review ordinary use of 37 ROM data families at e392",
+  "kind": "docs",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "evidence.json: 37 families of the e392 dataset (3,257,435 source bytes) now carry ordinary-use evidence bound to their e392 content and source hashes, among them text.catalogs, graphics.indexed-archives, graphics.obj-custom-banks, graphics.ui-custom-banks, graphics.ui-raw-transfers, gameplay.mission-records70 and audio.m4a-directory. Seven of them had earlier e61 evidence that no longer applied because their content grew.",
+    "ROM_COVERAGE.md and the public overview: ordinary resource extents rise from 7,533,780 to 10,774,703 bytes (44.90% to 64.22% of the ROM), ordinary-positive families from 44 to 81; the unclassified 3.85 MB are classified as padding (2.58 MB), code area (about 1.17 MB) and about 160 KB of scattered data.",
+    "Second pass of longer ordinary scenes (random-encounter travel, two battles, Royal Valley final slots, IN-07/IN-13) bound 19 more families (224,723 source bytes) to e392 evidence; ordinary resource extents 10,999,426 B (65.56%), 100 of 185 families."
+  ],
+  "validation": [
+    "Linux recomp built in the pinned ffta-toolchain-linux image with rom-data-read-audit (stage/romdata-review-e392), native translation built locally, dataset e392-d391 prepared by the runtime with a manifest identical to the coverage dataset (SHA-256 0de4feda...).",
+    "recomp runc --rom-data on five ordinary save-state scenes (IN-08 world map idle 600 frames; IN-08 world-map menus, header 236 battle start, IN-19 shop and IN-19 pub 1500 frames each with gba-input v1 key scripts); positive ROM_DATA_USE bus reads from the decoded resources for each listed family.",
+    "scripts/rom_coverage.py on the same e392 dataset with the host-built rom_code_ranges analyzer and --compare against the December 8 report: only ordinary_resource_extents and the ordinary family count changed; all 185 resources authenticated. scripts/rom_coverage_public.py regenerated docs/development/rom-coverage/."
+  ],
+  "limitations": [
+    "Linux only; no Windows/Wine pair or full-state comparison against ROM-backed runs; the scenes are entered from save states, not from boot; each family is proven only on the listed scenes; a story-battle state (header 3) stalled on a blue screen and contributed nothing.",
+    "Unit OBJ alternate battle (410 KB), generic/registry pose scripts and layered OBJ animations had no reads in any scene; 25 families lack a ROM_DATA_USE counter and cannot gain evidence without code changes."
+  ],
+  "files": [
+    "docs/development/rom-coverage/evidence.json",
+    "docs/development/rom-coverage/coverage.json",
+    "docs/development/rom-coverage/index.html",
+    "docs/development/ROM_COVERAGE.md"
+  ],
+  "references": [
+    "docs/development/ROM_COVERAGE.md"
+  ]
 }
