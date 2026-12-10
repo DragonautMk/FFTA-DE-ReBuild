@@ -9988,6 +9988,16 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   appends battle-script commands such as 0x11 to the list at `[sp + 0x84]`) is reached
   only by laws 31 and 32, which retail never draws. The hang therefore sits in a path
   the finished game never runs.
+- **Laws 56, 57 and 77** (header 431, 2026-12-10; laws 51–60 and 77–81 have record
+  kinds 12, 13, 14 and 17, which no drawn law uses). Law 56 (1:681 "Damage {g103} 100",
+  kind 12, parameter 100): after one enemy hit dealt 126 damage to Cid, `08138688`
+  (called from `081387A4`) ran once with the attacker, the Judge leader Mike, and his
+  card counter `+0x103` went from 0 to 1. Law 77 (1:702 "Dmg2: Human", kind 17,
+  parameter race 1): Mike got two cards. Law 57 (1:682 "Heal {g102} 50", kind 13): no
+  healing happened and no card was given. So at least the damage-threshold and
+  race-damage kinds work as real laws when placed in the active list; the healing kind
+  was not exercised. `{g102}`/`{g103}` are glyph codes, probably the comparison
+  signs.
 - **Where it hangs** (IN-08 clan battle, law 32). The turn routine is a state machine:
   halfword `+0xDC` of the battle context (`0200F4E8` here) selects one of 127 handlers
   from the table at `080960F0` (bounds check at `080960DA`), and the values appended to

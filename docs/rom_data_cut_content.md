@@ -24,6 +24,7 @@ this page is the summary for a later optional bonus feature.
 | Ability 346 Blank Card | Blank Card command | No | Yes |
 | Laws 26–29 ("xxxx" in English) | Never drawn, no card bits | No | Can never be broken: they test ability property bits 1–4, which no ability has |
 | Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs |
+| Laws 51–60, 77–81 (weapon, damage, healing, "Dmg2" race laws) | Never drawn, no card bits | No | Laws 56 and 77 work when forced (cards given); 57 not exercised |
 | Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 
@@ -144,15 +145,28 @@ follows the character, not the job or race bytes, so Cid kept his sprite.
 
 ## Other unnamed or unused rows
 
-These rows exist; of them only the laws were tested:
+These rows exist. Template uses below come from a static scan of the 48-byte
+encounter templates (`+0x01` job, `+0x02` secondary job); only the laws were
+run in battle:
 
-- Jobs 74–76: empty rows (race 0). Jobs 78–82, 85: no name, no command; job 78
-  appeared once on a 10-HP level-1 placeholder unit.
-- Jobs 87, 89, 102: no name, with commands 0x42, 0x44, 0x46 next to the named
-  rows 86 Biskmatar, 88 Li-grim and 97–101 Totema (commands 0x41, 0x43, 0x45).
+- Jobs 74–76: empty rows (race 0).
+- Jobs 78 and 79: no name and no command; they appear only in the story-cast
+  encounter headers 369–373 (job 78 once seen on a 10-HP level-1 placeholder
+  unit). Job 103 is a second "Judgemaster" row (name 68), used for Cid in the
+  story casts 368–380. Headers 368–380 have no event row and are not reached
+  through the mission tables read so far.
+- Jobs 80, 81, 82 and 85: no name, no command, redirect marker FF at `+0x05`
+  (races 1, 4, 5, 4). No encounter template uses them.
+- Jobs 87, 89, 102: no name, with commands 0x42, 0x44, 0x46. They are the
+  **secondary jobs of the three totema-related leaders**, not cut content:
+  Babus/Biskmatar's 0x42 ("Flair") in headers 50, 54, 58, 165, 428, 429;
+  Li-grim's 0x44 ("Wicca") in 60, 165, 332–336; the Totema's 0x46
+  ("Magestorm") in 36, 42, 51, 59, 60, 164. The primary rows are 86 Biskmatar,
+  88 Li-grim and 97–101 Totema (commands 0x41, 0x43, 0x45).
 - Jobs 90–96: story roles without commands (New Kid, Librarian, Class Head,
-  PE Head, D.J., Nurse, Custodian), all in encounter header 30; 109–111: Box,
-  Statue, Sphere.
+  PE Head, D.J., Nurse, Custodian), in header 30 (mission 1's school scene) and
+  the story casts 370/371. Jobs 109–111 (Box, Statue, Sphere) are map objects
+  in headers 277, 318/323 and 305.
 - Laws 26–29, 31 and 32 show "dummy" on the Italian Laws panel.
 - **Missions named "dummy"** (text selector 5, static census 2026-12-10): 27, 70,
   115, 122, 374–376 and 397–511.
@@ -180,7 +194,9 @@ These rows exist; of them only the laws were tested:
   avoids every other action. Laws 51–60 and 77–81 have real names but are never
   drawn and carry no card bits; the only stores into the active list (battle
   start, Blank Card, law cards, compaction) cannot produce them, so they are
-  unreachable in retail. Details:
+  unreachable in retail. Forced into the list, law 56 (damage over 100) and
+  law 77 ("Dmg2: Human") gave real cards to the attacker; law 57 (a healing
+  threshold) saw no healing and gave none. Details:
   [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
 
 ## Dormant fields and flags

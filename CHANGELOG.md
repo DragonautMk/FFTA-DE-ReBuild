@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))
+- 2026-12-10 — Place the unnamed jobs and run three unused laws ([record](docs/changes/2026-12-10-unnamed-jobs-and-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — See an Official play Blank Card in the injected missions ([record](docs/changes/2026-12-10-official-blank-card.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Explain why only laws 31 and 32 reach the per-turn judgement ([record](docs/changes/2026-12-10-law-turn-path.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — List the writers of the active law list ([record](docs/changes/2026-12-10-law-list-writers.json), [details](docs/changelog/2026-12.md))
