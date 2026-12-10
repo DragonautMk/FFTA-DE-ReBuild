@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "date": "2026-10-25",
+  "date": "2026-12-10",
   "translation_sha256": "ab7aa1808c4c14550c46ec2410f18ef47e301dbcf07a6ed021dbd015cf8f38ca",
   "baseline": [
     "8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632",
@@ -10,12 +10,13 @@
   "resources": {
     "graphics.obj-dimensions": {
       "ordinary_positive": true,
-      "note": "Boot-to-battle: direct table and copied alias observed, not every sprite.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 6600 reads; IN-08 world-map menus 19023 reads; header 236 battle start 4791 reads; IN-19 shop 22560 reads; IN-19 pub 294 reads.",
       "references": [
-        "docs/changes/2026-10-21-validate-decoded-obj-scenes-and-costs.json"
+        "docs/changes/2026-10-21-validate-decoded-obj-scenes-and-costs.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
       "decoded_sha256": "2110b7e44ddcc2e468d2c5874edc487226ccd269faec255f8cf851944aad2e00",
-      "sources_sha256": "bdac0799c0dbacbac7bf6065810699529ed8f8227e084666961dd34bd56adf3f"
+      "sources_sha256": "259b6dbc2df23dc2073436e9032ffdf8e4b075b6158c54f077ce43f2cb807c17"
     },
     "graphics.bg-descriptors": {
       "ordinary_positive": true,
@@ -82,12 +83,13 @@
     },
     "text.catalogs": {
       "ordinary_positive": true,
-      "note": "397 frames: 8427 source B. Raw program positive; encoded controls zero in this scene.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 409 reads/475 source B; header 236 battle start 667 reads/859 source B; IN-19 shop 3485 reads/3802 source B; IN-19 pub 10861 reads/11187 source B.",
       "references": [
-        "docs/changes/2026-10-22-validate-european-text-catalog-transition-and-cli.json"
+        "docs/changes/2026-10-22-validate-european-text-catalog-transition-and-cli.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "d43278cc9c93d8ee6b0ba88b17668f4fdd1113397d4de396d37b945d61a7d45f",
-      "sources_sha256": "8fd116494dfbd6af3c862e7a67517a957fd726b7764348d3039f0cedecc2388f"
+      "decoded_sha256": "514af42870d44e5f772e26d9cd246db4cde2d8ab8ecc9f3d065f67510db05c33",
+      "sources_sha256": "458326d5210caa79e55df13a66c7d260515acbacae4987fd5a502752db49697f"
     },
     "font.complete-bank": {
       "ordinary_positive": true,
@@ -109,48 +111,53 @@
     },
     "graphics.obj-static-lists": {
       "ordinary_positive": true,
-      "note": "Positive ordinary transition, separate language-screen. Other indirect references remain open.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 16800 reads/16800 source B; IN-08 world-map menus 58353 reads/58371 source B; header 236 battle start 153738 reads/210839 source B; IN-19 shop 205048 reads/235999 source B; IN-19 pub 20396 reads/50888 source B.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-static-obj-lists.json"
+        "docs/changes/2026-10-22-consume-european-static-obj-lists.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "511b70107619ebfbf155a930a3c79a32d9b1e2eb1d5799531084a2f6b61edecd",
-      "sources_sha256": "62fd9de00696846cbe159dfee3fa52a188598107c0cb5ab6c6a8e5351a8a656c"
+      "decoded_sha256": "06ec521fa97080d8d8a636c814c66a88af127823cc1a8ef773f60f2b892f3685",
+      "sources_sha256": "18e4d55fdeae6414a74568e449a3ea4bf502797edd0f1ee08e37435b58dbc54c"
     },
     "graphics.obj-animation-banks": {
       "ordinary_positive": true,
-      "note": "Menu, Party and Engage positive in separate checks. Empty contracts and other languages remain open.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 315600 reads/492600 source B; IN-08 world-map menus 608900 reads/918554 source B.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-language-selected-obj-banks.json"
+        "docs/changes/2026-10-22-consume-european-language-selected-obj-banks.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "ea0b5e3e890d883ee2dd2a2d2557ef7893aae87739c69211c03037314fec0cb1",
-      "sources_sha256": "8f2ad0bbc28fe0ce11e837174fbd1195ef8d09e94a1c3703a424f71816dd648b"
+      "decoded_sha256": "a1e4716eb5ccec92ced15f48257f18486e0c5c891337eb26ff4a9862afc72de2",
+      "sources_sha256": "da87424d0321431a8b8b059c897a4df6e75cbca48c7676b9ffc322312c36f8db"
     },
     "graphics.obj-custom-banks": {
       "ordinary_positive": true,
-      "note": "400 Engage frames: 1194 source B and 4 selector B.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 35553 reads/38715 source B; header 236 battle start 30144 reads/33552 source B; IN-19 shop 15084 reads/16290 source B.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-obj-custom-graphics.json"
+        "docs/changes/2026-10-22-consume-european-obj-custom-graphics.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "4ba51bc46b75c06b136c57a65631178e45924c4c93e456906cf9c4b7ba549e30",
-      "sources_sha256": "cd8ef50378e951f4bd6870c963012f9778486fa81fef468b99fb13f241979895"
+      "decoded_sha256": "08dceb2da6b9c7746d5aca12f5940db6ac9aa87ded29f7a3cc12a88c04219f43",
+      "sources_sha256": "d1196e656c7c8ced406dd39743ef962dae06e3b5f9a757330c22e2c9f50afe94"
     },
     "graphics.ui-raw-palettes": {
       "ordinary_positive": true,
-      "note": "Boot, 240 frames: 130 source B. Code initializers and dynamic RAM remain original.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 16 reads/32 source B.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-raw-ui-palettes.json"
+        "docs/changes/2026-10-22-consume-european-raw-ui-palettes.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "12e65de32adc0db422cd430d73a2966197d34bc3ad2a50a0352b2fa3c00a15cb",
-      "sources_sha256": "66c202b9f4ba3300445d06e3fcf96ccafa3b0b9009c70efb9cb22d4f996b29ca"
+      "decoded_sha256": "d10494d2e5e1579a2a9501738db889ffb630c916b5cbab43f82f11c9ed909a97",
+      "sources_sha256": "e5d7e93fa5b2b49693970be2220157b7311cecf9cd5696d577d4a361ef2a5ebd"
     },
     "graphics.ui-custom-banks": {
       "ordinary_positive": true,
-      "note": "Clan and English intro positive; intro 2347 new source B and 4 selector B. Other languages remain open.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 2 reads/8 source B; header 236 battle start 927 reads/1023 source B.",
       "references": [
-        "docs/changes/2026-10-23-extend-european-localized-ui-graphics.json"
+        "docs/changes/2026-10-23-extend-european-localized-ui-graphics.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "a612150574e7651353404a0cf0df72ab4166612697936ae8666bb646c6e3e174",
-      "sources_sha256": "569cefecc1b9e0438aa2f12f77f06d069d19d0ae78c5e92cd6649ea48d50aba8"
+      "decoded_sha256": "ac7dc21ffc90d3989058c340e3a3eda982df459bb56a94f27b306dc6c92c7c96",
+      "sources_sha256": "abeb7071265bf4df33d53739c3d21b8bbf206f9a30ef7abb05c1182853fffc05"
     },
     "gameplay.item-records": {
       "ordinary_positive": true,
@@ -328,12 +335,13 @@
     },
     "audio.m4a-directory": {
       "ordinary_positive": true,
-      "note": "Scene, 400 frames: 179 B across directory/header/track; player not read in this check.",
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 232 reads/551 source B; header 236 battle start 465 reads/1052 source B; IN-19 shop 731 reads/1523 source B; IN-19 pub 547 reads/1276 source B.",
       "references": [
-        "docs/changes/2026-10-23-consume-european-m4a-directory.json"
+        "docs/changes/2026-10-23-consume-european-m4a-directory.json",
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
       ],
-      "decoded_sha256": "de172b68926c16cc8b7a009e3d292518ad1dbf609625ce0f74f7c4dc18350075",
-      "sources_sha256": "7121a1092990816e6079aa20f44f8a7a87f71571b6bf82f59fc4e45cbd3507a8"
+      "decoded_sha256": "0c7307fffd93e85cf6767e6069d92e1a6fca363256aa17811a3bb9e68aa6eaea",
+      "sources_sha256": "20d8bd05f6f50934dbdf018742fe962a78e4353dece39acba9525aa862e23916"
     },
     "audio.m4a-tones": {
       "ordinary_positive": true,
@@ -524,6 +532,267 @@
       ],
       "decoded_sha256": "cad7771dbddf3d92b93c6a9df6a62fa430b775b9e7e2932253207d71dff35580",
       "sources_sha256": "1c11e5ba288d21ed9e4b8e4902e324ad3b47605107d3177ec81f25c9d90736f6"
+    },
+    "graphics.unit-obj-property-words": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 14 reads/28 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "be429aaf9073f5dc811a0272d8d76da35badbc8d6b40ff08f727c2f276ca7bb7",
+      "sources_sha256": "7ab103360207c13ec011d681778a75d15b1691f80d6e56f5f8e1602ac99d2741"
+    },
+    "graphics.unit-obj-byte-property-words": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 222 reads/444 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ac6a296a97a3d27d77379086db8aecd61fc104d6f2dde6fda31a0e8bd53bf675",
+      "sources_sha256": "fdbfcd8c2c32c51b170eb115609ff04e36f2e5ebae11ca2e3d3301e4fca9236e"
+    },
+    "gameplay.observed-task-parameters": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 1191 reads/2128 source B; IN-19 shop 229 reads/229 source B; IN-19 pub 274 reads/274 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2ccca018adbb7a1406300b1aa95fa6f48050a2c7954e52fc1e88607651f6c4d5",
+      "sources_sha256": "a6ea25346f05867df6bad718f5beff634687bf57acf050ca60ee8f6704e41858"
+    },
+    "gameplay.task-cycle-deltas": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-19 shop 540 reads/540 source B; IN-19 pub 294 reads/294 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2e5b3fab16b60356084606eba7ed856a7e6c0bae5cde6e1abcbd7a9a333a3f45",
+      "sources_sha256": "495dc170843f6d1b9b3d69e0b26740d329c7f1f6df3737f8229703d69b855a0d"
+    },
+    "gameplay.world-nodes": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 50400 reads/50400 source B; IN-08 world-map menus 68982 reads/68982 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "4336cfcc8b4bfb898530729f6ff5f8fd33e475dda17db8de643ee0e6ee3e1fdc",
+      "sources_sha256": "485997d894ebcab1042cfe9e78405ca560eef1653e78c98c6213da037fb0b9c9"
+    },
+    "gameplay.encounter-headers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 2 reads/2 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "626c910741e2c796908c40b03ced73a8c6bb9284df92e8df58e12dfa2ae368fc",
+      "sources_sha256": "13fc4894d487b986735c24f56008753eef37c7b0853d932016b2129831300682"
+    },
+    "gameplay.conditional-records8": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-19 pub 7950 reads/7950 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ed324120046a3e854da483d311c23822cdb68aa860449ca986887fa99836c254",
+      "sources_sha256": "0f05e5de4867edf2a86e415c6e12699db590e47ffd9468da16972d4bf8be09c9"
+    },
+    "gameplay.mission-records70": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 21 reads/21 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "e41044165ac3391e091d3cd4174f3b98c9d96e7c62645d7251e482c6752ce5ce",
+      "sources_sha256": "c7ea0013ce46f523a412c4b8e4a1729ba613c707bafe56ad29b15a8125b47608"
+    },
+    "gameplay.event-records12": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 1 reads/1 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2983a4918e74524edc4ae3e06744979d8c3b4d08e4c5816b7154ca138e157d6c",
+      "sources_sha256": "54713ac29324013ef00d1d640e8a231f18e6103891042216444c07cdd39ea7e6"
+    },
+    "graphics.indexed-archives": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 15600 reads/15600 source B; IN-08 world-map menus 53891 reads/54096 source B; header 236 battle start 6620 reads/6668 source B; IN-19 shop 11862 reads/12024 source B; IN-19 pub 6913 reads/6985 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "70c6adc96f0e668cb0413bbdb53e0f3bf6d609e4c14b7b5913b9eb20db9a4bed",
+      "sources_sha256": "f66e19d0301f400f551059a1251f9347abc8d320045460ecc2f7c9f9f4a30be6"
+    },
+    "graphics.ui-raw-transfers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 2969 reads/5996 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "eacc9084ac2515f5455c8ff3d54fe92276924682bd847c2e8817cfe796330dd7",
+      "sources_sha256": "5a5ac8c8e9ea2289b7088d97194977d03df63445131dadfb695c29f8158a7422"
+    },
+    "ui.context-templates": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 80 reads/320 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "309022d1409d0243100e9f57d18473b95bfd009c06b9535232e0e7268db135f8",
+      "sources_sha256": "a49de62c1c17a72d95a3f1d64222fef52833e33117b3d25ddcd7611e3f35db01"
+    },
+    "graphics.tilemap-geometry": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 304 reads/608 source B; IN-19 shop 4176 reads/4176 source B; IN-19 pub 208 reads/208 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ac7840ce45d9fccb577ddac37ce5a4ca3b8f5a8745bd582607c768caa7423491",
+      "sources_sha256": "d57c7e1b5340fe18107550bb807715f12bef7796233975bb44fd10237bc6ee98"
+    },
+    "graphics.direct-indexed-archive": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 596 reads/596 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2edc2831d4c5ebda38cfaa137e918f0bf7e4c22b3428eaa6393e3ad426506f8e",
+      "sources_sha256": "d5eec2e22f3e8d9e3b97cacba0ae2fabab8492fcc193d758debd3f9c5f34eae9"
+    },
+    "graphics.direct-indexed-dictionary-archive": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 6576 reads/6576 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "42c3dd4314fcbdc69e3737f700552671f8ae44403d8f658abf7a97ad1b9cb8c9",
+      "sources_sha256": "bc3f4b91cb1e434f24571569dd7f923a0819c174a781044addcde7bcc4ed9afc"
+    },
+    "engine.text-reader-registry": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-19 shop 38 reads/152 source B; IN-19 pub 26 reads/104 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "19f807a205fc26520c8d96427e3d1ad9f947d51dd1e500973be4aed26dbc17b2",
+      "sources_sha256": "d260251ca8ceef5a1ea2c34de198664272b1aa90f33a0ed549680c989efa2605"
+    },
+    "text.conditional-substitution-words": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-19 shop 9 reads/36 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ca6e9511e0a5398a70e0551fc3897d04a5bd6807beb5c719a8855867845a42b1",
+      "sources_sha256": "e8107efb74f701f082d2c674cccf158f75d02762245d286c43304f4e7b3d8828"
+    },
+    "graphics.display-control-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 3040 reads/4864 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "c074af77eec9ab79eeb80732dc19a4e2390ce41ccd94a2a7fb35d0f4b432ccca",
+      "sources_sha256": "863d140daf5367ff24764b94215056d7f8f77e55622a7bf1f4a00c8412f6ce32"
+    },
+    "graphics.observed-lz-block": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 3 reads/12 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "a227e01f3b5cbc0172429db604246411414856d08f2339e76d755e1e3ecd810a",
+      "sources_sha256": "b484e381b733fc8e74bc5401286727e6dd7354467bedf7b23a7ced1231720e0d"
+    },
+    "engine.dma-register-directories": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 3236 reads; header 236 battle start 6808 reads; IN-19 shop 4536 reads; IN-19 pub 4500 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "2f14b3549fcbbba630bee13a18aeab700e20100f2290b1985b9852e57099e6a4",
+      "sources_sha256": "a900bb29a4ac994421f582009c928a30ee201e55735f20d35b1fbe83f20d72f2"
+    },
+    "engine.iwram-memory-helpers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 1200 reads; IN-08 world-map menus 3204 reads; header 236 battle start 9712 reads; IN-19 shop 4599 reads; IN-19 pub 7094 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "f7e20d1cc998bfdeef2bdb9c215fab37bf140ef1bf8680a4eb857c103d1c682e",
+      "sources_sha256": "23322c73ff2e45535a418efa08aae98955918b06cde2b5eb0ab06c6aab4d99e6"
+    },
+    "engine.adjacent-offset-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 27148 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "17cfd50a71f9d8e79f7120f484f5e660b9b43b618fa4634f9520d115bddd1073",
+      "sources_sha256": "59de3d56f418141f8584017c94000f2ac614e3bfae7880d29b01a1db2b6f3f2e"
+    },
+    "gameplay.indexed-records16": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 3 reads/3 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "ff6c8f9d8d14df54463cf7e0f4124d3a03a8449dd786bb5b0119f82ced437679",
+      "sources_sha256": "66ada28caff3255a1fea861c64c2b76836f59dc52ed5e9f08bdd002805c4922a"
+    },
+    "gameplay.indexed-words-3959a4": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 18000 reads/18000 source B; IN-08 world-map menus 25830 reads/25830 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "966d4c9826b31ebbe3b08d6f10f265f7068cbcc85c6c7b9f669910a3e0fa08c5",
+      "sources_sha256": "bf907e79b5fb0d0e06cea4380870008dca6c35f3b64a1dc550f9b490a0182977"
+    },
+    "engine.thumb-switch-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 30600 reads/122400 source B; IN-08 world-map menus 53400 reads/213600 source B; header 236 battle start 58105 reads/232420 source B; IN-19 shop 35854 reads/143416 source B; IN-19 pub 18826 reads/75304 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "7d68f493cfb816550e0ab45c1c11fd2f384a2aeb03125fbca536da8c814abb9c",
+      "sources_sha256": "d2a98319d13ac9cc721b8829dcb1fbd84477e504b69f9a47f4f6e2f0ed1c881e"
+    },
+    "engine.thumb-pc-literals": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world map idle 5144252 reads/20577008 source B; IN-08 world-map menus 13722406 reads/54889624 source B; header 236 battle start 12844740 reads/51378960 source B; IN-19 shop 13678734 reads/54714936 source B; IN-19 pub 15215450 reads/60861800 source B.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "db80c7ef43b92f2d86ed0f2e627b6039836f72ea9995659e8808f3710b6c29cf",
+      "sources_sha256": "e7a413fc3142b02665060eb957b0f150568d59362c54959df4fb85d2393680d7"
+    },
+    "engine.copied-halfword-lookups": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: IN-08 world-map menus 2099 reads; header 236 battle start 11545 reads; IN-19 shop 36 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "7a59c55dd109526386b585c10cb830039dca01bf938c8d842d02c173d153f5e9",
+      "sources_sha256": "a7f1c670552b700054345b74c098cda2bdfc252d636dab3ad990ce5f83fce296"
+    },
+    "graphics.firaga-copied-matrices": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 1888 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "be00c30ca4a733eb2d909c42d5cb0e6dbacbf7192297e55269dc705fab3b59c0",
+      "sources_sha256": "49ec48ffe0516630da48458062a29759ea52c771cd3361b376ab9e224af42169"
+    },
+    "engine.firaga-queued-transfer": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1500-frame ordinary scenes: header 236 battle start 62 reads.",
+      "references": [
+        "docs/changes/2026-12-10-review-e392-ordinary-use.json"
+      ],
+      "decoded_sha256": "677f2e62cb4e85c53f0cfefbfae7c3959fd6665df10f6b07e7df58dfb051af6c",
+      "sources_sha256": "df9990f728be6814a5aa6fa0543f1f10ba8e2a17a41c6d8011308b7a45015d5d"
     }
   },
   "source_only": [

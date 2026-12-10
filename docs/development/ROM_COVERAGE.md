@@ -168,12 +168,14 @@ The **December 7, 2026 refresh** (COVERAGE-REFRESH-20261207) rebuilt the EUR dat
 |---|---:|---:|---:|
 | Candidate code | 260,472 | **1.55%** | 1.55% |
 | Identified data available to the runtime | 12,771,811 | **76.13%** | 61.54% |
-| Ordinary resource extents | 7,533,780 | **44.90%** | — |
+| Ordinary resource extents | 10,774,703 | **64.22%** (44.90% on December 7) | — |
 | Data shared by reference | 1,359,934 | 8.11% | 8.11% |
 | Unclassified | 3,845,375 | **22.92%** | 37.27% |
 
 - **Candidate code** still comes from the same 28,455 retained ROM entry points (404 RAM entries excluded). It is a static-analysis estimate, not executed code or completed decompilation, so new reverse-engineering notes do not move it.
-- **Identified data** now spans **185 families** (68 in October), each hash-verified. Positive ordinary consumption is inherited only from the reviewed e61-d60 evidence: **44 of 185 families**, with 137 awaiting review.
+- **Identified data** now spans **185 families** (68 in October), each hash-verified. On December 7 positive ordinary consumption was inherited only from the reviewed e61-d60 evidence (44 of 185 families).
+- **December 10 review (ROMDATA-REVIEW-E392).** Linux `recomp runc --rom-data` runs of five ordinary save-state scenes on the same e392 dataset (IN-08 world map idle and menus, a battle start, the IN-19 shop and pub) showed positive decoded-resource reads for 37 more families, 3,257,435 source bytes; their evidence is now bound to the e392 hashes. **81 of 185 families** are ordinary-positive. Seven of them (`text.catalogs`, the OBJ/UI custom banks, OBJ animation banks and static lists, UI raw palettes and the M4A directory) had e61 evidence that no longer applied because their content grew. Limits: Linux only, scenes entered from save states, no Windows full-state pair ([record](../changes/2026-12-10-review-e392-ordinary-use.json)).
+- **What the unclassified bytes are** (December 10 classification of the 24,289 unclassified intervals): 2.58 MB are 0xFF/0x00 padding, almost all in the two blocks from `0x08D9772C` to the end of the ROM; about 1.17 MB lie in the code area below `0x08150000` (untranslated code and in-function pools); only about 160 KB of non-padding bytes remain in the data area, in fragments of at most 4.5 KB. No large unidentified table is left; the remaining gain is in reviewing ordinary use of identified families.
 - **Unclassified** is what remains after data, header and candidate code; it is not free space.
 
 The categories **must not be added**: 24,120 B have multiple owner families and 100,630 B (0.60%) overlap code and data, up from 61,996 B as more data families were mapped. The 188 B technical header `0x4..0xc0` stays separate.
