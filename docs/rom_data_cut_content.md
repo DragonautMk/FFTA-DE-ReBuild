@@ -23,9 +23,10 @@ this page is the summary for a later optional bonus feature.
 | Command 0x49 "Blank Card" | Command of job 77 | No | Yes |
 | Ability 346 Blank Card | Blank Card command | No | Yes |
 | Laws 26–29 ("xxxx" in English) | Never drawn, no card bits | No | Can never be broken: they test ability property bits 1–4, which no ability has |
-| Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs |
+| Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs because this unfinished path never prepares the judge (no fix yet) |
 | Laws 51–60, 77–81 (weapon, damage, healing, "Dmg2" race laws) | Never drawn, no card bits | No | Laws 56 and 77 work when forced (cards given); under 57 the AI avoids small heals; 59 allows a 32-HP heal |
 | Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
+| Jobs 80–82, 85 (no name, no command) | No encounter template | No | Not tested |
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
