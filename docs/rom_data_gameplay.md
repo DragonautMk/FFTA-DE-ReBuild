@@ -9995,9 +9995,18 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   card counter `+0x103` went from 0 to 1. Law 77 (1:702 "Dmg2: Human", kind 17,
   parameter race 1): Mike got two cards. Law 57 (1:682 "Heal {g102} 50", kind 13): no
   healing happened and no card was given. So at least the damage-threshold and
-  race-damage kinds work as real laws when placed in the active list; the healing kind
-  was not exercised. `{g102}`/`{g103}` are glyph codes, probably the comparison
-  signs.
+  race-damage kinds work as real laws when placed in the active list.
+  `{g102}`/`{g103}` are glyph codes, probably the comparison signs ("<" and ">" if
+  law 56 means "damage over 100").
+- **Laws 57 and 59** (header 236 battle: Soldier, Gladiator-type job 13 and a White
+  Mage, job 7; the Soldier's HP set to 1 at battle start, 6,000 frames of
+  `--auto-wait`). With law 59 (1:684 "Heal {g103} 50", kind 14) the Soldier was
+  healed from 1 to 33 HP, AI effect case 37 was chosen 8 times, and no card was
+  given (a 32-HP heal is under 50). With law 57 (1:682 "Heal {g102} 50", kind 13)
+  effect case 37 was never chosen and the Soldier stayed at 1 HP. The AI evaluation
+  therefore treats a small heal as a law-57 violation and avoids it, as it avoided
+  every non-Morph action under law 85. One run per law; a card for a healing law
+  was not observed.
 - **Where it hangs** (IN-08 clan battle, law 32). The turn routine is a state machine:
   halfword `+0xDC` of the battle context (`0200F4E8` here) selects one of 127 handlers
   from the table at `080960F0` (bounds check at `080960DA`), and the values appended to

@@ -24,7 +24,7 @@ this page is the summary for a later optional bonus feature.
 | Ability 346 Blank Card | Blank Card command | No | Yes |
 | Laws 26–29 ("xxxx" in English) | Never drawn, no card bits | No | Can never be broken: they test ability property bits 1–4, which no ability has |
 | Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs |
-| Laws 51–60, 77–81 (weapon, damage, healing, "Dmg2" race laws) | Never drawn, no card bits | No | Laws 56 and 77 work when forced (cards given); 57 not exercised |
+| Laws 51–60, 77–81 (weapon, damage, healing, "Dmg2" race laws) | Never drawn, no card bits | No | Laws 56 and 77 work when forced (cards given); under 57 the AI avoids small heals; 59 allows a 32-HP heal |
 | Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 
@@ -196,7 +196,9 @@ run in battle:
   start, Blank Card, law cards, compaction) cannot produce them, so they are
   unreachable in retail. Forced into the list, law 56 (damage over 100) and
   law 77 ("Dmg2: Human") gave real cards to the attacker; law 57 (a healing
-  threshold) saw no healing and gave none. Details:
+  threshold) saw no healing and gave none. In a battle with an enemy White
+  Mage, law 59 ("Heal > 50") allowed a 32-HP heal without a card, while under
+  law 57 ("Heal < 50") the AI never healed. Details:
   [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
 
 ## Dormant fields and flags
