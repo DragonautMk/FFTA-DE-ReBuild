@@ -219,9 +219,11 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- How to make laws 31 and 32 work: the judge's movement map must be rebuilt
-  before the scene, but passing the judge to the map rebuild call was not enough
-  (the map's origin comes from another source, probably the current unit). The hang is explained: the path
+- How to make laws 31 and 32 work. Ordinary violations make the judge the
+  current unit (`ctx+0x08` = `ctx+0x40`) and run turn states 0x4D/0x4E, which
+  rebuild the judge's movement map, before the scene; the dead law 31/32 branch
+  queues the scene directly. Reproducing that preparation is the likely fix, not
+  yet tested; passing the judge to the map rebuild call alone was not enough. The hang is explained: the path
   builder walks back to the origin of a shared movement map; ordinary violations
   rebuild that map for the judge just before their scene, while the dead law 31/32
   path checks the law before the next unit's turn and then rebuilds the map for

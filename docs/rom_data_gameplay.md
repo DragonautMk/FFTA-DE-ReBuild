@@ -10096,7 +10096,23 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   origin comes from another source, probably the turn routine's current unit, which
   an ordinary violation switches to the judge before its scene. Which field that is
   was not found (the object `0201F13C` passed as the first argument holds no unit
-  context pointer in its first 0x200 bytes). This is game logic
+  context pointer in its first 0x200 bytes). The patched run's movement map did
+  differ from the unpatched one at frame 20 (409 bytes in `02021AC4`–`02021F9x`), and
+  the path builder was called once, at frame 13484, as `0809DD1C(02022714, 8, 8)`,
+  yet it returned the same path. `0809DCF8` only queues a job (`0814C224`, at most 16)
+  that `0814C2D8` runs later, so the map's origin and the path walk-back are not
+  settled by this test.
+- **How the ordinary violation prepares the judge** (law 56 run, segment from frame
+  11640, writes of the battle context `0200F4E8`). At the card (frame 11980) the
+  violation code at `080998C2` copies `ctx+0x40` (the judge) into `ctx+0x08`, the
+  current unit, then queues turn state 0x11 (the judgement scene) and switches to
+  state 0x4D; state 0x4E follows at frame 11981, and the handler around `08097300`
+  rebuilds the movement map for `ctx+0x08`, now the judge. The dead per-turn branch
+  (`0809691C` → `08096934`) instead appends 0x11 directly, followed by the ordinary
+  turn-start states 0x6F, 0x15 and 0x4C, so `ctx+0x08` stays the violator and the
+  judge-preparation states 0x4D/0x4E never run. Reproducing that preparation (set
+  `ctx+0x08` to the judge and run 0x4D before 0x11) is the likely fix; it was not
+  tested. This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.
