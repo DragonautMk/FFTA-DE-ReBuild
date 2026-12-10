@@ -10070,7 +10070,24 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   with sound 0x87, 4 waits 64 frames, 12 builds the path and 13 walks it. No state in
   this order moves the judge's sprite to the path's start, so the placement belongs
   either to a state this script skips (state 2, a camera move to the violator, is
-  never pushed) or to the code that runs before ordinary violation scenes. This is game logic
+  never pushed) or to the code that runs before ordinary violation scenes.
+- **The missing input: the movement map** (2026-12-10). The path builder (`0809DD1C` →
+  `0809C0C4`) does not start from the unit it is given: it reads the shared movement
+  map at `ctx+0x3C` (`02021A1C` for every unit context) and walks back from the target
+  to that map's origin. The map is rebuilt only by `0809DCF8(…, 1, unit)` from the turn
+  routine at `08097312` (through `0814C2D8` and `0814C524`). An ordinary violation
+  (law 56 forced in the header 431 battle) runs: card to the violator Mike at frame
+  11980, map rebuilt for the referee judge `020225F4` at 11982, scene start at 11987;
+  the path then starts at the judge's own tile (5, 5) (buffer (5, 5), (6, 5), (7, 5),
+  …, seven steps to (10, 6)) and the walk ends after about 58 frames. On the law-32
+  path the order is: map built for the judge `02022714` at its turn (frame 13361),
+  per-turn law check for the next unit (`0813929C`, record `02001730`) at 13372, map
+  rebuilt for that unit, the violator `02022684`, at 13374, scene start at 13392. The
+  scene therefore uses the violator's map, so the path starts at the violator's tile
+  (9, 8) while the judge's sprite is at (5, 5), and the walk can never end. The dead
+  path is missing the judge map rebuild that ordinary violations get before their
+  scene; queuing that step (or calling `0809DCF8` for the judge before scene state
+  12) is what a fix for a bonus would need. Not tested by patching. This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.

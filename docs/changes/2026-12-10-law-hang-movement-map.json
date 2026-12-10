@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "law-hang-movement-map",
+ "title": "Find the missing judge movement map on the law 31/32 path",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: the path builder reads the shared movement map at ctx+0x3C (02021A1C), rebuilt only by 0809DCF8 from the turn routine at 08097312. An ordinary law-56 violation rebuilds it for the referee judge two frames after the card and before the scene, so the path starts at the judge; on the law-32 path the map is rebuilt for the violator after the per-turn check, so the path starts at the violator's tile and the judge's walk cannot end."
+ ],
+ "validation": [
+  "ffta_unit_probe: --watch-writes on the scene state, --count-calls and --reg-at on 0809DCF8, 0814C2D8, 0814C524 and 0813929C, in the header 431 battle with law 56 forced (segment from frame 11640) and in the IN-08 clan battle with law 32 forced (runs of 50, 64, 70 and 75 frames); RAM reads of the path buffer and contexts at the start of the ordinary walk."
+ ],
+ "limitations": [
+  "A patch that rebuilds the judge's map on the dead path was not tried; one ordinary violation was compared."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-law-hang-path.json"
+ ]
+}

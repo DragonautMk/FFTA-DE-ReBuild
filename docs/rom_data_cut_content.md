@@ -219,9 +219,11 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Which routine would place the judge at the violator's tile before the walk on
-  the dead law 31/32 path. The hang itself is explained: the scene computes a
-  correct two-step path from the violator's tile (9, 8) to (8, 8) and walks the
-  referee judge along it, but the judge's sprite was never moved there and still
-  stands at (5, 5), so moving along −x can never reach the target
+- Whether rebuilding the judge's movement map before the scene is enough to make
+  laws 31 and 32 work (not tested by patching). The hang is explained: the path
+  builder walks back to the origin of a shared movement map; ordinary violations
+  rebuild that map for the judge just before their scene, while the dead law 31/32
+  path checks the law before the next unit's turn and then rebuilds the map for
+  the violator, so the judge is sent along a path that starts at the violator's
+  tile and can never finish
   ([details](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur)).
