@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "law-hang-walk",
+ "title": "Explain why the walk in the law 31/32 judgement scene never ends",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: the scene's state 13 waits on actor 02022E34, which is in actor state 5 (0809FD44, path walk); its step routine 0809EDE8 moves the sprite object 02022714 toward (0x110, 0x110) along direction 1 (x - 1), so x runs away below the target and y never changes; the step cannot end. The sprite object is also the unit context passed as the violator."
+ ],
+ "validation": [
+  "ffta_unit_probe on the stalled law-32 state stage/open2/mw/z32s: --reg-at on the scene's three wait results, the actor dispatch and the step result, --count-calls, and RAM dumps of the actor and of the sprite position at frames 0, 1, 2 and 100 (x 0xF3A0, 0xF39C, 0xF398, 0xF210; y 0xB0 throughout)."
+ ],
+ "limitations": [
+  "Which input of the path step (scene state 12) is missing on this unused path was not traced; whether the walking actor is the judge or the violator is not settled."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-law-hang-location.json"
+ ]
+}

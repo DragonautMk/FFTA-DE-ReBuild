@@ -10019,8 +10019,28 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   `020100C8` has its own 27-state machine (halfword `+0x20`, table `080BE78C`). It
   stopped in state 13 (`080BE902`), after state 12 (`080BE8A4`) had computed a path for
   the judge (object `+0x08`) to walk to the violator (object `+0x00`): the walk never
-  finishes, and the map layers stay hidden behind the judge sprite. The cause inside
-  the walk was not traced.
+  finishes, and the map layers stay hidden behind the judge sprite.
+- **Why the walk never ends** (same state, 2026-12-10). State 13 loops twice a frame
+  over `0809EFA4(judge)`, which dispatches on the judge object's halfword `+0xDC`
+  through the 28-entry table at `0809EFF0`; it returns non-zero while the actor is
+  busy. The actor at scene `+0x08` (`02022E34`, passed as `ctx+0x44`; called the
+  judge above) is in actor state 5 (`0809FD44`, walking a path:
+  `+0xDE` steps left, step states at `+0xE0`). Each step calls `0809EDE8(actor)`,
+  which moves the sprite object (`[actor]`, here `02022714`) toward the step target:
+  x (`sprite+0x08`) toward `actor+0x10`, y (`sprite+0x0C`) toward `actor+0x14`, by
+  speed `actor+0x1C` along direction `actor+0x27` (0: y + 1, 1: x − 1, 2: y − 1,
+  3: x + 1). The position is clamped to the target only when it would pass it; the
+  step ends when both coordinates equal the target. Here the target is (0x110, 0x110),
+  the direction is 1 and the speed 2: x has already passed below the target
+  (0xF3A0 = −3168, falling by 4 per frame) and y stays at 0xB0 because direction 1
+  never changes y. The step can therefore never complete: the walk target and the
+  walk direction disagree, so the walking sprite moves off the map for ever. That
+  sprite object, `02022714`, is also the unit context passed as `ctx+0x40` (the
+  violator), so the actor that walks may be the violating unit rather than the judge;
+  the visible judge sprite stays in place. This is game logic
+  on values set by the scene's path step (state 12), so the hang is most likely the
+  same on hardware; which input to state 12 is missing in this unused path (for
+  example the violator's position) was not traced.
 - The enemy Judge leader of header 431 (name field 106) is shown as "Mike". Template
   name fields index text selector 2 (unique names): 2:105 Reinhold, 2:106 Mike, 2:6 Cid,
   2:10 Ezel and so on.

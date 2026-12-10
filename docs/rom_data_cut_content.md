@@ -186,7 +186,8 @@ run in battle:
   treats law kind 3 (26–29) as "ability has property bit 1–4", which no ability
   sets, so they never trigger. Kind 5 (31 "Full HP", 32 "HP ≥ 1/2") is checked once
   per turn by `0813929C`: a unit at 100 % or 50 % HP or more breaks it, and in two
-  battles the judgement scene that follows never finished (judge sprite on the
+  battles the judgement scene that follows never finished, because a walk step
+  in the scene moves in a direction that cannot reach its target (judge sprite on the
   blue backdrop, input ignored). Only kind 5 can produce a violation in that
   per-turn pass, so this judgement path is dead in retail, which fits an
   unfinished feature. Law 85, named "(not used)", is an allow list
@@ -218,6 +219,9 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Why the judge's walk never finishes after a law 31 or 32 violation (scene
-  state 13 at `080BE902`, reached through turn state 0x11, which only this dead
-  path queues), and whether the original hardware hangs too.
+- Which input of the judgement scene's path step (state 12 at `080BE8A4`) is
+  missing on the dead law 31/32 path. The hang itself is explained: the scene's
+  walking actor (possibly the violator, whose sprite object it moves) targets
+  (0x110, 0x110) but moves along −x, so y can never match and the step never
+  ends
+  ([details](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur)).
