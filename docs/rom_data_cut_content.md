@@ -219,9 +219,9 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Why the dead law 31/32 path hands the judgement scene a sprite that is not at
-  its path's start. The hang itself is explained: the scene computes a correct
-  two-step path from tile (9, 8) to (8, 8), but the sprite object it walks
-  (`02022714`) stands at row 5 and left of column 8, so moving along −x can never
-  reach the target and the step never ends
+- Which routine would place the judge at the violator's tile before the walk on
+  the dead law 31/32 path. The hang itself is explained: the scene computes a
+  correct two-step path from the violator's tile (9, 8) to (8, 8) and walks the
+  referee judge along it, but the judge's sprite was never moved there and still
+  stands at (5, 5), so moving along −x can never reach the target
   ([details](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur)).

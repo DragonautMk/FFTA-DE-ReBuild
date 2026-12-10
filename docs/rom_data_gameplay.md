@@ -10018,8 +10018,8 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   polls `080C0084` and stays while it returns non-zero. The scene object at
   `020100C8` has its own 27-state machine (halfword `+0x20`, table `080BE78C`). It
   stopped in state 13 (`080BE902`), after state 12 (`080BE8A4`) had computed a path for
-  the judge (object `+0x08`) to walk to the violator (object `+0x00`): the walk never
-  finishes, and the map layers stay hidden behind the judge sprite.
+  the judge (unit context `+0x00`, walking actor `+0x08`) next to the violator: the walk
+  never finishes, and the map layers stay hidden behind the judge sprite.
 - **Why the walk never ends** (same state, 2026-12-10). State 13 loops twice a frame
   over `0809EFA4(judge)`, which dispatches on the judge object's halfword `+0xDC`
   through the 28-entry table at `0809EFF0`; it returns non-zero while the actor is
@@ -10035,9 +10035,8 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   (0xF3A0 = −3168, falling by 4 per frame) and y stays at 0xB0 because direction 1
   never changes y. The step can therefore never complete: the walk target and the
   walk direction disagree, so the walking sprite moves off the map for ever. That
-  sprite object, `02022714`, is also the unit context passed as `ctx+0x40` (the
-  violator), so the actor that walks may be the violating unit rather than the judge;
-  the visible judge sprite stays in place.
+  sprite object, `02022714`, is the unit context passed as `ctx+0x40` (the
+  judge, see below).
 - **The path the walk follows** (same state). Scene state 12 (`080BE8A4`) allocates a
   0x1000-byte buffer (`scene+0x18`, here `020159EC`), fills it with
   `0809DD1C(scene+0x00, x = scene+0x0D, y = scene+0x0E, 0x40, buffer)` and stores the
@@ -10048,8 +10047,18 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   walk from (9, 8) to (8, 8) correctly uses direction 1 (x − 1). The path is sound;
   what is wrong is the sprite it moves: `02022714` sits at y = 0xB0 (row 5) and at an
   x already left of 0x110, not at tile (9, 8), so it can never reach (8, 8) along −x.
-  The scene therefore walks an object that is not standing at the path's start; which
-  unit owns `02022714`, and why the dead path passes it, were not traced. This is game logic
+  The scene therefore walks an object that is not standing at the path's start.
+- **Whose sprite it is.** In the battle context `0200F4E8`, `+0x04` is the current unit's
+  context `02022684` (unit record `02001730`, tile bytes `+0xF6/+0xF7` = (9, 8), sprite
+  at (0x130, 0x110), i.e. tile (9, 8)): the violator. `+0x40` is `02022714`, whose
+  record is `020033E4`, the fifth enemy slot, i.e. the battle's referee judge (job 104
+  in header 272), standing at tile (5, 5); `+0x44` is its walking actor `02022E34`. So
+  the walker is the judge after all, and the path starts at the violator's tile
+  (9, 8): the scene expects the judge to be at the violator's position, then step to
+  (8, 8). The judge's sprite was never moved there, so it walks from (5, 5) toward a
+  target it can never reach. The step that would place the judge, which the ordinary
+  violation scenes perform before this walk, is the missing input on the dead path;
+  it was not located. This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.
