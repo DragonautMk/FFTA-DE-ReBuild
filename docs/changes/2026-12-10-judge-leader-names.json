@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "judge-leader-names",
+ "title": "Name the judge leaders and correct Cid's side in mission 382",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: template name fields index text selector 2 (2:105 Reinhold, 2:106 Mike, 2:6 Cid); in the injected header 442 battle Cid is a guest Judgemaster on the player's side (+0x28 = 0x2001 without the AI-side bit), not an enemy as written before."
+ ],
+ "validation": [
+  "Text selector 2 lookup matched against the on-screen name 'Mike'; RAM dump of the six slots from 02002FC4 in the header 442 battle state (stage/open2/mw/k1bac)."
+ ],
+ "limitations": [
+  "The target of Cid's Judge Sword in that battle was not identified."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-injected-judge-missions.json"
+ ]
+}

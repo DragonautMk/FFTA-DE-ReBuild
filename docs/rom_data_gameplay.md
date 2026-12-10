@@ -9763,10 +9763,10 @@ Dip jobs. Mission names are text selector 5:
 
 | Mission | Header | Units of note (template `+0x00` type, `+0x01` job) |
 |---|---|---|
-| 382 Cleanup Time | 442 | type 94, job 115 Judgemaster, flags `0x2000` (as Babus in 379 With Babus) |
+| 382 Cleanup Time | 442 | type 94, job 115 Judgemaster, name field 6 "Cid", flags `0x2000` (as Babus in 379 With Babus) |
 | 388 No Arms Rule, 389 Kissing Rule, 391 No Full HP, 392 No Literacy, 394 No Answers, 395 No Jumping | 430, 432–434, 436, 437 | leader: secondary job (`+0x02`) 77 "Official", `+0x2D` = 122, flags `0xC000` |
-| 390 Immunity Pass | 431 | leader type 91, job 112 Judge, name field `+0x2C` = 106 |
-| 393 Favoritism | 435 | leader type 92, job 113 Judge, name field 105 |
+| 390 Immunity Pass | 431 | leader type 91, job 112 Judge, name field `+0x2C` = 106 "Mike" |
+| 393 Favoritism | 435 | leader type 92, job 113 Judge, name field 105 "Reinhold" |
 | 396 Decision Time | 438 | types 90, 91, 92 with jobs 114, 112, 113 |
 
 Template `+0x2D` is stored at unit `+0x100`, which `080CCC48` returns instead of the job
@@ -9790,7 +9790,7 @@ the announcement check `080AAFC0` on the records at `08710E04 + 28 × id`:
 | 438 | A Judge used **Judge Sword** (343) | Banner "Judge Sword"; resolver reads of 343 from frame 1266 |
 | 438 | A Judge used **Yellow Card** (344) on Cid | Message "Yellow card!", Cid's `+0x103` 0 → 1; 344's condition byte (53) read at frame 2784 |
 | 431 (390 Immunity Pass) | The Judge (job 112) used **Palaistra** | Banners "All-direction damage!" and "Palaistra"; Cid 540 → 143 HP |
-| 442 (382 Cleanup Time) | The Judgemaster used **Judge Sword** (339) | Resolver reads of 339 at frame 1940 |
+| 442 (382 Cleanup Time) | Cid, built as a guest Judgemaster on the player's side (`+0x28` = `0x2001`, no AI-side bit `0x8000`; the five enemies have `0xC001`/`0x8001`), used **Judge Sword** (339) | Resolver reads of 339 at frame 1940 |
 | 430 (388 No Arms Rule) | The Official leader never used Blank Card in about 12,500 frames | AI evaluation (`080C551C`, `080C5A3A`) read 346's record; no calls to `0802ECC8` or `08137210`; laws unchanged |
 
 In header 430 the leader at `02002FC4` had secondary job `+0x08` = 77, primary command
@@ -9970,7 +9970,9 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   appends battle-script commands such as 0x11 to the list at `[sp + 0x84]`) is reached
   only by laws 31 and 32, which retail never draws. The hang therefore sits in a path
   the finished game never runs.
-- The enemy Judge leader of header 431 (name field 106) is shown as "Mike".
+- The enemy Judge leader of header 431 (name field 106) is shown as "Mike". Template
+  name fields index text selector 2 (unique names): 2:105 Reinhold, 2:106 Mike, 2:6 Cid,
+  2:10 Ezel and so on.
 
 **Card readers of the law table** (static, 2026-12-09). The ROM loads the table address
 (`086E8AAC`) at 24 sites. Ids 1–0x55 are law cards, 0x56–0xAA the anti-law card of id − 0x55,

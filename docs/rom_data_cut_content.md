@@ -44,11 +44,11 @@ the four enemies in that battle.
 
 | Mission (text selector 5) | Header | Units of note |
 |---|---|---|
-| 382 Cleanup Time | 442 | Judgemaster (job 115, unit type 94), flags `0x2000` as Babus in 379 With Babus |
+| 382 Cleanup Time | 442 | Cid as Judgemaster (job 115, unit type 94, name 2:6), flags `0x2000` as Babus in 379 With Babus |
 | 388 No Arms Rule, 389 Kissing Rule, 391 No Full HP, 392 No Literacy, 394 No Answers, 395 No Jumping | 430, 432–434, 436, 437 | Leader with secondary job 77 and title override 122 "Official" |
-| 390 Immunity Pass | 431 | Leader: Judge, job 112, unit type 91 |
-| 393 Favoritism | 435 | Leader: Judge, job 113, unit type 92 |
-| 396 Decision Time | 438 | Three Judges: jobs 114, 112, 113, unit types 90, 91, 92 |
+| 390 Immunity Pass | 431 | Leader: Mike (name 2:106), Judge, job 112, unit type 91 |
+| 393 Favoritism | 435 | Leader: Reinhold (name 2:105), Judge, job 113, unit type 92 |
+| 396 Decision Time | 438 | Three Judges: jobs 114, 112, 113, unit types 90, 91, 92, no name field |
 
 Template byte `+0x2D` is stored at unit `+0x100`; `080CCC48` returns it instead
 of the job name, so the leaders show the title "Official". Their secondary job
@@ -61,7 +61,9 @@ header argument (setter `08009CF0`), then left to the enemy AI. Results:
 - Header 438 (396): the Judges used Judge Sword (343), Yellow Card (344, Cid
   got the card) and Palaistra (345, Cid 540 → 357 HP) and the battle went on.
 - Header 431 (390): the Judge (job 112) used Palaistra (Cid 540 → 143 HP).
-- Header 442 (382): the enemy Judgemaster used Judge Sword (339).
+- Header 442 (382): Cid (name 2:6) is built as a Judgemaster on the player's
+  side, a guest: his `+0x28` is `0x2001`, without the AI-side bit `0x8000` that
+  the five enemies have (`0xC001`, `0x8001`). He used Judge Sword (339).
 - Header 430 (388): the Official leader carries secondary command 0x49; the AI
   evaluated Blank Card but did not use it in about 12,500 frames, and the laws
   did not change.
@@ -196,8 +198,6 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 - Whether an Official leader ever plays Blank Card: the AI evaluates it, but
   one 12,500-frame run of mission 388 never chose it.
 - Whether a flag or condition can enable Change Jobs for race 23.
-- The names behind template name fields 105 and 6 (the lookup is not a plain
-  selector-3 index); field 106 is shown as "Mike" on the header 431 leader.
 - Why the judgement scene hangs after a law 31 or 32 violation, and whether the
   original hardware hangs too.
 - Whether any code writes laws 51–60 or 77–81 into the active list.
