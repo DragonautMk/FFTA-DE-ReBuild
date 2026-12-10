@@ -1126,6 +1126,51 @@
       ],
       "decoded_sha256": "f51a8ffcfd7045418d6198ff5595ee29890e738bf46b7f425e49bf3d363e4645",
       "sources_sha256": "dd51ad054883dbf761f0a2cb30911c533602ffdca4876734e967cd7c75200e34"
+    },
+    "graphics.unit-obj-script-special-normal": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 31,000 frames of the main-story ending (post-final-battle dialogue through event script 105) with A presses: 1367 reads. The starting state comes from the user's final-battle snapshot; phases 2 and 3 were ended by zeroing enemy HP in the probe, the ending itself ran unmodified.",
+      "references": [
+        "docs/changes/2026-12-10-final-battle-ending-reads.json"
+      ],
+      "decoded_sha256": "02e7362e2bb2bea7dad84bf769d5cb0c88b3e6efd3cc59fe77eb911da97e37c5",
+      "sources_sha256": "8c7bd07a4a7e7656adc7e73dfd70443fab22ea222f32119c99220ee7a5bc1c90"
+    },
+    "graphics.unit-obj-script-registry-special": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 31,000 frames of the main-story ending (post-final-battle dialogue through event script 105) with A presses: 1215 reads. The starting state comes from the user's final-battle snapshot; phases 2 and 3 were ended by zeroing enemy HP in the probe, the ending itself ran unmodified.",
+      "references": [
+        "docs/changes/2026-12-10-final-battle-ending-reads.json"
+      ],
+      "decoded_sha256": "fded7e60e6ecbe3b904899b1e6d00a9ed06c85608589f1c7057aaefdc164384b",
+      "sources_sha256": "7f63afc9afb712fb3477ae731210287292522970572230e87f27061c599d6dbf"
+    },
+    "graphics.unit-obj-script-registry-generic": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 31,000 frames of the main-story ending (post-final-battle dialogue through event script 105) with A presses: 2 reads. The starting state comes from the user's final-battle snapshot; phases 2 and 3 were ended by zeroing enemy HP in the probe, the ending itself ran unmodified.",
+      "references": [
+        "docs/changes/2026-12-10-final-battle-ending-reads.json"
+      ],
+      "decoded_sha256": "3bd5b90a5796af349f97a178f4ff9004214f3b2d02d5735b1ceabfdf66ac1fd2",
+      "sources_sha256": "b2d3de71887d068c4ba308b6ecccc9573328b16b2f91b440ca9546e5650c6c50"
+    },
+    "graphics.script39-registry-poses": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 31,000 frames of the main-story ending (post-final-battle dialogue through event script 105) with A presses: 97 reads. The starting state comes from the user's final-battle snapshot; phases 2 and 3 were ended by zeroing enemy HP in the probe, the ending itself ran unmodified.",
+      "references": [
+        "docs/changes/2026-12-10-final-battle-ending-reads.json"
+      ],
+      "decoded_sha256": "3749748845bed0e84a47ba4ef6d7c70bc0c2abcac169885e63668900aef88097",
+      "sources_sha256": "8ff7b4289ed877758107e619b358a45a421809c95898cf1980cd9ae9521c8dfd"
+    },
+    "graphics.background-effect-graphics": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 31,000 frames of the main-story ending (post-final-battle dialogue through event script 105) with A presses: 107144 reads. The starting state comes from the user's final-battle snapshot; phases 2 and 3 were ended by zeroing enemy HP in the probe, the ending itself ran unmodified.",
+      "references": [
+        "docs/changes/2026-12-10-final-battle-ending-reads.json"
+      ],
+      "decoded_sha256": "36c1009e8774d84930f1bbabcb544fdad0b10a8c1f93a37ba73738c15a7d493b",
+      "sources_sha256": "bdb962074a1b23cf01b4d6cf4204be4e192d6413b2a981c52b0dbe0b4311a28c"
     }
   },
   "source_only": [

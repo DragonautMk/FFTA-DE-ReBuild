@@ -19,6 +19,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-10 — Name the judge leaders and correct Cid's side in mission 382 ([record](docs/changes/2026-12-10-judge-leader-names.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Run the Judge and Official missions by injecting their encounters ([record](docs/changes/2026-12-10-injected-judge-missions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Run the unused healing laws 57 and 59 ([record](docs/changes/2026-12-10-healing-laws.json), [details](docs/changelog/2026-12.md))
+- 2026-12-10 — Reach the ending and read the background-effect graphics ([record](docs/changes/2026-12-10-final-battle-ending-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Census of the dummy missions and the dormant fields ([record](docs/changes/2026-12-10-dummy-missions-dormant-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Complete the unused-content summary table ([record](docs/changes/2026-12-10-cut-content-summary.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Name the fields of the command table at 086E6DBC ([record](docs/changes/2026-12-10-command-table-names.json), [details](docs/changelog/2026-12.md))
