@@ -10087,7 +10087,16 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   (9, 8) while the judge's sprite is at (5, 5), and the walk can never end. The dead
   path is missing the judge map rebuild that ordinary violations get before their
   scene; queuing that step (or calling `0809DCF8` for the judge before scene state
-  12) is what a fix for a bonus would need. Not tested by patching. This is game logic
+  12) looks like what a fix for a bonus would need.
+- **A first patch attempt failed.** From a state saved just after the judge's turn
+  (frame 13367), `--set-reg 809730E:2:02022714` replaced the violator with the judge
+  as the third argument of the post-check `0809DCF8` call (seen once, frame 13374).
+  The scene still ran 0 → 1 → 3 → 4 → 12 → 13 and stopped in 13 with the same
+  two-step path (9, 8) → (8, 8). So that argument does not set the map's origin; the
+  origin comes from another source, probably the turn routine's current unit, which
+  an ordinary violation switches to the judge before its scene. Which field that is
+  was not found (the object `0201F13C` passed as the first argument holds no unit
+  context pointer in its first 0x200 bytes). This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.
