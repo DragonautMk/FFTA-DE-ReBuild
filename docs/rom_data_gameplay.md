@@ -10058,7 +10058,19 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   (8, 8). The judge's sprite was never moved there, so it walks from (5, 5) toward a
   target it can never reach. The step that would place the judge, which the ordinary
   violation scenes perform before this walk, is the missing input on the dead path;
-  it was not located. This is game logic
+  it was not located.
+- **The scene's script.** The scene setup (`080BE578` onward, run at the violation)
+  stores the three contexts, picks the target tile with `080C4E04` (it reads the
+  violator record's tile bytes `+0xF6/+0xF7`; result in `scene+0x0D..+0x0F`), then
+  pushes the scene's states onto a stack (`scene+0x22` depth): state 0 runs first and
+  each finished state pops the next. Watched writes of `scene+0x20` from the law-32
+  violation (frame 71 of the run from the IN-08 clan battle) show the order
+  0 → 1 (frame 72) → 3 (97) → 4 (98) → 12 (162) → 13 (163). State 0 starts a camera
+  move to the judge (`[scene+0x00]`), 1 waits for it, 3 plays the judge's animation 7
+  with sound 0x87, 4 waits 64 frames, 12 builds the path and 13 walks it. No state in
+  this order moves the judge's sprite to the path's start, so the placement belongs
+  either to a state this script skips (state 2, a camera move to the violator, is
+  never pushed) or to the code that runs before ordinary violation scenes. This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.
