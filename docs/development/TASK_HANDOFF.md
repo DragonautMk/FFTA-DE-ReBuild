@@ -173,9 +173,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-122-ANTIVIRUS waiting.
-- Last verified result: Bkav review sent; ClamAV 28204 clean.
-- Remaining work: vendor review and resolution.
-- Errors or blockers: response pending; live VT unavailable.
-- Next action: check response and reanalyse when Bkav replies.
-- References: stage/vt-validation/bkav-review-draft.md; unit release122-clamav-n5rqo0lo.
+- Task: CLEANUP-20261210 completed for available local storage.
+- Last verified result: duplicate compaction and completed-only batch reclaimed 0 bytes; 22.4 GiB free.
+- Remaining work: external target/out cleanup remains unavailable.
+- Errors or blockers: USB partition unmounted; expected mount path occupied by another filesystem.
+- Next action: resolve the mount conflict and assess the external target before cleanup.
+- References: stage/e667-validation/staging/target/cold-storage-batches/20261210-101800-67562cc0/batch.json; LOCAL-ARTIFACT-HYGIENE.

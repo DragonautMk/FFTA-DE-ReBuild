@@ -30924,3 +30924,25 @@ verbatim to keep the handoff under its size target; they close nothing.
 - Verified criteria: 27 reference entries added to the EUR native_rom_entries (18 -> 45, +106 blocks). Baseline/candidate translations under one Linux runtime: framebuffer/OAM every frame and final serialized state equal at 600/1500/3000 frames on five battle states; fallback steps -0.5..-1.4%. Timing pairs +0.51% (enemy-turn start) and -0.49% (DS-20), mixed: no speedup.
 - Evidence: docs/changes/2026-12-08-translate-reference-fallback-entries.json; stage/perf07-ref/{verify,timing,timing-ds20}/ and *.out.
 - Limits: idle input only; no audio-stream, Windows/Wine, GUI or export gates; ~620 other battle fallback entries remain interpreted.
+
+### CLEANUP-20261208
+
+- Outcome: completed
+- Verified criteria: external disk mounted on user request (udisks sda3, systemd binds and verify service PASS). Internal disk 11 -> 14 GiB free: Cargo debug incremental 2.49 GiB (lock held, no compiler), own closed scratch 576 MiB (generated states/images/libraries/binaries; scripts, notes, logs kept; dref13-work/shots excluded), isolated stage/cargo-audit 196 MiB. Target: compact preview 0 duplicates; completed-only batch selected 0 paths (receipt target/cold-storage-batches/20261208-091810-8e322865/batch.json).
+- Evidence: stage/cleanup-20261208/{cargo-incremental,scratch}.json, compact-preview.txt, batch-preview.txt.
+- Limits: excluded build/ffta-dependency-refresh-* (open APK blocker), E6xx units and datasets, e614 Wine prefix, canonical Cargo deps/build, home caches; Docker (49 GB reclaimable images, 10.8 GB build cache, shared with other projects) left to the user. Target 14 GiB free, no remaining completed-only candidates.
+
+
+### CLEANUP-20261208-DOCKER
+
+- Outcome: completed
+- Verified criteria: user chose superseded public tags and old fatigati/cimmino images; removed dangling image (307 MiB) and mysql:26.10.0, mysql:8.0, seaweedfs:4.40, redis:8.10.2-alpine, node:22.23.0-bookworm-slim, php:8.5.12-fpm-alpine, localstack:4.12.0, fatigati-frontend-build-check, cimmino-ci-node/tests without force: 4.9 GiB; internal disk 20 GiB free.
+- Evidence: docker rmi output in session; df before/after.
+- Limits: images used by containers (fatigati-php-fpm/workspace:latest), FFTA toolchains, memoriaviva verify images and Android SDK images kept by user choice.
+
+### CLEANUP-20261210
+
+- Outcome: completed
+- Verified criteria: local stage duplicate compaction found no candidates; completed-only batch passed with no archives and 0 bytes reclaimed. All 184 removed-scratch and 85 retained-hot PASS receipts were reviewed by metadata; no eligible non-hot retained PASS work was found. The e392 dataset remains current and referenced despite its enclosing failed unit. Internal free space was about 22.4 GiB afterward.
+- Evidence: stage/e667-validation/staging/target/cold-storage-batches/20261210-101800-67562cc0/batch.json; scripts/disk_report.py and stage_validation.py retire preview.
+- Limits: root target/out were unmounted; USB sda3 was present but its expected Volume mountpoint was occupied by another filesystem. No external archives or current builds, toolchains, datasets, Wine prefixes, APK dependency inputs or active/failed work were retired. Other projects and host caches were excluded.
