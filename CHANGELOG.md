@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-10 — Explain why only laws 31 and 32 reach the per-turn judgement ([record](docs/changes/2026-12-10-law-turn-path.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — List the writers of the active law list ([record](docs/changes/2026-12-10-law-list-writers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Explain why the walk in the law 31/32 judgement scene never ends ([record](docs/changes/2026-12-10-law-hang-walk.json), [details](docs/changelog/2026-12.md))
+- 2026-12-10 — Read the path the law 31/32 judgement scene walks ([record](docs/changes/2026-12-10-law-hang-path.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Locate the hang after a law 31 or 32 violation ([record](docs/changes/2026-12-10-law-hang-location.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Name the judge leaders and correct Cid's side in mission 382 ([record](docs/changes/2026-12-10-judge-leader-names.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Run the Judge and Official missions by injecting their encounters ([record](docs/changes/2026-12-10-injected-judge-missions.json), [details](docs/changelog/2026-12.md))

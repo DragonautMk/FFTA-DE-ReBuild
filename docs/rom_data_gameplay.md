@@ -10037,7 +10037,19 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   walk direction disagree, so the walking sprite moves off the map for ever. That
   sprite object, `02022714`, is also the unit context passed as `ctx+0x40` (the
   violator), so the actor that walks may be the violating unit rather than the judge;
-  the visible judge sprite stays in place. This is game logic
+  the visible judge sprite stays in place.
+- **The path the walk follows** (same state). Scene state 12 (`080BE8A4`) allocates a
+  0x1000-byte buffer (`scene+0x18`, here `020159EC`), fills it with
+  `0809DD1C(scene+0x00, x = scene+0x0D, y = scene+0x0E, 0x40, buffer)` and stores the
+  step count in `scene+0x14`; with fewer than two steps it skips the walk. Here the
+  target tile is (8, 8) and the buffer holds two 4-byte steps, (9, 8) and (8, 8); then
+  `080A0B7C(scene+0x08, scene+0x00, buffer, count)` starts the walk. Tile *n* has its
+  centre at 0x20·*n* + 0x10, so the step target (0x110, 0x110) is tile (8, 8) and the
+  walk from (9, 8) to (8, 8) correctly uses direction 1 (x − 1). The path is sound;
+  what is wrong is the sprite it moves: `02022714` sits at y = 0xB0 (row 5) and at an
+  x already left of 0x110, not at tile (9, 8), so it can never reach (8, 8) along −x.
+  The scene therefore walks an object that is not standing at the path's start; which
+  unit owns `02022714`, and why the dead path passes it, were not traced. This is game logic
   on values set by the scene's path step (state 12), so the hang is most likely the
   same on hardware; which input to state 12 is missing in this unused path (for
   example the violator's position) was not traced.
