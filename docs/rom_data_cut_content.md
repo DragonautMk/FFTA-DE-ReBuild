@@ -25,7 +25,7 @@ this page is the summary for a later optional bonus feature.
 | Laws 26–29 ("xxxx" in English) | Never drawn, no card bits | No | Can never be broken: they test ability property bits 1–4, which no ability has |
 | Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs |
 | Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
-| Missions 374–376, 397–400 | Mission names "dummy" | Not observed | Not tested |
+| Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
 the party screen's Change Jobs entry is disabled for race 23. An unlock flag
@@ -147,8 +147,21 @@ These rows exist; of them only the laws were tested:
 - Jobs 90–96: story roles without commands (New Kid, Librarian, Class Head,
   PE Head, D.J., Nurse, Custodian), all in encounter header 30; 109–111: Box,
   Statue, Sphere.
-- Laws 26–29, 31 and 32 show "dummy" on the Italian Laws panel; missions 374–376
-  and 397–400 are named "dummy".
+- Laws 26–29, 31 and 32 show "dummy" on the Italian Laws panel.
+- **Missions named "dummy"** (text selector 5, static census 2026-12-10): 27, 70,
+  115, 122, 374–376 and 397–511.
+  - 374–376 follow the three letters 371–373 (Ezel's, Ritz's, Cid's Letter) with
+    the same behavior code 2 but icon group 0 instead of 3. Their event rows
+    155–157 all name encounter header 170, five generic units (jobs 5, 13, 33,
+    21, 2), while the letters' rows 152–154 name headers 427–429.
+  - 70, 115 and 122 have event rows 70, 115 and 122, which name header 174: one
+    unit of job 2, also used by event rows 27 and 225. Mission 27 has no event
+    row.
+  - 397–406 and 497–507 hold partial records (397–406: behavior 4 with
+    requirement bytes; 497–507: mostly reward or threshold bytes) and no event
+    row; the other 94 records from 407 to 511 are empty apart from their id.
+  These look like reserved or placeholder slots rather than finished missions;
+  none was started.
 - **Unused laws, tested by forcing them** (2026-12-10). The violation matcher
   treats law kind 3 (26–29) as "ability has property bit 1–4", which no ability
   sets, so they never trigger. Kind 5 (31 "Full HP", 32 "HP ≥ 1/2") is checked once
@@ -159,6 +172,21 @@ These rows exist; of them only the laws were tested:
   avoids every other action. Laws 51–60 and 77–81 have real names but are never
   drawn and carry no card bits; no writer was traced. Details:
   [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
+
+## Dormant fields and flags
+
+Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
+
+- **Mission `+0x3D`, excluded dispatch item**: the dispatch rating returns 0 when
+  it matches a dispatch item, but all 512 records hold 0
+  ([dispatch rating](rom_data_gameplay.md#mission-dispatch-rating-eur)).
+- **Mission `+0x42` bit 1, second law-card reward hidden**: no record sets it
+  (bit 0 is set in 11, and `+0x41` bits 6–7 in 35); the reference shows its
+  `????` branch works when injected (USA).
+- **Unit `+0xED` bit 6**: excludes the unit from CT charging and targeting, but no
+  retail code calls its setter; bits 5 and 7 are also unnamed
+  ([status flags](rom_data_gameplay.md#status-flags-and-their-accessors-eur)).
+- **Ability `+0x10` bits 1–4**: set in no ability; only laws 26–29 test them.
 
 ## Open questions
 

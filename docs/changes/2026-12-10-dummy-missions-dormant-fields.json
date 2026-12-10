@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "dummy-missions-dormant-fields",
+ "title": "Census of the dummy missions and the dormant fields",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_cut_content.md: the missions named 'dummy' are 27, 70, 115, 122, 374-376 and 397-511, with their event rows, encounter headers (170, 174) and empty or partial records; new section listing dormant fields (mission +0x3D and +0x42 bit 1, unit +0xED bit 6, ability +0x10 bits 1-4) with links to the existing sections."
+ ],
+ "validation": [
+  "Static reads of the EUR mission records (08713B3C), event rows (0871C760), encounter headers (0870C8CC) and text selector 5; census of +0x41/+0x42 bits over the 512 mission records."
+ ],
+ "limitations": [
+  "None of the dummy missions was started; the dormant mission bit was not injected on EUR."
+ ],
+ "files": [
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-unused-laws.json"
+ ]
+}
