@@ -22,7 +22,9 @@ this page is the summary for a later optional bonus feature.
 | Job 77 "Official" | Secondary job of leaders in missions 388, 389, 391, 392, 394, 395 | No | Yes |
 | Command 0x49 "Blank Card" | Command of job 77 | No | Yes |
 | Ability 346 Blank Card | Blank Card command | No | Yes |
-| Laws 26–29, 31, 32 | Records named "dummy" on the Laws panel | Not observed | Not tested |
+| Laws 26–29 ("xxxx" in English) | Never drawn, no card bits | No | Can never be broken: they test ability property bits 1–4, which no ability has |
+| Laws 31 "Full HP", 32 "HP ≥ 1/2" | Never drawn, no card bits | No | Broken at a full-HP unit's first turn; the judgement scene then hangs |
+| Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
 | Missions 374–376, 397–400 | Mission names "dummy" | Not observed | Not tested |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
@@ -136,7 +138,7 @@ follows the character, not the job or race bytes, so Cid kept his sprite.
 
 ## Other unnamed or unused rows
 
-These rows exist but were not tested:
+These rows exist; of them only the laws were tested:
 
 - Jobs 74–76: empty rows (race 0). Jobs 78–82, 85: no name, no command; job 78
   appeared once on a 10-HP level-1 placeholder unit.
@@ -145,8 +147,18 @@ These rows exist but were not tested:
 - Jobs 90–96: story roles without commands (New Kid, Librarian, Class Head,
   PE Head, D.J., Nurse, Custodian), all in encounter header 30; 109–111: Box,
   Statue, Sphere.
-- Laws 26–29, 31 and 32 show "dummy" on the Laws panel; missions 374–376 and
-  397–400 are named "dummy".
+- Laws 26–29, 31 and 32 show "dummy" on the Italian Laws panel; missions 374–376
+  and 397–400 are named "dummy".
+- **Unused laws, tested by forcing them** (2026-12-10). The violation matcher
+  treats law kind 3 (26–29) as "ability has property bit 1–4", which no ability
+  sets, so they never trigger. Kind 5 (31 "Full HP", 32 "HP ≥ 1/2") is checked once
+  per turn by `0813929C`: a unit at 100 % or 50 % HP or more breaks it, and in two
+  battles the judgement scene that follows never finished (judge sprite on the
+  blue backdrop, input ignored). Law 85, named "(not used)", is an allow list
+  with only command 0x1E, the Morpher's Morph; forced, it works and the enemy AI
+  avoids every other action. Laws 51–60 and 77–81 have real names but are never
+  drawn and carry no card bits; no writer was traced. Details:
+  [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
 
 ## Open questions
 
@@ -155,5 +167,8 @@ These rows exist but were not tested:
 - Whether a flag or condition can enable Change Jobs for race 23.
 - The table that maps command indexes to their names (read on screen: 0x47
   Advanced Law, 0x48 Judgement, 0x49 Blank Card).
-- The names behind template name fields 105, 106 and 6 (the lookup is not a
-  plain selector-3 index).
+- The names behind template name fields 105 and 6 (the lookup is not a plain
+  selector-3 index); field 106 is shown as "Mike" on the header 431 leader.
+- Why the judgement scene hangs after a law 31 or 32 violation, and whether the
+  original hardware hangs too.
+- Whether any code writes laws 51–60 or 77–81 into the active list.

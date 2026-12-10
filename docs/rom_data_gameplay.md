@@ -9900,6 +9900,47 @@ panel, not decoded from the record.
 | `+0x0E` | category 1–9: 1 and 2 split ids 1–25 and 51, 3 = 26–29, 4 = 30 and 33–36, 5 = 31–32 and 56–61, 6 = 37–50 and 52–55, 7 = 62–76, 8 = 77–82, 9 = 83–85. Compared with the market bytes `02002E5E`/`02002E5F` by `080CFC78` |
 | `+0x03`, `+0x0F` | 0 in all 85 records; no reader |
 
+**The matcher's law kinds and the unused laws** (2026-12-10, EUR). The matcher
+`08138040(unit, target, ability, flag, …)` skips the check when its byte stack argument
+is set and the kind needs an action, then jumps on record `+0x04` through a 20-entry
+table whose base is the literal at `081380A0` (= `081380A4`; kind *k* uses
+`081380A4 + 4(k − 1)`). The English law names are job-name text (selector 1) entry
+625 + id: 1:626 "Skills" is law 1.
+
+| Kind (handler) | Laws | Check |
+|---|---|---|
+| 1 (`081380F4`) | 1–19 etc. | Violation when the action's command set (from `0813713A`) is one of the seven parameter bytes `+0x05..+0x0B` (loop at `0813865A`) |
+| 3 (`08138194`) | 26–29, English names "xxxx" (1:651–654) | Parameter *p* = 1–4 tests ability property `0x0B + p` through `080D07A4`, i.e. bit *p* of the ability's `+0x10` word. No ability 0–346 has bits 1–4 set (the reference also lists them as unused), so these laws can never be broken |
+| 5 (`081381F6`) | 31 "Full HP" (1:656), 32 "HP ≥ 1/2" (1:657) | Only in the per-unit pass (stack byte set): violation when current HP (`+0x18`, unit stat 0x13) ≥ max HP (`+0x1A`, stat 0x14) × parameter / 100; the parameters are 100 and 50 |
+| 20 (same handler as kind 1) | 84 "OnlyClr Magic" (1:709, commands 9–12), 85 "(not used)" (1:710, command 0x1E) | The command list is an allow list: a match returns no violation, and after the seventh byte without a match `0813866E` returns a violation for kind 20 |
+
+The per-unit pass is `0813929C(unit)`, called once from the turn routine at `0809690E`;
+it runs every active law with the stack byte set and no ability. Command 0x1E is the
+Morpher's command (job 26, `+0x10` = 0x1E), so law 85 would allow only Morph.
+
+Battle start (`0802ECC8`) uses fixed laws for some battles, keyed by halfword
+`02003C28`: 0x2C gives 83 "Law Cards" and 84; 0x2B and 0x2E give 83 alone; 0x2D gives 83
+and 36 "Target All"; byte `02002190` = 2 gives law 20. Otherwise the laws are drawn from
+the seven groups at `086E8994`, which never list 26–29, 31, 32, 51–60, 77–81 or 83–85.
+Laws 26–29, 31, 32, 51–60, 77–81 and 83–85 also lack both card bits in `+0x02`. So laws
+26–29, 31, 32 and 85 have no source in the code read so far; 51–60 and 77–81 have
+real names (weapon types, damage and healing thresholds, "Dmg2" races) but were not
+traced to any writer.
+
+Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-wait`):
+
+- **Law 26** (header 431 battle): kind 3 ran 325 times in 5,000 frames, read parameter
+  1 at `081381AA` and never matched; the battle went on normally.
+- **Law 85** (header 431): the AI evaluation path reported 56 potential violations
+  and the enemies did not attack in 5,000 frames (Cid stayed at 540 HP).
+- **Laws 31 and 32** (header 431, whose Judge leader starts at full HP, and the IN-08
+  clan battle with a referee, where Safra starts at full HP): the per-unit pass ran
+  once, at the first turn, and returned a violation; the screen then showed only a
+  judge sprite on the blue backdrop and stayed there. A presses for 1,500 frames from
+  the stalled state did not move it on. Whether the original game also hangs is
+  unproven, but the sequence that follows this violation never completes here.
+- The enemy Judge leader of header 431 (name field 106) is shown as "Mike".
+
 **Card readers of the law table** (static, 2026-12-09). The ROM loads the table address
 (`086E8AAC`) at 24 sites. Ids 1–0x55 are law cards, 0x56–0xAA the anti-law card of id − 0x55,
 and ids above 0xAA index 4-byte records at `08399734` (171–176 have byte 0 = 6, 177 has 7).
