@@ -9835,6 +9835,13 @@ So the three abilities work on Cid, apart from Palaistra's end.
   unit screen shows the title "Judge" with unchanged stats (they are stored in the
   unit), and **Change Jobs** stays disabled, as it is for the Judgemaster. Pick
   Abilities → Info lists every learned race-23 entry, not the job's range.
+- **What disables Change Jobs** (2026-12-10). The unit menu routine `08077748` reads the
+  race byte `+0x06` (`08077756`) and draws the Change Jobs row in its normal style only
+  when the race is 1–5, the five playable races; above 5 it takes the disabled branch
+  (`080777B8`). Setting Cid's race to 1 on the party screen enabled the row and A opened
+  the job wheel (empty for him); setting his unit type `+0x04` to 1 changed only the
+  portrait. With race 23 A on the row does nothing. There is no unlock flag: the job
+  wheel is never offered to race 23, so jobs 112–114 cannot be reached in play.
 - **Ability records.** 343 is a copy of 339 (both named "Judge Sword") except for the
   name id `+0x00` (0x21B against 0x217) and the halfword `+0x14` (0x152 against 0x14E); `+0x14` runs 0x14D–0x155 for abilities
   338–346. 345 Palaistra matches 113 Wild Swing in effect (`0x3F`), shape bytes

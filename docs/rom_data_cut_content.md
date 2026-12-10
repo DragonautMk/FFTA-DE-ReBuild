@@ -28,8 +28,8 @@ this page is the summary for a later optional bonus feature.
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
-the party screen's Change Jobs entry is disabled for race 23. An unlock flag
-was not searched for. None of the 302 EUR battle states comes from missions
+the party screen's Change Jobs entry works only for races 1–5 (`08077748` tests
+the race byte), so no flag can unlock it for race 23. None of the 302 EUR battle states comes from missions
 373–396; the enemy use was found in the tables and then seen in injected
 battles of missions 382, 388, 390 and 396 (below).
 
@@ -198,7 +198,6 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Whether a flag or condition can enable Change Jobs for race 23.
 - Why the judgement scene hangs after a law 31 or 32 violation, and whether the
   original hardware hangs too.
 - Whether any code writes laws 51–60 or 77–81 into the active list.

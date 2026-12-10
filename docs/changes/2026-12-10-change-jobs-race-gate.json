@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "change-jobs-race-gate",
+ "title": "Find what disables Change Jobs for the judges",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: the unit menu routine 08077748 enables Change Jobs only for races 1-5; there is no unlock flag for race 23, so jobs 112-114 cannot be reached in play."
+ ],
+ "validation": [
+  "ffta_unit_probe on the IN-08 party-screen state (stage/open2/mw/p1) with --watch-reads on Cid's record and the job and race tables, then --ram-poke of race 0200183E = 1 (row enabled, A opens the job wheel), unit type 0200183C = 1 (row still disabled) and job bytes; screenshots of the menu; disassembly of 08077748."
+ ],
+ "limitations": [
+  "Only Cid's record was tested; the job wheel contents for an edited race were not examined."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-judge-leader-names.json"
+ ]
+}
