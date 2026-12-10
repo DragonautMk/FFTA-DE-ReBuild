@@ -9988,6 +9988,20 @@ Forced tests (`--ram-poke 02003C34:<id>` on the first law of a battle, `--auto-w
   appends battle-script commands such as 0x11 to the list at `[sp + 0x84]`) is reached
   only by laws 31 and 32, which retail never draws. The hang therefore sits in a path
   the finished game never runs.
+- **Where it hangs** (IN-08 clan battle, law 32). The turn routine is a state machine:
+  halfword `+0xDC` of the battle context (`0200F4E8` here) selects one of 127 handlers
+  from the table at `080960F0` (bounds check at `080960DA`), and the values appended to
+  the queue (0x14, 0x4C, 0x11, 0x6F, 0x15) are state numbers. State 0x11 is queued
+  only at `08096934`, i.e. only by this per-turn branch; normal action violations
+  never use it. Its handler (`08098E4A`) starts the judgement scene through
+  `080C005C(ctx+0x40, ctx+0x04, ctx+0x44, ctx+0xB2)`, here the unit context `02022714`,
+  `02022684`, `02022E34` and the violation byte 0, then moves to state 0x12, which
+  polls `080C0084` and stays while it returns non-zero. The scene object at
+  `020100C8` has its own 27-state machine (halfword `+0x20`, table `080BE78C`). It
+  stopped in state 13 (`080BE902`), after state 12 (`080BE8A4`) had computed a path for
+  the judge (object `+0x08`) to walk to the violator (object `+0x00`): the walk never
+  finishes, and the map layers stay hidden behind the judge sprite. The cause inside
+  the walk was not traced.
 - The enemy Judge leader of header 431 (name field 106) is shown as "Mike". Template
   name fields index text selector 2 (unique names): 2:105 Reinhold, 2:106 Mike, 2:6 Cid,
   2:10 Ezel and so on.

@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "law-hang-location",
+ "title": "Locate the hang after a law 31 or 32 violation",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md and rom_data_cut_content.md: the turn routine is a 127-state machine (context +0xDC, table 080960F0); turn state 0x11 is queued only by the dead per-turn violation branch and starts the judgement scene (080C005C); the scene object 020100C8 stops in its state 13 (080BE902), waiting for the judge's walk to the violator to finish."
+ ],
+ "validation": [
+  "ffta_unit_probe on the stalled law-32 state (stage/open2/mw/z32s) with --reg-at on the state dispatch, RAM dumps of the battle context and the scene object at two times, --pc-hist, a literal-pattern scan for the only append of state 0x11, and disassembly of the state and scene handlers."
+ ],
+ "limitations": [
+  "Why the judge's walk never completes was not traced; an emulator cause is not excluded."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-law-turn-path.json"
+ ]
+}

@@ -200,5 +200,6 @@ Code paths that work but that no retail data uses (EUR checks, 2026-12-10):
 
 ## Open questions
 
-- Why the judgement scene hangs after a law 31 or 32 violation, and whether the
-  original hardware hangs too.
+- Why the judge's walk never finishes after a law 31 or 32 violation (scene
+  state 13 at `080BE902`, reached through turn state 0x11, which only this dead
+  path queues), and whether the original hardware hangs too.
