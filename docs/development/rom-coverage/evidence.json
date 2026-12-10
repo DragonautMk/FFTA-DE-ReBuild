@@ -1081,6 +1081,51 @@
       ],
       "decoded_sha256": "08244e083441b7d4ead71cb516610eaeaf4c1a09fe2b345964b0e322e353c8ca",
       "sources_sha256": "066fa243cf9cb2f01532bffe4f75a88ff3feae60a77346ee38cae8da048363be"
+    },
+    "graphics.conditional-compact-obj-animations-tertiary": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900-frame battle save-state scenes: law-56 violation battle 11 reads.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "12305dd10fad784bd2b1f59f27725690a0d29e2859f40e810c998125b3adfae7",
+      "sources_sha256": "909aded80a75768aef9324de529c0a86e609f86cfd3db03f7a1076d8427e4266"
+    },
+    "engine.soil-indirect-records": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900-frame battle save-state scenes: law-56 violation battle 5 reads.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "efaf40549e679c86e0334ea9c29a3321abdf0f551d74090cacdbe4ccc522db41",
+      "sources_sha256": "c8ca2255002038b8571343bbbd0aacc6f48fee96e1c38bc7dea7b83f44f55f37"
+    },
+    "graphics.soil-remaining-rectangles": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900-frame battle save-state scenes: law-56 violation battle 25 reads.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "bc1c6f5482c42236ac891d6edde0fecaec83ab35004c5a4af07035024a8cfd3b",
+      "sources_sha256": "a56b25fd5a52a58c45e17ceff73a0f54a78678c16b3b1fa7f2872c8ed7cc7536"
+    },
+    "graphics.firaga-indexed-obj-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900-frame battle save-state scenes: law-56 violation battle 170 reads; Yellow Card battle turn 234 reads.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "98afccd1391a89ab28a5107c887585d5b146f1992b441fc483517a408e52d952",
+      "sources_sha256": "0786bf9a2ee5f571a4ba05ec5db1fd08140e9a8dd225a0c55f7b588d9da840b5"
+    },
+    "graphics.localized-obj-animation-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900-frame battle save-state scenes: injected Judge battle (Judge Sword turn) 3348 reads; header 431 battle, later turn 2476 reads; header 438 battle, later turn 3348 reads.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "f51a8ffcfd7045418d6198ff5595ee29890e738bf46b7f425e49bf3d363e4645",
+      "sources_sha256": "dd51ad054883dbf761f0a2cb30911c533602ffdca4876734e967cd7c75200e34"
     }
   },
   "source_only": [

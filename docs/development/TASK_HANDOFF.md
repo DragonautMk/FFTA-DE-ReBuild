@@ -87,8 +87,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selected: 2026-12-10, user asked to extract/connect the largest tables first.
-- Verified: unclassified 3.85 MB = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered data (no large table left). 37 families (3.26 MB, incl. text.catalogs) got e392 ordinary-use evidence from Linux runc --rom-data scenes; ordinary extents 44.90% -> 64.22%, families 44 -> 81 (record 2026-12-10-review-e392-ordinary-use). Second pass (random-encounter travel, header-431/DS-20 battles, Royal Valley final slots, IN-07/IN-13) bound 19 more families (224,723 B): 65.56%, 100/185. Packed-source counters now printed by recomp --rom-data (record 2026-12-10-report-packed-source-reads); rerun of 14 scenes bound 13 more (638,737 B): 69.37%, 113/185.
-- Missing: families still without reads: unit-obj-alternate-battle 410 KB (rare terrain condition), unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations, background-effect-graphics 177 KB, localized-obj-animation-banks 114 KB, background-screen-banks 72 KB, physical-tone-banks (no audio in runc);  Windows/Wine pair not run.
+- Verified: unclassified 3.85 MB = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered data (no large table left). 37 families (3.26 MB, incl. text.catalogs) got e392 ordinary-use evidence from Linux runc --rom-data scenes; ordinary extents 44.90% -> 64.22%, families 44 -> 81 (record 2026-12-10-review-e392-ordinary-use). Second pass (random-encounter travel, header-431/DS-20 battles, Royal Valley final slots, IN-07/IN-13) bound 19 more families (224,723 B): 65.56%, 100/185. Packed-source counters now printed by recomp --rom-data (record 2026-12-10-report-packed-source-reads); rerun of 14 scenes bound 13 more (638,737 B): 69.37%, 113/185. Later battle turns added 5 (114,344 B, localized OBJ animation banks): 70.05%, 118/185.
+- Missing: families still without reads: unit-obj-alternate-battle 410 KB (rare terrain condition), unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations, background-effect-graphics 177 KB (only event-script opcode 98 -> task 0812f970; no state reaches it), background-screen-banks 72 KB, physical-tone-banks (no audio in runc);  Windows/Wine pair not run.
 - Resume: stage/romdata-review-e392 (recomp audit build, out/rom.so, resources/, parse.py, *.input); add scenes that start battles from the world map or use alternate palettes; counters for counter-less families need code.
 
 ## Incomplete tasks and open criteria
@@ -183,8 +183,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ROMDATA-REVIEW-E392 (ordinary-use review of e392 families, Linux).
-- Last verified result: 69 families positive in three passes; public coverage 69.37% ordinary extents, 113/185 families.
+- Last verified result: 74 families positive in four passes; public coverage 70.05% ordinary extents, 118/185 families.
 - Remaining work: families without reads or without counters (see task).
 - Errors or blockers: external target/out unmounted, so the Docker coverage launcher cannot run; host rom_coverage.py used instead.
-- Next action: scenes that exercise unread families (battle effects/spells for background-effect-graphics, story scenes for animation banks, a run with audio for tone banks).
-- References: stage/romdata-review-e392/coverage3/coverage.json; stage/romdata-review-e392/run2-*.log; docs/changes/2026-12-10-review-e392-ordinary-use.json.
+- Next action: find an event script using opcode 98 (story cutscene) for background-effect-graphics; background screen bank tasks 0812346c/08123fb8; a run with audio for tone banks.
+- References: stage/romdata-review-e392/coverage4/coverage.json; stage/romdata-review-e392/run2-*.log; docs/changes/2026-12-10-review-e392-ordinary-use.json.

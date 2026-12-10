@@ -12,7 +12,8 @@
  "changes": [
   "recomp --rom-data now prints one ROM_DATA_USE line per attached packed-source family (graphics banks, tilemap transfers, tone banks and small engine tables, 30 families) with guest-bus bytes and host bytes, plus a line for graphics.tilemap-type3-transfers. The counters existed but were never reported, so these families could not gain ordinary-use evidence.",
   "Packed-source files also count bytes served to host-side consumers (audio mixer reads of the physical tone banks) separately from guest-bus bytes.",
-  "evidence.json: 13 more families (638,737 source bytes) are bound to e392 ordinary-use evidence from the new report, among them graphics.tilemap-type3-transfers, graphics.physical-unit-obj-bank, graphics.physical-compact-obj-banks and graphics.compact-cell-bank."
+  "evidence.json: 13 more families (638,737 source bytes) are bound to e392 ordinary-use evidence from the new report, among them graphics.tilemap-type3-transfers, graphics.physical-unit-obj-bank, graphics.physical-compact-obj-banks and graphics.compact-cell-bank.",
+  "Six later battle-turn scenes (900 frames) bound five more families (114,344 B, mainly graphics.localized-obj-animation-banks): ordinary extents 11,752,507 B (70.05%), 118 of 185 families."
  ],
  "validation": [
   "Linux recomp rebuilt in ffta-toolchain-linux:4d03ce78575926c3227a with rom-data-read-audit; 14 ordinary save-state scenes rerun with recomp runc --rom-data (600-3000 frames), all exit 0, with positive guest-bus bytes for each listed family.",
@@ -21,7 +22,8 @@
  "limitations": [
   "Linux only; scenes entered from save states.",
   "audio.physical-tone-banks showed no host reads in runc (no audio output there); background-effect-graphics, localized-obj-animation-banks, background-screen-banks and the other packed families without reads still need scenes that use them.",
-  "text.short-strings is verified-only at runtime (not decoded), so it cannot gain read evidence."
+  "text.short-strings is verified-only at runtime (not decoded), so it cannot gain read evidence.",
+  "graphics.background-effect-graphics is reached only through event-script opcode 98 (handler 08127550, task 0812f970); a 160-state probe scan (900 frames each) found no call to it or to the background screen bank tasks 0812346c/08123fb8."
  ],
  "files": [
   "crates/gba-core/src/rom_data/runtime/packed_tilemap_file.rs",
