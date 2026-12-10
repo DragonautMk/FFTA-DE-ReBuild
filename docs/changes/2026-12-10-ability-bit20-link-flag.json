@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "ability-bit20-link-flag",
+ "title": "Identify the game flag behind ability property bit 20",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: the reference's open 'rule 0x0D' for ability bit 20 is game flag 13 (080CCF00, byte 0200203D), set to 1 only by a state handler of the module at 08397770 that also calls the SIO shutdown 08004CA4, so most likely the link-battle flag; the 19 abilities without bit 20 are listed by name."
+ ],
+ "validation": [
+  "Static scan of BL calls to 080CCF00/080CCF18 preceded by index 13, disassembly of 08064678, 08066FD4 and 08004CA4, literal scan for SIO registers 04000120-0400015A, and a census of ability +0x10 bits 13 and 20 over abilities 1-346 with names from text selector 0."
+ ],
+ "limitations": [
+  "No link session was run; the link reading rests on code layout. Bit 13's status getter was not re-derived on EUR."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-10-dummy-missions-dormant-fields.json"
+ ]
+}

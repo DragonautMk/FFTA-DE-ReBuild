@@ -8367,6 +8367,22 @@ The EUR ability table differs from USA in one byte. Ability 289's AI condition
 (+0x18) is 13 instead of 0, the value abilities 224 and 225 already use.
 This is a regional data change, not a layout difference.
 
+**Ability property bit 20 and game flag 13** (2026-12-10, static, EUR). The reference
+(USA) finds that bit 20 of the ability's `+0x10` word is tested when "rule `0x0D`" is
+active, and leaves that rule open. On EUR the query is `080CCF00(0x0D)`, the generic
+game-flag getter (byte `02002030 + index`, so `0200203D`), not a law. 125 call sites
+pass index 13. Its setter `080CCF18` writes 1 only in `08064678`, a state handler listed
+in the table at `08397770` (`0806441D`, `080644D5`, …); the same module clears the flag
+at `08066FD4` and then calls `08004CA4`, which zeroes the serial registers (literal
+`0x04000134`, RCNT) beside the other SIO routines at `08004BD4..08004F10`. Flag 13 is
+therefore set by the link (multiplayer) module, and is most likely "link battle".
+The 19 abilities 1–346 without bit 20 are 66 Break, 67 Item, 91 Parley, 95 Drop Weapon,
+126 Wyrmtamer, 181 Oust, 188 Capture, 202–210 the Morph forms (Goblin … Floateye),
+218 Mythril, 265 Draw Weapon and 311 LV? Holy: steals, captures, removals and
+transformations. The yellow-card counter increment in `08138688` is also skipped when
+flag 13 is 1 (see "A broken law in ordinary play" below). No link session was run, so the link reading rests on the code
+layout only.
+
 The reference describes mission selectors 16 (availability days) and 18 (clear
 count) as 6-bit fields. The original EUR getter returns 8 bits. Both agree on
 all 512 retail rows, so the getter's width stays and only edited data could
