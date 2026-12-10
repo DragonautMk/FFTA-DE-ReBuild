@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-10 — Run the Judge and Official missions by injecting their encounters ([record](docs/changes/2026-12-10-injected-judge-missions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Test the unused Judge jobs and Palaistra's stall ([record](docs/changes/2026-12-09-unused-judge-content.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Observe the judge's red card and decode the law record fields ([record](docs/changes/2026-12-09-red-card-law-records.json), [details](docs/changelog/2026-12.md))
 - 2026-12-09 — Find the BG plane writers at battle load and check the +0x38 halfword sites at runtime ([record](docs/changes/2026-12-09-metatile-writers-and-0x38-sites.json), [details](docs/changelog/2026-12.md))

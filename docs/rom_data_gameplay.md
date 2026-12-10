@@ -9749,8 +9749,33 @@ Template `+0x2D` is stored at unit `+0x100`, which `080CCC48` returns instead of
 name for slot 0; 122 is the job-name text "Official". So those leaders show the title
 "Official" and carry the Official job as secondary, whose command is Blank Card. Jobs
 112–114, 77, their commands and abilities 343–346 are therefore enemy content of these
-missions, not unused data. No save state from these missions was available, so their
-battles were not run.
+missions, not unused data.
+
+**Injected mission battles** (2026-12-10). No save reaches these missions, so their
+encounters were injected: from a world-map state with Marche's clan (IN-08, Cid in
+the party), the first engagement's header setter `08009CF0` was forced with
+`--set-reg 8009cf0:1:<header>` while walking onto the next town (keys Down, A). The
+game then built that header's enemies through `081272C0` → `081286D8`, with the
+usual deployment and "Begin battle?" screens; the player units waited (`--auto-wait`)
+and the enemy AI acted alone. Ability reads are those of the resolver `080B8542` and
+the announcement check `080AAFC0` on the records at `08710E04 + 28 × id`:
+
+| Header (mission) | Enemy action seen | Evidence |
+|---|---|---|
+| 438 (396 Decision Time) | A Judge used **Palaistra** on Cid; the battle went on | Banner "Palaistra"; Cid 540 → 357 HP |
+| 438 | A Judge used **Judge Sword** (343) | Banner "Judge Sword"; resolver reads of 343 from frame 1266 |
+| 438 | A Judge used **Yellow Card** (344) on Cid | Message "Yellow card!", Cid's `+0x103` 0 → 1; 344's condition byte (53) read at frame 2784 |
+| 431 (390 Immunity Pass) | The Judge (job 112) used **Palaistra** | Banners "All-direction damage!" and "Palaistra"; Cid 540 → 143 HP |
+| 442 (382 Cleanup Time) | The Judgemaster used **Judge Sword** (339) | Resolver reads of 339 at frame 1940 |
+| 430 (388 No Arms Rule) | The Official leader never used Blank Card in about 12,500 frames | AI evaluation (`080C551C`, `080C5A3A`) read 346's record; no calls to `0802ECC8` or `08137210`; laws unchanged |
+
+In header 430 the leader at `02002FC4` had secondary job `+0x08` = 77, primary command
+`+0x35` = 0x11, secondary command `+0x36` = 0x49 (Blank Card) and title `+0x100` = 122.
+The 438 battle ended in "Mission Failed" after Cid was KO'd; a Judgement screen also
+showed a card for Cid under the law "Morph". So the enemy judges do use 343–345, and
+Palaistra works with their own sprites: the stall seen before belongs to Cid's sprite.
+Whether an Official ever plays Blank Card remains unobserved: the AI considers it but
+did not choose it in this one run.
 
 **Injected jobs 112–114** (2026-12-09). With Cid's job bytes (`+0x05`, `+0x07`) set to
 112, 113 or 114 and entries 6–8 set to `0xE4` before "Begin battle?", each battle gave him

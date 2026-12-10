@@ -28,7 +28,8 @@ this page is the summary for a later optional bonus feature.
 The player cannot get these jobs: no code assigns them to a party unit, and
 the party screen's Change Jobs entry is disabled for race 23. An unlock flag
 was not searched for. None of the 302 EUR battle states comes from missions
-373–396, so the enemy use was read from the tables, not seen in play.
+373–396; the enemy use was found in the tables and then seen in injected
+battles of missions 382, 388, 390 and 396 (below).
 
 ## Where the jobs appear
 
@@ -50,6 +51,21 @@ the four enemies in that battle.
 Template byte `+0x2D` is stored at unit `+0x100`; `080CCC48` returns it instead
 of the job name, so the leaders show the title "Official". Their secondary job
 77 gives them the Blank Card command, which rerolls the laws (below).
+
+**Injected battles** (2026-12-10). No save reaches these missions, so their
+encounters were forced from a world-map state by setting the engagement's
+header argument (setter `08009CF0`), then left to the enemy AI. Results:
+
+- Header 438 (396): the Judges used Judge Sword (343), Yellow Card (344, Cid
+  got the card) and Palaistra (345, Cid 540 → 357 HP) and the battle went on.
+- Header 431 (390): the Judge (job 112) used Palaistra (Cid 540 → 143 HP).
+- Header 442 (382): the enemy Judgemaster used Judge Sword (339).
+- Header 430 (388): the Official leader carries secondary command 0x49; the AI
+  evaluated Blank Card but did not use it in about 12,500 frames, and the laws
+  did not change.
+
+Details and evidence are in
+[rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
 
 ## The Judge jobs (112–114) and the Judgement command
 
@@ -82,7 +98,8 @@ Wild Swing put in Cid's list stalls the same way; Palaistra put in a Bangaa's
 list (Safra) plays its swing and her turn continues. Changing 345's `+0x14`,
 `+0x19` or `+0x1A` to Wild Swing's values did not help. Cid's character sprite
 apparently lacks the all-direction swing motion. The enemy judges (unit types
-90–92) have their own sprites and were not tested. A bonus that gives
+90–92) have their own sprites and use Palaistra without a stall (injected
+missions 390 and 396). A bonus that gives
 Palaistra to Cid would have to avoid this or add the motion.
 
 ## Job 77 "Official" and Blank Card
@@ -133,8 +150,8 @@ These rows exist but were not tested:
 
 ## Open questions
 
-- Missions 373–396 in play: the enemy judges' and officials' actions, and
-  whether the officials use Blank Card.
+- Whether an Official leader ever plays Blank Card: the AI evaluates it, but
+  one 12,500-frame run of mission 388 never chose it.
 - Whether a flag or condition can enable Change Jobs for race 23.
 - The table that maps command indexes to their names (read on screen: 0x47
   Advanced Law, 0x48 Judgement, 0x49 Blank Card).

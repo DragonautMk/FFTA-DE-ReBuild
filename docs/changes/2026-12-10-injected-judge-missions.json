@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "date": "2026-12-10",
+ "slug": "injected-judge-missions",
+ "title": "Run the Judge and Official missions by injecting their encounters",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_gameplay.md: method for injecting an encounter header through the setter 08009CF0 from a world-map state, and results for headers 438 (mission 396), 431 (390), 442 (382) and 430 (388): the enemy Judges use Judge Sword, Yellow Card and Palaistra without a stall, the Judgemaster uses Judge Sword, and the Official leader carries Blank Card as secondary command but did not use it in one run.",
+  "rom_data_cut_content.md: injected-battle summary, Palaistra stall limited to Cid's sprite, open question narrowed to whether Officials ever play Blank Card."
+ ],
+ "validation": [
+  "ffta_unit_probe runs from stage/open2/mw/h1 with --set-reg 8009cf0:1:<header>, then --auto-wait battles of 8000-12500 frames with --watch-reads on the ability records 087132FC-087133F8, --count-calls 802ecc8,8137210, RAM dumps of Cid's HP and +0x103 and of the laws, and screenshots of the banners."
+ ],
+ "limitations": [
+  "Encounters were injected into an IN-08 world-map engagement, not started from the missions themselves, so mission-specific setup (laws, map, guests) may differ; one run per header; headers 432-437 and 435 were not run; the Official's Blank Card use was not observed."
+ ],
+ "files": [
+  "docs/rom_data_gameplay.md",
+  "docs/rom_data_cut_content.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-judge-missions.json"
+ ]
+}
