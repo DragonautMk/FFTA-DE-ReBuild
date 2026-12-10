@@ -11,7 +11,7 @@
   "rom_data_gameplay.md and rom_data_cut_content.md: in an injected header 236 battle with an enemy White Mage and a wounded ally, law 59 allowed a 32-HP heal with no card, while under law 57 the AI never chose the healing effect case and the ally stayed at 1 HP."
  ],
  "validation": [
-  "ffta_unit_probe from the header 236 battle start (forced through 08009CF0 from the IN-08 world map) with --ram-poke on the first law and the Soldier's HP, --auto-wait for 6000 frames, --count-calls 8138688 and RAM dumps of HP and card counters."
+  "ffta_unit_probe from the header 236 battle start (forced through 08009CF0 from the IN-08 world map) with --ram-poke on the first law and the Thief's HP, --auto-wait for 6000 frames, --count-calls 8138688 and RAM dumps of HP and card counters."
  ],
  "limitations": [
   "One run per law; random rolls differ between runs; laws 58 and 60 and a card for a healing law were not observed."
