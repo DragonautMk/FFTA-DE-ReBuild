@@ -21,6 +21,7 @@ pub(super) struct PackedTilemapFile {
     file: Box<[u8]>,
     sources: Vec<FileSource>,
     bus_bytes: AtomicU64,
+    host_bytes: AtomicU64,
 }
 
 impl PackedTilemapFile {
@@ -50,6 +51,7 @@ impl PackedTilemapFile {
             file: file.into(),
             sources,
             bus_bytes: AtomicU64::new(0),
+            host_bytes: AtomicU64::new(0),
         })
     }
 
@@ -110,6 +112,8 @@ impl PackedTilemapFile {
         });
         if count_guest_bytes {
             self.bus_bytes.fetch_add(added, Ordering::Relaxed);
+        } else {
+            self.host_bytes.fetch_add(added, Ordering::Relaxed);
         }
         Some(bytes)
     }
@@ -128,6 +132,11 @@ impl PackedTilemapFile {
 
     pub(super) fn bus_bytes(&self) -> u64 {
         self.bus_bytes.load(Ordering::Relaxed)
+    }
+
+    /// Bytes served to host-side consumers (for example the audio mixer).
+    pub(super) fn host_bytes(&self) -> u64 {
+        self.host_bytes.load(Ordering::Relaxed)
     }
 
     pub(super) fn resident_bytes(&self) -> usize {

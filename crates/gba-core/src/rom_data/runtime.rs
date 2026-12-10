@@ -1713,6 +1713,10 @@ impl RuntimeResources {
         self.tilemap_type3.as_ref().map(|model| model.stats())
     }
 
+    /// Guest-bus and host byte counts for every attached packed source family.
+    pub fn packed_source_usage(&self) -> Vec<(&'static str, u64, u64)> {
+        self.packed_sources.iter().map(|(id, data)| (*id, data.bus_bytes(), data.host_bytes())).collect()
+    }
     pub fn packed_source_bus_bytes(&self, id: &str) -> Option<u64> {
         self.packed_sources.iter().find(|(item, _)| *item == id).map(|(_, data)| data.bus_bytes())
     }

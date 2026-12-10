@@ -964,6 +964,123 @@
       ],
       "decoded_sha256": "8bd9e7e321fcf6bf8cd768a722c027950641728a555c02fb3b0349bae6c1338f",
       "sources_sha256": "9ae5e936891364ebdb40894d12cdf81b1c6810c7eec9046dfe2bfec9368a4764"
+    },
+    "graphics.tilemap-type3-transfers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 449 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "cf5b235c6d26f568393078570afa5b400cbe3c29de5f127d6fb8570791050760",
+      "sources_sha256": "381d983d72f85fd1619a2c03175103b87101df4642302e3d2036ea85db614af7"
+    },
+    "graphics.tilemap-type2-transfers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 112 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "e20bf36b4bd709e25868dde11738533d7e9a3f901d8def191d746ae2ada74360",
+      "sources_sha256": "0b576df168e42a262c18bcb2f7a967362f5212c2df8b36ac6786bf7fdaff3ae5"
+    },
+    "graphics.tilemap-direct-transfers": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 31 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "78603b8faa2cc5e3fb7639e0152ab4b6448903324e881cd324cfc3e34afc0e29",
+      "sources_sha256": "768520d3091007e74904122e7d724fe771713fde361e5abfea6a0f90ff765587"
+    },
+    "graphics.compact-cell-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 2223 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "776a100153f58e525a6b7350f589150d81d7e4233ce5b14da8be371eb724ef27",
+      "sources_sha256": "cceef6f8d07d6599127ffae8e5f2f346744300d6dc0e2438caf1ab8eaac55636"
+    },
+    "graphics.physical-compact-obj-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 24030 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "fe771621028121298c1df0ae1cbae8881c9efcab95525ff96db8ab9204822f41",
+      "sources_sha256": "a943ff2f4bb533be924f2dfa4b00b59d83000305a588c5de3c37c2e753cedeee"
+    },
+    "gameplay.grouped-selection-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: IN-08 travel into a random battle 6 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "4b3c0938a542a10bf8ee59dab9d130c01e8c62f6dfd1bba55a1c6b40d3c36e5b",
+      "sources_sha256": "a421764be8a7f68680f5772ca734daa540b1ee98b42d70ae2734714ddecfa482"
+    },
+    "graphics.map-height-digits": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: header 236 battle start 7936 guest-bus bytes; IN-08 clan battle with a referee 16896 guest-bus bytes; header 431 battle 13568 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "a1396554b4786557376630e178733031d3ae6e5d1bed56753519a223635722e4",
+      "sources_sha256": "bb54b54755aa3015e5033cab82e5d4b369fef108353bea9fcdf085fe67d275ee"
+    },
+    "graphics.queued-ui-maps": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: header 236 battle start 124 guest-bus bytes; header 431 battle 124 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "cb7b0a0198403c4e3ab419a111ad880d095eef41fb7a5fe5456c597c6b606dd1",
+      "sources_sha256": "75aefbedf81e033cec52888b43db2911a0777ebf97e126d4f218b70c868b9e1d"
+    },
+    "graphics.physical-unit-obj-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: header 236 battle start 702 guest-bus bytes; header 431 battle 702 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "d339863e1fa34f00ed9c13de3a01663e7895f79bc7ce934b8a0596b1a724d14a",
+      "sources_sha256": "133cb4c60917145ecd12542af642f9ca20eee4711977bc4a5f2fee6070eba45e"
+    },
+    "graphics.indexed-tile-attributes": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: IN-19 shop 360 guest-bus bytes; IN-08 travel into a random battle 1 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "35a0e8cb8822a4ece9eb085aedcf059640115609c0bba010dc22dc6b0e88378a",
+      "sources_sha256": "e95146a41ae84a2af0e439bf0c58fd428626a23b4de9c326a68f001baee5fb63"
+    },
+    "gameplay.menu-selection-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: IN-13 after load 31 guest-bus bytes; IN-07 after load 31 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "7dcf0bf0f62c034136485933e28a66edc55a560cf2e06c89c12319e77feee430",
+      "sources_sha256": "cbe57dfaf287534a3c220b7035139b543627366d5cb5c5bee62a1ac82b7d50de"
+    },
+    "engine.flash-and-division-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: Royal Valley final slot 4 2760 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "fc13d3d20ccd15f30373f6f7ccf3a8c7f6f9ec637c5083582ff20fcaa709fda2",
+      "sources_sha256": "3389862401e4ec87b54a81da42b8ed4b7bba5ce999fd55d5b4965a0adbdd71b7"
+    },
+    "engine.configuration-callback-sources": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data with the packed-source ROM_DATA_USE report, ordinary save-state scenes of 600-3000 frames: IN-19 pub 240 guest-bus bytes; IN-13 after load 660 guest-bus bytes; IN-07 after load 770 guest-bus bytes.",
+      "references": [
+        "docs/changes/2026-12-10-report-packed-source-reads.json"
+      ],
+      "decoded_sha256": "08244e083441b7d4ead71cb516610eaeaf4c1a09fe2b345964b0e322e353c8ca",
+      "sources_sha256": "066fa243cf9cb2f01532bffe4f75a88ff3feae60a77346ee38cae8da048363be"
     }
   },
   "source_only": [

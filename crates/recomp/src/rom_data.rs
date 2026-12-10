@@ -4144,6 +4144,12 @@ pub fn report_usage(machine: &gba_core::Machine) {
         if let Some(i)=resources.firaga_queued_transfer_stats() {eprintln!("ROM_DATA_USE resource={FIRAGA_QUEUED_TRANSFER_ID} dataset={} bus_reads={} source_bytes={:?}",resources.dataset_sha256(),i.bus_reads,i.source_bytes);}
         if let Some(i)=resources.white_flowers_signed_bytes_stats() {eprintln!("ROM_DATA_USE resource={WHITE_FLOWERS_SIGNED_BYTES_ID} dataset={} bus_reads={} source_bytes={} values_mask={}",resources.dataset_sha256(),i.bus_reads,i.source_bytes,i.values_mask);}
         if let Some(i)=resources.white_flowers_isolated_values_stats() {eprintln!("ROM_DATA_USE resource={WHITE_FLOWERS_ISOLATED_VALUES_ID} dataset={} bus_reads={} row_bytes={} byte_bytes={} row_mask={}",resources.dataset_sha256(),i.bus_reads,i.row_source_bytes,i.byte_source_bytes,i.row_values_mask);}
+        for (id, bus, host) in resources.packed_source_usage() {
+            eprintln!("ROM_DATA_USE resource={id} dataset={} bus_reads={bus} host_reads={host}", resources.dataset_sha256());
+        }
+        if let Some(i) = resources.tilemap_type3_stats() {
+            eprintln!("ROM_DATA_USE resource={TILEMAP_TYPE3_ID} dataset={} bus_reads={} lz77_calls={} lz77_input_bytes={}", resources.dataset_sha256(), i.bus_bytes, i.lz77_calls, i.lz77_input_bytes);
+        }
         if let Some(i) = resources.tilemap_transfer_directory_stats() {
             eprintln!(
                 "ROM_DATA_USE resource={TILEMAP_TRANSFER_DIRECTORY_ID} dataset={} bus_reads={} pointer_bytes={} count_bytes={} row_bytes={} descriptor_bytes={} wrapper_bytes={} bound_lz77_bus_bytes={} bound_lz77_calls={} bound_lz77_input_bytes={}",
