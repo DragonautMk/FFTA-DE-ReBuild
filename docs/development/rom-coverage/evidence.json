@@ -1507,6 +1507,33 @@
       "note": "Linux runc, e392: casting Fireshot (235) from the final-battle snapshot reads the family (1 bus read).",
       "decoded_sha256": "3f8160200e6c6e9c0538844dc2fb866528f1a4e202652dabddc1f0aed441d7cf",
       "sources_sha256": "487224b4d14eee59bb4dd284cfb5a5467d6cc7d7e26607506850f204f14b5b02"
+    },
+    "graphics.constructor-obj-animation": {
+      "references": [
+        "docs/changes/2026-12-11-forced-state-table-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: final-battle snapshot with the constructor slot flag (task+0x394+0xa) set; reader 0809db0c reads all four phases (58 bus reads).",
+      "decoded_sha256": "5e7227155bf391a1fcc98e16994899b2f024b6307404e3fd087eca0118286747",
+      "sources_sha256": "df1e631aa4f57b400bf6329baa5491eb763b7473fcbd4303dc83247347f58d3c"
+    },
+    "gameplay.world-records38": {
+      "references": [
+        "docs/changes/2026-12-11-forced-state-table-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: IN-08 world map with bit 0x08 set in the world entries at 02002cc0; reader 080d4c4c reads one record (2 bus reads).",
+      "decoded_sha256": "efeca8e38191f87d918e728274e01aa0ab5e748486a2759194fe69e0a65939a8",
+      "sources_sha256": "3f0673fd003de855cbdeef8daf6dbba3557cfd3e7bcb9a4f28557762fd5398d1"
+    },
+    "gameplay.selection-byte-tables": {
+      "references": [
+        "docs/changes/2026-12-11-forced-state-table-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: IN-07 day change with story byte 02002190 set to 0x1e; reader 080d3228 reads the threshold table (1 bus read).",
+      "decoded_sha256": "b02a0019a8fe571869d4c08dea47b92b64e6b345abd5fe9cffe7c7bf9fd1ccdb",
+      "sources_sha256": "41142b69bf2efef5184fafb9c1d7f59fcd1672e459e0c56b910aaf27545b698f"
     }
   },
   "source_only": [

@@ -29,6 +29,7 @@ this page is the summary for a later optional bonus feature.
 | Jobs 80–82, 85 (no name, no command) | No encounter template | No | Not tested |
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
 | 70 instrument records and 8 PCM samples in the four tone banks | No song or sound effect selects them | Not heard in play | Yes: forcing the program byte plays them (below) |
+| Sound-driver extended-command slots 0–7, 10, 11 (`audio.m4a-extended-dispatch`, `370d38`) | Every extended command (`CD`) in the 1,610 tracks uses selector 8 or 9 | No | Not tested |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
 the party screen's Change Jobs entry works only for races 1–5 (`08077748` tests
@@ -238,6 +239,16 @@ reads their samples from the extracted file. The bank-1 records need a
 sequence that uses bank 1; not tried. A sample can be listened to by
 writing its signed 8-bit data (after the 16-byte header) as a WAV at the
 listed rate; such exports are game data and stay out of the repository.
+
+## Unused sound-driver extended commands
+
+The sound driver's extended-command dispatcher at `08149e8a` reads a selector
+byte and calls the callback at `08370d38 + 4*selector`. The extracted sequence
+model holds 105,253 instructions in 1,610 tracks; only four are extended
+commands, at `36696e`, `366971`, `3669d2` and `3669d5`, and they use selectors
+8 and 9 (owned by the sequence resource). Slots 0–7, 10 and 11 are never
+selected by game data: they look like the driver library's default table
+rather than game content, and ordinary play cannot read them.
 
 ## Dormant fields and flags
 
