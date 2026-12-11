@@ -1172,6 +1172,51 @@
       ],
       "decoded_sha256": "36c1009e8774d84930f1bbabcb544fdad0b10a8c1f93a37ba73738c15a7d493b",
       "sources_sha256": "bdb962074a1b23cf01b4d6cf4204be4e192d6413b2a981c52b0dbe0b4311a28c"
+    },
+    "graphics.layered-obj-animations": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data booted from the user-supplied IN-04 cartridge save (no save state), 3000-4000 frames: title screen with Color Mode and Language menus 725082 reads; title screen and Load of File 1 6290 reads.",
+      "references": [
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
+      ],
+      "decoded_sha256": "31796ed9c11239e727ad02f012adc8b0fc32babcbb6f9bafaf7849ee78cb6975",
+      "sources_sha256": "094e68358dfffe28e865f1dbe4dffa3aad52804128d40f95b3177168d59efba6"
+    },
+    "engine.context-callback-descriptor": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data booted from the user-supplied IN-04 cartridge save (no save state), 3000-4000 frames: title screen with Color Mode and Language menus 172 reads.",
+      "references": [
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
+      ],
+      "decoded_sha256": "a5b030ee1d8f98200c017abe5b00aead0a79370b2adda86671e20b313026a178",
+      "sources_sha256": "72c1d2a0b84c932acfc4bd17337b2d8695cf1888664653e4206907b4bc96b40e"
+    },
+    "graphics.fixed-screen-maps": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data booted from the user-supplied IN-04 cartridge save (no save state), 3000-4000 frames: title screen with Color Mode and Language menus 7762 reads; title screen and Load of File 1 1848 reads.",
+      "references": [
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
+      ],
+      "decoded_sha256": "9dd453518a6aef60e3b8db14f96afd4a63cb0bdf61f81cca5f870fd8b605e677",
+      "sources_sha256": "461014a3089a3b2c42e84b44c40a7daf2dd553e51037e75a408876813b98b7ff"
+    },
+    "graphics.screen-palette-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data booted from the user-supplied IN-04 cartridge save (no save state), 3000-4000 frames: title screen with Color Mode and Language menus 1968 reads; title screen and Load of File 1 484 reads.",
+      "references": [
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
+      ],
+      "decoded_sha256": "4920bbd289443bc1f43182c686032ce8b0d99195ddf519be916f45b97818ddb5",
+      "sources_sha256": "d46126ef8ce8b6444d9b13fc0e4c8ad1aa69df8af1f92188ca71c9480e0f445b"
+    },
+    "engine.save-crc32-table": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data booted from the user-supplied IN-04 cartridge save (no save state), 3000-4000 frames: title screen with Color Mode and Language menus 97840 reads; title screen and Load of File 1 146760 reads.",
+      "references": [
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
+      ],
+      "decoded_sha256": "fb00b2e13c15a2a5d5412dc6a9957067d40007ae3f75d739ce8c67047fc96d8b",
+      "sources_sha256": "e1c99fc93fe2cda93a109d013346f73118ba24db58e1a1ccbb06342513bf7ad2"
     }
   },
   "source_only": [
