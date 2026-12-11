@@ -525,10 +525,11 @@
       "sources_sha256": "8a93fdbe503232b8195b41211c7a59030ee43badc67c76a581316b67c49b7f69"
     },
     "graphics.unit-obj-alternate-battle": {
-      "ordinary_positive": false,
-      "note": "Managed/native/CLI positive; 0 use in attachment check, no positive ordinary scene.",
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 3000 frames from the deployment screen of a random encounter (formation 0x1AF) whose battle map was set with the original map setter 0801B270 to water maps 143, 116 and 114: 44,640, 44,640 and 22,320 reads; units standing in water cells show the half-submerged sprites.",
       "references": [
-        "docs/changes/2026-10-24-consume-european-alternate-battle-obj-poses.json"
+        "docs/changes/2026-10-24-consume-european-alternate-battle-obj-poses.json",
+        "docs/changes/2026-12-11-water-map-alternate-sprites.json"
       ],
       "decoded_sha256": "cad7771dbddf3d92b93c6a9df6a62fa430b775b9e7e2932253207d71dff35580",
       "sources_sha256": "1c11e5ba288d21ed9e4b8e4902e324ad3b47605107d3177ec81f25c9d90736f6"
