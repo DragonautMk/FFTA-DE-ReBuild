@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "background-screen-banks-task",
+ "title": "Read the background screen banks through the event task that loads them",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The background screen banks are not loaded by an ability animation. Their parent task `08124080` is created by the table handler `08124234`, whose descriptor at `39a488` is secondary task 413 (`080d7328`, `39a2f8 + (ID-363)*8`). Event-script opcode 90 (handler `0812746c`, record at `3ad0d8`) passes its parameter minus one to `08128af4`, which adds 363; only events 1 and 2 (script bank 1 slots 0 and 1, at `B95991`) use opcode 90 with parameter 51, i.e. task 413. Event 1 is the new-game opening.",
+  "evidence.json: graphics.background-screen-banks (72,080 B), graphics.direct-rectangle-directory (2,458 B) and graphics.screen-effect-motion (1,089 B) gain e392 runtime evidence.",
+  "ffta_unit_probe accepts `boot` in place of a state path to start from power-on, so new-game scenes can be saved as states."
+ ],
+ "validation": [
+  "Probe: in the unmodified final-battle snapshot (slot 4) the ending calls `08128af4` with 0x1e, 0x2c and 0x2d; --set-reg 8128af4:0:32 turns the first call into task 413, after which `08124234`, `08124080` and the bank loader `0812346c` run and the screen shows the rune and parchment backgrounds.",
+  "recomp runc --rom-data from the state saved 190 frames into that run, 1,200 frames: 39,808 bus reads of graphics.background-screen-banks, 1,620 of graphics.direct-rectangle-directory and 8,746 of graphics.screen-effect-motion.",
+  "cargo build -p gba-core --example ffta_unit_probe --features rom-data-read-audit; a 4,000-frame `boot` run reaches the title and new-game units."
+ ],
+ "limitations": [
+  "The task was created by replacing the parameter of an ordinary opcode-90 call, not by event 1 itself: a fresh new game reached the snowball tutorial battle, but blind inputs did not get through the guided tutorial to the opcode. The loading code and data are the game's own. Linux only."
+ ],
+ "files": [
+  "crates/gba-core/examples/ffta_unit_probe.rs",
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}

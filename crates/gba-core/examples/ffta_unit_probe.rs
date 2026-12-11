@@ -546,10 +546,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for path in &states {
         let mut m = Machine::new(rom.clone());
-        let bytes = std::fs::read(path)?;
-        if let Err(e) = m.load_state(unwrap_slot(&bytes, path)?) {
-            println!("STATE {path}: not loaded ({e})");
-            continue;
+        // `boot` starts from power-on (no snapshot), e.g. to reach new-game scenes.
+        let bytes = if path == "boot" { Vec::new() } else { std::fs::read(path)? };
+        if path != "boot" {
+            if let Err(e) = m.load_state(unwrap_slot(&bytes, path)?) {
+                println!("STATE {path}: not loaded ({e})");
+                continue;
+            }
         }
         if summary {
             let view = gba_core::ffta_units::battle_view(&m.bus.ewram, &m.bus.iwram);

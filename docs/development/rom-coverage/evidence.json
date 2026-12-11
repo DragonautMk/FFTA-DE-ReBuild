@@ -1407,6 +1407,33 @@
       ],
       "decoded_sha256": "d347b3c0b0e52230e09c4498a7d490b3e290fad8216afcc591259a63d7526100",
       "sources_sha256": "a3a9f78604f2b741a8b13760f43ec63fdf3f15d35bc3c2789a2ffd4c69cdad84"
+    },
+    "graphics.background-screen-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1,200 frames from the final-battle ending with one opcode-90 call redirected to task 413 (normally created by event 1, the new-game opening): 39,808 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-background-screen-banks-task.json"
+      ],
+      "decoded_sha256": "22a9cb97c3a55a4d727799e2fa60e80c084d3bde745253177d01b76a6ed5d573",
+      "sources_sha256": "152cad087196c6dee0eff1ea691f4103dfc9ce2a659f062598246756de508d13"
+    },
+    "graphics.direct-rectangle-directory": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1,200 frames from the final-battle ending with one opcode-90 call redirected to task 413 (normally created by event 1, the new-game opening): 1,620 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-background-screen-banks-task.json"
+      ],
+      "decoded_sha256": "40a0d3ec0dfdeaf8c678c3da73faac2fbab079b0691f46abb09972da02e10aff",
+      "sources_sha256": "4a6377cdf6faf464062392b3ea6821f009f6e0d4bc2f2dc7031e5dfbdef9f2a4"
+    },
+    "graphics.screen-effect-motion": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 1,200 frames from the final-battle ending with one opcode-90 call redirected to task 413 (normally created by event 1, the new-game opening): 8,746 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-background-screen-banks-task.json"
+      ],
+      "decoded_sha256": "d5c84bfa65261cb7be9607621859d68beb3dcb8895c207010fbcdf1a5faa1402",
+      "sources_sha256": "3f4931b515a9d17441bc42977c4bbd5f279bca52130d2d5f5074efbd098ad308"
     }
   },
   "source_only": [

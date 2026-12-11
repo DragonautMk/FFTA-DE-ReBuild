@@ -10,6 +10,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-11 — Find scenes for eight more ROM data families by scanning their reader functions ([record](docs/changes/2026-12-11-function-scan-ordinary-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read four effect-animation families by casting the abilities that use them ([record](docs/changes/2026-12-11-cast-ability-animation-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read the localized inline UI text, the name keyboard and the word-task OBJ animations in ordinary scenes ([record](docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json), [details](docs/changelog/2026-12.md))
+- 2026-12-11 — Read the background screen banks through the event task that loads them ([record](docs/changes/2026-12-11-background-screen-banks-task.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Place the unnamed jobs and run three unused laws ([record](docs/changes/2026-12-10-unnamed-jobs-and-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Re-review ordinary use of 37 ROM data families at e392 ([record](docs/changes/2026-12-10-review-e392-ordinary-use.json), [details](docs/changelog/2026-12.md))
