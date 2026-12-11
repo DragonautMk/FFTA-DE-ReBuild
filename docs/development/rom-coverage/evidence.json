@@ -101,10 +101,11 @@
       "sources_sha256": "4b1babb40ed64bf79450984d348bc17a303896ed88b2f751079bd264ad6a80ce"
     },
     "text.name-keyboard": {
-      "ordinary_positive": false,
-      "note": "Oracle and mouse fixtures positive; Pub with zero keyboard bytes. Ordinary name input remains open.",
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data from a fresh boot (no save, no state) through New Game to the name-entry screen, 11,000 frames: 12 index, 784 program and 3,315 row-width bytes read.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-complete-font-and-name-keyboard.json"
+        "docs/changes/2026-10-22-consume-european-complete-font-and-name-keyboard.json",
+        "docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json"
       ],
       "decoded_sha256": "fc194fc4bbdde49f8e40eca28d5e755dcfaf966775431f1d87a0f92d8728d411",
       "sources_sha256": "ceb0ae6e656cbe01be0c493d4580e19bea42a9b484e5327aab9a4c6740e359b6"
@@ -1217,6 +1218,24 @@
       ],
       "decoded_sha256": "fb00b2e13c15a2a5d5412dc6a9957067d40007ae3f75d739ce8c67047fc96d8b",
       "sources_sha256": "e1c99fc93fe2cda93a109d013346f73118ba24db58e1a1ccbb06342513bf7ad2"
+    },
+    "text.localized-inline-ui": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data from the Cadoan Card Keeper and Trade screens, 900 frames with A presses: 87, 53 and 34 bus reads (readers 0805A554, 08055820, 08055BD0, 08055D24).",
+      "references": [
+        "docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json"
+      ],
+      "decoded_sha256": "7379f63cdd80cecce940ed267aff7dc4f9b4629294e810139043b02d97a48e42",
+      "sources_sha256": "555ebdcf0a901a9ff51021cf5e608fc7622b1c5001ac131336771525263f5aed"
+    },
+    "graphics.word-task-obj-animations": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data from the Cadoan Card Keeper and Trade screens, 900 frames: 26,383 to 33,300 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json"
+      ],
+      "decoded_sha256": "d207dfae8a08050e7b59c573d9813b841858ed69955d7c22de0332402fee2706",
+      "sources_sha256": "ed56500404d0a1b99332ff4924062877f7aedf13937d0dd3aa58a8d22aaf8197"
     }
   },
   "source_only": [

@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-11 — Read the alternate unit sprites on water maps and the title-screen data ([record](docs/changes/2026-12-11-water-map-alternate-sprites.json), [details](docs/changelog/2026-12.md))
+- 2026-12-11 — Read the localized inline UI text, the name keyboard and the word-task OBJ animations in ordinary scenes ([record](docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Place the unnamed jobs and run three unused laws ([record](docs/changes/2026-12-10-unnamed-jobs-and-unused-laws.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Re-review ordinary use of 37 ROM data families at e392 ([record](docs/changes/2026-12-10-review-e392-ordinary-use.json), [details](docs/changelog/2026-12.md))
