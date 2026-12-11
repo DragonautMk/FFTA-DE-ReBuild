@@ -1434,6 +1434,15 @@
       ],
       "decoded_sha256": "d5c84bfa65261cb7be9607621859d68beb3dcb8895c207010fbcdf1a5faa1402",
       "sources_sha256": "3f4931b515a9d17441bc42977c4bbd5f279bca52130d2d5f5074efbd098ad308"
+    },
+    "audio.physical-tone-banks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 600 frames from power-on states where the first music's VOICE byte was forced to unused records 42, 62, 68, 75 or 81 (no sequence selects them in normal play): 677,473 to 1,418,756 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-unused-instruments.json"
+      ],
+      "decoded_sha256": "5e29374485fee77964e084d7158a765d72e4ecb2cd3b20e5f264176539c58afb",
+      "sources_sha256": "24841bebcbd1750f82defb858a516e03db7070aeeda570d97acc9dfaa0e2157f"
     }
   },
   "source_only": [

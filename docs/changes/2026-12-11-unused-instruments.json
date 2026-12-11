@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "unused-instruments",
+ "title": "Document the unused instruments and samples and play them from the extracted tone banks",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "rom_data_cut_content.md: new section on the 70 tone records no sequence selects (29 empty square placeholders, 30 DirectSound, 7 CGB wave, 2 noise, one key-split and one rhythm map) and the eight PCM samples used only by them, with rate, length and loop point.",
+  "evidence.json: audio.physical-tone-banks (57,580 B) gains e392 runtime evidence with the program byte forced: from power-on, replacing r3 at 081483ee makes the first music play with records 42, 62, 68, 75 or 81, and runc --rom-data reads the samples from the extracted file."
+ ],
+ "validation": [
+  "Probe: boot with A at frame 200, --set-reg 81483ee:3:N for 700 frames; --watch-reads on samples 193f4c and 1ecca8 then shows 148,031 and 281,409 reads in the next 600 frames.",
+  "recomp runc --rom-data from each prepared state, 600 frames, with and without RECOMP_MP2K=1: 677,473 to 1,418,756 bus reads of audio.physical-tone-banks."
+ ],
+ "limitations": [
+  "No song or sound effect selects these records in normal play; the program byte was forced. Bank-1 records were not reached. Linux only."
+ ],
+ "files": [
+  "docs/rom_data_cut_content.md",
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/rom_data_cut_content.md"
+ ]
+}

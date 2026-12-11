@@ -28,6 +28,7 @@ this page is the summary for a later optional bonus feature.
 | Law 85 "(not used)" | Never drawn, no card bits | No | Works: allows only the Morph command; the enemy AI stops attacking |
 | Jobs 80–82, 85 (no name, no command) | No encounter template | No | Not tested |
 | Missions 27, 70, 115, 122, 374–376, 397–511 | Mission name "dummy" | Not observed | Not tested (census below) |
+| 70 instrument records and 8 PCM samples in the four tone banks | No song or sound effect selects them | Not heard in play | Yes: forcing the program byte plays them (below) |
 
 The player cannot get these jobs: no code assigns them to a party unit, and
 the party screen's Change Jobs entry works only for races 1–5 (`08077748` tests
@@ -202,6 +203,41 @@ run in battle:
   Mage, law 59 ("Heal > 50") allowed a 32-HP heal without a card, while under
   law 57 ("Heal < 50") the AI never healed. Details:
   [rom_data_gameplay.md](rom_data_gameplay.md#active-laws-and-the-judge-abilities-eur).
+
+## Unused instruments and samples
+
+The four MP2K tone banks (`14d9fc`, `14df78`, `14e578`, `14eb6c`, 12-byte
+records) hold 70 records that no song or sound-effect sequence selects with
+its VOICE command (`081483e4`). The runtime publishes them, with the
+note-map bytes for notes no sequence plays, the unused samples and six CGB
+waves, as `audio.physical-tone-banks` ([E611](rom_data_audio.md)).
+
+- 29 records are placeholders: type 01 (square wave) with an empty pointer
+  (0, 1 or 2) and the default envelope `00000f00`. Seven more are CGB wave
+  instruments (type 03), two are noise instruments (type 02), one is a
+  key-split map (type 40) and one a rhythm map (type 80).
+- 30 records are DirectSound (type 00) instruments. Eight samples are used
+  only by these records:
+
+| Sample | Used by (bank, record) | Rate | Length | Loop |
+|---|---|---:|---:|---|
+| `193f4c` | 0, 42 | 8,000 Hz | 0.34 s | from sample 1,463 |
+| `1cf35c` | 0, 62 | 15,768 Hz | 0.21 s | from 1,862 |
+| `1dbc10` | 0, 68 | 48,000 Hz | 0.16 s | one-shot |
+| `1ecca8` | 0, 75 | 26,519 Hz | 0.76 s | from 12,860 |
+| `1f1b9c` | 0, 81 and 91 | 7,108 Hz | 1.47 s | from 5,237 |
+| `227e2c` | 1, 27 | 11,025 Hz | 0.49 s | one-shot |
+| `23ae20` | 1, 57 | 10,000 Hz | 0.12 s | one-shot |
+| `275620` | 1, 101 | 5,512 Hz | 0.90 s | one-shot |
+
+**Forced playback.** From power-on (A at frame 200) the first music selects
+bank-0 instruments between frames 400 and 600. With the program byte
+replaced in `r3` at `081483ee` (probe `--set-reg 81483ee:3:N`), the song
+plays with record N: records 42, 62, 68, 75 and 81 sound, and the runtime
+reads their samples from the extracted file. The bank-1 records need a
+sequence that uses bank 1; not tried. A sample can be listened to by
+writing its signed 8-bit data (after the 16-byte header) as a WAV at the
+listed rate; such exports are game data and stay out of the repository.
 
 ## Dormant fields and flags
 
