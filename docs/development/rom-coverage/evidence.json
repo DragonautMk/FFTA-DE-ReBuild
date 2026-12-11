@@ -1236,6 +1236,78 @@
       ],
       "decoded_sha256": "d207dfae8a08050e7b59c573d9813b841858ed69955d7c22de0332402fee2706",
       "sources_sha256": "ed56500404d0a1b99332ff4924062877f7aedf13937d0dd3aa58a8d22aaf8197"
+    },
+    "graphics.localized-layout-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle start (GET READY): 30,130 bus reads; after a failed mission 15,089.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "1bf2e3755bef6dcda2887b27b5c84633ec49ac7c213f81b51a1961adb0d2bcc5",
+      "sources_sha256": "89ba08a7710b0113550ffad19509b674b262579f38ff6f5a29679dd3b1ef0fea"
+    },
+    "graphics.dynamic-raw-fragments": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle start (GET READY): 525 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "690317533addf4b55bd2fe50bb44b45de80123adf8bd3b3b0f0d9da72a943dbe",
+      "sources_sha256": "46c5fab7df01171375394ec16f54d8ad8b4c6df4c167b0de1d990c3a5704829d"
+    },
+    "gameplay.tiered-draw-rows": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle start (GET READY): 50 to 85 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "837d938506f3faf3e9998291f9fe045dc8e8fdcf0c055c366a123de5725003b1",
+      "sources_sha256": "0dd24b6566534d228b0146b168265fc4c819402aebdc6184995c219104cf2e5b"
+    },
+    "gameplay.parameter-records27": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, world map after a battle: 40 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "fc94e9aa59110f2ae0f72e3a7351f14e8c461711f41f3a16e81c24c239549a48",
+      "sources_sha256": "c447abfd923263eec8958c103bc9e288dc12ec1205fa2488bf4a1ac003119976"
+    },
+    "graphics.counted-effect-tables": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle turn with movement range shown: 230 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "fe3d0b97942adef88f7487a8212be1ceaa1ed7b31cfd9bca75174515f7c02646",
+      "sources_sha256": "41db3c032004e70d38ea09197cbac5f73c3b28b3c2bdce3fafe77673c15dcf8d"
+    },
+    "gameplay.conditional-property-masks": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, unit equipment menu (Cid with an injected job): 2,850 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "8e631e3c90b6db34c3994b6ba4bfba959f253b551e2f7ae307834c415663004f",
+      "sources_sha256": "b7657fa57951d7ba11ff6dd9c975d4244207cf28c2836e89c9bc96643a2b0c45"
+    },
+    "graphics.soil-compact-record": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, after a battle (EXP gained) and in the Carbuncle summon: 96 to 101 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "54058a399fa6f64f79dc997055b0f7ab768afc785c530b8bdfdd497557ada2e1",
+      "sources_sha256": "f418bf95f267b7028e228b2b5e9d1ba295b44af1500539d6b73db3e76339f8e2"
+    },
+    "graphics.conditional-compact-obj-animations-septenary": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, Carbuncle summon cast by a unit turned into a Summoner: 11,830 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-function-scan-ordinary-reads.json"
+      ],
+      "decoded_sha256": "ad86268cf7bee2fb26b6ac17d7ef73878e241da55ed14d39e58ebf3ef0101395",
+      "sources_sha256": "8b974ee7472e69ac4cea2710e8df2872a1421d2c802c7f75ebb3058e82512889"
     }
   },
   "source_only": [

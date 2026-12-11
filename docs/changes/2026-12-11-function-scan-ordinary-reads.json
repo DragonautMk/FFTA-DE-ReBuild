@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "function-scan-ordinary-reads",
+ "title": "Find scenes for eight more ROM data families by scanning their reader functions",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "For each family still without ordinary reads, the ROM words in the code area that point into its manifest sources were mapped to the functions that load them (235 functions). A probe run of 160 saved states counted their calls; the states with calls were then run in recomp runc --rom-data.",
+  "evidence.json: eight families gain e392 ordinary-use evidence: graphics.localized-layout-tables (3,718 B), graphics.dynamic-raw-fragments (8,592 B) and gameplay.tiered-draw-rows (422 B) at a battle start; gameplay.parameter-records27 (1,593 B) on the world map; graphics.counted-effect-tables (3,016 B) during a battle turn; gameplay.conditional-property-masks (140 B) in the unit equipment menu; graphics.soil-compact-record (28 B) after a battle; graphics.conditional-compact-obj-animations-septenary (20 B) in the Carbuncle summon."
+ ],
+ "validation": [
+  "Probe: --count-calls with the 235 functions over stage/open2/scan/list.lst, 900 frames with four A presses.",
+  "recomp runc --rom-data, 900 frames with the same presses, from 20 states: positive bus reads for each listed family (battle start f3 and j70, world map h5, battle turn k430d, equipment menu q71m, after-battle k1b4d, Carbuncle summon fin/sum/b)."
+ ],
+ "limitations": [
+  "Linux only. The states were made earlier in this review: battles reached by forcing an encounter formation, j70 and q71m with an injected job on Cid, and the Carbuncle summon with Sandath turned into a Summoner. The reads come from ordinary game code in those scenes.",
+  "A function call is not enough: the other 12 families whose functions were called still show no reads in these runs."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}
