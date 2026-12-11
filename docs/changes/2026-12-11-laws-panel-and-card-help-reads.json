@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "laws-panel-and-card-help-reads",
+ "title": "Read the Laws-panel tilemaps and the card-help range table in ordinary play",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "evidence.json: graphics.indexed-ui-tilemaps and engine.bounded-range-lookup gain e392 ordinary-use evidence without any RAM change. The world-map Laws panel (opened with L; handler 0803ad68, sub-screen byte 5/6 of 080362f8) reads the indexed UI tilemaps; the Card Keeper Trade list at Cadoan reads the bounded range lookup when Select shows a card's help text."
+ ],
+ "validation": [
+  "Linux recomp runc --rom-data, e392 dataset: IN-08 world map with L pressed at frame 30, graphics.indexed-ui-tilemaps 882 bus reads; Card Keeper Trade state with Select at frames 30 and 150, engine.bounded-range-lookup 18 bus reads (35 B, 8 records, 6 text-id bytes)."
+ ],
+ "limitations": [
+  "The Card Keeper state was prepared during this work from IN-08 travel; Linux only."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}

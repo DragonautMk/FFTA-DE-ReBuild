@@ -1561,6 +1561,24 @@
       "note": "Linux runc, e392: battle action with bit 0x20 set at +0xED of the acting unit; handler 080e212c reads the table (1 bus read).",
       "decoded_sha256": "b9edb3bf3cdaab3493e12af44b5a9160a7fde745a52b1b2ac00b7322bf54046e",
       "sources_sha256": "0de720f57cbb68d234b2e67a7798d612ba8459cd44c38a0829d31362701facba"
+    },
+    "graphics.indexed-ui-tilemaps": {
+      "references": [
+        "docs/changes/2026-12-11-laws-panel-and-card-help-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392, no RAM forcing: IN-08 world map, press L to open the Laws panel (0803ad68); 882 bus reads.",
+      "decoded_sha256": "a91bb3d0d5c66f7423b040740174ddab3618da2a8ecc1523b8edc4bf4e3410bb",
+      "sources_sha256": "a8851d559b73a1ea13f00e20f62ce8f95f1e9364fd379c477c5dd15d6596f78b"
+    },
+    "engine.bounded-range-lookup": {
+      "references": [
+        "docs/changes/2026-12-11-laws-panel-and-card-help-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392, no RAM forcing: Card Keeper Trade list at Cadoan, press Select for the card help text ('[R6] Penalty for a successful hit with:'); 18 bus reads, 35 bytes, 8 records, 6 text-id bytes.",
+      "decoded_sha256": "4f341f3dfd31d193235c05f37b0755275d56527fa1fbdce7c6d1a410d81c1434",
+      "sources_sha256": "8694db7e535977d1486b0bbbb1c53b6c59a86815a2376747cc2a617ca2992a0e"
     }
   },
   "source_only": [
