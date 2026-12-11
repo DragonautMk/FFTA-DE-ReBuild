@@ -10,6 +10,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-11 — Cross-check the short-string file against the catalogs that supersede it ([record](docs/changes/2026-12-11-short-strings-cross-check.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Find scenes for seven more ROM data families by watching reads of their source bytes ([record](docs/changes/2026-12-11-read-watch-ordinary-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read three more small tables by setting the game state their readers test ([record](docs/changes/2026-12-11-more-state-gated-tables.json), [details](docs/changelog/2026-12.md))
+- 2026-12-11 — Read the twenty-slot monster job lookup from the Monster Bank list ([record](docs/changes/2026-12-11-monster-bank-slot-job-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read the Laws-panel tilemaps and the card-help range table in ordinary play ([record](docs/changes/2026-12-11-laws-panel-and-card-help-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Find scenes for eight more ROM data families by scanning their reader functions ([record](docs/changes/2026-12-11-function-scan-ordinary-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read three small tables by setting the game state their readers test, and classify the unused driver dispatch slots ([record](docs/changes/2026-12-11-forced-state-table-reads.json), [details](docs/changelog/2026-12.md))

@@ -1597,6 +1597,15 @@
       "note": "Linux runc, e392, no RAM forcing: IN-08 world map, Clan menu; 2 bus reads (one field).",
       "decoded_sha256": "4985d84c90180c30aeceff37be1e3c2482714238fec87f65b2189d4d6b070d84",
       "sources_sha256": "ceccb07f867780bd73c16cf77eef9b9c975ea23990c19e49a3535630af1a7a02"
+    },
+    "gameplay.slot-job-lookup": {
+      "references": [
+        "docs/changes/2026-12-11-monster-bank-slot-job-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: town Monster Bank opened by forcing building 3 at 08127926 when entering Sprohm's Pub; its List reads the lookup (5 bus reads, 1 slot).",
+      "decoded_sha256": "2cea5e7cd140ce7cb19e179ce4997cf627cd514ee5410d5d6b86a9b9d7adfdb6",
+      "sources_sha256": "5c410a2a504191ed493090f99878436ca114eee0e37b10609a7a2c777c3b3603"
     }
   },
   "source_only": [
