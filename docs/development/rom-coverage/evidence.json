@@ -1444,6 +1444,69 @@
       ],
       "decoded_sha256": "5e29374485fee77964e084d7158a765d72e4ecb2cd3b20e5f264176539c58afb",
       "sources_sha256": "24841bebcbd1750f82defb858a516e03db7070aeeda570d97acc9dfaa0e2157f"
+    },
+    "graphics.screen-update-tables": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: casting Azoth (319) or Amber Gleam (327) from the final-battle snapshot starts animations 314/322, whose callbacks read both curve banks (21,888 and 21,138 bus reads).",
+      "decoded_sha256": "41b933c8c7e0a60aa69e0a59a79e015bc1fd651d1a9a621f30e7d986e4d66101",
+      "sources_sha256": "2f198f31a76323fca8cdd6e8d98555befd92c2c73553b98dd8abffc63bc44aa9"
+    },
+    "graphics.screen-curve-bank": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: animations 307-309 (Adrammelech, Mateus, Ultima) forced through the animation-ID getter while Amber Gleam is cast read the bank (up to 11,776 bus reads).",
+      "decoded_sha256": "2ef65da269981bce0454029b2118cf5bd886cd4151b29ff89259649e28133560",
+      "sources_sha256": "98094b9aeb83f45d740cd3b347bce178c8553cc2dcf59bc00811e9c1da7f41a5"
+    },
+    "graphics.conditional-compact-obj-animations-quaternary": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: animation 309 (Ultima), forced through the animation-ID getter while Amber Gleam is cast, reads the family (15,518 bus reads).",
+      "decoded_sha256": "67ef1b57d29f76bb427c48f210d87527cc271f4a37e6f1fd80c133118c6868b4",
+      "sources_sha256": "90c552c9789ba50ca2b4c93536fa418227f2fcca4dc0078e624376e98943eee5"
+    },
+    "graphics.conditional-compact-obj-animations-octonary": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: casting Roulette (301) from the final-battle snapshot reads the family (6,724 bus reads).",
+      "decoded_sha256": "ffac30e55c56ae9ffb3ceefd0fe2f56cf6879befce2cf4a93fd6f831b855ff42",
+      "sources_sha256": "ab951a3ef565fe6c0b696cfac7531c150085ae83eb0bf2be0ef61ede01aab34e"
+    },
+    "graphics.conditional-compact-obj-animations-secondary": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: animation 218 (Doom Archer), forced through the animation-ID getter while Amber Gleam is cast, reads the family (15,256 bus reads).",
+      "decoded_sha256": "07d48bed0d4a9fb32c2c55f790ac5d8655c6dcc7a9137372c3fbf4163955b64a",
+      "sources_sha256": "56c802b620bb3ff2198bfc0457cfb6ad5584a0321e0c97aa2f350f2190d1be25"
+    },
+    "graphics.firaga-compact-cells": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: casting Fireshot (235) from the final-battle snapshot reads the family (1 bus read).",
+      "decoded_sha256": "4a7df233485e871b5f6805503947eee544e46d2988ecb1bd9b5e9e4e964a1659",
+      "sources_sha256": "6d56dc4cad357bbb6420e789972493ce29df715e2a01354aa56f6d34340a37af"
+    },
+    "graphics.firaga-compact-obj-bank": {
+      "references": [
+        "docs/changes/2026-12-11-boss-animation-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: casting Fireshot (235) from the final-battle snapshot reads the family (1 bus read).",
+      "decoded_sha256": "3f8160200e6c6e9c0538844dc2fb866528f1a4e202652dabddc1f0aed441d7cf",
+      "sources_sha256": "487224b4d14eee59bb4dd284cfb5a5467d6cc7d7e26607506850f204f14b5b02"
     }
   },
   "source_only": [

@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "boss-animation-reads",
+ "title": "Read seven graphics families by casting the boss and summon animations that use them",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "evidence.json: seven graphics families gain e392 ordinary-use evidence: graphics.screen-update-tables (Azoth 319 and Amber Gleam 327, animations 314 and 322, callbacks 0811a024 and 0811b6ac), graphics.screen-curve-bank (animations 307-309: Adrammelech, Mateus, Ultima), graphics.conditional-compact-obj-animations-quaternary (animation 309), -octonary (Roulette 301, animation 296), -secondary (Doom Archer 222, animation 218), graphics.firaga-compact-cells and graphics.firaga-compact-obj-bank (Fireshot 235, animation 231).",
+  "Method: families were traced from their source ranges through literal users, BL callers and the animation task table at 3997b0 to ability animation IDs (ability +0x14). Abilities a menu can offer were cast with the existing injector from the final-battle snapshot; for 222 and 307-309, which no job range exposes, Amber Gleam was cast and r0 was replaced after the animation-ID getter (080d08a6) with the probe, the state saved just after the task starts and runc run from there."
+ ],
+ "validation": [
+  "Linux recomp runc --rom-data, e392 dataset, 400-1,000 frames per state: screen-update-tables 21,888 and 21,138 bus reads; screen-curve-bank 24, 11,776 and 10,078; quaternary 15,518; octonary 6,724; secondary 15,256; firaga-compact-cells and firaga-compact-obj-bank 1 bus read each."
+ ],
+ "limitations": [
+  "All scenes start from the final-battle snapshot with the caster's job, race, command and learned list set in RAM. For animations 218 and 307-309 the animation ID was replaced, so the ability that normally owns them was not selected. Firaga families show a single read each. Linux only."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/ROM_COVERAGE.md",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}
