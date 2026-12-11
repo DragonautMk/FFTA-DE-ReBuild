@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "clan-menu-reads",
+ "title": "Read the Clan menu's full-screen map and a unit OBJ field table in ordinary play",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "evidence.json: graphics.full-screen-map and graphics.unit-obj-ffff-reader-fields gain e392 ordinary-use evidence without any RAM change. Game mode 8 (handler 0804e848, mode table 03000830) is the world map's Clan menu: world-map state 21 (byte 030027d1, jump table 0803161c) requests it at 08031fea, and its loader 0804fd68 copies the 1,200-byte 30x20 map from 083b53fc for the menu background."
+ ],
+ "validation": [
+  "Linux recomp runc --rom-data, e392 dataset, IN-08 world map with Start, Down, A (Clan): graphics.full-screen-map 1,212 bus reads, graphics.unit-obj-ffff-reader-fields 2 bus reads (2 of 6 bytes, 1 field); the same counts with each of the six Clan entries opened."
+ ],
+ "limitations": [
+  "unit-obj-ffff-reader-fields reads one of its fields. Linux only."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}

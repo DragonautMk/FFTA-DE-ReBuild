@@ -1579,6 +1579,24 @@
       "note": "Linux runc, e392, no RAM forcing: Card Keeper Trade list at Cadoan, press Select for the card help text ('[R6] Penalty for a successful hit with:'); 18 bus reads, 35 bytes, 8 records, 6 text-id bytes.",
       "decoded_sha256": "4f341f3dfd31d193235c05f37b0755275d56527fa1fbdce7c6d1a410d81c1434",
       "sources_sha256": "8694db7e535977d1486b0bbbb1c53b6c59a86815a2376747cc2a617ca2992a0e"
+    },
+    "graphics.full-screen-map": {
+      "references": [
+        "docs/changes/2026-12-11-clan-menu-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392, no RAM forcing: IN-08 world map, Start, Down, A opens the Clan menu (game mode 8); loader 0804fd68 copies the map, 1,212 bus reads.",
+      "decoded_sha256": "de114bea4cf93690aae1630b3bfa379ce6e26e25a7b90c08364f2eb74c0bc513",
+      "sources_sha256": "5e22ced9dc72dd2ae53d0df035509e90bf1f47e2298eab738a1639857ed1ec9a"
+    },
+    "graphics.unit-obj-ffff-reader-fields": {
+      "references": [
+        "docs/changes/2026-12-11-clan-menu-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392, no RAM forcing: IN-08 world map, Clan menu; 2 bus reads (one field).",
+      "decoded_sha256": "4985d84c90180c30aeceff37be1e3c2482714238fec87f65b2189d4d6b070d84",
+      "sources_sha256": "ceccb07f867780bd73c16cf77eef9b9c975ea23990c19e49a3535630af1a7a02"
     }
   },
   "source_only": [
