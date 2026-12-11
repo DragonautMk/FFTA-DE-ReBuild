@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-11 — Read the alternate unit sprites on water maps and the title-screen data ([record](docs/changes/2026-12-11-water-map-alternate-sprites.json), [details](docs/changelog/2026-12.md))
+- 2026-12-11 — Find scenes for seven more ROM data families by watching reads of their source bytes ([record](docs/changes/2026-12-11-read-watch-ordinary-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Find scenes for eight more ROM data families by scanning their reader functions ([record](docs/changes/2026-12-11-function-scan-ordinary-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read the localized inline UI text, the name keyboard and the word-task OBJ animations in ordinary scenes ([record](docs/changes/2026-12-11-card-keeper-and-name-entry-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-10 — Decode and force the unused laws ([record](docs/changes/2026-12-10-unused-laws.json), [details](docs/changelog/2026-12.md))

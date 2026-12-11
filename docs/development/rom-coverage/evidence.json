@@ -1308,6 +1308,69 @@
       ],
       "decoded_sha256": "ad86268cf7bee2fb26b6ac17d7ef73878e241da55ed14d39e58ebf3ef0101395",
       "sources_sha256": "8b974ee7472e69ac4cea2710e8df2872a1421d2c802c7f75ebb3058e82512889"
+    },
+    "graphics.tilemap-stream-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, unmodified final-battle snapshot slot 4: bank=tilemap-streams bound_source_bytes=1169; after a battle 4,985; Carbuncle summon 13,046.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "3a6ce4323e9edd6ef53c5480c2f76ded74d35a1ed6dbb58ca30e7eb9d29c0b5d",
+      "sources_sha256": "4e904e24a7ebcc42412e61da166f1ab403f7c56f317489a7b159adea5f1bfdef"
+    },
+    "graphics.tilemap-transfer-lz77": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, unmodified final-battle snapshot slot 4: bound_lz77_calls=1 (88 input bytes); battle turns 2 calls (373 input bytes).",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "2491724c5514f61acd49867f4b60cb74d4a1c1cb1971cbeff653dfab44660331",
+      "sources_sha256": "81f262e2251b59375140775fbe94d261bf72f187424f9a19844e1d50d13e30dc"
+    },
+    "graphics.direct-rectangle-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle turns after an action: 8 to 12 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "55de3eeed0b53a3e923fc019b9b15ad0f002739c9a7189b780908544493d8bf3",
+      "sources_sha256": "eaee0324817e4a954cd1ea546f2037bbf1b7664c4ee98a39ecdb61d4b162e91a"
+    },
+    "graphics.firaga-palette-rows": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle turn after an action (z2): 8 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "7b99562791be71e2579e601c00ec9a627bd05a8f5ef24752634e5f40991f5420",
+      "sources_sha256": "353e96bc7cdab01e987b0de268bd3e63d4e92008f1a19bc0ee77fb8a1df1b40a"
+    },
+    "graphics.firaga-adjacent-compact-obj-bank": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle turn after an action (z2): 6 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "dfd4d12b9759409119231cf5a108722d96e31c9d70499297315397e16c82af63",
+      "sources_sha256": "f873c9114716e36f75aa9bcb00d576136ae1461a57c8f5116af029071d3a47fc"
+    },
+    "graphics.firaga-transfer-program": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, battle turn after an action (z2): 5 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "d3a9c773c44fe31ada6cea6a468c899d1d5f0ebea0fc16d5711b49b62842df7d",
+      "sources_sha256": "b5e7bb5e4001efaf40cd2ecbc926eeae83226c0bc050a8d3adeed947233ff427"
+    },
+    "gameplay.conditional-four-byte-lookup": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, 900 frames with A presses, unit ability screen (Cid with an injected job): 30 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-read-watch-ordinary-reads.json"
+      ],
+      "decoded_sha256": "3d327931931b0393db1688595de5444ca4ba5bd695ff1d136d8579f7c7dc3066",
+      "sources_sha256": "9877ea4659894d39955e99d27e891f64dc4d7a4059b9e4a2cafb42e261a344df"
     }
   },
   "source_only": [

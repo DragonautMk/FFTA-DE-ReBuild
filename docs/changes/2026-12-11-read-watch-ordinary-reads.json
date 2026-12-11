@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "read-watch-ordinary-reads",
+ "title": "Find scenes for seven more ROM data families by watching reads of their source bytes",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "A probe read watch over the whole cartridge range, filtered to the manifest sources of the 45 families still without ordinary reads, found which of 160 saved states touch them; the hits were then run in recomp runc --rom-data.",
+  "evidence.json: seven families gain e392 ordinary-use evidence (13,958 B): graphics.tilemap-stream-bank (8,810 B) and graphics.tilemap-transfer-lz77 (3,742 B) in the unmodified final-battle snapshot and in later battle turns; graphics.direct-rectangle-bank (860 B), graphics.firaga-palette-rows, graphics.firaga-adjacent-compact-obj-bank and graphics.firaga-transfer-program during battle turns after an action; gameplay.conditional-four-byte-lookup (296 B) in the unit ability screen.",
+  "The stream bank and the transfer LZ77 inputs report through `ROM_DATA_USE bank=tilemap-streams bound_source_bytes=...` and the `bound_lz77_calls`/`bound_lz77_input_bytes` fields of `graphics.tilemap-transfer-directory`; the LZ77 inputs of that directory are the `graphics.tilemap-transfer-lz77` file."
+ ],
+ "validation": [
+  "Probe: --watch-reads 08000000-0a000000, 900 frames with four A presses, over stage/open2/scan/list.lst, filtered by the remaining manifest source ranges.",
+  "recomp runc --rom-data, 900 frames with the same presses: final-battle slot 4 bound_source_bytes=1169 and bound_lz77_calls=1; a battle turn (z2) firaga rows/bank/program 8/6/5 bus reads, direct-rectangle-bank 8 and bound_lz77_calls=2; Palaistra turn 12 direct-rectangle reads; ability screen 30 conditional-four-byte-lookup reads; after-battle state 4,985 stream-bank bytes."
+ ],
+ "limitations": [
+  "Linux only. Apart from the final-battle snapshot, the states were made earlier in this review with a forced encounter formation or an injected job on Cid.",
+  "Of the probe hits, every family was confirmed by a runtime counter; text.short-strings also shows reads but owns no bytes outside text.catalogs."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}
