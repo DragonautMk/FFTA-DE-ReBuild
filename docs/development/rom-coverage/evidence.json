@@ -73,10 +73,11 @@
       "sources_sha256": "60f267f116ff4abd474acb4093a82b1f37ce789e3048b5e34e9f8eae3632fc20"
     },
     "text.short-strings": {
-      "ordinary_positive": false,
-      "note": "Focused oracle and native checks positive; ordinary-scene acceptance remains open.",
+      "ordinary_positive": true,
+      "note": "Linux runc on the e392 dataset with text.catalogs active: the short-string file is kept as a byte-for-byte cross-check of the superseding owners; ordinary menu, world-map and final-battle states read table, string, glyph and width bytes with zero mismatching reads.",
       "references": [
-        "docs/changes/2026-10-22-consume-european-short-texts-and-referenced-font.json"
+        "docs/changes/2026-10-22-consume-european-short-texts-and-referenced-font.json",
+        "docs/changes/2026-12-11-short-strings-cross-check.json"
       ],
       "decoded_sha256": "a422d06951e78d1ac10ce7be3ece0a84a17a1308d91f6b47ba0ff6fb10b054fa",
       "sources_sha256": "2aad01c94e2ffa8ca686ff71435be7e41542b331328904919ed0ca522000496f"

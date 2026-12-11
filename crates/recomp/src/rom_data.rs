@@ -3983,7 +3983,7 @@ fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<
             texts.pointer_catalogs.len(), texts.archive_catalogs.len(), texts.glyphs.len());
     }
     if let Some(texts) = &dataset.short_texts {
-        let mode = if resources.text_file_sha256().is_some() { "decoded" } else { "verified-only" };
+        let mode = if resources.text_file_sha256().is_some() { "decoded" } else if resources.short_text_shadow_stats().is_some() { "cross-check" } else { "verified-only" };
         eprintln!("ROM_DATA runtime={mode} resource={SHORT_TEXTS_ID} source={} dataset={} file={} languages={} strings={} glyphs={}",
             resources.source_sha256(), resources.dataset_sha256(), dataset.manifest.resources[7].sha256,
             texts.languages.len(), texts.strings.len(), texts.glyphs.len());
@@ -4408,6 +4408,10 @@ pub fn report_usage(machine: &gba_core::Machine) {
         }
         if let Some(texts) = resources.text_stats() {
             eprintln!("ROM_DATA_USE resource={SHORT_TEXTS_ID} dataset={} bus_reads={} source_bytes={} table_bytes={} string_bytes={} glyph_bytes={} width_bytes={}",
+                resources.dataset_sha256(), texts.bus_reads, texts.source_bytes, texts.table_bytes, texts.string_bytes, texts.glyph_bytes, texts.width_bytes);
+        }
+        if let Some((texts, mismatched_reads)) = resources.short_text_shadow_stats() {
+            eprintln!("ROM_DATA_USE resource={SHORT_TEXTS_ID} dataset={} bus_reads={} source_bytes={} table_bytes={} string_bytes={} glyph_bytes={} width_bytes={} served_by={TEXT_CATALOGS_ID}+{FONT_BANK_ID} mismatched_reads={mismatched_reads}",
                 resources.dataset_sha256(), texts.bus_reads, texts.source_bytes, texts.table_bytes, texts.string_bytes, texts.glyph_bytes, texts.width_bytes);
         }
         if let Some(transfers) = resources.transfer_stats() {

@@ -398,6 +398,23 @@ actual BIOS execution, broader catalogs/font/control/Unicode and new Linux/USA/
 native Windows checks remain open. No new recording, production CLI/scene rerun,
 performance measurement, packing or AndroidPort change.
 
+## Cross-check under the full catalogs
+
+When `text.catalogs` and `font.complete-bank` are both active they serve every
+short-string page, so the runtime no longer serves bytes from `short-texts.json`.
+Since December 11 it keeps that file loaded as a read-only shadow: for each guest
+read the shadow binds, it compares the shadow's bytes with what the active owners
+served and counts mismatching reads. Activation logs `runtime=cross-check`, and
+`--rom-data` prints `ROM_DATA_USE resource=text.short-strings ... served_by=text.catalogs+font.complete-bank mismatched_reads=N`.
+
+Linux `runc --rom-data`, e392 dataset, 900–1,200 frames from ordinary states:
+the IN-07 saved menu read 19,509 source bytes (glyphs and widths); the world-map
+and final-battle states that call the short-text getter `08016648` (language
+switch at `02001F6E`, five pointer tables `725c40`, `734598`, `741b9c`,
+`750230`, `75f318`) also read table and string bytes. Every run reported
+`mismatched_reads=0`. The byte comparison covers only what these scenes read,
+not all 535 strings and five languages.
+
 ## Complete European font and name keyboard
 
 The auxiliary caller inventory identifies16direct callers of the original

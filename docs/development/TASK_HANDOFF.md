@@ -87,8 +87,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selected: 2026-12-10, user asked to extract/connect the largest tables first.
-- Verified: no large unidentified table left (3.85 MB unclassified = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered). e392 ordinary-use evidence via Linux runc --rom-data: 44.90% -> 76.02% ordinary extents, 44 -> 155/185 families, in thirteen passes (records 2026-12-10-*, 2026-12-11-*; summary in ROM_COVERAGE.md). Scene finders: probe --count-calls on reader functions, probe --watch-reads 08000000-0a000000 filtered by stage/open2/scan/negranges.json (filt.py), and ability casts from fin/s2b via stage/open2/abl/inj.py (task table 3997b0, ability +0x14). Background screen banks: event task 413 (opcode 90 param 51, events 1/2 = new-game opening); read via slot-4 ending with --set-reg 8128af4:0:32 (stage/open2/bsb/b.ffstate). Probe accepts `boot` (stage/open2/boot/tut.ffstate = snowball tutorial). Tone banks: unused instruments forced via --set-reg 81483ee:3:N from boot (A@200), states stage/open2/tone/bN.ffstate, WAVs in stage/open2/tone/wav. 30 families (~36 KB) remain.
-- Missing: families still without reads: unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations, event script 147 (other opcode-98 user, not reached), background-screen-banks 72 KB, physical-tone-banks (no audio in runc);  Windows/Wine pair not run.
+- Verified: no large unidentified table left (3.85 MB unclassified = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered). e392 ordinary-use evidence via Linux runc --rom-data: 44.90% -> 76.02% ordinary extents, 44 -> 156/185 families, in fourteen passes (records 2026-12-10-*, 2026-12-11-*; summary in ROM_COVERAGE.md). Scene finders: probe --count-calls on reader functions, probe --watch-reads 08000000-0a000000 filtered by stage/open2/scan/negranges.json (filt.py), and ability casts from fin/s2b via stage/open2/abl/inj.py (task table 3997b0, ability +0x14). Background screen banks: event task 413 (opcode 90 param 51, events 1/2 = new-game opening); read via slot-4 ending with --set-reg 8128af4:0:32 (stage/open2/bsb/b.ffstate). Probe accepts `boot` (stage/open2/boot/tut.ffstate = snowball tutorial). Tone banks: unused instruments forced via --set-reg 81483ee:3:N from boot (A@200), states stage/open2/tone/bN.ffstate, WAVs in stage/open2/tone/wav. Short strings: runtime cross-check shadow under text.catalogs (no byte gain). 29 families (~20 KB, small tables) remain.
+- Missing: families still without reads: unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations, event script 147 (other opcode-98 user, not reached), small tables; background screen banks and tone banks read only with forced inputs; Windows/Wine pair not run.
 - Resume: stage/romdata-review-e392 (recomp audit build, out/rom.so, resources/, parse.py, *.input); add scenes that start battles from the world map or use alternate palettes; counters for counter-less families need code.
 
 ## Incomplete tasks and open criteria
@@ -183,8 +183,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ROMDATA-REVIEW-E392 (ordinary-use review of e392 families, Linux).
-- Last verified result: public coverage 76.02% ordinary extents, 155/185 families.
+- Last verified result: public coverage 76.02% ordinary extents, 156/185 families.
 - Remaining work: families without reads or without counters (see task).
 - Errors or blockers: external target/out unmounted, so the Docker coverage launcher cannot run; host rom_coverage.py used instead.
-- Next action: background screen banks (animation 71 handler 08124234 never runs when Carbuncle is cast); a run with audio for tone banks; event 147.
-- References: stage/romdata-review-e392/coverage13/coverage.json; stage/romdata-review-e392/run2-*.log; docs/changes/2026-12-10-review-e392-ordinary-use.json.
+- Next action: remaining small tables (~20 KB) or a Windows/Wine pair of the e392 scenes; event 147.
+- References: stage/romdata-review-e392/coverage14/coverage.json; stage/romdata-review-e392/run2-*.log; docs/changes/2026-12-10-review-e392-ordinary-use.json.

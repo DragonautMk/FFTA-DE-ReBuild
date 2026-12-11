@@ -489,6 +489,10 @@ pub struct RuntimeResources {
     main_graphics: Option<Box<GraphicsResources>>,
     transfers: Option<Box<TransferResources>>,
     short_texts: Option<Box<TextResources>>,
+    // When the full catalogs own the text pages, the short-string file stays
+    // loaded as a read-only cross-check of every byte the catalogs serve there.
+    short_text_shadow: Option<Box<TextResources>>,
+    short_text_shadow_mismatches: AtomicU64,
     text_catalogs: Option<Box<TextCatalogResources>>,
     font_keyboard: Option<Box<FontKeyboardResources>>,
     obj_lists: Option<Box<ObjListResources>>,
@@ -722,11 +726,12 @@ impl RuntimeResources {
                 )?));
             }
         }
-        if let Some((decoded, _)) = files.short_texts.filter(|_| files.text_catalogs.is_none()) {
-            resources.short_texts = Some(Box::new(TextResources::new(
+        if let Some((decoded, _)) = files.short_texts {
+            let texts = Some(Box::new(TextResources::new(
                 decoded.clone(), &source.short_texts.as_ref().unwrap().sources,
                 manifest.resources[7].sha256.clone(),
             )?));
+            if files.text_catalogs.is_none() { resources.short_texts = texts; } else { resources.short_text_shadow = texts; }
         }
         if let Some((decoded, _)) = files.text_catalogs {
             resources.text_catalogs = Some(Box::new(TextCatalogResources::new(
@@ -1243,6 +1248,8 @@ impl RuntimeResources {
             main_graphics: None,
             transfers: None,
             short_texts: None,
+            short_text_shadow: None,
+            short_text_shadow_mismatches: AtomicU64::new(0),
             text_catalogs: None,
             font_keyboard: None,
             obj_lists: None,
@@ -1626,9 +1633,14 @@ impl RuntimeResources {
         self.transfers.as_ref().map(|t| t.stats())
     }
 
-    pub fn text_resident_bytes(&self) -> usize { self.short_texts.as_ref().map_or(0, |t| t.resident_bytes()) }
+    pub fn text_resident_bytes(&self) -> usize { self.short_texts.iter().chain(&self.short_text_shadow).map(|t| t.resident_bytes()).sum() }
     pub fn text_file_sha256(&self) -> Option<&str> { self.short_texts.as_ref().map(|t| t.file_sha256()) }
     pub fn text_stats(&self) -> Option<TextStats> { self.short_texts.as_ref().map(|t| t.stats()) }
+    /// Short-string bytes read through the superseding catalogs, with the
+    /// number of guest reads whose catalog bytes differed from the file.
+    pub fn short_text_shadow_stats(&self) -> Option<(TextStats, u64)> {
+        self.short_text_shadow.as_ref().map(|t| (t.stats(), self.short_text_shadow_mismatches.load(Ordering::Relaxed)))
+    }
 
     pub fn text_catalog_resident_bytes(&self) -> usize { self.text_catalogs.as_ref().map_or(0, |t| t.resident_bytes()) }
     pub fn text_catalog_file_sha256(&self) -> Option<&str> { self.text_catalogs.as_ref().map(|t| t.file_sha256()) }
@@ -1910,6 +1922,14 @@ impl RuntimeResources {
                 Some(f) => f.guest_read(index, rom, prior),
                 None => prior,
             };
+            if let Some(shadow) = &self.short_text_shadow {
+                if let Some(expected) = shadow.guest_read::<N>(index, rom, None) {
+                    let served = prior.unwrap_or_else(|| std::array::from_fn(|i| rom[index + i]));
+                    if expected != served {
+                        self.short_text_shadow_mismatches.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
             let prior = match &self.obj_lists {
                 Some(lists) => lists.guest_read(index, rom, prior),
                 None => prior,
