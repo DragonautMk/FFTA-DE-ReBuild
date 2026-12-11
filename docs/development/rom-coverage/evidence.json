@@ -1371,6 +1371,42 @@
       ],
       "decoded_sha256": "3d327931931b0393db1688595de5444ca4ba5bd695ff1d136d8579f7c7dc3066",
       "sources_sha256": "9877ea4659894d39955e99d27e891f64dc4d7a4059b9e4a2cafb42e261a344df"
+    },
+    "graphics.conditional-compact-obj-animations": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, final-battle snapshot with the caster's job and learned abilities set in RAM, 900 frames: abilities 77-80, 141 and 145 cast, 5,520 bus reads each.",
+      "references": [
+        "docs/changes/2026-12-11-cast-ability-animation-reads.json"
+      ],
+      "decoded_sha256": "cd980e2f6acd462ed00dfc0f9b552521b7aca0fbe876dcdfd44efe42cdcc432c",
+      "sources_sha256": "3a5eb2254ebed0f0eb00c4050358e81a310cd672ca71084b75d4853adf0d65d5"
+    },
+    "graphics.conditional-compact-obj-animations-quinary": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, final-battle snapshot with the caster's job and learned abilities set in RAM, 900 frames: abilities 132 and 214 cast, 2,040 and 1,260 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-cast-ability-animation-reads.json"
+      ],
+      "decoded_sha256": "668de36319d761a367a319e8fe69e28905564f5dc9d281f7fcc87dfc0794532b",
+      "sources_sha256": "c7393c6c38b3d8fb7b51efce5743670be9cdf3d4beed97303cb1284f55956fcc"
+    },
+    "graphics.conditional-compact-obj-animations-senary": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, final-battle snapshot with the caster's job and learned abilities set in RAM, 900 frames: ability 214 cast, 28,586 bus reads.",
+      "references": [
+        "docs/changes/2026-12-11-cast-ability-animation-reads.json"
+      ],
+      "decoded_sha256": "36ec852581be213fdd36d1a0577febbadf9cf715014c01dd9de282d479f7b945",
+      "sources_sha256": "03a797b8dad337fa8294be098dfcaf758d89fa8b8e0e81008d160db34bcc6068"
+    },
+    "graphics.indexed-tilemap-controls": {
+      "ordinary_positive": true,
+      "note": "e392 Linux runc --rom-data, final-battle snapshot with the caster's job and learned abilities set in RAM, 900 frames: ability 136 cast, bank=tilemap-streams indexed_control_bytes=27.",
+      "references": [
+        "docs/changes/2026-12-11-cast-ability-animation-reads.json"
+      ],
+      "decoded_sha256": "d347b3c0b0e52230e09c4498a7d490b3e290fad8216afcc591259a63d7526100",
+      "sources_sha256": "a3a9f78604f2b741a8b13760f43ec63fdf3f15d35bc3c2789a2ffd4c69cdad84"
     }
   },
   "source_only": [

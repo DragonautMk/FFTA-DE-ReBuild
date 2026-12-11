@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "cast-ability-animation-reads",
+ "title": "Read four effect-animation families by casting the abilities that use them",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The reader functions of the remaining families were matched to the task callbacks of the primary task table (`3997b0`, eight-byte records for IDs 1-341) and, through each ability's animation ID (+0x14), to abilities. The race ability lists (`6DF4D4`) and each job's command range (+0x2e/+0x2f) give the job that shows the ability.",
+  "In the final-battle snapshot (slot 2, phase 2) Sandath was given that job, race and command, with every list entry marked learned; the probe then opened Action, the command and the ability, moved the cursor one tile and confirmed. The animation callback ran for 12 of 15 abilities.",
+  "evidence.json: four families gain e392 ordinary-use evidence (3,020 B): graphics.conditional-compact-obj-animations (abilities 77-80, 141, 145), graphics.conditional-compact-obj-animations-quinary (132, 214), graphics.conditional-compact-obj-animations-senary (214) and graphics.indexed-tilemap-controls (136, reported as indexed_control_bytes of the tilemap-streams bank)."
+ ],
+ "validation": [
+  "Probe: --count-calls on each animation callback after the cast inputs; calls for abilities 77-80, 132, 136, 141, 145, 214 and 49, none for 5, 6, 105, 133 and 176.",
+  "recomp runc --rom-data from each prepared state with the same inputs, 900 frames: 5,520 bus reads of the base compact animations, 1,260-2,040 of the quinary bank, 28,586 of the senary bank, indexed_control_bytes=27."
+ ],
+ "limitations": [
+  "Linux only. The caster's job, race, command and learned abilities were set in RAM; the animation code and data are the game's own.",
+  "Ability 49 runs its callback but engine.soil-scene-records still reports no reads; abilities 5, 6, 105, 133 and 176 did not start their animation with these inputs."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}
