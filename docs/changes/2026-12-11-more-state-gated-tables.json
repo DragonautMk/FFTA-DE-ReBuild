@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "date": "2026-12-11",
+ "slug": "more-state-gated-tables",
+ "title": "Read three more small tables by setting the game state their readers test",
+ "kind": "docs",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "evidence.json: gameplay.conditional-item-parameters, engine.white-flowers-isolated-values and gameplay.indexed-halfwords-39a5c8 gain e392 ordinary-use evidence with one RAM value set: the shop's Trade Items list (reader 0806fb08) reads the table for each of the five trade slots at 02001f30, which are empty in the saved shop state; the battle-start law setup 0802ecc8 reads row 0 of 6e8994 only when the story-dependent row byte 02001f6a is 0 (before story flag 0x206; every save has 6); the action handler 080e212c reads 39a5c8 only when the acting unit has bit 0x20 at +0xED."
+ ],
+ "validation": [
+  "Probe --watch-reads with each value set: 6e84e1/6e84e2/6e84f1 (Trade Items), 6e899a..6e89a2 (law rows), 39a5c8 (halfwords).",
+  "Linux recomp runc --rom-data, e392 dataset, from stage/open2/tab/{trade,wf,hw}.ffstate: conditional-item-parameters 10 bus reads (15 B), white-flowers-isolated-values 18 bus reads (36 row bytes), indexed-halfwords-39a5c8 1 bus read."
+ ],
+ "limitations": [
+  "Each scene sets one RAM value; the Trade Items slots hold item IDs taken from the IN-08 inventory, not the shop's own stock. The 3c9460 nibble of white-flowers-isolated-values was not read. Linux only."
+ ],
+ "files": [
+  "docs/development/rom-coverage/evidence.json",
+  "docs/development/rom-coverage/coverage.json",
+  "docs/development/rom-coverage/index.html",
+  "docs/development/ROM_COVERAGE.md"
+ ],
+ "references": [
+  "docs/development/ROM_COVERAGE.md"
+ ]
+}

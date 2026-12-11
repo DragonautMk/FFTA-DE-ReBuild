@@ -1534,6 +1534,33 @@
       "note": "Linux runc, e392: IN-07 day change with story byte 02002190 set to 0x1e; reader 080d3228 reads the threshold table (1 bus read).",
       "decoded_sha256": "b02a0019a8fe571869d4c08dea47b92b64e6b345abd5fe9cffe7c7bf9fd1ccdb",
       "sources_sha256": "41142b69bf2efef5184fafb9c1d7f59fcd1672e459e0c56b910aaf27545b698f"
+    },
+    "gameplay.conditional-item-parameters": {
+      "references": [
+        "docs/changes/2026-12-11-more-state-gated-tables.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: shop Trade Items with the five trade slots at 02001f30 filled; reader 0806fb08 reads the records (10 bus reads).",
+      "decoded_sha256": "24d762eb015b11982d5c3d9e749a120ae3807ef4cafbf369e0953c27420d0dc9",
+      "sources_sha256": "733db6afcffcb8e6335c1bd61ce74cd740cce218963ba1d58ad335e3aa338c9a"
+    },
+    "engine.white-flowers-isolated-values": {
+      "references": [
+        "docs/changes/2026-12-11-more-state-gated-tables.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: battle start with the story-dependent law row byte 02001f6a set to 0; setup 0802ecc8 reads row 0 (18 bus reads). The 3c9460 nibble was not read.",
+      "decoded_sha256": "067cd9af2584103bc505aeb02951d35b937b3274ed6c4564a646e4c6a85445e7",
+      "sources_sha256": "b0839b85a98955f33508aa9a85a8b8aa5f331602ac367c7286c7741024110fd8"
+    },
+    "gameplay.indexed-halfwords-39a5c8": {
+      "references": [
+        "docs/changes/2026-12-11-more-state-gated-tables.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: battle action with bit 0x20 set at +0xED of the acting unit; handler 080e212c reads the table (1 bus read).",
+      "decoded_sha256": "b9edb3bf3cdaab3493e12af44b5a9160a7fde745a52b1b2ac00b7322bf54046e",
+      "sources_sha256": "0de720f57cbb68d234b2e67a7798d612ba8459cd44c38a0829d31362701facba"
     }
   },
   "source_only": [
