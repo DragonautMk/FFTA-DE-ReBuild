@@ -48,31 +48,22 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Launcher: foundation and play/input/audio/video text reviewed; dynamic values/runtime/platform unverified. `docs/changes/2026-11-03-review-launcher-screens-english.json`.
 - Resume: ENGLISH-FIRST-INVENTORY-REVIEW partial: map guide reviewed; ROM guide e26/e27/e31/e32, packet intro and extracted-files/validation clarified. Earlier inventory and remaining ROM guide sections need review. `docs/changes/2026-11-03-clarify-rom-guide-metadata-and-packets.json`.
 
+### ASSET-PIPELINE
+
+- State: active
+- Outcome: partial
+- Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
+- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets}.json`.
+- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), jobs, abilities, missions and the other families (AP-6), mods (AP-7).
+- Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
+
 ### ROM-DATA-FULL-EUR
 
 - State: suspended
 - Outcome: partial
-- Evidence: unit IDs and details of the results below were moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-04-rom-data-full-eur).
-- Ownership: E260 owns E248; E401 ties E291 White Flowers 3,600 code bytes to E246; E170 owns 1,068 lower bytes; E168 owns 261/261 CONTEXT-3AE42C pairs. Code/full coverage, ROMDATA-01-SOIL-UPPER-NATIVE-CONTEXTS, the 3,600 copied-code bytes and ID362 open.
-- E170-GUI-FAILED-DATASET-CLEANUP: lease retains 114 duplicates; Wine drained, three PIDs unreadable (`2myj8gap/cleanup-observation.json`).
-- Verified: E158 reader/CLI; E170 scene, lifecycle, unaligned, identity and GUI; E171–E173, E181–E207, E203–240 and E425–510 Wine; E172/E207/E215/e275 zero residual PASS.
-- Missing: EUR inventory/consumers/ordinary/ABI/extent/indirect calls, 06/07; Linux/USA/native Windows/new32:9 deferred. Protect originals/saves.
-- Failures `kitubxih`/`wamu6k3z` retained; do not repeat locator `l4i2lrcu`.
-- Open threads (their PASS parts are archived): ROMDATA-04-METADATA14-ID1-ALIAS event22/key161 ordinary path, later writes/IWRAM/other producers; title bank other scenes/producers and FIRSTBANK-ZERO; BATTLE-40D300-OTHER other lists; CONTEXT-3AE42C other readers/writers/domain; E134 ordinary hold/default draw; CONTEXT-3710D4 other callers/contexts/ABI and the consumers of e160 SUBSTITUTION-371158 and e161 RANGE-37140C; ADJACENT-371464 other readers/domains; SUBSTITUTION-371158 ordinary/other paths; SUBSTITUTION-ORDINARY other scenes; TEXT-READER-REGISTRY-371068 callbacks, ordinary indices/scenes/platforms; SUBSTITUTION-REMAINING ordinary indices/callbacks; SCRIPT39-REGISTRY-POSES ordinary/domains; SCRIPT39-SPECIAL-POSES full animation/other paths; INDEXED-DIRECT-3AE484/3AE5A4 and INDEXED-DIRECT-ORDINARY other scenes/consumers; CONTEXT-CALLBACK-3AE47C other paths; LANGUAGE-GAP ordinary 30/35 and meaning; Linux/USA (and native Windows for 3AE47C) for each.
-- INDEXED-DS20 waiting: slot65 ancestry unknown; lower priority, rebuild run-ds20-wine.py if needed. Sol xhigh consultations /root/sol_context_callback and /root/sol_indexed_ordinary unconfirmed.
-- Resume: [recovery checklist](ROM_DATA_VALIDATION_RECOVERY_TODO.md), [TODO](ROM_DATA_TODO.md), [inventory](ROM_DATA_INVENTORY.md). Children retain IDs and limits:
-  - `ROMDATA-01-PARAMETER-RECORDS27-DYNAMIC-SOURCES`: 59 writer rows js3rbve5, lists negative/inconclusive m1p_8lhy; live domain, saves, aliases open. `docs/rom_data_gameplay.md`.
-  - `ROMDATA-04-GAMEPLAY-6E84E0-BYTE00`: text screen 78suaoix no token; generated/indirect sources open; no blind Select. `docs/rom_data_gameplay.md`.
-  - `ROMDATA-04-PARAMETER-RECORDS27-ORDINARY`: source/model/runtime/CLI/full pair PASS, unknown ancestry; cheat-free proof open. Ambervale; movement/post-save A negative inl3r0yl/l_97lwxn. `docs/rom_data_gameplay.md`.
-  - Localized table graphics: ordinary trigger/pair PASS, aggregate groups unidentified; all-bank/group/consumer coverage open. `docs/rom_data_ui_graphics.md` ordinary table extension.
-  - `ROMDATA-05-DYNAMIC-RAW-ORDINARY-REACHABILITY` / `ROMDATA-01-LOCALIZED-RAW-DYNAMIC-DOMAIN`: conditional fragments/paths PASS; global domain/ordinary invocation open. Unit320 negative, state2/4/selector diagnosis closed without scene. Archive 59..75, 789..866; no blind navigation.
-  - `ROMDATA-01-OBJ-REMAINING-DRAW-ROOTS`, `ROMDATA-01-OBJ-REMAINING-CONSTRUCTOR-SOURCES`, `ROMDATA-01-OBJ-GRAPHICS-PAYLOADS`: increments PASS; global inventory/consumers open. No repeat 61-truncation; archive 2853..2874, selected family record.
-  - `ROMDATA-05-OBJ-VALIDATION`: equivalence/costs, GUI, archive and USA initializer PASS; native Windows, other catalogs/scenes and normal enablement open. Archive 3945..4087; earlier RSS/space/`ROMDATA-05-BG-SCENES-COSTS` limits superseded by EUR/no-metrics.
-  - Compact OBJ e101..e108: prefixes/model/runtime/CLI, e106/6c6928 selector2 600-frame pair PASS. Other e101..e107 ordinary use, record222/candidate-table/selector33 open. e108/6cc124 IN-19 Roulette selectors0/1 native, 2 interpreter and 1200-frame pair PASS; full animation/selector domain open. Archive 11..65 and ordinary-use record; no repeat.
-  - UI context e109: selector/copy catalog, templates 5/2 pairs PASS; full extent/consumers/all 11 records open. docs/rom_data_ui.md; no repeat.
-  - ROMDATA-04-COMPACT-CATALOG-ORDINARY: Star Cross and IN-08 Red Spring selector5 PASS. Full 29 roots/selectors/animation/consumers open; aggregate counters; leads303/310/312 excluded. docs/rom_data_compact_catalog.md.
-  - `ROMDATA-04-LOOP-COMPACT-CATALOG-ORDINARY`: five-loop source/model/native/CLI PASS; Soil Evidence 6bac28/6c0614, Freezeblink 6babc4, Stardust 6bb574, Blue Screw 6c1e78 selector6 Wine pairs PASS. Other banks, full animation/domain open. docs/rom_data_compact_catalog.md.
-  - `ROMDATA-01-EUR-BIOS-LZ77-208CE-TABLE`: waiting for a nonzero original variant or generic base. E599 `v7dgs0xl` proves known writers; 162 variant words zero.
+- Verified: EUR extraction e392-d391: all 185 identified families served at runtime, 180 read in play (ROM_COVERAGE.md). User accepted the existing Wine validation as sufficient on 2026-12-12.
+- Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
+- Resume: only for a concrete bug or when an ASSET-PIPELINE family needs one child. Keep the E170 lease and the retained failures; do not repeat locator `l4i2lrcu`.
 
 ### ROMDATA-05-WINE-DBUS-PENDING-CALL
 
@@ -81,15 +72,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Verified: installed Wine 10 guard matches MR7302 (`ijsvoxgk`); local backport and leased wrapper `s10dafvr`/`25z4y70w` PASS. Blue Screw 600 frames quiet (`hrc9ivgq`, parser FAIL reconciled `qxfzqz9z`); server drained. Sol `/root/sol_wine_overlay_build` xhigh requested/unconfirmed.
 - Missing: compatible corrected system runtime and authorization for shared update; exact event, physical Bluetooth and asynchronous property updates. Parent and deferred platforms remain open.
 - Resume: use opt-in wrapper for affected Wine units; when system correction is available, confirm guard and rerun affected Wine path without assertion, with server drain. `ROM_DATA_VALIDATION.md`.
-
-### ROMDATA-REVIEW-E392
-
-- State: active
-- Outcome: partial
-- Selected: 2026-12-10, user asked to extract/connect the largest tables first.
-- Verified: no large unidentified table left (3.85 MB unclassified = 2.58 MB padding, ~1.17 MB code area, ~160 KB scattered). e392 ordinary-use evidence via Linux runc --rom-data: 44.90% -> 76.11% ordinary extents, 44 -> 174/185 families, in twenty passes (records 2026-12-10-*, 2026-12-11-*; summary in ROM_COVERAGE.md). Scene finders: probe --count-calls on reader functions, probe --watch-reads 08000000-0a000000 filtered by stage/open2/scan/negranges.json (filt.py), and ability casts from fin/s2b via stage/open2/abl/inj.py (task table 3997b0, ability +0x14). Background screen banks: event task 413 (opcode 90 param 51, events 1/2 = new-game opening); read via slot-4 ending with --set-reg 8128af4:0:32 (stage/open2/bsb/b.ffstate). Probe accepts `boot` (stage/open2/boot/tut.ffstate = snowball tutorial). Tone banks: unused instruments forced via --set-reg 81483ee:3:N from boot (A@200), states stage/open2/tone/bN.ffstate, WAVs in stage/open2/tone/wav. Short strings: runtime cross-check shadow under text.catalogs (no byte gain). Boss/summon animations: stage/open2/abl/trace.py (range -> task -> ability), who.py, swap via --set-reg 80d08a8:0:ANIM then save ~610 frames (stage/open2/abl/sw/cNNN). Gate-forced tables: stage/open2/tab/*.ffstate (RAM value set, then runc). m4a-extended-dispatch classified unused. 16 families (~6 KB) remain; membership tables (getter 08132e1c via 0809c924/080a92b8) not reached yet.
-- Missing: families still without reads: unit-obj-script-registry-generic/special, script39-registry-poses, layered-obj-animations, event script 147 (other opcode-98 user, not reached), small tables; background screen banks and tone banks read only with forced inputs; Windows/Wine pair not run.
-- Resume: stage/romdata-review-e392 (recomp audit build, out/rom.so, resources/, parse.py, *.input); add scenes that start battles from the world map or use alternate palettes; counters for counter-less families need code.
 
 ## Incomplete tasks and open criteria
 
@@ -182,9 +164,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROMDATA-REVIEW-E392 (ordinary-use review of e392 families, Linux).
-- Last verified result: public coverage 76.11% ordinary extents, 174/185 families.
-- Remaining work: families without reads or without counters (see task).
-- Errors or blockers: external target/out unmounted, so the Docker coverage launcher cannot run; host rom_coverage.py used instead.
-- Next action: remaining small tables (~20 KB) or a Windows/Wine pair of the e392 scenes; event 147.
-- References: stage/romdata-review-e392/coverage20/coverage.json; stage/romdata-review-e392/run2-*.log; docs/changes/2026-12-10-review-e392-ordinary-use.json.
+- Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
+- Last verified result: items export, build and load as JSON; a Bronze Helm at 1234 gil shows 863 after the 30% discount and the purchase takes 863.
+- Remaining work: AP-6 jobs, abilities, missions, then graphics, maps, audio and events; small leftovers in AP-2..AP-5; mods (AP-7).
+- Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
+- Next action: AP-6 jobs in the same form as `item_assets.rs`; first edit one base statistic. Shop scene used for items: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate`.
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/asset_pack.md; docs/changes/2026-12-12-item-assets.json.
