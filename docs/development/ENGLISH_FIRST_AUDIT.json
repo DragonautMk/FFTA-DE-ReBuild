@@ -1895,7 +1895,7 @@
     }
   ],
   "next_actions": [
-    "Continue reviewing the remaining ROM-data inventory and validation guides; the ROM data plan has completed its English-language pass and compatibility checks.",
+    "Continue reviewing the remaining ROM-data inventory and validation guides; the ROM data plan has completed its English-language pass and compatibility checks. Main ROM guide introduction, selected revision summaries and historical dataset claims are clarified; the unit OBJ initial-pose sections have restored spacing. Both guides still need broader review.",
     "Audit remaining offline exporters, CLI/tool messages and source-generated metadata; campaign, artifact and coverage fixed templates are translated.",
     "Translate remaining technical/debug/development guides in bounded sections, preserving anchors, commands, IDs and validation limits.",
     "Audit remaining dynamic report metadata, console/tooling text, source comments and all other maintained content across both trees.",
@@ -2135,6 +2135,9 @@
     "docs/changes/2026-11-03-restore-terrain-raster-guide-spacing.json",
     "docs/changes/2026-11-03-review-map-guide-english.json",
     "docs/changes/2026-11-03-restore-rom-guide-limits-spacing.json",
-    "docs/changes/2026-11-03-clarify-rom-guide-metadata-and-packets.json"
+    "docs/changes/2026-11-03-clarify-rom-guide-metadata-and-packets.json",
+    "docs/changes/2026-12-12-clarify-rom-guide-early-runtime.json",
+    "docs/changes/2026-12-12-clarify-rom-guide-historical-scope.json",
+    "docs/changes/2026-12-12-restore-unit-obj-initial-pose-spacing.json"
   ]
 }

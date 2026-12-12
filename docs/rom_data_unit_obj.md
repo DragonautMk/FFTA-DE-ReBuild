@@ -1,8 +1,8 @@
 # European unit OBJ source models
 
 This bounded family covers the normal unit graphics path, separate from the
-[custom OBJ word banks and UI lists](rom_data_obj.md). EUR schema1/extractor57/
-decoder56 publishes `unit-obj-initial-pose.json`, resource
+[custom OBJ word banks and UI lists](rom_data_obj.md). EUR schema 1/extractor 57/
+decoder 56 publishes `unit-obj-initial-pose.json`, resource
 `graphics.unit-obj-initial-pose`, with actual metadata52/14 dependencies.
 USA remains e8-d7. The later EUR e58-d57 generation retains this complete
 family and adds [Color-Mode unit/UI palettes](rom_data_color_palettes.md). Other
@@ -10,54 +10,54 @@ poses, parts, sprite IDs and further palette producers remain open.
 The separate [equipment pose model](#equipment-poses-source-model) follows the
 item/action producer. EUR e59-d58 now publishes and consumes its typed fields;
 [targeted Wine lifecycle/native checks](#equipment-managed-publication-and-runtime-reads)
-pass. Actual production CLI create/no-write reuse and the authorized copiedEUR
-Polly→Hildegard Fight500positive ordinary fullpair now pass below.
+pass. Actual production CLI create/no-write reuse and the authorized copied EUR
+Polly→Hildegard Fight500 positive ordinary full pair now pass below.
 
 ## Original source contract
 
 The exact EUR image is authenticated before parsing. Original `0802D394`
 obtains its sprite ID through `080233A8` → `080CF144`, stores that ID in a live
-task and calls `08022788` at `0802D3F8` with full-word animation0 and part0.
-`080CF144` reads property4 of the existing metadata52 job records, or halfword04
+task and calls `08022788` at `0802D3F8` with full-word animation 0 and part 0.
+`080CF144` reads property 4 of the existing metadata52 job records, or halfword 04
 of the existing metadata14 special-unit records. These are actual producer
 dependencies, not new copies of their source bytes.
 
-The 110 declared route0 job records with a concrete ID and93 special-unit
-records project121 distinct sprite IDs:0..123 except42/112/117. Four routeFF
-job records follow the live alternate job. Job0/1 contain65535; their live use
+The 110 declared route 0 job records with a concrete ID and 93 special-unit
+records project 121 distinct sprite IDs: 0..123 except 42/112/117. Four route FF
+job records follow the live alternate job. Job 0/1 contain 65535; their live use
 and any sentinel contract are unproved, so this projection exports no graphics
 from those values. Neither the producer extents nor these IDs are guest bounds.
 Other IDs and later RAM changes must retain the original lookup behavior.
 
-Original `08022174` reads a root from `08394834 + 4*sprite_id`. Animation0/part0
+Original `08022174` reads a root from `08394834 + 4*sprite_id`. Animation 0/part 0
 selects precisely its first pointer. Only that four-byte cell is owned;
 adjacent actions/parts are not inferred from spacing. The result has a u16
-frame count, two preserved opaque header bytes and counted20-byte frames.
-This projection contains121 sequences and477 frames, all operation1.
+frame count, two preserved opaque header bytes and counted 20-byte frames.
+This projection contains 121 sequences and 477 frames, all operation 1.
 
 Each frame retains a u32 pixel offset, a u32 object-list offset, a duration,
 an operation and ten exact trailing bytes. `08022254` resolves the object list
-at `08A50020 + object_offset`. Six lists contain31 objects in the established
+at `08A50020 + object_offset`. Six lists contain 31 objects in the established
 counted six-byte OAM format; the model reuses its lossless attribute decoder.
 Original `080221D4` sums transfer tile counts from shape and size: square
-counts1/4/16/64; every nonzero shape, including reserved shape3, uses2/4/8/32.
+counts 1/4/16/64; every nonzero shape, including reserved shape 3, uses 2/4/8/32.
 These are transfer branches, not a new PPU interpretation. The cached count
-is a u16; LSLS19/LSRS16 then computes the DMA word count without a new limit.
+is a u16; LSLS 19/LSRS 16 then computes the DMA word count without a new limit.
 
 The source is `08898A40 + pixel_offset`, copied directly to
 `06010000 + 32*live_tile_position`. `08000B14` constructs a live DMA command;
 `08000800` executes the queue through the real registers. Neither function is
-a decompressor. The333 distinct requests contain135168 raw4bpp bytes, decoded
-into4224 tiles of8×8 palette indices. Every nibble remains intact; no RGBA
+a decompressor. The 333 distinct requests contain 135168 raw 4bpp bytes, decoded
+into 4224 tiles of 8×8 palette indices. Every nibble remains intact; no RGBA
 image replaces indexed data or the live palette.
 
-The exact source plan owns415 nonoverlapping ranges/146358 bytes:484 directory,
-484 first-index,10024 sequence,198 object-list and135168 pixel bytes. Only
+The exact source plan owns 415 nonoverlapping ranges/146358 bytes: 484 directory,
+484 first-index, 10024 sequence, 198 object-list and 135168 pixel bytes. Only
 adjacent requests with the same role merge. No gap, padding or following table
 is exported. Concatenating ranges in offset order gives SHA-256
 `397b721c18a26cd080f0835e056f9af411b2c3ab34cfef8bc47291ca17dd490b`.
-All ranges are disjoint from the51 authenticated e56 resource owners. The
-static contract passes94 instruction,13 BL and6 literal fingerprints.
+All ranges are disjoint from the 51 authenticated e56 resource owners. The
+static contract passes 94 instruction, 13 BL and 6 literal fingerprints.
 
 ## Typed model and reduced Wine validation
 
@@ -74,21 +74,21 @@ One Windows frontend test build is warning-free. One new exact Wine filter in
 the [source oracle](../crates/recomp/src/rom_data/unit_obj_initial_pose_model_tests.rs)
 passes on its first execution:
 
-- All415 source spans, independent field/hash expectations, JSON roundtrip and
+- All 415 source spans, independent field/hash expectations, JSON roundtrip and
   eleven shape/unknown-field/coherent-edit guards.
-- All121 complete original `08022E20` reset paths, plus one actual `08022788`
+- All 121 complete original `08022E20` reset paths, plus one actual `08022788`
   constructor prefix before allocation. Predicted task bytes, untouched RAM,
   stack and callee-preserved registers match their declared endpoints.
-- All477 original scheduler → operation1 → queue → DMA3 uploads. All VRAM
-  matches the decoded tiles;135168 distinct source bytes are copied. RAM
+- All 477 original scheduler → operation 1 → queue → DMA3 uploads. All VRAM
+  matches the decoded tiles; 135168 distinct source bytes are copied. RAM
   outside declared task/pool/queue fields remains unchanged.
-- Sixteen original shape/size probes, including every reserved-shape3 branch.
+- Sixteen original shape/size probes, including every reserved-shape 3 branch.
 
-Observed original load sites cover9393 distinct nonpixel bytes; DMA covers all
-135168 pixel bytes. The1797 preserved but unread bytes in these probes are242
-opaque header bytes,1431 frame-tail bytes and124 OAM bytes unused by the tile
+Observed original load sites cover 9393 distinct nonpixel bytes; DMA covers all
+135168 pixel bytes. The 1797 preserved but unread bytes in these probes are 242
+opaque header bytes, 1431 frame-tail bytes and 124 OAM bytes unused by the tile
 counter. Reconstruction covers them; ordinary consumption is not established.
-The245830 instructions/499 PCs are coverage only.
+The 245830 instructions/499 PCs are coverage only.
 
 The frozen test executable has SHA-256
 `1d759b0dd687a94364142f67422d8c4423122771b7ae741057559e08d32f37de`.
@@ -105,7 +105,7 @@ campaign.
 
 ## Managed publication and direct runtime reads
 
-EUR e57-d56 contains53 generation files/52 resources. All51 earlier decoded
+EUR e57-d56 contains 53 generation files/52 resources. All 51 earlier decoded
 files, resource records and coverage entries are identical; e56 generations
 remain available. The new file is identical to the accepted source model,
 SHA-256 `f26afe300dd906b06ffeb048f5c1d88d0ed02744f0d91be645e263acd2474bd7`.
@@ -113,7 +113,7 @@ Its dependencies are `gameplay.linked-metadata52` and
 `gameplay.linked-metadata14`; producer links are checked before attachment.
 
 The [immutable runtime owner](../crates/gba-core/src/rom_data/runtime/unit_obj_initial_pose.rs)
-retains typed bindings, frames, OAM fields and8×8 indexed tiles. Directory/index
+retains typed bindings, frames, OAM fields and 8×8 indexed tiles. Directory/index
 words and header/frame/object bytes come from those fields; pixel bytes are
 formed from two decoded palette indices. Temporary source-reconstruction
 buffers are discarded after authentication. Exact per-byte segments establish
@@ -131,29 +131,29 @@ pass on their first executions:
   transactionally, retaining the previous owner and complete state. Interrupted
   publication, create/reuse/repair/move and e56 retention pass. Load/Undo,
   backup recovery and Restart retain the shared owner with its files unavailable.
-- All146358 owned bytes are read with raw source bytes altered:484 directory,
-  484 index,484 header,9540 frame,198 OAM and135168 pixel bytes; all121 sequences
-  are covered. The earlier OBJ owner in the same page serves its own four bytes
+- All 146358 owned bytes are read with raw source bytes altered: 484 directory,
+  484 index, 484 header, 9540 frame, 198 OAM and 135168 pixel bytes; all 121
+  sequences are covered. The earlier OBJ owner in the same page serves its own four bytes
   with no charge to this family.
 - Thirty original/interpreter/compiled paths match complete states and guest
   clocks: three resets, raw ID/animation lookup, constructor prefix, six sampled
   scheduler uploads, six original DMA executors, a modified live RAM frame and
-  typed/raw/previous-owner reader probes. All146358 new raw bytes and20 old OBJ
+  typed/raw/previous-owner reader probes. All 146358 new raw bytes and 20 old OBJ
   bytes are altered during the relevant checks. The compiled read APIs charge
   aggregate bytes `[28,20,8,127,164,1]` for directory/index/header/frame/OAM/pixels.
   The single compiled pixel-reader probe is distinct from actual compiled DMA
   execution, whose full VRAM/state/clock equivalence is checked separately.
-- All415 source edges, byte/halfword/unaligned-word APIs, three ROM mirrors,
+- All 415 source edges, byte/halfword/unaligned-word APIs, three ROM mirrors,
   real-BIOS bus mode, CpuSet/FastSet and DMA preserve source routing. A mixed
-  transfer crosses2 new bytes,1276 raw bytes and8 previous OBJ bytes; SWI and
-  DMA charge exactly2/8 to the respective owners. An unaligned API word retains
+  transfer crosses 2 new bytes, 1276 raw bytes and 8 previous OBJ bytes; SWI and
+  DMA charge exactly 2/8 to the respective owners. An unaligned API word retains
   two deliberately edited raw bytes beside two decoded bytes.
 
 The frozen core/frontend tests have SHA-256
 `7a95a9115937bab2ccb9b73cf60dadf6a1db5b3d2634dd785d50f9f34487516c` /
 `d0995de8ccfc90d5ddf7b197b4c0b02ea0b251038a524dfec35955983d8470cd`.
-The706 hash/mtime guards and eight compiled inputs pass. The3542 instructions,
-496 PCs and177 native dispatches are coverage only. Source/model/old-family
+The 706 hash/mtime guards and eight compiled inputs pass. The 3542 instructions,
+496 PCs and 177 native dispatches are coverage only. Source/model/old-family
 oracles were not repeated. Evidence under ignored
 `target/rom-data-unit-obj-initial-pose-runtime/` includes
 `windows-managed-build.json`, `windows-managed-results.json`,
@@ -164,7 +164,7 @@ the runtime dataset identity reported by the loader is
 `ab9286b25a85d46c8b80a967399b948072bdc8d514c5b5902b48cca89996c1ae`.
 
 The targeted scope is distinct from ordinary use below. Whole unit/allocator
-ABI, other animation/part/sprite sources, new32:9 scenes and new Linux/USA/native
+ABI, other animation/part/sprite sources, new 32:9 scenes and new Linux/USA/native
 Windows coverage remain open. No performance or storage campaign was run.
 
 ## Production CLI and positive ordinary Party scene
@@ -176,8 +176,8 @@ the existing Cargo-output invalidation touches only main.rs's mtime, with its
 content unchanged. No source/model/managed/native checks were repeated.
 
 Three actual CLI processes under Wine create e57, reuse it without writes and
-run from an unrelated working directory with the retained native cache. All53
-generation files match the accepted managed files. All55 managed file hashes
+run from an unrelated working directory with the retained native cache. All 53
+generation files match the accepted managed files. All 55 managed file hashes
 and mtimes remain unchanged on reuse and replay. The actual generation is
 `generation-ZV0TqS`, with the same runtime identity and manifest file hash above.
 
@@ -185,17 +185,17 @@ The existing authentic EUR worldmap snapshot has SHA-256
 `7701a360c2836d8ce1bac59288786cd34922046163048aa32dfa1f09fadcac9a`; its unchanged
 Party-unit input has SHA-256
 `bf757e6957e596ba823c9063284c51b6e8766408dbb29247d625869aabae1dfc`.
-The320-frame transition opens the Party unit screen and its animated preview;
-the240×160 endpoint was inspected. This newly tests unit-pixel consumption in
+The 320-frame transition opens the Party unit screen and its animated preview;
+the 240×160 endpoint was inspected. This newly tests unit-pixel consumption in
 e57 while preserving the earlier UI-family acceptance for the same fixture.
 There was no new gameplay snapshot, navigation, input or payload edit.
 
-The CLI locator reads10962 aggregate new bytes:8 directory,16 index,4 header,
-252 frame,7162 OAM and3520 pixel bytes, with8170 bus reads/two sequences. Its
+The CLI locator reads 10962 aggregate new bytes: 8 directory, 16 index, 4 header,
+252 frame, 7162 OAM and 3520 pixel bytes, with 8170 bus reads/two sequences. Its
 positive pixel gate is independent of earlier metadata/UI resource use.
 
-One Wine full pair on exactly the same320 frames, actual CLI dataset and frozen
-`d0995de8..` test executable passes. Every initial and frame4519→4839 complete
+One Wine full pair on exactly the same 320 frames, actual CLI dataset and frozen
+`d0995de8..` test executable passes. Every initial and frame 4519→4839 complete
 machine state, guest clock, central/wide image, OAM and dispatch result matches.
 Mixed/PSG/FIFO/bitwise-HLE audio matches with sample counts
 `[702240,702240,84480,84480,702164]`. The same pixel/source counters are positive;
@@ -207,8 +207,8 @@ Private evidence is under `target/rom-data-unit-obj-initial-pose-cli/`:
 `windows-build.json`, `windows-cli-no-write.json`, `windows-cli-summary.json`,
 `windows-scene-result.json` and `windows-party-unit-full-state-audio.log`.
 Source/model/managed/native/actual CLI/positive ordinary criteria are closed for
-this declared projection. The other119 ordinary sequences remain targeted-only;
-other poses/parts/IDs/palettes, whole unit/allocator ABI, new32:9/Linux/USA/native
+this declared projection. The other 119 ordinary sequences remain targeted-only;
+other poses/parts/IDs/palettes, whole unit/allocator ABI, new 32:9/Linux/USA/native
 Windows remain open. There was no performance, startup/RSS or storage campaign.
 
 ## Equipment poses: source model

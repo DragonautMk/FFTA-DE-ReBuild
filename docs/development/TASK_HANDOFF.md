@@ -46,15 +46,15 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Verified: previous runtime/report/guide/export units accepted, including shared debug guides. Command/event consoles and operation cards use English/Italian presentation; targeted tests PASS. Audit: 356 reviewed files, 9 Markdown pending; upstream decision plan translated with legacy anchors.
 - Missing: remaining documentation (ROM guide e11–e25, e28–e30, e33–e34, e37–e41, e44–e61 and e66–e76 clarified; rest pending), other dynamic report producers/metadata, helper/test modules, tools/build text, source comments and full audit across both trees. Planned-task checklist/reference translated and synchronized. Preserve optional locales, imported content and immutable history. Focus choice diagnostics follow English/Italian; preserve active DBG2 work. DBG2 checklist and TSV matched at last review; reconcile future concurrent changes. The handoff audit hash is volatile; saved ROM coverage JSON/HTML reconciled. Do not repeat the lost character diff.
 - Launcher: foundation and play/input/audio/video text reviewed; dynamic values/runtime/platform unverified. `docs/changes/2026-11-03-review-launcher-screens-english.json`.
-- Resume: ENGLISH-FIRST-INVENTORY-REVIEW partial: map guide reviewed; ROM guide e26/e27/e31/e32, packet intro and extracted-files/validation clarified. Earlier inventory and remaining ROM guide sections need review. `docs/changes/2026-11-03-clarify-rom-guide-metadata-and-packets.json`.
+- Resume: ENGLISH-FIRST-INVENTORY-REVIEW partial: map guide reviewed; ROM guide introduction, e9/e10/e26/e27/e31/e32, packet intro and extracted-files/validation clarified; stale early dataset counts/guards marked historical. Unit OBJ initial-pose sections have restored spacing; remaining guides and inventory need review. `docs/changes/2026-12-12-restore-unit-obj-initial-pose-spacing.json`.
 
 ### ASSET-PIPELINE
 
 - State: active
 - Outcome: partial
 - Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
-- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets}.json`.
-- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), jobs, abilities, missions and the other families (AP-6), mods (AP-7).
+- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets,job-ability-mission-assets,mod-guide-mission-fields,unit-palette-assets}.json`.
+- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), other palettes, sprites, maps, fonts, audio and events (AP-6), mods (AP-7).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ROM-DATA-FULL-EUR
@@ -165,8 +165,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
-- Last verified result: items export, build and load as JSON; a Bronze Helm at 1234 gil shows 863 after the 30% discount and the purchase takes 863.
-- Remaining work: AP-6 jobs, abilities, missions, then graphics, maps, audio and events; small leftovers in AP-2..AP-5; mods (AP-7).
+- Last verified result: unit palettes as JSON with their menu copies, and each job's palette choice; edits appear on the map, in menus and in battle (Linux `runc`).
+- Remaining work: AP-6 sprites, other palettes, maps, fonts, audio and events; small leftovers in AP-2..AP-5; mods (AP-7).
 - Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
-- Next action: AP-6 jobs in the same form as `item_assets.rs`; first edit one base statistic. Shop scene used for items: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate`.
-- References: docs/development/ASSET_PIPELINE_TODO.md; docs/asset_pack.md; docs/changes/2026-12-12-item-assets.json.
+- Next action: AP-6 sprites and tiles as indexed PNG, first edit one portrait with its palette. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/fin/p3-a.ffstate` (battle, spell list).
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-unit-palette-assets.json.

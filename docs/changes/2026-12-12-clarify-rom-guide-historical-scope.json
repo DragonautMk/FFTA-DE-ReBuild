@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "clarify-rom-guide-historical-scope",
+  "title": "Clarify historical ROM dataset documentation",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Distinguish early resource inventories, dataset revisions and input guards from the current EUR extractor and link to later coverage and asset pack documentation."
+  ],
+  "validation": [
+    "Checked extractor and decoder constants against the current source, verified the EUR coverage reference, and compared the immediate guide preimage for unchanged fenced examples, headings and existing link destinations."
+  ],
+  "limitations": [
+    "Documentation-only review; no build, extraction, gameplay or platform validation. Historical results retain their original scope; the broader English-first audit remains open."
+  ],
+  "files": [
+    "docs/rom_data.md",
+    "docs/development/ENGLISH_FIRST_AUDIT.json"
+  ],
+  "references": []
+}

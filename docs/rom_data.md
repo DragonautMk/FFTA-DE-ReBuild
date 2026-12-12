@@ -212,24 +212,28 @@ poses and palettes and new Linux, USA and native Windows checks remain open; no
 performance measurements.
 
 The desktop developer CLI extracts, verifies and prepares OBJ dimensions, BG
-descriptors, base/alternate palettes and `graphics.bg-packet-programs` from an
-exact supported source profile. New packet integration is verified for EUR on
-Wine; Linux/USA checks remain pending under the current user priority. `play --rom-data` directly consumes OBJ dimensions and
-the authenticated BG descriptor metadata and base-palette banks. Palette BIOS
-HLE reads decoded banks; CPU/DMA/native and guest BIOS reads use an exact
-file-derived source view. Alternate palettes are source-verified during
-activation and directly serve the original custom decoder: literal source
-bytes come from typed banks, while headers/tokens retain authenticated metadata.
-No guest decompression instruction or write is skipped. EUR packet programs now
-serve source literals from typed words and existing LZ77HLE body writes from
-the immutable decoded model, reporting `runtime=decoded`. USA remains
-`runtime=verified-only` until its consumer checks.
-EUR additionally prepares `graphics.bg-main-graphics` as the seventh fixed
-file introduced under `v1/e9-d8`; its retained typed words now serve custom-codec literal
-reads with `runtime=decoded`, preserving original control bytes and guest work.
-EUR `v1/e10-d9` added an eighth `graphics.bg-transfer-programs` file;
-its typed controls and tile words now serve CPU/DMA/native reads with
-`runtime=decoded`, preserving original frame countdowns/flags and partial DMA.
+descriptors, base and alternate palettes, and `graphics.bg-packet-programs` from
+an exact supported source profile. Packet integration has been verified for EUR
+on Wine; Linux and USA checks remain pending under the recorded user priority.
+
+With `play --rom-data`, the game directly consumes OBJ dimensions, authenticated
+BG descriptor metadata and base-palette banks. Palette BIOS HLE reads decoded
+banks; CPU, DMA, native and guest BIOS reads use an exact file-derived source
+view. Alternate palettes are source-verified during activation and feed the
+original custom decoder: literal source bytes come from typed banks, while
+headers and tokens retain authenticated metadata. No guest decompression
+instruction or write is skipped.
+
+EUR packet programs serve source literals from typed words and existing LZ77HLE
+body writes from the immutable decoded model, reporting `runtime=decoded`. USA
+remains `runtime=verified-only` until its consumer checks.
+
+EUR introduced `graphics.bg-main-graphics` as the seventh fixed file in
+`v1/e9-d8`. Its retained typed words serve custom-codec literal reads with
+`runtime=decoded`, preserving original control bytes and guest work. EUR
+`v1/e10-d9` added an eighth file, `graphics.bg-transfer-programs`; its typed
+controls and tile words serve CPU, DMA and native reads with `runtime=decoded`,
+preserving original frame countdowns, flags and partial DMA.
 EUR `v1/e11-d10` added a ninth `text.short-strings` file with 535 strings
 and 65 referenced glyph slots/widths, now directly consumed as `runtime=decoded`.
 EUR `v1/e12-d11` added the tenth file `text-catalogs.json`/`text.catalogs`,
@@ -695,7 +699,11 @@ To inspect the colors in an existing dataset, start with the palette example
 in the [extracted resource viewer checklist](development/ROM_DATA_VIEWER_TODO.md).
 That guide also describes Docker commands for generating the offline viewer.
 
-The output directory contains `manifest.toml`, `obj-dimensions.toml`,
+The output directory includes the early resource files listed below. This list
+is not an inventory of every file in the current dataset; see the
+[ROM coverage map](development/ROM_COVERAGE.md) for the later EUR families.
+
+The early files include `manifest.toml`, `obj-dimensions.toml`,
 `bg-descriptors.json`, `bg-base-palettes.json`, `bg-alternate-palettes.json` and
 `bg-packet-programs.json`, plus EUR's `bg-main-graphics.json` and
 `bg-transfer-programs.json`, `short-texts.json`, `text-catalogs.json`,
@@ -712,10 +720,11 @@ The manifest records
 schema/extractor/decoder revisions, exact source ROM identity, regional profile,
 decoded coverage, file hash, dependency IDs and the original ranges/hashes.
 Both regional direct tables and copied aliases are verified independently.
-Extractor 21/decoder 20 (EUR) and 8/7 (USA) store all 162 base palettes as
-readable JSON banks of 16 full u16 words, plus the exact consumed source representation for compatibility
-reads. Source aliases and bit 15 are preserved. Earlier e7/e6/e5/e4/e3/e2/e1 datasets
-remain in separate namespaces. Manifest schema stays 1; current formats are
+The historical extractor 21/decoder 20 (EUR) and 8/7 (USA) datasets store all
+162 base palettes as readable JSON banks of 16 full u16 words, plus the exact
+consumed source representation for compatibility reads. Source aliases and bit 15 are preserved. Earlier e7/e6/e5/e4/e3/e2/e1 datasets
+remain in separate namespaces. Manifest schema stays 1; the formats listed here
+belong to those early resource families:
 OBJv1, `bg-descriptors-json-v2`, `bg-base-palettes-v2-json`,
 `bg-alternate-palettes-v1-json`, `bg-packet-programs-v1-json` and EUR
 `bg-main-graphics-v1-json`, `bg-transfer-programs-v1-json`, `short-texts-v1-json`,
@@ -748,8 +757,9 @@ listed below. The reader uses fixed
 relative file names, rejects symlink files and
 directories, and validates the complete manifest against the selected source.
 Edited dimensions or descriptors remain invalid even if their file hashes are
-updated in the manifest: base data must reconstruct the original source exactly. Mods
-will need a separate loader and compatibility identity.
+updated in the manifest: base data must reconstruct the original source exactly.
+The [asset pack contract](asset_pack.md) describes the separate format and
+compatibility identity for modified assets.
 
 The commands print `ROM_DATA action=created|reused|verified|repaired`, source/profile,
 schema and decoded coverage. `runtime=offline` identifies these offline commands;
@@ -757,11 +767,12 @@ OBJ, BG metadata, base and alternate palette gameplay each report `runtime=decod
 source/file/dataset identities and usage counters. Packet programs report
 `runtime=decoded` for EUR and `verified-only` for USA; EUR main graphics report
 `decoded`, with all source/file data authenticated before activation.
-The declared partial catalogs leave further sprite pixels, text, maps,
-gameplay tables and audio assets to export and migrate.
-The [bounded EUR short-text/font model](rom_data_text.md) now participates in
-managed preparation, complete-set authentication and direct CPU/DMA/native
-source reads. Complete text/font catalog and gameplay scene coverage remain open.
+These early catalogs do not describe the later sprite, text, map, gameplay and
+audio resource families. The [bounded EUR short-text/font model](rom_data_text.md)
+participates in managed preparation, complete-set authentication and direct
+CPU/DMA/native source reads. This historical result alone does not establish
+complete text/font or gameplay scene coverage. See the
+[ROM coverage map](development/ROM_COVERAGE.md) for later EUR evidence and limits.
 
 ## Managed preparation and startup
 
@@ -775,10 +786,11 @@ back to installed storage when its own directory is unwritable.
 Managed layout is `<root>/<source-sha256>/v<schema>/e<extractor>-d<decoder>/`.
 This revision directory contains a persistent `prepare.lock`, immutable
 `generation-*` directories and a small `current` file containing only the
-selected generation's relative name. Current revisions are EUR `v1/e40-d39`
-and USA `v1/e8-d7`;
-all previous revision directories are retained. Each generation contains the
-same33EUR/six USA files as offline extraction. Source identity is rehashed from
+selected generation's relative name. The previously documented EUR
+`v1/e40-d39` generation had 33 files; USA `v1/e8-d7` had six. The current EUR
+extractor and decoder revisions in this checkout are `e392-d391`. Previous
+revision directories are retained. Each generation contains the files produced
+by offline extraction for its revision. Source identity is rehashed from
 the selected ROM contents at every preparation; file name or mtime cannot
 substitute another source. Region and schema/decoder changes select separate
 directories and retain previous versions.
@@ -892,7 +904,9 @@ they are not compression targets. The historical e3 cost observations remain
 recorded, without further formatting or packing work to meet their former disk
 budget. [Current JSON revision and checks](rom_data_graphics.md#readable-json-datasets).
 
-Current input guards are 16 MiB manifest, 16 KiB OBJ, 256 KiB descriptors,
+The following historical input guards cover the early families described here;
+they are not a complete list of current limits: 16 MiB manifest, 16 KiB OBJ,
+256 KiB descriptors,
 1 MiB base palettes, 4 MiB alternate palettes, 64 MiB packet programs, 32 MiB each for
 EUR main graphics and transfer programs, 8 MiB short texts, 512 MiB broad text catalogs,
 16 MiB complete font, 1 MiB name keyboard, 4 MiB each for static OBJ lists and
@@ -907,9 +921,9 @@ old generations are retained. No compression/space tuning is performed.
 [Alternate codec](rom_data_graphics.md#typed-alternate-palette-codec) and
 [managed checks](rom_data_graphics.md#managed-alternate-palette-datasets).
 
-The user's current priority is functional migration without performance
-measurement or space-reduction work; optimization comes later. Prior benchmark/
-RSS limits and results are historical, and no performance campaign should be
+The earlier functional migration prioritized functionality over performance
+measurement or space-reduction work. Prior benchmark/RSS limits and results are
+historical, and no performance campaign should be
 resumed from an older next-action line. Guest clock/state/audio correctness,
 source provenance and save/native compatibility checks remain required.
 

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "restore-unit-obj-initial-pose-spacing",
+  "title": "Restore spacing in the unit OBJ initial-pose guide",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Restore missing spaces throughout the unit OBJ initial-pose source, model, runtime and ordinary-use sections so the evidence and its limits are readable."
+  ],
+  "validation": [
+    "Compared the immediate preimage: non-whitespace content, inline code, headings and Markdown destinations are unchanged; reviewed the selected diff."
+  ],
+  "limitations": [
+    "Documentation-only readability change; no builds, ROM exploration, extraction or runtime validation. Remaining unit OBJ sections and the wider English-first audit are open."
+  ],
+  "files": [
+    "docs/rom_data_unit_obj.md",
+    "docs/development/ENGLISH_FIRST_AUDIT.json"
+  ],
+  "references": []
+}

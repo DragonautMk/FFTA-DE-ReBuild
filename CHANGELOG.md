@@ -7,10 +7,13 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Start and play faster with extracted game data ([record](docs/changes/2026-12-12-rom-data-startup.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Restore spacing in the unit OBJ initial-pose guide ([record](docs/changes/2026-12-12-restore-unit-obj-initial-pose-spacing.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Mod author guide, and mission, recruit and item effect fields ([record](docs/changes/2026-12-12-mod-guide-mission-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Read the judge panel, Combo, Soil Evidence, Firaga and AI weapon-list tables ([record](docs/changes/2026-12-12-judge-combo-soil-steal-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit jobs, abilities and missions as JSON ([record](docs/changes/2026-12-12-job-ability-mission-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit items as JSON with named fields ([record](docs/changes/2026-12-12-item-assets.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Clarify historical ROM dataset documentation ([record](docs/changes/2026-12-12-clarify-rom-guide-historical-scope.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Clarify early ROM resource runtime documentation ([record](docs/changes/2026-12-12-clarify-rom-guide-early-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Export EUR text to editable JSON and play with a compiled asset pack ([record](docs/changes/2026-12-12-asset-pack-and-text-format.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Tie snapshots to modified assets and accept asset folders in play ([record](docs/changes/2026-12-12-asset-compatibility-and-play.json), [details](docs/changelog/2026-12.md))
 - 2026-12-11 — Read the alternate unit sprites on water maps and the title-screen data ([record](docs/changes/2026-12-11-water-map-alternate-sprites.json), [details](docs/changelog/2026-12.md))
