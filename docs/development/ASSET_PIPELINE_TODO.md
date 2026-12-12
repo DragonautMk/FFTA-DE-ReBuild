@@ -134,6 +134,11 @@ in game.
 - [x] **Portraits:** 103 PNG pictures, 165 palettes, and `data/characters.json` with the look and job
   of the 93 story characters. Any drawing that fits the limits works: the build cuts it into pieces.
   Seen in the party list, unit screen, battle and dialogue. [Format](../asset_pack.md#change-a-portrait).
+- [x] **Battle units:** `data/battles.json`, job, level, equipment, abilities, name and side of the
+  2,850 units in 442 battles. Seen in battle. [Format](../asset_pack.md#change-the-units-of-a-battle).
+- [ ] Battles: number of units, starting places and map.
+- [x] **Ability lists:** `data/ability_lists.json`, what each race, job and item teaches, and AP costs.
+  [Format](../asset_pack.md#change-what-jobs-and-items-teach).
 - [ ] Other palettes: interface (27 rows of the supplemental book), maps and effects.
   Export each one together with the pictures that use it.
 - [ ] Find the screens behind the

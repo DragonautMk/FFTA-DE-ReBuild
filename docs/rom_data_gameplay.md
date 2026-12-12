@@ -8363,6 +8363,40 @@ December 12, 2026. Static reading, with the in-game checks listed in the
 Still open: the three-bit number at +03 bit 7, set on 21 missions, and +41 bit 1, set on 325.
 No reader was found for either.
 
+## Battle unit fields
+
+Read on 2026-12-12 in the EUR code, for the 2,850 [encounter templates](#european-encounter-unit-templates-and-shared-ownership):
+
+- **Level.** `080CD36C`: a nonzero level argument wins; then template `+0x03`; 0 takes the average
+  level of the occupied clan slots (`080CDAD8`, 24 records from `02000080`) plus −1, 0 or 1.
+  `+0x04` then adds a random 0…n. The callers that place battle units pass 0.
+- **Character.** With `+0x00` from 2, the race comes from the base job of the `metadata14` row;
+  `+0x01` and `+0x02` replace its jobs unless `+0x01` is 0.
+- **Hidden weapon.** `+0x12` holds a weapon on 37 records, nearly always of the same type as the one
+  worn, and its low byte goes to unit `+0x105`. Unit `+0x107` is the worn weapon. Application routine 16
+  (`08135C4C`, effect 17, only Draw Weapon) equips the chosen item in the first free place, and replaces
+  `+0x105` with `+0x107` if that was the one taken. `080C4C60` lets the AI choose the hidden weapon in
+  31 draws of 101. Routine 34 (`08136134`, effect 83, Sensor and Mog Peek) hands `+0x105` to the display.
+- **Flags `+0x2A`.** `0x8000` enemy side, `0x2000` guest, `0x4000` leader: the result check at
+  `0800A36C` looks for enemies with that bit that still stand. Named bosses have it.
+- **Abilities.** All 88,388 set bits, 496 reactions and 431 supports fall inside the list of the unit's
+  race, with rows of kind 2 for reactions and 3 for supports. Bit *n* is row *n* + 1.
+- **Names.** `+0x2C` is an entry of `story_names`, `+0x2D` one of `names`, shown as the job.
+
+`080CDCB0` copies the five items as they are.
+
+## Where the AP cost is read
+
+Read on 2026-12-12. An ability's AP cost exists twice: at `+3` of its 28-byte record and at `+7` of
+each row of the race lists at `6DF4D4`. All 473 action rows repeat the value of the record.
+The AP gain (`0804AF2C`) and the checks on worn items (`080CE920`, `080CEA42`) use the row. No code that
+loads the address of the ability table reads its byte `+3`.
+
+Item-link records (`6E3AD0`, 20 bytes) hold a count and up to nine pairs of job and row. 8 pairs
+name a row outside the run of the job, all in sets 214 to 221 with job 255
+and values 1 to 8. The readers compare that byte with the unit's job (`080D0A82`, `080D0BB8`), so these
+never match; Feather Boots, Galmia Shoes and Fairy Shoes have sets 218, 220 and 221.
+
 ## Job, ability and mission field names
 
 The [decompilation reference](development/DECOMP_REFERENCE_TODO.md) maps three
@@ -8951,7 +8985,8 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   | `+0x2C` | nonzero: passed to a name lookup whose pointer goes to `+0x00`; unit `+0x106` = 1 | 0 |
   | `+0x2D` | nonzero: stored at unit `+0x100` | 0 |
 
-  Readings of the unused rows are limited to these five templates. `080CDC74` stores `0xE4` into one
+  Readings of the unused rows are limited to these five templates; the
+  [section below](#battle-unit-fields) settles them on the whole table. `080CDC74` stores `0xE4` into one
   entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
   (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
   game code was found that writes `0xEE` to an ability byte. **`0xEE` comes from a cheat**

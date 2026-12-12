@@ -1,0 +1,33 @@
+{
+  "schema": "ffta-battles-1",
+  "battles": {
+    "0001": {
+      "missions": "Sample",
+      "units": {
+        "01": {
+          "name": "Sample",
+          "character": 1,
+          "job": 2,
+          "second_job": 3,
+          "level": 10,
+          "level_variance": 2,
+          "item_1": 1,
+          "item_2": 0,
+          "item_3": 0,
+          "item_4": 0,
+          "item_5": 375,
+          "hidden_weapon": 46,
+          "enemy": true,
+          "leader": false,
+          "guest": false,
+          "name_entry": 0,
+          "title_entry": 0,
+          "reaction": "Counter",
+          "support": "none",
+          "abilities": ["First Aid", "Cure #33"]
+        }
+      }
+    },
+    "0442": { "units": { "02": { "level": 1 } } }
+  }
+}

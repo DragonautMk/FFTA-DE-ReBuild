@@ -4,8 +4,15 @@ use crate::asset_files::{self, FolderEdits};
 use crate::mods;
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
 use gba_core::rom_data::item_assets;
+use gba_core::rom_data::ability_assets::{AbilityLists, Names};
+use gba_core::rom_data::battle_assets::Battles;
 use gba_core::rom_data::color_mode_palettes::ColorModePalettes;
+use gba_core::rom_data::conditional_descriptor_banks::DescriptorBanks;
+use gba_core::rom_data::encounter_headers::EncounterHeaders;
+use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
+use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
+use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
 use gba_core::rom_data::metadata14::Metadata14;
 use gba_core::rom_data::metadata28::Metadata28;
@@ -15,7 +22,7 @@ use gba_core::rom_data::obj_graphics::Graphics;
 use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
-use gba_core::rom_data::record_assets::{self, RecordTable, CHARACTERS, JOBS};
+use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS};
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::text_assets::{Table, TextSources};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
@@ -48,6 +55,8 @@ pub struct Dataset {
     pub items: Items,
     pub palettes: ColorModePalettes,
     pub portraits: Portraits,
+    pub ability_lists: AbilityLists,
+    pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
     pub records: [Vec<u8>; 4],
 }
@@ -110,17 +119,79 @@ impl Dataset {
         };
         let mut people = vec![0; characters.first_id as usize * CHARACTERS.record_bytes];
         people.extend(characters.records.iter().flat_map(|r| r.source_bytes()));
+        let items: Items = manifest.load(directory, "gameplay.item-records")?;
+        items.validate()?;
+        let (ability_lists, battles) = {
+            let sources = TextSources { catalogs: &catalogs, script: &script };
+            let english = |table: &str, entry| sources.markup(Table::from_name(table).unwrap(), 0, entry);
+            let jobs = jobs.source_bytes();
+            let job_names = (0..JOBS.count)
+                .map(|id| JOBS.name_entry(&jobs, id).map_or(Ok(String::new()), |entry| english(JOBS.names, entry)))
+                .collect::<Result<_, _>>()?;
+            let units: EncounterUnitTemplates = manifest.load(directory, "gameplay.encounter-unit-templates")?;
+            let headers: EncounterHeaders = manifest.load(directory, "gameplay.encounter-headers")?;
+            let events: EventRecords12 = manifest.load(directory, "gameplay.event-records12")?;
+            let banks: DescriptorBanks = manifest.load(directory, "gameplay.conditional-descriptor-banks")?;
+            units.validate()?;
+            headers.validate()?;
+            events.validate()?;
+            banks.validate()?;
+            let labels = mission_labels(&missions.source_bytes(), &events, headers.headers.len(), english)?;
+            let links: Links = manifest.load(directory, "gameplay.item-links")?;
+            links.validate()?;
+            let mut set_items = vec![String::new(); links.records.len()];
+            for item in items.records.iter().skip(1) {
+                let name = english("strings/names", item.halfwords_00_06[0].into())?;
+                if let Some(label) = item.byte(item_assets::ABILITY_SET).and_then(|set| set_items.get_mut(usize::from(set))) {
+                    label.push_str(if label.is_empty() { "" } else { ", " });
+                    label.push_str(&name);
+                }
+            }
+            let ability_name = |entry| english("strings/menu_labels", entry);
+            (
+                AbilityLists::new(&banks, jobs, job_names, &links, set_items, ability_name)?,
+                Battles::new(&units, &headers, people.clone(), labels)?,
+            )
+        };
         Ok(Self {
             records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,
             portraits,
-            items: manifest.load(directory, "gameplay.item-records").and_then(|value: Items| value.validate().map(|()| value))?,
+            ability_lists,
+            battles,
+            items,
             palettes: manifest.load(directory, "graphics.color-mode-palettes").and_then(|value: ColorModePalettes| value.validate().map(|()| value))?,
             script,
         })
     }
+}
+
+/// For each battle, from 0, the names of the missions whose event leads to it.
+fn mission_labels(
+    missions: &[u8],
+    events: &EventRecords12,
+    battles: usize,
+    english: impl Fn(&str, usize) -> Result<String, String>,
+) -> Result<Vec<String>, String> {
+    let mut labels = vec![String::new(); battles + 1];
+    for (id, mission) in missions.chunks_exact(MISSIONS.record_bytes).enumerate() {
+        let (Some(entry), Some(event)) =
+            (MISSIONS.name_entry(missions, id), events.records.get(usize::from(mission[0x45])))
+        else {
+            continue;
+        };
+        // Battle 0 is none.
+        if let Some(label) = labels.get_mut(usize::from(event.primary02)).filter(|_| event.primary02 != 0) {
+            let name = english(MISSIONS.names, entry)?;
+            if !label.is_empty() {
+                label.push_str(", ");
+            }
+            label.push_str(&name);
+        }
+    }
+    Ok(labels)
 }
 
 impl Manifest {
@@ -172,6 +243,22 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
+    // The AP cost of an ability is used where the race lists repeat it.
+    let costs = edits.records.get(ABILITIES.id).into_iter().flatten().filter_map(|(id, edit)| match edit.get("ap_cost") {
+        Some(Value::Number(cost)) if ABILITIES.changes(&dataset.records[1], *id, "ap_cost", *cost) => Some((*id, (*cost / 10) as u8)),
+        _ => None,
+    });
+    let original = &dataset.ability_lists;
+    match original.build(&edits.ability_lists, &costs.collect()) {
+        Ok((edited, segments)) => {
+            parts.push(Ok(segments));
+            parts.push(dataset.battles.build(&Names { original, edited: &edited }, &edits.battles));
+        }
+        Err(errors) => {
+            parts.push(Err(errors));
+            parts.push(dataset.battles.build(&Names { original, edited: original }, &edits.battles));
+        }
+    }
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
         if let Some(edits) = edits.records.get(table.id) {
             parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));

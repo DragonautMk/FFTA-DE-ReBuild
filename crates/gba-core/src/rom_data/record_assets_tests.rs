@@ -90,7 +90,12 @@ fn original_tables_round_trip() {
         let mut edits = RecordEdits::new();
         for id in 1..table.count {
             let fields = table.export(source, id, "Sample").unwrap_or_else(|e| panic!("{} {id}: {e}", table.id));
-            let edit = fields.unwrap().0.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            // The characters start at 2.
+            let Some(fields) = fields else {
+                assert!(table.id == CHARACTERS.id && id == 1);
+                continue;
+            };
+            let edit = fields.0.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
             edits.insert(id, edit);
         }
         assert_eq!(table.build(source, &edits, |_| Ok("Sample".into())), Ok(vec![]), "{}", table.id);
@@ -108,7 +113,9 @@ fn original_tables_round_trip() {
             assert_eq!(used & !covered, 0, "{}: undocumented bits in byte {at:02x}", table.id);
         }
         for field in table.fields {
-            let highest = source.chunks_exact(table.record_bytes).map(|r| field.get(r)).max().unwrap();
+            // The two rows before the characters belong to other data.
+            let first = if table.id == CHARACTERS.id { metadata14::FIRST_ID.into() } else { 0 };
+            let highest = source.chunks_exact(table.record_bytes).skip(first).map(|r| field.get(r)).max().unwrap();
             if let UpTo(top) = field.kind {
                 println!("{}/{}: limit {top}, highest {highest}", table.id, field.name);
                 assert!(highest <= top);

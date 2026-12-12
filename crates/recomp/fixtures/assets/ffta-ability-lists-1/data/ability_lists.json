@@ -1,0 +1,12 @@
+{
+  "schema": "ffta-ability-lists-1",
+  "lists": {
+    "human": { "02": { "ability": "Firaga", "kind": "action", "ap_cost": 300 }, "141": { "ap_cost": 10 } },
+    "li_grim": { "01": { "ability": "Goblin #72" } }
+  },
+  "jobs": { "0002": { "name": "Sample", "race": "human", "first": 1, "last": 12 } },
+  "item_sets": {
+    "0001": { "items": "Sample", "teaches": [{ "job": 2, "ability": "Firaga" }] },
+    "0224": { "teaches": [] }
+  }
+}

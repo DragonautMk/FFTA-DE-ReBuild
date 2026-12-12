@@ -1,10 +1,12 @@
 //! The files of an asset folder: names, schemas, export and reading. Format: docs/asset_pack.md.
 use crate::asset_images;
 use crate::assets::{hex, read, write, Dataset};
+use gba_core::rom_data::ability_assets::{self, ListEdits};
+use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
-use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable};
+use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
 use gba_core::rom_data::text_assets::{Edits, Table, LOCALES};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -14,6 +16,8 @@ use std::path::{Path, PathBuf};
 const TEXT_SCHEMA: &str = "ffta-text-1";
 const ITEMS_SCHEMA: &str = "ffta-items-1";
 const ITEMS_FILE: &str = "data/items.json";
+const LISTS_FILE: &str = "data/ability_lists.json";
+const BATTLES_FILE: &str = "data/battles.json";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
@@ -48,11 +52,26 @@ struct PalettesFile {
     palettes: Palettes,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct PortraitsFile {
     schema: String,
     #[serde(flatten)]
     details: Details,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BattlesFile<Unit> {
+    schema: String,
+    /// Four-digit battle number.
+    battles: BTreeMap<String, Battle<Unit>>,
+}
+
+#[derive(Serialize)]
+struct ListsFile {
+    schema: String,
+    #[serde(flatten)]
+    edits: ListEdits,
 }
 
 /// What an edit folder asks to change.
@@ -60,6 +79,8 @@ struct PortraitsFile {
 pub struct FolderEdits {
     pub text: Edits,
     pub items: ItemEdits,
+    pub ability_lists: ListEdits,
+    pub battles: BattleEdits,
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
@@ -93,7 +114,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names() -> Vec<String> {
-    let mut names = vec![ITEMS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into()];
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
@@ -122,6 +143,16 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
                 .collect::<Result<BTreeMap<_, _>, String>>()?;
             let count = items.len();
             Ok((json(&ItemsFile { schema: ITEMS_SCHEMA.into(), items })?, count))
+        }
+        LISTS_FILE => {
+            let edits = dataset.ability_lists.export()?;
+            let count = edits.lists.values().map(|rows| rows.len()).sum::<usize>() + edits.jobs.len() + edits.item_sets.len();
+            Ok((json(&ListsFile { schema: ability_assets::SCHEMA.into(), edits })?, count))
+        }
+        BATTLES_FILE => {
+            let battles = dataset.battles.export(&dataset.ability_lists)?;
+            let count = battles.values().map(|battle| battle.units.len()).sum();
+            Ok((json(&BattlesFile { schema: battle_assets::SCHEMA.into(), battles })?, count))
         }
         PALETTES_FILE => {
             let palettes = palette_assets::export(&dataset.palettes)?;
@@ -246,10 +277,14 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             })
         } else if name == ITEMS_FILE {
             read_items_file(bytes).map(|items| edits.items = items)
+        } else if name == LISTS_FILE {
+            read_sections(bytes, ability_assets::SCHEMA).map(|lists| edits.ability_lists = lists)
+        } else if name == BATTLES_FILE {
+            read_battles_file(bytes).map(|battles| edits.battles = battles)
         } else if name == PALETTES_FILE {
             read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
         } else if name == PORTRAITS_FILE {
-            read_portraits_file(bytes).map(|details| edits.portraits = details)
+            read_sections(bytes, portrait_assets::SCHEMA).map(|details| edits.portraits = details)
         } else if name.starts_with(PORTRAITS_FOLDER) {
             read_portrait_image(name, bytes).map(|(id, image)| {
                 edits.portrait_images.insert(id, image);
@@ -324,20 +359,30 @@ fn read_items_file(bytes: &[u8]) -> Result<ItemEdits, String> {
     numbered(file.items)
 }
 
+/// Content of a file whose sections stand beside the schema; unknown ones are errors.
+fn read_sections<T: DeserializeOwned>(bytes: &[u8], expected: &str) -> Result<T, String> {
+    let mut file: serde_json::Map<String, serde_json::Value> = read_json(bytes)?;
+    match file.remove("schema") {
+        Some(schema) if schema == expected => serde_json::from_value(file.into()).map_err(|e| e.to_string()),
+        Some(schema) => Err(format!("schema {schema} is not supported; expected {expected:?}")),
+        None => Err("missing field `schema`".into()),
+    }
+}
+
+fn read_battles_file(bytes: &[u8]) -> Result<BattleEdits, String> {
+    let file: BattlesFile<Edit> = read_json(bytes)?;
+    if file.schema != battle_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, battle_assets::SCHEMA));
+    }
+    numbered(file.battles)
+}
+
 fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {
     let file: PalettesFile = read_json(bytes)?;
     if file.schema != palette_assets::SCHEMA {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, palette_assets::SCHEMA));
     }
     Ok(file.palettes)
-}
-
-fn read_portraits_file(bytes: &[u8]) -> Result<Details, String> {
-    let file: PortraitsFile = read_json(bytes)?;
-    if file.schema != portrait_assets::SCHEMA {
-        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, portrait_assets::SCHEMA));
-    }
-    Ok(file.details)
 }
 
 fn read_portrait_image(name: &str, bytes: &[u8]) -> Result<(usize, Image), String> {

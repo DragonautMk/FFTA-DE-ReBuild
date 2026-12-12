@@ -34,7 +34,7 @@
       "physical": true,
       "morpher": true,
       "allowed_in_link_battle": true,
-      "ai_condition": 1,
+      "announcement": 1,
       "ai_behavior": 1,
       "ai_priority": 1
     },

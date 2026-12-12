@@ -12,6 +12,7 @@ pub enum Value {
     Flag(bool),
     Number(i64),
     Text(String),
+    List(Vec<String>),
 }
 
 /// Fields of one record in an edit; absent ones keep their original value.
@@ -29,7 +30,7 @@ impl Serialize for Fields {
 }
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(super) enum Kind {
     /// Any value that fits; stored divided by the factor.
     Number(u32),
     /// Reference or bounded quantity: larger values have no data behind them.
@@ -51,20 +52,20 @@ enum Kind {
 }
 use Kind::*;
 
-struct Field {
-    name: &'static str,
+pub(super) struct Field {
+    pub name: &'static str,
     byte: usize,
     shift: u32,
     width: u32,
     kind: Kind,
 }
-const fn bits(name: &'static str, byte: usize, shift: u32, width: u32, kind: Kind) -> Field {
+pub(super) const fn bits(name: &'static str, byte: usize, shift: u32, width: u32, kind: Kind) -> Field {
     Field { name, byte, shift, width, kind }
 }
-const fn byte(name: &'static str, at: usize, kind: Kind) -> Field {
+pub(super) const fn byte(name: &'static str, at: usize, kind: Kind) -> Field {
     bits(name, at, 0, 8, kind)
 }
-const fn flag(name: &'static str, byte: usize, bit: u32) -> Field {
+pub(super) const fn flag(name: &'static str, byte: usize, bit: u32) -> Field {
     bits(name, byte, bit, 1, Flag)
 }
 
@@ -73,7 +74,7 @@ impl Field {
         let high = record.get(self.byte + 1).copied().unwrap_or(0);
         u32::from(u16::from_le_bytes([record[self.byte], high])) >> self.shift & self.mask()
     }
-    fn set(&self, record: &mut [u8], value: u32) {
+    pub(super) fn set(&self, record: &mut [u8], value: u32) {
         let mask = self.mask() << self.shift;
         let value = value << self.shift;
         for i in 0..2 {
@@ -86,7 +87,7 @@ impl Field {
     fn mask(&self) -> u32 {
         (1 << self.width) - 1
     }
-    fn read(&self, record: &[u8]) -> Result<Value, String> {
+    pub(super) fn read(&self, record: &[u8]) -> Result<Value, String> {
         let raw = self.get(record);
         Ok(match self.kind {
             Number(factor) => Value::Number((raw * factor).into()),
@@ -107,7 +108,7 @@ impl Field {
         })
     }
     /// Raw field value for an edit, or the reason it cannot be stored.
-    fn parse(&self, value: &Value, original: &dyn Fn() -> BTreeSet<u32>) -> Result<u32, String> {
+    pub(super) fn parse(&self, value: &Value, original: &dyn Fn() -> BTreeSet<u32>) -> Result<u32, String> {
         let number = |top: u32| match value {
             Value::Number(n) if (0..=i64::from(top)).contains(n) => Ok(*n as u32),
             _ => Err(format!("must be a number from 0 to {top}")),
@@ -304,7 +305,8 @@ pub const ABILITIES: RecordTable = RecordTable {
     names: "strings/menu_labels",
     fields: &[
         byte("mp_cost", 0x04, Number(1)),
-        byte("ap_cost", 0x03, Number(10)),
+        // The game reads the copy in the race lists, which `ability_assets` writes; seven bits there.
+        bits("ap_cost", 0x03, 0, 7, Number(10)),
         byte("power", 0x0b, Number(1)),
         byte("element", 0x02, Names(&ELEMENTS)),
         byte("weapon_required", 0x05, Names(&["none", "any", "spear", "bow"])),
@@ -334,7 +336,7 @@ pub const ABILITIES: RecordTable = RecordTable {
         flag("physical", 0x12, 2),
         flag("morpher", 0x12, 3),
         flag("allowed_in_link_battle", 0x12, 4),
-        byte("ai_condition", 0x18, Code),
+        byte("announcement", 0x18, Code),
         byte("ai_behavior", 0x19, Code),
         byte("ai_priority", 0x1a, UpTo(100)),
     ],
@@ -451,7 +453,7 @@ const OWN_PALETTES: &[&str] = &[
     "remedi",
     "totema_alternate",
 ];
-const LAST_JOB: u32 = metadata52::RECORD_COUNT as u32 - 1;
+pub(super) const LAST_JOB: u32 = metadata52::RECORD_COUNT as u32 - 1;
 
 /// People of the story. The table's base address counts two rows that do not exist.
 pub const CHARACTERS: RecordTable = RecordTable {
@@ -491,6 +493,14 @@ impl RecordTable {
         let record = self.record(source, id).filter(|_| id >= first)?;
         let high = if self.id == CHARACTERS.id { 0 } else { record[1] };
         Some(usize::from(u16::from_le_bytes([record[0], high])))
+    }
+    /// Whether a valid number differs from the original one.
+    pub fn changes(&self, source: &[u8], id: usize, key: &str, value: i64) -> bool {
+        let field = self.fields.iter().find(|field| field.name == key);
+        field.zip(self.record(source, id)).is_some_and(|(field, record)| {
+            let value = Value::Number(value);
+            field.parse(&value, &BTreeSet::new).is_ok() && field.read(record).is_ok_and(|old| old != value)
+        })
     }
     /// Readable form of one record, or `None` for the nameless rows the game keeps unused.
     pub fn export(&self, source: &[u8], id: usize, name: &str) -> Result<Option<Fields>, String> {

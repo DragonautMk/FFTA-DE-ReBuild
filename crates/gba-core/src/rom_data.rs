@@ -22,6 +22,8 @@ pub mod text_short;
 pub mod text_catalogs;
 pub mod item_assets;
 pub mod record_assets;
+pub mod ability_assets;
+pub mod battle_assets;
 pub mod palette_assets;
 pub mod portrait_assets;
 pub mod text_assets;

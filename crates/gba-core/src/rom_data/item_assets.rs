@@ -85,7 +85,7 @@ const ICON: usize = 0x0e;
 const STATS: usize = 0x10;
 const RANDOM_GROUP: usize = 0x18;
 const EFFECT: usize = 0x1a;
-const ABILITY_SET: usize = 0x1d;
+pub const ABILITY_SET: usize = 0x1d;
 
 /// Full readable form of one record.
 pub fn export(record: &Record, name: String) -> Result<Item, String> {

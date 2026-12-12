@@ -117,6 +117,41 @@ fn version_1_portrait_mod_still_loads() {
     }
 }
 
+/// Frozen like the others: every field once, then a sparse edit.
+#[test]
+fn version_1_battle_mod_still_loads() {
+    use gba_core::rom_data::record_assets::Value;
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-battles-1");
+    let battles = read_edits(&folder).unwrap().battles;
+    let unit = &battles[&1].units["01"];
+    assert_eq!(unit.len(), 20);
+    assert_eq!(unit["hidden_weapon"], Value::Number(46));
+    assert_eq!(unit["abilities"], Value::List(vec!["First Aid".into(), "Cure #33".into()]));
+    assert_eq!(battles[&442].units["02"].len(), 1);
+    let folder = folder_with(&[("data/battles.json", r#"{"schema":"ffta-battles-9","battles":{}}"#)]);
+    assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-battles-1\""));
+}
+
+/// Frozen like the others.
+#[test]
+fn version_1_ability_list_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-ability-lists-1");
+    let edits = read_edits(&folder).unwrap().ability_lists;
+    let row = &edits.lists["human"]["02"];
+    assert_eq!((row.ability.as_deref(), row.ap_cost), (Some("Firaga"), Some(300)));
+    assert_eq!((edits.jobs["0002"].first, edits.jobs["0002"].last), (Some(1), Some(12)));
+    assert_eq!(edits.item_sets["0001"].teaches.as_ref().unwrap()[0].job, 2);
+    assert_eq!(edits.item_sets["0224"].teaches.as_deref(), Some(&[][..]));
+    for (content, expected) in [
+        (r#"{"schema":"ffta-ability-lists-9"}"#, "expected \"ffta-ability-lists-1\""),
+        (r#"{"schema":"ffta-ability-lists-1","races":{}}"#, "unknown field `races`"),
+    ] {
+        let folder = folder_with(&[("data/ability_lists.json", content)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 #[test]
 fn bad_item_files_are_reported() {
     for (content, expected) in [

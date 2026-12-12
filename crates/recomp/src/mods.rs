@@ -393,7 +393,10 @@ impl Merger {
 /// The colors that differ from the original, when a value is a palette with one.
 fn palette_change(target: Option<&Value>, edit: &Value, original: Option<&Value>) -> Option<Vec<(usize, Value)>> {
     let (colors, original) = (edit.as_array()?, original?.as_array()?);
-    let palette = colors.len() >= 16 && colors.len() == original.len();
+    // Lists of ability names are as long, but their places mean nothing.
+    let palette = colors.len() >= 16
+        && colors.len() == original.len()
+        && colors.iter().chain(original).all(|color| color.as_str().is_some_and(|text| text.starts_with('#') || text == "transparent"));
     if !palette || target.is_some_and(|t| t.as_array().is_none_or(|t| t.len() != colors.len())) {
         return None;
     }

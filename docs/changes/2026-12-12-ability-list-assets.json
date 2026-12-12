@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "ability-list-assets",
+ "title": "Choose what jobs and items teach",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "data/ability_lists.json exports the ability lists of the 23 races, the run of each job and the abilities that items teach. A place can take an ability of the same kind from any race, by name.",
+  "The AP cost of an ability in data/abilities.json now works: the game reads a copy in the race lists, which the build updates. The limit is 1270, not 2550.",
+  "Battles and lessons accept the new name of an edited place as well as the old one.",
+  "In data/abilities.json, ai_condition is now called announcement: it selects the message shown after the action, not a choice of the AI.",
+  "Unknown sections in data/ability_lists.json and data/portraits.json are errors; they were ignored before."
+ ],
+ "validation": [
+  "gba-core asset tests pass, 5 of them for ability lists; recomp asset and mod tests pass in the pinned Linux image.",
+  "An unedited export builds an empty pack and the other files are unchanged.",
+  "Linux recomp runc: with two bangaa actions replaced, the White Monk's ability page and battle menu show Firaga and Giga Flare, and Firaga was cast with animation and damage."
+ ],
+ "limitations": [
+  "Job runs, item lessons and AP costs were not tried in game.",
+  "Lists cannot get longer.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/ability_assets.rs",
+  "crates/gba-core/src/rom_data/ability_assets_tests.rs",
+  "crates/gba-core/src/rom_data/battle_assets.rs",
+  "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+  "crates/gba-core/src/rom_data/item_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-ability-lists-1/data/ability_lists.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-abilities-1/data/abilities.json",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_gameplay.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

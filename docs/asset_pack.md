@@ -93,7 +93,7 @@ its original value.
 | `place` | `none`, `one_hand`, `two_hands`, `head`, `body`, `feet`, `arms`, `accessory` |
 | `flags` | Any of `dual_wield`, `one_hand`, `two_hands`, `discount`, `shop_stage_1`, `shop_stage_2`, `shop_stage_3`, `random_any_stage`. The list replaces the original one |
 | `effects` | Up to three [worn effects](#worn-effects) |
-| `ability_set` | Row of the table that says which abilities the item teaches, 0 for none |
+| `ability_set` | Which [set of abilities](#change-what-jobs-and-items-teach) the item teaches, 0 for none |
 | `random_category` | Category for random rewards, 1 to 30; 0 keeps the item out of them |
 | `icon`, `icon_palette` | Weapon graphic and its palette |
 
@@ -162,7 +162,7 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | Field | Meaning |
 |---|---|
 | `mp_cost`, `power` | 0 to 255 |
-| `ap_cost` | AP to master it, in steps of 10 up to 2550 |
+| `ap_cost` | AP to master it, in steps of 10 up to 1270, for every race that can learn it |
 | `element` | One of the item elements |
 | `weapon_required` | `none`, `any`, `spear`, `bow` |
 | `horizontal_range`, `vertical_range` | Reach in tiles; horizontal 64 is a line and 128 the weapon's own range |
@@ -170,7 +170,8 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `targeting_mode` | Code: 1 free cursor, 2 everyone, 3 around the user, 4 a direction; 5 to 7 are special cases |
 | `effect_1` to `effect_4` | Effect numbers |
 | `self_target`, `offensive`, `physical`, `reflectable`, `stealable`, `ignore_confusion`, `allowed_in_link_battle` and 8 other switches | `true` or `false` |
-| `ai_condition`, `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
+| `announcement` | [Message](rom_data_gameplay.md#the-list-is-the-post-action-banner-queue) that may appear after the action, such as "The laws have changed!". The game checks first that it applies |
+| `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
 
 **Missions**
 
@@ -263,7 +264,7 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Table | Left out | Why |
 |---|---|---|
 | Jobs | Name entry | It belongs to the text format |
-| Jobs | Race, unit kind, ability list, action set, redirect marker | Other tables depend on them |
+| Jobs | Race, unit kind, action set, redirect marker | Other tables depend on them |
 | Jobs | Bytes `02`, `2c`, and two bits of `31` | Purpose not settled |
 | Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
 | Abilities | Animation, name and description entries | As above |
@@ -271,6 +272,92 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Missions | Three-bit number across bytes `03` and `04` | 21 missions use it, no known code does |
 | Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. No known code reads it |
 | Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
+
+## Change what jobs and items teach
+
+In this game each race has one list of abilities. A job teaches a run of rows of its race's list, and an
+item teaches single rows to single jobs. `data/ability_lists.json` has all three:
+
+```json
+{
+  "schema": "ffta-ability-lists-1",
+  "lists": {
+    "human": { "02": { "ability": "Firaga", "ap_cost": 100 } }
+  },
+  "jobs": {
+    "0002": { "last": 12 }
+  },
+  "item_sets": {
+    "0001": { "teaches": [ { "job": 2, "ability": "Firaga" }, { "job": 13, "ability": "First Aid" } ] }
+  }
+}
+```
+
+| Part | Field | Meaning |
+|---|---|---|
+| `lists` | `ability` | Any ability of any race, by its original English name. An action replaces an action, a reaction a reaction, and so on |
+| `lists` | `kind` | Label: `action`, `reaction`, `support`, `combo`; `monster_action` and `unused` for actions that behave differently |
+| `lists` | `ap_cost` | AP to master it here, up to 1270. Without it, the one in `data/abilities.json` counts |
+| `jobs` | `name`, `race` | Labels |
+| `jobs` | `first`, `last` | Rows of the race's list that the job teaches. Two jobs may share rows |
+| `item_sets` | `items` | Label: the items that use the set. Another item joins with `ability_set` |
+| `item_sets` | `teaches` | Up to 9 pairs of job and ability. It replaces the whole set |
+
+- Saves remember learned abilities by row. After the example, whoever had mastered Powerbreak, the
+  original row 2, knows Firaga.
+- The item sets that taught the old ability now teach the new one, because they point to the row.
+- Lessons and [battles](#change-the-units-of-a-battle) may use the new name at once. The old name still
+  means the same row.
+- Sets 0214 to 0221 are not exported: in the original they name a job that does not exist and teach
+  nothing. Feather Boots, Galmia Shoes and Fairy Shoes use three of them. A mod can fill them.
+- A list cannot get longer. Rows have two digits or more, as in the export.
+- `"Goblin #72"` is row 72 of the same list, for the few names that appear twice.
+
+## Change the units of a battle
+
+`data/battles.json` holds the 2,850 units that the game places in its 442 battles. `missions` is a
+label with the names of the missions that lead there; battles of events, clans on the map and tutorials
+have none. Units keep their number, from `01`. Give only what changes:
+
+```json
+{
+  "schema": "ffta-battles-1",
+  "battles": {
+    "0272": {
+      "units": {
+        "01": { "level": 3, "name_entry": 47, "item_1": 0 },
+        "02": { "job": 64, "item_1": 0, "item_2": 0, "item_3": 0, "item_4": 0,
+                "abilities": ["Bad Breath", "Counter"], "reaction": "Counter", "support": "none" }
+      }
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Label: the original job |
+| `character` | 1 for an ordinary unit, or an entry of `data/characters.json` |
+| `job`, `second_job` | Job numbers; the second one gives the second command, 0 for none |
+| `level` | 0 follows the clan: the average level of all its units, give or take one |
+| `level_variance` | Adds a random number from 0 to this one |
+| `item_1` to `item_5` | Equipment, in any order; 0 for nothing. The build does not check that the job can wear it |
+| `hidden_weapon` | Weapon that Draw Weapon may take out, and that Sensor and Mog Peek reveal. Usually one the player cannot get easily |
+| `enemy` | Against the player, moved by the game |
+| `leader` | Counts for the missions won by defeating the leader |
+| `guest` | Fights beside the player without joining the clan |
+| `name_entry` | Entry of `strings/story_names`; 0 for a random name |
+| `title_entry` | Entry of `strings/names` shown in place of the job, such as 122 "Official" |
+| `abilities` | What the unit has learned, including reactions, supports and combos |
+| `reaction`, `support` | The equipped ones, or `none` |
+
+- Abilities use the original English names, [written as in the lists](#change-what-jobs-and-items-teach),
+  also when a mod renames them.
+- An ability must belong to the unit's race. If the new job belongs to another race, give
+  `abilities`, `reaction` and `support` again; the build says which are missing.
+- `abilities` replaces the whole list. If two mods change the same unit's list, the last one wins.
+- A battle cannot gain or lose units yet, and their starting places are not editable.
+- The game creates the units when the battle is prepared. A state saved during a battle keeps its own.
 
 ## Change a unit palette
 
@@ -448,6 +535,14 @@ different ROM is refused.
   [read in the original code](rom_data_gameplay.md#job-ability-and-mission-field-names), not tried.
   The remaining names come from the same two sources as the items.
 
+- Ability lists: an unedited export builds an empty pack. In `recomp runc`, with Firaga and Giga Flare
+  in two places of the bangaa list, the White Monk's page and battle menu show them, and Firaga was cast
+  with its animation and damage. New job runs, item lessons and AP costs were not tried in game; the
+  [readers of the AP cost](rom_data_gameplay.md#where-the-ap-cost-is-read) were found in the code.
+- Battles: an unedited export of the 2,850 units builds an empty pack. In `recomp runc`, before and during
+  the Blue Geniuses battle: a Malboro in the Alchemist's place, level 7 and 3, a boss called
+  Grissom with the title "Official" and no weapon. The purpose of `hidden_weapon` was
+  [read in the code](rom_data_gameplay.md#battle-unit-fields).
 - Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and

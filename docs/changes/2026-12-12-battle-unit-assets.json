@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "battle-unit-assets",
+ "title": "Edit the enemies of every battle",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "data/battles.json exports the 2,850 units of the 442 battles: character, job, level, equipment, hidden weapon, side, leader and guest marks, name, title, learned abilities, reaction and support. Battles carry the names of the missions that lead to them.",
+  "Abilities are written by name and checked against the race of the unit. A job of another race asks for its own abilities.",
+  "Documented what the template's level, hidden weapon and flag fields do in the original code.",
+  "When mods are merged, only lists of colors are compared place by place."
+ ],
+ "validation": [
+  "gba-core: 24 asset tests pass. An unedited export of 78,700 entries builds an empty pack; the other files are identical to the previous export.",
+  "Linux recomp runc, Blue Geniuses battle: edited job, level, name, title and equipment show on the map and on the status screen.",
+  "recomp asset and mod tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "The number of units, their starting places and the map are not editable.",
+  "Hidden weapon, guest and leader edits were not tried in game.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/battle_assets.rs",
+  "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-battles-1/data/battles.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mods.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_gameplay.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

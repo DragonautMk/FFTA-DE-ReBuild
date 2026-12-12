@@ -20,6 +20,8 @@ names can still change until the first public release that accepts mods. From th
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
 | Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
+| Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
+| Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name and side of every enemy and guest |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
@@ -28,7 +30,8 @@ Every field is in the [format reference](asset_pack.md).
 
 - Unit drawings, icons, animations, scenery, maps, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
-- Which units and equipment appear in a battle, and which abilities each job has.
+- How many units a battle has and where they start.
+- How many abilities a race can learn.
 - The USA and Japanese ROMs.
 
 ## Make a mod
@@ -104,6 +107,21 @@ One more step for job 2, and a 1 MP spell, in two files:
 { "schema": "ffta-abilities-1", "abilities": { "0005": { "mp_cost": 1 } } }
 ```
 
+### What jobs and items teach
+
+In `data/ability_lists.json`. This teaches Firaga to human Soldiers, with the Short Sword:
+
+```json
+{
+  "schema": "ffta-ability-lists-1",
+  "lists": { "human": { "02": { "ability": "Firaga", "ap_cost": 100 } } },
+  "item_sets": { "0001": { "teaches": [ { "job": 2, "ability": "Firaga" } ] } }
+}
+```
+
+Row 2 held Powerbreak, so units that had learned it know Firaga instead. Each job teaches a run of rows:
+the `jobs` part of the file shows which. [How lists work](asset_pack.md#change-what-jobs-and-items-teach).
+
 ### Unit colors
 
 To give a job another of the three color sets, edit the job. White Monks of the clan in green, and
@@ -135,6 +153,30 @@ To give the Cid of your clan another existing sprite, in `data/characters.json`:
   "characters": { "0094": { "sprite": 43, "alternate_sprite": 231 } }
 }
 ```
+
+### Enemies
+
+`data/battles.json` lists every battle with the missions that lead to it. This gives the Blue Geniuses
+a Malboro and a boss with a new name:
+
+```json
+{
+  "schema": "ffta-battles-1",
+  "battles": {
+    "0272": {
+      "units": {
+        "01": { "name_entry": 47 },
+        "02": { "job": 64, "level": 30, "item_1": 0, "item_2": 0, "item_3": 0, "item_4": 0,
+                "abilities": ["Bad Breath", "Counter"], "reaction": "Counter", "support": "none" }
+      }
+    }
+  }
+}
+```
+
+`"level": 0` makes an enemy follow the average level of your clan. A job of another race needs
+its own abilities, and the build does not check equipment against the job.
+[All fields](asset_pack.md#change-the-units-of-a-battle).
 
 ### Mission rewards and recruits
 
@@ -279,8 +321,8 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character |
-| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title and equipment of enemies. A job's action replaced by another race's, cast in battle |
+| Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
 Edits were tried on Linux with the test commands. A modded game in the normal window, and on
