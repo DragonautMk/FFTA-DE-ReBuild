@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "targeting-area-checks",
+  "title": "Trace EUR ability area checks and generator bounds",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document conditional horizontal and vertical area checks and the separate candidate-iteration bound in one EUR targeting callback path.",
+    "Flag the path-specific zero-iteration case for horizontal area 64 in the field review, leaving the active asset guide and schema unchanged."
+  ],
+  "validation": [
+    "The protected static units dref2-area-decode-z273y_85, dref2-area-line-decode-q9dfkcp2 and dref2-area-extent-decode-r841cg9z decoded the authenticated EUR reader and its directly related helpers.",
+    "Static proof dref2-area-static-proof-m90e975o passed, checking the callback arguments, field selectors, conditional height and distance checks, and iteration bounds against decoded instructions."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented path and conditions. Other handlers, final target acceptance, target shapes, ordinary gameplay, Windows and physical-device behavior remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md",
+    "docs/rom_data_maps.md"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "targeting-mode-readers",
+  "title": "Trace EUR ability targeting modes through three readers",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR ability-field getter, targeting-mode branches in two readers and a separate battle callback selector. Preserve numeric values while target behavior is unknown.",
+    "Update the existing compatibility review to identify the committed announcement rename under ffta-abilities-1."
+  ],
+  "validation": [
+    "Units dref2-targeting-map-70wxs134 and dref2-targeting-dependencies-nmtz_91f authenticated USA and EUR images and located bounded reader candidates; two readers remain supported by only one caller vote.",
+    "Units dref2-targeting-decode-9qht1rb7 and dref2-targeting-cases-kf6o1h9z decoded EUR instructions. Static proof dref2-targeting-static-proof-z7eqlcxa checked table selectors, returns, preconditions and callback pointers."
+  ],
+  "limitations": [
+    "Static source evidence only. Accepted or rejected targets, area interaction, gameplay, Windows and device behavior remain unverified. No asset implementation was changed.",
+    "The expected rejection of the old ai_condition key is based on source inspection and has not been exercised by a test."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md",
+    "docs/development/FFTADECOMP_EUR_PLAN.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

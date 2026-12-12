@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "targeting-callback-guards",
+  "title": "Trace EUR targeting callback guards and candidate dispatch",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document conditional same-target vetoes and bounded candidate dispatch for one EUR ability targeting callback, keeping unresolved targeting modes numeric.",
+    "Link the callback evidence from the separate field review for the asset owner."
+  ],
+  "validation": [
+    "The protected static units dref2-callback-disasm-s4x_h11s, dref2-callback-helpers-decode-haj6e0um and dref2-callback-direction-decode-fgusnwxs decoded the EUR callback and selected helper instructions.",
+    "Static proofs dref2-callback-static-proof-cgyr5t2s and dref2-callback-direction-proof-hwyi7t78 passed with authenticated EUR input, checking the field lookup, early exits and candidate dispatch.",
+    "The earlier proof unit dref2-callback-static-proof-ybz_f2n_ failed on differing decoder branch formatting; the proof parser was corrected before the passing runs."
+  ],
+  "limitations": [
+    "Read-only static analysis only; final target acceptance, target shapes, ability area interaction, gameplay, Windows and device behavior remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

@@ -79,12 +79,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selected: user asked to continue. DREF2-03-TARGETING uses the USA reference to locate likely readers of ability byte +0x08, followed by bounded EUR comparison. Gameplay and device tests remain deferred.
-- Verified: DREF2-01 and static pilot: 21 synthetic tests PASS; 16 of 20 candidate locations corroborated, four unresolved, both controls match prior EUR evidence. [Reader and validation](FFTADECOMP_REFERENCE.md).
-- Missing: identify targeting readers, resolve behavior for codes 5–7, field review and any integration. A legacy ability-key compatibility concern is recorded in [field review](FFTADECOMP_FIELD_REVIEW.md).
-- Risks: regional code differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE files. Runtime equivalence is outside this unit.
-- Stop: report bounded candidate readers, their EUR mapping and precise unresolved evidence, or a specific blocker. Full mapping, gameplay and native integration remain outside this unit.
-- Resume: inspect the pinned USA source snapshot read-only, select relevant candidates, then verify the smallest useful set against EUR without touching shared asset code.
+- Verified: static pilot has 16 corroborated locations of 20, four unresolved; the EUR ability getter, three mode readers, part of callback 080C3648 and its conditional area checks are documented. Callback and area static proofs PASS. [Targeting evidence](../rom_data_targeting.md); 21 synthetic adapter tests PASS.
+- Missing: complete callback behavior, observed accepted and rejected targets, other area interactions, gameplay, Windows, device checks and native integration. Two USA reader mappings have only one caller vote. Real gameplay and device tests remain deferred by the user.
+- Risks: regional differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE. Old ability-key compatibility remains untested. [Field review](FFTADECOMP_FIELD_REVIEW.md).
+- Resume: choose an unexamined targeting callback or another handler for area code 64 after checking current asset ownership. Preserve completed callback and area evidence and continue independent static work.
 
 ### ANDROID-KEYBOARD-REMAP
 
@@ -196,4 +194,4 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Remaining work: AP-6 icons, unit sprites, other palettes, maps, fonts, audio and events; small leftovers in AP-2..AP-5; mod menu, pack cache and saves (AP-7).
 - Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
 - Next action: AP-7 cache of the compiled pack, then item icons as indexed PNG. Use a built pack, not a folder, for quick `runc` checks. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/fin/p3-a.ffstate` (battle, spell list), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272).
-- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-ability-list-assets.json. [Ability field review for AP-7](FFTADECOMP_EUR_PLAN.md#first-finding-for-the-asset-owner): done, the field is now `announcement`.
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-ability-list-assets.json. [Ability field review](FFTADECOMP_FIELD_REVIEW.md): `announcement` is named; legacy `ai_condition` acceptance is untested. [EUR targeting branches](../rom_data_targeting.md) are available.

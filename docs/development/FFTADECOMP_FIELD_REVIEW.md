@@ -12,8 +12,8 @@ At commit `050c5f90`, ability record byte `+0x18` was exported as
 The game checks the outcome before displaying a message. The EUR dispatch has
 53 cases and the USA dispatch has 19.
 
-The current uncommitted asset work renames that key to `announcement` and
-corrects its description. Its field lookup in
+The asset changes at commit `bf58ade7` rename that key to `announcement`
+under the same `ffta-abilities-1` schema and correct its description. Its field lookup in
 [`record_assets.rs`](../../crates/gba-core/src/rom_data/record_assets.rs)
 requires a matching field name and rejects unknown keys. No compatibility alias
 for `ai_condition` was found in the inspected ability schema and build path.
@@ -29,8 +29,15 @@ gameplay or Windows validation is claimed here.
 
 ## Targeting and area
 
-`targeting_mode` still exposes codes 5–7 without established names.
-`horizontal_area` and `vertical_area` also need reader evidence before any
-new names are made permanent. The next review must identify the EUR reads,
-record positive and negative cases, and separate static inference from
-ordinary-play evidence. No new meaning has been assigned by the pilot.
+`targeting_mode` still exposes codes 5–7 without established names. The
+[EUR reader review](../rom_data_targeting.md) found that 5 and 6 share the
+same branch in two routines, while another routine can select a different
+callback for mode 5. Mode 7 takes a separate branch in the first two routines.
+The linked review also covers part of the selected callback and its candidate
+generation. These observations describe static code paths. The resulting
+target shapes remain unknown.
+
+The linked review also records conditional area checks and an iteration-bound
+case for code `64`, which the asset guide describes as whole-map. Its scope is
+one callback path; keep the existing numeric values while target acceptance,
+other handlers and ordinary-play and Windows behavior remain unverified.

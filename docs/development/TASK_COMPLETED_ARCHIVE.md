@@ -31024,3 +31024,27 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated USA/EUR static pilot on all 20 frozen entries; 16 candidate locations corroborated by decoded control flow, call-site contexts or pointer load, with both controls aligned to prior evidence; four unresolved entries retained.
 - Evidence: [Pilot comparison](FFTADECOMP_REFERENCE.md#pilot-comparison), unit dref2-static-pilot-47j0umjb and referenced corroboration units.
 - Limits: candidate locations do not prove full EUR boundaries, identical behavior or execution. Review time by group was not captured; gameplay, Windows and device checks remain open with DREF2.
+
+
+### DREF2-03-TARGETING
+
+- Outcome: completed
+- Verified criteria: bounded USA reference mapping, independently decoded EUR getter and three consumers, and static branch and callback-pointer checks for modes 5–7.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-12-targeting-mode-readers.json), unit dref2-targeting-static-proof-z7eqlcxa.
+- Limits: two USA reader locations have one caller vote; callback behavior, actual accepted or rejected targets, area interaction and gameplay remain open in DREF2.
+
+
+### DREF2-04-CALLBACK
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instruction evidence documents the selected callback's entry state, conditional same-target vetoes and bounded candidate dispatch for modes 5–7.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-12-targeting-callback-guards.json), static proof units dref2-callback-static-proof-cgyr5t2s and dref2-callback-direction-proof-hwyi7t78.
+- Limits: complete callback behavior, final target acceptance, target shapes, area interactions, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-AREA
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the selected candidate path's area-field checks, conditions and separate iteration bound; the field review flags the limited area-code-64 result for the asset owner.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-12-targeting-area-checks.json), static proof unit dref2-area-static-proof-m90e975o.
+- Limits: other handlers, final target acceptance and shapes, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.

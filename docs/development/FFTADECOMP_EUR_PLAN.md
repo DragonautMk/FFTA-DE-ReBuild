@@ -119,12 +119,11 @@ Manual identifications stay separate from automated results.
 
 ## DREF2-04. Deliver one useful field review
 
-- [ ] Start with ability `targeting_mode` values 5–7. Find reads of ability
-  byte `+0x08` and follow the callers. Use the USA reports to identify branches
-  worth checking, then derive each rule from EUR. Determine which targets
-  each permits and whether `horizontal_area` or `vertical_area` changes the
-  result. Follow the EUR reader to an accepted and a rejected target. If a case
-  remains unclear, keep its numeric value and record the missing observation.
+- [ ] Start with ability `targeting_mode` values 5–7. EUR reads and three
+  consumers are documented in the [targeting reference](../rom_data_targeting.md).
+  Determine which targets each permits and whether `horizontal_area` or
+  `vertical_area` changes the result. Follow the EUR reader to an accepted and
+  a rejected target. Keep the numeric values while those observations are missing.
 - [ ] Next consider movement across terrain, then the [unexplained job and
   mission bits](../asset_pack.md#not-exported). For each question, check whether
   the current asset owner already has stronger evidence before starting.
