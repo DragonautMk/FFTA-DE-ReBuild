@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{metadata28, metadata52, mission_records70};
+use super::{metadata14, metadata28, metadata52, mission_records70};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -228,6 +228,9 @@ const RECRUITS: &[(u32, &str)] = &[
 /// 0–4 as the damage code reads them.
 const AFFINITIES: &[&str] = &["weak", "normal", "nullify", "absorb", "resist"];
 
+const LAST_PORTRAIT: u32 = 102;
+const LAST_PORTRAIT_PALETTE: u32 = 164;
+
 pub const JOBS: RecordTable = RecordTable {
     id: "jobs",
     schema: "ffta-jobs-1",
@@ -271,6 +274,11 @@ pub const JOBS: RecordTable = RecordTable {
         bits("movement_class", 0x2b, 4, 4, Code),
         bits("clan_palette", 0x0b, 0, 4, Names(UNIT_PALETTES)),
         bits("enemy_palette", 0x0b, 4, 4, Names(UNIT_PALETTES)),
+        bits("sprite", 0x07, 0, 16, Code),
+        bits("alternate_sprite", 0x09, 0, 16, Code),
+        byte("portrait", 0x0d, UpTo(LAST_PORTRAIT)),
+        byte("portrait_palette", 0x0e, UpTo(LAST_PORTRAIT_PALETTE)),
+        byte("enemy_portrait_palette", 0x0f, UpTo(LAST_PORTRAIT_PALETTE)),
     ],
     omitted: &[
         (0x00, 0xff, "name entry"),
@@ -278,13 +286,6 @@ pub const JOBS: RecordTable = RecordTable {
         (0x04, 0xff, "race: it decides the jobs, abilities and equipment a unit can use"),
         (0x05, 0xff, "marker of the four rows that stand for another job"),
         (0x06, 0xff, "kind: 1 person, 2 monster"),
-        (0x07, 0xff, "sprite"),
-        (0x08, 0xff, "sprite"),
-        (0x09, 0xff, "second graphics number, not settled"),
-        (0x0a, 0xff, "second graphics number, not settled"),
-        (0x0d, 0xff, "portrait palette"),
-        (0x0e, 0xff, "portrait"),
-        (0x0f, 0xff, "portrait graphic"),
         (0x10, 0xff, "action ability set"),
         (0x27, 0xff, "copy of growth_magic_resistance that no known code reads"),
         (0x2c, 0xff, "used by two rows, not settled"),
@@ -435,7 +436,50 @@ pub const MISSIONS: RecordTable = RecordTable {
     ],
 };
 
-pub const TABLES: [&RecordTable; 3] = [&JOBS, &ABILITIES, &MISSIONS];
+/// Sprite palettes: the three shared ones, then two places for a palette of one's own.
+const CHARACTER_PALETTES: &[&str] = &["blue", "red", "green", "own_1", "own_2"];
+/// The palette loaded into a place of one's own.
+const OWN_PALETTES: &[&str] = &[
+    "none",
+    "placeholder_1",
+    "placeholder_2",
+    "mateus",
+    "adrammelech",
+    "ultima",
+    "exodus",
+    "famfrit",
+    "remedi",
+    "totema_alternate",
+];
+const LAST_JOB: u32 = metadata52::RECORD_COUNT as u32 - 1;
+
+/// People of the story. The table's base address counts two rows that do not exist.
+pub const CHARACTERS: RecordTable = RecordTable {
+    id: "characters",
+    schema: "ffta-characters-1",
+    source: metadata14::ADDRESS_BIAS,
+    record_bytes: metadata14::RECORD_BYTES,
+    count: metadata14::RECORD_COUNT + metadata14::FIRST_ID as usize,
+    names: "strings/story_names",
+    fields: &[
+        byte("name_entry", 0x00, UpTo(106)),
+        byte("base_job", 0x01, UpTo(LAST_JOB)),
+        byte("job", 0x02, UpTo(LAST_JOB)),
+        byte("second_job", 0x03, UpTo(LAST_JOB)),
+        bits("sprite", 0x04, 0, 16, Code),
+        bits("alternate_sprite", 0x06, 0, 16, Code),
+        bits("clan_palette", 0x08, 0, 4, Names(CHARACTER_PALETTES)),
+        bits("clan_own_palette", 0x08, 4, 8, Names(OWN_PALETTES)),
+        bits("enemy_palette", 0x09, 4, 4, Names(CHARACTER_PALETTES)),
+        byte("enemy_own_palette", 0x0a, Names(OWN_PALETTES)),
+        byte("portrait", 0x0b, UpTo(LAST_PORTRAIT)),
+        byte("portrait_palette", 0x0c, UpTo(LAST_PORTRAIT_PALETTE)),
+        byte("enemy_portrait_palette", 0x0d, UpTo(LAST_PORTRAIT_PALETTE)),
+    ],
+    omitted: &[],
+};
+
+pub const TABLES: [&RecordTable; 4] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS];
 
 impl RecordTable {
     fn record<'a>(&self, source: &'a [u8], id: usize) -> Option<&'a [u8]> {
@@ -443,12 +487,15 @@ impl RecordTable {
     }
     /// Entry of the record's name in the `names` table.
     pub fn name_entry(&self, source: &[u8], id: usize) -> Option<usize> {
-        self.record(source, id).map(|r| usize::from(u16::from_le_bytes([r[0], r[1]])))
+        let first = if self.id == CHARACTERS.id { usize::from(metadata14::FIRST_ID) } else { 1 };
+        let record = self.record(source, id).filter(|_| id >= first)?;
+        let high = if self.id == CHARACTERS.id { 0 } else { record[1] };
+        Some(usize::from(u16::from_le_bytes([record[0], high])))
     }
     /// Readable form of one record, or `None` for the nameless rows the game keeps unused.
     pub fn export(&self, source: &[u8], id: usize, name: &str) -> Result<Option<Fields>, String> {
         let record = self.record(source, id).ok_or("no such record")?;
-        if id == 0 || name == "-" {
+        if name == "-" || self.name_entry(source, id).is_none() {
             return Ok(None);
         }
         let mut fields = vec![("name", Value::Text(name.into()))];
@@ -468,7 +515,7 @@ impl RecordTable {
         let mut errors = Vec::new();
         for (&id, edit) in edits {
             let place = format!("data/{}.json entry {id:04}", self.id);
-            let label = match self.record(source, id).filter(|_| id != 0).map(|_| name(id)) {
+            let label = match self.name_entry(source, id).map(|_| name(id)) {
                 Some(Ok(label)) if label != "-" => label,
                 Some(Err(error)) => {
                     errors.push(format!("{place}: {error}"));

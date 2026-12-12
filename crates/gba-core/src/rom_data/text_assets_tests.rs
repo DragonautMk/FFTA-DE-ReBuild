@@ -130,9 +130,9 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
         }
     }
     assert_eq!(count, 16_100 + 17_035 + 41_010);
-    assert!(sources.build(&same).unwrap().is_empty());
+    assert!(sources.build(&same, &mut Extension::default()).unwrap().is_empty());
 
-    let segments = sources.build(&edits).unwrap();
+    let segments = sources.build(&edits, &mut Extension::default()).unwrap();
     let digest: [u8; 32] = Sha256::digest(&rom).into();
     let pack = encode(digest, [0; 32], segments).unwrap();
     let mut bus = MemMap::new(rom);
@@ -153,7 +153,7 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
 
     let long = "x".repeat(5000);
     let bad = BTreeMap::from([(0, long), (9999, "a".into()), (1, "{xx}".into())]);
-    let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)])).unwrap_err();
+    let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)]), &mut Extension::default()).unwrap_err();
     assert_eq!(errors.len(), 3);
     assert!(errors[0].starts_with("it/strings/names entry 0000: text takes 10000 bytes"));
     assert!(errors[1].contains("entry 0001: unknown token"));

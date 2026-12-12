@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSource};
 
+mod asset_images;
 mod assets;
 mod ff_audio;
 mod fast_audio_rate;

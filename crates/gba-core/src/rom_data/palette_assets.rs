@@ -26,6 +26,19 @@ pub struct Palette {
 }
 pub type Palettes = BTreeMap<String, Palette>;
 
+impl Palette {
+    /// The modes that an edit changes: number, label for messages, colors.
+    pub(super) fn modes(&self) -> impl Iterator<Item = (usize, &'static str, &Vec<String>)> {
+        [("lcd_a", &self.lcd_a), ("lcd_b", &self.lcd_b), ("tv", &self.tv)]
+            .into_iter()
+            .enumerate()
+            .filter_map(|(mode, (label, colors))| match colors {
+                Some(colors) => Some((mode, label, colors)),
+                None => self.all.as_ref().map(|colors| (mode, "all", colors)),
+            })
+    }
+}
+
 struct Row {
     name: &'static str,
     book: Book,
@@ -87,29 +100,41 @@ fn words(source: &ColorModePalettes, offset: u32) -> Result<[u16; COLORS], Strin
     Ok(words)
 }
 
-fn text(word: u16) -> String {
-    let channel = |shift: u32| {
-        let five = word >> shift & 31;
+/// A screen color with eight bits per channel.
+pub(super) fn rgb(word: u16) -> [u8; 3] {
+    [0, 5, 10].map(|shift| {
+        let five = (word >> shift & 31) as u8;
         five << 3 | five >> 2
-    };
-    format!("#{:02x}{:02x}{:02x}", channel(0), channel(5), channel(10))
+    })
 }
 
 /// The screen has 32 levels per channel, so a color becomes the nearest one it can show.
+pub(super) fn nearest(rgb: [u8; 3]) -> u16 {
+    let [red, green, blue] = rgb.map(|channel| (u16::from(channel) * 31 + 127) / 255);
+    red | green << 5 | blue << 10
+}
+
+fn text(word: u16) -> String {
+    let [red, green, blue] = rgb(word);
+    format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+/// A palette as written in the files.
+pub(super) fn texts(words: &[u16]) -> Vec<String> {
+    std::iter::once(TRANSPARENT.into()).chain(words[1..].iter().map(|w| text(*w))).collect()
+}
+
 fn word(text: &str) -> Option<u16> {
     let digits = text.strip_prefix('#').filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit()))?;
-    let rgb = u32::from_str_radix(digits, 16).ok()?;
-    let channel = |shift: u32| ((rgb >> shift & 255) * 31 + 127) / 255;
-    Some((channel(16) | channel(8) << 5 | channel(0) << 10) as u16)
+    let [_, red, green, blue] = u32::from_str_radix(digits, 16).ok()?.to_be_bytes();
+    Some(nearest([red, green, blue]))
 }
 
 pub fn export(source: &ColorModePalettes) -> Result<Palettes, String> {
     ROWS.iter()
         .map(|row| {
             let colors = |mode| -> Result<_, String> {
-                let words = words(source, row.book.source(mode, row.row))?;
-                let first = std::iter::once(TRANSPARENT.to_string());
-                Ok(Some(first.chain(words[1..].iter().map(|w| text(*w))).collect()))
+                Ok(Some(texts(&words(source, row.book.source(mode, row.row))?)))
             };
             let palette = Palette { all: None, lcd_a: colors(0)?, lcd_b: colors(1)?, tv: colors(2)? };
             Ok((row.name.to_string(), palette))
@@ -117,15 +142,15 @@ pub fn export(source: &ColorModePalettes) -> Result<Palettes, String> {
         .collect()
 }
 
-/// New words for sixteen colors. An equal color keeps its original word, unused bit included.
-fn parse(colors: &[String], original: [u16; COLORS]) -> Result<[u16; COLORS], String> {
-    if colors.len() != COLORS {
-        return Err(format!("needs {COLORS} colors, not {}", colors.len()));
+/// New words for a palette. An equal color keeps its original word, unused bit included.
+pub(super) fn parse(colors: &[String], original: &[u16]) -> Result<Vec<u16>, String> {
+    if colors.len() != original.len() {
+        return Err(format!("needs {} colors, not {}", original.len(), colors.len()));
     }
     if colors[0] != TRANSPARENT {
         return Err(format!("color 0 is never drawn and must stay {TRANSPARENT:?}"));
     }
-    let mut words = original;
+    let mut words = original.to_vec();
     for (i, color) in colors.iter().enumerate().skip(1) {
         let new = word(color).ok_or_else(|| format!("color {i}: {color:?} is not written as #rrggbb"))?;
         if new != original[i] & 0x7fff {
@@ -157,14 +182,10 @@ pub fn build(source: &ColorModePalettes, edits: &Palettes) -> Result<Vec<Segment
             errors.push(format!("{place}: no such palette; choose one of {}", names.join(", ")));
             continue;
         };
-        for (mode, label, colors) in [(0, "lcd_a", &edit.lcd_a), (1, "lcd_b", &edit.lcd_b), (2, "tv", &edit.tv)] {
-            let (label, colors) = match (colors, &edit.all) {
-                (Some(colors), _) => (label, colors),
-                (None, Some(colors)) => ("all", colors),
-                (None, None) => continue,
-            };
+        for (mode, label, colors) in edit.modes() {
+            let mode = mode as u8;
             let offset = row.book.source(mode, row.row);
-            let changes = words(source, offset).and_then(|original| Ok((original, parse(colors, original)?)));
+            let changes = words(source, offset).and_then(|original| Ok((original, parse(colors, &original)?)));
             let (original, edited) = match changes {
                 Ok(changes) => changes,
                 Err(error) => {

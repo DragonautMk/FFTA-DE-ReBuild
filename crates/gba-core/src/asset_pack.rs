@@ -24,6 +24,30 @@ pub struct Segment {
     pub bytes: Vec<u8>,
 }
 
+/// Hands out places after the cartridge for data that no longer fits its original one.
+#[derive(Debug)]
+pub struct Extension {
+    next: u32,
+}
+impl Default for Extension {
+    fn default() -> Self {
+        Self { next: EXTENSION_START }
+    }
+}
+impl Extension {
+    /// Append a segment with `bytes` and give its ROM offset.
+    pub fn add(&mut self, segments: &mut Vec<Segment>, bytes: Vec<u8>) -> Result<u32, String> {
+        let offset = self.next;
+        let end = offset as usize + bytes.len();
+        if end > GUEST_END as usize {
+            return Err("the 16 MiB extension area is full".into());
+        }
+        self.next = (end as u32).next_multiple_of(4);
+        segments.push(Segment { offset, bytes });
+        Ok(offset)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Span {
     offset: u32,

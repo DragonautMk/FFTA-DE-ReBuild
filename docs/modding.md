@@ -1,6 +1,6 @@
 # Making mods: what works today
 
-Status on December 12, 2026, for the EUR ROM. A mod is a folder of small JSON files. You write
+Status on December 12, 2026, for the EUR ROM. A mod is a folder of small JSON files and PNG pictures. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
@@ -17,13 +17,15 @@ names can still change until the first public release that accepts mods. From th
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
+| Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
+| Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- Pictures, animations, portrait and scenery colors, maps, music, sounds and events.
+- Unit drawings, icons, animations, scenery, maps, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - Which units and equipment appear in a battle, and which abilities each job has.
 - Two mods together. The game accepts one folder at a time. To combine two mods, copy
@@ -55,7 +57,8 @@ You need the `recomp` program and your own EUR ROM.
      data/jobs.json
      data/abilities.json
      data/missions.json
-    data/palettes.json
+     data/palettes.json
+     graphics/portraits/0015.png
      text/en/strings/menu_labels.json
    ```
 
@@ -117,6 +120,22 @@ enemy Soldiers in blue:
 To change the colors themselves, copy a palette from the exported `data/palettes.json` and edit its
 `#rrggbb` values. All units that share the palette change together.
 [Palette list and rules](asset_pack.md#change-a-unit-palette).
+
+### Portraits and looks
+
+Save your drawing as `graphics/portraits/0015.png` and every White Monk gets that face, in menus,
+battles and dialogue. Keep it 64x104 pixels with a transparent background and at most 47 colors. The
+exported `data/portraits.json` tells which number belongs to whom.
+[Size rules and enemy colors](asset_pack.md#change-a-portrait).
+
+To give the Cid of your clan another existing sprite, in `data/characters.json`:
+
+```json
+{
+  "schema": "ffta-characters-1",
+  "characters": { "0094": { "sprite": 43, "alternate_sprite": 231 } }
+}
+```
 
 ### Mission rewards and recruits
 
@@ -207,8 +226,8 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette |
-| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Sprite and portrait of a job and of a character |
+| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
 Edits were tried on Linux with the test commands. A modded game in the normal window, and on
@@ -219,5 +238,5 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Sprites and portraits, then maps, fonts, sounds and events; after that a mod list in the menu with
+Unit sprites and icons, then maps, fonts, sounds and events; after that a mod list in the menu with
 several mods at once. See the [plan](development/ASSET_PIPELINE_TODO.md).

@@ -88,6 +88,27 @@ fn version_1_palette_mod_still_loads() {
     assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-palettes-1\""));
 }
 
+/// Frozen like the others. The picture was drawn for this test.
+#[test]
+fn version_1_portrait_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-portraits-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!(edits.portraits.portraits["0007"].palettes, ["0014", "0015"]);
+    assert_eq!(edits.portraits.palettes["0001"].all.as_ref().unwrap().len(), 48);
+    let image = &edits.portrait_images[&7];
+    assert_eq!((image.width, image.height, image.colors.len()), (64, 104, 3));
+    assert_eq!((image.pixels[0], image.pixels[50 * 64 + 20]), (0, 1));
+    for (path, expected) in [
+        ("data/portraits.json", "expected \"ffta-portraits-1\""),
+        ("graphics/portraits/7.png", "four-digit portrait number"),
+        ("graphics/portraits/0007.png", "not a readable PNG"),
+    ] {
+        let folder = folder_with(&[(path, r#"{"schema":"ffta-portraits-9"}"#)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 #[test]
 fn bad_item_files_are_reported() {
     for (content, expected) in [
@@ -107,9 +128,10 @@ fn version_1_record_mods_still_load() {
     use gba_core::rom_data::record_assets::{TABLES, Value};
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     for (table, count, sparse, field, value) in [
-        (TABLES[0], 36, 2, "move", 5),
+        (TABLES[0], 41, 2, "move", 5),
         (TABLES[1], 35, 1, "mp_cost", 1),
         (TABLES[2], 70, 3, "reward_gil", 800),
+        (TABLES[3], 14, 2, "portrait", 0),
     ] {
         let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
         let edits = &edits[table.id];

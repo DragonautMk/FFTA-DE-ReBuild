@@ -73,6 +73,29 @@ already classified. They are not exported as palette data. Guest copies,
 publication, fades, allocation, final palette RAM and save/native ABI remain
 separate from this immutable source model.
 
+## Portraits
+
+December 12, 2026. Read in the EUR code and confirmed by [edited portraits](asset_pack.md#change-a-portrait)
+in the party list, unit screen, battle and dialogue.
+
+| Data | Address | Readers |
+|---|---|---|
+| 103 pictures, custom LZ, kind-4 directory | `3D63D4` | `CF298` (by unit), `CF2E4` (by number) |
+| 103 OBJ lists, kind-2 directory | `40D300` | `CF358`, `CF398`; literals `CF378`, `CF3AC` |
+| 165 palettes of 48 colors, for LCD A, LCD B, TV | `3CAD94`, `3CE9D4`, `3D26D8` | `CF304` |
+
+- The job bytes are `0D` picture, `0E` palette in the clan, `0F` palette as an enemy; `metadata14`
+  uses `0B`, `0C`, `0D`. `CF1F0` picks the palette by side. The USA reference calls the first one
+  "portrait palette", but the EUR readers pass it to the picture directory.
+- Pixels are 8 bits deep and count from color 96 of the sprite palette. Picture 91 has 13 pixels with
+  value 144, one past its palette.
+- Every list is made of 8-bit pieces with consecutive tiles, no overlap and no flip, at most 8 pieces
+  and 64 tiles. Positions count from the bottom right corner. The readers copy the picture to buffers
+  of 4,096 bytes, which is where the limit of 64 tiles comes from.
+- Only pictures 27, 32 and 33 have a piece off the 8x8 grid. Palettes 132 and 136 have no user.
+- The lists in `metadata14` start with the entry of `strings/story_names`; byte `01` goes to unit `+05`
+  and byte `02` to `+07`, the two jobs that the job getter `CBEC8` receives; byte `03` goes to `+08`.
+
 ## Who uses each palette
 
 December 12, 2026. These facts name the palettes in the

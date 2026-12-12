@@ -37,7 +37,12 @@
       "movement_mode": 1,
       "movement_class": 1,
       "clan_palette": "blue",
-      "enemy_palette": "red"
+      "enemy_palette": "red",
+      "sprite": 257,
+      "alternate_sprite": 257,
+      "portrait": 1,
+      "portrait_palette": 1,
+      "enemy_portrait_palette": 1
     },
     "0002": {
       "move": 5

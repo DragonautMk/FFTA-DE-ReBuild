@@ -1,14 +1,20 @@
 //! `recomp assets`: export editable files from a verified dataset and build the compiled
 //! pack that the game loads. Formats and rules: docs/asset_pack.md.
-use gba_core::asset_pack::{self, AssetPack, EXTENSION_START};
+use crate::asset_images;
+use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::color_mode_palettes::ColorModePalettes;
+use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::items::Items;
+use gba_core::rom_data::metadata14::Metadata14;
 use gba_core::rom_data::metadata28::Metadata28;
 use gba_core::rom_data::metadata52::Metadata52;
 use gba_core::rom_data::mission_records70::Records70;
+use gba_core::rom_data::obj_graphics::Graphics;
+use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets::{self, Palettes};
-use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable};
+use gba_core::rom_data::portrait_assets::{self, Details, Image, Images, Portraits};
+use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable, CHARACTERS, JOBS};
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::text_assets::{Edits, Table, TextSources, LOCALES};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
@@ -25,6 +31,8 @@ const TEXT_SCHEMA: &str = "ffta-text-1";
 const ITEMS_SCHEMA: &str = "ffta-items-1";
 const ITEMS_FILE: &str = "data/items.json";
 const PALETTES_FILE: &str = "data/palettes.json";
+const PORTRAITS_FILE: &str = "data/portraits.json";
+const PORTRAITS_FOLDER: &str = "graphics/portraits";
 const INDEX_SCHEMA: &str = "ffta-assets-1";
 const INDEX_FILE: &str = "assets.json";
 const MAX_EDIT_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -54,13 +62,22 @@ struct PalettesFile {
     palettes: Palettes,
 }
 
+#[derive(Serialize, Deserialize)]
+struct PortraitsFile {
+    schema: String,
+    #[serde(flatten)]
+    details: Details,
+}
+
 /// What an edit folder asks to change.
 #[derive(Debug, Default, PartialEq)]
 struct FolderEdits {
     text: Edits,
     items: ItemEdits,
     palettes: Palettes,
-    /// By table ID: jobs, abilities, missions.
+    portraits: Details,
+    portrait_images: Images,
+    /// By table ID: jobs, abilities, missions, characters.
     records: BTreeMap<&'static str, RecordEdits>,
 }
 
@@ -92,8 +109,9 @@ struct Dataset {
     script: ScriptText,
     items: Items,
     palettes: ColorModePalettes,
+    portraits: Portraits,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
-    records: [Vec<u8>; 3],
+    records: [Vec<u8>; 4],
 }
 impl Dataset {
     fn sources(&self) -> TextSources<'_> {
@@ -102,6 +120,9 @@ impl Dataset {
     /// English name of a record, the label shown beside its number.
     fn record_name(&self, table: &RecordTable, source: &[u8], id: usize) -> Result<String, String> {
         let entry = table.name_entry(source, id).ok_or("no such record")?;
+        if table.id == CHARACTERS.id && entry == 0 {
+            return Ok(String::new());
+        }
         self.sources().markup(Table::from_name(table.names).unwrap(), 0, entry)
     }
     /// English item name, and its entry in strings/names.
@@ -123,14 +144,43 @@ impl Dataset {
         jobs.validate()?;
         abilities.validate()?;
         missions.validate()?;
+        let catalogs: TextCatalogs = manifest.load(directory, "text.catalogs")?;
+        catalogs.validate()?;
+        let script: ScriptText = manifest.load(directory, "text.script-archives")?;
+        script.validate()?;
+        let graphics: Graphics = manifest.load(directory, "graphics.obj-custom-banks")?;
+        let lists: Lists = manifest.load(directory, "graphics.obj-static-lists")?;
+        let indexed: IndexedGraphics = manifest.load(directory, "graphics.indexed-archives")?;
+        let characters: Metadata14 = manifest.load(directory, "gameplay.linked-metadata14")?;
+        characters.validate()?;
+        let portraits = {
+            let sources = TextSources { catalogs: &catalogs, script: &script };
+            let english = |table: &str, entry| sources.markup(Table::from_name(table).unwrap(), 0, entry);
+            let jobs = jobs.source_bytes();
+            Portraits::new(
+                &graphics,
+                &lists,
+                &indexed,
+                &jobs,
+                &characters,
+                |id| match JOBS.name_entry(&jobs, id) {
+                    Some(entry) => english(JOBS.names, entry),
+                    None => Ok("-".into()),
+                },
+                |entry| english("strings/story_names", entry),
+            )?
+        };
+        let mut people = vec![0; characters.first_id as usize * CHARACTERS.record_bytes];
+        people.extend(characters.records.iter().flat_map(|r| r.source_bytes()));
         Ok(Self {
-            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes()],
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
-            catalogs: manifest.load(directory, "text.catalogs").and_then(|value: TextCatalogs| value.validate().map(|()| value))?,
+            catalogs,
+            portraits,
             items: manifest.load(directory, "gameplay.item-records").and_then(|value: Items| value.validate().map(|()| value))?,
             palettes: manifest.load(directory, "graphics.color-mode-palettes").and_then(|value: ColorModePalettes| value.validate().map(|()| value))?,
-            script: manifest.load(directory, "text.script-archives").and_then(|value: ScriptText| value.validate().map(|()| value))?,
+            script,
         })
     }
 }
@@ -225,9 +275,24 @@ fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
         &folder.join(PALETTES_FILE),
         &json(&PalettesFile { schema: palette_assets::SCHEMA.into(), palettes })?,
     )?;
+    let details = dataset.portraits.export_details();
+    count += details.palettes.len();
+    tables.insert("data/portraits".into(), details.palettes.len());
+    write(
+        &folder.join(PORTRAITS_FILE),
+        &json(&PortraitsFile { schema: portrait_assets::SCHEMA.into(), details })?,
+    )?;
+    fs::create_dir_all(folder.join(PORTRAITS_FOLDER))
+        .map_err(|e| format!("Cannot create {}: {e}", folder.join(PORTRAITS_FOLDER).display()))?;
+    let images = dataset.portraits.export_images();
+    count += images.len();
+    tables.insert(PORTRAITS_FOLDER.into(), images.len());
+    for (id, image) in &images {
+        write(&folder.join(portrait_assets::image_name(*id)), &asset_images::encode(image)?)?;
+    }
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
         let mut entries = BTreeMap::new();
-        for id in 1..table.count {
+        for id in (0..table.count).filter(|id| table.name_entry(source, *id).is_some()) {
             let place = |e| format!("{} {id:04}: {e}", table.id);
             let name = dataset.record_name(table, source, id).map_err(place)?;
             if let Some(fields) = table.export(source, id, &name).map_err(place)? {
@@ -287,6 +352,12 @@ fn read_edits(folder: &Path) -> Result<FolderEdits, Vec<String>> {
             read_items_file(&path).map(|items| edits.items = items)
         } else if relative == Path::new(PALETTES_FILE) {
             read_palettes_file(&path).map(|palettes| edits.palettes = palettes)
+        } else if relative == Path::new(PORTRAITS_FILE) {
+            read_portraits_file(&path).map(|details| edits.portraits = details)
+        } else if relative.starts_with(PORTRAITS_FOLDER) {
+            read_portrait_image(relative, &path).map(|(id, image)| {
+                edits.portrait_images.insert(id, image);
+            })
         } else {
             read_text_file(folder, &path).map(|(key, entries)| {
                 edits.text.insert(key, entries);
@@ -312,11 +383,15 @@ fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
     if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_EDIT_FILE_BYTES {
         return Err("file is too large".into());
     }
-    serde_json::from_slice(&read(path)?).map_err(|e| e.to_string())
+    read(path)
+}
+
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+    serde_json::from_slice(&read_limited(path)?).map_err(|e| e.to_string())
 }
 
 fn numbered<T>(entries: BTreeMap<String, T>) -> Result<BTreeMap<usize, T>, String> {
@@ -361,6 +436,22 @@ fn read_palettes_file(path: &Path) -> Result<Palettes, String> {
     Ok(file.palettes)
 }
 
+fn read_portraits_file(path: &Path) -> Result<Details, String> {
+    let file: PortraitsFile = read_json(path)?;
+    if file.schema != portrait_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, portrait_assets::SCHEMA));
+    }
+    Ok(file.details)
+}
+
+fn read_portrait_image(relative: &Path, path: &Path) -> Result<(usize, Image), String> {
+    let id = path.file_stem().and_then(|stem| stem.to_str()?.parse().ok());
+    let id = id
+        .filter(|id| relative == Path::new(&portrait_assets::image_name(*id)))
+        .ok_or("expected a four-digit portrait number, like 0000.png")?;
+    Ok((id, asset_images::decode(&read_limited(path)?)?))
+}
+
 #[allow(clippy::type_complexity)]
 fn read_text_file(
     folder: &Path,
@@ -383,10 +474,12 @@ fn read_text_file(
 
 fn build(dataset: &Dataset, folder: &Path) -> Result<Vec<u8>, Vec<String>> {
     let edits = read_edits(folder)?;
+    let mut extension = Extension::default();
     let mut parts = vec![
-        dataset.sources().build(&edits.text),
+        dataset.sources().build(&edits.text, &mut extension),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
+        dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
         if let Some(edits) = edits.records.get(table.id) {

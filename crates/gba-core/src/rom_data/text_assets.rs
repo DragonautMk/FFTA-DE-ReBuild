@@ -3,7 +3,7 @@
 use super::script_text::{self, ScriptText, TopTarget};
 use super::text_catalogs::{Program, ProgramUnit, TextCatalogs, ARCHIVE_READERS};
 use super::text_short::{self, Encoding, Text};
-use crate::asset_pack::{Segment, EXTENSION_START, GUEST_END};
+use crate::asset_pack::{Extension, Segment};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -246,9 +246,9 @@ impl TextSources<'_> {
 
     /// Compile edited entries. Entries equal to the original are ignored. Every problem is
     /// reported, each with its table, locale and entry.
-    pub fn build(&self, edits: &Edits) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(&self, edits: &Edits, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
         let mut errors = Vec::new();
-        let mut out = Output { segments: Vec::new(), next: EXTENSION_START };
+        let mut out = Output { segments: Vec::new(), extension };
         let mut dialogue_capacity = None;
         for (&(table, language), entries) in edits {
             let place = format!("{}/{}", LOCALES.get(language).unwrap_or(&"?"), table.name());
@@ -293,7 +293,7 @@ impl TextSources<'_> {
         table: Table,
         language: usize,
         changed: &BTreeMap<usize, Vec<ProgramUnit>>,
-        out: &mut Output,
+        out: &mut Output<'_>,
     ) -> Result<(), String> {
         match table {
             Table::Strings(id) => {
@@ -367,20 +367,13 @@ impl TextSources<'_> {
     }
 }
 
-struct Output {
+struct Output<'a> {
     segments: Vec<Segment>,
-    next: u32,
+    extension: &'a mut Extension,
 }
-impl Output {
+impl Output<'_> {
     fn relocate(&mut self, bytes: Vec<u8>) -> Result<u32, String> {
-        let offset = self.next;
-        let end = offset as usize + bytes.len();
-        if end > GUEST_END as usize {
-            return Err("the 16 MiB extension area is full".into());
-        }
-        self.next = (end as u32).next_multiple_of(4);
-        self.segments.push(Segment { offset, bytes });
-        Ok(offset)
+        self.extension.add(&mut self.segments, bytes)
     }
     fn word(&mut self, offset: u32, value: u32) {
         self.segments.push(Segment { offset, bytes: value.to_le_bytes().to_vec() });

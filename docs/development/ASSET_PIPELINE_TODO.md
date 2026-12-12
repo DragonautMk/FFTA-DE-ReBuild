@@ -131,12 +131,15 @@ in game.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu
   copies, and the palette choice of each job. Seen on the map, in menus and in battle.
   [Format](../asset_pack.md#change-a-unit-palette).
-- [ ] Other palettes: portraits, interface (27 rows of the supplemental book), maps and effects.
+- [x] **Portraits:** 103 PNG pictures, 165 palettes, and `data/characters.json` with the look and job
+  of the 93 story characters. Any drawing that fits the limits works: the build cuts it into pieces.
+  Seen in the party list, unit screen, battle and dialogue. [Format](../asset_pack.md#change-a-portrait).
+- [ ] Other palettes: interface (27 rows of the supplemental book), maps and effects.
   Export each one together with the pictures that use it.
 - [ ] Find the screens behind the
   [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
 - [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
-  First edit: one portrait or icon.
+  Next: item icons, then unit sprites.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
   First edit: one tile's height, seen in the reachable cells.
 - [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.

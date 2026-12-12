@@ -23,6 +23,7 @@ pub mod text_catalogs;
 pub mod item_assets;
 pub mod record_assets;
 pub mod palette_assets;
+pub mod portrait_assets;
 pub mod text_assets;
 pub mod fonts;
 pub mod name_keyboard;

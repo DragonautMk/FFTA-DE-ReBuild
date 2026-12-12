@@ -1,0 +1,24 @@
+{
+  "schema": "ffta-characters-1",
+  "characters": {
+    "0002": {
+      "portrait": 0
+    },
+    "0005": {
+      "name": "Sample",
+      "name_entry": 1,
+      "base_job": 1,
+      "job": 1,
+      "second_job": 1,
+      "sprite": 257,
+      "alternate_sprite": 257,
+      "clan_palette": "red",
+      "clan_own_palette": "mateus",
+      "enemy_palette": "own_1",
+      "enemy_own_palette": "remedi",
+      "portrait": 1,
+      "portrait_palette": 1,
+      "enemy_portrait_palette": 1
+    }
+  }
+}

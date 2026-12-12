@@ -122,11 +122,12 @@ its original value.
 
 ## Change a job, ability or mission
 
-Three files with the same form as items: every field is optional, and `name` is a label.
+Four files with the same form as items: every field is optional, and `name` is a label.
 
 | File | Schema | Keys | Real names are in |
 |---|---|---|---|
 | `data/jobs.json` | `ffta-jobs-1` | `jobs`, 100 entries | `strings/names` |
+| `data/characters.json` | `ffta-characters-1` | `characters`, 93 entries from 0002 | `strings/story_names` |
 | `data/abilities.json` | `ffta-abilities-1` | `abilities`, 344 entries | `strings/menu_labels` |
 | `data/missions.json` | `ffta-missions-1` | `missions`, 511 entries | `strings/mission_names` |
 
@@ -228,6 +229,25 @@ After the mission the game draws one candidate from a list. The clan needs a fre
 The percentages are for an ordinary mission. Some mission items add 5 to 20 points to every
 candidate. The "Wanted" and "Help?" missions, 123 to 127 and 360 to 364, double every weight.
 
+### Story characters
+
+`data/characters.json` holds the people of the story, from Marche (`0002`) to the Cid who joins the
+clan (`0094`). One person can have several entries: town clothes, real world, battle version.
+
+| Field | Meaning |
+|---|---|
+| `name_entry` | Entry of `strings/story_names`. 0 is nobody in particular; the export then shows an empty `name` |
+| `base_job` | Job record that gives race, elements and starting statistics |
+| `job`, `second_job` | Job at the start, and the job whose abilities fill the second command; 0 for none |
+| `sprite`, `alternate_sprite` | Unit graphics; `alternate_sprite` 65535 means none |
+| `clan_palette`, `enemy_palette` | `blue`, `red`, `green`, or `own_1` and `own_2` together with the next field |
+| `clan_own_palette`, `enemy_own_palette` | A palette of the `special/` group loaded for this character |
+| `portrait`, `portrait_palette`, `enemy_portrait_palette` | See [portraits](#change-a-portrait) |
+
+Jobs have the same `sprite` and `portrait` fields. `sprite` accepts numbers that the table already uses.
+A monster's sprite on a person works on the unit screen, but the party list has no small picture for
+it and shows another unit.
+
 ### General rules
 
 - A value that does not fit its step, such as 500 gil, is an error, not rounded.
@@ -242,9 +262,9 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 
 | Table | Left out | Why |
 |---|---|---|
-| Jobs | Sprite, portrait and its palette, name entry | They belong to the graphics and text formats |
+| Jobs | Name entry | It belongs to the text format |
 | Jobs | Race, unit kind, ability list, action set, redirect marker | Other tables depend on them |
-| Jobs | Bytes `02`, `09`, `0a`, `2c`, and two bits of `31` | Purpose not settled |
+| Jobs | Bytes `02`, `2c`, and two bits of `31` | Purpose not settled |
 | Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
 | Abilities | Animation, name and description entries | As above |
 | Missions | Mission number | Identity of the record |
@@ -280,8 +300,32 @@ them share three palettes, so one edit recolors many units.
 - The console shows 32 levels per channel, so `#rrggbb` becomes the nearest color it has.
 - The game repeats the three common palettes inside the palettes of the menus, with a darker version
   for units not selected in the party list. The build updates those too.
-- Portraits, weapons, effects and the other interface colors have separate palettes, not exported
-  yet. Neither are special palettes 0 and 1, of units 77 to 80, which have no name.
+- [Portraits](#change-a-portrait) have their own palettes. Weapons, effects and the other interface
+  colors do too, not exported yet. Neither are special palettes 0 and 1, of units 77 to 80, which have no name.
+
+## Change a portrait
+
+`graphics/portraits/0000.png` to `0102.png` are the faces of the menus, battles and dialogues. Replace
+one with your own picture:
+
+- 64x104 pixels, touching the bottom right corner, with a transparent background. Semi-transparent
+  pixels become either visible or invisible.
+- Up to 47 colors. An ordinary true-color PNG is fine.
+- Up to 64 squares of 8x8 pixels may contain something, counted on a grid from the corner: a full
+  64x64 picture, or a narrower and taller one. The game draws them with at most eight rectangles, so
+  thin detached parts can be refused.
+- The game mirrors the picture where needed.
+
+`data/portraits.json`, schema `ffta-portraits-1`, has the colors:
+
+- `portraits` shows who uses each picture, with which palettes. It is only information. To give a
+  job or a character another picture, change `portrait` in `data/jobs.json` or `data/characters.json`.
+- `palettes` holds 165 lists of 48 colors, written like the [unit palettes](#change-a-unit-palette).
+
+A job has one palette for the clan and one for enemies. The PNG shows the first. If you use only
+colors that are already there, both versions follow. New colors take free places in **all** the palettes
+of that picture and all color modes, so a completely new face looks the same on both sides. To make
+them differ, also edit the palettes, which win over the PNG.
 
 ## Text tables
 

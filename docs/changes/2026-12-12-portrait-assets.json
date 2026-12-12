@@ -1,0 +1,52 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "portrait-assets",
+ "title": "Edit portraits as PNG and story characters as JSON",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "recomp assets export writes the 103 portraits as PNG, their 165 palettes in data/portraits.json, and the 93 story characters in data/characters.json.",
+  "assets build accepts indexed or true-color PNG, fits new colors into the palettes, and cuts a new shape into at most eight pieces and 64 tiles.",
+  "Jobs gain sprite, alternate_sprite, portrait, portrait_palette and enemy_portrait_palette."
+ ],
+ "validation": [
+  "An unedited full export builds no changes. All original portraits except two, and their mirror images, can be cut again within the limits.",
+  "Linux recomp runc: invented portraits with new shapes and colors show in the party list, unit screen, battle and ending dialogue.",
+  "A changed character sprite shows in the party list, and a monster sprite on a job shows on the unit screen.",
+  "gba-core: 9 portrait tests pass with the private ROM case. recomp: 12 asset tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "A monster sprite on a person shows another small picture in the party list.",
+  "Enemy portrait colors and most character fields were not edited in game.",
+  "No Windows or Wine run, and no play window."
+ ],
+ "files": [
+  "Cargo.lock",
+  "crates/gba-core/src/asset_pack.rs",
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/palette_assets.rs",
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/gba-core/src/rom_data/portrait_assets_tests.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets_tests.rs",
+  "crates/recomp/Cargo.toml",
+  "crates/recomp/fixtures/assets/ffta-characters-1/data/characters.json",
+  "crates/recomp/fixtures/assets/ffta-jobs-1/data/jobs.json",
+  "crates/recomp/fixtures/assets/ffta-portraits-1/data/portraits.json",
+  "crates/recomp/fixtures/assets/ffta-portraits-1/graphics/portraits/0007.png",
+  "crates/recomp/src/asset_images.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_color_palettes.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}
