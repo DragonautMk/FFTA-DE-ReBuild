@@ -35,7 +35,9 @@
       "unarmed_attack": 1,
       "ai_priority": 1,
       "movement_mode": 1,
-      "movement_class": 1
+      "movement_class": 1,
+      "clan_palette": "blue",
+      "enemy_palette": "red"
     },
     "0002": {
       "move": 5

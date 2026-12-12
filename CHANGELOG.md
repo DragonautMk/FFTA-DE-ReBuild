@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Start and play faster with extracted game data ([record](docs/changes/2026-12-12-rom-data-startup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Mod author guide, and mission, recruit and item effect fields ([record](docs/changes/2026-12-12-mod-guide-mission-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Read the judge panel, Combo, Soil Evidence, Firaga and AI weapon-list tables ([record](docs/changes/2026-12-12-judge-combo-soil-steal-reads.json), [details](docs/changelog/2026-12.md))

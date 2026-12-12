@@ -16,13 +16,14 @@ names can still change until the first public release that accepts mods. From th
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
+| Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- Pictures, animations, palettes, maps, music, sounds and events.
+- Pictures, animations, portrait and scenery colors, maps, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - Which units and equipment appear in a battle, and which abilities each job has.
 - Two mods together. The game accepts one folder at a time. To combine two mods, copy
@@ -54,6 +55,7 @@ You need the `recomp` program and your own EUR ROM.
      data/jobs.json
      data/abilities.json
      data/missions.json
+    data/palettes.json
      text/en/strings/menu_labels.json
    ```
 
@@ -99,6 +101,22 @@ One more step for job 2, and a 1 MP spell, in two files:
 ```json
 { "schema": "ffta-abilities-1", "abilities": { "0005": { "mp_cost": 1 } } }
 ```
+
+### Unit colors
+
+To give a job another of the three color sets, edit the job. White Monks of the clan in green, and
+enemy Soldiers in blue:
+
+```json
+{
+  "schema": "ffta-jobs-1",
+  "jobs": { "0017": { "clan_palette": "green" }, "0002": { "enemy_palette": "blue" } }
+}
+```
+
+To change the colors themselves, copy a palette from the exported `data/palettes.json` and edit its
+`#rrggbb` values. All units that share the palette change together.
+[Palette list and rules](asset_pack.md#change-a-unit-palette).
 
 ### Mission rewards and recruits
 
@@ -182,13 +200,15 @@ folder, which contains the game's own data.
   earned, units recruited, missions completed.
 - **Snapshots** made with a mod load only with exactly the same mod content. Use the in-game save
   while you are still editing.
+- A snapshot made without the mod still holds the old colors in memory. Load an in-game save to
+  see a palette edit everywhere.
 
 ## How much has been tested
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits |
-| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette |
+| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
 Edits were tried on Linux with the test commands. A modded game in the normal window, and on
@@ -199,5 +219,5 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Palettes, then sprites, maps, fonts, sounds and events; after that a mod list in the menu with
+Sprites and portraits, then maps, fonts, sounds and events; after that a mod list in the menu with
 several mods at once. See the [plan](development/ASSET_PIPELINE_TODO.md).

@@ -73,6 +73,33 @@ already classified. They are not exported as palette data. Guest copies,
 publication, fades, allocation, final palette RAM and save/native ABI remain
 separate from this immutable source model.
 
+## Who uses each palette
+
+December 12, 2026. These facts name the palettes in the
+[asset format](asset_pack.md#change-a-unit-palette).
+
+- The option value at `02002FC2` is 0 for LCD A, 1 for LCD B and 2 for TV, read on the Options screen.
+- `CF08C` takes a palette row for each unit. Ordinary units use job byte `0B`: low nibble in the
+  clan, high nibble as an enemy. All jobs use rows 0 to 2. Units with an ID above 1 use their
+  `metadata14` record, whose first byte is the name: rows 2 to 8 of the special book belong to
+  Mateus, Adrammelech, Ultima Crystal, Exodus Fruit, Famfrit, Remedi, and to units 71 to 73.
+  Rows 0 and 1 belong to units 77 to 80, nameless and with a shared placeholder sprite.
+- Base rows 5, 13 and 14 show on units with zombie, poison and berserk, seen in battle after setting
+  those status bits in a scratch state. Row 15, grey, showed on a unit being hit. `0809B848` copies
+  the status bits to the sprite object; the code that then picks the row was not found.
+- Base rows 0 to 2 are repeated in menu banks. Rows start at these addresses:
+
+| Mode | Copies | Darker copy |
+|---|---|---|
+| LCD A | `40F630`, `B4BF20`, `B4BF80`, `B53948`, `B539A8` | `B4BFE0` |
+| LCD B | `B4C720`, `B4C780`, `B54148`, `B541A8` | `B4C7E0` |
+| TV | `4101B0`, `B4C320`, `B4C380`, `B53D48`, `B53DA8` | `B4C3E0` |
+
+Copies agree except for one black in row 2 for LCD A, two colors at `B4C3A0` and several at
+`B54148`. The blue row also appears alone at `B569B4` and `B571B4`, in the bank copied by
+`08139C44`, with a variant at `B56DB4`, and inside data at `40FDF0`, `B49A18` and `AE8754` to
+`AE89B2`. Which screens read those was not checked, and edits do not change them.
+
 ## Lossless source model
 
 The [public module](../crates/gba-core/src/rom_data/color_mode_palettes.rs)

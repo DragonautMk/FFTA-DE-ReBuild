@@ -75,6 +75,19 @@ fn version_1_item_mod_still_loads() {
     assert_eq!(items[&362], Item { buy_price: Some(60), ..Default::default() });
 }
 
+/// Frozen like the others.
+#[test]
+fn version_1_palette_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-palettes-1");
+    let palettes = read_edits(&folder).unwrap().palettes;
+    let blue = &palettes["units/blue"];
+    assert_eq!(blue.all.as_ref().unwrap()[1], "#0800f7");
+    assert_eq!(blue.tv.as_ref().unwrap()[1], "#0850f7");
+    assert_eq!(palettes["special/exodus"].lcd_b.as_ref().unwrap().len(), 16);
+    let folder = folder_with(&[("data/palettes.json", r#"{"schema":"ffta-palettes-9","palettes":{}}"#)]);
+    assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-palettes-1\""));
+}
+
 #[test]
 fn bad_item_files_are_reported() {
     for (content, expected) in [
@@ -94,7 +107,7 @@ fn version_1_record_mods_still_load() {
     use gba_core::rom_data::record_assets::{TABLES, Value};
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     for (table, count, sparse, field, value) in [
-        (TABLES[0], 34, 2, "move", 5),
+        (TABLES[0], 36, 2, "move", 5),
         (TABLES[1], 35, 1, "mp_cost", 1),
         (TABLES[2], 70, 3, "reward_gil", 800),
     ] {

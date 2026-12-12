@@ -2,10 +2,12 @@
 //! pack that the game loads. Formats and rules: docs/asset_pack.md.
 use gba_core::asset_pack::{self, AssetPack, EXTENSION_START};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
+use gba_core::rom_data::color_mode_palettes::ColorModePalettes;
 use gba_core::rom_data::items::Items;
 use gba_core::rom_data::metadata28::Metadata28;
 use gba_core::rom_data::metadata52::Metadata52;
 use gba_core::rom_data::mission_records70::Records70;
+use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable};
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::text_assets::{Edits, Table, TextSources, LOCALES};
@@ -22,6 +24,7 @@ pub const USAGE: &str =
 const TEXT_SCHEMA: &str = "ffta-text-1";
 const ITEMS_SCHEMA: &str = "ffta-items-1";
 const ITEMS_FILE: &str = "data/items.json";
+const PALETTES_FILE: &str = "data/palettes.json";
 const INDEX_SCHEMA: &str = "ffta-assets-1";
 const INDEX_FILE: &str = "assets.json";
 const MAX_EDIT_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -44,11 +47,19 @@ struct ItemsFile {
     items: BTreeMap<String, Item>,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PalettesFile {
+    schema: String,
+    palettes: Palettes,
+}
+
 /// What an edit folder asks to change.
 #[derive(Debug, Default, PartialEq)]
 struct FolderEdits {
     text: Edits,
     items: ItemEdits,
+    palettes: Palettes,
     /// By table ID: jobs, abilities, missions.
     records: BTreeMap<&'static str, RecordEdits>,
 }
@@ -80,6 +91,7 @@ struct Dataset {
     catalogs: TextCatalogs,
     script: ScriptText,
     items: Items,
+    palettes: ColorModePalettes,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
     records: [Vec<u8>; 3],
 }
@@ -117,6 +129,7 @@ impl Dataset {
             sha256: Sha256::digest(&bytes).into(),
             catalogs: manifest.load(directory, "text.catalogs").and_then(|value: TextCatalogs| value.validate().map(|()| value))?,
             items: manifest.load(directory, "gameplay.item-records").and_then(|value: Items| value.validate().map(|()| value))?,
+            palettes: manifest.load(directory, "graphics.color-mode-palettes").and_then(|value: ColorModePalettes| value.validate().map(|()| value))?,
             script: manifest.load(directory, "text.script-archives").and_then(|value: ScriptText| value.validate().map(|()| value))?,
         })
     }
@@ -205,6 +218,13 @@ fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
     fs::create_dir_all(folder.join("data"))
         .map_err(|e| format!("Cannot create {}: {e}", folder.join("data").display()))?;
     write(&folder.join(ITEMS_FILE), &json(&ItemsFile { schema: ITEMS_SCHEMA.into(), items })?)?;
+    let palettes = palette_assets::export(&dataset.palettes)?;
+    count += palettes.len();
+    tables.insert("data/palettes".into(), palettes.len());
+    write(
+        &folder.join(PALETTES_FILE),
+        &json(&PalettesFile { schema: palette_assets::SCHEMA.into(), palettes })?,
+    )?;
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
         let mut entries = BTreeMap::new();
         for id in 1..table.count {
@@ -265,6 +285,8 @@ fn read_edits(folder: &Path) -> Result<FolderEdits, Vec<String>> {
             })
         } else if relative == Path::new(ITEMS_FILE) {
             read_items_file(&path).map(|items| edits.items = items)
+        } else if relative == Path::new(PALETTES_FILE) {
+            read_palettes_file(&path).map(|palettes| edits.palettes = palettes)
         } else {
             read_text_file(folder, &path).map(|(key, entries)| {
                 edits.text.insert(key, entries);
@@ -331,6 +353,14 @@ fn read_items_file(path: &Path) -> Result<ItemEdits, String> {
     numbered(file.items)
 }
 
+fn read_palettes_file(path: &Path) -> Result<Palettes, String> {
+    let file: PalettesFile = read_json(path)?;
+    if file.schema != palette_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, palette_assets::SCHEMA));
+    }
+    Ok(file.palettes)
+}
+
 #[allow(clippy::type_complexity)]
 fn read_text_file(
     folder: &Path,
@@ -356,6 +386,7 @@ fn build(dataset: &Dataset, folder: &Path) -> Result<Vec<u8>, Vec<String>> {
     let mut parts = vec![
         dataset.sources().build(&edits.text),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
+        palette_assets::build(&dataset.palettes, &edits.palettes),
     ];
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
         if let Some(edits) = edits.records.get(table.id) {

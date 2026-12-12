@@ -128,7 +128,13 @@ in game.
 - [ ] Give names to the area, targeting and movement codes before the names are frozen.
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
-- [ ] **Palettes:** JSON or PNG palettes. First edit: one unit palette.
+- [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu
+  copies, and the palette choice of each job. Seen on the map, in menus and in battle.
+  [Format](../asset_pack.md#change-a-unit-palette).
+- [ ] Other palettes: portraits, interface (27 rows of the supplemental book), maps and effects.
+  Export each one together with the pictures that use it.
+- [ ] Find the screens behind the
+  [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
 - [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
   First edit: one portrait or icon.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.

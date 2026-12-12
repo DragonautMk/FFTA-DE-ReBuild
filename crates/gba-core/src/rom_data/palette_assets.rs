@@ -1,0 +1,290 @@
+//! Editable unit palettes: readable colors, and compilation of edits into asset-pack
+//! segments. Format and rules: docs/asset_pack.md.
+use super::color_mode_palettes::{Book, ColorModePalettes};
+use crate::asset_pack::Segment;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const SCHEMA: &str = "ffta-palettes-1";
+/// Color 0 of a sprite palette is never drawn.
+const TRANSPARENT: &str = "transparent";
+const COLORS: usize = 16;
+
+/// Sixteen colors for each value of the game's Color Mode option. An edit may give any of
+/// them; `all` stands for the modes that are absent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Palette {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub all: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lcd_a: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lcd_b: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tv: Option<Vec<String>>,
+}
+pub type Palettes = BTreeMap<String, Palette>;
+
+struct Row {
+    name: &'static str,
+    book: Book,
+    row: u32,
+    /// Whether other screens carry this palette in `COPIES`.
+    copied: bool,
+}
+const fn unit(name: &'static str, row: u32, copied: bool) -> Row {
+    Row { name, book: Book::UnitBase, row, copied }
+}
+const fn special(name: &'static str, row: u32) -> Row {
+    Row { name, book: Book::SpecialUnit, row, copied: false }
+}
+/// Copies of the blue, red and green palettes, in that order, inside the palettes of whole
+/// screens: for LCD A, LCD B and TV. The party list and the unit screens load these.
+const COPIES: [&[u32]; 3] = [
+    &[0x40f630, 0xb4bf20, 0xb4bf80, 0xb53948, 0xb539a8],
+    &[0xb4c720, 0xb4c780, 0xb54148, 0xb541a8],
+    &[0x4101b0, 0xb4c320, 0xb4c380, 0xb53d48, 0xb53da8],
+];
+/// Dark versions of the same three palettes, for the units not selected in the party list.
+const DIMMED: [u32; 3] = [0xb4bfe0, 0xb4c7e0, 0xb4c3e0];
+
+/// The original dark colors are about half as bright, and 40% for TV.
+fn dim(word: u16, mode: u8) -> u16 {
+    let scale = |shift: u32| {
+        let channel = word >> shift & 31;
+        (if mode == 2 { channel * 2 / 5 } else { channel / 2 }) << shift
+    };
+    scale(0) | scale(5) | scale(10)
+}
+
+/// The other unit rows are empty. Special rows 0 and 1 belong to units 77–80, which have no
+/// name and share a placeholder sprite, so they are not exported.
+const ROWS: &[Row] = &[
+    unit("units/blue", 0, true),
+    unit("units/red", 1, true),
+    unit("units/green", 2, true),
+    unit("units/zombie", 5, false),
+    unit("units/poison", 13, false),
+    unit("units/berserk", 14, false),
+    unit("units/grey", 15, false),
+    special("special/mateus", 2),
+    special("special/adrammelech", 3),
+    special("special/ultima", 4),
+    special("special/exodus", 5),
+    special("special/famfrit", 6),
+    special("special/remedi", 7),
+    special("special/totema_alternate", 8),
+];
+
+fn words(source: &ColorModePalettes, offset: u32) -> Result<[u16; COLORS], String> {
+    let mut words = [0; COLORS];
+    for (i, word) in words.iter_mut().enumerate() {
+        let byte = |at| source.byte_at(at).ok_or_else(|| format!("no palette data at {at:06x}"));
+        let at = offset + i as u32 * 2;
+        *word = u16::from_le_bytes([byte(at)?, byte(at + 1)?]);
+    }
+    Ok(words)
+}
+
+fn text(word: u16) -> String {
+    let channel = |shift: u32| {
+        let five = word >> shift & 31;
+        five << 3 | five >> 2
+    };
+    format!("#{:02x}{:02x}{:02x}", channel(0), channel(5), channel(10))
+}
+
+/// The screen has 32 levels per channel, so a color becomes the nearest one it can show.
+fn word(text: &str) -> Option<u16> {
+    let digits = text.strip_prefix('#').filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let rgb = u32::from_str_radix(digits, 16).ok()?;
+    let channel = |shift: u32| ((rgb >> shift & 255) * 31 + 127) / 255;
+    Some((channel(16) | channel(8) << 5 | channel(0) << 10) as u16)
+}
+
+pub fn export(source: &ColorModePalettes) -> Result<Palettes, String> {
+    ROWS.iter()
+        .map(|row| {
+            let colors = |mode| -> Result<_, String> {
+                let words = words(source, row.book.source(mode, row.row))?;
+                let first = std::iter::once(TRANSPARENT.to_string());
+                Ok(Some(first.chain(words[1..].iter().map(|w| text(*w))).collect()))
+            };
+            let palette = Palette { all: None, lcd_a: colors(0)?, lcd_b: colors(1)?, tv: colors(2)? };
+            Ok((row.name.to_string(), palette))
+        })
+        .collect()
+}
+
+/// New words for sixteen colors. An equal color keeps its original word, unused bit included.
+fn parse(colors: &[String], original: [u16; COLORS]) -> Result<[u16; COLORS], String> {
+    if colors.len() != COLORS {
+        return Err(format!("needs {COLORS} colors, not {}", colors.len()));
+    }
+    if colors[0] != TRANSPARENT {
+        return Err(format!("color 0 is never drawn and must stay {TRANSPARENT:?}"));
+    }
+    let mut words = original;
+    for (i, color) in colors.iter().enumerate().skip(1) {
+        let new = word(color).ok_or_else(|| format!("color {i}: {color:?} is not written as #rrggbb"))?;
+        if new != original[i] & 0x7fff {
+            words[i] = new;
+        }
+    }
+    Ok(words)
+}
+
+/// Whole colors that differ. Copies may disagree in the others, so those are left alone.
+fn changed_colors(offset: u32, original: &[u16], edited: &[u16]) -> Vec<Segment> {
+    let mut segments: Vec<Segment> = Vec::new();
+    for i in (0..COLORS).filter(|&i| original[i] != edited[i]) {
+        let (at, bytes) = (offset + i as u32 * 2, edited[i].to_le_bytes());
+        match segments.last_mut().filter(|s| s.offset + s.bytes.len() as u32 == at) {
+            Some(last) => last.bytes.extend(bytes),
+            None => segments.push(Segment { offset: at, bytes: bytes.to_vec() }),
+        }
+    }
+    segments
+}
+
+pub fn build(source: &ColorModePalettes, edits: &Palettes) -> Result<Vec<Segment>, Vec<String>> {
+    let (mut segments, mut errors) = (Vec::new(), Vec::new());
+    for (name, edit) in edits {
+        let place = format!("data/palettes.json {name}");
+        let Some(row) = ROWS.iter().find(|r| r.name == name) else {
+            let names: Vec<_> = ROWS.iter().map(|r| r.name).collect();
+            errors.push(format!("{place}: no such palette; choose one of {}", names.join(", ")));
+            continue;
+        };
+        for (mode, label, colors) in [(0, "lcd_a", &edit.lcd_a), (1, "lcd_b", &edit.lcd_b), (2, "tv", &edit.tv)] {
+            let (label, colors) = match (colors, &edit.all) {
+                (Some(colors), _) => (label, colors),
+                (None, Some(colors)) => ("all", colors),
+                (None, None) => continue,
+            };
+            let offset = row.book.source(mode, row.row);
+            let changes = words(source, offset).and_then(|original| Ok((original, parse(colors, original)?)));
+            let (original, edited) = match changes {
+                Ok(changes) => changes,
+                Err(error) => {
+                    errors.push(format!("{place}: {label} {error}"));
+                    continue;
+                }
+            };
+            let copies = if row.copied { COPIES[usize::from(mode)] } else { &[] };
+            let bases = std::iter::once(offset).chain(copies.iter().map(|copy| copy + row.row * 32));
+            for base in bases {
+                segments.extend(changed_colors(base, &original, &edited));
+            }
+            if row.copied {
+                // The unused top bit marks a dark color as changed even if it equals the bright one.
+                let dark: [u16; COLORS] = std::array::from_fn(|i| {
+                    if edited[i] == original[i] { original[i] } else { dim(edited[i], mode) | 0x8000 }
+                });
+                let offset = DIMMED[usize::from(mode)] + row.row * 32;
+                segments.extend(changed_colors(offset, &original, &dark));
+            }
+        }
+    }
+    // One wrong `all` list is one mistake, not three.
+    errors.dedup();
+    if errors.is_empty() { Ok(segments) } else { Err(errors) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::color_mode_palettes::{definitions, Catalog, ColorSpan};
+    use super::*;
+
+    /// Invented colors with the real layout.
+    fn sample() -> ColorModePalettes {
+        ColorModePalettes {
+            spans: definitions()
+                .into_iter()
+                .map(|(book, variant, source_offset, length)| ColorSpan {
+                    id: format!("color-{source_offset:06x}"),
+                    book,
+                    variant,
+                    source_offset,
+                    colors: vec![0x8421; length / 2],
+                })
+                .collect(),
+            slice_offsets: [0; 4],
+        }
+    }
+    fn edited(name: &str, palette: Palette) -> Result<Vec<Segment>, Vec<String>> {
+        build(&sample(), &Palettes::from([(name.into(), palette)]))
+    }
+    fn colors(changed: &str) -> Option<Vec<String>> {
+        let mut colors = vec!["#080808".to_string(); COLORS];
+        colors[0] = TRANSPARENT.into();
+        colors[2] = changed.into();
+        Some(colors)
+    }
+
+    #[test]
+    fn every_screen_color_round_trips() {
+        for value in 0..0x8000 {
+            assert_eq!(word(&text(value)), Some(value));
+        }
+        assert_eq!(word("#ffffff"), Some(0x7fff));
+        assert_eq!(word("#FF0000"), Some(31));
+        for bad in ["ff0000", "#ff00", "#ff00000", "#gg0000", "#+f0000", "red"] {
+            assert_eq!(word(bad), None);
+        }
+    }
+
+    #[test]
+    fn an_edit_changes_its_modes_and_their_copies() {
+        let offsets = |palette| -> Vec<_> {
+            let segments = edited("units/red", palette).unwrap();
+            let (dark, bright): (Vec<_>, Vec<_>) = segments.iter().partition(|s| s.bytes != [31, 0]);
+            assert!(dark.iter().all(|s| DIMMED.map(|row| row + 36).contains(&s.offset) && s.bytes[0] < 16));
+            bright.iter().map(|s| s.offset).collect()
+        };
+        // Color 2 of row 1 in the palette itself, then in each copy.
+        let tv = [0x40fe10, 0x4101b0, 0xb4c320, 0xb4c380, 0xb53d48, 0xb53da8].map(|row| row + 32 + 4);
+        assert_eq!(offsets(Palette { tv: colors("#ff0000"), ..Default::default() }), tv);
+        assert_eq!(offsets(Palette { all: colors("#ff0000"), ..Default::default() }).len(), 17);
+        let mixed = Palette { all: colors("#ff0000"), tv: colors("#080808"), ..Default::default() };
+        let segments = edited("units/zombie", mixed).unwrap();
+        assert_eq!(segments.iter().map(|s| s.offset).collect::<Vec<_>>(), [0x40f334, 0x410994]);
+    }
+
+    #[test]
+    fn mistakes_are_reported() {
+        let error = |name, palette| edited(name, palette).unwrap_err().join("\n");
+        assert!(error("units/pink", Palette::default()).contains("choose one of units/blue"));
+        let all = |list| Palette { all: list, ..Default::default() };
+        assert_eq!(
+            error("units/red", all(colors("red"))),
+            "data/palettes.json units/red: all color 2: \"red\" is not written as #rrggbb"
+        );
+        assert!(error("units/red", all(Some(vec![]))).contains("needs 16 colors, not 0"));
+        assert!(error("units/red", all(Some(vec!["#000000".into(); 16]))).contains("must stay \"transparent\""));
+    }
+
+    #[test]
+    #[ignore = "requires FFTA_STATE_TEST_ROM"]
+    fn original_palettes_round_trip() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let source = Catalog::from_rom(&rom).unwrap().decoded;
+        let palettes = export(&source).unwrap();
+        assert_eq!(palettes.len(), ROWS.len());
+        assert_eq!(build(&source, &palettes), Ok(vec![]));
+        // Each copy agrees with its palette in at least nine colors, most in all of them.
+        let mut different = 0;
+        for (mode, copies) in COPIES.iter().enumerate() {
+            for (copy, row) in copies.iter().flat_map(|copy| (0..3).map(move |row| (copy, row))) {
+                let palette = words(&source, Book::UnitBase.source(mode as u8, row)).unwrap();
+                let at = (copy + row * 32) as usize;
+                let copy = rom[at..at + 32].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+                let count = (1..COLORS).zip(copy.skip(1)).filter(|(i, c)| (palette[*i] ^ c) & 0x7fff != 0).count();
+                assert!(count <= 6, "copy at {at:06x}: {count} colors differ");
+                different += usize::from(count != 0);
+            }
+        }
+        assert_eq!(different, 9);
+    }
+}

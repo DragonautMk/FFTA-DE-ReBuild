@@ -1,7 +1,7 @@
 # Asset files and the compiled pack
 
 Editable game assets for the EUR ROM, and the single file the game loads them from. Text,
-items, jobs, abilities and missions are supported. This is the format reference; to make a mod,
+items, jobs, abilities, missions and unit palettes are supported. This is the format reference; to make a mod,
 start with [Making mods](modding.md). Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
@@ -151,6 +151,7 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `affinity_*` | Reaction to each element: `weak`, `normal`, `nullify`, `absorb`, `resist` |
 | `unarmed_attack`, `ai_priority` | Attack without a weapon; hint for computer-controlled units |
 | `movement_mode`, `movement_class` | Game codes for how the unit crosses terrain. Class 4 is flyers, 2 most units |
+| `clan_palette`, `enemy_palette` | `blue`, `red` or `green`: the [palette](#change-a-unit-palette) of the job's sprite on each side |
 | `equipment_set`, `job_requirement` | Rows of other tables |
 
 `growth_*` counts tenths of a point per level: 84 gives 8 points and a 40% chance of one more.
@@ -241,7 +242,7 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 
 | Table | Left out | Why |
 |---|---|---|
-| Jobs | Sprite, palettes, portrait, name entry | They belong to the graphics and text formats |
+| Jobs | Sprite, portrait and its palette, name entry | They belong to the graphics and text formats |
 | Jobs | Race, unit kind, ability list, action set, redirect marker | Other tables depend on them |
 | Jobs | Bytes `02`, `09`, `0a`, `2c`, and two bits of `31` | Purpose not settled |
 | Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
@@ -250,6 +251,37 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Missions | Three-bit number across bytes `03` and `04` | 21 missions use it, no known code does |
 | Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. No known code reads it |
 | Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
+
+## Change a unit palette
+
+`data/palettes.json`, schema `ffta-palettes-1`. Units do not have their own colors: almost all of
+them share three palettes, so one edit recolors many units.
+
+```json
+{
+  "schema": "ffta-palettes-1",
+  "palettes": {
+    "units/zombie": { "all": ["transparent", "#101008", "#5ac68c", "…13 more colors"] }
+  }
+}
+```
+
+| Palette | Used by |
+|---|---|
+| `units/blue`, `units/red`, `units/green` | All ordinary units. The job chooses one for each side with `clan_palette` and `enemy_palette`. The menus also use `units/blue` for the HP and MP labels and some item icons |
+| `units/zombie`, `units/poison`, `units/berserk` | Any unit with that status. Poison shows while it takes damage |
+| `units/grey` | Seen on a unit that is hit; other uses not settled |
+| `special/mateus`, `adrammelech`, `ultima`, `exodus`, `famfrit`, `remedi` | That character only |
+| `special/totema_alternate` | A second version of Mateus, Adrammelech and Famfrit |
+
+- Every list has 16 colors. The first is never drawn and stays `transparent`.
+- `lcd_a`, `lcd_b` and `tv` are the three values of the Color Mode option. `all` covers the modes
+  that you leave out.
+- The console shows 32 levels per channel, so `#rrggbb` becomes the nearest color it has.
+- The game repeats the three common palettes inside the palettes of the menus, with a darker version
+  for units not selected in the party list. The build updates those too.
+- Portraits, weapons, effects and the other interface colors have separate palettes, not exported
+  yet. Neither are special palettes 0 and 1, of units 77 to 80, which have no name.
 
 ## Text tables
 
@@ -360,6 +392,10 @@ different ROM is refused.
   [read in the original code](rom_data_gameplay.md#job-ability-and-mission-field-names), not tried.
   The remaining names come from the same two sources as the items.
 
+- Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
+  place of blue shows on the world map, party list, unit screen and in battle, after loading a
+  saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
+  copies: [Color Mode palettes](rom_data_color_palettes.md#who-uses-each-palette).
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
@@ -375,5 +411,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window. There is no menu entry yet.
 - No Windows or Wine run of this feature.
-- Graphics, maps, audio and events.
+- Graphics, other palettes, maps, audio and events.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

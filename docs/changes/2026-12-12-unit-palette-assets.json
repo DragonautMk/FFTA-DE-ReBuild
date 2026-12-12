@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "unit-palette-assets",
+ "title": "Edit unit palettes as JSON",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "recomp assets export writes data/palettes.json (schema ffta-palettes-1): 14 named unit palettes as #rrggbb, for LCD A, LCD B and TV.",
+  "assets build updates the copies of the three common palettes in the menu banks, and computes their darker version for the party list.",
+  "Jobs gain clan_palette and enemy_palette."
+ ],
+ "validation": [
+  "Every 15-bit color converts and returns to the same value. The EUR palettes and an unedited full export build no changes.",
+  "Linux recomp runc: magenta in place of blue shows on the world map, party list (selected and dark units), unit screen and battle, after loading a saved game.",
+  "clan_palette green shows on the clan's White Monk in the party list and in battle; enemy_palette green shows on an enemy White Mage.",
+  "gba-core: 4 palette and 4 record asset tests pass, with the private ROM cases. recomp: 9 asset tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "Boss, status and green palettes were not edited in game, and only the Color Mode of the saved game was viewed.",
+  "Some other copies of the blue palette are documented but not changed; their screens are unknown.",
+  "No Windows or Wine run, and no play window."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/palette_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-jobs-1/data/jobs.json",
+  "crates/recomp/fixtures/assets/ffta-palettes-1/data/palettes.json",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_color_palettes.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

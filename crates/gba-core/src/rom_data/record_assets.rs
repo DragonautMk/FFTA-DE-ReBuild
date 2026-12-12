@@ -195,6 +195,8 @@ const LAST_EVENT: u32 = 0x6ff;
 const LAST_ITEM: u32 = 502;
 const SKILLS: &[&str] =
     &["none", "combat", "magic", "smithing", "craft", "appraise", "gather", "negotiate", "track"];
+/// Rows of the unit palettes, see `palette_assets`.
+const UNIT_PALETTES: &[&str] = &["blue", "red", "green"];
 const CHANGES: &[&str] = &["none", "add", "subtract", "set"];
 /// First row of a list of candidates at 086E92DC, drawn by weight after the mission. The last row
 /// of a list offers nobody. `from_items` leaves the choice to the mission items used.
@@ -267,6 +269,8 @@ pub const JOBS: RecordTable = RecordTable {
         byte("ai_priority", 0x32, UpTo(100)),
         bits("movement_mode", 0x2b, 0, 4, Code),
         bits("movement_class", 0x2b, 4, 4, Code),
+        bits("clan_palette", 0x0b, 0, 4, Names(UNIT_PALETTES)),
+        bits("enemy_palette", 0x0b, 4, 4, Names(UNIT_PALETTES)),
     ],
     omitted: &[
         (0x00, 0xff, "name entry"),
@@ -278,7 +282,6 @@ pub const JOBS: RecordTable = RecordTable {
         (0x08, 0xff, "sprite"),
         (0x09, 0xff, "second graphics number, not settled"),
         (0x0a, 0xff, "second graphics number, not settled"),
-        (0x0b, 0xff, "sprite palettes"),
         (0x0d, 0xff, "portrait palette"),
         (0x0e, 0xff, "portrait"),
         (0x0f, 0xff, "portrait graphic"),
