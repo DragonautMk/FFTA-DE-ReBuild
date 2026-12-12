@@ -1,0 +1,143 @@
+# TODO — Modern asset formats, compiled pack and mods
+
+Turn the verified EUR dataset into files people can edit, compile them into one fast pack,
+and let the game read that pack. Mods come after the formats, as folders of replacement files.
+User decision, December 12, 2026. Task ID: `ASSET-PIPELINE`.
+
+This checklist selects and orders work already outlined in
+[ENGINE_REBUILD_TODO](ENGINE_REBUILD_TODO.md) (RB-02, RB-03, RB-04, RB-07) and
+[ROM_DATA_TODO](ROM_DATA_TODO.md) (ROMDATA-06, ROMDATA-07). Tick a criterion here and link
+it there; do not copy reports. Contract: [asset pack and text format](../asset_pack.md).
+
+## The three layers
+
+| Layer | What it is | Who writes it |
+|---|---|---|
+| 1. Dataset | Extracted files with ROM offsets and hashes. Read-only reference | Extractor |
+| 2. Asset files | UTF-8 JSON, PNG, WAV with stable names and no ROM offsets | Exporter, then people |
+| 3. Pack | One indexed binary built from layers 1 and 2. The only layer the game loads | Builder |
+
+Rules that hold for every step:
+
+- A mod depends on layer 2 only. Layers 1 and 3 can change without breaking it.
+- An unedited export must build a pack that serves the original bytes.
+- Original game code still reads GBA-format bytes. The pack serves them until a native
+  routine replaces that code, so new capabilities arrive system by system (AP-8).
+- Exported assets are game data: never commit or package them.
+- Out of scope for now: new coverage campaigns, USA, performance campaigns, scene searches.
+  Existing Wine validation is accepted as sufficient (user, December 12, 2026).
+
+## AP-0. Close the extraction review
+
+- [x] Accept the current Wine and Linux evidence for e392 and close `ROMDATA-REVIEW-E392`
+  at 180 of 185 families. The five left are listed with reasons in the
+  [December 12 record](../changes/2026-12-12-judge-combo-soil-steal-reads.json).
+- [x] Shorten the `ROM-DATA-FULL-EUR` handoff entry. Move its child list to the archive and
+  reopen a child only for a concrete bug or when an asset family needs it.
+- [x] Point the handoff's next action at this checklist.
+
+## AP-1. Specify the pack and the text format
+
+- [x] Write the pack layout: magic, version, base identity, segments, payload, checksum.
+- [x] Reserve guest offsets from 16 MiB to 32 MiB for data that outgrows its original place.
+- [x] Write the text markup: what is plain text, how commands and unmapped glyphs look, how
+  an edited entry picks its encoding.
+- [x] Fix stable table names, locale codes and entry keys.
+- [x] State which edits are impossible in each text family and why.
+
+## AP-2. Text: export
+
+- [x] Convert text units to markup and back. Every string and program in the five languages
+  must return to the same units.
+- [x] `recomp assets export-text`: write one UTF-8 JSON file per table and locale from a
+  verified dataset. Two exports must be identical.
+- [x] Cover the nine string tables (menus, names, missions, places), the 29 localized
+  archives (descriptions, help, mission text) and the 77 dialogue banks.
+- [x] Record in an index the base ROM, the dataset and each table's entry count.
+
+- [ ] Name the commands after confirming each one in the original reader, for example
+  page break, wait and end of message. Accept the raw form too.
+- [ ] Give the 29 archives descriptive titles next to their stable numbers.
+
+## AP-3. Text: check and build
+
+- [x] Accept sparse edits: a folder may hold only the changed files and keys.
+- [x] Reject bad input with file, table, entry and reason: unknown key, wrong schema,
+  character without a glyph, malformed command, text too long.
+- [ ] Warn when an edit drops the commands that end the original entry.
+- [ ] Warn when a line is wider than the longest original line of its table, using the
+  font widths.
+- [x] Build string-table edits. The edited string moves to the extension area and its
+  pointer changes.
+- [x] Build dialogue edits. The edited bank moves to the extension area and its 32-bit
+  offsets change.
+- [x] Build localized-archive edits. Their roots are Thumb literals at fixed distances from
+  each reader; the pack serves new literals. Limit: 64 KiB per archive.
+- [x] An empty edit folder builds an empty overlay. Two builds of the same input have the
+  same hash.
+- [x] `recomp assets inspect`: list what a pack changes.
+
+## AP-4. Text: read the pack in the game
+
+- [x] Load and check a pack: magic, version, checksum, sorted segments without overlap,
+  matching ROM. A bad pack must be refused with a clear message.
+- [x] Serve pack bytes ahead of the dataset and the ROM, for 8, 16 and 32-bit reads,
+  including reads that cross a segment edge and reads beyond 16 MiB.
+- [x] `--assets PACK` in `recomp runc` and the interpreter command.
+- [x] Show one changed menu or name string in game, in Italian, longer than the original.
+- [x] Show one changed dialogue line at the same cue.
+- [x] Run the same input without the pack: the frame must match the base frame.
+- [ ] `--assets PACK` in `recomp play`.
+- [ ] Give save states the identity of the active pack. Refuse or warn when it differs:
+  RAM can hold pointers into the extension area.
+- [ ] Windows build and one Wine run of the same edit.
+
+## AP-5. Text: replace the heavy JSON at load time
+
+The two main text files take 280 MB of JSON for about 3.8 MB of source text.
+
+- [ ] Build a full text pack that holds every text family, not only edits.
+- [ ] Let the runtime take text from the pack without parsing the two JSON files.
+- [ ] Compare all source bytes of the two families against the existing owners, offline.
+- [ ] Decide whether the dataset keeps the verbose JSON or only a compact form.
+
+## AP-6. The other families, in this order
+
+Each family needs a schema, an export, a build step, a lossless round trip and one edit seen
+in game.
+
+- [ ] **Items, jobs, abilities, missions:** JSON records with named fields and units.
+  Unknown fields stay explicit. References use asset names, not indices.
+  First edit: an item's price, seen in the shop and deducted.
+- [ ] **Palettes:** JSON or PNG palettes. First edit: one unit palette.
+- [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
+  First edit: one portrait or icon.
+- [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
+  First edit: one tile's height, seen in the reachable cells.
+- [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.
+- [ ] **Audio:** samples as WAV with loop points, songs as event lists.
+  First edit: one instrument.
+- [ ] **Events:** named commands with typed arguments; unknown ones kept raw.
+  First edit: one dialogue reference.
+
+## AP-7. Mods
+
+Start after AP-4 and at least one family of AP-6.
+
+- [ ] `mods/<id>/mod.toml`: ID, version, schema versions, base, dependencies.
+- [ ] Layered builds: fixed order, and a report of which mod supplies each entry.
+- [ ] Two mods that change the same entry: show the conflict, apply the chosen order.
+- [ ] Enable and disable from the menu; changes apply on restart.
+- [ ] Tie saves and replays to the active set of mods. Never modify the base `.sav`.
+- [ ] Bad mods: skip the whole mod, say why, keep the last working pack.
+- [ ] Author guide with an original example that contains no extracted game data.
+- [ ] Optional example: restore documented [unused content](../rom_data_cut_content.md).
+
+## AP-8. Native systems that use the new formats directly
+
+Here the GBA limits go away. Choose each one when its assets exist.
+
+- [ ] Text drawing: proportional layout, any Unicode font, no line-length limit.
+- [ ] Audio: play replacement recordings instead of rebuilt MP2K data.
+- [ ] Graphics: draw higher-resolution replacements.
+- [ ] Measure before and after, when the user asks for performance work.

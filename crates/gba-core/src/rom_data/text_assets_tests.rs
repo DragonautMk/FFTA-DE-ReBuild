@@ -1,0 +1,161 @@
+use super::*;
+use crate::asset_pack::{encode, AssetPack};
+use crate::bus::Bus;
+use crate::rom_data::text_catalogs::Catalog;
+use crate::MemMap;
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
+fn glyph(index: u16) -> ProgramUnit {
+    ProgramUnit::Glyph { index }
+}
+fn command(opcode: u8, operands: &[u8]) -> ProgramUnit {
+    ProgramUnit::Command { opcode, operands: operands.to_vec() }
+}
+
+#[test]
+fn markup_is_readable_and_lossless() {
+    let units = [
+        glyph(0xb7),
+        command(0x73, &[]),
+        glyph(0x1c),
+        command(0x6e, &[]),
+        glyph(0x0fb),
+        glyph(0x0c28),
+        command(0x3e, &[0x10]),
+        command(0x63, &[]),
+    ];
+    let markup = "H è\n{g0fb}{gc28}{3e:10}{63}";
+    assert_eq!(to_markup(&units), markup);
+    assert_eq!(from_markup(markup).unwrap(), units);
+}
+
+#[test]
+fn bad_markup_names_the_problem() {
+    for (markup, problem) in [
+        ("a{63", "without a closing"),
+        ("{wait}", "unknown token {wait}"),
+        ("{6}", "unknown token"),
+        ("{}", "unknown token"),
+        ("{g12}", "unknown token"),
+        ("{é}", "unknown token"),
+        ("a}", "no glyph for '}'"),
+        ("日", "no glyph for '日'"),
+    ] {
+        let error = from_markup(markup).unwrap_err();
+        assert!(error.contains(problem), "{markup}: {error}");
+    }
+}
+
+#[test]
+fn edited_programs_keep_metadata_bits_and_choose_a_valid_encoding() {
+    let original = program(0x1813, &[]);
+    let compact = encode_program(&[glyph(5), command(0x8a, &[])], &original).unwrap();
+    assert_eq!(compact, [0x11, 0x18, 5, 0x8a, 0xff]);
+    let extended = encode_program(&from_markup("a b").unwrap(), &original).unwrap();
+    assert_eq!(extended, [0x10, 0x18, 0x80, 0xca, 0x40, 0x73, 0x80, 0xcb, 0]);
+    assert!(encode_program(&[command(0x3e, &[])], &original).is_err());
+}
+
+#[test]
+fn table_names_are_unique_and_parse_back() {
+    let names: std::collections::BTreeSet<_> = Table::all().map(Table::name).collect();
+    assert_eq!(names.len(), 9 + 29 + 77);
+    assert!(Table::all().all(|table| Table::from_name(&table.name()) == Some(table)));
+    assert_eq!(Table::from_name("strings/other"), None);
+}
+
+/// Follow original pointers through the bus, as the game does.
+struct Reader(MemMap);
+impl Reader {
+    fn bytes(&mut self, address: u32) -> Vec<u8> {
+        (address..address + 8192).map(|a| self.0.read8(a)).collect()
+    }
+    fn archive_entry(&mut self, root: u32, entry: usize) -> Program {
+        let address = root + u32::from(self.0.read16(root + entry as u32 * 2));
+        Program::decode(&self.bytes(address), 0).unwrap().0
+    }
+    fn units(&mut self, sources: &TextSources, table: Table, language: usize, entry: usize) -> Vec<ProgramUnit> {
+        match table {
+            Table::Strings(id) => {
+                let root = sources.catalogs.pointer_catalogs[id].languages[language].source_offset;
+                let address = self.0.read32(GUEST_ROM + root + entry as u32 * 4);
+                string_units(&Text::decode(&self.bytes(address), 0).unwrap().0).unwrap()
+            }
+            Table::Archive(id) => {
+                let root = self.0.read32(ARCHIVE_READERS[id] + ARCHIVE_ROOT_LITERALS[language]);
+                self.archive_entry(root, entry).units
+            }
+            Table::Dialogue(id) => {
+                let source = &sources.script.languages[language];
+                let base = GUEST_ROM + source.source_offset;
+                let top = source.top.iter().position(
+                    |t| matches!(t, TopTarget::Bank { index } if usize::from(*index) == id),
+                );
+                let word = match top {
+                    Some(i) => base + i as u32 * 4,
+                    None => {
+                        let i = source.variants.bank_indices.iter().position(|&b| usize::from(b) == id);
+                        GUEST_ROM + source.variants.source_offset + i.unwrap() as u32 * 4
+                    }
+                };
+                let root = base + self.0.read32(word);
+                self.archive_entry(root, entry).units
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM (FFTA_STATE_TEST_ROM)"]
+fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
+    let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let catalogs = Catalog::from_rom(&rom).unwrap().decoded;
+    let script = script_text::Catalog::from_rom(&rom).unwrap().decoded;
+    let sources = TextSources { catalogs: &catalogs, script: &script };
+    let (mut same, mut edits, mut count) = (Edits::new(), Edits::new(), 0);
+    for table in Table::all() {
+        for language in 0..LOCALES.len() {
+            for entry in 0..sources.entry_count(table, language) {
+                let markup = sources.markup(table, language, entry).unwrap();
+                assert_eq!(
+                    from_markup(&markup).unwrap(),
+                    sources.units(table, language, entry).unwrap()
+                );
+                same.entry((table, language)).or_default().insert(entry, markup);
+                count += 1;
+            }
+            let last = sources.entry_count(table, language) - 1;
+            edits.entry((table, language)).or_default().insert(last, "A b".into());
+        }
+    }
+    assert_eq!(count, 16_100 + 17_035 + 41_010);
+    assert!(sources.build(&same).unwrap().is_empty());
+
+    let segments = sources.build(&edits).unwrap();
+    let digest: [u8; 32] = Sha256::digest(&rom).into();
+    let pack = encode(digest, [0; 32], segments).unwrap();
+    let mut bus = MemMap::new(rom);
+    bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&pack).unwrap()))).unwrap();
+    let mut reader = Reader(bus);
+    for &(table, language) in edits.keys() {
+        let last = sources.entry_count(table, language) - 1;
+        assert_eq!(to_markup(&reader.units(&sources, table, language, last)), "A b");
+        for entry in [0, last / 2, last - 1] {
+            assert_eq!(
+                reader.units(&sources, table, language, entry),
+                sources.units(table, language, entry).unwrap(),
+                "{} {language} {entry}",
+                table.name()
+            );
+        }
+    }
+
+    let long = "x".repeat(5000);
+    let bad = BTreeMap::from([(0, long), (9999, "a".into()), (1, "{xx}".into())]);
+    let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)])).unwrap_err();
+    assert_eq!(errors.len(), 3);
+    assert!(errors[0].starts_with("it/strings/names entry 0000: text takes 10000 bytes"));
+    assert!(errors[1].contains("entry 0001: unknown token"));
+    assert!(errors[2].contains("entry 9999: no such entry"));
+}

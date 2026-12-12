@@ -40,6 +40,8 @@ exercise the same pipeline with a looping song and a playable battle.
 
 ## RB-02. Build the path from verified data to editable assets
 
+Executed through the [asset pipeline checklist](ASSET_PIPELINE_TODO.md), text first.
+
 - [ ] Keep the existing extractor and its authenticated `manifest.toml`, source ranges and
   hashes. Map each selected resource to a stable ID, regional variant, reader and authoring
   file. Preserve aliases and unknown fields losslessly. The verified dataset remains the

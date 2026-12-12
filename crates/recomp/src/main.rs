@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSource};
 
+mod assets;
 mod ff_audio;
 mod fast_audio_rate;
 mod audio_profile;
@@ -160,6 +161,7 @@ fn main() -> ExitCode {
         Some("mp2k-scan") => cmd_mp2k_scan(&args[1..]),
         Some("engine-scan") => cmd_engine_scan(&args[1..]),
         Some("rom-data") => rom_data::cmd(&args[1..]),
+        Some("assets") => assets::cmd(&args[1..]),
         Some("runc") => cmd_runc(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
         Some("labels") => cmd_labels(&args[1..]),
@@ -310,6 +312,8 @@ const HELP: &[(&str, &str, &[&str], &str)] = &[
     ], "Read-only session preflight shared with Debug > Copy diagnosis. No game execution, translation, resource preparation or save writes. Exit 1 with a report on invalid inputs."),
     ("rom-data", "recomp rom-data <extract|verify> <rom> <dataset-directory> | prepare <rom> [resources-root] | plan-tilemap-bank <rom> | audit-ownership <manifest.toml> <plan.json>", &[],
      "Extract, verify or prepare source-authenticated decoded data for exact FFTA EUR/USA images. Managed preparation reuses or repairs versioned application data. Plan the European task-345 tilemap bank as source ranges. Audit declared spans against a manifest to report ownership and gaps."),
+    ("assets", assets::USAGE, &[],
+     "Export editable text from a verified dataset, compile an edited folder into an asset pack, or list what a pack changes. Export refuses an existing folder; a failed build keeps the previous pack."),
     ("controllers", "recomp controllers [--poll]", &["--poll    sample each DirectInput controller"], "List detected gilrs and Windows DirectInput controllers without loading a ROM."),
     ("build", "recomp build <rom> [--ram] [--bios file] [--labels file] [--gamedb file]", &[
         "--ram    profile a short interpreter run first, translating the RAM-resident \
@@ -343,6 +347,7 @@ per-user cache (one-time, progress printed); later launches load it instantly. R
 input.cfg/av.cfg from the shared config directory."),
     ("runc", "recomp runc <rom> [--frames N] [--out img.ppm] [--input file] [--record-labels] [--bios file]", &[
         "--rom-data         prepare and consume source-verified decoded base game data",
+        "--assets PACK      play with a compiled asset pack (see recomp assets)",
         "--frames N         frames to run (default 600)",
         "--out PATH         write the final frame as a PPM",
         "--input FILE       replay a recorded input script (see play's RECOMP_RECORD_INPUT)",
@@ -369,6 +374,7 @@ frame hashes, print MATCH or MISMATCH (exit code follows)."),
     ], "Headless interpreter run; the conformance-suite driver (a pass parks with r12=0)."),
     ("frames", "recomp frames <rom> [--frames N] [--out img.ppm] [--keys MASK] [--demo] [--input file] [--sav file] [--bios file]", &[
         "--rom-data         prepare and consume source-verified decoded base game data",
+        "--assets PACK      play with a compiled asset pack (see recomp assets)",
         "--frames N      frames to run (default 600)",
         "--out PATH      write the final frame as a PPM",
         "--keys MASK     hold a KEYINPUT mask for the whole run (hex)",
@@ -730,6 +736,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     configure_headless_widescreen();
     let mut rom_path = None;
     let mut use_rom_data = false;
+    let mut asset_pack: Option<std::path::PathBuf> = None;
     let mut frames = 60u64;
     let mut out: Option<String> = None;
     let mut keys = 0x3FFu16; // active-low: nothing pressed
@@ -742,6 +749,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--rom-data" => use_rom_data = true,
+            "--assets" => asset_pack = Some(it.next().ok_or("--assets needs a pack file")?.into()),
             "--frames" => {
                 frames = it
                     .next()
@@ -768,6 +776,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
 
     let mut m = make_machine(rom, bios.as_deref());
     if use_rom_data { rom_data::prepare_and_attach(&mut m, false)?; }
+    if let Some(path) = &asset_pack { assets::attach(&mut m, path)?; }
     m.bus.keys = keys;
     if let Some(p) = &sav {
         let data = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
@@ -1032,6 +1041,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
         println!("wrote {path}");
     }
     rom_data::report_usage(&m);
+    assets::report_usage(&m);
     Ok(())
 }
 
@@ -3382,6 +3392,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     );
     let mut rom_path = None;
     let mut use_rom_data = false;
+    let mut asset_pack: Option<std::path::PathBuf> = None;
     let mut frames = 600u64;
     let mut out: Option<String> = None;
     let mut input: Option<InputScript> = None;
@@ -3392,6 +3403,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--rom-data" => use_rom_data = true,
+            "--assets" => asset_pack = Some(it.next().ok_or("--assets needs a pack file")?.into()),
             "--frames" => {
                 frames = it
                     .next()
@@ -3450,6 +3462,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
 
     let mut m = make_machine(rom, bios.as_deref());
     if use_rom_data { rom_data::prepare_and_attach(&mut m, false)?; }
+    if let Some(path) = &asset_pack { assets::attach(&mut m, path)?; }
     if let Some(path) = sav {
         let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
         println!(
@@ -3688,6 +3701,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     }
     dump_frame(&m, out)?;
     rom_data::report_usage(&m);
+    assets::report_usage(&m);
     Ok(())
 }
 

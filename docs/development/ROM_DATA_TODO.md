@@ -257,6 +257,9 @@ BG GUI/archives and native Windows remain open.
 
 **Dependencies:** complete main ROMDATA-01…05 delivery.
 
+User decision, December 12, 2026: modern asset formats come first. The
+[asset pipeline checklist](ASSET_PIPELINE_TODO.md) orders that work and the mod steps (AP-7).
+
 - [ ] Define a `mods/` directory in application storage and a versioned manifest
   with ID, version, compatible profiles/datasets, dependencies and replaced
   resources. Resolve relative paths within the package, with size and format

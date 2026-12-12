@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "asset-pack-and-text-format",
+ "title": "Export EUR text to editable JSON and play with a compiled asset pack",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "New asset pipeline plan: docs/development/ASSET_PIPELINE_TODO.md orders the pack, text, the other families, mods and native systems. Mods wait for the formats, so they do not depend on ROM-shaped data.",
+  "recomp assets export-text writes 74,145 text entries in five languages as readable JSON (5 MB, against 280 MB for the two dataset files). recomp assets build compiles a folder of sparse edits; inspect lists a pack.",
+  "Asset pack: a checksummed binary of guest ROM byte ranges served ahead of the dataset and the cartridge image. Relocated text lives past 16 MiB, so it may be longer than the original.",
+  "recomp runc and recomp frames accept --assets PACK. Save-backup boots and snapshot loads keep the attached pack.",
+  "The extraction review ROMDATA-REVIEW-E392 is closed at 180 of 185 families."
+ ],
+ "validation": [
+  "gba-core: 3 pack tests (round trip, refusal of every corrupted byte, reads across segment edges, mirrors and past the cartridge) and 5 text tests pass. The private-ROM test round-trips all 74,145 entries and resolves an edit in each of 115 tables and five languages through the original pointers.",
+  "recomp: 2 tests for sparse folders and error reports pass in the pinned Linux image.",
+  "Two exports are identical. Building the unedited export gives an empty pack.",
+  "Linux recomp runc, Italian: longer menu label, dialogue line and help message appear in place. The dialogue frame without a pack has the original hash. The help frame hash is equal with and without --rom-data.",
+  "A folder with three bad entries reports all three, exits 1 and leaves the previous pack unchanged."
+ ],
+ "limitations": [
+  "recomp play does not accept a pack yet, and snapshots do not record the active pack. No Windows or Wine run.",
+  "The builder does not check line width or the commands that end a message."
+ ],
+ "files": [
+  "crates/gba-core/src/asset_pack.rs",
+  "crates/gba-core/src/asset_pack_tests.rs",
+  "crates/gba-core/src/lib.rs",
+  "crates/gba-core/src/mem.rs",
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets_tests.rs",
+  "crates/gba-core/src/save_state.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/save_backups.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/development/ENGINE_REBUILD_TODO.md",
+  "docs/development/ROM_DATA_TODO.md"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

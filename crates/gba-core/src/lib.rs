@@ -10,6 +10,7 @@
 //! recompiler's output is what has to be fast.
 
 pub mod apu;
+pub mod asset_pack;
 pub mod backup;
 pub mod bus;
 pub mod capi;

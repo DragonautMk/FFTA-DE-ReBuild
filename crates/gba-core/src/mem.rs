@@ -225,6 +225,9 @@ pub struct MemMap {
     pub rom: Vec<u8>,
     #[serde(skip)]
     pub(crate) rom_resources: Option<std::sync::Arc<crate::rom_data::RuntimeResources>>,
+    /// Compiled replacement assets, served ahead of the decoded dataset and the ROM.
+    #[serde(skip)]
+    pub(crate) asset_pack: Option<std::sync::Arc<crate::asset_pack::AssetPack>>,
     /// Verified, per-cartridge terrain edge policy; never modifies guest memory.
     pub(crate) ffta_bg_edge: crate::ppu::FftaBgEdge,
     pub ffta_sprites: crate::ffta_sprites::SpriteState,
@@ -405,6 +408,7 @@ impl MemMap {
             oam: vec![0; 0x400],
             rom,
             rom_resources: None,
+            asset_pack: None,
             sram: vec![0xFF; 0x1_0000],
             clock: 0,
             reg_ie: 0,
@@ -1541,6 +1545,11 @@ impl Bus for MemMap {
                     };
                 }
                 let idx = Self::rom_index(addr);
+                if self.packed(idx, 1) {
+                    if let Some(byte) = self.asset_pack.as_ref().and_then(|pack| pack.byte(idx)) {
+                        return byte;
+                    }
+                }
                 if idx < self.rom.len() {
                     if self.resource_page(idx) {
                         if let Some(bytes) = self.rom_resources.as_ref().and_then(|r| r.guest_read::<1>(idx, &self.rom)) {
@@ -1678,6 +1687,9 @@ impl Bus for MemMap {
                     return self.rd16_bytes(addr);
                 }
                 let idx = Self::rom_index(addr);
+                if self.packed(idx, 2) {
+                    return self.rd16_bytes(addr);
+                }
                 if idx + 2 <= self.rom.len() {
                     if self.resource_page(idx) {
                         if let Some(bytes) = self.rom_resources.as_ref().and_then(|r| r.guest_read::<2>(idx, &self.rom)) {
@@ -1763,6 +1775,9 @@ impl Bus for MemMap {
                     return self.rd32_halves(addr);
                 }
                 let idx = Self::rom_index(addr);
+                if self.packed(idx, 4) {
+                    return self.rd32_halves(addr);
+                }
                 if idx + 4 <= self.rom.len() {
                     if self.resource_page(idx) {
                         if let Some(bytes) = self.rom_resources.as_ref().and_then(|r| r.guest_read::<4>(idx, &self.rom)) {

@@ -1,0 +1,392 @@
+//! Editable text: markup for the EUR text families, and compilation of edited entries into
+//! asset-pack segments. Format and rules: docs/asset_pack.md.
+use super::script_text::{self, ScriptText, TopTarget};
+use super::text_catalogs::{Program, ProgramUnit, TextCatalogs, ARCHIVE_READERS};
+use super::text_short::{self, Encoding, Text};
+use crate::asset_pack::{Segment, EXTENSION_START, GUEST_END};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+/// Locale codes of original language IDs 0–4.
+pub const LOCALES: [&str; 5] = ["en", "fr", "de", "it", "es"];
+/// Names of the nine pointer-string tables, in reader order.
+pub const STRING_TABLES: [&str; 9] = [
+    "menu_labels",
+    "names",
+    "story_names",
+    "first_names",
+    "misc_labels",
+    "mission_names",
+    "clan_adjectives",
+    "clan_names",
+    "place_names",
+];
+/// Distance from each archive reader to the Thumb literal with its root, per language.
+const ARCHIVE_ROOT_LITERALS: [u32; 5] = [84, 72, 48, 56, 64];
+const GUEST_ROM: u32 = 0x0800_0000;
+const SPACE: u8 = 0x73;
+const NEWLINE: u8 = 0x6e;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Table {
+    Strings(usize),
+    Archive(usize),
+    Dialogue(usize),
+}
+impl Table {
+    pub fn all() -> impl Iterator<Item = Self> {
+        (0..STRING_TABLES.len())
+            .map(Self::Strings)
+            .chain((0..ARCHIVE_READERS.len()).map(Self::Archive))
+            .chain((0..script_text::BANKS_PER_LANGUAGE).map(Self::Dialogue))
+    }
+    /// Stable name, also the file path inside a locale folder.
+    pub fn name(self) -> String {
+        match self {
+            Self::Strings(id) => format!("strings/{}", STRING_TABLES[id]),
+            Self::Archive(id) => format!("archives/archive_{id:02}"),
+            Self::Dialogue(id) => format!("dialogue/bank_{id:02}"),
+        }
+    }
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::all().find(|table| table.name() == name)
+    }
+}
+
+/// Editing source for one table and locale: entry index to markup.
+pub type Edits = BTreeMap<(Table, usize), BTreeMap<usize, String>>;
+
+pub fn to_markup(units: &[ProgramUnit]) -> String {
+    let mut out = String::new();
+    for unit in units {
+        match unit {
+            ProgramUnit::Glyph { index } => match text_short::glyph_char(*index) {
+                Some(c) => out.push(c),
+                None => write!(out, "{{g{index:03x}}}").unwrap(),
+            },
+            ProgramUnit::Command { opcode: SPACE, operands } if operands.is_empty() => out.push(' '),
+            ProgramUnit::Command { opcode: NEWLINE, operands } if operands.is_empty() => {
+                out.push('\n')
+            }
+            ProgramUnit::Command { opcode, operands } => {
+                write!(out, "{{{opcode:02x}").unwrap();
+                for operand in operands {
+                    write!(out, ":{operand:02x}").unwrap();
+                }
+                out.push('}');
+            }
+        }
+    }
+    out
+}
+
+pub fn from_markup(markup: &str) -> Result<Vec<ProgramUnit>, String> {
+    let mut units = Vec::new();
+    let mut rest = markup;
+    while let Some(c) = rest.chars().next() {
+        rest = &rest[c.len_utf8()..];
+        let command = |opcode| ProgramUnit::Command { opcode, operands: Vec::new() };
+        units.push(match c {
+            ' ' => command(SPACE),
+            '\n' => command(NEWLINE),
+            '{' => {
+                let end = rest.find('}').ok_or("'{' without a closing '}'")?;
+                let token = &rest[..end];
+                rest = &rest[end + 1..];
+                let bad = || format!("unknown token {{{token}}}");
+                let hex = |text: &str, digits: usize| -> Result<u16, String> {
+                    (text.len() == digits && text.bytes().all(|b| b.is_ascii_hexdigit()))
+                        .then(|| u16::from_str_radix(text, 16).ok())
+                        .flatten()
+                        .ok_or_else(bad)
+                };
+                if let Some(glyph) = token.strip_prefix('g') {
+                    if !(3..=4).contains(&glyph.len()) {
+                        return Err(bad());
+                    }
+                    ProgramUnit::Glyph { index: hex(glyph, glyph.len())? }
+                } else {
+                    let mut bytes = token.split(':').map(|part| hex(part, 2).map(|v| v as u8));
+                    let opcode = bytes.next().ok_or_else(bad)??;
+                    ProgramUnit::Command { opcode, operands: bytes.collect::<Result<_, _>>()? }
+                }
+            }
+            c => ProgramUnit::Glyph {
+                index: glyph_index(c).ok_or_else(|| format!("the game font has no glyph for {c:?}"))?,
+            },
+        });
+    }
+    Ok(units)
+}
+
+fn glyph_index(c: char) -> Option<u16> {
+    // Mapped glyphs all lie below 0x100.
+    (0..0x100).find(|&index| text_short::glyph_char(index) == Some(c))
+}
+
+/// Pointer strings use the same extended commands as archive programs.
+fn string_units(text: &Text) -> Result<Vec<ProgramUnit>, String> {
+    if text.encoding == Encoding::Compact {
+        return Ok(text
+            .units
+            .iter()
+            .filter_map(|unit| match *unit {
+                text_short::Unit::Glyph { index } => Some(ProgramUnit::Glyph { index }),
+                text_short::Unit::ControlByte { .. } => None,
+            })
+            .collect());
+    }
+    let mut bytes = vec![0, 0];
+    bytes.extend(text.source_bytes()?);
+    let (program, used) = Program::decode(&bytes, 0)?;
+    (used == bytes.len())
+        .then_some(program.units)
+        .ok_or_else(|| "String ends inside a command".into())
+}
+
+fn encode_string(units: &[ProgramUnit], original: Encoding) -> Result<Vec<u8>, String> {
+    if original == Encoding::Compact {
+        let compact: Option<Vec<u8>> = units
+            .iter()
+            .map(|unit| match unit {
+                ProgramUnit::Glyph { index: index @ 0..=254 } => Some(*index as u8 + 1),
+                _ => None,
+            })
+            .collect();
+        if let Some(glyphs) = compact {
+            return Ok([&[1], glyphs.as_slice(), &[0]].concat());
+        }
+    }
+    Ok(program(0, units).program_bytes()?)
+}
+
+fn program(header: u16, units: &[ProgramUnit]) -> Program {
+    Program { source_offset: 0, header, units: units.to_vec(), decoded_padding: Vec::new(), encoded: None }
+}
+
+/// Edited programs are stored uncompressed. A compact program stays compact while its new
+/// content allows it; all other header bits are kept.
+fn encode_program(units: &[ProgramUnit], original: &Program) -> Result<Vec<u8>, String> {
+    let mut edited = program(original.header & !2, units);
+    if edited.program_bytes().is_err() {
+        edited.header &= !1;
+    }
+    edited.source_bytes()
+}
+
+/// Bytes the original reader expands the units to; the basis of the length limits.
+fn expanded_length(units: &[ProgramUnit]) -> usize {
+    units
+        .iter()
+        .map(|unit| match unit {
+            ProgramUnit::Glyph { .. } => 2,
+            ProgramUnit::Command { operands, .. } => 2 + operands.len(),
+        })
+        .sum()
+}
+
+pub struct TextSources<'a> {
+    pub catalogs: &'a TextCatalogs,
+    pub script: &'a ScriptText,
+}
+impl TextSources<'_> {
+    fn programs(&self, table: Table, language: usize) -> Option<&[Program]> {
+        match table {
+            Table::Strings(_) => None,
+            Table::Archive(id) => {
+                Some(&self.catalogs.archive_catalogs.get(id)?.languages.get(language)?.programs)
+            }
+            Table::Dialogue(id) => {
+                Some(&self.script.languages.get(language)?.banks.get(id)?.programs)
+            }
+        }
+    }
+    fn string(&self, id: usize, language: usize, entry: usize) -> Option<&Text> {
+        let index = *self.catalogs.pointer_catalogs.get(id)?.languages.get(language)?.entries.get(entry)?;
+        self.catalogs.strings.get(usize::from(index))
+    }
+    pub fn entry_count(&self, table: Table, language: usize) -> usize {
+        match table {
+            Table::Strings(id) => self
+                .catalogs
+                .pointer_catalogs
+                .get(id)
+                .and_then(|c| c.languages.get(language))
+                .map_or(0, |l| l.entries.len()),
+            _ => self.programs(table, language).map_or(0, <[_]>::len),
+        }
+    }
+    pub fn units(&self, table: Table, language: usize, entry: usize) -> Result<Vec<ProgramUnit>, String> {
+        match table {
+            Table::Strings(id) => string_units(self.string(id, language, entry).ok_or("no such entry")?),
+            _ => Ok(self
+                .programs(table, language)
+                .and_then(|p| p.get(entry))
+                .ok_or("no such entry")?
+                .units
+                .clone()),
+        }
+    }
+    pub fn markup(&self, table: Table, language: usize, entry: usize) -> Result<String, String> {
+        Ok(to_markup(&self.units(table, language, entry)?))
+    }
+    /// Longest original entry, in expanded bytes, over the five languages. The game expands
+    /// text into fixed RAM buffers, so this is the size known to fit. Dialogue banks share
+    /// one reader and buffer; other tables are limited by their own longest entry.
+    pub fn capacity(&self, table: Table) -> usize {
+        Table::all()
+            .filter(|&t| t == table || matches!((t, table), (Table::Dialogue(_), Table::Dialogue(_))))
+            .flat_map(|t| (0..LOCALES.len()).map(move |l| (t, l)))
+            .flat_map(|(t, l)| (0..self.entry_count(t, l)).map(move |e| (t, l, e)))
+            .filter_map(|(t, l, e)| self.units(t, l, e).ok())
+            .map(|units| expanded_length(&units))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Compile edited entries. Entries equal to the original are ignored. Every problem is
+    /// reported, each with its table, locale and entry.
+    pub fn build(&self, edits: &Edits) -> Result<Vec<Segment>, Vec<String>> {
+        let mut errors = Vec::new();
+        let mut out = Output { segments: Vec::new(), next: EXTENSION_START };
+        let mut dialogue_capacity = None;
+        for (&(table, language), entries) in edits {
+            let place = format!("{}/{}", LOCALES.get(language).unwrap_or(&"?"), table.name());
+            let capacity = match table {
+                Table::Dialogue(_) => *dialogue_capacity.get_or_insert_with(|| self.capacity(table)),
+                _ => self.capacity(table),
+            };
+            let mut changed = BTreeMap::new();
+            for (&entry, markup) in entries {
+                let units = self.units(table, language, entry).and_then(|original| {
+                    let units = from_markup(markup)?;
+                    if units == original {
+                        return Ok(None);
+                    }
+                    let length = expanded_length(&units);
+                    if length > capacity {
+                        return Err(format!(
+                            "text takes {length} bytes; the longest original entry takes {capacity}"
+                        ));
+                    }
+                    Ok(Some(units))
+                });
+                match units {
+                    Ok(Some(units)) => {
+                        changed.insert(entry, units);
+                    }
+                    Ok(None) => {}
+                    Err(error) => errors.push(format!("{place} entry {entry:04}: {error}")),
+                }
+            }
+            if !changed.is_empty() {
+                if let Err(error) = self.build_table(table, language, &changed, &mut out) {
+                    errors.push(format!("{place}: {error}"));
+                }
+            }
+        }
+        if errors.is_empty() { Ok(out.segments) } else { Err(errors) }
+    }
+
+    fn build_table(
+        &self,
+        table: Table,
+        language: usize,
+        changed: &BTreeMap<usize, Vec<ProgramUnit>>,
+        out: &mut Output,
+    ) -> Result<(), String> {
+        match table {
+            Table::Strings(id) => {
+                let root = self.catalogs.pointer_catalogs[id].languages[language].source_offset;
+                for (&entry, units) in changed {
+                    let original = self.string(id, language, entry).ok_or("no such entry")?;
+                    let moved = out.relocate(
+                        encode_string(units, original.encoding)
+                            .map_err(|e| format!("entry {entry:04}: {e}"))?,
+                    )?;
+                    out.word(root + entry as u32 * 4, GUEST_ROM + moved);
+                }
+            }
+            Table::Archive(id) => {
+                let moved = out.relocate(self.archive(table, language, changed)?)?;
+                let literal = ARCHIVE_READERS[id] - GUEST_ROM + ARCHIVE_ROOT_LITERALS[language];
+                out.word(literal, GUEST_ROM + moved);
+            }
+            Table::Dialogue(id) => {
+                let moved = out.relocate(self.archive(table, language, changed)?)?;
+                let source = &self.script.languages[language];
+                let relative = moved - source.source_offset;
+                for (i, target) in source.top.iter().enumerate() {
+                    if matches!(target, TopTarget::Bank { index } if usize::from(*index) == id) {
+                        out.word(source.source_offset + i as u32 * 4, relative);
+                    }
+                }
+                for (i, &bank) in source.variants.bank_indices.iter().enumerate() {
+                    if usize::from(bank) == id {
+                        out.word(source.variants.source_offset + i as u32 * 4, relative);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Rebuild a 16-bit-indexed archive: offsets, a final FFFF, then aligned programs.
+    fn archive(
+        &self,
+        table: Table,
+        language: usize,
+        changed: &BTreeMap<usize, Vec<ProgramUnit>>,
+    ) -> Result<Vec<u8>, String> {
+        let programs = self.programs(table, language).ok_or("no such table")?;
+        let mut index = Vec::new();
+        let mut body = Vec::new();
+        let start = (programs.len() + 1) * 2;
+        for (entry, original) in programs.iter().enumerate() {
+            while (start + body.len()) % 4 != 0 {
+                body.push(0);
+            }
+            // The index must begin with its own length, so the first program cannot be padded.
+            if entry == 0 {
+                body.clear();
+            }
+            let offset = u16::try_from(start + body.len())
+                .ok()
+                .filter(|&v| v != 0xffff)
+                .ok_or("the table would exceed 64 KiB; shorten some entries")?;
+            index.extend_from_slice(&offset.to_le_bytes());
+            body.extend(match changed.get(&entry) {
+                Some(units) => encode_program(units, original)
+                    .map_err(|e| format!("entry {entry:04}: {e}"))?,
+                None => original.source_bytes()?,
+            });
+        }
+        index.extend_from_slice(&0xffffu16.to_le_bytes());
+        index.extend(body);
+        Ok(index)
+    }
+}
+
+struct Output {
+    segments: Vec<Segment>,
+    next: u32,
+}
+impl Output {
+    fn relocate(&mut self, bytes: Vec<u8>) -> Result<u32, String> {
+        let offset = self.next;
+        let end = offset as usize + bytes.len();
+        if end > GUEST_END as usize {
+            return Err("the 16 MiB extension area is full".into());
+        }
+        self.next = (end as u32).next_multiple_of(4);
+        self.segments.push(Segment { offset, bytes });
+        Ok(offset)
+    }
+    fn word(&mut self, offset: u32, value: u32) {
+        self.segments.push(Segment { offset, bytes: value.to_le_bytes().to_vec() });
+    }
+}
+
+#[cfg(test)]
+#[path = "text_assets_tests.rs"]
+mod tests;
