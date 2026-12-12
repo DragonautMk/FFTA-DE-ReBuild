@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "mod-pack-cache",
+ "title": "Start faster with mods",
+ "kind": "changed",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Compiled mods are kept between starts. They are compiled again after a change to the mods, the program or the ROM.",
+  "A mod folder no longer turns on --rom-data. The extracted game data is only read to compile."
+ ],
+ "validation": [
+  "Linux recomp runc, one frame with an item mod: 5.3 s and 1.25 GB when compiling, 0.17 s and 157 MB afterwards. Editing a value compiled again, undoing the edit found the first pack, and a bad file was reported and not kept.",
+  "The unit test covers changes to the files, the program and the ROM, a damaged pack and the limit of 8. All 14 asset tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_cache.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/play.rs",
+  "crates/recomp/src/rom_data.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

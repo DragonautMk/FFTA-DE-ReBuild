@@ -165,7 +165,8 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [ ] Freeze names and entry numbers, then announce version 1 as public.
-- [ ] Cache the compiled pack, keyed by game version, dataset and file hashes.
+- [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
+  [Rules](../asset_pack.md).
 
 Mod handling:
 
