@@ -1,0 +1,140 @@
+use super::*;
+use std::fs;
+
+/// Folders with the given files; returns their parent.
+fn folders(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    for (path, content) in files {
+        let path = folder.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+    folder
+}
+fn order(found: &Resolved) -> Vec<&str> {
+    found.layers.iter().map(|layer| layer.manifest.id.as_str()).collect()
+}
+fn reasons(found: &Resolved) -> String {
+    found.skipped.iter().map(|(title, reasons)| format!("{title}: {}\n", reasons.join("; "))).collect()
+}
+
+#[test]
+fn a_collection_is_ordered_by_its_relations() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\nafter = [\"c\", \"absent\"]"),
+        ("b/mod.toml", "id = \"b\"\nname = \"Second\"\nversion = \"1.2\"\nauthor = \"Someone\""),
+        ("c/mod.toml", "id = \"c\"\nrequires = [\"b\"]"),
+        ("notes/readme.md", "not a mod"),
+    ]);
+    let found = resolve(&[folder.path().into()]).unwrap();
+    assert_eq!((order(&found), found.skipped.len()), (vec!["b", "c", "a"], 0));
+    assert_eq!(found.layers[0].title(), "b (Second 1.2 by Someone)");
+}
+
+#[test]
+fn the_list_chooses_mods_and_their_order() {
+    let folder = folders(&[
+        ("mods.toml", "enabled = [\"c\", \"a\", \"gone\"]"),
+        ("a/mod.toml", "id = \"a\""),
+        ("b/mod.toml", "broken ="),
+        ("c/mod.toml", "id = \"c\""),
+    ]);
+    let found = resolve(&[folder.path().into()]).unwrap();
+    assert_eq!(order(&found), ["c", "a"]);
+    assert_eq!(reasons(&found), "gone: listed in mods.toml, but no folder has this id\n");
+}
+
+#[test]
+fn unusable_mods_take_their_dependents_with_them() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\nrequires = [\"b\"]"),
+        ("b/mod.toml", "id = \"b\"\nrequires = [\"missing\"]"),
+        ("c/mod.toml", "id = \"C!\""),
+        ("d/mod.toml", "id = \"d\"\ngame = \"usa\""),
+        ("e/mod.toml", "id = \"e\"\nincompatible = [\"f\"]"),
+        ("f/mod.toml", "id = \"f\""),
+        ("g/mod.toml", "id = \"f\""),
+    ]);
+    let found = resolve(&[folder.path().into()]).unwrap();
+    assert_eq!(order(&found), ["f"]);
+    for expected in [
+        "b: needs the mod \"missing\"",
+        "a: needs the mod \"b\"",
+        "id may contain only a-z",
+        "game must be \"eur\"",
+        "e: cannot be used together with \"f\"",
+        "g: another folder already has the id \"f\"",
+    ] {
+        assert!(reasons(&found).contains(expected), "{expected} not in:\n{}", reasons(&found));
+    }
+    let single = folder.path().join("b");
+    assert!(resolve(&[single]).unwrap_err().contains("needs the mod \"missing\""));
+}
+
+#[test]
+fn circles_and_repeated_mods_are_refused() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\nafter = [\"b\"]"),
+        ("b/mod.toml", "id = \"b\"\nafter = [\"a\"]"),
+        ("plain/data/items.json", "{}"),
+    ]);
+    assert!(resolve(&[folder.path().into()]).unwrap_err().contains("a, b"));
+    let plain = folder.path().join("plain");
+    assert_eq!(order(&resolve(&[plain.clone()]).unwrap()), ["plain"]);
+    assert!(resolve(&[plain.clone(), plain]).unwrap_err().contains("given twice"));
+}
+
+const ORIGINAL: &str = r#"{"schema":"s","items":{"0001":{"price":10,"attack":1},"0002":{"price":20}}}"#;
+fn combine(original: &str, name: &str, mods: &[(&str, &str)]) -> (Option<Value>, Vec<String>) {
+    let mods = mods
+        .iter()
+        .map(|(id, content)| (id.to_string(), Files::from([(name.to_string(), content.as_bytes().to_vec())])))
+        .collect();
+    let (files, conflicts) = merge(mods, |_| Ok(original.as_bytes().to_vec())).unwrap();
+    (files.get(name).map(|bytes| serde_json::from_slice(bytes).unwrap()), conflicts)
+}
+
+#[test]
+fn mods_combine_field_by_field() {
+    // The second mod contains the whole export and changes one value.
+    let whole = ORIGINAL.replace("\"attack\":1", "\"attack\":9");
+    let (merged, conflicts) = combine(
+        ORIGINAL,
+        "data/items.json",
+        &[("one", r#"{"schema":"s","items":{"0001":{"price":11}}}"#), ("two", &whole)],
+    );
+    assert_eq!(merged.unwrap(), serde_json::json!({"schema":"s","items":{"0001":{"price":11,"attack":9}}}));
+    assert!(conflicts.is_empty());
+    assert_eq!(combine(ORIGINAL, "data/items.json", &[("one", ORIGINAL), ("two", ORIGINAL)]).0, None);
+}
+
+#[test]
+fn the_later_mod_wins_and_the_conflict_is_reported() {
+    let price = |value| format!(r#"{{"schema":"s","items":{{"0001":{{"price":{value}}}}}}}"#);
+    let mods = [("one", price(11)), ("two", price(12)), ("three", price(12))];
+    let mods: Vec<_> = mods.iter().map(|(id, text)| (*id, text.as_str())).collect();
+    let (merged, conflicts) = combine(ORIGINAL, "data/items.json", &mods);
+    assert_eq!(merged.unwrap()["items"]["0001"]["price"], 12);
+    assert_eq!(conflicts, ["data/items.json items 0001 price: two replaces one"]);
+}
+
+#[test]
+fn palettes_combine_color_by_color() {
+    let palette = |mode: &str, at: usize, color: &str| {
+        let mut colors = vec!["#000000"; 16];
+        colors[at] = color;
+        serde_json::json!({"schema":"p","palettes":{"blue":{mode:colors}}}).to_string()
+    };
+    let original = palette("tv", 1, "#000000");
+    let mods = [("one", palette("tv", 1, "#111111")), ("two", palette("tv", 2, "#222222"))];
+    let both: Vec<_> = mods.iter().map(|(id, text)| (*id, text.as_str())).collect();
+    let (merged, conflicts) = combine(&original, "data/palettes.json", &both);
+    let tv = merged.unwrap()["palettes"]["blue"]["tv"].clone();
+    assert_eq!((&tv[1], &tv[2], conflicts.len()), (&"#111111".into(), &"#222222".into(), 0));
+    // A later `all` replaces what an earlier mod did to single modes.
+    let all = palette("all", 3, "#333333");
+    let (merged, conflicts) = combine(&original, "data/palettes.json", &[both[0], ("two", &all)]);
+    let blue = merged.unwrap()["palettes"]["blue"].clone();
+    assert!(blue.get("tv").is_none() && blue["all"][3] == "#333333");
+    assert_eq!(conflicts, ["data/palettes.json palettes blue tv: two replaces one"]);
+}

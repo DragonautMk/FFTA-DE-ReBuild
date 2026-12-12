@@ -41,6 +41,16 @@ pub struct Image {
     pub colors: Vec<[u8; 3]>,
     pub pixels: Vec<u8>,
 }
+impl Image {
+    /// Whether two pictures show the same, whatever the numbers of their colors.
+    pub fn looks_like(&self, other: &Image) -> bool {
+        let visible = |image: &Image, value: u8| {
+            (value != 0).then(|| image.colors.get(usize::from(value)).map(|c| palette_assets::nearest(*c)))
+        };
+        (self.width, self.height) == (other.width, other.height)
+            && self.pixels.iter().zip(&other.pixels).all(|(a, b)| visible(self, *a) == visible(other, *b))
+    }
+}
 pub type Images = BTreeMap<usize, Image>;
 
 /// Who uses a portrait and with which palettes. Shown to the reader, not editable here.
@@ -202,16 +212,14 @@ impl Portraits {
             .collect()
     }
 
-    pub fn export_images(&self) -> Images {
-        let image = |p: &Portrait| {
-            let pixels = p.pixels();
-            let mut colors = self.colors(p);
-            if !pixels.contains(&(COLORS as u8)) {
-                colors.truncate(COLORS);
-            }
-            Image { width: WIDTH, height: HEIGHT, colors, pixels }
-        };
-        self.portraits.iter().map(image).enumerate().collect()
+    pub fn export_image(&self, id: usize) -> Option<Image> {
+        let portrait = self.portraits.get(id)?;
+        let pixels = portrait.pixels();
+        let mut colors = self.colors(portrait);
+        if !pixels.contains(&(COLORS as u8)) {
+            colors.truncate(COLORS);
+        }
+        Some(Image { width: WIDTH, height: HEIGHT, colors, pixels })
     }
 
     fn usage(&self) -> BTreeMap<String, Usage> {

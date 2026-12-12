@@ -4,7 +4,8 @@ Status on December 12, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-This is an early version. It exists only in builds made from source, it has no menu, and field
+This is an early version. It exists only in builds made from source, mods are chosen on the command
+line and not in a menu, and field
 names can still change until the first public release that accepts mods. From then on they are
 [permanent](asset_pack.md#compatibility-rules).
 
@@ -28,8 +29,6 @@ Every field is in the [format reference](asset_pack.md).
 - Unit drawings, icons, animations, scenery, maps, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - Which units and equipment appear in a battle, and which abilities each job has.
-- Two mods together. The game accepts one folder at a time. To combine two mods, copy
-  their entries into one folder.
 - The USA and Japanese ROMs.
 
 ## Make a mod
@@ -65,7 +64,7 @@ You need the `recomp` program and your own EUR ROM.
 4. **Check it.** This lists every mistake at once and changes nothing in the game.
 
    ```sh
-   recomp assets build <dataset> my-mod check.ffpack
+   recomp assets check <dataset> my-mod
    ```
 
 5. **Play with it.** Restart after each change.
@@ -193,6 +192,60 @@ free. Replacing a used one removes the original requirement: read the original e
 Keep the commands in braces, such as `{61}{63}`, where the original has them. The game does not
 wrap lines: text that is too wide is cut. [Text rules](asset_pack.md#markup).
 
+## Use several mods
+
+Put each mod in its own folder inside one folder, and give every mod a `mod.toml`:
+
+```text
+mods/
+  mods.toml          optional: which ones, in which order
+  round-faces/
+    mod.toml
+    graphics/portraits/0015.png
+  cheap-shop/
+    mod.toml
+    data/items.json
+```
+
+```toml
+id = "round-faces"
+name = "Round faces"
+version = "1.0"
+author = "You"
+description = "New portraits for the clan"
+requires = ["other-mod"]
+after = ["cheap-shop"]
+```
+
+Only `id` is required: lowercase letters, digits, `-` and `_`. It is how other mods name yours, so keep it
+forever. Leave out the lines you do not need.
+
+| Field | Effect |
+|---|---|
+| `requires` | Those mods must be active. They load first |
+| `after` | Those mods load first if they are active |
+| `incompatible` | This mod is left out if one of them is active |
+| `game` | `"eur"`, the only choice today |
+
+Then play with the whole folder:
+
+```sh
+recomp play my-eur.gba --assets mods
+```
+
+- `mods.toml` contains one line, `enabled = ["cheap-shop", "round-faces"]`. Without it every mod is
+  active, in alphabetical order.
+- Mods combine **value by value**. One can change the price of an item and another its defense. When two
+  change the same value, the one that loads later wins and the game prints it.
+- Only differences from the original count. A mod that contains a whole exported file does not undo the
+  mods before it.
+- A mod with a mistake is skipped, with the reason, together with the mods that need it. The others
+  still work. A single mod given on its own must be correct, otherwise the game does not start.
+- To try folders without moving them, repeat the option: `--assets mod-a --assets mod-b`.
+
+`recomp assets check <dataset> mods` shows the load order, the skipped mods and the conflicts without
+starting the game. A mod folder may also contain `README.md`, `LICENSE` and `preview.png`.
+
 ## When a value is refused
 
 A mod with a mistake does not start. The message gives the file, the entry and the reason:
@@ -226,7 +279,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Sprite and portrait of a job and of a character |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character |
 | Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -238,5 +291,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Unit sprites and icons, then maps, fonts, sounds and events; after that a mod list in the menu with
-several mods at once. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Unit sprites and icons, then maps, fonts, sounds and events; after that a mod list in the menu. See the [plan](development/ASSET_PIPELINE_TODO.md).

@@ -164,12 +164,13 @@ Compatibility, required before mods are public:
 
 Mod handling:
 
-- [ ] `mods/<id>/mod.toml`: ID, version, schema versions, base, dependencies.
-- [ ] Layered builds: fixed order, and a report of which mod supplies each entry.
-- [ ] Two mods that change the same entry: show the conflict, apply the chosen order.
+- [x] `mods/<id>/mod.toml`: ID, version, base, dependencies. Schema versions stay in each file.
+- [x] Layered builds: fixed order, field-by-field merge. [Use](../modding.md#use-several-mods).
+- [x] Two mods that change the same value: the later one wins and the conflict is printed.
 - [ ] Enable and disable from the menu; changes apply on restart.
 - [ ] Tie saves and replays to the active set of mods. Never modify the base `.sav`.
-- [ ] Bad mods: skip the whole mod, say why, keep the last working pack.
+- [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no
+  older pack is needed.
 - [x] [Author guide](../modding.md) with examples that contain no extracted game data. Keep its
   tested and untested lists current.
 - [ ] Optional example: restore documented [unused content](../rom_data_cut_content.md).

@@ -1,0 +1,406 @@
+//! Several mods at once: their descriptions, load order, and the combination of their files
+//! field by field. Rules for authors: docs/modding.md.
+use crate::asset_files::{self, Files};
+use crate::asset_images;
+use crate::assets::{self, Dataset};
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+pub const MANIFEST: &str = "mod.toml";
+/// In a folder of mods: which ones to use, in load order.
+const LIST: &str = "mods.toml";
+const MAX_LINES: usize = 40;
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    id: String,
+    name: Option<String>,
+    version: Option<String>,
+    author: Option<String>,
+    description: Option<String>,
+    /// Game version the mod was made for. Only the European one exists today.
+    game: Option<String>,
+    /// Mods that must be present. They load first.
+    #[serde(default)]
+    requires: Vec<String>,
+    /// Mods that load first when they are present.
+    #[serde(default)]
+    after: Vec<String>,
+    /// Mods that cannot be used together with this one.
+    #[serde(default)]
+    incompatible: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct List {
+    enabled: Vec<String>,
+}
+
+/// One folder of asset files in the load order.
+#[derive(Debug, PartialEq)]
+pub struct Layer {
+    manifest: Manifest,
+    folder: PathBuf,
+    /// A folder named on its own must work; one mod of a collection can be left out.
+    required: bool,
+}
+impl Layer {
+    fn title(&self) -> String {
+        let version = self.manifest.version.as_ref().map(|v| format!(" {v}")).unwrap_or_default();
+        let author = self.manifest.author.as_ref().map(|a| format!(" by {a}")).unwrap_or_default();
+        match &self.manifest.name {
+            Some(name) => format!("{} ({name}{version}{author})", self.manifest.id),
+            None => format!("{}{version}{author}", self.manifest.id),
+        }
+    }
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Resolved {
+    pub layers: Vec<Layer>,
+    /// Title of each mod left out, and why.
+    pub skipped: Vec<(String, Vec<String>)>,
+}
+
+#[derive(Debug, Default)]
+pub struct Compiled {
+    pub pack: Vec<u8>,
+    used: Vec<String>,
+    pub skipped: Vec<(String, Vec<String>)>,
+    /// Values that two mods change differently. The later mod wins.
+    conflicts: Vec<String>,
+}
+impl Compiled {
+    pub fn report(&self) -> String {
+        let mut text = String::new();
+        if self.used.len() > 1 || !self.skipped.is_empty() {
+            for (i, title) in self.used.iter().enumerate() {
+                text += &format!("Mod {}: {title}\n", i + 1);
+            }
+        }
+        for (title, reasons) in &self.skipped {
+            text += &format!("Mod skipped: {title}\n  {}\n", reasons.join("\n  "));
+        }
+        if !self.conflicts.is_empty() {
+            text += &format!("{} value(s) changed by more than one mod; the later mod wins:\n", self.conflicts.len());
+            for conflict in self.conflicts.iter().take(MAX_LINES) {
+                text += &format!("  {conflict}\n");
+            }
+            if self.conflicts.len() > MAX_LINES {
+                text += &format!("  and {} more\n", self.conflicts.len() - MAX_LINES);
+            }
+        }
+        text
+    }
+}
+
+fn toml_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let bytes = assets::read(path)?;
+    let text = std::str::from_utf8(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn folder_name(folder: &Path) -> String {
+    let name = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
+    name.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "mod".into())
+}
+
+fn layer(folder: &Path, required: bool) -> Result<Layer, String> {
+    let path = folder.join(MANIFEST);
+    let manifest = if path.exists() {
+        let manifest: Manifest = toml_file(&path)?;
+        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_';
+        if manifest.id.is_empty() || !manifest.id.chars().all(valid) {
+            return Err(format!("{}: id may contain only a-z, 0-9, - and _", path.display()));
+        }
+        if manifest.game.as_deref().is_some_and(|game| game != "eur") {
+            return Err(format!("{}: game must be \"eur\"", path.display()));
+        }
+        manifest
+    } else {
+        Manifest { id: folder_name(folder), ..Default::default() }
+    };
+    Ok(Layer { manifest, folder: folder.to_path_buf(), required })
+}
+
+/// Mods in a folder of mods, or `None` if it is a mod itself.
+fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
+    if folder.join(MANIFEST).exists() {
+        return Ok(None);
+    }
+    let error = |e| format!("Cannot list {}: {e}", folder.display());
+    let mut folders = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).map_err(error)? {
+        let path = entry.map_err(error)?.path();
+        if path.join(MANIFEST).is_file() {
+            folders.insert(folder_name(&path), path);
+        }
+    }
+    let list = folder.join(LIST);
+    if folders.is_empty() && !list.exists() {
+        return Ok(None);
+    }
+    let mut found = Resolved::default();
+    let mut layers = BTreeMap::new();
+    for (name, path) in folders {
+        match layer(&path, false) {
+            Ok(layer) if layers.contains_key(&layer.manifest.id) => {
+                let reason = format!("another folder already has the id {:?}", layer.manifest.id);
+                found.skipped.push((name, vec![reason]));
+            }
+            Ok(layer) => {
+                layers.insert(layer.manifest.id.clone(), layer);
+            }
+            Err(error) => found.skipped.push((name, vec![error])),
+        }
+    }
+    if list.exists() {
+        let enabled = toml_file::<List>(&list)?.enabled;
+        // A broken mod that the player turned off is not worth a message.
+        found.skipped.retain(|(name, _)| enabled.contains(name));
+        for id in enabled {
+            match layers.remove(&id) {
+                Some(layer) => found.layers.push(layer),
+                None if found.skipped.iter().any(|(name, _)| *name == id) => {}
+                None => found.skipped.push((id, vec![format!("listed in {LIST}, but no folder has this id")])),
+            }
+        }
+    } else {
+        found.layers.extend(layers.into_values());
+    }
+    Ok(Some(found))
+}
+
+/// Find the mods behind the given folders and put them in load order.
+pub fn resolve(folders: &[PathBuf]) -> Result<Resolved, String> {
+    let mut found = Resolved::default();
+    for folder in folders {
+        if !folder.is_dir() {
+            return Err(format!("{}: only folders can be combined; use one pack alone", folder.display()));
+        }
+        match collection(folder)? {
+            Some(more) => {
+                found.layers.extend(more.layers);
+                found.skipped.extend(more.skipped);
+            }
+            None => found.layers.push(layer(folder, true)?),
+        }
+    }
+    let mut seen = BTreeSet::new();
+    if let Some(twice) = found.layers.iter().find(|layer| !seen.insert(layer.manifest.id.clone())) {
+        return Err(format!("the mod {:?} is given twice", twice.manifest.id));
+    }
+    sort(found)
+}
+
+fn leave_out(found: &mut Resolved, at: usize, reason: String) -> Result<(), String> {
+    let layer = found.layers.remove(at);
+    if layer.required {
+        return Err(format!("{}: {reason}", layer.title()));
+    }
+    found.skipped.push((layer.title(), vec![reason]));
+    Ok(())
+}
+
+/// Check relations, then order the mods: as given, but each after the ones it names.
+fn sort(mut found: Resolved) -> Result<Resolved, String> {
+    // Leaving one out can break another, so start again after each.
+    'check: loop {
+        let ids: Vec<String> = found.layers.iter().map(|layer| layer.manifest.id.clone()).collect();
+        for at in 0..ids.len() {
+            let manifest = &found.layers[at].manifest;
+            if let Some(id) = manifest.requires.iter().find(|id| !ids.contains(id)) {
+                let reason = format!("needs the mod {id:?}, which is not active");
+                leave_out(&mut found, at, reason)?;
+                continue 'check;
+            }
+            if let Some(id) = manifest.incompatible.iter().find(|id| ids.contains(id)) {
+                let reason = format!("cannot be used together with {id:?}");
+                leave_out(&mut found, at, reason)?;
+                continue 'check;
+            }
+        }
+        break;
+    }
+    let mut waiting = std::mem::take(&mut found.layers);
+    while !waiting.is_empty() {
+        let blocked = |layer: &Layer| {
+            let mut first = layer.manifest.requires.iter().chain(&layer.manifest.after);
+            first.any(|id| *id != layer.manifest.id && waiting.iter().any(|other| other.manifest.id == *id))
+        };
+        match waiting.iter().position(|layer| !blocked(layer)) {
+            Some(next) => found.layers.push(waiting.remove(next)),
+            None => {
+                let ids: Vec<_> = waiting.iter().map(|layer| layer.manifest.id.as_str()).collect();
+                return Err(format!("these mods each ask to load after the other: {}", ids.join(", ")));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
+/// unless it was given on its own.
+pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
+    let mut files = loop {
+        let mut contents = Vec::new();
+        let mut broken = None;
+        for (at, layer) in mods.layers.iter().enumerate() {
+            // Alone first, so that a mistake is reported with the name of its mod.
+            let checked = asset_files::read_folder(&layer.folder).and_then(|files| {
+                assets::build(dataset, &asset_files::parse(&files)?)?;
+                Ok(files)
+            });
+            match checked {
+                Ok(files) => contents.push((layer.manifest.id.clone(), files)),
+                Err(reasons) if layer.required => {
+                    let lines = reasons.join("\n  ");
+                    return Err(format!("{}: {} problem(s):\n  {lines}", layer.folder.display(), reasons.len()));
+                }
+                Err(reasons) => {
+                    broken = Some((at, reasons));
+                    break;
+                }
+            }
+        }
+        let Some((at, reasons)) = broken else { break contents };
+        let title = mods.layers.remove(at).title();
+        mods.skipped.push((title, reasons));
+        // Others may have needed it.
+        mods = sort(mods)?;
+    };
+    let mut result = Compiled {
+        used: mods.layers.iter().map(Layer::title).collect(),
+        skipped: mods.skipped,
+        ..Default::default()
+    };
+    let files = if files.len() == 1 {
+        files.remove(0).1
+    } else {
+        let original = |name: &str| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes);
+        let (files, conflicts) = merge(files, original)?;
+        result.conflicts = conflicts;
+        files
+    };
+    result.pack = asset_files::parse(&files)
+        .and_then(|edits| assets::build(dataset, &edits))
+        .map_err(|reasons| format!("the mods do not work together:\n  {}", reasons.join("\n  ")))?;
+    Ok(result)
+}
+
+/// The value of each changed field, and the mod it comes from.
+#[derive(Default)]
+struct Merger {
+    owners: BTreeMap<String, String>,
+    conflicts: Vec<String>,
+}
+
+fn merge(
+    mods: Vec<(String, Files)>,
+    original: impl Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<(Files, Vec<String>), String> {
+    let mut merger = Merger::default();
+    let mut merged: BTreeMap<String, Value> = BTreeMap::new();
+    let mut result = Files::new();
+    for (id, files) in mods {
+        for (name, bytes) in files {
+            let original = original(&name)?;
+            if name.ends_with(".png") {
+                let picture = asset_images::decode(&bytes)?;
+                if !picture.looks_like(&asset_images::decode(&original)?) {
+                    let same = |old: &Vec<u8>| asset_images::decode(old).is_ok_and(|old| old.looks_like(&picture));
+                    merger.claim(&name, &id, result.get(&name).map(same));
+                    result.insert(name, bytes);
+                }
+                continue;
+            }
+            let parse = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).map_err(|e| format!("{name}: {e}"));
+            let (edit, original) = (parse(&bytes)?, parse(&original)?);
+            let target = merged.entry(name.clone()).or_insert_with(|| Value::Object(Map::new()));
+            merger.add(target, &edit, Some(&original), &name, &id);
+            // The header equals the original one, which `add` leaves out.
+            for (key, value) in edit.as_object().into_iter().flatten().filter(|(_, v)| !v.is_object()) {
+                target[key] = value.clone();
+            }
+        }
+    }
+    for (name, value) in merged {
+        // A file with nothing new is left with its header alone.
+        if value.as_object().is_some_and(|fields| fields.values().any(Value::is_object)) {
+            result.insert(name, value.to_string().into_bytes());
+        }
+    }
+    Ok((result, merger.conflicts))
+}
+
+impl Merger {
+    /// Record that `id` sets the value at `path`; `same` compares it with the one already there.
+    fn claim(&mut self, path: &str, id: &str, same: Option<bool>) {
+        let before = self.owners.insert(path.into(), id.into());
+        if let (Some(before), Some(false)) = (before, same) {
+            self.conflicts.push(format!("{path}: {id} replaces {before}"));
+        }
+    }
+
+    /// Copy into `target` what `edit` changes from the original. Values equal to the original
+    /// are not changes: a mod may contain whole exported files.
+    fn add(&mut self, target: &mut Value, edit: &Value, original: Option<&Value>, path: &str, id: &str) {
+        let Some(fields) = edit.as_object() else { return };
+        // In a palette, `all` covers the color modes that an earlier mod set one by one.
+        if fields.get("all").is_some_and(Value::is_array) {
+            for mode in ["lcd_a", "lcd_b", "tv"].iter().filter(|mode| !fields.contains_key(**mode)) {
+                if target.as_object_mut().unwrap().remove(*mode).is_some() {
+                    // The owners are known color by color; one of them is enough here.
+                    let path = format!("{path} {mode}");
+                    let before = self.owners.iter().find(|(key, _)| key.starts_with(&path)).map(|(_, id)| id.clone());
+                    self.owners.retain(|key, _| !key.starts_with(&path));
+                    self.owners.extend(before.map(|before| (path.clone(), before)));
+                    self.claim(&path, id, Some(false));
+                }
+            }
+        }
+        for (key, value) in fields {
+            let (path, original) = (format!("{path} {key}"), original.and_then(|o| o.get(key)));
+            if value.is_object() {
+                let mut below = target.get(key).cloned().unwrap_or_else(|| Value::Object(Map::new()));
+                self.add(&mut below, value, original, &path, id);
+                if below.as_object().is_some_and(|fields| !fields.is_empty()) {
+                    target[key] = below;
+                }
+            } else if let Some(colors) = palette_change(target.get(key), value, original) {
+                // Two mods may change different colors of one palette.
+                for (i, color) in colors {
+                    let current = target.get(key).unwrap_or(original.unwrap())[i].clone();
+                    let changed = current != original.unwrap()[i];
+                    self.claim(&format!("{path} color {i}"), id, changed.then_some(current == color));
+                    if target.get(key).is_none() {
+                        target[key] = original.unwrap().clone();
+                    }
+                    target[key][i] = color;
+                }
+            } else if Some(value) != original {
+                self.claim(&path, id, target.get(key).map(|old| old == value));
+                target[key] = value.clone();
+            }
+        }
+    }
+}
+
+/// The colors that differ from the original, when a value is a palette with one.
+fn palette_change(target: Option<&Value>, edit: &Value, original: Option<&Value>) -> Option<Vec<(usize, Value)>> {
+    let (colors, original) = (edit.as_array()?, original?.as_array()?);
+    let palette = colors.len() >= 16 && colors.len() == original.len();
+    if !palette || target.is_some_and(|t| t.as_array().is_none_or(|t| t.len() != colors.len())) {
+        return None;
+    }
+    let changed = colors.iter().zip(original).enumerate().filter(|(_, (new, old))| new != old);
+    Some(changed.map(|(i, (new, _))| (i, new.clone())).collect())
+}
+
+#[cfg(test)]
+#[path = "mods_tests.rs"]
+mod tests;

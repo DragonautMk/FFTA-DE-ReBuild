@@ -1,6 +1,10 @@
 use super::super::custom_lz;
 use super::*;
 
+fn images(portraits: &Portraits) -> Images {
+    (0..COUNT).map(|id| (id, portraits.export_image(id).unwrap())).collect()
+}
+
 /// A picture with the given rectangles (in squares of 8x8) painted with one color.
 fn painted(areas: &[(usize, usize, usize, usize)], value: u8) -> Vec<u8> {
     let mut pixels = vec![0; WIDTH * HEIGHT];
@@ -43,13 +47,13 @@ fn build(id: usize, image: Image) -> Result<Vec<Segment>, Vec<String>> {
 #[test]
 fn an_unedited_export_builds_nothing() {
     let sample = sample();
-    let built = sample.build(&sample.export_images(), &sample.export_details(), &mut Extension::default());
+    let built = sample.build(&images(&sample), &sample.export_details(), &mut Extension::default());
     assert_eq!(built, Ok(vec![]));
 }
 
 #[test]
 fn a_repainted_pixel_keeps_the_pieces_and_palettes() {
-    let mut image = sample().export_images().remove(&1).unwrap();
+    let mut image = images(&sample()).remove(&1).unwrap();
     image.pixels[103 * WIDTH + 63] = 5;
     let segments = build(1, image).unwrap();
     assert_eq!(segments.len(), 2);
@@ -61,7 +65,7 @@ fn a_repainted_pixel_keeps_the_pieces_and_palettes() {
 
 #[test]
 fn new_colors_reach_every_palette_of_the_portrait() {
-    let mut image = sample().export_images().remove(&0).unwrap();
+    let mut image = images(&sample()).remove(&0).unwrap();
     image.colors[9] = [0, 255, 0];
     image.pixels[103 * WIDTH + 63] = 9;
     let segments = build(0, image).unwrap();
@@ -78,7 +82,7 @@ fn new_colors_reach_every_palette_of_the_portrait() {
 #[test]
 fn a_larger_shape_moves_the_piece_lists() {
     let pixels = painted(&[(0, 5, 8, 8)], 1);
-    let mut image = sample().export_images().remove(&0).unwrap();
+    let mut image = images(&sample()).remove(&0).unwrap();
     image.pixels = pixels;
     let segments = build(0, image).unwrap();
     let lists = &segments[2].bytes;
@@ -90,7 +94,7 @@ fn a_larger_shape_moves_the_piece_lists() {
 
 #[test]
 fn impossible_pictures_are_refused() {
-    let base = sample().export_images().remove(&0).unwrap();
+    let base = images(&sample()).remove(&0).unwrap();
     let error = |id, image| build(id, image).unwrap_err().remove(0);
     assert!(error(103, base.clone()).contains("portraits go from 0000 to 0102"));
     let small = Image { width: 32, height: 32, ..base.clone() };
@@ -165,7 +169,7 @@ fn original_portraits_round_trip_and_can_be_cut_again() {
         |entry| Ok(format!("person {entry}")),
     )
     .unwrap();
-    let (images, details) = (portraits.export_images(), portraits.export_details());
+    let (images, details) = (images(&portraits), portraits.export_details());
     assert_eq!((images.len(), details.palettes.len()), (COUNT, 165));
     assert_eq!(portraits.build(&images, &details, &mut Extension::default()), Ok(vec![]));
     // Every palette belongs to one portrait, so new colors cannot leak into another one.

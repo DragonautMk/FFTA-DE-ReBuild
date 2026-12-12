@@ -6,7 +6,7 @@ start with [Making mods](modding.md). Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
 ```text
-verified dataset  ->  asset files (JSON)  ->  pack  ->  game
+verified dataset  ->  asset files (JSON, PNG)  ->  pack  ->  game
    read-only           people edit these      recomp assets build      --assets PACK
 ```
 
@@ -382,6 +382,18 @@ in a rebuilt archive keep their exact source bytes.
 
 The bus checks the pack before the decoded dataset and the cartridge image. The interpreter
 and translated code use the same reads. `--assets` works with or without `--rom-data`.
+
+## Several folders
+
+`--assets` can be repeated and accepts a folder of mods. Code: `crates/recomp/src/mods.rs`. Rules for
+authors: [Use several mods](modding.md#use-several-mods).
+
+1. Read the `mod.toml` files and `mods.toml`. Leave out mods with a missing requirement or a declared
+   incompatibility, then order the rest.
+2. Build each mod alone, so that a mistake is reported with the name of its mod.
+3. Drop every value equal to the original, then merge the rest field by field. Palettes merge color by
+   color, and pictures as a whole. `all` in a palette replaces the single modes of earlier mods.
+4. Build the result. One pack reaches the game, as with one folder.
 
 ## Saves
 

@@ -9,8 +9,10 @@ use std::process::ExitCode;
 
 use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSource};
 
+mod asset_files;
 mod asset_images;
 mod assets;
+mod mods;
 mod ff_audio;
 mod fast_audio_rate;
 mod audio_profile;
@@ -314,7 +316,7 @@ const HELP: &[(&str, &str, &[&str], &str)] = &[
     ("rom-data", "recomp rom-data <extract|verify> <rom> <dataset-directory> | prepare <rom> [resources-root] | plan-tilemap-bank <rom> | audit-ownership <manifest.toml> <plan.json>", &[],
      "Extract, verify or prepare source-authenticated decoded data for exact FFTA EUR/USA images. Managed preparation reuses or repairs versioned application data. Plan the European task-345 tilemap bank as source ranges. Audit declared spans against a manifest to report ownership and gaps."),
     ("assets", assets::USAGE, &[],
-     "Export editable text from a verified dataset, compile an edited folder into an asset pack, or list what a pack changes. Export refuses an existing folder; a failed build keeps the previous pack."),
+     "Export editable files from a verified dataset, compile mod folders into an asset pack, check how mods combine, or list what a pack changes. Later folders win. Export refuses an existing folder; a failed build keeps the previous pack."),
     ("controllers", "recomp controllers [--poll]", &["--poll    sample each DirectInput controller"], "List detected gilrs and Windows DirectInput controllers without loading a ROM."),
     ("build", "recomp build <rom> [--ram] [--bios file] [--labels file] [--gamedb file]", &[
         "--ram    profile a short interpreter run first, translating the RAM-resident \
@@ -333,7 +335,7 @@ or the recorder's accumulator) contribute extra entry-point seeds automatically.
         "--debug-catalog FILE  select a private debug-save catalog for Debug > Debug catalog",
         "--debug-replay FILE   select replay.json for Debug > Replay case",
         "--rom-data        opt-in verified decoded game data (normal enablement awaits equivalence/cost gates)",
-        "--assets PATH     use modified assets: a pack from recomp assets, or a folder (implies --rom-data)",
+        "--assets PATH     use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders",
         "--benchmark FILE   developer-only bounded GUI replay (TOML config; no cartridge writes)",
         "--interp           force the interpreter (skip/ignore native translation)",
         "--stats            print performance readouts (frame time, native vs fallback)",
@@ -349,7 +351,7 @@ per-user cache (one-time, progress printed); later launches load it instantly. R
 input.cfg/av.cfg from the shared config directory."),
     ("runc", "recomp runc <rom> [--frames N] [--out img.ppm] [--input file] [--record-labels] [--bios file]", &[
         "--rom-data         prepare and consume source-verified decoded base game data",
-        "--assets PATH      use modified assets: a built pack, or a folder (implies --rom-data)",
+        "--assets PATH      use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders",
         "--frames N         frames to run (default 600)",
         "--out PATH         write the final frame as a PPM",
         "--input FILE       replay a recorded input script (see play's RECOMP_RECORD_INPUT)",
@@ -376,7 +378,7 @@ frame hashes, print MATCH or MISMATCH (exit code follows)."),
     ], "Headless interpreter run; the conformance-suite driver (a pass parks with r12=0)."),
     ("frames", "recomp frames <rom> [--frames N] [--out img.ppm] [--keys MASK] [--demo] [--input file] [--sav file] [--bios file]", &[
         "--rom-data         prepare and consume source-verified decoded base game data",
-        "--assets PATH      use modified assets: a built pack, or a folder (implies --rom-data)",
+        "--assets PATH      use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders",
         "--frames N      frames to run (default 600)",
         "--out PATH      write the final frame as a PPM",
         "--keys MASK     hold a KEYINPUT mask for the whole run (hex)",
@@ -738,7 +740,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     configure_headless_widescreen();
     let mut rom_path = None;
     let mut use_rom_data = false;
-    let mut asset_pack: Option<std::path::PathBuf> = None;
+    let mut asset_packs: Vec<std::path::PathBuf> = Vec::new();
     let mut frames = 60u64;
     let mut out: Option<String> = None;
     let mut keys = 0x3FFu16; // active-low: nothing pressed
@@ -751,7 +753,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--rom-data" => use_rom_data = true,
-            "--assets" => asset_pack = Some(it.next().ok_or("--assets needs a pack or folder")?.into()),
+            "--assets" => asset_packs.push(it.next().ok_or("--assets needs a pack or folder")?.into()),
             "--frames" => {
                 frames = it
                     .next()
@@ -778,9 +780,9 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
 
     let mut m = make_machine(rom, bios.as_deref());
     // An asset folder is compiled from the extracted data, so it implies --rom-data.
-    use_rom_data |= asset_pack.as_ref().is_some_and(|path| path.is_dir());
+    use_rom_data |= assets::needs_dataset(&asset_packs);
     let dataset = if use_rom_data { Some(rom_data::prepare_and_attach(&mut m, false)?) } else { None };
-    if let Some(path) = &asset_pack { assets::attach(&mut m, path, dataset.as_deref())?; }
+    assets::attach(&mut m, &asset_packs, dataset.as_deref())?;
     m.bus.keys = keys;
     if let Some(p) = &sav {
         let data = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
@@ -3396,7 +3398,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     );
     let mut rom_path = None;
     let mut use_rom_data = false;
-    let mut asset_pack: Option<std::path::PathBuf> = None;
+    let mut asset_packs: Vec<std::path::PathBuf> = Vec::new();
     let mut frames = 600u64;
     let mut out: Option<String> = None;
     let mut input: Option<InputScript> = None;
@@ -3407,7 +3409,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--rom-data" => use_rom_data = true,
-            "--assets" => asset_pack = Some(it.next().ok_or("--assets needs a pack or folder")?.into()),
+            "--assets" => asset_packs.push(it.next().ok_or("--assets needs a pack or folder")?.into()),
             "--frames" => {
                 frames = it
                     .next()
@@ -3466,9 +3468,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
 
     let mut m = make_machine(rom, bios.as_deref());
     // An asset folder is compiled from the extracted data, so it implies --rom-data.
-    use_rom_data |= asset_pack.as_ref().is_some_and(|path| path.is_dir());
+    use_rom_data |= assets::needs_dataset(&asset_packs);
     let dataset = if use_rom_data { Some(rom_data::prepare_and_attach(&mut m, false)?) } else { None };
-    if let Some(path) = &asset_pack { assets::attach(&mut m, path, dataset.as_deref())?; }
+    assets::attach(&mut m, &asset_packs, dataset.as_deref())?;
     if let Some(path) = sav {
         let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
         println!(

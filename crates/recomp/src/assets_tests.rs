@@ -1,4 +1,12 @@
 use super::*;
+use crate::asset_files::*;
+use gba_core::rom_data::item_assets::Item;
+use gba_core::rom_data::text_assets::{Edits, LOCALES};
+use std::collections::BTreeMap;
+
+fn read_edits(folder: &Path) -> Result<FolderEdits, Vec<String>> {
+    parse(&read_folder(folder)?)
+}
 
 fn folder_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -14,7 +22,7 @@ const NAMES: &str = r#"{"schema":"ffta-text-1","locale":"it","table":"strings/na
 
 #[test]
 fn sparse_folders_are_read_and_the_index_is_ignored() {
-    let folder = folder_with(&[("assets.json", "{}"), ("text/it/strings/names.json", NAMES)]);
+    let folder = folder_with(&[("assets.json", "{}"), ("README.md", "Hi"), ("mod.toml", ""), ("text/it/strings/names.json", NAMES)]);
     let expected = BTreeMap::from([(7, "Spada".to_string())]);
     assert_eq!(
         read_edits(folder.path()).unwrap(),

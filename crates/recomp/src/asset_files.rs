@@ -1,0 +1,368 @@
+//! The files of an asset folder: names, schemas, export and reading. Format: docs/asset_pack.md.
+use crate::asset_images;
+use crate::assets::{hex, read, write, Dataset};
+use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
+use gba_core::rom_data::palette_assets::{self, Palettes};
+use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
+use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable};
+use gba_core::rom_data::text_assets::{Edits, Table, LOCALES};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const TEXT_SCHEMA: &str = "ffta-text-1";
+const ITEMS_SCHEMA: &str = "ffta-items-1";
+const ITEMS_FILE: &str = "data/items.json";
+const PALETTES_FILE: &str = "data/palettes.json";
+const PORTRAITS_FILE: &str = "data/portraits.json";
+const PORTRAITS_FOLDER: &str = "graphics/portraits";
+const INDEX_SCHEMA: &str = "ffta-assets-1";
+const INDEX_FILE: &str = "assets.json";
+/// Files for people, accepted in the main folder of a mod and not read.
+const NOTES: [&str; 5] = ["README.md", "README.txt", "LICENSE", "LICENSE.txt", "preview.png"];
+const MAX_EDIT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TextFile {
+    schema: String,
+    locale: String,
+    table: String,
+    /// Four-digit entry number to markup.
+    entries: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ItemsFile {
+    schema: String,
+    /// Four-digit item number to its fields.
+    items: BTreeMap<String, Item>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PalettesFile {
+    schema: String,
+    palettes: Palettes,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PortraitsFile {
+    schema: String,
+    #[serde(flatten)]
+    details: Details,
+}
+
+/// What an edit folder asks to change.
+#[derive(Debug, Default, PartialEq)]
+pub struct FolderEdits {
+    pub text: Edits,
+    pub items: ItemEdits,
+    pub palettes: Palettes,
+    pub portraits: Details,
+    pub portrait_images: Images,
+    /// By table ID: jobs, abilities, missions, characters.
+    pub records: BTreeMap<&'static str, RecordEdits>,
+}
+
+/// Content of each file, by its name inside the folder, always with `/`.
+pub type Files = BTreeMap<String, Vec<u8>>;
+
+#[derive(Serialize)]
+struct Index {
+    schema: &'static str,
+    base_rom_sha256: String,
+    dataset_sha256: String,
+    tables: BTreeMap<String, usize>,
+}
+
+fn json(value: &impl Serialize) -> Result<Vec<u8>, String> {
+    let mut bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn text_name(locale: &str, table: &str) -> String {
+    format!("text/{locale}/{table}.json")
+}
+fn record_name(table: &RecordTable) -> String {
+    format!("data/{}.json", table.id)
+}
+
+/// Every file of an export, except the index.
+fn names() -> Vec<String> {
+    let mut names = vec![ITEMS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into()];
+    names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
+    names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
+    names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
+    names
+}
+
+/// One file with its original content, and how many entries it has.
+pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), String> {
+    if let Some((table, source)) =
+        record_assets::TABLES.iter().zip(&dataset.records).find(|(table, _)| record_name(table) == name)
+    {
+        return export_records(dataset, table, source);
+    }
+    if let Some(id) = portrait_number(name) {
+        let image = dataset.portraits.export_image(id).ok_or("no such portrait")?;
+        return Ok((asset_images::encode(&image)?, 1));
+    }
+    match name {
+        ITEMS_FILE => {
+            let items = (1..dataset.items.records.len())
+                .map(|id| {
+                    let item = item_assets::export(&dataset.items.records[id], dataset.item_name(id)?.0)
+                        .map_err(|e| format!("item {id:04}: {e}"))?;
+                    Ok((format!("{id:04}"), item))
+                })
+                .collect::<Result<BTreeMap<_, _>, String>>()?;
+            let count = items.len();
+            Ok((json(&ItemsFile { schema: ITEMS_SCHEMA.into(), items })?, count))
+        }
+        PALETTES_FILE => {
+            let palettes = palette_assets::export(&dataset.palettes)?;
+            let count = palettes.len();
+            Ok((json(&PalettesFile { schema: palette_assets::SCHEMA.into(), palettes })?, count))
+        }
+        PORTRAITS_FILE => {
+            let details = dataset.portraits.export_details();
+            let count = details.palettes.len();
+            Ok((json(&PortraitsFile { schema: portrait_assets::SCHEMA.into(), details })?, count))
+        }
+        _ => {
+            let (language, table) = text_place(name).ok_or_else(|| format!("{name}: no such file"))?;
+            let sources = dataset.sources();
+            let entries = (0..sources.entry_count(table, language))
+                .map(|entry| Ok((format!("{entry:04}"), sources.markup(table, language, entry)?)))
+                .collect::<Result<BTreeMap<_, _>, String>>()?;
+            let (schema, locale) = (TEXT_SCHEMA.into(), LOCALES[language].into());
+            let count = entries.len();
+            Ok((json(&TextFile { schema, locale, table: table.name(), entries })?, count))
+        }
+    }
+}
+
+/// Language and table of a text file name.
+fn text_place(name: &str) -> Option<(usize, Table)> {
+    let (locale, table) = name.strip_prefix("text/")?.strip_suffix(".json")?.split_once('/')?;
+    Some((LOCALES.iter().position(|l| *l == locale)?, Table::from_name(table)?))
+}
+
+fn portrait_number(name: &str) -> Option<usize> {
+    let id = name.strip_prefix(PORTRAITS_FOLDER)?.strip_prefix('/')?.strip_suffix(".png")?.parse().ok()?;
+    (portrait_assets::image_name(id) == name).then_some(id)
+}
+
+fn export_records(dataset: &Dataset, table: &RecordTable, source: &[u8]) -> Result<(Vec<u8>, usize), String> {
+    let mut entries = BTreeMap::new();
+    for id in (0..table.count).filter(|id| table.name_entry(source, *id).is_some()) {
+        let place = |e| format!("{id:04}: {e}");
+        let name = dataset.record_name(table, source, id).map_err(place)?;
+        if let Some(fields) = table.export(source, id, &name).map_err(place)? {
+            entries.insert(format!("{id:04}"), fields);
+        }
+    }
+    // Written by hand to keep the schema first and the fields in table order.
+    let text = format!(
+        "{{\n  \"schema\": {},\n  \"{}\": {}\n}}\n",
+        serde_json::json!(table.schema),
+        table.id,
+        String::from_utf8(json(&entries)?).unwrap().trim_end().replace('\n', "\n  ")
+    );
+    Ok((text.into_bytes(), entries.len()))
+}
+
+pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
+    // An existing folder may hold someone's edits; never write over it.
+    if folder.exists() {
+        return Err(format!("{} already exists; choose a new folder", folder.display()));
+    }
+    let mut tables = BTreeMap::new();
+    let mut total = 0;
+    for name in names() {
+        let (bytes, count) = export_file(dataset, &name).map_err(|e| format!("{name}: {e}"))?;
+        let path = folder.join(&name);
+        let parent = path.parent().unwrap();
+        fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+        write(&path, &bytes)?;
+        // Pictures count together; texts have the same entries in every language.
+        let table = if portrait_number(&name).is_some() {
+            PORTRAITS_FOLDER.to_string()
+        } else if let Some((_, table)) = text_place(&name) {
+            tables.remove(&table.name());
+            table.name()
+        } else {
+            name.trim_end_matches(".json").to_string()
+        };
+        *tables.entry(table).or_insert(0) += count;
+        total += count;
+    }
+    let index = Index {
+        schema: INDEX_SCHEMA,
+        base_rom_sha256: hex(&dataset.rom_sha256),
+        dataset_sha256: hex(&dataset.sha256),
+        tables,
+    };
+    write(&folder.join(INDEX_FILE), &json(&index)?)?;
+    Ok(total)
+}
+
+/// Content of an asset folder. The index, the mod description and notes are left out.
+pub fn read_folder(folder: &Path) -> Result<Files, Vec<String>> {
+    let mut paths = Vec::new();
+    list_files(folder, &mut paths).map_err(|e| vec![e])?;
+    let mut files = Files::new();
+    let mut errors = Vec::new();
+    for path in paths {
+        let relative = path.strip_prefix(folder).unwrap_or(&path);
+        let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
+        let name = parts.join("/");
+        if name == INDEX_FILE || name == crate::mods::MANIFEST || NOTES.contains(&name.as_str()) {
+            continue;
+        }
+        match read_limited(&path) {
+            Ok(bytes) => {
+                files.insert(name, bytes);
+            }
+            Err(error) => errors.push(format!("{name}: {error}")),
+        }
+    }
+    if errors.is_empty() { Ok(files) } else { Err(errors) }
+}
+
+/// Understand every file. All of them are optional; unknown ones are errors, so a
+/// misspelled name cannot be ignored silently.
+pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
+    let mut errors = Vec::new();
+    let mut edits = FolderEdits::default();
+    for (name, bytes) in files {
+        let result = if let Some(table) = record_assets::TABLES.iter().find(|t| record_name(t) == *name) {
+            read_records_file(table, bytes).map(|records| {
+                edits.records.insert(table.id, records);
+            })
+        } else if name == ITEMS_FILE {
+            read_items_file(bytes).map(|items| edits.items = items)
+        } else if name == PALETTES_FILE {
+            read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
+        } else if name == PORTRAITS_FILE {
+            read_portraits_file(bytes).map(|details| edits.portraits = details)
+        } else if name.starts_with(PORTRAITS_FOLDER) {
+            read_portrait_image(name, bytes).map(|(id, image)| {
+                edits.portrait_images.insert(id, image);
+            })
+        } else {
+            read_text_file(name, bytes).map(|(key, entries)| {
+                edits.text.insert(key, entries);
+            })
+        };
+        if let Err(error) = result {
+            errors.push(format!("{name}: {error}"));
+        }
+    }
+    if errors.is_empty() { Ok(edits) } else { Err(errors) }
+}
+
+fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+    let error = |e| format!("Cannot list {}: {e}", folder.display());
+    for entry in fs::read_dir(folder).map_err(error)? {
+        let entry = entry.map_err(error)?;
+        if entry.file_type().map_err(error)?.is_dir() {
+            list_files(&entry.path(), files)?;
+        } else {
+            files.push(entry.path());
+        }
+    }
+    Ok(())
+}
+
+fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
+    if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_EDIT_FILE_BYTES {
+        return Err("file is too large".into());
+    }
+    read(path)
+}
+
+fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    serde_json::from_slice(bytes).map_err(|e| e.to_string())
+}
+
+fn numbered<T>(entries: BTreeMap<String, T>) -> Result<BTreeMap<usize, T>, String> {
+    entries
+        .into_iter()
+        .map(|(key, value)| match key.parse::<usize>() {
+            Ok(entry) if format!("{entry:04}") == key => Ok((entry, value)),
+            _ => Err(format!("entry key {key:?} is not a four-digit number")),
+        })
+        .collect()
+}
+
+fn read_records_file(table: &RecordTable, bytes: &[u8]) -> Result<RecordEdits, String> {
+    let mut file: BTreeMap<String, serde_json::Value> = read_json(bytes)?;
+    match file.remove("schema") {
+        Some(serde_json::Value::String(schema)) if schema == table.schema => {}
+        Some(schema) => {
+            return Err(format!("schema {schema} is not supported; expected {:?}", table.schema))
+        }
+        None => return Err("missing field `schema`".into()),
+    }
+    let records = file.remove(table.id).ok_or_else(|| format!("missing field `{}`", table.id))?;
+    if let Some(field) = file.keys().next() {
+        return Err(format!("unknown field `{field}`"));
+    }
+    numbered(serde_json::from_value(records).map_err(|e| e.to_string())?)
+}
+
+fn read_items_file(bytes: &[u8]) -> Result<ItemEdits, String> {
+    let file: ItemsFile = read_json(bytes)?;
+    if file.schema != ITEMS_SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {ITEMS_SCHEMA:?}", file.schema));
+    }
+    numbered(file.items)
+}
+
+fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {
+    let file: PalettesFile = read_json(bytes)?;
+    if file.schema != palette_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, palette_assets::SCHEMA));
+    }
+    Ok(file.palettes)
+}
+
+fn read_portraits_file(bytes: &[u8]) -> Result<Details, String> {
+    let file: PortraitsFile = read_json(bytes)?;
+    if file.schema != portrait_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, portrait_assets::SCHEMA));
+    }
+    Ok(file.details)
+}
+
+fn read_portrait_image(name: &str, bytes: &[u8]) -> Result<(usize, Image), String> {
+    let id = portrait_number(name).ok_or("expected a four-digit portrait number, like 0000.png")?;
+    Ok((id, asset_images::decode(bytes)?))
+}
+
+#[allow(clippy::type_complexity)]
+fn read_text_file(
+    name: &str,
+    bytes: &[u8],
+) -> Result<((Table, usize), BTreeMap<usize, String>), String> {
+    let file: TextFile = read_json(bytes)?;
+    if file.schema != TEXT_SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {TEXT_SCHEMA:?}", file.schema));
+    }
+    let language = LOCALES
+        .iter()
+        .position(|l| *l == file.locale)
+        .ok_or_else(|| format!("unknown locale {:?}", file.locale))?;
+    let table = Table::from_name(&file.table).ok_or_else(|| format!("unknown table {:?}", file.table))?;
+    let place = text_name(&file.locale, &file.table);
+    if place != name {
+        return Err(format!("expected at {place}"));
+    }
+    Ok(((table, language), numbered(file.entries)?))
+}
+

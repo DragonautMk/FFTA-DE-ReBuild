@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "several-mods",
+ "title": "Use several mods together",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "--assets can be repeated and accepts a folder of mods, each with a mod.toml: id, name, version, requires, after, incompatible. An optional mods.toml chooses them and their order.",
+  "Mods merge value by value, palettes color by color. Values equal to the original are ignored. The later mod wins and every conflict is printed.",
+  "A mod with mistakes in a folder of mods is skipped with its reasons, together with the mods that need it.",
+  "New command: recomp assets check. assets build accepts several folders. Mod folders may hold README, LICENSE and preview.png."
+ ],
+ "validation": [
+  "recomp: 7 mod tests and 9 asset tests pass in the pinned Linux image.",
+  "The export is identical, file by file, to the one before the code was reorganized.",
+  "Linux recomp runc with a folder of five mods: new portraits, a job's movement and its palette from three mods show together; a broken mod and the one that needs it are skipped with reasons; one conflict is reported.",
+  "A mod made of a whole unedited export does not undo the mod before it."
+ ],
+ "limitations": [
+  "No menu to enable mods, and no cache: each start compiles them, about 1 second for five small mods.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/gba-core/src/rom_data/portrait_assets_tests.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "crates/recomp/src/play.rs"
+ ],
+ "references": [
+  "docs/modding.md",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}
