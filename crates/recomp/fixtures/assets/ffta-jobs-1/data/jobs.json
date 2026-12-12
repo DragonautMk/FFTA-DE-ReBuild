@@ -1,0 +1,40 @@
+{
+  "schema": "ffta-jobs-1",
+  "jobs": {
+    "0005": {
+      "name": "Sample",
+      "move": 1,
+      "jump": 1,
+      "evade": 1,
+      "base_hp": 1,
+      "base_mp": 1,
+      "base_speed": 1,
+      "base_attack": 1,
+      "base_defense": 1,
+      "base_magic_power": 1,
+      "base_magic_resistance": 1,
+      "growth_hp": 1,
+      "growth_mp": 1,
+      "growth_speed": 1,
+      "growth_attack": 1,
+      "growth_defense": 1,
+      "growth_magic_power": 1,
+      "growth_magic_resistance": 1,
+      "status_defense": 1,
+      "innate_element": "fire",
+      "affinity_fire": "absorb",
+      "affinity_wind": "absorb",
+      "affinity_earth": "absorb",
+      "affinity_water": "absorb",
+      "affinity_ice": "absorb",
+      "affinity_lightning": "absorb",
+      "affinity_holy": "absorb",
+      "affinity_dark": "absorb",
+      "equipment_set": 1,
+      "job_requirement": 1
+    },
+    "0002": {
+      "move": 5
+    }
+  }
+}

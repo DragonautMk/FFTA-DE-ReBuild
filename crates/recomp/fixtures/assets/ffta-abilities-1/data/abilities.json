@@ -1,0 +1,43 @@
+{
+  "schema": "ffta-abilities-1",
+  "abilities": {
+    "0005": {
+      "name": "Sample",
+      "mp_cost": 1,
+      "ap_cost": 10,
+      "power": 1,
+      "element": "fire",
+      "weapon_required": 1,
+      "horizontal_range": 1,
+      "vertical_range": 1,
+      "targeting_mode": 1,
+      "horizontal_area": 1,
+      "vertical_area": 1,
+      "effect_1": 1,
+      "effect_2": 1,
+      "effect_3": 1,
+      "effect_4": 1,
+      "self_target": true,
+      "offensive": true,
+      "ignore_reaction": true,
+      "reflectable": true,
+      "double_cast": true,
+      "ignore_silence": true,
+      "beastmaster": true,
+      "learnable_by_hit": true,
+      "blocked_by_cover": true,
+      "stealable": true,
+      "return_magic": true,
+      "throw": true,
+      "absorb_mp_trigger": true,
+      "physical": true,
+      "morpher": true,
+      "ai_condition": 1,
+      "ai_behavior": 1,
+      "ai_priority": 1
+    },
+    "0001": {
+      "mp_cost": 1
+    }
+  }
+}

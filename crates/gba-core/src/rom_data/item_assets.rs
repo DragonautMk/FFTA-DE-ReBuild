@@ -1,5 +1,6 @@
 //! Editable items: the 32-byte item records as named fields, and compilation of edits into
 //! asset-pack segments. Format and rules: docs/asset_pack.md.
+use super::record_assets::changed_runs;
 use super::items::{Items, Record, RECORD_BYTES, RECORD_COUNT, SOURCE_OFFSET};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -205,14 +206,7 @@ pub fn build(
             let mut bytes = original;
             apply(item, &mut bytes, &highest)?;
             let start = SOURCE_OFFSET + (id * RECORD_BYTES) as u32;
-            let mut at = 0;
-            while at < RECORD_BYTES {
-                let run = (at..RECORD_BYTES).take_while(|&i| bytes[i] != original[i]).count();
-                if run != 0 {
-                    segments.push(Segment { offset: start + at as u32, bytes: bytes[at..at + run].to_vec() });
-                }
-                at += run + 1;
-            }
+            segments.extend(changed_runs(start, &original, &bytes));
             Ok(())
         })();
         if let Err(error) = result {

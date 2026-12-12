@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "job-ability-mission-assets",
+ "title": "Edit jobs, abilities and missions as JSON",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "recomp assets export also writes data/jobs.json, data/abilities.json and data/missions.json (schemas ffta-jobs-1, ffta-abilities-1, ffta-missions-1) with 100, 344 and 511 named EUR entries.",
+  "recomp assets build and --assets accept sparse edits of these files. Unknown names, values out of range and amounts that do not fit the stored step are refused with a reason.",
+  "One table-driven module describes the three formats; frozen samples cover every field."
+ ],
+ "validation": [
+  "Every EUR record of the three tables converts and returns to the same bytes. An unedited full export builds an empty pack; its text and item files equal the previous export.",
+  "Linux recomp runc: White Monk move 7, jump 4 and evade 80 show 8, 4 and 82 on the status screen instead of 5, 3 and 62; Fire and Fira show 1 and 50 MP in battle instead of 6 and 12; Aisenfield shows a fee of 1400 (2000 less 30%) instead of 280 and a reward of 12400 gil instead of 2400.",
+  "gba-core: 4 record asset tests pass. recomp: 7 asset tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "The changed values were read on screen: the mission reward was not collected and no spell was cast. Other fields were not changed in game.",
+  "Range, targeting and condition codes are plain numbers. Graphics links and fields with an unsettled meaning are not exported.",
+  "No Windows or Wine run, and no play window."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/item_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-abilities-1/data/abilities.json",
+  "crates/recomp/fixtures/assets/ffta-jobs-1/data/jobs.json",
+  "crates/recomp/fixtures/assets/ffta-missions-1/data/missions.json",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

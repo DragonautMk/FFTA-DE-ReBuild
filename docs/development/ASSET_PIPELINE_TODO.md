@@ -119,8 +119,11 @@ in game.
   [Format](../asset_pack.md#change-an-item).
 - [ ] Items: confirm `range` codes, effect numbers, `random_group` and `flag_7`, then add
   readable names beside the numbers.
-- [ ] **Jobs, abilities, missions:** the same form. Unknown fields stay explicit.
-  First edits: one job's base statistic, one ability's MP cost, one mission's reward.
+- [x] **Jobs, abilities, missions:** the same form. Fields with an unknown meaning are
+  listed, not exported. First edits: a job's movement, an ability's MP cost, a mission's fee
+  and reward. [Format](../asset_pack.md#change-a-job-ability-or-mission).
+- [ ] Jobs, abilities, missions: name the range, targeting and condition codes, and see a
+  mission reward paid.
 - [ ] **Palettes:** JSON or PNG palettes. First edit: one unit palette.
 - [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
   First edit: one portrait or icon.

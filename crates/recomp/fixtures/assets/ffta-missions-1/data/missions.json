@@ -1,0 +1,41 @@
+{
+  "schema": "ffta-missions-1",
+  "missions": {
+    "0005": {
+      "name": "Sample",
+      "information_fee": 200,
+      "reward_gil": 200,
+      "reward_ap": 10,
+      "reward_clan_points": 1,
+      "reward_combat_points": 1,
+      "reward_magic_points": 1,
+      "reward_smithing_points": 1,
+      "reward_craft_points": 1,
+      "reward_appraise_points": 1,
+      "reward_gather_points": 1,
+      "reward_negotiate_points": 1,
+      "reward_track_points": 1,
+      "availability_days": 1,
+      "clear_condition": 1,
+      "clear_count": 1,
+      "required_item_1": 376,
+      "required_item_2": 376,
+      "required_skill": 1,
+      "required_skill_level": 1,
+      "dispatch_required_job": 1,
+      "dispatch_skill": 1,
+      "dispatch_skill_level": 1,
+      "dispatch_favored_job": 1,
+      "dispatch_blocked_job": 1,
+      "dispatch_threshold": 1,
+      "cancellable": true,
+      "hide_item_reward_1": true,
+      "hide_item_reward_2": true,
+      "hide_card_reward_1": true,
+      "hide_card_reward_2": true
+    },
+    "0003": {
+      "reward_gil": 800
+    }
+  }
+}

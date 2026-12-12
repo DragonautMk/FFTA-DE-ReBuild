@@ -1,0 +1,95 @@
+use super::*;
+
+/// Three records whose bytes all differ from zero, except the last one.
+fn source(table: &RecordTable) -> Vec<u8> {
+    let mut bytes = vec![0; table.record_bytes];
+    bytes.extend((0..table.record_bytes).map(|i| if i % 3 == 0 { 0x21 } else { 0x12 }));
+    bytes.resize(table.record_bytes * 3, 0);
+    bytes
+}
+fn name(id: usize) -> Result<String, String> {
+    Ok(if id == 2 { "-" } else { "Sample" }.into())
+}
+fn edit(table: &RecordTable, id: usize, key: &str, value: Value) -> Result<Vec<Segment>, Vec<String>> {
+    let edits = RecordEdits::from([(id, Edit::from([(key.into(), value)]))]);
+    table.build(&source(table), &edits, name)
+}
+
+#[test]
+fn fields_do_not_overlap_and_stay_inside_the_record() {
+    for table in TABLES {
+        let mut used = vec![false; table.record_bytes * 8];
+        for field in table.fields {
+            let start = field.byte * 8 + field.shift as usize;
+            for bit in &mut used[start..start + field.width as usize] {
+                assert!(!*bit && field.name != "name", "{}/{}", table.id, field.name);
+                *bit = true;
+            }
+        }
+    }
+}
+
+#[test]
+fn each_field_changes_only_its_own_bits() {
+    for table in TABLES {
+        for field in table.fields {
+            let original = source(table)[table.record_bytes..table.record_bytes * 2].to_vec();
+            let mut record = original.clone();
+            let flipped = field.get(&record) ^ field.mask();
+            field.set(&mut record, flipped);
+            assert_eq!(field.get(&record), flipped);
+            let changed: u32 = original.iter().zip(&record).map(|(a, b)| (a ^ b).count_ones()).sum();
+            assert_eq!(changed, field.width, "{}/{}", table.id, field.name);
+        }
+    }
+}
+
+#[test]
+fn values_are_checked() {
+    let number = |n| Value::Number(n);
+    let ok = |table, key, value| edit(table, 1, key, value).unwrap();
+    let error = |table, id, key, value| edit(table, id, key, value).unwrap_err().remove(0);
+    assert_eq!(ok(&JOBS, "base_hp", number(99)), [Segment { offset: JOBS.source + 52 + 0x17, bytes: vec![99] }]);
+    assert_eq!(ok(&MISSIONS, "reward_gil", number(51_000)).len(), 1);
+    assert_eq!(ok(&MISSIONS, "required_item_1", number(376))[0].bytes, [1]);
+    assert!(error(&MISSIONS, 1, "required_item_1", number(5)).contains("quest item from 376"));
+    assert!(error(&MISSIONS, 1, "reward_gil", number(250)).contains("multiple of 200"));
+    assert!(error(&MISSIONS, 1, "reward_gil", number(51_200)).contains("0 to 51000"));
+    assert!(error(&JOBS, 1, "move", number(9)).contains("0 to 8"));
+    assert!(error(&JOBS, 1, "move", number(-1)).contains("0 to 8"));
+    assert!(error(&JOBS, 1, "affinity_ice", Value::Text("immune".into())).contains("nullify"));
+    assert!(error(&JOBS, 1, "hp", number(1)).contains("unknown field \"hp\""));
+    assert!(error(&JOBS, 1, "name", Value::Text("Knight".into())).contains("strings/names.json"));
+    assert!(error(&JOBS, 2, "base_hp", number(1)).contains("no such entry"));
+    assert!(error(&JOBS, 0, "base_hp", number(1)).contains("no such entry"));
+    // Codes: the sample table uses only 0 and one other value.
+    assert!(error(&ABILITIES, 1, "targeting_mode", number(7)).contains("must be one of 0, 18"));
+    assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));
+}
+
+/// The real tables: every record exports, an unedited export changes nothing, and the fixed
+/// limits are the highest original values.
+#[test]
+#[ignore = "requires FFTA_STATE_TEST_ROM"]
+fn original_tables_round_trip() {
+    let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    assert_eq!(crate::ffta_rom::digest(&rom), crate::ffta_rom::EUROPE_SHA256);
+    for table in TABLES {
+        let start = table.source as usize;
+        let source = &rom[start..start + table.record_bytes * table.count];
+        let mut edits = RecordEdits::new();
+        for id in 1..table.count {
+            let fields = table.export(source, id, "Sample").unwrap_or_else(|e| panic!("{} {id}: {e}", table.id));
+            let edit = fields.unwrap().0.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            edits.insert(id, edit);
+        }
+        assert_eq!(table.build(source, &edits, |_| Ok("Sample".into())), Ok(vec![]), "{}", table.id);
+        for field in table.fields {
+            let highest = source.chunks_exact(table.record_bytes).map(|r| field.get(r)).max().unwrap();
+            if let UpTo(top) = field.kind {
+                println!("{}/{}: limit {top}, highest {highest}", table.id, field.name);
+                assert!(highest <= top);
+            }
+        }
+    }
+}

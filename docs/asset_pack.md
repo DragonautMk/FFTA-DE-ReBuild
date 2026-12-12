@@ -1,7 +1,7 @@
 # Asset files and the compiled pack
 
-Editable game assets for the EUR ROM, and the single file the game loads them from. Text and
-items are supported. Plan and open work:
+Editable game assets for the EUR ROM, and the single file the game loads them from. Text,
+items, jobs, abilities and missions are supported. Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
 ```text
@@ -37,7 +37,7 @@ until then the formats can still change.
 ## Change a line of text
 
 ```sh
-recomp assets export <dataset> my-assets     # writes 5 MB of JSON: items, and text in all languages
+recomp assets export <dataset> my-assets     # writes JSON: game data, and text in all languages
 # copy the files to change into another folder, keep only the entries you edit
 recomp assets build <dataset> my-edits my.ffpack
 recomp play <rom> --assets my.ffpack        # or --assets my-edits
@@ -104,6 +104,68 @@ its original value.
 - Numbers that point to other tables may not exceed the largest original one, because the
   game does not check them.
 - The description number and four unused bytes are not exported. Edit descriptions as text.
+
+## Change a job, ability or mission
+
+Three files with the same form as items: every field is optional, and `name` is a label.
+
+| File | Schema | Keys | Real names are in |
+|---|---|---|---|
+| `data/jobs.json` | `ffta-jobs-1` | `jobs`, 100 entries | `strings/names` |
+| `data/abilities.json` | `ffta-abilities-1` | `abilities`, 344 entries | `strings/menu_labels` |
+| `data/missions.json` | `ffta-missions-1` | `missions`, 511 entries | `strings/mission_names` |
+
+```json
+{
+  "schema": "ffta-missions-1",
+  "missions": { "0260": { "information_fee": 2000, "reward_gil": 12400 } }
+}
+```
+
+Several entries can share a name: three jobs are called Judgemaster. The number is the identity.
+
+**Jobs**
+
+| Field | Meaning |
+|---|---|
+| `move`, `jump`, `evade` | Up to 8, 4 and 100. Equipment and abilities add to them |
+| `base_*` | Starting statistics: `hp`, `mp`, `speed`, `attack`, `defense`, `magic_power`, `magic_resistance`. The last four go to 4095, the others to 255 |
+| `growth_*` | Growth per level for the same statistics, 0 to 255 |
+| `status_defense` | Resistance to status effects, 0 to 255 |
+| `innate_element` | One of the item elements |
+| `affinity_*` | Reaction to each element: `weak`, `normal`, `nullify`, `absorb`, `resist` |
+| `equipment_set`, `job_requirement` | Rows of other tables |
+
+**Abilities**
+
+| Field | Meaning |
+|---|---|
+| `mp_cost`, `power` | 0 to 255 |
+| `ap_cost` | AP to master it, in steps of 10 up to 2550 |
+| `element` | One of the item elements |
+| `weapon_required`, `targeting_mode`, `horizontal_range`, `vertical_range`, `horizontal_area`, `vertical_area` | Game codes |
+| `effect_1` to `effect_4` | Effect numbers |
+| `self_target`, `offensive`, `physical`, `reflectable`, `stealable` and 10 other switches | `true` or `false` |
+| `ai_condition`, `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
+
+**Missions**
+
+| Field | Meaning |
+|---|---|
+| `information_fee`, `reward_gil` | In steps of 200 up to 51000. The pub discount applies to the fee |
+| `reward_ap` | In steps of 10 up to 2550 |
+| `reward_clan_points` and eight skill rewards such as `reward_combat_points` | 0 to 255 |
+| `availability_days`, `clear_condition`, `clear_count` | When it is offered and how it is won |
+| `required_item_1`, `required_item_2`, `required_skill`, `required_skill_level` | What the clan needs |
+| `dispatch_*` | Jobs, skill and threshold for dispatch missions |
+| `cancellable`, `hide_item_reward_1`, `hide_item_reward_2`, `hide_card_reward_1`, `hide_card_reward_2` | `true` or `false` |
+
+- A value that does not fit its step, such as 500 gil, is an error, not rounded.
+- `move`, `jump` and the numbers that point to other tables stop near the largest original
+  value. These limits can be raised later without breaking a mod.
+- Not exported because they are graphics links or their meaning is not settled. Jobs: race, unit kind,
+  sprite, palette, portrait, movement style, ability list and byte `27`. Abilities: animation,
+  description and unnamed flags. Missions: byte `35`, card and item previews, and unnamed selectors.
 
 ## Text tables
 
@@ -204,6 +266,11 @@ different ROM is refused.
 - The item field names come from the [gameplay notes](rom_data_gameplay.md) and the USA
   reference, checked against all 375 EUR items. Only `buy_price`, `defense`
   and `flags` were changed and seen in game.
+- Jobs, abilities and missions: every EUR record returns to the same bytes, and an unedited
+  export builds an empty pack. In `recomp runc` the status screen, the battle spell list and the
+  pub show the edited values of 6 fields: `move`, `jump`, `evade`, `mp_cost`,
+  `information_fee` and `reward_gil`. The other fields were not changed in game. Their names
+  come from the same two sources as the items.
 
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
@@ -220,5 +287,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window. There is no menu entry yet.
 - No Windows or Wine run of this feature.
-- Jobs, abilities, missions, graphics, maps and audio.
+- Graphics, maps, audio and events.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

@@ -86,3 +86,42 @@ fn bad_item_files_are_reported() {
         assert!(errors.contains(expected), "{expected} not in:\n{errors}");
     }
 }
+
+/// Frozen samples of the record tables: every field of version 1, then a sparse edit.
+#[test]
+fn version_1_record_mods_still_load() {
+    use gba_core::rom_data::record_assets::{TABLES, Value};
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
+    for (table, count, sparse, field, value) in [
+        (TABLES[0], 30, 2, "move", 5),
+        (TABLES[1], 33, 1, "mp_cost", 1),
+        (TABLES[2], 31, 3, "reward_gil", 800),
+    ] {
+        let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
+        let edits = &edits[table.id];
+        assert_eq!(edits[&5].len(), count, "{}", table.id);
+        assert_eq!(edits[&sparse][field], Value::Number(value));
+        // Every field is still known and its value still accepted.
+        let mut source = vec![0; table.record_bytes * table.count];
+        for (i, record) in source.chunks_exact_mut(table.record_bytes).enumerate() {
+            record.fill(if i % 2 == 0 { 0 } else { 1 });
+        }
+        let errors = table.build(&source, edits, |_| Ok("Sample".into())).err().unwrap_or_default();
+        assert!(errors.iter().all(|e| e.contains("must be one of")), "{errors:?}");
+    }
+}
+
+#[test]
+fn bad_record_files_are_reported() {
+    for (content, expected) in [
+        (r#"{"schema":"ffta-jobs-9","jobs":{}}"#, "schema \"ffta-jobs-9\""),
+        (r#"{"jobs":{}}"#, "missing field `schema`"),
+        (r#"{"schema":"ffta-jobs-1","job":{}}"#, "missing field `jobs`"),
+        (r#"{"schema":"ffta-jobs-1","jobs":{},"x":1}"#, "unknown field `x`"),
+        (r#"{"schema":"ffta-jobs-1","jobs":{"2":{}}}"#, "entry key \"2\""),
+    ] {
+        let folder = folder_with(&[("data/jobs.json", content)]);
+        let errors = read_edits(folder.path()).unwrap_err().join("\n");
+        assert!(errors.contains(expected), "{expected} not in:\n{errors}");
+    }
+}

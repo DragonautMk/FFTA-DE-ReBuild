@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-12 — Start and play faster with extracted game data ([record](docs/changes/2026-12-12-rom-data-startup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Read the judge panel, Combo, Soil Evidence, Firaga and AI weapon-list tables ([record](docs/changes/2026-12-12-judge-combo-soil-steal-reads.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Edit jobs, abilities and missions as JSON ([record](docs/changes/2026-12-12-job-ability-mission-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit items as JSON with named fields ([record](docs/changes/2026-12-12-item-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Export EUR text to editable JSON and play with a compiled asset pack ([record](docs/changes/2026-12-12-asset-pack-and-text-format.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Tie snapshots to modified assets and accept asset folders in play ([record](docs/changes/2026-12-12-asset-compatibility-and-play.json), [details](docs/changelog/2026-12.md))

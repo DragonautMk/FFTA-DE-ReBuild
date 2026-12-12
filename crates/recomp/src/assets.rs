@@ -3,6 +3,10 @@
 use gba_core::asset_pack::{self, AssetPack, EXTENSION_START};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::items::Items;
+use gba_core::rom_data::metadata28::Metadata28;
+use gba_core::rom_data::metadata52::Metadata52;
+use gba_core::rom_data::mission_records70::Records70;
+use gba_core::rom_data::record_assets::{self, RecordEdits, RecordTable};
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::text_assets::{Edits, Table, TextSources, LOCALES};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
@@ -45,6 +49,8 @@ struct ItemsFile {
 struct FolderEdits {
     text: Edits,
     items: ItemEdits,
+    /// By table ID: jobs, abilities, missions.
+    records: BTreeMap<&'static str, RecordEdits>,
 }
 
 #[derive(Serialize)]
@@ -74,10 +80,17 @@ struct Dataset {
     catalogs: TextCatalogs,
     script: ScriptText,
     items: Items,
+    /// Source bytes of each record table, in `record_assets::TABLES` order.
+    records: [Vec<u8>; 3],
 }
 impl Dataset {
     fn sources(&self) -> TextSources<'_> {
         TextSources { catalogs: &self.catalogs, script: &self.script }
+    }
+    /// English name of a record, the label shown beside its number.
+    fn record_name(&self, table: &RecordTable, source: &[u8], id: usize) -> Result<String, String> {
+        let entry = table.name_entry(source, id).ok_or("no such record")?;
+        self.sources().markup(Table::from_name(table.names).unwrap(), 0, entry)
     }
     /// English item name, and its entry in strings/names.
     fn item_name(&self, id: usize) -> Result<(String, u16), String> {
@@ -92,7 +105,14 @@ impl Dataset {
         let text = std::str::from_utf8(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         let manifest: Manifest =
             toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let jobs: Metadata52 = manifest.load(directory, "gameplay.linked-metadata52")?;
+        let abilities: Metadata28 = manifest.load(directory, "gameplay.linked-metadata28")?;
+        let missions: Records70 = manifest.load(directory, "gameplay.mission-records70")?;
+        jobs.validate()?;
+        abilities.validate()?;
+        missions.validate()?;
         Ok(Self {
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes()],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs: manifest.load(directory, "text.catalogs").and_then(|value: TextCatalogs| value.validate().map(|()| value))?,
@@ -185,6 +205,26 @@ fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
     fs::create_dir_all(folder.join("data"))
         .map_err(|e| format!("Cannot create {}: {e}", folder.join("data").display()))?;
     write(&folder.join(ITEMS_FILE), &json(&ItemsFile { schema: ITEMS_SCHEMA.into(), items })?)?;
+    for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
+        let mut entries = BTreeMap::new();
+        for id in 1..table.count {
+            let place = |e| format!("{} {id:04}: {e}", table.id);
+            let name = dataset.record_name(table, source, id).map_err(place)?;
+            if let Some(fields) = table.export(source, id, &name).map_err(place)? {
+                entries.insert(format!("{id:04}"), fields);
+            }
+        }
+        count += entries.len();
+        tables.insert(format!("data/{}", table.id), entries.len());
+        let value = serde_json::json!(table.schema);
+        // Written by hand to keep the schema first and the fields in table order.
+        let text = format!(
+            "{{\n  \"schema\": {value},\n  \"{}\": {}\n}}\n",
+            table.id,
+            String::from_utf8(json(&entries)?).unwrap().trim_end().replace('\n', "\n  ")
+        );
+        write(&folder.join(record_path(table)), text.as_bytes())?;
+    }
     write(
         &folder.join(INDEX_FILE),
         &json(&Index {
@@ -201,6 +241,10 @@ fn text_path(folder: &Path, locale: &str, table: Table) -> PathBuf {
     folder.join("text").join(locale).join(format!("{}.json", table.name()))
 }
 
+fn record_path(table: &RecordTable) -> PathBuf {
+    Path::new("data").join(format!("{}.json", table.id))
+}
+
 /// Collect every file in an edit folder. Files are optional; unknown ones are errors,
 /// so a misspelled name cannot be ignored silently.
 fn read_edits(folder: &Path) -> Result<FolderEdits, Vec<String>> {
@@ -214,7 +258,12 @@ fn read_edits(folder: &Path) -> Result<FolderEdits, Vec<String>> {
         if relative == Path::new(INDEX_FILE) {
             continue;
         }
-        let result = if relative == Path::new(ITEMS_FILE) {
+        let records = record_assets::TABLES.iter().find(|t| relative == record_path(t));
+        let result = if let Some(table) = records {
+            read_records_file(table, &path).map(|records| {
+                edits.records.insert(table.id, records);
+            })
+        } else if relative == Path::new(ITEMS_FILE) {
             read_items_file(&path).map(|items| edits.items = items)
         } else {
             read_text_file(folder, &path).map(|(key, entries)| {
@@ -258,6 +307,22 @@ fn numbered<T>(entries: BTreeMap<String, T>) -> Result<BTreeMap<usize, T>, Strin
         .collect()
 }
 
+fn read_records_file(table: &RecordTable, path: &Path) -> Result<RecordEdits, String> {
+    let mut file: BTreeMap<String, serde_json::Value> = read_json(path)?;
+    match file.remove("schema") {
+        Some(serde_json::Value::String(schema)) if schema == table.schema => {}
+        Some(schema) => {
+            return Err(format!("schema {schema} is not supported; expected {:?}", table.schema))
+        }
+        None => return Err("missing field `schema`".into()),
+    }
+    let records = file.remove(table.id).ok_or_else(|| format!("missing field `{}`", table.id))?;
+    if let Some(field) = file.keys().next() {
+        return Err(format!("unknown field `{field}`"));
+    }
+    numbered(serde_json::from_value(records).map_err(|e| e.to_string())?)
+}
+
 fn read_items_file(path: &Path) -> Result<ItemEdits, String> {
     let file: ItemsFile = read_json(path)?;
     if file.schema != ITEMS_SCHEMA {
@@ -288,14 +353,26 @@ fn read_text_file(
 
 fn build(dataset: &Dataset, folder: &Path) -> Result<Vec<u8>, Vec<String>> {
     let edits = read_edits(folder)?;
-    let text = dataset.sources().build(&edits.text);
-    let items = item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id));
-    let segments = match (text, items) {
-        (Ok(text), Ok(items)) => [text, items].concat(),
-        (text, items) => {
-            return Err([text.err(), items.err()].into_iter().flatten().flatten().collect())
+    let mut parts = vec![
+        dataset.sources().build(&edits.text),
+        item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
+    ];
+    for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {
+        if let Some(edits) = edits.records.get(table.id) {
+            parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));
         }
-    };
+    }
+    // Every family reports its problems before the build stops.
+    let (mut segments, mut errors) = (Vec::new(), Vec::new());
+    for part in parts {
+        match part {
+            Ok(part) => segments.extend(part),
+            Err(part) => errors.extend(part),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
