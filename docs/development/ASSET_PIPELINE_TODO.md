@@ -146,7 +146,9 @@ in game.
 - [x] **Unit and weapon sprites:** 242 PNG sheets with 5,262 frames, and who uses them.
   Seen in battle. [Format](../asset_pack.md#change-a-sprite).
 - [ ] Sprites: order and duration of frames, frames larger than their original area, new sprites.
-- [ ] **Item icons** of the menus, then other interface art and effects.
+- [x] **Item icons:** `graphics/item_icons/`, 521 PNG pictures of 16x16 and their palettes. Seen in the
+  equipment menus. [Format](../asset_pack.md#change-an-item-icon).
+- [ ] The second set of 62 icons at `3C94BC`, then other interface art and effects.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
   First edit: one tile's height, seen in the reachable cells.
 - [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.

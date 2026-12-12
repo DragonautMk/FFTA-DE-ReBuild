@@ -1016,3 +1016,18 @@ The recovery checklist tracks the reader for `3b58ac`, startup
 language selection through ordinary scenes, translated execution,
 Linux, USA and native Windows.
 [Recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## Item icons
+
+Read on 2026-12-12 in the EUR code. `080CF3B0` unpacks program *n* of the archive at `3BDB24` and
+`080CF3CC` returns the palette of its first tile from `3BD70C`; most of their 39 and 44 callers are menus.
+
+- Program *n* is the 16x16 picture of item *n*, as 2x2 tiles of 4 bits. 0 is empty.
+- 395 to 521 are the mission items, named by entries 499 to 625 of `strings/names`. The mission item rows
+  at `6E4C64` start with the same number: row 1 holds 376, row 20 holds 395 (Magic Trophy).
+- 376 to 394 are crossed boxes, two question marks, a chest, a coin and two cards.
+- The palette is 0, 1 or 2 and the callers add 13: background rows 13 to 15 hold the common blue, red and
+  green palettes. Item field `+0x0D`, used for the attack sprite, is independent of it.
+- Programs need not be compressed: an entry that points to one literal packet of 128 bytes works.
+
+`3C94BC` has 62 more pictures of the same size. Their table `3C943C` holds 13, 14 or 15 directly.

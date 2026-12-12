@@ -3,6 +3,7 @@
 use crate::asset_files::{self, FolderEdits};
 use crate::{mod_cache, mods, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
+use gba_core::rom_data::icon_assets::{self, Icons};
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
 use gba_core::rom_data::battle_assets::Battles;
@@ -36,6 +37,9 @@ use std::sync::Arc;
 
 pub const USAGE: &str =
     "recomp assets export <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | inspect <pack>";
+/// "Magic Trophy", in the numbers shared by all items.
+const FIRST_MISSION_ITEM: usize = 395;
+
 /// The manifest fields needed here; the full schema belongs to `rom_data`.
 #[derive(Deserialize)]
 struct Manifest {
@@ -73,6 +77,7 @@ pub struct Dataset {
     pub items: Items,
     pub palettes: ColorModePalettes,
     pub portraits: Portraits,
+    pub icons: Icons,
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
@@ -185,6 +190,27 @@ impl Dataset {
         people.extend(characters.records.iter().flat_map(|r| r.source_bytes()));
         let items: Items = manifest.load(directory, "gameplay.item-records")?;
         items.validate()?;
+        let palettes: ColorModePalettes = manifest.load(directory, "graphics.color-mode-palettes")?;
+        palettes.validate()?;
+        let icons = {
+            let sources = TextSources { catalogs: &catalogs, script: &script };
+            let name = |id: usize| {
+                let entry = match items.records.get(id) {
+                    _ if id == 0 => None,
+                    Some(item) => Some(item.halfwords_00_06[0].into()),
+                    // Mission items follow the items; the first ones are not shown as such.
+                    None => (id >= FIRST_MISSION_ITEM).then_some(id + 104),
+                };
+                let names = Table::from_name("strings/names").unwrap();
+                entry.map_or(Ok(String::new()), |entry| sources.markup(names, 0, entry))
+            };
+            let names = (0..icon_assets::COUNT).map(name).collect::<Result<_, _>>()?;
+            let attributes = manifest.spans(directory, "graphics.indexed-tile-attributes")?;
+            let attributes = attributes.into_iter().find(|(at, _)| *at == icon_assets::ATTRIBUTES);
+            let (_, attributes) = attributes.ok_or("The dataset has no item icon palettes")?;
+            let shared: Vec<_> = palette_assets::first_mode(&palettes)?.into_iter().take(3).map(|(_, colors)| colors).collect();
+            Icons::new(&indexed, &attributes, names, shared.try_into().unwrap())?
+        };
         let (ability_lists, battles) = {
             let sources = TextSources { catalogs: &catalogs, script: &script };
             let english = |table: &str, entry| sources.markup(Table::from_name(table).unwrap(), 0, entry);
@@ -223,10 +249,11 @@ impl Dataset {
             sha256: Sha256::digest(&bytes).into(),
             catalogs,
             portraits,
+            icons,
             ability_lists,
             battles,
             items,
-            palettes: manifest.load(directory, "graphics.color-mode-palettes").and_then(|value: ColorModePalettes| value.validate().map(|()| value))?,
+            palettes,
             script,
             directory: directory.into(),
             manifest,
@@ -258,15 +285,7 @@ fn sprite_source(manifest: &Manifest, directory: &Path) -> Result<sprite_assets:
         "graphics.script39-registry-poses" => data::script39_registry_poses::Script39RegistryPoses,
         "graphics.script39-special-poses" => data::script39_special_poses::Script39SpecialPoses,
     }
-    // The remaining bytes, one after another in the order of the manifest.
-    let rest = manifest.find("graphics.physical-unit-obj-bank")?;
-    let bytes = rest.read(directory)?;
-    let mut at = 0;
-    for span in &rest.sources {
-        let part = bytes.get(at..at + span.length).ok_or("The sprite data is incomplete")?;
-        spans.push((span.offset, part.to_vec()));
-        at += span.length;
-    }
+    spans.extend(manifest.spans(directory, "graphics.physical-unit-obj-bank")?);
     sprite_assets::Source::new(spans)
 }
 
@@ -300,6 +319,21 @@ impl Manifest {
     fn find(&self, id: &str) -> Result<&Resource, String> {
         let found = self.resources.iter().find(|r| r.id == id);
         found.ok_or_else(|| format!("The dataset has no {id}; extract the European ROM again"))
+    }
+    /// The source ranges of a binary file, which holds them one after another.
+    fn spans(&self, directory: &Path, id: &str) -> Result<Vec<(u32, Vec<u8>)>, String> {
+        let resource = self.find(id)?;
+        let bytes = resource.read(directory)?;
+        let mut rest = &bytes[..];
+        resource
+            .sources
+            .iter()
+            .map(|span| {
+                let (part, after) = rest.split_at_checked(span.length).ok_or_else(|| format!("{} is too short", resource.path))?;
+                rest = after;
+                Ok((span.offset, part.to_vec()))
+            })
+            .collect()
     }
     fn load<T: DeserializeOwned>(&self, directory: &Path, id: &str) -> Result<T, String> {
         let resource = self.find(id)?;
@@ -339,6 +373,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
+        dataset.icons.build(&edits.icon_pictures, &edits.icons, &mut extension),
     ];
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() {
         parts.push(dataset.sprites().map_err(|e| vec![e]).and_then(|sprites| sprites.build(&edits.sprite_sheets, &edits.sprites)));

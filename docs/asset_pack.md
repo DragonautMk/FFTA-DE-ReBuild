@@ -97,7 +97,7 @@ its original value.
 | `effects` | Up to three [worn effects](#worn-effects) |
 | `ability_set` | Which [set of abilities](#change-what-jobs-and-items-teach) the item teaches, 0 for none |
 | `random_category` | Category for random rewards, 1 to 30; 0 keeps the item out of them |
-| `attack_sprite`, `attack_palette` | The weapon drawn during an attack: a [sprite](#change-a-sprite) from 1 to 184, 0 for none, and `blue`, `red` or `green`. The small pictures in the menus are other drawings, not editable yet |
+| `attack_sprite`, `attack_palette` | The weapon drawn during an attack: a [sprite](#change-a-sprite) from 1 to 184, 0 for none, and `blue`, `red` or `green`. The small pictures in the menus are [item icons](#change-an-item-icon) |
 
 - `discount` is proven in the shop: with it the Bronze Helm costs 350 instead of 500 in the
   tested town, without it 500.
@@ -415,6 +415,28 @@ A job has one palette for the clan and one for enemies. The PNG shows the first.
 colors that are already there, both versions follow. New colors take free places in **all** the palettes
 of that picture and all color modes, so a completely new face looks the same on both sides. To make
 them differ, also edit the palettes, which win over the PNG.
+
+## Change an item icon
+
+`graphics/item_icons/0001.png` to `0521.png` are the small pictures of the menus: one 16x16 file for each item,
+with its number. 1 to 375 are the items of `data/items.json`, 395 to 521 the mission items. 376 to 394 have
+question marks, cards and unused boxes.
+
+Draw with transparent and the 15 colors of one common [palette](#change-a-unit-palette): `blue`, `red` or
+`green`. Any ordinary PNG works. The build keeps the icon's palette if it has all your colors, and otherwise
+takes the one that does.
+
+`data/item_icons.json`, schema `ffta-item-icons-1`, has the `name` of each icon as a label and its `palette`.
+Change `palette` alone to recolor an icon without drawing:
+
+```json
+{
+  "schema": "ffta-item-icons-1",
+  "icons": { "0265": { "palette": "red" } }
+}
+```
+
+The weapon swung in battle is another drawing, its [`attack_sprite`](#change-an-item).
 
 ## Change a sprite
 

@@ -1,0 +1,4 @@
+{
+  "schema": "ffta-item-icons-1",
+  "icons": { "0001": { "name": "Sample", "palette": "red" }, "0002": {} }
+}

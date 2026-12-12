@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "item-icon-assets",
+ "title": "Redraw item icons",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "graphics/item_icons exports the 521 item and mission item pictures of the menus as 16x16 PNG files; edited ones are compiled back.",
+  "data/item_icons.json has their palettes. A picture whose colors need another common palette changes it by itself.",
+  "runc writes memory dumps with the same RECOMP_DUMP_PPU and RECOMP_DUMP_IWRAM variables as frames; RECOMP_DUMP_EWRAM is new."
+ ],
+ "validation": [
+  "gba-core asset tests pass, two of them for icons; recomp asset and mod tests pass in the pinned Linux image.",
+  "An unedited export of 81,196 entries builds an empty pack and the other files are unchanged.",
+  "Linux recomp runc: a true-color icon that needed another palette and a flipped one show in the equipment and item lists."
+ ],
+ "limitations": [
+  "The mission item icons were not seen in game.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/icon_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-item-icons-1/data/item_icons.json",
+  "crates/recomp/fixtures/assets/ffta-item-icons-1/graphics/item_icons/0001.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_indexed_graphics.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

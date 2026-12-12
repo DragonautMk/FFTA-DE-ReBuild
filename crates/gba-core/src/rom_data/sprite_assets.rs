@@ -324,7 +324,8 @@ impl Sprites {
             return Err(format!("the sheet must stay {width}x{height}, not {}x{}", sheet.width, sheet.height));
         }
         let original = sprite.pixels();
-        let pixels = self.numbers(sprite, sheet, &original)?;
+        let palette = &self.palettes[sprite.palette].0;
+        let pixels = numbers(&self.colors(sprite), sheet, &original).map_err(|e| format!("palette {palette}: {e}"))?;
         let mut usable = vec![false; pixels.len()];
         (0..sprite.frames.len()).for_each(|number| sprite.sheet_places(number).for_each(|at| usable[at] = true));
         let mut outside = BTreeSet::new();
@@ -351,34 +352,35 @@ impl Sprites {
         }
         Ok(segments)
     }
+}
 
-    /// Color numbers of an edited sheet. An editor may have changed them or saved true color.
-    fn numbers(&self, sprite: &Sprite, sheet: &Image, original: &[u8]) -> Result<Vec<u8>, String> {
-        let words = |colors: &[[u8; 3]]| colors.iter().map(|color| palette_assets::nearest(*color)).collect::<Vec<_>>();
-        let (table, colors) = (words(&self.colors(sprite)), words(&sheet.colors));
-        let drawn: BTreeSet<u8> = sheet.pixels.iter().copied().filter(|&v| v != 0).collect();
-        if drawn.iter().all(|&v| usize::from(v) < table.len() && colors.get(usize::from(v)) == table.get(usize::from(v))) {
-            return Ok(sheet.pixels.clone());
+/// Color numbers of an edited picture for the colors in `table`. An editor may have changed the
+/// numbers or saved true color.
+pub(super) fn numbers(table: &[[u8; 3]], image: &Image, original: &[u8]) -> Result<Vec<u8>, String> {
+    let words = |colors: &[[u8; 3]]| colors.iter().map(|color| palette_assets::nearest(*color)).collect::<Vec<_>>();
+    let (table, colors) = (words(table), words(&image.colors));
+    let drawn: BTreeSet<u8> = image.pixels.iter().copied().filter(|&v| v != 0).collect();
+    if drawn.iter().all(|&v| usize::from(v) < table.len() && colors.get(usize::from(v)) == table.get(usize::from(v))) {
+        return Ok(image.pixels.clone());
+    }
+    let mut unknown = BTreeMap::new();
+    let mut pixels = vec![0; image.pixels.len()];
+    for (at, &value) in image.pixels.iter().enumerate().filter(|(_, v)| **v != 0) {
+        let color = *colors.get(usize::from(value)).ok_or("a pixel has no color")?;
+        let kept = usize::from(original[at]);
+        // Equal colors of a palette can differ in another one, so the old number comes first.
+        let found = (kept != 0 && table[kept] == color).then_some(kept);
+        match found.or_else(|| (1..table.len()).find(|&i| table[i] == color)) {
+            Some(found) => pixels[at] = found as u8,
+            None => *unknown.entry(image.colors[usize::from(value)]).or_insert(0) += 1,
         }
-        let mut unknown = BTreeMap::new();
-        let mut pixels = vec![0; sheet.pixels.len()];
-        for (at, &value) in sheet.pixels.iter().enumerate().filter(|(_, v)| **v != 0) {
-            let color = *colors.get(usize::from(value)).ok_or("a pixel has no color")?;
-            let kept = usize::from(original[at]);
-            // Equal colors of a palette can differ in another one, so the old number comes first.
-            let found = (kept != 0 && table[kept] == color).then_some(kept);
-            match found.or_else(|| (1..table.len()).find(|&i| table[i] == color)) {
-                Some(found) => pixels[at] = found as u8,
-                None => *unknown.entry(sheet.colors[usize::from(value)]).or_insert(0) += 1,
-            }
-        }
-        if let Some((&[red, green, blue], count)) = unknown.iter().max_by_key(|(_, count)| **count) {
-            return Err(format!(
-                "{} color(s) are not in palette {}; the most used is #{red:02x}{green:02x}{blue:02x}, on {count} pixel(s)",
-                unknown.len(), self.palettes[sprite.palette].0
-            ));
-        }
-        Ok(pixels)
+    }
+    match unknown.iter().max_by_key(|(_, count)| **count) {
+        Some((&[red, green, blue], count)) => Err(format!(
+            "{} color(s) are not in the palette; the most used is #{red:02x}{green:02x}{blue:02x}, on {count} pixel(s)",
+            unknown.len()
+        )),
+        None => Ok(pixels),
     }
 }
 

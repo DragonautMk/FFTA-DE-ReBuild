@@ -17,6 +17,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-12 — Mod author guide, and mission, recruit and item effect fields ([record](docs/changes/2026-12-12-mod-guide-mission-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Read the judge panel, Combo, Soil Evidence, Firaga and AI weapon-list tables ([record](docs/changes/2026-12-12-judge-combo-soil-steal-reads.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit jobs, abilities and missions as JSON ([record](docs/changes/2026-12-12-job-ability-mission-assets.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Redraw item icons ([record](docs/changes/2026-12-12-item-icon-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit items as JSON with named fields ([record](docs/changes/2026-12-12-item-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Add cartridge save title metadata storage ([record](docs/changes/2026-12-12-game-save-title-metadata.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Inspect a second decompilation reference for EUR mapping ([record](docs/changes/2026-12-12-fftadecomp-reference-adapter.json), [details](docs/changelog/2026-12.md))

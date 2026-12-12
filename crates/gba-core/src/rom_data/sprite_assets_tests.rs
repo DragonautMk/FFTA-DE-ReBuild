@@ -98,7 +98,7 @@ fn mistakes_name_the_sheet_and_the_frame() {
     assert!(error(5, &|_| {}).contains("its frames are in 0000"));
     assert!(error(248, &|_| {}).contains("go from 0000 to 0247"));
     let green = error(0, &|s| s.colors[1] = [0, 255, 0]);
-    assert!(green.contains("1 color(s) are not in palette b; the most used is #00ff00, on 1 pixel(s)"), "{green}");
+    assert!(green.contains("palette b: 1 color(s) are not in the palette; the most used is #00ff00, on 1 pixel(s)"), "{green}");
     let mut details = sprites().export_details();
     assert!(sprites().build(&Sheets::new(), &details).unwrap().is_empty());
     details.sprites.get_mut("0001").unwrap().frames = Some(9);

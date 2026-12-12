@@ -735,6 +735,27 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Triage: RAM for offline disassembly and PPU state (<prefix>.{oam,vram,pal,io}) for offline
+/// sprite and tile decoding.
+fn dump_memory(m: &Machine) -> Result<(), String> {
+    for (name, memory) in [("RECOMP_DUMP_IWRAM", &m.bus.iwram[..]), ("RECOMP_DUMP_EWRAM", &m.bus.ewram[..])] {
+        if let Some(path) = std::env::var_os(name) {
+            std::fs::write(&path, memory).map_err(|e| e.to_string())?;
+            eprintln!("dumped {} bytes to {}", memory.len(), path.to_string_lossy());
+        }
+    }
+    if let Some(prefix) = std::env::var_os("RECOMP_DUMP_PPU") {
+        let prefix = prefix.to_string_lossy();
+        for (kind, memory) in
+            [("oam", &m.bus.oam[..]), ("vram", &m.bus.vram[..]), ("pal", &m.bus.palette[..]), ("io", &m.bus.io[..])]
+        {
+            std::fs::write(format!("{prefix}.{kind}"), memory).map_err(|e| e.to_string())?;
+        }
+        eprintln!("dumped ppu state to {prefix}.*");
+    }
+    Ok(())
+}
+
 /// Run a ROM for N frames headless, print a framebuffer hash, and
 /// optionally write the final frame as a binary PPM.
 fn cmd_frames(args: &[String]) -> Result<(), String> {
@@ -976,21 +997,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
         );
     }
 
-    // Triage: dump RAM snapshots for offline disassembly.
-    if let Some(p) = std::env::var_os("RECOMP_DUMP_IWRAM") {
-        std::fs::write(&p, &m.bus.iwram).map_err(|e| e.to_string())?;
-        eprintln!("dumped iwram to {}", p.to_string_lossy());
-    }
-    // Triage: dump PPU state (<prefix>.{oam,vram,pal,io}) for offline
-    // sprite/tile decoding.
-    if let Some(p) = std::env::var_os("RECOMP_DUMP_PPU") {
-        let p = p.to_string_lossy();
-        std::fs::write(format!("{p}.oam"), &m.bus.oam).map_err(|e| e.to_string())?;
-        std::fs::write(format!("{p}.vram"), &m.bus.vram).map_err(|e| e.to_string())?;
-        std::fs::write(format!("{p}.pal"), &m.bus.palette).map_err(|e| e.to_string())?;
-        std::fs::write(format!("{p}.io"), &m.bus.io).map_err(|e| e.to_string())?;
-        eprintln!("dumped ppu state to {p}.*");
-    }
+    dump_memory(&m)?;
 
     // FNV-1a over the framebuffer for cheap regression hashing.
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
@@ -3705,6 +3712,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         record_labels(m.bus.rom.len(), &rom_sha256(&m.bus.rom))?;
     }
     dump_frame(&m, out)?;
+    dump_memory(&m)?;
     rom_data::report_usage(&m);
     assets::report_usage(&m);
     Ok(())

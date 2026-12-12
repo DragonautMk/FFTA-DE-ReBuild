@@ -119,6 +119,20 @@ fn version_1_portrait_mod_still_loads() {
 
 /// Frozen like the others.
 #[test]
+fn version_1_item_icon_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-item-icons-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!((edits.icons[&1].name.as_deref(), edits.icons[&1].palette.as_deref()), (Some("Sample"), Some("red")));
+    assert_eq!(edits.icons[&2], Default::default());
+    let picture = &edits.icon_pictures[&1];
+    assert_eq!((picture.width, picture.height, picture.pixels[2 * 16 + 3]), (16, 16, 1));
+    let folder = folder_with(&[("data/item_icons.json", r#"{"schema":"ffta-item-icons-9","icons":{}}"#), ("graphics/item_icons/1.png", "")]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(errors.contains("expected \"ffta-item-icons-1\"") && errors.contains("four-digit item number"), "{errors}");
+}
+
+/// Frozen like the others.
+#[test]
 fn version_1_sprite_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-sprites-1");
     let edits = read_edits(&folder).unwrap();
