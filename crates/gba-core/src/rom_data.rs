@@ -26,6 +26,7 @@ pub mod ability_assets;
 pub mod battle_assets;
 pub mod palette_assets;
 pub mod portrait_assets;
+pub mod sprite_assets;
 pub mod text_assets;
 pub mod fonts;
 pub mod name_keyboard;

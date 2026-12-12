@@ -22,6 +22,8 @@ pub const FLAGS: [&str; 8] = [
     "dual_wield", "one_hand", "two_hands", "discount", "shop_stage_1", "shop_stage_2",
     "shop_stage_3", "random_any_stage",
 ];
+/// The common unit palettes, see `palette_assets`.
+pub const ATTACK_PALETTES: [&str; 3] = ["blue", "red", "green"];
 /// What wearing the item does, 1–65. Elements come in fives; the strongest of absorb, nullify,
 /// halve and weak wins when several items disagree.
 pub const EFFECTS: [&str; 65] = [
@@ -66,8 +68,9 @@ pub struct Item {
     pub effects: Option<Vec<String>>,
     pub ability_set: Option<u8>,
     pub random_category: Option<u8>,
-    pub icon: Option<u8>,
-    pub icon_palette: Option<u8>,
+    /// Sprite of the weapon during an attack; the menus have their own drawings.
+    pub attack_sprite: Option<u8>,
+    pub attack_palette: Option<String>,
 }
 
 /// Item number to edit.
@@ -80,8 +83,8 @@ const ELEMENT: usize = 0x09;
 const RANGE: usize = 0x0a;
 const PLACE: usize = 0x0b;
 const FLAG_BITS: usize = 0x0c;
-const ICON_PALETTE: usize = 0x0d;
-const ICON: usize = 0x0e;
+const ATTACK_PALETTE: usize = 0x0d;
+const ATTACK_SPRITE: usize = 0x0e;
 const STATS: usize = 0x10;
 const RANDOM_GROUP: usize = 0x18;
 const EFFECT: usize = 0x1a;
@@ -126,8 +129,8 @@ pub fn export(record: &Record, name: String) -> Result<Item, String> {
         ),
         ability_set: Some(bytes[ABILITY_SET]),
         random_category: Some(bytes[RANDOM_GROUP]),
-        icon: Some(bytes[ICON]),
-        icon_palette: Some(bytes[ICON_PALETTE]),
+        attack_sprite: Some(bytes[ATTACK_SPRITE]),
+        attack_palette: Some(named(&ATTACK_PALETTES, bytes[ATTACK_PALETTE].into(), "attack palette")?),
     })
 }
 
@@ -153,8 +156,7 @@ fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTE
         None => Ok(()),
     };
     indexed(RANGE, item.range, "range")?;
-    indexed(ICON_PALETTE, item.icon_palette, "icon_palette")?;
-    indexed(ICON, item.icon, "icon")?;
+    indexed(ATTACK_SPRITE, item.attack_sprite, "attack_sprite")?;
     indexed(RANDOM_GROUP, item.random_category, "random_category")?;
     indexed(ABILITY_SET, item.ability_set, "ability_set")?;
     if let Some(effects) = &item.effects {
@@ -174,6 +176,9 @@ fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTE
     }
     if let Some(place) = &item.place {
         bytes[PLACE] = index(&PLACES, place, "place")?;
+    }
+    if let Some(palette) = &item.attack_palette {
+        bytes[ATTACK_PALETTE] = index(&ATTACK_PALETTES, palette, "attack_palette")?;
     }
     if let Some(flags) = &item.flags {
         bytes[FLAG_BITS] = flags
@@ -291,7 +296,8 @@ mod tests {
         };
         assert!(error("{}", 0).contains("no such item"));
         assert!(error("{}", 2).contains("no such item"));
-        assert!(error(r#"{"icon":125}"#, 1).contains("highest is 124"));
+        assert!(error(r#"{"attack_sprite":125}"#, 1).contains("highest is 124"));
+        assert!(error(r#"{"attack_palette":"pink"}"#, 1).contains("use one of: blue, red, green"));
         assert!(error(r#"{"effects":["absorb_mud"]}"#, 1).contains("unknown effect"));
         assert!(error(r#"{"type":"swrod"}"#, 1).contains("unknown type"));
         assert!(error(r#"{"name":"Sabre"}"#, 1).contains("entry 0124"));

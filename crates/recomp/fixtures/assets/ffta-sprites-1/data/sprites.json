@@ -1,0 +1,15 @@
+{
+  "schema": "ffta-sprites-1",
+  "sprites": {
+    "0000": {
+      "used_by": ["Soldier"],
+      "palette": "units/blue",
+      "frames": 2,
+      "frame_size": [16, 8],
+      "origin": [8, 8],
+      "shared_frames": [1]
+    },
+    "0001": { "borrows": { "0000": [1] } },
+    "0002": { "same_as": "0000" }
+  }
+}

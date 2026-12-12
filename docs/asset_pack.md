@@ -97,7 +97,7 @@ its original value.
 | `effects` | Up to three [worn effects](#worn-effects) |
 | `ability_set` | Which [set of abilities](#change-what-jobs-and-items-teach) the item teaches, 0 for none |
 | `random_category` | Category for random rewards, 1 to 30; 0 keeps the item out of them |
-| `icon`, `icon_palette` | Weapon graphic and its palette |
+| `attack_sprite`, `attack_palette` | The weapon drawn during an attack: a [sprite](#change-a-sprite) from 1 to 184, 0 for none, and `blue`, `red` or `green`. The small pictures in the menus are other drawings, not editable yet |
 
 - `discount` is proven in the shop: with it the Bronze Helm costs 350 instead of 500 in the
   tested town, without it 500.
@@ -242,7 +242,7 @@ clan (`0094`). One person can have several entries: town clothes, real world, ba
 | `name_entry` | Entry of `strings/story_names`. 0 is nobody in particular; the export then shows an empty `name` |
 | `base_job` | Job record that gives race, elements and starting statistics |
 | `job`, `second_job` | Job at the start, and the job whose abilities fill the second command; 0 for none |
-| `sprite`, `alternate_sprite` | Unit graphics; `alternate_sprite` 65535 means none |
+| `sprite`, `alternate_sprite` | [Sprites](#change-a-sprite) on land and in water; `alternate_sprite` 65535 means none |
 | `clan_palette`, `enemy_palette` | `blue`, `red`, `green`, or `own_1` and `own_2` together with the next field |
 | `clan_own_palette`, `enemy_own_palette` | A palette of the `special/` group loaded for this character |
 | `portrait`, `portrait_palette`, `enemy_portrait_palette` | See [portraits](#change-a-portrait) |
@@ -415,6 +415,35 @@ A job has one palette for the clan and one for enemies. The PNG shows the first.
 colors that are already there, both versions follow. New colors take free places in **all** the palettes
 of that picture and all color modes, so a completely new face looks the same on both sides. To make
 them differ, also edit the palettes, which win over the PNG.
+
+## Change a sprite
+
+`graphics/sprites/0000.png` to `0247.png` are the units on the map and the weapons in their hands. Each
+file is a sheet with every frame, 16 in a row, numbered from 0. Paint over the frames and keep the
+size of the sheet.
+
+- Use only the colors of the sheet: 15 and transparent. They are one of the
+  [unit palettes](#change-a-unit-palette), and the game changes it for enemies, status effects and the
+  weapon's `attack_palette`. Other colors are refused. Saving as true color is fine.
+- Dark purple marks the places that the game does not draw for that frame. Drawings cannot go there.
+- The shadow is part of the drawing.
+- Many weapons share their slash effects. A shared frame is in the sheet of one sprite only, and
+  changing it there changes it for all.
+
+`data/sprites.json`, schema `ffta-sprites-1`, describes the sheets. It is only information:
+
+| Field | Meaning |
+|---|---|
+| `used_by` | Jobs, characters and items that show the sprite. Change who uses it with `sprite` in `data/jobs.json` and `data/characters.json`, or `attack_sprite` in `data/items.json` |
+| `palette` | Palette of the sheet |
+| `frames`, `frame_size` | Number of frames, width and height of each |
+| `origin` | Point of a frame that stands on the unit's place |
+| `shared_frames` | Frames that other sprites also show |
+| `borrows` | Sheets and frames with the rest of this sprite's pictures |
+| `same_as` | Another number with the same pictures and animations |
+
+Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. When two mods
+change one sheet, the later sheet replaces the whole earlier one.
 
 ## Text tables
 

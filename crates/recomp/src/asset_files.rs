@@ -7,6 +7,7 @@ use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
 use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
+use gba_core::rom_data::sprite_assets::{self, Sheets};
 use gba_core::rom_data::text_assets::{Edits, Table, LOCALES};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -21,6 +22,8 @@ const BATTLES_FILE: &str = "data/battles.json";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
+const SPRITES_FILE: &str = "data/sprites.json";
+const SPRITES_FOLDER: &str = "graphics/sprites";
 const INDEX_SCHEMA: &str = "ffta-assets-1";
 const INDEX_FILE: &str = "assets.json";
 /// Files for people, accepted in the main folder of a mod and not read.
@@ -59,6 +62,13 @@ struct PortraitsFile {
     details: Details,
 }
 
+#[derive(Serialize)]
+struct SpritesFile {
+    schema: String,
+    #[serde(flatten)]
+    details: sprite_assets::Details,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BattlesFile<Unit> {
@@ -84,6 +94,8 @@ pub struct FolderEdits {
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
+    pub sprites: sprite_assets::Details,
+    pub sprite_sheets: Sheets,
     /// By table ID: jobs, abilities, missions, characters.
     pub records: BTreeMap<&'static str, RecordEdits>,
 }
@@ -113,12 +125,13 @@ fn record_name(table: &RecordTable) -> String {
 }
 
 /// Every file of an export, except the index.
-fn names() -> Vec<String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into()];
+fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into()];
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
-    names
+    names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
+    Ok(names)
 }
 
 /// One file with its original content, and how many entries it has.
@@ -131,6 +144,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if let Some(id) = portrait_number(name) {
         let image = dataset.portraits.export_image(id).ok_or("no such portrait")?;
         return Ok((asset_images::encode(&image)?, 1));
+    }
+    if let Some(id) = sheet_number(name) {
+        let sheet = dataset.sprites()?.export_sheet(id).ok_or("this sprite has no sheet")?;
+        return Ok((asset_images::encode(&sheet)?, 1));
     }
     match name {
         ITEMS_FILE => {
@@ -164,6 +181,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let count = details.palettes.len();
             Ok((json(&PortraitsFile { schema: portrait_assets::SCHEMA.into(), details })?, count))
         }
+        SPRITES_FILE => {
+            let details = dataset.sprites()?.export_details();
+            let count = details.sprites.len();
+            Ok((json(&SpritesFile { schema: sprite_assets::SCHEMA.into(), details })?, count))
+        }
         _ => {
             let (language, table) = text_place(name).ok_or_else(|| format!("{name}: no such file"))?;
             let sources = dataset.sources();
@@ -186,6 +208,11 @@ fn text_place(name: &str) -> Option<(usize, Table)> {
 fn portrait_number(name: &str) -> Option<usize> {
     let id = name.strip_prefix(PORTRAITS_FOLDER)?.strip_prefix('/')?.strip_suffix(".png")?.parse().ok()?;
     (portrait_assets::image_name(id) == name).then_some(id)
+}
+
+fn sheet_number(name: &str) -> Option<usize> {
+    let id = name.strip_prefix(SPRITES_FOLDER)?.strip_prefix('/')?.strip_suffix(".png")?.parse().ok()?;
+    (sprite_assets::sheet_name(id) == name).then_some(id)
 }
 
 fn export_records(dataset: &Dataset, table: &RecordTable, source: &[u8]) -> Result<(Vec<u8>, usize), String> {
@@ -214,7 +241,7 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
     }
     let mut tables = BTreeMap::new();
     let mut total = 0;
-    for name in names() {
+    for name in names(dataset)? {
         let (bytes, count) = export_file(dataset, &name).map_err(|e| format!("{name}: {e}"))?;
         let path = folder.join(&name);
         let parent = path.parent().unwrap();
@@ -223,6 +250,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
         // Pictures count together; texts have the same entries in every language.
         let table = if portrait_number(&name).is_some() {
             PORTRAITS_FOLDER.to_string()
+        } else if sheet_number(&name).is_some() {
+            SPRITES_FOLDER.to_string()
         } else if let Some((_, table)) = text_place(&name) {
             tables.remove(&table.name());
             table.name()
@@ -285,6 +314,13 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
         } else if name == PORTRAITS_FILE {
             read_sections(bytes, portrait_assets::SCHEMA).map(|details| edits.portraits = details)
+        } else if name == SPRITES_FILE {
+            read_sections(bytes, sprite_assets::SCHEMA).map(|details| edits.sprites = details)
+        } else if name.starts_with(SPRITES_FOLDER) {
+            let id = sheet_number(name).ok_or_else(|| "expected a four-digit sprite number, like 0000.png".to_string());
+            id.and_then(|id| Ok((id, asset_images::decode(bytes)?))).map(|(id, sheet)| {
+                edits.sprite_sheets.insert(id, sheet);
+            })
         } else if name.starts_with(PORTRAITS_FOLDER) {
             read_portrait_image(name, bytes).map(|(id, image)| {
                 edits.portrait_images.insert(id, image);

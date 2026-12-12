@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Translate the save manager implementation plan ([record](docs/changes/2026-12-12-translate-save-manager-plan.json), [details](docs/changelog/2026-12.md))
+- 2026-12-12 — Redraw units and weapons ([record](docs/changes/2026-12-12-sprite-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Use several mods together ([record](docs/changes/2026-12-12-several-mods.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Start and play faster with extracted game data ([record](docs/changes/2026-12-12-rom-data-startup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Restore spacing in the unit OBJ initial-pose guide ([record](docs/changes/2026-12-12-restore-unit-obj-initial-pose-spacing.json), [details](docs/changelog/2026-12.md))

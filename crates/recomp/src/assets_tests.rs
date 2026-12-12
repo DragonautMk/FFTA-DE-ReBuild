@@ -117,6 +117,27 @@ fn version_1_portrait_mod_still_loads() {
     }
 }
 
+/// Frozen like the others.
+#[test]
+fn version_1_sprite_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-sprites-1");
+    let edits = read_edits(&folder).unwrap();
+    let info = &edits.sprites.sprites;
+    assert_eq!((info["0000"].origin, info["0000"].shared_frames.as_slice()), (Some([8, 8]), [1].as_slice()));
+    assert_eq!((&info["0001"].borrows["0000"], info["0002"].same_as.as_deref()), (&vec![1], Some("0000")));
+    let sheet = &edits.sprite_sheets[&0];
+    assert_eq!((sheet.width, sheet.height, sheet.pixels[2 * 32 + 3], sheet.pixels[16]), (32, 8, 1, 2));
+    for (path, expected) in [
+        ("data/sprites.json", "expected \"ffta-sprites-1\""),
+        ("graphics/sprites/7.png", "four-digit sprite number"),
+        ("graphics/sprites/0007.png", "not a readable PNG"),
+    ] {
+        let folder = folder_with(&[(path, r#"{"schema":"ffta-sprites-9"}"#)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others: every field once, then a sparse edit.
 #[test]
 fn version_1_battle_mod_still_loads() {

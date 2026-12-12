@@ -24,10 +24,12 @@ use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
 use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS};
 use gba_core::rom_data::script_text::ScriptText;
+use gba_core::rom_data::sprite_assets::{self, Sprites, User};
 use gba_core::rom_data::text_assets::{Table, TextSources};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
 use serde::{de::DeserializeOwned, Deserialize};
 use sha2::{Digest, Sha256};
+use std::cell::OnceCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -45,6 +47,22 @@ struct Resource {
     id: String,
     path: String,
     sha256: String,
+    sources: Vec<Span>,
+}
+#[derive(Deserialize)]
+struct Span {
+    offset: u32,
+    length: usize,
+}
+impl Resource {
+    fn read(&self, directory: &Path) -> Result<Vec<u8>, String> {
+        let path = directory.join(&self.path);
+        let bytes = read(&path)?;
+        if hex(&Sha256::digest(&bytes)) != self.sha256 {
+            return Err(format!("{} does not match the dataset manifest", path.display()));
+        }
+        Ok(bytes)
+    }
 }
 
 pub struct Dataset {
@@ -59,6 +77,10 @@ pub struct Dataset {
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
     pub records: [Vec<u8>; 4],
+    directory: PathBuf,
+    manifest: Manifest,
+    /// Read on first use: most mods change no sprite, and their data is large.
+    sprites: OnceCell<Sprites>,
 }
 impl Dataset {
     pub fn sources(&self) -> TextSources<'_> {
@@ -71,6 +93,48 @@ impl Dataset {
             return Ok(String::new());
         }
         self.sources().markup(Table::from_name(table.names).unwrap(), 0, entry)
+    }
+    pub fn sprites(&self) -> Result<&Sprites, String> {
+        if let Some(sprites) = self.sprites.get() {
+            return Ok(sprites);
+        }
+        // The code asks for this one by number.
+        let mut users = vec![User { sprite: 230, name: "Frog status".into(), palette: String::new() }];
+        for (table, source) in [(&JOBS, &self.records[0]), (&CHARACTERS, &self.records[3])] {
+            for id in 0..table.count {
+                if table.name_entry(source, id).is_none() {
+                    continue;
+                }
+                let name = self.record_name(table, source, id)?;
+                let Some(fields) = table.export(source, id, &name)? else { continue };
+                let text = |key| match fields.0.iter().find(|(field, _)| *field == key) {
+                    Some((_, Value::Text(text))) => text.as_str(),
+                    _ => "",
+                };
+                let palette = match text("clan_palette") {
+                    "own_1" | "own_2" => format!("special/{}", text("clan_own_palette")),
+                    shared => format!("units/{shared}"),
+                };
+                let name = if name.is_empty() { format!("character {id:04}") } else { name.clone() };
+                for field in ["sprite", "alternate_sprite"] {
+                    let number = fields.0.iter().find(|(key, _)| *key == field);
+                    // Jobs that never fight have 0 as their sprite in water, the Soldier's number.
+                    if let Some((_, Value::Number(sprite))) = number.filter(|(key, v)| *key == "sprite" || *v != Value::Number(0)) {
+                        users.push(User { sprite: *sprite as usize, name: name.clone(), palette: palette.clone() });
+                    }
+                }
+            }
+        }
+        for (id, item) in self.items.records.iter().enumerate().skip(1) {
+            let item = item_assets::export(item, self.item_name(id)?.0)?;
+            // 0 stands for no picture.
+            if let (Some(sprite @ 1..), Some(name), Some(palette)) = (item.attack_sprite, item.name, item.attack_palette) {
+                users.push(User { sprite: sprite.into(), name, palette: format!("units/{palette}") });
+            }
+        }
+        let source = sprite_source(&self.manifest, &self.directory)?;
+        let sprites = Sprites::new(&source, &users, palette_assets::first_mode(&self.palettes)?)?;
+        Ok(self.sprites.get_or_init(|| sprites))
     }
     /// English item name, and its entry in strings/names.
     pub fn item_name(&self, id: usize) -> Result<(String, u16), String> {
@@ -164,8 +228,46 @@ impl Dataset {
             items,
             palettes: manifest.load(directory, "graphics.color-mode-palettes").and_then(|value: ColorModePalettes| value.validate().map(|()| value))?,
             script,
+            directory: directory.into(),
+            manifest,
+            sprites: OnceCell::new(),
         })
     }
+}
+
+/// The sprite archive is spread over the resources that were recovered one use at a time.
+fn sprite_source(manifest: &Manifest, directory: &Path) -> Result<sprite_assets::Source, String> {
+    use gba_core::rom_data as data;
+    let mut spans = Vec::new();
+    macro_rules! join {
+        ($($id:literal => $kind:ty),* $(,)?) => {
+            $(let part: $kind = manifest.load(directory, $id)?;
+            spans.extend(part.source_spans()?.into_iter().map(|(at, bytes, _)| (at, bytes)));)*
+        };
+    }
+    join! {
+        "graphics.unit-obj-initial-pose" => data::unit_obj_initial_pose::UnitObjInitialPose,
+        "graphics.unit-obj-equipment" => data::unit_obj_equipment::UnitObjEquipment,
+        "graphics.unit-obj-normal-battle" => data::unit_obj_normal_battle::UnitObjNormalBattle,
+        "graphics.unit-obj-alternate-battle" => data::unit_obj_alternate_battle::UnitObjAlternateBattle,
+        "graphics.unit-obj-script-special-normal" => data::unit_obj_script_special_normal::UnitObjScriptSpecialNormal,
+        "graphics.unit-obj-script-special-alternate" => data::unit_obj_script_special_alternate::UnitObjScriptSpecialAlternate,
+        "graphics.unit-obj-script-override" => data::unit_obj_script_override::UnitObjScriptOverride,
+        "graphics.unit-obj-script-registry-special" => data::unit_obj_script_registry_special::UnitObjScriptRegistrySpecial,
+        "graphics.unit-obj-script-registry-generic" => data::unit_obj_script_registry_generic::UnitObjScriptRegistryGeneric,
+        "graphics.script39-registry-poses" => data::script39_registry_poses::Script39RegistryPoses,
+        "graphics.script39-special-poses" => data::script39_special_poses::Script39SpecialPoses,
+    }
+    // The remaining bytes, one after another in the order of the manifest.
+    let rest = manifest.find("graphics.physical-unit-obj-bank")?;
+    let bytes = rest.read(directory)?;
+    let mut at = 0;
+    for span in &rest.sources {
+        let part = bytes.get(at..at + span.length).ok_or("The sprite data is incomplete")?;
+        spans.push((span.offset, part.to_vec()));
+        at += span.length;
+    }
+    sprite_assets::Source::new(spans)
 }
 
 /// For each battle, from 0, the names of the missions whose event leads to it.
@@ -195,18 +297,13 @@ fn mission_labels(
 }
 
 impl Manifest {
+    fn find(&self, id: &str) -> Result<&Resource, String> {
+        let found = self.resources.iter().find(|r| r.id == id);
+        found.ok_or_else(|| format!("The dataset has no {id}; extract the European ROM again"))
+    }
     fn load<T: DeserializeOwned>(&self, directory: &Path, id: &str) -> Result<T, String> {
-        let resource = self
-            .resources
-            .iter()
-            .find(|r| r.id == id)
-            .ok_or_else(|| format!("The dataset has no {id}; extract the European ROM again"))?;
-        let path = directory.join(&resource.path);
-        let bytes = read(&path)?;
-        if hex(&Sha256::digest(&bytes)) != resource.sha256 {
-            return Err(format!("{} does not match the dataset manifest", path.display()));
-        }
-        serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+        let resource = self.find(id)?;
+        serde_json::from_slice(&resource.read(directory)?).map_err(|e| format!("{}: {e}", resource.path))
     }
 }
 
@@ -243,6 +340,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
+    if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() {
+        parts.push(dataset.sprites().map_err(|e| vec![e]).and_then(|sprites| sprites.build(&edits.sprite_sheets, &edits.sprites)));
+    }
     // The AP cost of an ability is used where the race lists repeat it.
     let costs = edits.records.get(ABILITIES.id).into_iter().flatten().filter_map(|(id, edit)| match edit.get("ap_cost") {
         Some(Value::Number(cost)) if ABILITIES.changes(&dataset.records[1], *id, "ap_cost", *cost) => Some((*id, (*cost / 10) as u8)),

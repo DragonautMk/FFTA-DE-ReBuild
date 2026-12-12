@@ -18,6 +18,7 @@ names can still change until the first public release that accepts mods. From th
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
+| Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
 | Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
 | Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
@@ -28,7 +29,7 @@ Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- Unit drawings, icons, animations, scenery, maps, music, sounds and events.
+- Item pictures in the menus, the order and speed of animations, scenery, maps, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many units a battle has and where they start.
 - How many abilities a race can learn.
@@ -153,6 +154,21 @@ To give the Cid of your clan another existing sprite, in `data/characters.json`:
   "characters": { "0094": { "sprite": 43, "alternate_sprite": 231 } }
 }
 ```
+
+### Sprites
+
+Export the originals, find the sheet in `data/sprites.json`, and paint over
+`graphics/sprites/0015.png` (White Monk) with the colors it already has. Put only the sheets you
+changed in the mod:
+
+```text
+my-mod/
+  graphics/sprites/0015.png
+  graphics/sprites/0203.png
+```
+
+The second one is the same unit standing in water. Drawings stay inside the area that is not dark purple.
+[All the rules](asset_pack.md#change-a-sprite).
 
 ### Enemies
 
@@ -321,7 +337,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title and equipment of enemies. A job's action replaced by another race's, cast in battle |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title and equipment of enemies. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -333,4 +349,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Unit sprites and icons, then maps, fonts, sounds and events; after that a mod list in the menu. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Item icons and animations, then maps, fonts, sounds and events; after that a mod list in the menu. See the [plan](development/ASSET_PIPELINE_TODO.md).

@@ -130,6 +130,11 @@ fn word(text: &str) -> Option<u16> {
     Some(nearest([red, green, blue]))
 }
 
+/// Name and colors of each palette, as LCD A shows them.
+pub fn first_mode(source: &ColorModePalettes) -> Result<Vec<(String, [u16; COLORS])>, String> {
+    ROWS.iter().map(|row| Ok((row.name.to_string(), words(source, row.book.source(0, row.row))?))).collect()
+}
+
 pub fn export(source: &ColorModePalettes) -> Result<Palettes, String> {
     ROWS.iter()
         .map(|row| {

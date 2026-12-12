@@ -143,8 +143,10 @@ in game.
   Export each one together with the pictures that use it.
 - [ ] Find the screens behind the
   [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
-- [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
-  Next: item icons, then unit sprites.
+- [x] **Unit and weapon sprites:** 242 PNG sheets with 5,262 frames, and who uses them.
+  Seen in battle. [Format](../asset_pack.md#change-a-sprite).
+- [ ] Sprites: order and duration of frames, frames larger than their original area, new sprites.
+- [ ] **Item icons** of the menus, then other interface art and effects.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
   First edit: one tile's height, seen in the reachable cells.
 - [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.

@@ -24,8 +24,8 @@
       "effects": ["absorb_fire", "nullify_fire", "halve_fire"],
       "ability_set": 1,
       "random_category": 1,
-      "icon": 1,
-      "icon_palette": 1
+      "attack_sprite": 1,
+      "attack_palette": "red"
     },
     "0362": { "buy_price": 60 }
   }

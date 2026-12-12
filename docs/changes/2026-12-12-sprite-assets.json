@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "sprite-assets",
+ "title": "Redraw units and weapons",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "graphics/sprites exports the 248 unit and weapon sprites as 242 PNG sheets with 5,262 frames; edited sheets are compiled back.",
+  "data/sprites.json tells who uses each sheet, its palette, its origin and the frames shared with other sprites.",
+  "In data/items.json, icon and icon_palette are now attack_sprite and attack_palette (blue, red, green): the game reads them only for the weapon drawn during an attack."
+ ],
+ "validation": [
+  "gba-core: 4 sprite tests pass, one of them on the original ROM with all 5,262 frames.",
+  "An unedited export of 80,154 entries builds an empty pack and the other files are unchanged. Export takes 2.4 s.",
+  "Linux recomp runc: a repainted White Monk stands on the battle map and a repainted sword swings in Cid's attack. The original colors of that sword are exactly those of units/green, its attack palette.",
+  "recomp asset and mod tests pass in the pinned Linux image."
+ ],
+ "limitations": [
+  "Frames keep their original area, order and duration.",
+  "The sprites in water were not seen in game.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/item_assets.rs",
+  "crates/gba-core/src/rom_data/palette_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-items-1/data/items.json",
+  "crates/recomp/fixtures/assets/ffta-sprites-1/data/sprites.json",
+  "crates/recomp/fixtures/assets/ffta-sprites-1/graphics/sprites/0000.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_unit_obj.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}
