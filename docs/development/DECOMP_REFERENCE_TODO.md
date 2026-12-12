@@ -4,6 +4,9 @@ Request of 2026-12-04: use the public
 [ffta-decomp](https://github.com/charlie-troy/ffta-decomp) project to save
 analysis time on the **EUR** ROM, which this project targets.
 
+The [second reference plan](FFTADECOMP_EUR_PLAN.md) covers shubshub/fftadecomp
+separately. The results below belong to charlie-troy/ffta-decomp.
+
 ## Rules
 
 - The reference repository has **no license**. Keep it as a local clone outside

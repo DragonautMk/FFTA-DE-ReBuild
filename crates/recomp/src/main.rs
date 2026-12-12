@@ -13,6 +13,7 @@ mod asset_files;
 mod asset_images;
 mod assets;
 mod mods;
+mod mod_cache;
 mod ff_audio;
 mod fast_audio_rate;
 mod audio_profile;
@@ -779,10 +780,8 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     let rom = std::fs::read(&rom_path).map_err(|e| format!("{rom_path}: {e}"))?;
 
     let mut m = make_machine(rom, bios.as_deref());
-    // An asset folder is compiled from the extracted data, so it implies --rom-data.
-    use_rom_data |= assets::needs_dataset(&asset_packs);
     let dataset = if use_rom_data { Some(rom_data::prepare_and_attach(&mut m, false)?) } else { None };
-    assets::attach(&mut m, &asset_packs, dataset.as_deref())?;
+    assets::attach(&mut m, &asset_packs, dataset.as_deref(), false)?;
     m.bus.keys = keys;
     if let Some(p) = &sav {
         let data = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
@@ -3467,10 +3466,8 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     }
 
     let mut m = make_machine(rom, bios.as_deref());
-    // An asset folder is compiled from the extracted data, so it implies --rom-data.
-    use_rom_data |= assets::needs_dataset(&asset_packs);
     let dataset = if use_rom_data { Some(rom_data::prepare_and_attach(&mut m, false)?) } else { None };
-    assets::attach(&mut m, &asset_packs, dataset.as_deref())?;
+    assets::attach(&mut m, &asset_packs, dataset.as_deref(), false)?;
     if let Some(path) = sav {
         let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
         println!(

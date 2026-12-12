@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "fftadecomp-reference-adapter",
+  "title": "Inspect a second decompilation reference for EUR mapping",
+  "kind": "added",
+  "platforms": [],
+  "changes": [
+    "Add an independent reference-index reader and selected-function mapper. Check report identity, mode, size and byte equality, exclude ambiguous extents and guard input identities without changing the existing mapper or asset pipeline.",
+    "Freeze and compare a 20-function USA-only sample against the EUR image. Record independently corroborated locations and a compatibility concern for the ability announcement field."
+  ],
+  "validation": [
+    "The validation unit dref2-synthetic-d3ohw5_z passed 21 synthetic tests across both mappers. The units dref2-reference-audit-js1fluoo and dref2-reference-audit-tt3548s6 inspected 7,054 index rows against the reference snapshot and reproduced the metadata-only index.",
+    "Initial synthetic and source-audit failures were traced to fixture length, additional report headings and Thumb reports without a compiler line. The adapter and fixtures were corrected and both units passed.",
+    "Verified 20 distinct sample addresses, category counts, the 5,308 eligible main-range entries and their report and reference-index hashes.",
+    "The static pilot dref2-static-pilot-47j0umjb authenticated the USA and EUR images and returned 16 candidate locations and four unresolved entries. Its two controls agree with existing EUR evidence.",
+    "Static review checked 11 candidate pairs through call-site contexts, four through decoded control-flow prefixes and one through corresponding pointer loads. No gameplay, native Windows or device validation was performed."
+  ],
+  "limitations": [
+    "The archive URL specifies the upstream revision but the snapshot has no Git metadata and the tool records the revision as claimed.",
+    "Pilot locations do not prove complete function boundaries, behavior or execution. The four unresolved entries and missing per-group review timings remain documented.",
+    "The expected legacy ai_condition compatibility issue was identified from the current uncommitted asset source and has not been tested or corrected."
+  ],
+  "files": [
+    "scripts/fftadecomp_reference.py",
+    "scripts/tests/test_fftadecomp_reference.py",
+    "docs/development/FFTADECOMP_REFERENCE.md",
+    "docs/development/FFTADECOMP_EUR_PLAN.md",
+    "docs/development/FFTADECOMP_PILOT.json",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/development/FFTADECOMP_REFERENCE.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ]
+}

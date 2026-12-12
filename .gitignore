@@ -10,6 +10,8 @@
 /Installer/Licenses/
 *.gba
 *.sav
+# Custom cartridge titles contain private player metadata.
+SaveTitles/
 *.ffstate
 *.input
 *.log

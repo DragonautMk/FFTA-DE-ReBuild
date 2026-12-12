@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "plan-fftadecomp-eur-reference",
+  "title": "Plan a second USA reference for EUR mod fields and gameplay rules",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Define a separate offline adapter, a 20-function pilot and a field review for the asset owner. Keep public schema changes and native gameplay trials as later decisions."
+  ],
+  "validation": [
+    "Checked 20 local links including nine anchors, four upstream references at fba878c4, the seven phase IDs, and the two control mappings and ability fields against existing evidence at 050c5f90."
+  ],
+  "limitations": [
+    "Planning only. No mapper, ROM comparison, schema change, gameplay test or native implementation was run or delivered."
+  ],
+  "files": [
+    "docs/development/FFTADECOMP_EUR_PLAN.md",
+    "docs/development/DECOMP_REFERENCE_TODO.md"
+  ],
+  "references": [
+    "docs/development/FFTADECOMP_EUR_PLAN.md"
+  ]
+}

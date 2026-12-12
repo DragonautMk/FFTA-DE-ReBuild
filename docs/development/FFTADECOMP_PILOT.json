@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "reference_revision_claimed": "fba878c400e86de1d12a0ceb5c58e904fa79cad8",
+  "reference_archive_sha256": "c0dc70819bf330c7daa5b3a6716fd4554f9d323eb2e0c28271a8a2febe3fafb8",
+  "reference_index_sha256": "fe30afb25e183dae4d5c7833181a3c10735c0c935a9e67dde67c70bfe4bc4f9f",
+  "indexed_reports_sha256": "0ab21b949c6ddbb92e4bee54c0d8c00dad8b5b4d7071389bb53b47e5cad45aee",
+  "metadata_index_sha256": "1a3caf6fb21abb7e8e67424c4e1ba3bd1e6b07262331a454a1c604f03d50c77e",
+  "selection": [
+    {
+      "usa": "080A780C",
+      "usa_size": 628,
+      "category": "control",
+      "report_sha256": "f1dff44b6ddc966dd0c48a5035f6640695852ed65f8201465bb4d8041fc68045",
+      "reported_bytes_sha256": "dcfc1078a1bbe2174651a6448db769edddd02bf77d63db1e9ff7b8f3a223d134"
+    },
+    {
+      "usa": "080C2940",
+      "usa_size": 2430,
+      "category": "control",
+      "report_sha256": "cd4d22893b53e27f915ce520ab0738c6d2f571f96dbca3065a195443c30cd18f",
+      "reported_bytes_sha256": "00dae9d7fce2c879394a9c2651f9fec66f1155f1cc4b10436965d823e05a4c9a"
+    },
+    {
+      "usa": "08009A14",
+      "usa_size": 16,
+      "category": "short",
+      "report_sha256": "83284a61099cb366f1c7e007327db0e5c260ee8b6940c1b260de1bfab79c74e5",
+      "reported_bytes_sha256": "2a771e44553d183a4f3bf961309d9363e724943b0ab617e1fa3f2b8a7c05ecc7"
+    },
+    {
+      "usa": "080CD9BC",
+      "usa_size": 24,
+      "category": "short",
+      "report_sha256": "58d752a4d2a6b08cc6d3c8b43b860f7ed313583943d4d10edcfd16d18af181b7",
+      "reported_bytes_sha256": "7b387563370361d0e849c2a45fb3a0e74077887b1dae6b065e29c0bf14efda18"
+    },
+    {
+      "usa": "080DD494",
+      "usa_size": 14,
+      "category": "short",
+      "report_sha256": "1fca840dbedcd485d3843eaed1528c2f40eaf738f1c7b257e35a92175268cb84",
+      "reported_bytes_sha256": "30a64f4a0bdabf30e55daa4e527025c5d6a0ee6af12e1f1117d52edb4c7c7c19"
+    },
+    {
+      "usa": "0804CAD0",
+      "usa_size": 18,
+      "category": "short",
+      "report_sha256": "0c382653972e314aac54bd89488786ee2e6297b2ec749cdcaf8e82935a305884",
+      "reported_bytes_sha256": "5266a491c5bc56d9aba6f8dde4bba589eeb2680b31f68fe34a6273060afc2472"
+    },
+    {
+      "usa": "080DD708",
+      "usa_size": 18,
+      "category": "short",
+      "report_sha256": "570a91b9698a7fd424be1fcd10ae58a9c99c19787c09570a05c395e4fb92e6c7",
+      "reported_bytes_sha256": "f6b6136710d249438f82696b22c0c4185652784a8b16549d027d211e7d28048e"
+    },
+    {
+      "usa": "0808A084",
+      "usa_size": 20,
+      "category": "short",
+      "report_sha256": "4cdc50f2630305cb858c63b9fdb75bbef1dc2297987f870563a23930a69f907d",
+      "reported_bytes_sha256": "66d8c3869d7255642cbccdee81f5e63110ef12fa4f65ba740953e715ede4b9b1"
+    },
+    {
+      "usa": "081459D0",
+      "usa_size": 200,
+      "category": "calls",
+      "report_sha256": "a2a2cf33580d0836b9651cbf836c30163e5ef6c59cc2c0c19fafeb90157af924",
+      "reported_bytes_sha256": "5b329c032df1f1c9657bc6c9c16b4de3146c111d994290e37168d0235c7ae717"
+    },
+    {
+      "usa": "080D8A58",
+      "usa_size": 64,
+      "category": "calls",
+      "report_sha256": "0246288e6d473ad52943f962d49b258288660fed76c0a762bd58764eb46798fe",
+      "reported_bytes_sha256": "021a3a6279d57f848d80e32a4218f80f4e0d668cd0ecbbf148272ce05bf174ee"
+    },
+    {
+      "usa": "080997E8",
+      "usa_size": 86,
+      "category": "calls",
+      "report_sha256": "b0ff360e0befc666fe9bdf65332b5554af99fe4e22fd3cb8e39fa79eb3257263",
+      "reported_bytes_sha256": "bc3bd81169a26a7e1c19577c875ac9023dc3ee81bae2c8b79028d40cb30b573a"
+    },
+    {
+      "usa": "0814814C",
+      "usa_size": 94,
+      "category": "calls",
+      "report_sha256": "51a30f90a7d2a1db5c891b792c575d18c59e46011b6ebb91e2defb5fe54c9005",
+      "reported_bytes_sha256": "7c18562740c16c4463ee3186633f2da456b94fa9bd796a8218d80bab4c366b61"
+    },
+    {
+      "usa": "0809F7F0",
+      "usa_size": 96,
+      "category": "calls",
+      "report_sha256": "a348cf78fb88e3027a068d20726fef6a316044b6c2d3c9c0ea4ba6e727b85fe8",
+      "reported_bytes_sha256": "dcdce4b5f9263fb59b236ce35e2537a277e1a39c60ed507fb86a9b21f2ed4cb2"
+    },
+    {
+      "usa": "080DAA10",
+      "usa_size": 178,
+      "category": "calls",
+      "report_sha256": "0ebb996dcf21625f9f67274be7ca87f4a61bb897f5c2f03986312224220a684b",
+      "reported_bytes_sha256": "07eaa7359977ebc76db58d66e1368b1d9cb87b3558c5903523c043137cf317ea"
+    },
+    {
+      "usa": "08136028",
+      "usa_size": 92,
+      "category": "duplicate",
+      "report_sha256": "ea8307c1d4d0585d7adb325dcf57125a30bca858d279d3fbca779e9b2bae6e53",
+      "reported_bytes_sha256": "7c85d2b1d3ccb0660010a45cff7f1d600012dd246d782633e8b0f2ce700fbd65"
+    },
+    {
+      "usa": "0813FB0C",
+      "usa_size": 92,
+      "category": "duplicate",
+      "report_sha256": "de3ecbf6ebfebb5da16ab9f65bbb980bcd81a1a86b4d41bb5cc8783cab8ac89c",
+      "reported_bytes_sha256": "c045e7c01ec5eff5b05f629956617fb44e3f085dde04c23690e716136d981e58"
+    },
+    {
+      "usa": "080895D0",
+      "usa_size": 48,
+      "category": "duplicate",
+      "report_sha256": "47b76041241b16d4466a75793f1b3a0ce49c0c69a3b460849b172728bbb90efb",
+      "reported_bytes_sha256": "0d16a853051b198d9e07cec95d212d59741f60d78292087259a5fc582a5f0b7c"
+    },
+    {
+      "usa": "08122160",
+      "usa_size": 538,
+      "category": "switch",
+      "report_sha256": "89c014b1fcda9a7f16d24c7a571bd4c8978d4fa9b60e9f68cce12ca05e527bfc",
+      "reported_bytes_sha256": "bb7abf8b67df56e3ee161c32a919a13150fa3b65b4eb82562245f4c924d7660f"
+    },
+    {
+      "usa": "080241B4",
+      "usa_size": 1064,
+      "category": "switch",
+      "report_sha256": "38fea9f025a6e264ed9b854508dac839b1ebd06efe45e8176e38373ad5e36b24",
+      "reported_bytes_sha256": "b7e705d664c5fd13aec558491c5f264d436143ad472cb2337bcf3f714b0a279f"
+    },
+    {
+      "usa": "08014D44",
+      "usa_size": 460,
+      "category": "switch",
+      "report_sha256": "03f48c73dce0bb945eb287232af01d86f3229c70747f9d4c15118285f4a199fe",
+      "reported_bytes_sha256": "f14de35972d5eb2c6adeebd767aed70e3a75ae3d89e7599cfd9056ad67ece682"
+    }
+  ]
+}

@@ -127,6 +127,19 @@ The filename and size checks do not validate the game's internal checksums.
 The original game still decides whether an ordinary save is usable. This
 feature changes the desktop workspace only; AndroidPort is separate.
 
+## Cartridge-title storage (backend only)
+
+The save-manager work includes a private title store, but the menu does not yet
+show or edit custom titles. The store identifies a save family by its complete
+base filename and keeps UTF-8 titles in `SaveTitles/<base-filename>.json` next
+to the normal save, or under the per-ROM private debug-save directory when it
+is selected. The two locations are independent. Titles are limited to 80 Unicode
+characters without control characters; empty input removes the custom title.
+A missing title leaves the filename as the display fallback. Writes use a
+per-family lock and atomic publication, reject malformed or unsupported metadata,
+and never modify the cartridge file or its backups. The menu integration and
+native Windows verification remain open.
+
 ## Validation
 
 On Linux, 39 configuration and 154 menu tests passed, along with 57 focused

@@ -1148,7 +1148,7 @@ mod white_flowers_operand_sites_tests;
 mod bank_rom_read_audit_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod world_location_read_audit_tests;
-pub use preparation::{prepare_startup, prepare_for_menu, MenuProgress};
+pub use preparation::{prepare_startup, prepare_for_menu, storage_root, MenuProgress};
 
 fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path)

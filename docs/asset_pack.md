@@ -64,8 +64,10 @@ files are game data: keep them out of commits and packages.
   are errors, so a typing mistake is never skipped in silence.
 - The build reports every problem at once and then stops. The previous pack stays in place.
 - Export refuses an existing folder, so it cannot overwrite edits.
-- `--assets` takes a pack or the edit folder itself. A folder is compiled at each start and
-  implies `--rom-data`. `play`, `runc` and `frames` accept it.
+- `--assets` takes a pack or the edit folder itself. `play`, `runc` and
+  `frames` accept it. A folder is compiled at the first start and again after a change to the mods,
+  the program or the ROM. The last 8 results stay in `mods` inside the folder of the extracted
+  game data; deleting them is safe.
 - `recomp assets inspect <pack>` lists what a pack changes.
 
 ## Change an item

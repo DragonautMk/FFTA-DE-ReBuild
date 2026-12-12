@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "game-save-title-metadata",
+  "title": "Add cartridge save title metadata storage",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an isolated save-title sidecar API with full-filename family identity, Unicode title validation, per-family writer lock, atomic publication, portable paths and separate private debug-root metadata; cartridge saves and backups are unchanged; ignore private title folders in Git."
+  ],
+  "validation": [
+    "On an isolated checkout of c60ea136, Linux release cargo test game_saves::title_tests compiled and passed three synthetic tests for Unicode and portability, save/backup preservation, malformed metadata, debug isolation and concurrent writer rejection. Source hashes matched the protected workspace inputs.",
+    "git check-ignore confirms SaveTitles metadata is ignored outside the default Data directory."
+  ],
+  "limitations": [
+    "Backend only: titles are not exposed in the menu or runtime yet. Native Windows and real-device validation were not performed. The validation unit recorded FAIL solely because its scratch checkout contained a symlink refused during cleanup; passing test log and scratch are retained in save-titles-backend-r306r8_k."
+  ],
+  "files": [
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/game_save_titles.rs",
+    "docs/extended_saves.md",
+    ".gitignore"
+  ],
+  "references": []
+}

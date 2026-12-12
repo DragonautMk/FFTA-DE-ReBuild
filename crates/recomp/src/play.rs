@@ -5202,7 +5202,6 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     let mut av = input_config::AvConfig::load();
     // Isolated debug sessions and benchmarks retain their explicitly pinned input.
     let prepare_rom_data = prepare_rom_data
-        || crate::assets::needs_dataset(&assets)
         || (session.is_none() && benchmark.is_none() && av.use_extracted_data);
     let prepared_resources = if prepare_rom_data {
         Some(crate::rom_data::prepare_startup(&rom, status)?)
@@ -5346,7 +5345,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         }
         (None, _) => {}
     }
-    crate::assets::attach(&mut machine, &assets, prepared_resources_directory.as_deref())?;
+    crate::assets::attach(&mut machine, &assets, prepared_resources_directory.as_deref(), status)?;
     let save_backups = game_saves.prepare_backups(Path::new(&sav_path))?;
     if benchmark.is_none() {
         if let Some(sav) = save_backups.load_startup(av.automatic_save_backups).map_err(|e| format!("Cannot load cartridge save: {e}"))? {

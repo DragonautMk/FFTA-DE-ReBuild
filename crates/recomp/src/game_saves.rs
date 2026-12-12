@@ -6,6 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "game_save_titles.rs"]
+mod game_save_titles;
+
 pub const SLOT_COUNT: u8 = 99;
 
 pub struct GameSaves {
@@ -58,6 +61,16 @@ impl GameSaves {
     }
 
     pub fn base_path(&self) -> &Path { &self.base }
+
+    /// A missing custom title means the caller should display the normal filename.
+    pub fn title(&self, slot: u8) -> Result<Option<String>, String> {
+        game_save_titles::title(&self.base, self.debug_directory.as_deref(), slot)
+    }
+
+    /// Empty input restores the default display name; cartridge bytes stay untouched.
+    pub fn rename_title(&self, slot: u8, title: &str) -> Result<(), String> {
+        game_save_titles::rename(&self.base, self.debug_directory.as_deref(), slot, title)
+    }
 
     pub fn set_automatic_backups(&mut self, enabled: bool) { self.automatic_backups = enabled; }
 
@@ -459,5 +472,83 @@ mod tests {
             std::fs::read(saves.path(2).unwrap()).unwrap(),
             vec![7; 65536]
         );
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn titles_are_portable_and_never_change_saves_or_backups() {
+        let parent = tempfile::tempdir().unwrap();
+        let folder = parent.path().join("portable");
+        std::fs::create_dir(&folder).unwrap();
+        let base = folder.join("my.progress.sav");
+        let saves = GameSaves::new(&base);
+        let slot99 = saves.path(99).unwrap();
+        std::fs::write(&base, b"base save").unwrap();
+        std::fs::write(&slot99, b"slot save").unwrap();
+        let backups = folder.join("SaveBackups/my.progress.sav");
+        std::fs::create_dir_all(&backups).unwrap();
+        std::fs::write(backups.join("backup"), b"backup bytes").unwrap();
+        assert_eq!(saves.title(1).unwrap(), None);
+        assert!(!folder.join("SaveTitles").exists());
+        saves.rename_title(1, "  Étoile 🐺  ").unwrap();
+        saves.rename_title(99, "Before battle").unwrap();
+        assert_eq!(saves.title(1).unwrap().as_deref(), Some("Étoile 🐺"));
+        assert_eq!(saves.title(99).unwrap().as_deref(), Some("Before battle"));
+        assert_eq!(std::fs::read(&base).unwrap(), b"base save");
+        assert_eq!(std::fs::read(&slot99).unwrap(), b"slot save");
+        assert_eq!(std::fs::read(backups.join("backup")).unwrap(), b"backup bytes");
+        let moved = parent.path().join("moved");
+        std::fs::rename(folder, &moved).unwrap();
+        let reopened = GameSaves::new(&moved.join("my.progress-slot-99.sav"));
+        assert_eq!(reopened.title(1).unwrap().as_deref(), Some("Étoile 🐺"));
+        assert_eq!(reopened.title(99).unwrap().as_deref(), Some("Before battle"));
+        reopened.rename_title(99, " ").unwrap();
+        assert_eq!(reopened.title(99).unwrap(), None);
+        assert_eq!(reopened.title(1).unwrap().as_deref(), Some("Étoile 🐺"));
+    }
+
+    #[test]
+    fn corrupt_metadata_and_invalid_titles_fail_without_overwrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let saves = GameSaves::new(&dir.path().join("ffta.sav"));
+        assert!(saves.rename_title(0, "x").is_err());
+        assert!(saves.rename_title(100, "x").is_err());
+        assert!(saves.rename_title(1, &"x".repeat(81)).is_err());
+        assert!(saves.rename_title(1, "line\nbreak").is_err());
+        assert!(!dir.path().join("SaveTitles").exists());
+        saves.rename_title(1, &"é".repeat(80)).unwrap();
+        let path = dir.path().join("SaveTitles/ffta.sav.json");
+        for bad in ["{broken", "{\"schema\":2,\"titles\":{}}", "{\"schema\":1,\"titles\":{\"0\":\"bad\"}}"] {
+            std::fs::write(&path, bad).unwrap();
+            assert!(saves.title(1).is_err());
+            assert!(saves.rename_title(2, "new").is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bad);
+        }
+    }
+
+    #[test]
+    fn distinct_filenames_debug_roots_and_concurrent_writers_are_isolated() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = GameSaves::new(&dir.path().join("ffta.sav"));
+        let b = GameSaves::new(&dir.path().join("ffta.backup.sav"));
+        a.rename_title(1, "First").unwrap();
+        b.rename_title(1, "Second").unwrap();
+        assert_eq!(a.title(1).unwrap().as_deref(), Some("First"));
+        assert_eq!(b.title(1).unwrap().as_deref(), Some("Second"));
+        let private = dir.path().join("private");
+        let mut debug = GameSaves::new(&dir.path().join("ffta.sav"));
+        debug.debug_directory = Some(private.clone());
+        debug.rename_title(1, "Private").unwrap();
+        assert_eq!(a.title(1).unwrap().as_deref(), Some("First"));
+        assert_eq!(debug.title(1).unwrap().as_deref(), Some("Private"));
+        let lock = std::fs::OpenOptions::new().read(true).write(true)
+            .open(private.join("SaveTitles/ffta.sav.lock")).unwrap();
+        lock.try_lock().unwrap();
+        assert!(debug.rename_title(2, "Busy").is_err());
+        assert_eq!(debug.title(1).unwrap().as_deref(), Some("Private"));
     }
 }

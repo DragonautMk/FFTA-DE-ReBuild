@@ -259,6 +259,15 @@ select an action and press a controller input in the waiting prompt. Defaults ma
 including LT/RT for GBA L/R and LB/RB for zoom. Android may reserve Guide.
 Touchscreen settings remain unchanged.
 
+Input > Keyboard configures a physical keyboard separately from the gamepad.
+Select an action and press a key; an occupied key swaps assignments. Bindings
+persist across restarts and can be reset. Existing Z/X, Tab, Enter, arrow and
+minus/equals controls remain the defaults; A/S provide L/R, F holds fast
+forward, T toggles it, and P opens Pause. Escape cancels capture, and Android
+system keys listed on the settings page cannot be assigned. Input from multiple
+keyboards and controllers is tracked independently; Android may reserve other
+keys before they reach the app.
+
 Touchscreen > Edit layout pauses the game and places a tinted layer behind the
 draggable controls. Buttons toggles individual visibility (including an optional
 hold-fast-forward button). Save persists normalized positions and visibility;

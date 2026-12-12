@@ -44,7 +44,7 @@ struct List {
 #[derive(Debug, PartialEq)]
 pub struct Layer {
     manifest: Manifest,
-    folder: PathBuf,
+    pub folder: PathBuf,
     /// A folder named on its own must work; one mod of a collection can be left out.
     required: bool,
 }

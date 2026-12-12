@@ -114,6 +114,26 @@ class GameSettings(context: Context) {
         }
         leftStickMovement=prefs.getBoolean("pad_left_stick",true)
     }
+    val keyboard = KeyboardBindings(PadAction.entries.mapNotNull { action ->
+        val key = "keyboard_" + action.name
+        if (prefs.contains(key)) action to runCatching { prefs.getInt(key, KeyboardBindings.defaults.getValue(action)) }
+            .getOrDefault(KeyEvent.KEYCODE_UNKNOWN) else null
+    }.toMap())
+    var keyboardRevision by mutableIntStateOf(0)
+    var keyboardCapture by mutableStateOf<PadAction?>(null)
+    private val fastSources = mutableSetOf<String>()
+    fun setFast(source: String, down: Boolean) {
+        if (down) fastSources.add(source) else fastSources.remove(source)
+        holdFast = fastSources.isNotEmpty()
+    }
+    fun clearPhysical() { pad.clear(); keyboard.clear(); fastSources.clear(); holdFast = false }
+    fun bindKeyboard(key: Int) {
+        val action = keyboardCapture ?: return
+        if (keyboard.assign(action, key)) { keyboardCapture = null; keyboardRevision++; saveKeyboard() }
+    }
+    fun saveKeyboard() {
+        prefs.edit().apply { PadAction.entries.forEach { putInt("keyboard_" + it.name, keyboard.bindings.getValue(it)) } }.apply()
+    }
     var bindingRevision by mutableIntStateOf(0)
     var captureAction by mutableStateOf<PadAction?>(null)
     var pauseRequest by mutableIntStateOf(0)
@@ -157,16 +177,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun refreshControllers() {
         val connected=InputDevice.getDeviceIds().any{isController(InputDevice.getDevice(it))}
         if(connected!=settings.controllerConnected) {
-            input.clear();settings.pad.clear();settings.holdFast=false
+            input.clear();settings.clearPhysical()
             settings.controllerConnected=connected
             settings.touchVisible=!connected
         }
     }
     override fun onInputDeviceAdded(deviceId:Int)=refreshControllers()
-    override fun onInputDeviceRemoved(deviceId:Int)=refreshControllers()
+    override fun onInputDeviceRemoved(deviceId:Int) {
+        input.clear(); settings.clearPhysical(); refreshControllers()
+    }
     override fun onInputDeviceChanged(deviceId:Int)=refreshControllers()
     private fun useController() {
-        if(settings.touchVisible){input.clear();settings.pad.clear();settings.holdFast=false
+        if(settings.touchVisible){input.clear();settings.clearPhysical()
             if(BuildConfig.DEBUG)android.util.Log.d("FFTAInput","controller: touch overlay hidden")}
         settings.touchVisible=false
         
@@ -193,20 +215,27 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
         }
     }
-    override fun onPause() { input.clear();settings.pad.clear();settings.holdFast=false;super.onPause() }
-    private fun routePad(source:String,held:Set<PadControl>) {
-        for((action,down) in settings.pad.update(source,held)){
-            if(action.mask!=0)input.set("pad:"+action.name,if(down)action.mask else 0)
+    override fun onPause() { input.clear();settings.clearPhysical();super.onPause() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::settings.isInitialized) { input.clear(); settings.clearPhysical() }
+    }
+    private fun routeActions(source: String, changes: List<Pair<PadAction, Boolean>>) {
+        for((action,down) in changes){
+            if(action.mask!=0)input.set(source+":"+action.name,if(down)action.mask else 0)
             else when(action){
-                PadAction.FAST->settings.holdFast=down
+                PadAction.FAST->settings.setFast(source,down)
                 PadAction.TOGGLE_FAST->if(down)settings.fastForward=!settings.fastForward
                 PadAction.ZOOM_IN->if(down)settings.zoomBy(-1)
                 PadAction.ZOOM_OUT->if(down)settings.zoomBy(1)
-                PadAction.PAUSE->if(down){settings.pauseRequest++;input.clear();settings.holdFast=false}
+                PadAction.PAUSE->if(down){settings.pauseRequest++;input.clear();settings.clearPhysical()}
                 else->Unit
             }
         }
     }
+    private fun routePad(source: String, held: Set<PadControl>) =
+        routeActions("pad", settings.pad.update(source, held))
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val controller=ControllerInput.recognizes(event.source,event.device?.sources?:0)
         if(inGame && controller && settings.captureKey(event))return true
@@ -219,29 +248,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 return true
             }
         }
-        val down = event.action == KeyEvent.ACTION_DOWN
-        val bit = when(event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_Z -> 0
-            KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_X -> 1
-            KeyEvent.KEYCODE_BUTTON_SELECT,KeyEvent.KEYCODE_TAB -> 2
-            KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_ENTER -> 3
-            KeyEvent.KEYCODE_DPAD_RIGHT -> 4
-            KeyEvent.KEYCODE_DPAD_LEFT -> 5
-            KeyEvent.KEYCODE_DPAD_UP -> 6
-            KeyEvent.KEYCODE_DPAD_DOWN -> 7
-            KeyEvent.KEYCODE_BUTTON_R2 -> 8
-            KeyEvent.KEYCODE_BUTTON_L2 -> 9
-            else -> -1
-        }
-        if (bit>=0) { input.set("key:${event.keyCode}",if(down) 1 shl bit else 0);return true }
-        if (event.keyCode in listOf(KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_R1,
-                KeyEvent.KEYCODE_MINUS,KeyEvent.KEYCODE_EQUALS,KeyEvent.KEYCODE_BUTTON_THUMBL,KeyEvent.KEYCODE_BUTTON_THUMBR)) {
-            if(event.keyCode==KeyEvent.KEYCODE_BUTTON_THUMBL) settings.holdFast=down
-            else if(down && event.repeatCount==0) when(event.keyCode) {
-                KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_MINUS -> settings.zoomBy(1)
-                KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_EQUALS -> settings.zoomBy(-1)
-                KeyEvent.KEYCODE_BUTTON_THUMBR -> settings.fastForward=!settings.fastForward
-            }
+        if (KeyboardBindings.recognizes(event.source, event.device?.sources ?: 0) &&
+            event.keyCode in settings.keyboard.bindings.values &&
+            (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)) {
+            routeActions("keyboard", settings.keyboard.update(event.deviceId, event.keyCode,
+                event.action == KeyEvent.ACTION_DOWN))
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -673,7 +684,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
     fun stateAction(action:Int, overwrite:Boolean=false) {
         restarting=true;stateError=null;stateMessage=null
         surface?.gamePaused=true
-        input.clear();settings.pad.clear();settings.holdFast=false
+        input.clear();settings.clearPhysical()
         surface?.clearPendingTouches()
         scope.launch {
             val result=runCatching {
@@ -712,7 +723,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
     val bubbleSize=settings.bubbleSize
     val bubbleLength=settings.bubbleLength
     LaunchedEffect(settings.pauseRequest){
-        if(settings.pauseRequest>0){paused=true;page="main";input.clear();settings.pad.clear();settings.holdFast=false}
+        if(settings.pauseRequest>0){paused=true;page="main";input.clear();settings.clearPhysical()}
     }
     LaunchedEffect(surface,settings.fpsDisplay,paused,editingTouch) {
         fpsRates=null
@@ -728,7 +739,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
         }else if(confirmExit) {
             confirmExit=false
         }else paused=!paused
-        input.clear();settings.pad.clear();settings.holdFast=false
+        input.clear();settings.clearPhysical()
     }
     DisposableEffect(Unit) {
         val oldCutout=if(android.os.Build.VERSION.SDK_INT>=28)activity.window.attributes.layoutInDisplayCutoutMode else 0
@@ -741,7 +752,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
         bars.hide(WindowInsetsCompat.Type.systemBars())
         bars.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         onDispose {
-            input.clear();settings.pad.clear();settings.holdFast=false;settings.inputActive=false;settings.save()
+            input.clear();settings.clearPhysical();settings.inputActive=false;settings.save()
             activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             WindowCompat.setDecorFitsSystemWindows(activity.window,true)
             bars.show(WindowInsetsCompat.Type.systemBars())
@@ -760,7 +771,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
     }
     SideEffect {
         settings.inputActive = !paused && !editingTouch && failure==null
-        if(!settings.inputActive){settings.pad.clear();settings.holdFast=false}
+        if(!settings.inputActive){settings.clearPhysical()}
         surface?.gamePaused=paused||editingTouch||failure!=null
         surface?.viewRequest=request
         surface?.speed=speed
@@ -780,7 +791,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
             activity.runOnUiThread{failure=error;paused=true}
         }.also{surface=it;it.inputSource=input.buttons}},modifier=Modifier.fillMaxSize())
         if((settings.touchVisible&&!paused)||editingTouch)TouchOverlay(settings,input,editingTouch,
-            onPause={paused=true;page="main";input.clear();settings.pad.clear();settings.holdFast=false},
+            onPause={paused=true;page="main";input.clear();settings.clearPhysical()},
             onSave={settings.touch.save();editingTouch=false},
             onCancel={settings.touch.layout.restore(originalTouch);settings.touch.vibration=originalVibration;editingTouch=false})
         if(settings.fpsDisplay!=FpsDisplay.OFF && !paused && !editingTouch) {
@@ -851,7 +862,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                             MenuButton(if(restarting)"Restarting..." else "Restart ROM",!restarting){
                                 restarting=true;restartError=null
                                 surface?.gamePaused=true
-                                input.clear();settings.pad.clear();settings.holdFast=false
+                                input.clear();settings.clearPhysical()
                                 surface?.clearPendingTouches()
                                 scope.launch {
                                     val error=runCatching {
@@ -920,7 +931,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                                 val choice=selectedBackup ?: return@MenuButton
                                 restarting=true;backupError=null
                                 surface?.gamePaused=true
-                                input.clear();settings.pad.clear();settings.holdFast=false
+                                input.clear();settings.clearPhysical()
                                 surface?.clearPendingTouches()
                                 scope.launch {
                                     val error=runCatching {
@@ -1022,6 +1033,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                         "input"->{
                             MenuButton("Touchscreen"){page="touchscreen"}
                             MenuButton("Gamepad"){page="gamepad"}
+                            MenuButton("Keyboard"){page="keyboard"}
                         }
                         "text bubbles"->{
                             Text("Size: ${(settings.bubbleSize*100).toInt()}%")
@@ -1032,13 +1044,14 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                         }
                         "touchscreen"->TouchscreenSettings(settings){
                             originalTouch=settings.touch.layout.snapshot();originalVibration=settings.touch.vibration
-                            input.clear();settings.pad.clear();settings.holdFast=false
+                            input.clear();settings.clearPhysical()
                             editingTouch=true
                         }
                         "gamepad"->GamepadSettings(settings)
+                        "keyboard"->KeyboardSettings(settings)
 
                     }
-                    if(page!="main")MenuButton("Back",!restarting){settings.save();page=when(page){"touchscreen","gamepad"->"input";"restore backup"->"backups";"state slot"->"states";"overwrite state","load state","import state"->"state slot";else->"main"}}
+                    if(page!="main")MenuButton("Back",!restarting){settings.save();page=when(page){"touchscreen","gamepad","keyboard"->"input";"restore backup"->"backups";"state slot"->"states";"overwrite state","load state","import state"->"state slot";else->"main"}}
                 }
             }
         }
@@ -1056,7 +1069,7 @@ private fun GameScreen(settings:GameSettings,input:GameInput,onSwitchRom:()->Boo
                     TextButton(enabled=!restarting,onClick={
                         restarting=true;exitError=null
                         surface?.gamePaused=true
-                        input.clear();settings.pad.clear();settings.holdFast=false
+                        input.clear();settings.clearPhysical()
                         surface?.clearPendingTouches()
                         scope.launch {
                             val result=runCatching {

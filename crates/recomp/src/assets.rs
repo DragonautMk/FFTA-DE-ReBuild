@@ -1,7 +1,7 @@
 //! `recomp assets`: export editable files from a verified dataset and build the compiled
 //! pack that the game loads. Formats and rules: docs/asset_pack.md.
 use crate::asset_files::{self, FolderEdits};
-use crate::mods;
+use crate::{mod_cache, mods, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
@@ -277,21 +277,46 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
-/// Attach what `--assets` names: one built pack, or folders of editable files compiled from
-/// `dataset` now. Folders are the form to distribute; a pack only fits one game version.
+/// Attach what `--assets` names: one built pack, or folders of editable files. Folders are the
+/// form to distribute; a pack only fits one game version. They are compiled from the extracted
+/// data when something changed, and otherwise taken from the previous start.
 pub fn attach(
     machine: &mut gba_core::Machine,
     paths: &[PathBuf],
     dataset: Option<&Path>,
+    status: bool,
 ) -> Result<(), String> {
     if paths.is_empty() {
         return Ok(());
     }
-    let pack = if needs_dataset(paths) {
-        let dataset = dataset.ok_or("An asset folder needs the extracted game data")?;
-        let result = mods::compile(&Dataset::open(dataset)?, mods::resolve(paths)?)?;
-        print!("{}", result.report());
-        Arc::new(AssetPack::decode(&result.pack)?)
+    let pack = if paths.iter().any(|path| path.is_dir()) {
+        let mods = mods::resolve(paths)?;
+        let entry = match (rom_data::storage_root(), mod_cache::program()) {
+            (Ok(root), Some(program)) => mod_cache::Entry::new(&root, &program, &machine.bus.rom, &mods),
+            _ => None,
+        };
+        let (pack, report) = match entry.as_ref().and_then(|entry| entry.load()) {
+            Some(found) => found,
+            None => {
+                let prepared;
+                let directory = match dataset {
+                    Some(directory) => directory,
+                    None => {
+                        prepared = rom_data::prepare_startup(&machine.bus.rom, status)?;
+                        prepared.directory()
+                    }
+                };
+                let result = mods::compile(&Dataset::open(directory)?, mods)?;
+                let report = result.report();
+                // The game can start without it; the next start compiles again.
+                if let Some(Err(error)) = entry.map(|entry| entry.store(&result.pack, &report)) {
+                    eprintln!("Compiled mods were not kept: {error}");
+                }
+                (AssetPack::decode(&result.pack)?, report)
+            }
+        };
+        print!("{report}");
+        Arc::new(pack)
     } else if let [path] = paths {
         load(path)?
     } else {
@@ -299,11 +324,6 @@ pub fn attach(
     };
     println!("ASSET_PACK id={} segments={}", pack.id(), pack.segments().len());
     machine.bus.set_asset_pack(Some(pack))
-}
-
-/// Folders are compiled from the extracted data, so they imply `--rom-data`.
-pub fn needs_dataset(paths: &[PathBuf]) -> bool {
-    paths.iter().any(|path| path.is_dir())
 }
 
 pub fn report_usage(machine: &gba_core::Machine) {

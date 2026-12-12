@@ -30986,3 +30986,41 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
   - ROMDATA-04-COMPACT-CATALOG-ORDINARY: Star Cross and IN-08 Red Spring selector5 PASS. Full 29 roots/selectors/animation/consumers open; aggregate counters; leads303/310/312 excluded. docs/rom_data_compact_catalog.md.
   - `ROMDATA-04-LOOP-COMPACT-CATALOG-ORDINARY`: five-loop source/model/native/CLI PASS; Soil Evidence 6bac28/6c0614, Freezeblink 6babc4, Stardust 6bb574, Blue Screw 6c1e78 selector6 Wine pairs PASS. Other banks, full animation/domain open. docs/rom_data_compact_catalog.md.
   - `ROMDATA-01-EUR-BIOS-LZ77-208CE-TABLE`: waiting for a nonzero original variant or generic base. E599 `v7dgs0xl` proves known writers; 162 variant words zero.
+
+### SAVE-MANAGER-SM02
+
+- Outcome: completed
+- Verified criteria: cartridge-title sidecar API, full-filename identity, bounded Unicode, lock and atomic write, portable and private paths. Three Linux synthetic tests passed without changing saves or backups.
+- Evidence: `docs/changes/2026-12-12-game-save-title-metadata.json`; `stage/save-titles-validation/target/validation/units/save-titles-backend-r306r8_k/command.log`.
+- Limits: menu/runtime integration and native Windows remain open as SAVE-MANAGER-SM03. The validation unit recorded FAIL only at scratch cleanup because the archived checkout contains a refused symlink; diagnostic work remains retained.
+
+### DREF2-PLAN
+
+- Outcome: completed
+- Verified criteria: independent work, coordination points, evidence requirements and deferred tests specified for the second USA reference.
+- Evidence: [Plan](FFTADECOMP_EUR_PLAN.md) and [documentation checks](../changes/2026-12-12-plan-fftadecomp-eur-reference.json).
+- Limits: planning only. DREF2 implementation remains unselected.
+
+
+### DREF2-01
+
+- Outcome: completed
+- Verified criteria: independent metadata adapter, exact and masked candidates, guarded caller leads and 20 passing synthetic tests. The pinned source snapshot was inspected without game images.
+- Evidence: [Reader and validation](FFTADECOMP_REFERENCE.md); [change record](../changes/2026-12-12-fftadecomp-reference-adapter.json); units dref2-synthetic-98nclynl and dref2-reference-audit-js1fluoo.
+- Limits: upstream commit recorded as claimed because the source archive lacks Git metadata; USA/EUR comparison and gameplay remain open as DREF2.
+
+
+### DREF2-02-SAMPLE
+
+- Outcome: completed
+- Verified criteria: frozen 20-function USA-only selection with distinct addresses, documented categories, source hashes and no EUR outcome used in selection.
+- Evidence: [Pilot selection](FFTADECOMP_REFERENCE.md#pilot-selection), [sample](FFTADECOMP_PILOT.json), validation unit dref2-pilot-selection-1n4sjocd.
+- Limits: static USA-to-EUR comparison, manual review, gameplay and device checks remain with DREF2.
+
+
+### DREF2-02-STATIC
+
+- Outcome: completed
+- Verified criteria: authenticated USA/EUR static pilot on all 20 frozen entries; 16 candidate locations corroborated by decoded control flow, call-site contexts or pointer load, with both controls aligned to prior evidence; four unresolved entries retained.
+- Evidence: [Pilot comparison](FFTADECOMP_REFERENCE.md#pilot-comparison), unit dref2-static-pilot-47j0umjb and referenced corroboration units.
+- Limits: candidate locations do not prove full EUR boundaries, identical behavior or execution. Review time by group was not captured; gameplay, Windows and device checks remain open with DREF2.

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "android-physical-keyboard-remapping",
+  "title": "Add Android physical keyboard remapping",
+  "kind": "added",
+  "platforms": [
+    "Android"
+  ],
+  "changes": [
+    "Add an Input > Keyboard screen with persistent per-action bindings, occupied-key swapping, reset, reserved-key handling and separate keyboard/controller input state; preserve existing keyboard defaults and add L/R, fast-forward and pause defaults."
+  ],
+  "validation": [
+    "AndroidPort Docker assembleDebug and testDebugUnitTest passed in validation unit android-keyboard-build-9a2g8odp; five keyboard tests passed for defaults, conflicts, restoring mappings, reserved/corrupt settings, repeats, multiple devices and source classification."
+  ],
+  "limitations": [
+    "Physical keyboard, capture dialog and actual SharedPreferences persistence have not been verified on a device; an instrumentation persistence test is present but was not run. ADB could not open its local listener in the sandbox. The test APK was debug-signed and removed with successful scratch; no installation or release."
+  ],
+  "files": [
+    "AndroidPort/android/app/src/main/java/com/fftarecomp/port/MainActivity.kt",
+    "AndroidPort/android/app/src/main/java/com/fftarecomp/port/Keyboard.kt",
+    "AndroidPort/android/app/src/main/java/com/fftarecomp/port/KeyboardSettings.kt",
+    "AndroidPort/android/app/src/test/java/com/fftarecomp/port/KeyboardTest.kt",
+    "AndroidPort/android/app/src/androidTest/java/com/fftarecomp/port/KeyboardPersistenceTest.kt",
+    "AndroidPort/android/README.md",
+    "AndroidPort/android/TODO.md"
+  ],
+  "references": []
+}

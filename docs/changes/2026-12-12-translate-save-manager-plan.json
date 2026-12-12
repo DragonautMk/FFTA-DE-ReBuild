@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "slug": "translate-save-manager-plan",
+  "title": "Translate the save manager implementation plan",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Translate the maintained 2D save-manager implementation plan into English, preserving historical scope, task IDs, proposed interfaces, save safety requirements and legacy heading anchors."
+  ],
+  "validation": [
+    "Compared links, machine-readable inline identifiers, task IDs, JSON structures and acceptance-test coverage against the Italian preimage; searched maintained documentation and selected source areas for remaining Italian candidates."
+  ],
+  "limitations": [
+    "Documentation-only translation; the plan records a historical code review and does not establish current implementation or acceptance. The broader English-first audit remains open."
+  ],
+  "files": [
+    "docs/To_DO/FFTA_SAVE_MANAGER_IMPLEMENTATION_PLAN.md",
+    "docs/development/ENGLISH_FIRST_AUDIT.json"
+  ],
+  "references": []
+}

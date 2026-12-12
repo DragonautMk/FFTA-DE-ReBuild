@@ -43,18 +43,18 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: previous runtime/report/guide/export units accepted, including shared debug guides. Command/event consoles and operation cards use English/Italian presentation; targeted tests PASS. Audit: 356 reviewed files, 9 Markdown pending; upstream decision plan translated with legacy anchors.
+- Verified: previous runtime/report/guide/export units accepted, including shared debug guides. Command/event consoles and operation cards use English/Italian presentation; targeted tests PASS. Audit: 357 reviewed files, 9 Markdown pending; upstream decision plan translated with legacy anchors.
 - Missing: remaining documentation (ROM guide e11–e25, e28–e30, e33–e34, e37–e41, e44–e61 and e66–e76 clarified; rest pending), other dynamic report producers/metadata, helper/test modules, tools/build text, source comments and full audit across both trees. Planned-task checklist/reference translated and synchronized. Preserve optional locales, imported content and immutable history. Focus choice diagnostics follow English/Italian; preserve active DBG2 work. DBG2 checklist and TSV matched at last review; reconcile future concurrent changes. The handoff audit hash is volatile; saved ROM coverage JSON/HTML reconciled. Do not repeat the lost character diff.
 - Launcher: foundation and play/input/audio/video text reviewed; dynamic values/runtime/platform unverified. `docs/changes/2026-11-03-review-launcher-screens-english.json`.
-- Resume: ENGLISH-FIRST-INVENTORY-REVIEW partial: map guide reviewed; ROM guide introduction, e9/e10/e26/e27/e31/e32, packet intro and extracted-files/validation clarified; stale early dataset counts/guards marked historical. Unit OBJ initial-pose sections have restored spacing; remaining guides and inventory need review. `docs/changes/2026-12-12-restore-unit-obj-initial-pose-spacing.json`.
+- Resume: ENGLISH-FIRST-INVENTORY-REVIEW partial: save-manager plan translated; heuristic search found legacy anchors and localization tests that must remain. Continue locating untranslated maintained text and reviewing remaining guides/inventory. `docs/changes/2026-12-12-translate-save-manager-plan.json`.
 
 ### ASSET-PIPELINE
 
 - State: active
 - Outcome: partial
 - Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
-- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets,job-ability-mission-assets,mod-guide-mission-fields,unit-palette-assets}.json`.
-- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), other palettes, sprites, maps, fonts, audio and events (AP-6), mods (AP-7).
+- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. Portraits as PNG, `data/characters.json`, several mods with order, merge and conflicts, `data/battles.json` (2,850 units), `data/ability_lists.json` (races, jobs, items, AP): each with an edit seen in game. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets,job-ability-mission-assets,mod-guide-mission-fields,unit-palette-assets,portrait-assets,several-mods,battle-unit-assets,ability-list-assets}.json`.
+- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), other palettes, item icons, unit sprites, maps, fonts, audio and events (AP-6), pack cache, mod menu, saves tied to mods and schema converters (AP-7).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ROM-DATA-FULL-EUR
@@ -74,6 +74,33 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Resume: use opt-in wrapper for affected Wine units; when system correction is available, confirm guard and rerun affected Wine path without assertion, with server drain. `ROM_DATA_VALIDATION.md`.
 
 ## Incomplete tasks and open criteria
+
+### DREF2
+
+- State: active
+- Outcome: partial
+- Selected: user asked to continue. DREF2-03-TARGETING uses the USA reference to locate likely readers of ability byte +0x08, followed by bounded EUR comparison. Gameplay and device tests remain deferred.
+- Verified: DREF2-01 and static pilot: 21 synthetic tests PASS; 16 of 20 candidate locations corroborated, four unresolved, both controls match prior EUR evidence. [Reader and validation](FFTADECOMP_REFERENCE.md).
+- Missing: identify targeting readers, resolve behavior for codes 5–7, field review and any integration. A legacy ability-key compatibility concern is recorded in [field review](FFTADECOMP_FIELD_REVIEW.md).
+- Risks: regional code differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE files. Runtime equivalence is outside this unit.
+- Stop: report bounded candidate readers, their EUR mapping and precise unresolved evidence, or a specific blocker. Full mapping, gameplay and native integration remain outside this unit.
+- Resume: inspect the pinned USA source snapshot read-only, select relevant candidates, then verify the smallest useful set against EUR without touching shared asset code.
+
+### ANDROID-KEYBOARD-REMAP
+
+- State: waiting
+- Outcome: partial
+- Verified: Input > Keyboard binding capture, persisted mapping, swap/reset and separate held sources implemented; Docker Android assemble and Kotlin unit tests pass (five keyboard cases, `android-keyboard-build-9a2g8odp`).
+- Missing: real keyboard capture/dispatch, persistence across app restart and device lifecycle checks; deferred by user. Instrumentation persistence test is unrun. ADB listener was blocked by the sandbox; device availability is unknown.
+- Resume: when a physical keyboard and suitable device access are available, verify bindings, capture cancellation, held-key releases, controller/touch coexistence and persistence. Test APK was removed with successful scratch; no APK installed. `docs/changes/2026-12-12-android-physical-keyboard-remapping.json`.
+
+### SAVE-MANAGER-SM03
+
+- State: waiting
+- Outcome: partial
+- Verified: SM-02 title sidecar API and three Linux synthetic tests pass; save files and backups stay untouched. `docs/changes/2026-12-12-game-save-title-metadata.json`.
+- Missing: menu and runtime integration to display and rename titles, including the active save without Debug; native Windows validation. Claude is modifying `crates/recomp/src/play.rs`.
+- Resume: integrate after coordinating with the active asset-pipeline owner and recheck current sources; follow `docs/To_DO/FFTA_SAVE_MANAGER_IMPLEMENTATION_PLAN.md` SM-03. Validation unit `save-titles-backend-r306r8_k` retained scratch after rejecting its archived checkout's symlink; its log records 3/3 tests PASS, unit lifecycle FAIL.
 
 ### ANDROID-AUTO-MIGRATION
 
@@ -165,8 +192,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
-- Last verified result: unit palettes as JSON with their menu copies, and each job's palette choice; edits appear on the map, in menus and in battle (Linux `runc`).
-- Remaining work: AP-6 sprites, other palettes, maps, fonts, audio and events; small leftovers in AP-2..AP-5; mods (AP-7).
+- Last verified result: enemies of every battle and the ability lists of races, jobs and items as JSON; a changed enemy team and a White Monk casting Firaga seen in battle (Linux `runc`).
+- Remaining work: AP-6 icons, unit sprites, other palettes, maps, fonts, audio and events; small leftovers in AP-2..AP-5; mod menu, pack cache and saves (AP-7).
 - Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
-- Next action: AP-6 sprites and tiles as indexed PNG, first edit one portrait with its palette. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/fin/p3-a.ffstate` (battle, spell list).
-- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-unit-palette-assets.json.
+- Next action: AP-7 cache of the compiled pack, then item icons as indexed PNG. Use a built pack, not a folder, for quick `runc` checks. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/fin/p3-a.ffstate` (battle, spell list), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272).
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-ability-list-assets.json. [Ability field review for AP-7](FFTADECOMP_EUR_PLAN.md#first-finding-for-the-asset-owner): done, the field is now `announcement`.
