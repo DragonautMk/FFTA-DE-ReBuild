@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "rom-data-startup",
+ "title": "Start and play faster with extracted game data",
+ "kind": "performance",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Extraction hashes the cartridge once. Before, each resource family hashed all 16 MiB again.",
+  "Startup reuses the extraction and dataset it has just verified when it attaches them, instead of reading and extracting twice.",
+  "The battle sprite check finds linked objects and tiles by binary search in lists already checked as sorted.",
+  "With a managed dataset attached, ROM reads come from a flat copy. Each 64-byte line is resolved through the resource families once, on its first read. Coverage builds keep the old path, because they count every read.",
+  "Without a dataset, ROM reads no longer check the page lists of every resource family."
+ ],
+ "validation": [
+  "EUR runc on Linux, normal build, one frame: 17.22 s before and 4.45 s after with --rom-data; 0.15 s both times without it.",
+  "EUR runc on Linux, 600 frames: 73.89 s before and 5.15 s after with --rom-data, 4.02 s before and 0.70 s after without it. All frame hashes match.",
+  "Private test flat_rom_reads_match_the_dataset: all 16 MiB match the resource families at 8, 16 and 32 bits.",
+  "gba-core library: 264 passed, 41 ignored. recomp: 18 preparation and 3 asset tests passed before the flat copy was added; only the private test and the timings ran after it."
+ ],
+ "limitations": [
+  "Times come from one run each of the first 600 frames, not from a long battle or the play window.",
+  "Peak memory is still about 1.2 GB during startup. Windows was not measured.",
+  "In normal builds the ROM_DATA_USE counters report only the first read of each line. Use a rom-data-read-audit build for coverage.",
+  "Datasets attached by debug sessions and tests from an explicit folder do not use the flat copy."
+ ],
+ "files": [
+  "crates/gba-core/src/ffta_rom.rs",
+  "crates/gba-core/src/lib.rs",
+  "crates/gba-core/src/mem.rs",
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/runtime.rs",
+  "crates/gba-core/src/rom_data/unit_obj_normal_battle.rs",
+  "crates/gba-core/src/rom_lines.rs",
+  "crates/gba-core/src/save_state.rs",
+  "crates/recomp/src/play.rs",
+  "crates/recomp/src/rom_data.rs",
+  "crates/recomp/src/rom_data/preparation.rs",
+  "crates/recomp/src/save_backups.rs"
+ ],
+ "references": [
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

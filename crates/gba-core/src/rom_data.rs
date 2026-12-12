@@ -1605,6 +1605,10 @@ impl Extraction {
     }
 
     fn from_rom_with_revision(rom: &[u8], revision: (u32, u32)) -> Result<Self, String> {
+        ffta_rom::with_digest(rom, || Self::extract_revision(rom, revision))
+    }
+
+    fn extract_revision(rom: &[u8], revision: (u32, u32)) -> Result<Self, String> {
         let hash = ffta_rom::digest(rom);
         let (profile, ranges): (&str, &[(u32, &str)]) = match hash.as_str() {
             ffta_rom::SHA256 => ("usa", &[(0x149510, "direct"), (0xa398dc, "iwram-copy")]),

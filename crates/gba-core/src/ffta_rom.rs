@@ -252,7 +252,38 @@ const FUNCTIONS: &[(usize, usize, &str)] = &[
         "ce5416f21676ea64415b11aa832634fddd97e304b2d6ae29bb0a5e42828a1afc",
     ),
 ];
+thread_local! {
+    /// Address, length and digest of the image borrowed by `with_digest`.
+    static KNOWN: std::cell::RefCell<Option<(usize, usize, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Hash `data` once and reuse the result for every `digest` of that same slice
+/// made by `run` on this thread. The borrow lasts for the whole call, so the
+/// bytes behind the remembered address cannot change while it is in use.
+/// Extraction needs this: each resource family authenticates the full cartridge.
+pub(crate) fn with_digest<T>(data: &[u8], run: impl FnOnce() -> T) -> T {
+    struct Restore(Option<(usize, usize, String)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            KNOWN.set(self.0.take());
+        }
+    }
+    let known = (data.as_ptr() as usize, data.len(), digest(data));
+    let _restore = Restore(KNOWN.replace(Some(known)));
+    run()
+}
+
 pub fn digest(data: &[u8]) -> String {
+    let known = KNOWN.with_borrow(|known| {
+        known
+            .as_ref()
+            .filter(|(at, len, _)| (*at, *len) == (data.as_ptr() as usize, data.len()))
+            .map(|(_, _, hash)| hash.clone())
+    });
+    if let Some(hash) = known {
+        return hash;
+    }
     Sha256::digest(data)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -282,6 +313,19 @@ pub fn sprite_pc(pc: u32) -> bool {
 #[cfg(test)]
 mod profile_tests {
     use super::*;
+    #[test]
+    fn remembered_digest_is_scoped_to_the_borrowed_slice() {
+        let (data, other) = (vec![1u8; 64], vec![2u8; 64]);
+        let (plain, different, prefix) = (digest(&data), digest(&other), digest(&data[..32]));
+        with_digest(&data, || {
+            assert_eq!(digest(&data), plain);
+            assert_eq!(digest(&other), different);
+            assert_eq!(digest(&data[..32]), prefix);
+            with_digest(&other, || assert_eq!(digest(&data), plain));
+            assert!(KNOWN.with_borrow(|known| known.as_ref().unwrap().0 == data.as_ptr() as usize));
+        });
+        assert!(KNOWN.with_borrow(|known| known.is_none()));
+    }
     #[test]
     fn native_entries_are_exact_image_rom_hints() {
         let entries = native_rom_entries(EUROPE_SHA256);

@@ -73,6 +73,7 @@ impl Machine {
         std::mem::swap(&mut state.bus.rom, &mut self.bus.rom);
         std::mem::swap(&mut state.bus.rom_resources, &mut self.bus.rom_resources);
         std::mem::swap(&mut state.bus.asset_pack, &mut self.bus.asset_pack);
+        std::mem::swap(&mut state.bus.rom_lines, &mut self.bus.rom_lines);
         std::mem::swap(&mut state.bus.bios, &mut self.bus.bios);
         std::mem::swap(
             &mut state.bus.ffta_diagnostics,

@@ -38,6 +38,7 @@ pub mod ppu;
 pub mod ppu_profile;
 pub mod rdrv;
 pub mod rom_data;
+mod rom_lines;
 pub mod rtc;
 pub mod save_state;
 pub mod state_diagnostics;

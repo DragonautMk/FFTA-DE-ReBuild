@@ -45,6 +45,29 @@ pub struct Prepared {
     pub directory: PathBuf,
     pub dimensions: ObjDimensions,
     pub action: &'static str,
+    dataset: Dataset,
+}
+
+/// A prepared dataset together with the extraction that verified it, so that
+/// attaching neither reads the files nor decodes the cartridge again.
+pub struct Startup {
+    prepared: Prepared,
+    source: Extraction,
+}
+
+impl Startup {
+    pub fn directory(&self) -> &Path {
+        &self.prepared.directory
+    }
+
+    pub fn attach(self, machine: &mut gba_core::Machine) -> Result<PathBuf, String> {
+        attach_extracted(machine, &self.source, &self.prepared.dataset)?;
+        // Coverage builds count every read at its resource family.
+        if !cfg!(feature = "rom-data-read-audit") {
+            machine.bus.cache_rom_reads();
+        }
+        Ok(self.prepared.directory)
+    }
 }
 
 pub fn console_progress(status: bool) -> impl FnMut(Stage) -> Result<(), String> {
@@ -140,10 +163,11 @@ fn active_dataset(revision: &Path, source: &Extraction) -> Result<Prepared, Stri
         return Err("Invalid game data generation name".into());
     }
     let directory = revision.join(name);
-    let dimensions = verify(&directory, source)?;
+    let dataset = verify_dataset(&directory, source)?;
     Ok(Prepared {
         directory,
-        dimensions,
+        dimensions: dataset.dimensions.clone(),
+        dataset,
         action: "reused",
     })
 }
@@ -243,7 +267,7 @@ fn prepare_with_writer(
         .map_err(|e| format!("Cannot stage game data: {e}"))?;
     write_dataset(generation.path(), source, write)?;
     notify(Stage::Validating)?;
-    let dimensions = verify(generation.path(), source)?;
+    let dataset = verify_dataset(generation.path(), source)?;
     sync_directory(generation.path())?;
     notify(Stage::Publishing)?;
     let name = generation
@@ -270,14 +294,15 @@ fn prepare_with_writer(
     notify(Stage::Ready)?;
     Ok(Prepared {
         directory,
-        dimensions,
+        dimensions: dataset.dimensions.clone(),
+        dataset,
         action: if repairing { "repaired" } else { "created" },
     })
 }
 
 /// The caller opts in until the direct-consumer/equivalence gates are complete.
 /// This runs after source verification and before any cartridge save writes.
-pub fn prepare_startup(rom: &[u8], status: bool) -> Result<Prepared, String> {
+pub fn prepare_startup(rom: &[u8], status: bool) -> Result<Startup, String> {
     let mut source = Extraction::from_rom(rom)?;
     let root = storage_root()?;
     let prepared = prepare(&root, &mut source, &mut console_progress(status))?;
@@ -292,7 +317,7 @@ pub fn prepare_startup(rom: &[u8], status: bool) -> Result<Prepared, String> {
         source.alternate_palettes.as_ref().map_or(0, |catalog| catalog.sources.len()),
         source.packet_programs.as_ref().map_or(0, |catalog| catalog.sources.len())
     );
-    Ok(prepared)
+    Ok(Startup { prepared, source })
 }
 
 /// Progress from source decoding, size calculation and managed publication.
@@ -339,6 +364,37 @@ mod tests {
         let mut source = super::super::tests::fixture();
         source.manifest.source_rom_sha256 = "0".repeat(64);
         source
+    }
+
+    /// Every byte of the image, at each bus width, from the flat copy and from
+    /// the resource families it replaces.
+    #[test]
+    #[ignore = "requires FFTA_STATE_TEST_ROM and a prepared FFTA_RESOURCES_DIR"]
+    fn flat_rom_reads_match_the_dataset() {
+        use gba_core::bus::Bus;
+        let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let startup = prepare_startup(&rom, false).unwrap();
+        let mut direct = crate::make_machine(rom.clone(), None);
+        startup.attach(&mut direct).unwrap();
+        let mut flat = crate::make_machine(rom.clone(), None);
+        flat.bus.set_rom_resources(direct.bus.rom_resources().cloned()).unwrap();
+        flat.bus.cache_rom_reads();
+        direct.bus.stop_caching_rom_reads();
+        assert!(flat.bus.caches_rom_reads() && !direct.bus.caches_rom_reads());
+        for address in (0x0800_0000..0x0800_0000 + rom.len() as u32).step_by(4) {
+            let word = direct.bus.read32(address);
+            assert_eq!(flat.bus.read32(address), word, "word {address:08x}");
+            for half in [0, 2] {
+                let expected = (word >> (half * 8)) as u16;
+                assert_eq!(direct.bus.read16(address + half), expected, "half {address:08x}");
+                assert_eq!(flat.bus.read16(address + half), expected, "half {address:08x}");
+            }
+            for byte in 0..4 {
+                let expected = (word >> (byte * 8)) as u8;
+                assert_eq!(direct.bus.read8(address + byte), expected, "byte {address:08x}");
+                assert_eq!(flat.bus.read8(address + byte), expected, "byte {address:08x}");
+            }
+        }
     }
 
     fn generation_count(dir: &Path) -> usize {

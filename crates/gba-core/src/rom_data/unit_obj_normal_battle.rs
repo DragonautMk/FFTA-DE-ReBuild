@@ -103,10 +103,11 @@ impl UnitObjNormalBattle {
             .map(|r| (r.sprite_id, r.source_offset))
             .collect();
         let mut referenced = BTreeSet::new();
+        let bound: BTreeSet<_> = self.bindings.iter().map(|b| b.sprite_id).collect();
         for root in &self.roots {
             extent(initial::DIRECTORY + u32::from(root.sprite_id) * 4, 4, 4)?;
             extent(root.source_offset, 4, 4)?;
-            if !self.bindings.iter().any(|b| b.sprite_id == root.sprite_id) {
+            if !bound.contains(&root.sprite_id) {
                 return Err("Unreferenced normal battle OBJ root".into());
             }
         }
@@ -155,17 +156,17 @@ impl UnitObjNormalBattle {
                         .ok_or("Normal battle OBJ object overflow")?;
                     let list = self
                         .objects
-                        .iter()
-                        .find(|o| o.source_offset == at)
-                        .ok_or("Missing normal battle OBJ object link")?;
+                        .binary_search_by_key(&at, |o| o.source_offset)
+                        .map(|index| &self.objects[index])
+                        .map_err(|_| "Missing normal battle OBJ object link")?;
                     let source = initial::PIXEL_BASE
                         .checked_add(frame.word00)
                         .ok_or("Normal battle OBJ pixel overflow")?;
                     let len = initial::transfer_bytes(initial::transfer_tiles(list)) as usize;
                     if !self
                         .pixels
-                        .iter()
-                        .any(|p| p.source_offset == source && p.tiles.len() * 32 == len)
+                        .binary_search_by_key(&source, |p| p.source_offset)
+                        .is_ok_and(|index| self.pixels[index].tiles.len() * 32 == len)
                     {
                         return Err("Missing normal battle OBJ pixel transfer".into());
                     }

@@ -94,14 +94,20 @@ Rules that hold for every step:
   RAM can hold pointers into the extension area.
 - [ ] Windows build and one Wine run of the same edit.
 
-## AP-5. Text: replace the heavy JSON at load time
+## AP-5. Startup and read speed with extracted data
 
-The two main text files take 280 MB of JSON for about 3.8 MB of source text.
+Measured on December 12, 2026: one `runc` frame took 17.4 s with `--rom-data`. The text JSON was
+not the main cause. Each of about 155 resource families hashed the whole cartridge again, and
+startup extracted the ROM and read the files twice. It now takes 4.5 s.
 
-- [ ] Build a full text pack that holds every text family, not only edits.
-- [ ] Let the runtime take text from the pack without parsing the two JSON files.
-- [ ] Compare all source bytes of the two families against the existing owners, offline.
-- [ ] Decide whether the dataset keeps the verbose JSON or only a compact form.
+- [x] Hash the cartridge once for each extraction.
+- [x] Reuse the verified extraction and dataset when attaching them to the machine.
+- [x] Serve ROM reads from a flat copy filled on first use, instead of asking every family at
+  each read. [Times and limits](../changes/2026-12-12-rom-data-startup.json).
+- [ ] Reduce peak memory (about 1.2 GB), starting with the file bytes kept after checking.
+- [ ] Only if startup or memory is still a problem: build a full text pack so the game does not
+  parse the two text files (280 MB of JSON for about 3.8 MB of source), then compare every
+  source byte with the existing owners.
 
 ## AP-6. The other families, in this order
 

@@ -5336,9 +5336,15 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
 
     let mut machine = make_machine(rom, bios.as_deref());
     let prepared_resources_directory = session.and_then(|s| s.dataset())
-        .or_else(|| prepared_resources.as_ref().map(|p| p.directory.clone()));
-    if let Some(directory) = &prepared_resources_directory {
-        crate::rom_data::attach_from_directory(&mut machine, directory)?;
+        .or_else(|| prepared_resources.as_ref().map(|p| p.directory().to_path_buf()));
+    match (&prepared_resources_directory, prepared_resources) {
+        (Some(directory), Some(prepared)) if prepared.directory() == directory => {
+            prepared.attach(&mut machine)?;
+        }
+        (Some(directory), _) => {
+            crate::rom_data::attach_from_directory(&mut machine, directory)?;
+        }
+        (None, _) => {}
     }
     if let Some(path) = &assets {
         crate::assets::attach(&mut machine, path, prepared_resources_directory.as_deref())?;

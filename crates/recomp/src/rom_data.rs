@@ -1791,9 +1791,13 @@ fn encode_text_catalogs(value: &TextCatalogs) -> Result<Vec<u8>, String> {
 }
 
 pub fn verify(path: &Path, source: &Extraction) -> Result<ObjDimensions, String> {
+    verify_dataset(path, source).map(|dataset| dataset.dimensions)
+}
+
+fn verify_dataset(path: &Path, source: &Extraction) -> Result<Dataset, String> {
     let dataset = read_dataset(path)?;
     source.validate_files(dataset.files())?;
-    Ok(dataset.dimensions)
+    Ok(dataset)
 }
 
 struct Dataset {
@@ -3649,8 +3653,17 @@ pub fn attach_from_directory(machine: &mut gba_core::Machine, path: &Path) -> Re
 }
 
 fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<(), String> {
+    let source = Extraction::from_rom_for_manifest(&machine.bus.rom, &dataset.manifest)?;
+    attach_extracted(machine, &source, dataset)
+}
+
+fn attach_extracted(
+    machine: &mut gba_core::Machine,
+    source: &Extraction,
+    dataset: &Dataset,
+) -> Result<(), String> {
     let resources =
-        gba_core::rom_data::RuntimeResources::from_base_files(&machine.bus.rom, dataset.files())?;
+        gba_core::rom_data::RuntimeResources::from_extraction(&machine.bus.rom, source, dataset.files())?;
     let obj_resident = resources.obj_resident_bytes() + 2 * std::mem::size_of::<usize>();
     let bg_resident = resources.background_resident_bytes();
     let palette_resident = resources.palette_resident_bytes();
@@ -3998,9 +4011,7 @@ fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<
 
 /// Returns the dataset directory.
 pub fn prepare_and_attach(machine: &mut gba_core::Machine, status: bool) -> Result<PathBuf, String> {
-    let prepared = prepare_startup(&machine.bus.rom, status)?;
-    attach_from_directory(machine, &prepared.directory)?;
-    Ok(prepared.directory.clone())
+    prepare_startup(&machine.bus.rom, status)?.attach(machine)
 }
 
 pub fn report_usage(machine: &gba_core::Machine) {

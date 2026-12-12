@@ -228,6 +228,9 @@ pub struct MemMap {
     /// Compiled replacement assets, served ahead of the decoded dataset and the ROM.
     #[serde(skip)]
     pub(crate) asset_pack: Option<std::sync::Arc<crate::asset_pack::AssetPack>>,
+    /// Flat copy of the ROM as served by `rom_resources`, filled on first read.
+    #[serde(skip)]
+    pub(crate) rom_lines: Option<Box<crate::rom_lines::RomLines>>,
     /// Verified, per-cartridge terrain edge policy; never modifies guest memory.
     pub(crate) ffta_bg_edge: crate::ppu::FftaBgEdge,
     pub ffta_sprites: crate::ffta_sprites::SpriteState,
@@ -409,6 +412,7 @@ impl MemMap {
             rom,
             rom_resources: None,
             asset_pack: None,
+            rom_lines: None,
             sram: vec![0xFF; 0x1_0000],
             clock: 0,
             reg_ie: 0,
@@ -1550,6 +1554,9 @@ impl Bus for MemMap {
                         return byte;
                     }
                 }
+                if let Some([byte]) = self.rom_line(idx) {
+                    return byte;
+                }
                 if idx < self.rom.len() {
                     if self.resource_page(idx) {
                         if let Some(bytes) = self.rom_resources.as_ref().and_then(|r| r.guest_read::<1>(idx, &self.rom)) {
@@ -1690,6 +1697,9 @@ impl Bus for MemMap {
                 if self.packed(idx, 2) {
                     return self.rd16_bytes(addr);
                 }
+                if let Some(bytes) = self.rom_line(idx) {
+                    return u16::from_le_bytes(bytes);
+                }
                 if idx + 2 <= self.rom.len() {
                     if self.resource_page(idx) {
                         if let Some(bytes) = self.rom_resources.as_ref().and_then(|r| r.guest_read::<2>(idx, &self.rom)) {
@@ -1777,6 +1787,9 @@ impl Bus for MemMap {
                 let idx = Self::rom_index(addr);
                 if self.packed(idx, 4) {
                     return self.rd32_halves(addr);
+                }
+                if let Some(bytes) = self.rom_line(idx) {
+                    return u32::from_le_bytes(bytes);
                 }
                 if idx + 4 <= self.rom.len() {
                     if self.resource_page(idx) {

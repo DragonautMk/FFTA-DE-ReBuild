@@ -240,6 +240,7 @@ pub(super) fn prepare_boot(machine: &Machine, boot: &[u8], save: Option<&[u8]>) 
     let mut fresh = super::make_machine(machine.bus.rom.clone(), bios);
     fresh.bus.set_rom_resources(machine.bus.rom_resources().cloned())?;
     fresh.bus.set_asset_pack(machine.bus.asset_pack().cloned())?;
+    if machine.bus.caches_rom_reads() { fresh.bus.cache_rom_reads(); }
     fresh.load_state(boot)?;
     if let Some(bytes) = save { fresh.bus.load_save_data(bytes); }
     Ok(fresh)

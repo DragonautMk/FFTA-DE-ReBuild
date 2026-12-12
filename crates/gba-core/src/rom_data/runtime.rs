@@ -660,7 +660,27 @@ impl RuntimeResources {
     /// digest is in the manifest. Reauthenticate the base against the actual
     /// selected image; no editable/mod resource can enter through this API.
     pub fn from_base_files(rom: &[u8], files: BaseFiles<'_>) -> Result<Arc<Self>, String> {
-        let source = Extraction::from_rom_for_manifest(rom, files.manifest)?;
+        Self::from_extraction(rom, &Extraction::from_rom_for_manifest(rom, files.manifest)?, files)
+    }
+
+    /// The same checks for a caller that already extracted the selected image.
+    /// Attaching still compares the source hash with the machine's cartridge.
+    pub fn from_extraction(
+        rom: &[u8],
+        source: &Extraction,
+        files: BaseFiles<'_>,
+    ) -> Result<Arc<Self>, String> {
+        ffta_rom::with_digest(rom, || Self::from_verified_files(rom, source, files))
+    }
+
+    fn from_verified_files(
+        rom: &[u8],
+        source: &Extraction,
+        files: BaseFiles<'_>,
+    ) -> Result<Arc<Self>, String> {
+        if ffta_rom::digest(rom) != source.manifest.source_rom_sha256 {
+            return Err("Extraction belongs to a different cartridge".into());
+        }
         source.validate_files(files)?;
         let manifest = files.manifest;
         let dimensions = files.dimensions.0.clone();
@@ -2509,6 +2529,9 @@ impl crate::MemMap {
             }
         }
         self.rom_resources = resources;
+        if self.caches_rom_reads() {
+            self.cache_rom_reads();
+        }
         Ok(())
     }
 
@@ -2543,6 +2566,10 @@ impl crate::MemMap {
 
     #[inline]
     pub(crate) fn resource_page(&self, index: usize) -> bool {
+        // Every ROM read asks this, so plain play must not walk the families.
+        if self.rom_resources.is_none() {
+            return false;
+        }
         self.rom_resources.as_ref().is_some_and(|resources| {
             resources.tilemap_type3.as_ref().is_some_and(|data| data.file.overlaps(index, 4))
                 || resources.packed_sources.iter().any(|(_, data)| data.overlaps(index, 4))
