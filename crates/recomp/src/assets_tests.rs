@@ -18,9 +18,9 @@ fn sparse_folders_are_read_and_the_index_is_ignored() {
     let expected = BTreeMap::from([(7, "Spada".to_string())]);
     assert_eq!(
         read_edits(folder.path()).unwrap(),
-        Edits::from([((Table::Strings(1), 3), expected)])
+        FolderEdits { text: Edits::from([((Table::Strings(1), 3), expected)]), ..Default::default() }
     );
-    assert!(read_edits(tempfile::tempdir().unwrap().path()).unwrap().is_empty());
+    assert_eq!(read_edits(tempfile::tempdir().unwrap().path()).unwrap(), FolderEdits::default());
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn every_bad_file_is_reported_with_its_path() {
 #[test]
 fn version_1_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-text-1");
-    let edits = read_edits(&folder).unwrap();
+    let edits = read_edits(&folder).unwrap().text;
     let entry = |name: &str, locale: &str, entry: usize| {
         let language = LOCALES.iter().position(|l| *l == locale).unwrap();
         edits[&(Table::from_name(name).unwrap(), language)][&entry].as_str()
@@ -61,4 +61,28 @@ fn version_1_mod_still_loads() {
     assert_eq!(entry("strings/place_names", "es", 1), "Sample");
     assert_eq!(entry("archives/archive_28", "it", 0), "Riga uno\nriga due{61}{63}");
     assert_eq!(entry("dialogue/bank_76", "it", 0), "{g0fb}Testo{3e:10}{63}");
+}
+
+/// Frozen like the text sample: every field of `ffta-items-1`, then a sparse edit.
+#[test]
+fn version_1_item_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-items-1");
+    let items = read_edits(&folder).unwrap().items;
+    assert_eq!(items[&1].kind.as_deref(), Some("sword"));
+    assert_eq!(items[&1].flags.as_ref().unwrap().len(), 8);
+    assert_eq!((items[&1].r#move, items[&1].effects), (Some(-1), Some([1, 2, 3])));
+    assert_eq!(items[&362], Item { buy_price: Some(60), ..Default::default() });
+}
+
+#[test]
+fn bad_item_files_are_reported() {
+    for (content, expected) in [
+        (r#"{"schema":"ffta-items-9","items":{}}"#, "items.json: schema \"ffta-items-9\""),
+        (r#"{"schema":"ffta-items-1","items":{"1":{}}}"#, "entry key \"1\""),
+        (r#"{"schema":"ffta-items-1","items":{"0001":{"price":1}}}"#, "unknown field `price`"),
+    ] {
+        let folder = folder_with(&[("data/items.json", content)]);
+        let errors = read_edits(folder.path()).unwrap_err().join("\n");
+        assert!(errors.contains(expected), "{expected} not in:\n{errors}");
+    }
 }

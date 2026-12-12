@@ -1,7 +1,7 @@
 # Asset files and the compiled pack
 
-Editable game assets for the EUR ROM, and the single file the game loads them from. Text is
-the first supported family. Plan and open work:
+Editable game assets for the EUR ROM, and the single file the game loads them from. Text and
+items are supported. Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
 ```text
@@ -37,7 +37,7 @@ until then the formats can still change.
 ## Change a line of text
 
 ```sh
-recomp assets export-text <dataset> my-assets     # writes 5 MB of JSON, all languages
+recomp assets export <dataset> my-assets     # writes 5 MB of JSON: items, and text in all languages
 # copy the files to change into another folder, keep only the entries you edit
 recomp assets build <dataset> my-edits my.ffpack
 recomp play <rom> --assets my.ffpack        # or --assets my-edits
@@ -66,6 +66,44 @@ files are game data: keep them out of commits and packages.
 - `--assets` takes a pack or the edit folder itself. A folder is compiled at each start and
   implies `--rom-data`. `play`, `runc` and `frames` accept it.
 - `recomp assets inspect <pack>` lists what a pack changes.
+
+## Change an item
+
+`my-edits/data/items.json`, schema `ffta-items-1`:
+
+```json
+{
+  "schema": "ffta-items-1",
+  "items": { "0265": { "buy_price": 1234, "defense": 19 } }
+}
+```
+
+Keys are item numbers, `0001` to `0375`. Every field is optional, and an absent field keeps
+its original value.
+
+| Field | Meaning |
+|---|---|
+| `name` | English name, as a label. Edit the real one in `text/<locale>/strings/names.json`; a different value here is an error |
+| `type` | `sword`, `blade`, `saber`, `knightsword`, `greatsword`, `broadsword`, `knife`, `rapier`, `katana`, `staff`, `rod`, `mace`, `bow`, `greatbow`, `spear`, `instrument`, `knuckles`, `soul`, `gun`, `shield`, `helm`, `ribbon`, `hat`, `armor`, `clothing`, `robe`, `shoes`, `armlets`, `accessory`, `consumable` |
+| `buy_price`, `sell_price` | 0 to 65535 gil, independent of each other |
+| `attack`, `defense`, `magic_power`, `magic_resistance`, `speed`, `evade`, `move`, `jump` | Bonus, -128 to 127. Original items go from 0 to 87 |
+| `element` | `none`, `fire`, `wind`, `earth`, `water`, `ice`, `lightning`, `holy`, `dark` |
+| `range` | Reach code, 0 to 9. 1 is adjacent, 2 is spears; higher codes are bows and guns |
+| `place` | `none`, `one_hand`, `two_hands`, `head`, `body`, `feet`, `arms`, `accessory` |
+| `flags` | Any of `dual_wield`, `one_hand`, `two_hands`, `discount`, `shop_stage_1`, `shop_stage_2`, `shop_stage_3`, `flag_7`. The list replaces the original one |
+| `effects` | Three effect numbers, 0 for none |
+| `ability_set` | Row of the table that says which abilities the item teaches, 0 for none |
+| `random_group` | Group for random rewards; 0 keeps the item out of them |
+| `icon`, `icon_palette` | Weapon graphic and its palette |
+
+- `discount` is proven in the shop: with it the Bronze Helm costs 350 instead of 500 in the
+  tested town, without it 500.
+- The `shop_stage` flags decide the stock: with only `shop_stage_1` the Bronze Helm leaves the
+  shop of a late save.
+- `flag_7` is set on 31 items, the Mythril weapons and the consumables. Its purpose is not settled.
+- Numbers that point to other tables may not exceed the largest original one, because the
+  game does not check them.
+- The description number and four unused bytes are not exported. Edit descriptions as text.
 
 ## Text tables
 
@@ -160,6 +198,13 @@ different ROM is refused.
 
 ## Evidence
 
+- Items: an unedited export builds an empty pack. In `recomp runc`, English shop: with
+  `buy_price` 1234 and `defense` 19 the Bronze Helm shows 863 gil (30% discount) and 19, the
+  shopkeeper asks for 863 and the clan funds fall by 863.
+- The item field names come from the [gameplay notes](rom_data_gameplay.md) and the USA
+  reference, checked against all 375 EUR items. Only `buy_price`, `defense`
+  and `flags` were changed and seen in game.
+
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
@@ -175,4 +220,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window. There is no menu entry yet.
 - No Windows or Wine run of this feature.
+- Jobs, abilities, missions, graphics, maps and audio.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

@@ -1,0 +1,32 @@
+{
+  "schema": "ffta-items-1",
+  "items": {
+    "0001": {
+      "name": "Sample",
+      "type": "sword",
+      "buy_price": 1,
+      "sell_price": 2,
+      "attack": 3,
+      "defense": 4,
+      "magic_power": 5,
+      "magic_resistance": 6,
+      "speed": 7,
+      "evade": 8,
+      "move": -1,
+      "jump": 1,
+      "element": "fire",
+      "range": 1,
+      "place": "one_hand",
+      "flags": [
+        "dual_wield", "one_hand", "two_hands", "discount",
+        "shop_stage_1", "shop_stage_2", "shop_stage_3", "flag_7"
+      ],
+      "effects": [1, 2, 3],
+      "ability_set": 1,
+      "random_group": 1,
+      "icon": 1,
+      "icon_palette": 1
+    },
+    "0362": { "buy_price": 60 }
+  }
+}

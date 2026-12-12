@@ -50,7 +50,7 @@ Rules that hold for every step:
 
 - [x] Convert text units to markup and back. Every string and program in the five languages
   must return to the same units.
-- [x] `recomp assets export-text`: write one UTF-8 JSON file per table and locale from a
+- [x] `recomp assets export` (first named `export-text`): write one UTF-8 JSON file per table and locale from a
   verified dataset. Two exports must be identical.
 - [x] Cover the nine string tables (menus, names, missions, places), the 29 localized
   archives (descriptions, help, mission text) and the 77 dialogue banks.
@@ -114,9 +114,13 @@ startup extracted the ROM and read the files twice. It now takes 4.5 s.
 Each family needs a schema, an export, a build step, a lossless round trip and one edit seen
 in game.
 
-- [ ] **Items, jobs, abilities, missions:** JSON records with named fields and units.
-  Unknown fields stay explicit. References use asset names, not indices.
+- [x] **Items:** `data/items.json`, 375 items with named fields, lossless round trip and limits.
   First edit: an item's price, seen in the shop and deducted.
+  [Format](../asset_pack.md#change-an-item).
+- [ ] Items: confirm `range` codes, effect numbers, `random_group` and `flag_7`, then add
+  readable names beside the numbers.
+- [ ] **Jobs, abilities, missions:** the same form. Unknown fields stay explicit.
+  First edits: one job's base statistic, one ability's MP cost, one mission's reward.
 - [ ] **Palettes:** JSON or PNG palettes. First edit: one unit palette.
 - [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
   First edit: one portrait or icon.
