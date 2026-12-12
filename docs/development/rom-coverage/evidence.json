@@ -252,11 +252,11 @@
       "sources_sha256": "431145b0d2f429dddd6e88b99e0903880f22c14c67f90e49e2a0bd0791535aa8"
     },
     "gameplay.global-pair-flags": {
-      "ordinary_positive": false,
-      "note": "All 11 B verified in focused tests. Ordinary locator, 2200 frames: 0 new B, no positive acceptance.",
       "references": [
-        "docs/changes/2026-10-23-consume-european-global-packed-pair-flags.json"
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
       ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: Combo command in the final battle; the routine at 0813779c/081377b4 reads the flag of a participant's active status: 1 bus read, 1 byte. No RAM change.",
       "decoded_sha256": "618dd9c1e358597d76aa90feaec7d9e86a6006340f278096e9504114855685ee",
       "sources_sha256": "9b63a5afe7b42bc2da52a9bae1e1bdb3a7a642e4223e92ecd198911671e42088"
     },
@@ -1606,6 +1606,51 @@
       "note": "Linux runc, e392: town Monster Bank opened by forcing building 3 at 08127926 when entering Sprohm's Pub; its List reads the lookup (5 bus reads, 1 slot).",
       "decoded_sha256": "2cea5e7cd140ce7cb19e179ce4997cf627cd514ee5410d5d6b86a9b9d7adfdb6",
       "sources_sha256": "5c410a2a504191ed493090f99878436ca114eee0e37b10609a7a2c777c3b3603"
+    },
+    "graphics.queued-matrix-sources": {
+      "references": [
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: user's final-battle state, L view mode with the cursor on the battle judge opens its status panel (routine 0802de90): 148 bus reads. No RAM change.",
+      "decoded_sha256": "fac9543ab64cbd328a27662cea5b7b1052b8b303d7a85f9272f8ecdc1adaa60a",
+      "sources_sha256": "aaa0ac601af8acafcfdeb89e170c5acd08942f4b879b755763ee4f73a872c30a"
+    },
+    "engine.soil-scene-records": {
+      "references": [
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: Soil Evidence (ability 49) cast in the final battle; caster's race, job and learned abilities poked: 143 bus reads (66 range bytes, 77 sequence bytes).",
+      "decoded_sha256": "aba38c2a5b3d9a0de2c4f11f7f891a50de2c45c8b2948a5f31dc2a77405436bb",
+      "sources_sha256": "f63c6176aa20612c3fe30787e50964dbfb0fddbe768ef4299e37aff73cf3769b"
+    },
+    "engine.soil-indexed-bytes": {
+      "references": [
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: same Soil Evidence cast, caster poked: 6 bus reads covering 6 source bytes.",
+      "decoded_sha256": "493323910a01d924b997336ad437cbb2fb9810ff676267ed0e5c3d2888d93a2b",
+      "sources_sha256": "20020655d2ae93b947c08c0ded7469e1df7a5a094678cb30baf07a8223b25fcb"
+    },
+    "graphics.firaga-6c12c8-obj-bank": {
+      "references": [
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: Firaga (ability 25) cast in the final battle; caster's job and learned abilities poked: 368 bus reads.",
+      "decoded_sha256": "5df16f26a270cc85c4be16105566fcc5248d7c75ff14bf9030ceecdb14cb9573",
+      "sources_sha256": "1ef1e212088811dbf3c08c4de51dcf6e335d364e10c77819eee42676cb8e86aa"
+    },
+    "engine.indexed-pair-membership-tables": {
+      "references": [
+        "docs/changes/2026-12-12-judge-combo-soil-steal-reads.json"
+      ],
+      "ordinary_positive": true,
+      "note": "Linux runc, e392: an AI-controlled enemy turn in a scratch mission battle checks weapon lists 3ad480 and 3ad4a6 (reader 081310ca): 48 bus reads, no input during the run.",
+      "decoded_sha256": "20875ebae2f44f9c57cc3746c0445588adc3eefc12a8b2ce102c66dfacc4f67b",
+      "sources_sha256": "02870dbb3fe5b79b16e8a574db6c932341b1f784ef9612acc94aaf2b61b89aa6"
     }
   },
   "source_only": [
