@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "date": "2026-12-12",
+ "slug": "asset-compatibility-and-play",
+ "title": "Tie snapshots to modified assets and accept asset folders in play",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Compatibility rules for asset files and mods: ship files and not packs, version every incompatible change with a converter, keep names permanent, keep one frozen sample mod per version.",
+  "recomp play accepts --assets. play, runc and frames also accept an asset folder, which is compiled at startup and implies --rom-data. Benchmarks refuse --assets.",
+  "Snapshots made with modified assets load only where the pack serves the same bytes. Snapshots made without them keep their exact format and load everywhere."
+ ],
+ "validation": [
+  "gba-core snapshot and pack tests pass, including plain, same, different and empty packs.",
+  "recomp: 3 asset tests pass in the pinned Linux image, including the frozen ffta-text-1 sample.",
+  "Linux recomp runc: the folder and the built pack give the same pack ID and frame hash; a folder with errors stops with the full list.",
+  "Linux recomp play without a display: options, data preparation and pack attachment succeed up to window creation."
+ ],
+ "limitations": [
+  "No edited text was viewed in the play window, and no Windows or Wine run was made.",
+  "No converter exists yet because there is only one schema version.",
+  "A folder is compiled again at each start."
+ ],
+ "files": [
+  "crates/gba-core/src/asset_pack.rs",
+  "crates/gba-core/src/asset_pack_tests.rs",
+  "crates/gba-core/src/save_state.rs",
+  "crates/recomp/fixtures/assets/ffta-text-1",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/play.rs",
+  "crates/recomp/src/rom_data.rs",
+  "crates/recomp/src/save_state.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ],
+ "references": [
+  "docs/asset_pack.md"
+ ]
+}

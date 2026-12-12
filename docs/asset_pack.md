@@ -9,13 +9,38 @@ verified dataset  ->  asset files (JSON)  ->  pack  ->  game
    read-only           people edit these      recomp assets build      --assets PACK
 ```
 
+## Compatibility rules
+
+User decision, December 12, 2026. They bind from the first public release that accepts mods;
+until then the formats can still change.
+
+1. **Mods ship as asset files, never as packs.** A pack fits one game version, so the game
+   builds it from the files. `--assets` accepts the folder directly for this reason.
+2. **A published format version never changes.** An incompatible change gets a new schema
+   name, such as `ffta-text-2`, and the same release ships a converter from the previous
+   one. Old files then keep loading without work from their authors. Adding an optional
+   field does not need a new version.
+3. **Names are permanent.** Locale codes, table names and entry numbers do not change after
+   publication. A better title is added beside the name.
+4. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
+   keep loading. The samples contain original text only.
+
+| What changes | Effect on a mod |
+|---|---|
+| Dataset or extractor | None |
+| Pack layout | None: the game builds a new pack |
+| A native system replaces original code | None intended: limits may grow, not shrink |
+| Asset file format, compatible addition | None |
+| Asset file format, new version | Converted on load |
+| A change of meaning that cannot be converted | The author must update it; avoid these |
+
 ## Change a line of text
 
 ```sh
 recomp assets export-text <dataset> my-assets     # writes 5 MB of JSON, all languages
 # copy the files to change into another folder, keep only the entries you edit
 recomp assets build <dataset> my-edits my.ffpack
-recomp runc <rom> --assets my.ffpack ...
+recomp play <rom> --assets my.ffpack        # or --assets my-edits
 ```
 
 `<dataset>` is an extracted `e392` dataset folder, the one with `manifest.toml`. The exported
@@ -38,6 +63,8 @@ files are game data: keep them out of commits and packages.
   are errors, so a typing mistake is never skipped in silence.
 - The build reports every problem at once and then stops. The previous pack stays in place.
 - Export refuses an existing folder, so it cannot overwrite edits.
+- `--assets` takes a pack or the edit folder itself. A folder is compiled at each start and
+  implies `--rom-data`. `play`, `runc` and `frames` accept it.
 - `recomp assets inspect <pack>` lists what a pack changes.
 
 ## Text tables
@@ -96,6 +123,21 @@ in a rebuilt archive keep their exact source bytes.
 The bus checks the pack before the decoded dataset and the cartridge image. The interpreter
 and translated code use the same reads. `--assets` works with or without `--rom-data`.
 
+## Saves
+
+Cartridge saves (`.sav`) do not depend on the pack.
+
+Snapshots do: guest RAM can hold pointers to relocated text. The ROM identity inside a
+snapshot therefore also covers the active pack's content.
+
+| Snapshot made | Loads |
+|---|---|
+| without modified assets | in any session; the file is the same as before packs existed |
+| with modified assets | only where the pack serves the same bytes; otherwise it is refused with a message |
+
+Changing any edit makes earlier modified snapshots unusable, so use the in-game save while
+editing. Snapshots share the normal slots.
+
 ## Pack file, version 1
 
 Little-endian. Implementation: `crates/gba-core/src/asset_pack.rs`.
@@ -130,7 +172,7 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 
 ## Not covered yet
 
-- `recomp play` does not accept a pack, and snapshots do not record which pack was active.
-  A snapshot taken with a pack can hold pointers past 16 MiB; load it only with the same pack.
+- In `recomp play` the pack is attached and checked at startup, but no edited text was
+  viewed in the window. There is no menu entry yet.
 - No Windows or Wine run of this feature.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

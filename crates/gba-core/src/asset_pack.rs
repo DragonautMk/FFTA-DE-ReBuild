@@ -36,6 +36,7 @@ pub struct AssetPack {
     rom_sha256: [u8; 32],
     dataset_sha256: [u8; 32],
     id: String,
+    content_sha256: [u8; 32],
     spans: Vec<Span>,
     payload: Vec<u8>,
     pages: Box<[u64; PAGE_WORDS]>,
@@ -130,6 +131,7 @@ impl AssetPack {
             rom_sha256: data[12..44].try_into().unwrap(),
             dataset_sha256: data[44..76].try_into().unwrap(),
             id: digest.iter().map(|b| format!("{b:02x}")).collect(),
+            content_sha256: Sha256::digest(&body[HEADER..]).into(),
             spans,
             payload: body[payload_at..].to_vec(),
             pages,
@@ -137,7 +139,7 @@ impl AssetPack {
         })
     }
 
-    /// SHA-256 of the pack content; identifies it in logs, caches and saves.
+    /// SHA-256 of the whole pack; identifies the file in logs and caches.
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -186,6 +188,20 @@ impl AssetPack {
 }
 
 impl crate::MemMap {
+    /// What a snapshot of this machine depends on: the ROM, plus the bytes served by an
+    /// active pack. Guest RAM can point at relocated assets, so a snapshot is only valid
+    /// where those bytes exist. A pack without changes counts as no pack, and dataset or
+    /// tool revisions that build the same bytes keep the same identity.
+    pub(crate) fn snapshot_identity(&self) -> [u8; 32] {
+        let rom = Sha256::digest(&self.rom);
+        match &self.asset_pack {
+            Some(pack) if !pack.spans.is_empty() => {
+                Sha256::new().chain_update(rom).chain_update(pack.content_sha256).finalize().into()
+            }
+            _ => rom.into(),
+        }
+    }
+
     /// Attach or remove a pack. The cartridge image and machine identity do not change, so
     /// callers must keep snapshots of packed and unpacked sessions apart.
     pub fn set_asset_pack(

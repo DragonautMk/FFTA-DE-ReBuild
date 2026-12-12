@@ -1,0 +1,8 @@
+{
+  "schema": "ffta-text-1",
+  "locale": "fr",
+  "table": "strings/clan_adjectives",
+  "entries": {
+    "0001": "Sample"
+  }
+}

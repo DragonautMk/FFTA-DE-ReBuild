@@ -235,15 +235,31 @@ fn build(dataset: &Dataset, folder: &Path) -> Result<Vec<u8>, Vec<String>> {
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
+fn build_folder(dataset: &Path, folder: &Path) -> Result<Vec<u8>, String> {
+    build(&Dataset::open(dataset)?, folder).map_err(|errors| {
+        format!("{}: {} problem(s):\n  {}", folder.display(), errors.len(), errors.join("\n  "))
+    })
+}
+
 pub fn load(path: &Path) -> Result<Arc<AssetPack>, String> {
     AssetPack::decode(&read(path)?)
         .map(Arc::new)
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Attach the pack named by `--assets` and print its identity.
-pub fn attach(machine: &mut gba_core::Machine, path: &Path) -> Result<(), String> {
-    let pack = load(path)?;
+/// Attach what `--assets` names: a built pack, or a folder of editable files compiled from
+/// `dataset` now. Folders are the form to distribute; a pack only fits one game version.
+pub fn attach(
+    machine: &mut gba_core::Machine,
+    path: &Path,
+    dataset: Option<&Path>,
+) -> Result<(), String> {
+    let pack = if path.is_dir() {
+        let dataset = dataset.ok_or("An asset folder needs the extracted game data")?;
+        Arc::new(AssetPack::decode(&build_folder(dataset, path)?)?)
+    } else {
+        load(path)?
+    };
     println!("ASSET_PACK id={} segments={}", pack.id(), pack.segments().len());
     machine.bus.set_asset_pack(Some(pack)).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -262,8 +278,7 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             println!("Exported {count} text entries to {folder}");
         }
         ["build", dataset, folder, output] => {
-            let pack = build(&Dataset::open(Path::new(dataset))?, Path::new(folder))
-                .map_err(|errors| format!("{} problem(s):\n  {}", errors.len(), errors.join("\n  ")))?;
+            let pack = build_folder(Path::new(dataset), Path::new(folder))?;
             // Written beside the target and renamed, so a failure keeps the last working pack.
             let temporary = PathBuf::from(format!("{output}.partial"));
             write(&temporary, &pack)?;

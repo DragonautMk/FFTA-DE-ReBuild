@@ -5120,6 +5120,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     let mut interp_only = session.is_some_and(|s| s.interp());
     // Opt-in decoded resources until the equivalence/cost gates pass.
     let mut prepare_rom_data = false;
+    let mut assets: Option<std::path::PathBuf> = None;
     // Machine-readable lifecycle lines on stdout for a supervising frontend
     // (the launcher): `STATUS building <pct>` / `STATUS playing`.
     let mut status = false;
@@ -5141,6 +5142,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
             }
             "--interp" => interp_only = true,
             "--rom-data" => prepare_rom_data = true,
+            "--assets" => assets = Some(std::path::PathBuf::from(it.next().ok_or("--assets needs a pack or folder")?)),
             "--status" => status = true,
             "--stats" => show_stats = true,
             "--record-labels" => FALLBACK_COLLECT.store(true, Ordering::Relaxed),
@@ -5155,6 +5157,9 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     }
     if benchmark.is_some() && std::env::var_os("RECOMP_RECORD_INPUT").is_some() {
         return Err("--benchmark cannot record input".into());
+    }
+    if benchmark.is_some() && assets.is_some() {
+        return Err("--benchmark measures the original assets; remove --assets".into());
     }
     let debug_catalog = catalog_arg.as_deref().map(crate::debug_catalog::Catalog::load).transpose()?;
     // The function-boundary source for a first-launch build: open it once
@@ -5196,7 +5201,9 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     }
     let mut av = input_config::AvConfig::load();
     // Isolated debug sessions and benchmarks retain their explicitly pinned input.
-    let prepare_rom_data = prepare_rom_data || (session.is_none() && benchmark.is_none() && av.use_extracted_data);
+    let prepare_rom_data = prepare_rom_data
+        || assets.as_ref().is_some_and(|path| path.is_dir())
+        || (session.is_none() && benchmark.is_none() && av.use_extracted_data);
     let prepared_resources = if prepare_rom_data {
         Some(crate::rom_data::prepare_startup(&rom, status)?)
     } else {
@@ -5332,6 +5339,9 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         .or_else(|| prepared_resources.as_ref().map(|p| p.directory.clone()));
     if let Some(directory) = &prepared_resources_directory {
         crate::rom_data::attach_from_directory(&mut machine, directory)?;
+    }
+    if let Some(path) = &assets {
+        crate::assets::attach(&mut machine, path, prepared_resources_directory.as_deref())?;
     }
     let save_backups = game_saves.prepare_backups(Path::new(&sav_path))?;
     if benchmark.is_none() {

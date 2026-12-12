@@ -205,6 +205,7 @@ impl Slots {
     /// Exact checkpoint import with transactional validation and one-step file undo.
     pub fn import(&mut self, machine: &Machine, slot: u8, bytes: &[u8]) -> Result<(), String> {
         let mut scratch = crate::make_machine(machine.bus.rom.clone(), machine.bus.real_bios.then_some(machine.bus.bios.as_slice()));
+        scratch.bus.set_asset_pack(machine.bus.asset_pack().cloned())?;
         load_bytes(&mut scratch, bytes)?;
         let path = self.path(slot)?;
         if path.exists() { return Err("Import requires an empty snapshot slot".into()); }
@@ -424,7 +425,7 @@ pub(crate) fn reference_identity(bytes:&[u8],rom:Option<&str>)->Result<(),String
     preview(bytes)?;
     let (core, _) = parts(bytes)?;
     let actual=core[12..44].iter().map(|b|format!("{b:02x}")).collect::<String>();
-    if rom.is_some_and(|r|r!=actual){return Err("Snapshot belongs to a different ROM".into());}
+    if rom.is_some_and(|r|r!=actual){return Err("Snapshot belongs to a different ROM, or was made with modified assets".into());}
     Ok(())
 }
 

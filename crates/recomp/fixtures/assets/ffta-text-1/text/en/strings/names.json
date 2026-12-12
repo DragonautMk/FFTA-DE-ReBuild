@@ -1,0 +1,8 @@
+{
+  "schema": "ffta-text-1",
+  "locale": "en",
+  "table": "strings/names",
+  "entries": {
+    "0001": "Sample"
+  }
+}

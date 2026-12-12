@@ -3996,9 +3996,11 @@ fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<
     Ok(())
 }
 
-pub fn prepare_and_attach(machine: &mut gba_core::Machine, status: bool) -> Result<(), String> {
+/// Returns the dataset directory.
+pub fn prepare_and_attach(machine: &mut gba_core::Machine, status: bool) -> Result<PathBuf, String> {
     let prepared = prepare_startup(&machine.bus.rom, status)?;
-    attach_from_directory(machine, &prepared.directory)
+    attach_from_directory(machine, &prepared.directory)?;
+    Ok(prepared.directory.clone())
 }
 
 pub fn report_usage(machine: &gba_core::Machine) {

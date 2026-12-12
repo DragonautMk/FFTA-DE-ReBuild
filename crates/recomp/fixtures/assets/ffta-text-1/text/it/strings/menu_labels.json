@@ -1,0 +1,8 @@
+{
+  "schema": "ffta-text-1",
+  "locale": "it",
+  "table": "strings/menu_labels",
+  "entries": {
+    "0008": "Prova menù"
+  }
+}

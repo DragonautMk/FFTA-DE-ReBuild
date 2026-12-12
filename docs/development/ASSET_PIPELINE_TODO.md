@@ -20,6 +20,7 @@ it there; do not copy reports. Contract: [asset pack and text format](../asset_p
 Rules that hold for every step:
 
 - A mod depends on layer 2 only. Layers 1 and 3 can change without breaking it.
+- Layer 2 follows the four [compatibility rules](../asset_pack.md#compatibility-rules).
 - An unedited export must build a pack that serves the original bytes.
 - Original game code still reads GBA-format bytes. The pack serves them until a native
   routine replaces that code, so new capabilities arrive system by system (AP-8).
@@ -87,8 +88,9 @@ Rules that hold for every step:
 - [x] Show one changed menu or name string in game, in Italian, longer than the original.
 - [x] Show one changed dialogue line at the same cue.
 - [x] Run the same input without the pack: the frame must match the base frame.
-- [ ] `--assets PACK` in `recomp play`.
-- [ ] Give save states the identity of the active pack. Refuse or warn when it differs:
+- [x] `--assets PATH` in `recomp play`, with a pack or an asset folder.
+- [ ] View an edited text in the `play` window.
+- [x] Give save states the identity of the active pack and refuse a different one:
   RAM can hold pointers into the extension area.
 - [ ] Windows build and one Wine run of the same edit.
 
@@ -123,6 +125,18 @@ in game.
 ## AP-7. Mods
 
 Start after AP-4 and at least one family of AP-6.
+
+Compatibility, required before mods are public:
+
+- [x] Every asset file names its schema version, and other versions are refused.
+- [x] Mods are folders of asset files that the game compiles itself.
+- [x] Keep one frozen sample mod per published schema and load it in a test.
+- [ ] Convert older schema versions on load, starting with the first incompatible change.
+  A release that adds a version without its converter is not acceptable.
+- [ ] Freeze names and entry numbers, then announce version 1 as public.
+- [ ] Cache the compiled pack, keyed by game version, dataset and file hashes.
+
+Mod handling:
 
 - [ ] `mods/<id>/mod.toml`: ID, version, schema versions, base, dependencies.
 - [ ] Layered builds: fixed order, and a report of which mod supplies each entry.

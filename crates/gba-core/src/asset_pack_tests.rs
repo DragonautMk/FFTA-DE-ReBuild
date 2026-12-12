@@ -71,3 +71,34 @@ fn bus_serves_pack_bytes_over_the_cartridge_and_past_its_end() {
     let foreign = Arc::new(AssetPack::decode(&foreign).unwrap());
     assert!(bus.set_asset_pack(Some(foreign)).unwrap_err().contains("different ROM"));
 }
+
+#[test]
+fn snapshots_are_tied_to_the_assets_they_were_made_with() {
+    let machine = |segments: Option<Vec<Segment>>, dataset: u8| {
+        let mut machine = crate::Machine::new(rom());
+        if let Some(segments) = segments {
+            let data = encode(Sha256::digest(rom()).into(), [dataset; 32], segments).unwrap();
+            let pack = Arc::new(AssetPack::decode(&data).unwrap());
+            machine.bus.set_asset_pack(Some(pack)).unwrap();
+        }
+        machine
+    };
+    let edit = |byte| Some(vec![segment(EXTENSION_START, &[byte])]);
+    let plain = machine(None, 0).save_state().unwrap();
+    let edited = machine(edit(1), 0).save_state().unwrap();
+
+    // Without changes the state file is the same as before packs existed.
+    assert_eq!(plain[12..44], Sha256::digest(rom())[..]);
+    assert_eq!(machine(Some(vec![]), 0).save_state().unwrap(), plain);
+    // A plain state loads anywhere; an edited one only with the same bytes.
+    for target in [None, edit(1), edit(2)] {
+        machine(target, 0).load_state(&plain).unwrap();
+    }
+    let mut same = machine(edit(1), 9);
+    same.load_state(&edited).unwrap();
+    assert_eq!(same.bus.read8(0x0800_0000 + EXTENSION_START), 1, "the pack stays attached");
+    for target in [None, Some(vec![]), edit(2)] {
+        let error = machine(target, 0).load_state(&edited).unwrap_err();
+        assert!(error.contains("other modified assets"), "{error}");
+    }
+}

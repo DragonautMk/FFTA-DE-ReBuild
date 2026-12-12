@@ -35,7 +35,7 @@ impl Machine {
         let mut out = Vec::with_capacity(HEADER + payload.len());
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&VERSION.to_le_bytes());
-        out.extend_from_slice(&Sha256::digest(&self.bus.rom));
+        out.extend_from_slice(&self.bus.snapshot_identity());
         out.extend_from_slice(&Sha256::digest(&self.bus.bios));
         out.extend_from_slice(&Sha256::digest(&payload));
         out.extend_from_slice(&payload);
@@ -50,8 +50,11 @@ impl Machine {
         if u32::from_le_bytes(data[8..12].try_into().unwrap()) != VERSION {
             return Err("Incompatible save state version".into());
         }
-        if data[12..44] != Sha256::digest(&self.bus.rom)[..] {
-            return Err("This save state belongs to a different ROM".into());
+        // Packs never remove original bytes, so a state made without one always fits.
+        if data[12..44] != self.bus.snapshot_identity()
+            && data[12..44] != Sha256::digest(&self.bus.rom)[..]
+        {
+            return Err("This save state belongs to a different ROM, or was made with other modified assets".into());
         }
         if data[44..76] != Sha256::digest(&self.bus.bios)[..] {
             return Err("This save state uses a different BIOS".into());
