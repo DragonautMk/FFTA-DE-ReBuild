@@ -117,13 +117,17 @@ in game.
 - [x] **Items:** `data/items.json`, 375 items with named fields, lossless round trip and limits.
   First edit: an item's price, seen in the shop and deducted.
   [Format](../asset_pack.md#change-an-item).
-- [ ] Items: confirm `range` codes, effect numbers, `random_group` and `flag_7`, then add
-  readable names beside the numbers.
+- [x] Items: `range`, worn effects, `random_category` and `random_any_stage` have settled
+  meanings and names.
 - [x] **Jobs, abilities, missions:** the same form. Fields with an unknown meaning are
   listed, not exported. First edits: a job's movement, an ability's MP cost, a mission's fee
   and reward. [Format](../asset_pack.md#change-a-job-ability-or-mission).
-- [ ] Jobs, abilities, missions: name the range, targeting and condition codes, and see a
-  mission reward paid.
+- [x] Missions: rewards, recruits, conditions, results and repeat rules are editable; an edited
+  reward was paid and an edited recruit offered in game.
+- [ ] Try in game: a mission unlock chain and one worn effect.
+- [ ] Give names to the area, targeting and movement codes before the names are frozen.
+- [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
+  code is read.
 - [ ] **Palettes:** JSON or PNG palettes. First edit: one unit palette.
 - [ ] **Sprites and tiles:** indexed PNG sheets plus JSON for frames, origins and durations.
   First edit: one portrait or icon.
@@ -157,7 +161,8 @@ Mod handling:
 - [ ] Enable and disable from the menu; changes apply on restart.
 - [ ] Tie saves and replays to the active set of mods. Never modify the base `.sav`.
 - [ ] Bad mods: skip the whole mod, say why, keep the last working pack.
-- [ ] Author guide with an original example that contains no extracted game data.
+- [x] [Author guide](../modding.md) with examples that contain no extracted game data. Keep its
+  tested and untested lists current.
 - [ ] Optional example: restore documented [unused content](../rom_data_cut_content.md).
 
 ## AP-8. Native systems that use the new formats directly

@@ -8341,6 +8341,28 @@ establish a full semantic table or global coverage. Other indices, callers and
 scenes, real BIOS, UI save/Load, older revision-sensitive fixtures, Linux, USA
 and native Windows remain open. No performance comparison was made.
 
+## Mission, item and recruit fields read from EUR code
+
+December 12, 2026. Static reading, with the in-game checks listed in the
+[asset evidence](asset_pack.md#evidence). Meanings for authors are in the
+[format reference](asset_pack.md#change-a-job-ability-or-mission); this section holds the addresses.
+
+| Subject | Code | Result |
+|---|---|---|
+| Mission offer | `080D3704` | Conditions +05/+08/+0b: below 600h a story event compared for equality, above it a counter compared with "at least". +0e month and listing days, +41 bit 0 priority, bit 3 repeatable |
+| Mission completion | `080D5990` | Two changes on success (+12, +16) and two on failure (+1a, +1e). Event 2FFh + N marks mission N completed. +3f and +40 are the two delays |
+| Recruit | `080D5F3C` | +35 is **not an item**, as the USA reference says. It is the first row of a weighted list at `086E92DC`, 160 rows of 12 bytes: weight, level offset + 3, name kind, job, two mastered abilities, remaining weight. A row without a name kind ends the list and offers nobody |
+| Recruit by item | `080D5EA0`, `080D5E20` | Mission item rows at `086E4C64`, 16 bytes: +0e list, +0d added chance. Value 1 falls back to row 94. The chance is added to the weight of every candidate. Missions 123–127 and 360–364 double each weight |
+| Story recruits | `080D6010`–`080D62CA` | 150 Ezel, 152 Babus, 154 Ritz, 156 Shara, 158 Cid, each behind story events and only if not already in the clan. Name entries at `080D6398`: 138 Eldena, 140 Littlevili, 142 Cheney, 144 Pallanza, 146 Quin, 148 Lini |
+| Clan mission list | `080D44E4`, `080D4C4C` | Skip missions with +42 bit 2. The pub list does not test it |
+| Mission 383 accepted | `080611E0`, `080D6864` | Removes accepted missions 388–396 and those with +42 bit 4 (379–382, 385–387), except those in state 3 |
+| Message missions | `08031CD8` | +42 bit 3 leaves the arrival routine early |
+| Random item rewards | `086E900C`, `080D5C34` | Seven lists of 20 items and one of Mythril weapons. Item +18 is the category, flag bit 7 keeps the item at every shop stage |
+| Worn effects | `0813359C`, `08133784`, `081307D4` | Five per element in the order absorb, nullify, halve, weak, boost; then 41–55 single status, 56 all, 57–59 groups |
+
+Still open: the three-bit number at +03 bit 7, set on 21 missions, and +41 bit 1, set on 325.
+No reader was found for either.
+
 ## Job, ability and mission field names
 
 The [decompilation reference](development/DECOMP_REFERENCE_TODO.md) maps three
@@ -8354,11 +8376,12 @@ serialized format, dataset file or runtime path:
 - `metadata28::SELECTOR_NAMES` names the 34 ability selectors. Selectors 11–31
   are bits 0–20 of `flags10`. `UNSELECTED_FIELDS` names bytes that no selector
   reads: AP cost in tens, description text, the three AI bytes and padding.
-- `mission_records70::SELECTOR_NAMES` names 35 of the 65 mission selectors.
+- `mission_records70::SELECTOR_NAMES` named 35 of the 65 mission selectors, and more since the
+  [second reading](#mission-item-and-recruit-fields-read-from-eur-code).
   These are type, deadline and clear rules, gil, AP, item and clan-point
   rewards, required items and skills, the fee, cancellation, hidden reward
   previews and the six dispatch fields
-  ([below](#mission-dispatch-rating-eur)). The other 30 stay `unnamed_N`.
+  ([below](#mission-dispatch-rating-eur)). 2 stay `unnamed_N`.
 
 The names are leads from the USA reference. One was kept only where an EUR
 check agrees with what the name implies. `reference_field_names_tests` runs

@@ -62,6 +62,16 @@ fn values_are_checked() {
     assert!(error(&JOBS, 1, "name", Value::Text("Knight".into())).contains("strings/names.json"));
     assert!(error(&JOBS, 2, "base_hp", number(1)).contains("no such entry"));
     assert!(error(&JOBS, 0, "base_hp", number(1)).contains("no such entry"));
+    let text = |t: &str| Value::Text(t.into());
+    assert_eq!(ok(&MISSIONS, "reward_item_1", text("random_3"))[0].bytes, [0xf3, 0xff]);
+    assert_eq!(ok(&MISSIONS, "reward_item_1", number(376))[0].bytes, [0x78, 0x01]);
+    assert!(error(&MISSIONS, 1, "reward_item_1", number(503)).contains("0 to 502"));
+    assert!(error(&MISSIONS, 1, "reward_item_1", text("random_8")).contains("random_1 to random_7"));
+    assert_eq!(ok(&MISSIONS, "reward_card_1", text("random"))[0].bytes, [0xff]);
+    assert_eq!(ok(&MISSIONS, "on_success_1_value", number(-2))[0].bytes, [0xfe]);
+    assert!(error(&MISSIONS, 1, "on_success_1_value", number(200)).contains("-128 to 127"));
+    assert_eq!(ok(&MISSIONS, "recruit", text("viera"))[0].bytes, [32]);
+    assert!(error(&MISSIONS, 1, "recruit", number(32)).contains("must be one of from_items"));
     // Codes: the sample table uses only 0 and one other value.
     assert!(error(&ABILITIES, 1, "targeting_mode", number(7)).contains("must be one of 0, 18"));
     assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));
@@ -84,6 +94,19 @@ fn original_tables_round_trip() {
             edits.insert(id, edit);
         }
         assert_eq!(table.build(source, &edits, |_| Ok("Sample".into())), Ok(vec![]), "{}", table.id);
+        // Every bit the game uses is a field or is listed as omitted, never forgotten.
+        let mut covered = vec![0u8; table.record_bytes];
+        for field in table.fields {
+            field.set(&mut covered, field.mask());
+        }
+        for &(at, mask, reason) in table.omitted {
+            assert_eq!(covered[at] & mask, 0, "{}: {reason} is a field", table.id);
+            covered[at] |= mask;
+        }
+        for (at, covered) in covered.iter().enumerate() {
+            let used = source.chunks_exact(table.record_bytes).fold(0, |bits, r| bits | r[at]);
+            assert_eq!(used & !covered, 0, "{}: undocumented bits in byte {at:02x}", table.id);
+        }
         for field in table.fields {
             let highest = source.chunks_exact(table.record_bytes).map(|r| field.get(r)).max().unwrap();
             if let UpTo(top) = field.kind {

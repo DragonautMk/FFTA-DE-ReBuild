@@ -420,6 +420,9 @@ bash scripts/linux/extract_rom_data_docker.sh "path/to/your-eur.gba"
 
 The default output is under `target/rom-data/`. See [ROM data extraction](docs/rom_data.md#run-extraction-with-docker) for options and output details.
 
+**Change text, items, jobs, abilities and missions:** see [Making mods](docs/modding.md).
+This is an early feature for builds from source.
+
 **Generate the ROM coverage report with Docker:**
 
 ```bash

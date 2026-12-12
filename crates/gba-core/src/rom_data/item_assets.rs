@@ -17,10 +17,27 @@ pub const ELEMENTS: [&str; 9] =
     ["none", "fire", "wind", "earth", "water", "ice", "lightning", "holy", "dark"];
 pub const PLACES: [&str; 8] =
     ["none", "one_hand", "two_hands", "head", "body", "feet", "arms", "accessory"];
-/// Bits 0–7. The last one has no settled meaning.
+/// Bits 0–7. `random_any_stage` adds the item to the stage list used for random rewards.
 pub const FLAGS: [&str; 8] = [
     "dual_wield", "one_hand", "two_hands", "discount", "shop_stage_1", "shop_stage_2",
-    "shop_stage_3", "flag_7",
+    "shop_stage_3", "random_any_stage",
+];
+/// What wearing the item does, 1–65. Elements come in fives; the strongest of absorb, nullify,
+/// halve and weak wins when several items disagree.
+pub const EFFECTS: [&str; 65] = [
+    "absorb_fire", "nullify_fire", "halve_fire", "weak_fire", "boost_fire",
+    "absorb_wind", "nullify_wind", "halve_wind", "weak_wind", "boost_wind",
+    "absorb_earth", "nullify_earth", "halve_earth", "weak_earth", "boost_earth",
+    "absorb_water", "nullify_water", "halve_water", "weak_water", "boost_water",
+    "absorb_ice", "nullify_ice", "halve_ice", "weak_ice", "boost_ice",
+    "absorb_lightning", "nullify_lightning", "halve_lightning", "weak_lightning", "boost_lightning",
+    "absorb_holy", "nullify_holy", "halve_holy", "weak_holy", "boost_holy",
+    "absorb_dark", "nullify_dark", "halve_dark", "weak_dark", "boost_dark",
+    "immune_frog", "immune_stop", "immune_slow", "immune_charm", "immune_disable",
+    "immune_immobilize", "immune_berserk", "immune_blind", "immune_confuse", "immune_doom",
+    "immune_sleep", "immune_petrify", "immune_ko", "immune_silence", "immune_poison",
+    "immune_all", "immune_group_1", "immune_group_2", "immune_group_3", "better_steal",
+    "drain_hp", "remove_doom", "heal_target", "auto_raise", "auto_reflect",
 ];
 
 /// One item. Every field is optional in an edit; an absent field keeps its original value.
@@ -46,9 +63,9 @@ pub struct Item {
     pub range: Option<u8>,
     pub place: Option<String>,
     pub flags: Option<Vec<String>>,
-    pub effects: Option<[u8; 3]>,
+    pub effects: Option<Vec<String>>,
     pub ability_set: Option<u8>,
-    pub random_group: Option<u8>,
+    pub random_category: Option<u8>,
     pub icon: Option<u8>,
     pub icon_palette: Option<u8>,
 }
@@ -67,7 +84,7 @@ const ICON_PALETTE: usize = 0x0d;
 const ICON: usize = 0x0e;
 const STATS: usize = 0x10;
 const RANDOM_GROUP: usize = 0x18;
-const EFFECTS: usize = 0x1a;
+const EFFECT: usize = 0x1a;
 const ABILITY_SET: usize = 0x1d;
 
 /// Full readable form of one record.
@@ -100,9 +117,15 @@ pub fn export(record: &Record, name: String) -> Result<Item, String> {
         flags: Some(
             (0..8).filter(|bit| bytes[FLAG_BITS] >> bit & 1 != 0).map(|bit| FLAGS[bit].into()).collect(),
         ),
-        effects: Some(bytes[EFFECTS..EFFECTS + 3].try_into().unwrap()),
+        effects: Some(
+            bytes[EFFECT..EFFECT + 3]
+                .iter()
+                .filter(|e| **e != 0)
+                .map(|e| named(&EFFECTS, usize::from(*e) - 1, "effect"))
+                .collect::<Result<_, _>>()?,
+        ),
         ability_set: Some(bytes[ABILITY_SET]),
-        random_group: Some(bytes[RANDOM_GROUP]),
+        random_category: Some(bytes[RANDOM_GROUP]),
         icon: Some(bytes[ICON]),
         icon_palette: Some(bytes[ICON_PALETTE]),
     })
@@ -132,14 +155,16 @@ fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTE
     indexed(RANGE, item.range, "range")?;
     indexed(ICON_PALETTE, item.icon_palette, "icon_palette")?;
     indexed(ICON, item.icon, "icon")?;
-    indexed(RANDOM_GROUP, item.random_group, "random_group")?;
+    indexed(RANDOM_GROUP, item.random_category, "random_category")?;
     indexed(ABILITY_SET, item.ability_set, "ability_set")?;
-    if let Some(effects) = item.effects {
-        let top = highest[EFFECTS..EFFECTS + 3].iter().max().unwrap();
-        if let Some(effect) = effects.iter().find(|e| *e > top) {
-            return Err(format!("effect {effect} does not exist; the highest is {top}"));
+    if let Some(effects) = &item.effects {
+        if effects.len() > 3 {
+            return Err("an item has at most three effects".into());
         }
-        bytes[EFFECTS..EFFECTS + 3].copy_from_slice(&effects);
+        bytes[EFFECT..EFFECT + 3].fill(0);
+        for (i, effect) in effects.iter().enumerate() {
+            bytes[EFFECT + i] = index(&EFFECTS, effect, "effect")? + 1;
+        }
     }
     if let Some(kind) = &item.kind {
         bytes[TYPE] = index(&TYPES, kind, "type")? + 1;
@@ -267,7 +292,7 @@ mod tests {
         assert!(error("{}", 0).contains("no such item"));
         assert!(error("{}", 2).contains("no such item"));
         assert!(error(r#"{"icon":125}"#, 1).contains("highest is 124"));
-        assert!(error(r#"{"effects":[0,0,10]}"#, 1).contains("highest is 9"));
+        assert!(error(r#"{"effects":["absorb_mud"]}"#, 1).contains("unknown effect"));
         assert!(error(r#"{"type":"swrod"}"#, 1).contains("unknown type"));
         assert!(error(r#"{"name":"Sabre"}"#, 1).contains("entry 0124"));
         assert!(serde_json::from_str::<Item>(r#"{"price":1}"#).is_err());

@@ -1,7 +1,8 @@
 # Asset files and the compiled pack
 
 Editable game assets for the EUR ROM, and the single file the game loads them from. Text,
-items, jobs, abilities and missions are supported. Plan and open work:
+items, jobs, abilities and missions are supported. This is the format reference; to make a mod,
+start with [Making mods](modding.md). Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
 ```text
@@ -88,22 +89,36 @@ its original value.
 | `buy_price`, `sell_price` | 0 to 65535 gil, independent of each other |
 | `attack`, `defense`, `magic_power`, `magic_resistance`, `speed`, `evade`, `move`, `jump` | Bonus, -128 to 127. Original items go from 0 to 87 |
 | `element` | `none`, `fire`, `wind`, `earth`, `water`, `ice`, `lightning`, `holy`, `dark` |
-| `range` | Reach code, 0 to 9. 1 is adjacent, 2 is spears; higher codes are bows and guns |
+| `range` | Reach in tiles, 0 to 9: 1 for most weapons, 2 for spears, 5 to 7 for bows, 8 and 9 for guns |
 | `place` | `none`, `one_hand`, `two_hands`, `head`, `body`, `feet`, `arms`, `accessory` |
-| `flags` | Any of `dual_wield`, `one_hand`, `two_hands`, `discount`, `shop_stage_1`, `shop_stage_2`, `shop_stage_3`, `flag_7`. The list replaces the original one |
-| `effects` | Three effect numbers, 0 for none |
+| `flags` | Any of `dual_wield`, `one_hand`, `two_hands`, `discount`, `shop_stage_1`, `shop_stage_2`, `shop_stage_3`, `random_any_stage`. The list replaces the original one |
+| `effects` | Up to three [worn effects](#worn-effects) |
 | `ability_set` | Row of the table that says which abilities the item teaches, 0 for none |
-| `random_group` | Group for random rewards; 0 keeps the item out of them |
+| `random_category` | Category for random rewards, 1 to 30; 0 keeps the item out of them |
 | `icon`, `icon_palette` | Weapon graphic and its palette |
 
 - `discount` is proven in the shop: with it the Bronze Helm costs 350 instead of 500 in the
   tested town, without it 500.
 - The `shop_stage` flags decide the stock: with only `shop_stage_1` the Bronze Helm leaves the
   shop of a late save.
-- `flag_7` is set on 31 items, the Mythril weapons and the consumables. Its purpose is not settled.
+- `random_any_stage` lets random rewards include the item at every shop stage. The original sets it
+  on 17 Mythril weapons and 14 consumables.
 - Numbers that point to other tables may not exceed the largest original one, because the
   game does not check them.
-- The description number and four unused bytes are not exported. Edit descriptions as text.
+- The description number and four unused bytes are not exported. Edit descriptions as text: the
+  help of item N is entry N - 1 of `archives/archive_24`.
+
+### Worn effects
+
+| Names | Effect |
+|---|---|
+| `absorb_`, `nullify_`, `halve_`, `weak_`, `boost_` + `fire`, `wind`, `earth`, `water`, `ice`, `lightning`, `holy`, `dark` | Reaction to an element, or stronger attacks with it. If items disagree, the first of absorb, nullify, halve, weak wins |
+| `immune_` + `frog`, `stop`, `slow`, `charm`, `disable`, `immobilize`, `berserk`, `blind`, `confuse`, `doom`, `sleep`, `petrify`, `ko`, `silence`, `poison` | Protection from one status |
+| `immune_all` | Protection from all of them |
+| `immune_group_1` | KO, petrify, confuse, berserk, stop, charm, sleep |
+| `immune_group_2` | Zombie, blind, silence, frog, poison, slow, immobilize, disable, doom |
+| `immune_group_3` | Petrify, frog, confuse, poison, blind, silence |
+| `better_steal`, `drain_hp`, `remove_doom`, `heal_target`, `auto_raise`, `auto_reflect` | As named |
 
 ## Change a job, ability or mission
 
@@ -134,7 +149,11 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `status_defense` | Resistance to status effects, 0 to 255 |
 | `innate_element` | One of the item elements |
 | `affinity_*` | Reaction to each element: `weak`, `normal`, `nullify`, `absorb`, `resist` |
+| `unarmed_attack`, `ai_priority` | Attack without a weapon; hint for computer-controlled units |
+| `movement_mode`, `movement_class` | Game codes for how the unit crosses terrain. Class 4 is flyers, 2 most units |
 | `equipment_set`, `job_requirement` | Rows of other tables |
+
+`growth_*` counts tenths of a point per level: 84 gives 8 points and a 40% chance of one more.
 
 **Abilities**
 
@@ -143,29 +162,94 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `mp_cost`, `power` | 0 to 255 |
 | `ap_cost` | AP to master it, in steps of 10 up to 2550 |
 | `element` | One of the item elements |
-| `weapon_required`, `targeting_mode`, `horizontal_range`, `vertical_range`, `horizontal_area`, `vertical_area` | Game codes |
+| `weapon_required` | `none`, `any`, `spear`, `bow` |
+| `horizontal_range`, `vertical_range` | Reach in tiles; horizontal 64 is a line and 128 the weapon's own range |
+| `horizontal_area`, `vertical_area` | Codes. Horizontal: 1 one target, 2 two in a row, 4 breath or around, 5 cross, 13 large, 64 whole map, 128 line |
+| `targeting_mode` | Code: 1 free cursor, 2 everyone, 3 around the user, 4 a direction; 5 to 7 are special cases |
 | `effect_1` to `effect_4` | Effect numbers |
-| `self_target`, `offensive`, `physical`, `reflectable`, `stealable` and 10 other switches | `true` or `false` |
+| `self_target`, `offensive`, `physical`, `reflectable`, `stealable`, `ignore_confusion`, `allowed_in_link_battle` and 8 other switches | `true` or `false` |
 | `ai_condition`, `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
 
 **Missions**
 
 | Field | Meaning |
 |---|---|
+| `rank` | Rank shown in the pub. Rank 0 is never offered there |
+| `icon`, `behavior` | `dispatch`, `battle`, `free_area`, `special`; kind of mission as a code: 0 dispatch, 1 clan encounter, 2 to 5 battles and story |
 | `information_fee`, `reward_gil` | In steps of 200 up to 51000. The pub discount applies to the fee |
 | `reward_ap` | In steps of 10 up to 2550 |
 | `reward_clan_points` and eight skill rewards such as `reward_combat_points` | 0 to 255 |
-| `availability_days`, `clear_condition`, `clear_count` | When it is offered and how it is won |
+| `reward_item_1`, `reward_item_2` | Item number, 0 for none, `random_1` to `random_7` or `random_mythril`: lists of 20 items |
+| `reward_card_1`, `reward_card_2` | Law card number, 0 for none, or `random` |
+| `recruit` | [Who may ask to join](#recruits) |
+| `month`, `listing_days` | Month code of the offer, 0 for any; days it stays listed, 0 for no limit |
+| `condition_*`, `on_success_*`, `on_failure_*` | [Conditions and results](#mission-conditions-and-results) |
+| `repeatable`, `repeat_delay_days`, `retry_delay_days` | Whether a completed mission returns and after how long; days before a failed one returns, 0 for never |
+| `priority` | Listed first, and even when 64 missions are already listed |
+| `availability_days`, `clear_condition`, `clear_count` | Days to finish it and how it is won: `battle`, `days`, `battles`, `enemies`, `none` |
 | `required_item_1`, `required_item_2`, `required_skill`, `required_skill_level` | What the clan needs |
-| `dispatch_*` | Jobs, skill and threshold for dispatch missions |
-| `cancellable`, `hide_item_reward_1`, `hide_item_reward_2`, `hide_card_reward_1`, `hide_card_reward_2` | `true` or `false` |
+| `consume_item_1`, `consume_item_2` | Whether the required item is used up |
+| `dispatch_*` | Jobs, skill, excluded item and threshold for dispatch missions |
+| `event`, `territory` | Row of the map and event table; area the mission belongs to, 0 to 30 |
+| `cancellable` | The clan may give it up |
+| `hidden_in_clan_list` | Once accepted, it is missing from the clan's Mission List. The pub still shows it |
+| `withdrawn_by_mission_383` | Accepting mission 383, Memories, removes it |
+| `hide_item_reward_1`, `hide_item_reward_2`, `hide_card_reward_1`, `hide_card_reward_2` | The pub hides the reward |
+
+### Mission conditions and results
+
+A mission is offered when its three conditions are true. `condition_1` is a number and
+`condition_1_value` the value to compare; number 0 means no condition.
+
+| Number | What it is | True when |
+|---|---|---|
+| 1 to 1535 | Story event, on or off | it equals the value, 0 or 1 |
+| 767 + N | Story event "mission N completed" | as above |
+| 1536 and up | Counter | it is at least the value |
+
+`on_success_1`, `on_success_2`, `on_failure_1` and `on_failure_2` use the same numbers. The `_change`
+field is `set`, or for counters also `add` and `subtract`; `none` does nothing.
+
+### Recruits
+
+After the mission the game draws one candidate from a list. The clan needs a free place.
+
+| Name | Candidates |
+|---|---|
+| `human`, `bangaa`, `nu_mou`, `viera`, `moogle` | One race. Half of the draws offer nobody |
+| `fighters`, `mages`, `skirmishers` | Jobs of one kind, any race. About one draw in three offers somebody |
+| `basic_jobs`, `advanced_jobs` | 48% and 26% |
+| `eldena`, `cheney`, `littlevili`, `pallanza`, `quin`, `lini` | One character, 20% |
+| `ezel`, `babus`, `ritz`, `shara`, `cid` | Story character. They also need story events, and join once |
+| `from_items` | Decided by the mission items used; without one, nobody |
+| `default` | As `from_items`, otherwise `basic_jobs` |
+
+The percentages are for an ordinary mission. Some mission items add 5 to 20 points to every
+candidate. The "Wanted" and "Help?" missions, 123 to 127 and 360 to 364, double every weight.
+
+### General rules
 
 - A value that does not fit its step, such as 500 gil, is an error, not rounded.
 - `move`, `jump` and the numbers that point to other tables stop near the largest original
-  value. These limits can be raised later without breaking a mod.
-- Not exported because they are graphics links or their meaning is not settled. Jobs: race, unit kind,
-  sprite, palette, portrait, movement style, ability list and byte `27`. Abilities: animation,
-  description and unnamed flags. Missions: byte `35`, card and item previews, and unnamed selectors.
+  value. Fields described as codes accept only values that the original uses. These limits can be
+  raised later without breaking a mod.
+
+### Not exported
+
+Every bit that an original record uses is either a field or in this list, and a test checks it.
+The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets.rs`.
+
+| Table | Left out | Why |
+|---|---|---|
+| Jobs | Sprite, palettes, portrait, name entry | They belong to the graphics and text formats |
+| Jobs | Race, unit kind, ability list, action set, redirect marker | Other tables depend on them |
+| Jobs | Bytes `02`, `09`, `0a`, `2c`, and two bits of `31` | Purpose not settled |
+| Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
+| Abilities | Animation, name and description entries | As above |
+| Missions | Mission number | Identity of the record |
+| Missions | Three-bit number across bytes `03` and `04` | 21 missions use it, no known code does |
+| Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. No known code reads it |
+| Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
 
 ## Text tables
 
@@ -265,12 +349,16 @@ different ROM is refused.
   shopkeeper asks for 863 and the clan funds fall by 863.
 - The item field names come from the [gameplay notes](rom_data_gameplay.md) and the USA
   reference, checked against all 375 EUR items. Only `buy_price`, `defense`
-  and `flags` were changed and seen in game.
+  and `flags` were changed and seen in game. Worn effects were read in the original code.
 - Jobs, abilities and missions: every EUR record returns to the same bytes, and an unedited
   export builds an empty pack. In `recomp runc` the status screen, the battle spell list and the
   pub show the edited values of 6 fields: `move`, `jump`, `evade`, `mp_cost`,
-  `information_fee` and `reward_gil`. The other fields were not changed in game. Their names
-  come from the same two sources as the items.
+  `information_fee` and `reward_gil`. Mission 108 also paid
+  an edited 12400 gil and 300 AP, and with `recruit` `human` a human Archer asked to join.
+  The `rank` and `icon` edits show in the pub, and `hidden_in_clan_list` empties the clan's list.
+  Conditions, results and repeat rules were
+  [read in the original code](rom_data_gameplay.md#job-ability-and-mission-field-names), not tried.
+  The remaining names come from the same two sources as the items.
 
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.

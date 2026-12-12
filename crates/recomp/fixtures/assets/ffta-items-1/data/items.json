@@ -19,11 +19,11 @@
       "place": "one_hand",
       "flags": [
         "dual_wield", "one_hand", "two_hands", "discount",
-        "shop_stage_1", "shop_stage_2", "shop_stage_3", "flag_7"
+        "shop_stage_1", "shop_stage_2", "shop_stage_3", "random_any_stage"
       ],
-      "effects": [1, 2, 3],
+      "effects": ["absorb_fire", "nullify_fire", "halve_fire"],
       "ability_set": 1,
-      "random_group": 1,
+      "random_category": 1,
       "icon": 1,
       "icon_palette": 1
     },

@@ -31,7 +31,11 @@
       "affinity_holy": "absorb",
       "affinity_dark": "absorb",
       "equipment_set": 1,
-      "job_requirement": 1
+      "job_requirement": 1,
+      "unarmed_attack": 1,
+      "ai_priority": 1,
+      "movement_mode": 1,
+      "movement_class": 1
     },
     "0002": {
       "move": 5

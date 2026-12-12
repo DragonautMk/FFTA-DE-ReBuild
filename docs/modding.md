@@ -1,0 +1,203 @@
+# Making mods: what works today
+
+Status on December 12, 2026, for the EUR ROM. A mod is a folder of small JSON files. You write
+only the values you change, and the game reads the folder when it starts. No programming and no
+ROM patching.
+
+This is an early version. It exists only in builds made from source, it has no menu, and field
+names can still change until the first public release that accepts mods. From then on they are
+[permanent](asset_pack.md#compatibility-rules).
+
+## What you can change
+
+| Area | Amount | Examples |
+|---|---|---|
+| Text | 14,829 entries in each of five languages | Names, menus, help, shop and mission text, story dialogue |
+| Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
+| Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
+| Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
+| Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
+
+Every field is in the [format reference](asset_pack.md).
+
+## What you cannot change yet
+
+- Pictures, animations, palettes, maps, music, sounds and events.
+- The size of a table: you can rewrite a mission or an item, not add one.
+- Which units and equipment appear in a battle, and which abilities each job has.
+- Two mods together. The game accepts one folder at a time. To combine two mods, copy
+  their entries into one folder.
+- The USA and Japanese ROMs.
+
+## Make a mod
+
+You need the `recomp` program and your own EUR ROM.
+
+1. **Prepare the game data** (once). The command prints where it put the dataset, a folder that
+   contains `manifest.toml`.
+
+   ```sh
+   recomp rom-data prepare my-eur.gba
+   ```
+
+2. **Export the originals** into a new folder. Use it to look values up, not to edit.
+
+   ```sh
+   recomp assets export <dataset> originals
+   ```
+
+3. **Create your mod folder** with only the files and values you change:
+
+   ```text
+   my-mod/
+     data/items.json
+     data/jobs.json
+     data/abilities.json
+     data/missions.json
+     text/en/strings/menu_labels.json
+   ```
+
+4. **Check it.** This lists every mistake at once and changes nothing in the game.
+
+   ```sh
+   recomp assets build <dataset> my-mod check.ffpack
+   ```
+
+5. **Play with it.** Restart after each change.
+
+   ```sh
+   recomp play my-eur.gba --assets my-mod
+   ```
+
+## Examples
+
+Find an entry by its `name` in the exported `data/` file, then use that entry's number. Text
+tables have their own numbering: the Bronze Helm is item `0265`, but its name is entry `0388`
+of `strings/names`.
+
+### Items
+
+A cheaper, stronger Bronze Helm that stops poison and halves fire damage, in `data/items.json`:
+
+```json
+{
+  "schema": "ffta-items-1",
+  "items": {
+    "0265": { "buy_price": 1234, "defense": 19, "effects": ["immune_poison", "halve_fire"] }
+  }
+}
+```
+
+### Jobs and abilities
+
+One more step for job 2, and a 1 MP spell, in two files:
+
+```json
+{ "schema": "ffta-jobs-1", "jobs": { "0002": { "move": 6 } } }
+```
+
+```json
+{ "schema": "ffta-abilities-1", "abilities": { "0005": { "mp_cost": 1 } } }
+```
+
+### Mission rewards and recruits
+
+In `data/missions.json`:
+
+```json
+{
+  "schema": "ffta-missions-1",
+  "missions": {
+    "0108": { "reward_gil": 12400, "reward_item_1": 265, "recruit": "human" },
+    "0260": { "rank": 6, "information_fee": 2000 }
+  }
+}
+```
+
+- Money is stored in steps of 200 gil and AP in steps of 10. 500 gil is refused, not rounded.
+- `reward_item_1` takes an item number or a random list, from `random_1` (early items) to
+  `random_7` (best ones) and `random_mythril`.
+- A mission already offered or accepted in your save keeps the reward items it drew earlier. Gil, AP
+  and recruits follow the mod at once.
+- `recruit` chooses the list of units who may ask to join. It is a chance, not a promise: the
+  `human` list offers someone about half of the time. The clan also needs a free place.
+
+### A chain of missions
+
+Finishing mission *N* turns on story event 767 + *N*. To offer mission 260 only after
+mission 108, ask for event 875:
+
+```json
+{
+  "schema": "ffta-missions-1",
+  "missions": {
+    "0260": { "condition_3": 875, "condition_3_value": 1 }
+  }
+}
+```
+
+Each mission has three conditions, and all must be true. Mission 260 uses two, so the third is
+free. Replacing a used one removes the original requirement: read the original entry first.
+[How conditions and results work](asset_pack.md#mission-conditions-and-results).
+
+### Text
+
+`text/it/strings/menu_labels.json` renames one command in Italian. Other languages keep theirs:
+
+```json
+{
+  "schema": "ffta-text-1",
+  "locale": "it",
+  "table": "strings/menu_labels",
+  "entries": { "0008": "Cammina" }
+}
+```
+
+Keep the commands in braces, such as `{61}{63}`, where the original has them. The game does not
+wrap lines: text that is too wide is cut. [Text rules](asset_pack.md#markup).
+
+## When a value is refused
+
+A mod with a mistake does not start. The message gives the file, the entry and the reason:
+
+```text
+data/missions.json entry 0260: reward_gil must be a multiple of 200
+```
+
+Unknown names are refused too, so a spelling mistake never passes in silence. Some limits, such as
+`move` up to 8, are near the highest original value, because the game does not check them itself.
+They may be raised later.
+
+The check covers form, not balance or logic. It accepts a mission that can never appear.
+
+## Share a mod
+
+Share the folder, not the `.ffpack` file: a pack fits one game version only, while the game
+compiles a folder by itself. Include only the entries you changed, and nothing from the `originals`
+folder, which contains the game's own data.
+
+## Saves
+
+- **In-game saves** work with and without the mod. What the game already wrote stays: money
+  earned, units recruited, missions completed.
+- **Snapshots** made with a mod load only with exactly the same mod content. Use the in-game save
+  while you are still editing.
+
+## How much has been tested
+
+| Level | What |
+|---|---|
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits |
+| Read in the original code, not tried with an edit | Worn effects, mission conditions and results, repeat and retry days, reward item lists |
+| Name from the USA reference, checked for consistency on EUR data | Most other fields |
+
+Edits were tried on Linux with the test commands. A modded game in the normal window, and on
+Windows, has not been tested yet.
+
+Data whose purpose is still unknown is not editable. It is
+[listed with what we know](asset_pack.md#not-exported), and you are welcome to help identify it.
+
+## What comes next
+
+Palettes, then sprites, maps, fonts, sounds and events; after that a mod list in the menu with
+several mods at once. See the [plan](development/ASSET_PIPELINE_TODO.md).

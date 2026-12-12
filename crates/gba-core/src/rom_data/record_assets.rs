@@ -38,8 +38,16 @@ enum Kind {
     Code,
     /// Quest item number; stored minus 375, with 0 for none.
     QuestItem,
+    /// Signed byte.
+    Signed,
+    /// Item given as a reward: a number, or one of the eight random lists.
+    RewardItem,
+    /// Law card given as a reward: 0 for none, or "random".
+    RewardCard,
     Flag,
     Names(&'static [&'static str]),
+    /// Names for a few codes that do not follow each other.
+    Codes(&'static [(u32, &'static str)]),
 }
 use Kind::*;
 
@@ -84,7 +92,15 @@ impl Field {
             Number(factor) => Value::Number((raw * factor).into()),
             UpTo(_) | Code => Value::Number(raw.into()),
             QuestItem => Value::Number(if raw == 0 { 0 } else { raw + 375 }.into()),
+            Signed => Value::Number((raw as u8 as i8).into()),
+            RewardItem if raw == 0xffff => Value::Text("random_mythril".into()),
+            RewardItem if raw > 0xfff0 => Value::Text(format!("random_{}", raw - 0xfff0)),
+            RewardCard if raw == 0xff => Value::Text("random".into()),
+            RewardItem | RewardCard => Value::Number(raw.into()),
             Flag => Value::Flag(raw != 0),
+            Codes(codes) => Value::Text(
+                codes.iter().find(|c| c.0 == raw).ok_or_else(|| format!("{}: unknown code {raw}", self.name))?.1.into(),
+            ),
             Names(names) => Value::Text(
                 names.get(raw as usize).ok_or_else(|| format!("{}: unknown code {raw}", self.name))?.to_string(),
             ),
@@ -117,10 +133,37 @@ impl Field {
                 n @ 376.. => Ok(n - 375),
                 _ => Err("must be 0 or a quest item from 376".into()),
             },
+            Signed => match value {
+                Value::Number(n) => i8::try_from(*n).ok(),
+                _ => None,
+            }
+            .map(|n| u32::from(n as u8))
+            .ok_or_else(|| "must be a number from -128 to 127".into()),
+            RewardItem => match value {
+                Value::Text(text) if text == "random_mythril" => Ok(0xffff),
+                Value::Text(text) => ["1", "2", "3", "4", "5", "6", "7"]
+                    .iter()
+                    .position(|n| text.strip_prefix("random_") == Some(n))
+                    .map(|i| 0xfff1 + i as u32)
+                    .ok_or_else(|| "must be an item, random_1 to random_7 or random_mythril".into()),
+                _ => number(LAST_ITEM),
+            },
+            RewardCard => match value {
+                Value::Text(text) if text == "random" => Ok(0xff),
+                Value::Text(_) => Err("must be a card number or random".into()),
+                _ => number(original().into_iter().filter(|n| *n != 0xff).max().unwrap_or(0)),
+            },
             Flag => match value {
                 Value::Flag(on) => Ok(u32::from(*on)),
                 _ => Err("must be true or false".into()),
             },
+            Codes(codes) => match value {
+                Value::Text(text) => codes.iter().find(|c| c.1 == text).map(|c| c.0),
+                _ => None,
+            }
+            .ok_or_else(|| {
+                format!("must be one of {}", codes.iter().map(|c| c.1).collect::<Vec<_>>().join(", "))
+            }),
             Names(names) => match value {
                 Value::Text(text) => names.iter().position(|n| n == text).map(|i| i as u32),
                 _ => None,
@@ -141,8 +184,45 @@ pub struct RecordTable {
     /// Text table that holds the record names; each record starts with its entry number.
     pub names: &'static str,
     fields: &'static [Field],
+    /// Bits the game's records use that are not editable, as (byte, bit mask, reason).
+    pub omitted: &'static [(usize, u8, &'static str)],
 }
 
+/// Highest story event or counter that an original mission names. The game keeps 1536 events
+/// and then byte counters, and does not check the number.
+const LAST_EVENT: u32 = 0x6ff;
+/// Last quest item; the item numbers after it name other things.
+const LAST_ITEM: u32 = 502;
+const SKILLS: &[&str] =
+    &["none", "combat", "magic", "smithing", "craft", "appraise", "gather", "negotiate", "track"];
+const CHANGES: &[&str] = &["none", "add", "subtract", "set"];
+/// First row of a list of candidates at 086E92DC, drawn by weight after the mission. The last row
+/// of a list offers nobody. `from_items` leaves the choice to the mission items used.
+const RECRUITS: &[(u32, &str)] = &[
+    (0, "from_items"),
+    (1, "default"),
+    (3, "human"),
+    (15, "bangaa"),
+    (23, "nu_mou"),
+    (32, "viera"),
+    (41, "moogle"),
+    (50, "fighters"),
+    (64, "mages"),
+    (80, "skirmishers"),
+    (94, "basic_jobs"),
+    (111, "advanced_jobs"),
+    (138, "eldena"),
+    (140, "littlevili"),
+    (142, "cheney"),
+    (144, "pallanza"),
+    (146, "quin"),
+    (148, "lini"),
+    (150, "ezel"),
+    (152, "babus"),
+    (154, "ritz"),
+    (156, "shara"),
+    (158, "cid"),
+];
 /// 0–4 as the damage code reads them.
 const AFFINITIES: &[&str] = &["weak", "normal", "nullify", "absorb", "resist"];
 
@@ -183,6 +263,31 @@ pub const JOBS: RecordTable = RecordTable {
         bits("affinity_dark", 0x15, 0, 3, Names(AFFINITIES)),
         byte("equipment_set", 0x2d, UpTo(34)),
         byte("job_requirement", 0x30, UpTo(19)),
+        byte("unarmed_attack", 0x33, Number(1)),
+        byte("ai_priority", 0x32, UpTo(100)),
+        bits("movement_mode", 0x2b, 0, 4, Code),
+        bits("movement_class", 0x2b, 4, 4, Code),
+    ],
+    omitted: &[
+        (0x00, 0xff, "name entry"),
+        (0x02, 0xff, "number that no known code reads"),
+        (0x04, 0xff, "race: it decides the jobs, abilities and equipment a unit can use"),
+        (0x05, 0xff, "marker of the four rows that stand for another job"),
+        (0x06, 0xff, "kind: 1 person, 2 monster"),
+        (0x07, 0xff, "sprite"),
+        (0x08, 0xff, "sprite"),
+        (0x09, 0xff, "second graphics number, not settled"),
+        (0x0a, 0xff, "second graphics number, not settled"),
+        (0x0b, 0xff, "sprite palettes"),
+        (0x0d, 0xff, "portrait palette"),
+        (0x0e, 0xff, "portrait"),
+        (0x0f, 0xff, "portrait graphic"),
+        (0x10, 0xff, "action ability set"),
+        (0x27, 0xff, "copy of growth_magic_resistance that no known code reads"),
+        (0x2c, 0xff, "used by two rows, not settled"),
+        (0x2e, 0xff, "first row of the ability list"),
+        (0x2f, 0xff, "last row of the ability list"),
+        (0x31, 0xff, "monster families for Morph; two bits are not settled"),
     ],
 };
 
@@ -198,7 +303,7 @@ pub const ABILITIES: RecordTable = RecordTable {
         byte("ap_cost", 0x03, Number(10)),
         byte("power", 0x0b, Number(1)),
         byte("element", 0x02, Names(&ELEMENTS)),
-        byte("weapon_required", 0x05, Code),
+        byte("weapon_required", 0x05, Names(&["none", "any", "spear", "bow"])),
         byte("horizontal_range", 0x06, Code),
         byte("vertical_range", 0x07, Code),
         byte("targeting_mode", 0x08, Code),
@@ -217,15 +322,25 @@ pub const ABILITIES: RecordTable = RecordTable {
         flag("beastmaster", 0x11, 2),
         flag("learnable_by_hit", 0x11, 3),
         flag("blocked_by_cover", 0x11, 4),
+        flag("ignore_confusion", 0x11, 5),
         flag("stealable", 0x11, 6),
         flag("return_magic", 0x11, 7),
         flag("throw", 0x12, 0),
         flag("absorb_mp_trigger", 0x12, 1),
         flag("physical", 0x12, 2),
         flag("morpher", 0x12, 3),
+        flag("allowed_in_link_battle", 0x12, 4),
         byte("ai_condition", 0x18, Code),
         byte("ai_behavior", 0x19, Code),
         byte("ai_priority", 0x1a, UpTo(100)),
+    ],
+    omitted: &[
+        (0x00, 0xff, "name entry"),
+        (0x01, 0xff, "name entry"),
+        (0x14, 0xff, "animation"),
+        (0x15, 0xff, "animation"),
+        (0x16, 0xff, "description entry"),
+        (0x17, 0xff, "description entry"),
     ],
 };
 
@@ -237,6 +352,9 @@ pub const MISSIONS: RecordTable = RecordTable {
     count: mission_records70::RECORD_COUNT,
     names: "strings/mission_names",
     fields: &[
+        bits("rank", 0x03, 4, 3, Number(1)),
+        bits("behavior", 0x02, 0, 3, Code),
+        bits("icon", 0x02, 3, 3, Names(&["dispatch", "battle", "free_area", "special"])),
         byte("information_fee", 0x3e, Number(200)),
         byte("reward_gil", 0x33, Number(200)),
         byte("reward_ap", 0x34, Number(10)),
@@ -249,24 +367,68 @@ pub const MISSIONS: RecordTable = RecordTable {
         byte("reward_gather_points", 0x30, Number(1)),
         byte("reward_negotiate_points", 0x31, Number(1)),
         byte("reward_track_points", 0x32, Number(1)),
+        bits("reward_item_1", 0x22, 0, 16, RewardItem),
+        bits("reward_item_2", 0x24, 0, 16, RewardItem),
+        byte("reward_card_1", 0x26, RewardCard),
+        byte("reward_card_2", 0x28, RewardCard),
+        byte("recruit", 0x35, Codes(RECRUITS)),
+        bits("month", 0x0e, 0, 3, Code),
+        bits("listing_days", 0x0e, 3, 8, Number(1)),
+        bits("condition_1", 0x05, 0, 16, UpTo(LAST_EVENT)),
+        byte("condition_1_value", 0x07, Number(1)),
+        bits("condition_2", 0x08, 0, 16, UpTo(LAST_EVENT)),
+        byte("condition_2_value", 0x0a, Number(1)),
+        bits("condition_3", 0x0b, 0, 16, UpTo(LAST_EVENT)),
+        byte("condition_3_value", 0x0d, Number(1)),
+        bits("on_success_1", 0x12, 0, 16, UpTo(LAST_EVENT)),
+        byte("on_success_1_change", 0x14, Names(CHANGES)),
+        byte("on_success_1_value", 0x15, Signed),
+        bits("on_success_2", 0x16, 0, 16, UpTo(LAST_EVENT)),
+        byte("on_success_2_change", 0x18, Names(CHANGES)),
+        byte("on_success_2_value", 0x19, Signed),
+        bits("on_failure_1", 0x1a, 0, 16, UpTo(LAST_EVENT)),
+        byte("on_failure_1_change", 0x1c, Names(CHANGES)),
+        byte("on_failure_1_value", 0x1d, Signed),
+        bits("on_failure_2", 0x1e, 0, 16, UpTo(LAST_EVENT)),
+        byte("on_failure_2_change", 0x20, Names(CHANGES)),
+        byte("on_failure_2_value", 0x21, Signed),
+        flag("repeatable", 0x41, 3),
+        byte("repeat_delay_days", 0x3f, Number(1)),
+        byte("retry_delay_days", 0x40, Number(1)),
+        flag("priority", 0x41, 0),
+        flag("hidden_in_clan_list", 0x42, 2),
+        flag("withdrawn_by_mission_383", 0x42, 4),
+        byte("event", 0x45, Code),
+        bits("territory", 0x02, 6, 6, UpTo(30)),
         bits("availability_days", 0x0f, 3, 8, UpTo(40)),
-        bits("clear_condition", 0x10, 3, 3, Code),
+        bits("clear_condition", 0x10, 3, 3, Names(&["battle", "days", "battles", "enemies", "none"])),
         bits("clear_count", 0x10, 6, 8, UpTo(99)),
         byte("required_item_1", 0x36, QuestItem),
         byte("required_item_2", 0x37, QuestItem),
-        bits("required_skill", 0x38, 0, 4, Code),
+        flag("consume_item_1", 0x41, 4),
+        flag("consume_item_2", 0x41, 5),
+        bits("required_skill", 0x38, 0, 4, Names(SKILLS)),
         bits("required_skill_level", 0x38, 4, 7, UpTo(50)),
         bits("dispatch_required_job", 0x39, 3, 6, UpTo(34)),
-        bits("dispatch_skill", 0x3a, 1, 4, Code),
+        bits("dispatch_skill", 0x3a, 1, 4, Names(SKILLS)),
         bits("dispatch_skill_level", 0x3a, 5, 7, UpTo(99)),
         bits("dispatch_favored_job", 0x3b, 4, 6, UpTo(34)),
         bits("dispatch_blocked_job", 0x3c, 2, 6, UpTo(34)),
+        byte("dispatch_excluded_item", 0x3d, QuestItem),
         bits("dispatch_threshold", 0x43, 0, 16, Number(1)),
         flag("cancellable", 0x41, 2),
         flag("hide_item_reward_1", 0x41, 6),
         flag("hide_item_reward_2", 0x41, 7),
         flag("hide_card_reward_1", 0x42, 0),
         flag("hide_card_reward_2", 0x42, 1),
+    ],
+    omitted: &[
+        (0x00, 0xff, "mission number"),
+        (0x01, 0xff, "mission number"),
+        (0x03, 0x80, "three-bit number on 21 missions; no known code uses it"),
+        (0x04, 0x03, "three-bit number on 21 missions; no known code uses it"),
+        (0x41, 0x02, "set on regular missions, not on encounters, defences and messages; no known code reads it"),
+        (0x42, 0x08, "story message: skips the usual arrival on the world map"),
     ],
 };
 

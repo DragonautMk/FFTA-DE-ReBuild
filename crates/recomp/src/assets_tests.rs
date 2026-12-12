@@ -70,7 +70,8 @@ fn version_1_item_mod_still_loads() {
     let items = read_edits(&folder).unwrap().items;
     assert_eq!(items[&1].kind.as_deref(), Some("sword"));
     assert_eq!(items[&1].flags.as_ref().unwrap().len(), 8);
-    assert_eq!((items[&1].r#move, items[&1].effects), (Some(-1), Some([1, 2, 3])));
+    assert_eq!(items[&1].r#move, Some(-1));
+    assert_eq!(items[&1].effects.as_ref().unwrap()[2], "halve_fire");
     assert_eq!(items[&362], Item { buy_price: Some(60), ..Default::default() });
 }
 
@@ -93,9 +94,9 @@ fn version_1_record_mods_still_load() {
     use gba_core::rom_data::record_assets::{TABLES, Value};
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     for (table, count, sparse, field, value) in [
-        (TABLES[0], 30, 2, "move", 5),
-        (TABLES[1], 33, 1, "mp_cost", 1),
-        (TABLES[2], 31, 3, "reward_gil", 800),
+        (TABLES[0], 34, 2, "move", 5),
+        (TABLES[1], 35, 1, "mp_cost", 1),
+        (TABLES[2], 70, 3, "reward_gil", 800),
     ] {
         let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
         let edits = &edits[table.id];
