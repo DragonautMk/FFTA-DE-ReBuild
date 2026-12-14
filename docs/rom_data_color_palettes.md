@@ -123,6 +123,18 @@ Copies agree except for one black in row 2 for LCD A, two colors at `B4C3A0` and
 `08139C44`, with a variant at `B56DB4`, and inside data at `40FDF0`, `B49A18` and `AE8754` to
 `AE89B2`. Which screens read those was not checked, and edits do not change them.
 
+The interface uses rows of the other two books, seen on screen by comparing each picture with every palette:
+
+| Row | Use | Copies: LCD A; LCD B; TV |
+|---|---|---|
+| Companion 11 | Messages and help | `B4BEE0`, `B53908`; `B4C6E0`, `B54108`; `B4C2E0`, `B53D08` |
+| Companion 12 | Windows and the panel of a unit | `B4BF00`, `B53928`; `B4C700`, `B54128`; `B4C300`, `B53D28` |
+| Supplemental 3, 11, 12 | Target panel, TO WIN, objective | None |
+
+Six colors of the messages differ in the LCD B copies. Not identified: companion rows 9 and 10, supplemental rows 0, 2, 5 to 7, 9, 10
+and 13 to 26. Supplemental row 1 is the pedestal of the placement screen, row 4 the starting cells and color 14 of row 8 the
+background of the panels.
+
 ## Lossless source model
 
 The [public module](../crates/gba-core/src/rom_data/color_mode_palettes.rs)

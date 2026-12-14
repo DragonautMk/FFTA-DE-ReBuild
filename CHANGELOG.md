@@ -19,6 +19,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change running water and other moving parts of the maps ([record](docs/changes/2026-12-14-mod-map-animations.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Load order of mods in the menu, and mods in debug copies ([record](docs/changes/2026-12-14-mod-load-order-and-debug-copies.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Mods change the words and colors of windows ([record](docs/changes/2026-12-14-mod-interface-words.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change instruments and add new ones ([record](docs/changes/2026-12-14-mod-instruments.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Story events and new dialogue lines in mods ([record](docs/changes/2026-12-14-mod-events.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change the clans met on the world map ([record](docs/changes/2026-12-14-mod-clans.json), [details](docs/changelog/2026-12.md))

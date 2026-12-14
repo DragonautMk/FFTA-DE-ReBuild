@@ -1,5 +1,5 @@
 //! Editable small pictures of the menus, one file each: item icons, interface icons, job
-//! labels and units. Format: docs/asset_pack.md.
+//! labels, units, window titles, objectives and signs of the status screen. Format: docs/asset_pack.md.
 use super::indexed_graphics::Archive;
 use super::palette_assets;
 use super::portrait_assets::Image;
@@ -11,7 +11,6 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 const COLORS: usize = 16;
-const TILE_BYTES: usize = 32;
 /// Size of the header of a palette table.
 const HEADER: usize = 4;
 /// The palettes an icon can choose, first in `palette_assets::first_mode`.
@@ -28,7 +27,7 @@ pub struct Set {
     pub ids: Range<usize>,
     /// Number of the archive's first picture.
     first: usize,
-    /// Size in tiles.
+    /// Size in tiles, where `Icons::shaped` does not give each picture its own.
     wide: usize,
     high: usize,
     /// One folder per language.
@@ -83,7 +82,44 @@ pub static MENU_UNITS: Set = Set {
     localized: false,
     base: 0,
 };
-pub static SETS: [&Set; 4] = [&ITEMS, &INTERFACE, &JOB_LABELS, &MENU_UNITS];
+/// Titles on the border of windows.
+pub static WINDOW_TITLES: Set = Set {
+    folder: "graphics/window_titles",
+    what: "title",
+    details: None,
+    ids: 0..30,
+    first: 0,
+    wide: 6,
+    high: 1,
+    localized: true,
+    base: 0,
+};
+/// What a battle asks for, on top of the screen.
+pub static OBJECTIVES: Set = Set {
+    folder: "graphics/objectives",
+    what: "objective",
+    details: None,
+    ids: 0..6,
+    first: 0,
+    // With a corner of the frame; `objective_shape` has the text.
+    wide: 14,
+    high: 4,
+    localized: true,
+    base: 0,
+};
+/// Short words, bars and digits of the status screen. The panel in battle takes HP, MP and JP.
+pub static STATUS_SIGNS: Set = Set {
+    folder: "graphics/status_signs",
+    what: "sign",
+    details: None,
+    ids: 0..33,
+    first: 0,
+    wide: 2,
+    high: 1,
+    localized: true,
+    base: 0,
+};
+pub static SETS: [&Set; 7] = [&ITEMS, &INTERFACE, &JOB_LABELS, &MENU_UNITS, &WINDOW_TITLES, &OBJECTIVES, &STATUS_SIGNS];
 
 impl Set {
     /// Folder of each language, or the only one.
@@ -96,13 +132,63 @@ impl Set {
     fn pixels(&self) -> usize {
         self.wide * self.high * 64
     }
-    /// Picture position of each pixel of the tiles, which go row by row.
+}
+
+/// The tiles that a picture shows, row by row. The others stay as they are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shape {
+    wide: usize,
+    tiles: Vec<usize>,
+}
+impl Shape {
+    /// The first tiles, in order.
+    pub fn new(wide: usize, high: usize) -> Self {
+        Self { wide, tiles: (0..wide * high).collect() }
+    }
+    fn size(&self) -> (usize, usize) {
+        (self.wide * 8, self.tiles.len() / self.wide * 8)
+    }
+    /// For each pixel of the picture, its pixel in the tiles.
     fn places(&self) -> impl Iterator<Item = usize> + '_ {
-        (0..self.pixels()).map(|i| {
-            let (tile, pixel) = (i / 64, i % 64);
-            (tile / self.wide * 8 + pixel / 8) * self.wide * 8 + tile % self.wide * 8 + pixel % 8
+        let (width, height) = self.size();
+        (0..width * height).map(move |at| {
+            let (x, y) = (at % width, at / width);
+            self.tiles[y / 8 * self.wide + x / 8] * 64 + y % 8 * 8 + x % 8
         })
     }
+}
+
+/// Width of a window title from the records that show it: tiles, first tile, title. One of
+/// them joins two titles and has no place for a first tile.
+pub fn title_shape(contexts: &[[u8; 3]], id: usize) -> Shape {
+    let shown = contexts.iter().filter(|[.., title]| usize::from(*title) == id);
+    let wide = shown.map(|[wide, first, _]| usize::from(wide + first)).filter(|wide| *wide <= WINDOW_TITLES.wide).max();
+    Shape::new(wide.filter(|wide| *wide != 0).unwrap_or(WINDOW_TITLES.wide), 1)
+}
+
+/// The digits from 9 to 28 are one above the other.
+pub fn sign_shape(id: usize) -> Shape {
+    if (9..29).contains(&id) { Shape::new(1, 2) } else { Shape::new(2, 1) }
+}
+
+/// The text of an objective inside its box of 24x4 squares: in the two middle rows, the
+/// squares whose tile appears only once.
+pub fn objective_shape(squares: &[u8]) -> Result<Shape, String> {
+    const WIDE: usize = 24;
+    const FIRST_TILE: usize = 0xe0;
+    let wrong = || "wrong box of an objective in the dataset".to_string();
+    let tiles: Vec<_> = squares.chunks_exact(2).map(|s| usize::from(u16::from_le_bytes([s[0], s[1]])) & 0x3ff).collect();
+    if tiles.len() != WIDE * 4 {
+        return Err(wrong());
+    }
+    let alone = |x: &usize| tiles.iter().filter(|tile| **tile == tiles[*x]).count() == 1;
+    let rows = [1, 2].map(|row| (row * WIDE..(row + 1) * WIDE).filter(alone).collect::<Vec<_>>());
+    let wide = rows[0].len();
+    if wide == 0 || !rows[1].iter().eq(rows[0].iter().map(|x| x + WIDE).collect::<Vec<_>>().iter()) || rows[0][wide - 1] - rows[0][0] != wide - 1 {
+        return Err(wrong());
+    }
+    let tiles = rows.concat().into_iter().map(|x| tiles[x].checked_sub(FIRST_TILE)).collect::<Option<_>>();
+    Ok(Shape { wide, tiles: tiles.ok_or_else(wrong)? })
 }
 
 /// What a details file says of an icon.
@@ -131,6 +217,7 @@ pub enum Choice<'a> {
 
 struct Picture {
     tiles: Vec<u8>,
+    shape: Shape,
     palette: usize,
     /// Offset of its row in the palette table, where its palette can change.
     row: Option<u32>,
@@ -193,9 +280,21 @@ impl Icons {
                     (colors.iter().position(|(other, _)| other == name).ok_or_else(|| wrong("palettes"))?, None)
                 }
             };
-            pictures.push(Picture { tiles, palette, row, name });
+            pictures.push(Picture { tiles, shape: Shape::new(set.wide, set.high), palette, row, name });
         }
         Ok(Self { set, folder, archive, pictures, colors })
+    }
+
+    /// Gives each picture its own shape.
+    pub fn shaped(mut self, shapes: Vec<Shape>) -> Result<Self, String> {
+        let tiles = self.set.wide * self.set.high;
+        if shapes.len() != self.pictures.len() || shapes.iter().any(|shape| shape.tiles.iter().any(|tile| *tile >= tiles)) {
+            return Err(format!("{}: wrong shapes in the dataset", self.folder));
+        }
+        for (picture, shape) in self.pictures.iter_mut().zip(shapes) {
+            picture.shape = shape;
+        }
+        Ok(self)
     }
 
     pub fn file(&self, id: usize) -> String {
@@ -212,16 +311,12 @@ impl Icons {
         std::iter::once([0; 3]).chain(words).collect()
     }
     fn pixels(&self, picture: &Picture) -> Vec<u8> {
-        let mut pixels = vec![0; self.set.pixels()];
-        for (i, at) in self.set.places().enumerate() {
-            pixels[at] = picture.tiles[i / 2] >> (i % 2 * 4) & 15;
-        }
-        pixels
+        picture.shape.places().map(|at| picture.tiles[at / 2] >> (at % 2 * 4) & 15).collect()
     }
 
     pub fn export_picture(&self, id: usize) -> Option<Image> {
         let picture = self.picture(id)?;
-        let (width, height) = (self.set.wide * 8, self.set.high * 8);
+        let (width, height) = picture.shape.size();
         Some(Image { width, height, colors: self.table(picture.palette), pixels: self.pixels(picture) })
     }
 
@@ -304,7 +399,7 @@ impl Icons {
 
     /// The palette with all the colors of a picture, and its tiles.
     fn build_picture(&self, original: &Picture, picture: &Image, chosen: Option<usize>) -> Result<(usize, Vec<u8>), String> {
-        let (width, height) = (self.set.wide * 8, self.set.high * 8);
+        let (width, height) = original.shape.size();
         if (picture.width, picture.height) != (width, height) || picture.pixels.len() != width * height {
             return Err(format!("the picture must be {width}x{height}, not {}x{}", picture.width, picture.height));
         }
@@ -322,9 +417,10 @@ impl Icons {
         for palette in std::iter::once(first).chain(others) {
             match numbers(&self.table(palette), picture, &before) {
                 Ok(pixels) => {
-                    let mut tiles = vec![0; self.set.wide * self.set.high * TILE_BYTES];
-                    for (i, at) in self.set.places().enumerate() {
-                        tiles[i / 2] |= pixels[at] << (i % 2 * 4);
+                    let mut tiles = original.tiles.clone();
+                    for (at, pixel) in original.shape.places().zip(pixels) {
+                        let shift = at % 2 * 4;
+                        tiles[at / 2] = tiles[at / 2] & !(15 << shift) | pixel << shift;
                     }
                     return Ok((palette, tiles));
                 }
@@ -448,5 +544,40 @@ mod tests {
         assert_eq!((segments.len(), segments[0].bytes.len(), segments[0].bytes[1]), (2, 645, 2));
         unit.colors[2] = [0, 0, 255];
         assert!(built(&unit).unwrap_err()[0].contains("palette red: 1 color(s)"));
+    }
+
+    /// Two columns of text in a box: the fill, the sides and the corners appear more than once.
+    #[test]
+    fn a_text_keeps_the_tiles_around_it() {
+        let mut squares = [0u16; 96];
+        squares[24..28].copy_from_slice(&[0x6108, 0x60e1, 0x60e2, 0x6508]);
+        squares[48..52].copy_from_slice(&[0x6908, 0x60f9, 0x60fa, 0x6d08]);
+        let bytes = |squares: &[u16]| squares.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let shape = objective_shape(&bytes(&squares)).unwrap();
+        assert_eq!(shape, Shape { wide: 2, tiles: vec![1, 2, 25, 26] });
+        squares[50] = 0x60f9;
+        assert!(objective_shape(&bytes(&squares)).is_err());
+
+        let mut tiles = vec![vec![0; 56 * 32]; 6];
+        (tiles[5][25 * 32], tiles[5][40 * 32]) = (0x21, 3);
+        let choice = Choice::Elsewhere(vec!["units/red".into(); 6]);
+        let folder = OBJECTIVES.folders()[3].clone();
+        let texts = Icons::from_parts(&OBJECTIVES, folder, 0x46b2a4, tiles, choice, vec![], colors()).unwrap().shaped(vec![shape; 6]).unwrap();
+        let mut text = texts.export_picture(5).unwrap();
+        assert_eq!((texts.file(5).as_str(), text.width, text.height), ("graphics/objectives/it/0005.png", 16, 16));
+        assert_eq!(text.pixels[8 * 16..8 * 16 + 2], [1, 2]);
+        (text.colors[1], text.pixels[8 * 16 + 1]) = ([255, 0, 0], 1);
+        let segments = texts.build(&Pictures::from([(5, text)]), &IconEdits::new(), &mut Extension::default()).unwrap();
+        // One more byte for each run of 128.
+        assert_eq!((segments[0].bytes[25 * 32 + 7], segments[0].bytes[40 * 32 + 11]), (0x11, 3));
+        assert_eq!((segments[0].bytes.len(), segments[1].offset), (56 * 32 + 14, 0x46b2a4 + 28));
+    }
+
+    #[test]
+    fn titles_and_signs_have_their_own_size() {
+        // Title 6 is also shown in two parts, and 18 beside 27.
+        let contexts = [[0, 0, 0], [4, 0, 0], [3, 0, 6], [2, 3, 6], [3, 0, 27], [6, 18, 27]];
+        assert_eq!([0, 6, 27, 9].map(|id| title_shape(&contexts, id).size()), [(32, 8), (40, 8), (24, 8), (48, 8)]);
+        assert_eq!([8, 9, 28, 29].map(|id| sign_shape(id).size()), [(16, 8), (8, 16), (8, 16), (16, 8)]);
     }
 }

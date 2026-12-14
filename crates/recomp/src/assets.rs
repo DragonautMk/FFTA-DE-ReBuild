@@ -392,7 +392,31 @@ impl Dataset {
             users.next().filter(|_| id < 52).map_or("units/blue", |user| &user.palette).to_string()
         };
         let choice = Choice::Elsewhere(set.ids.clone().map(palette).collect());
-        icons.push(Icons::new(set, folder(set), bank(0x3b5acc)?, choice, vec![], colors)?);
+        icons.push(Icons::new(set, folder(set), bank(0x3b5acc)?, choice, vec![], colors.clone())?);
+
+        // Help and notices stand on paper, the other titles on windows.
+        let title = |id| if id < 2 { "interface/message" } else { "interface/window" };
+        let sign = |id| if id == 1 { "units/red" } else { "units/blue" };
+        let signs = indexed.white_flowers.as_ref().ok_or_else(missing)?;
+        let objectives = [0x437300, 0x4483e4, 0x459e40, 0x46b2a4, 0x47c948].map(bank).into_iter().collect::<Result<Vec<_>, _>>()?;
+        let contexts: Vec<_> = indexed.contexts.iter().map(|c| [c.value, c.secondary_program, c.primary_program]).collect();
+        // The boxes of the objectives: 24x4 squares each, six per language.
+        let boxes: gba_core::rom_data::ui_raw_transfers::dynamic_fragments::Fragments = self.manifest.load(&self.directory, "graphics.dynamic-raw-fragments")?;
+        for (locale, boxes) in boxes.localized_queued.ok_or_else(missing)?.banks.iter().enumerate() {
+            let mut add = |set: &'static icon_assets::Set, archive, palette: &dyn Fn(usize) -> &'static str, shapes| {
+                let choice = Choice::Elsewhere(set.ids.clone().map(|id| palette(id).into()).collect());
+                icons.push(Icons::new(set, set.folders()[locale].clone(), archive, choice, vec![], colors.clone())?.shaped(shapes)?);
+                Ok::<_, String>(())
+            };
+            let set = &icon_assets::WINDOW_TITLES;
+            let shapes = set.ids.clone().map(|id| icon_assets::title_shape(&contexts, id)).collect();
+            add(set, &indexed.archives[locale], &title, shapes)?;
+            let set = &icon_assets::OBJECTIVES;
+            let shapes = boxes.source_bytes().chunks_exact(192).map(icon_assets::objective_shape).collect::<Result<_, _>>()?;
+            add(set, objectives[locale], &|_| "interface/objective", shapes)?;
+            let set = &icon_assets::STATUS_SIGNS;
+            add(set, &signs.archives[locale], &sign, set.ids.clone().map(icon_assets::sign_shape).collect())?;
+        }
         Ok(icons)
     }
 }

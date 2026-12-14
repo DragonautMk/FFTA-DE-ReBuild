@@ -586,12 +586,17 @@ them share three palettes, so one edit recolors many units.
 | `units/grey` | Seen on a unit that is hit; other uses not settled |
 | `special/mateus`, `adrammelech`, `ultima`, `exodus`, `famfrit`, `remedi` | That character only |
 | `special/totema_alternate` | A second version of Mateus, Adrammelech and Famfrit |
+| `interface/window` | Frames, titles and text of most windows. Colors 12 and 13 are the green of the frames |
+| `interface/message` | The paper boxes of help and questions. Color 4 is the paper |
+| `interface/objective`, `interface/objective_label` | The strip that says what to do when a battle begins, and TO WIN above it |
+| `interface/target` | The small panel of a unit while you choose a target |
 
 - Every list has 16 colors. The first is never drawn and stays `transparent`.
 - `lcd_a`, `lcd_b` and `tv` are the three values of the Color Mode option. `all` covers the modes
   that you leave out.
 - The console shows 32 levels per channel, so `#rrggbb` becomes the nearest color it has.
-- The game repeats the three common palettes inside the palettes of the menus, with a darker version
+- `interface/window` and `interface/message` have no `lcd_b`: the game uses the colors of `lcd_a` there too.
+- The game repeats the three common palettes and those two inside the palettes of the menus, with a darker version
   for units not selected in the party list. The build updates those too.
 - [Portraits](#change-a-portrait) have their own palettes. Weapons, effects and the other interface
   colors do too, not exported yet. Neither are special palettes 0 and 1, of units 77 to 80, which have no name.
@@ -650,9 +655,24 @@ These follow the same drawing rules as item icons.
 |---|---|---|
 | `graphics/interface_icons/` | 16x16 | 0000 to 0061, in the list below |
 | `graphics/job_labels/<locale>/` | 32x16 | The job in `data/jobs.json`, 2 to 43: its face and short name. 0044 says MONSTER and 0045 EXPERT |
+| `graphics/window_titles/<locale>/` | 8 high, 24 to 48 wide | 0000 HELP, 0001 NOTICE, 0002 MENU and so on: the titles on the border of windows |
+| `graphics/objectives/<locale>/` | 16 high, 96 to 176 wide | 0000 to 0005: what a battle asks for, shown when it begins. 0004 is still Japanese |
+| `graphics/status_signs/<locale>/` | 16x8, digits 8x16 | 0000 to 0032, in the list below |
 | `graphics/menu_units/` | 32x40 | 0000 to 0041 are jobs 2 to 43, in order. Then a frog, Marche, Mewt, Ritz, Doned, Montblanc, Babus, Ezel, Shara, Cid, a sign and a gate |
 
-The short names are part of the drawing, so a label has one file for each of `en`, `fr`, `de`, `it` and `es`.
+These words are part of the drawing, so there is one file for each of `en`, `fr`, `de`, `it` and `es`. Each title and
+objective has the size of its place on the screen, which differs between languages. Keep it.
+
+| Status signs | Picture |
+|---|---|
+| 0000 to 0002 | HP, MP and JP, also in the panel of the unit that acts |
+| 0003 to 0005 | Bar of HP and MP: left end, part that fills, full part. MP shows the same picture in red |
+| 0006 to 0008 | Lv, Exp and TO |
+| 0009 to 0018, 0019 to 0028 | The digits 0 to 9, twice: the second set is drawn 4 pixels lower |
+| 0029, 0030 | Battle(s), in two halves |
+| 0031, 0032 | A star with a slash, and two slashes |
+
+The panels in battle take Lv, Exp, TO and their digits from other pictures, not exported yet.
 
 Menu units stand in the party list and in the choice of a job. They are separate from the
 [sprites](#change-a-sprite) that walk on the map and on the unit screen, so a new look for a job needs both.
@@ -1166,6 +1186,9 @@ different ROM is refused.
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
   copies: [Color Mode palettes](rom_data_color_palettes.md#who-uses-each-palette).
+- Words of the interface: an unedited export builds an empty pack. In `recomp runc`, mirrored MENU, ACTION and NOTICE, mirrored
+  objectives, HP, MP, TO and digits show in a battle and on the status screen, with new colors for windows, messages and the
+  objective. Other languages were only exported, and looked at.
 - Animations: an unedited export of the 245 files, 3,070 actions, builds an empty pack. In `recomp runc`, in a clan
   fight: Cid shows two new frames, one in a free place and one in a new row, and changes every 30 sixtieths of a second as
   written. With all attacks and weapons twice as slow, the staff stays up longer, the hit and the damage come with the moved

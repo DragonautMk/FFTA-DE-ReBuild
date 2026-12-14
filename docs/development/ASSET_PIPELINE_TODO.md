@@ -141,7 +141,8 @@ in game.
   whether some event steps run.
 - [x] **Ability lists:** `data/ability_lists.json`, what each race, job and item teaches, and AP costs.
   [Format](../asset_pack.md#change-what-jobs-and-items-teach).
-- [ ] Other palettes: interface (27 rows of the supplemental book) and effects.
+- [x] Palettes of windows, messages, objectives and the target panel. Seen in battle.
+- [ ] Other palettes: effects, and the [rows without a known use](../rom_data_color_palettes.md#who-uses-each-palette).
   Export each one together with the pictures that use it.
 - [ ] Find the screens behind the
   [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
@@ -156,6 +157,9 @@ in game.
 - [x] **Other menu pictures:** 62 interface icons, 44 job labels in five languages, 54 menu units.
   Seen in the party list, job choice, item list and item page.
   [Format](../asset_pack.md#change-other-menu-pictures).
+- [x] **Words of the interface:** window titles, objectives and the signs of the status screen in five languages. Seen in battle.
+  [Format](../asset_pack.md#change-other-menu-pictures).
+- [ ] The interface pictures in the [other compressed format](../rom_data_ui_graphics.md): panels in battle, START, Dispatch and more.
 - [ ] The other indexed archives, listed in
   [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
 - [x] **Maps, ground:** `data/maps.json`, height and kind of each cell. Seen in the reachable cells.

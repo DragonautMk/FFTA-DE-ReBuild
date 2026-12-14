@@ -1044,6 +1044,17 @@ Read on 2026-12-14. These archives have the same format:
 89 lead to a sign and a gate, though their only users are Goblins and Jellies, which are never listed.
 The table at `3B58AC` would give the same palettes to the 54 units, but no reader is known.
 
-Not exported yet: `3B8C50` (the Mission sign in five languages), `3AED7C` (30 small units in three parts),
+Three groups have one archive per language, in the order en, fr, de, it, es:
+
+| Table | Pictures | Where they go |
+|---|---|---|
+| `71E57C` | 30 window titles of 6x1 tiles | The records at `3710D4` give width, first tile and title. Record 30 joins titles 18 and 27. Titles 0 and 1 use companion row 11, the others row 12 |
+| `3980AC` | 6 objectives of 56 tiles | Each has a map of 24x4 squares at the pointers of `397FBC`, tiles from `E0`. The text is in the two middle rows, with a different width and first tile in each; the rest of the tiles are the frame. Supplemental row 12 |
+| `395560` | 33 pictures of 2 tiles for the status screen | `08023C98` unpacks all of them to `06008A40`. From tile 18 there are 20 digits of 1x2 tiles |
+
+`0800537C` with a count of 0 unpacks every program, but still finds each one through the offset table, so a program can move.
+
+Not exported yet: the table `71E61C` (letters of 4x4 tiles for MISSION CLEARED and the like), `71E630` (their shadows),
+`71E658` (words for status effects), `3955D8` (names on the world map), `3B8C50` (the Mission sign in five languages), `3AED7C` (30 small units in three parts),
 `3BAFB4`, the 16 archives at `398E54` and those of the localized groups. `3B8FBC` (L and R buttons, INFO,
 REMOVE and other signs) has no known reader.

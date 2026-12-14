@@ -1,4 +1,4 @@
-//! Editable unit palettes: readable colors, and compilation of edits into asset-pack
+//! Editable palettes of units and interface: readable colors, and compilation of edits into asset-pack
 //! segments. Format and rules: docs/asset_pack.md.
 use super::color_mode_palettes::{Book, ColorModePalettes};
 use crate::asset_pack::Segment;
@@ -45,13 +45,25 @@ struct Row {
     row: u32,
     /// Whether other screens carry this palette in `COPIES`.
     copied: bool,
+    /// The same palette inside those of whole screens, with the modes that its own colors
+    /// serve: the game reads the windows of LCD B where it reads those of LCD A.
+    copies: [&'static [u32]; 3],
+    one_lcd: bool,
 }
 const fn unit(name: &'static str, row: u32, copied: bool) -> Row {
-    Row { name, book: Book::UnitBase, row, copied }
+    Row { name, book: Book::UnitBase, row, copied, copies: NONE, one_lcd: false }
 }
 const fn special(name: &'static str, row: u32) -> Row {
-    Row { name, book: Book::SpecialUnit, row, copied: false }
+    Row { name, book: Book::SpecialUnit, row, copied: false, copies: NONE, one_lcd: false }
 }
+/// Colors of windows and messages. The copies of both LCD modes follow `lcd_a`.
+const fn window(name: &'static str, row: u32, copies: [&'static [u32]; 3]) -> Row {
+    Row { name, book: Book::CompanionBase, row, copied: false, copies, one_lcd: true }
+}
+const fn battle(name: &'static str, row: u32) -> Row {
+    Row { name, book: Book::Supplemental, row, copied: false, copies: NONE, one_lcd: false }
+}
+const NONE: [&[u32]; 3] = [&[]; 3];
 /// Copies of the blue, red and green palettes, in that order, inside the palettes of whole
 /// screens: for LCD A, LCD B and TV. The party list and the unit screens load these.
 const COPIES: [&[u32]; 3] = [
@@ -88,6 +100,11 @@ const ROWS: &[Row] = &[
     special("special/famfrit", 6),
     special("special/remedi", 7),
     special("special/totema_alternate", 8),
+    window("interface/message", 11, [&[0xb4bee0, 0xb53908, 0xb4c6e0, 0xb54108], &[], &[0xb4c2e0, 0xb53d08]]),
+    window("interface/window", 12, [&[0xb4bf00, 0xb53928, 0xb4c700, 0xb54128], &[], &[0xb4c300, 0xb53d28]]),
+    battle("interface/target", 3),
+    battle("interface/objective_label", 11),
+    battle("interface/objective", 12),
 ];
 
 fn words(source: &ColorModePalettes, offset: u32) -> Result<[u16; COLORS], String> {
@@ -141,7 +158,8 @@ pub fn export(source: &ColorModePalettes) -> Result<Palettes, String> {
             let colors = |mode| -> Result<_, String> {
                 Ok(Some(texts(&words(source, row.book.source(mode, row.row))?)))
             };
-            let palette = Palette { all: None, lcd_a: colors(0)?, lcd_b: colors(1)?, tv: colors(2)? };
+            let lcd_b = if row.one_lcd { None } else { colors(1)? };
+            let palette = Palette { all: None, lcd_a: colors(0)?, lcd_b, tv: colors(2)? };
             Ok((row.name.to_string(), palette))
         })
         .collect()
@@ -187,7 +205,11 @@ pub fn build(source: &ColorModePalettes, edits: &Palettes) -> Result<Vec<Segment
             errors.push(format!("{place}: no such palette; choose one of {}", names.join(", ")));
             continue;
         };
-        for (mode, label, colors) in edit.modes() {
+        if row.one_lcd && edit.lcd_b.is_some() {
+            errors.push(format!("{place}: lcd_b always has the colors of lcd_a; leave it out"));
+            continue;
+        }
+        for (mode, label, colors) in edit.modes().filter(|(mode, ..)| !(row.one_lcd && *mode == 1)) {
             let mode = mode as u8;
             let offset = row.book.source(mode, row.row);
             let changes = words(source, offset).and_then(|original| Ok((original, parse(colors, &original)?)));
@@ -199,7 +221,8 @@ pub fn build(source: &ColorModePalettes, edits: &Palettes) -> Result<Vec<Segment
                 }
             };
             let copies = if row.copied { COPIES[usize::from(mode)] } else { &[] };
-            let bases = std::iter::once(offset).chain(copies.iter().map(|copy| copy + row.row * 32));
+            let copies = copies.iter().map(|copy| copy + row.row * 32).chain(row.copies[usize::from(mode)].iter().copied());
+            let bases = std::iter::once(offset).chain(copies);
             for base in bases {
                 segments.extend(changed_colors(base, &original, &edited));
             }
@@ -279,6 +302,17 @@ mod tests {
     }
 
     #[test]
+    fn the_windows_have_one_palette_for_both_lcd_modes() {
+        let segments = edited("interface/window", Palette { lcd_a: colors("#ff0000"), ..Default::default() }).unwrap();
+        let rows = [0x40f610, 0xb4bf00, 0xb53928, 0xb4c700, 0xb54128];
+        assert_eq!(segments.iter().map(|s| s.offset).collect::<Vec<_>>(), rows.map(|row| row + 4));
+        assert_eq!(edited("interface/window", Palette { all: colors("#ff0000"), ..Default::default() }).unwrap().len(), 8);
+        let error = edited("interface/message", Palette { lcd_b: colors("#ff0000"), ..Default::default() }).unwrap_err();
+        assert!(error[0].contains("leave it out"));
+        assert_eq!(edited("interface/objective", Palette { all: colors("#ff0000"), ..Default::default() }).unwrap().len(), 3);
+    }
+
+    #[test]
     fn mistakes_are_reported() {
         let error = |name, palette| edited(name, palette).unwrap_err().join("\n");
         assert!(error("units/pink", Palette::default()).contains("choose one of units/blue"));
@@ -312,5 +346,12 @@ mod tests {
             }
         }
         assert_eq!(different, 9);
+        // Only the messages of LCD B are a little darker.
+        for (row, mode, at) in ROWS.iter().flat_map(|row| (0..3).flat_map(move |mode| row.copies[mode].iter().map(move |at| (row, mode, *at)))) {
+            let palette = words(&source, row.book.source(mode as u8, row.row)).unwrap();
+            let copy = rom[at as usize..at as usize + 32].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+            let count = palette.iter().zip(copy).skip(1).filter(|(a, b)| (*a ^ b) & 0x7fff != 0).count();
+            assert_eq!(count, if [0xb4c6e0, 0xb54108].contains(&at) { 6 } else { 0 }, "copy at {at:06x}");
+        }
     }
 }

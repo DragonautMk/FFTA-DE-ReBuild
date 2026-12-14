@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-interface-words",
+ "title": "Mods change the words and colors of windows",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The export has the titles of windows, the objectives of battles and the signs and digits of the status screen, in five languages.",
+  "`data/palettes.json` has the colors of windows, messages, objectives and the target panel."
+ ],
+ "validation": [
+  "gba-core `icon_assets` and `palette_assets` pass, with the original ROM too; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`: changed titles, objective, signs, digits and colors show in a battle and on the status screen."
+ ],
+ "limitations": [
+  "The panels in battle take Lv, Exp, TO and their digits from pictures that are not exported yet.",
+  "Only English was tried in game. Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/icon_assets.rs",
+  "crates/gba-core/src/rom_data/palette_assets.rs",
+  "crates/recomp/src/assets.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_indexed_graphics.md"
+ ]
+}
