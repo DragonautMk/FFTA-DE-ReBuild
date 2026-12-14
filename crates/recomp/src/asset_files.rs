@@ -3,6 +3,7 @@ use crate::{asset_images, asset_sounds};
 use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
 use gba_core::rom_data::audio_assets::{self, Recordings, Samples};
+use gba_core::rom_data::song_assets::{Song, Songs};
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
@@ -169,6 +170,7 @@ pub struct FolderEdits {
     pub animations: Animations,
     pub events: Events,
     pub samples: Samples,
+    pub songs: Songs,
     pub recordings: Recordings,
     /// By table ID: jobs, abilities, missions, characters.
     pub records: BTreeMap<&'static str, RecordEdits>,
@@ -212,6 +214,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend(dataset.sprites()?.animated().map(sprite_assets::animation_name));
     names.extend(dataset.events()?.ids().map(event_assets::file_name));
     names.extend((0..dataset.audio()?.sample_count()).map(audio_assets::sample_name));
+    names.extend(dataset.audio()?.song_ids().into_iter().map(audio_assets::notes_name));
     Ok(names)
 }
 
@@ -242,6 +245,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     }
     if let Some(id) = map_picture_assets::layer_number(name) {
         return Ok((asset_images::encode(&dataset.map_pictures()?.export_layer(id)?)?, 1));
+    }
+    if let Some(id) = song_number(name) {
+        let song = dataset.audio()?.export_song(id).ok_or("no such song")?;
+        return Ok((song.to_midi(), 1));
     }
     if let Some(id) = sample_number(name) {
         let sound = dataset.audio()?.export_sample(id).ok_or("no such sample")?;
@@ -400,6 +407,10 @@ fn event_number(name: &str) -> Option<usize> {
 fn sample_number(name: &str) -> Option<usize> {
     file_number(name, audio_assets::SAMPLES_FOLDER, audio_assets::sample_name)
 }
+/// Number of a song whose notes a file holds.
+pub fn song_number(name: &str) -> Option<usize> {
+    file_number(name, audio_assets::SONGS_FOLDER, audio_assets::notes_name)
+}
 fn font_number(name: &str) -> Option<usize> {
     file_number(name, FONT_FOLDER, font_assets::sheet_name)
 }
@@ -478,6 +489,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             event_assets::FOLDER.to_string()
         } else if sample_number(&name).is_some() {
             audio_assets::SAMPLES_FOLDER.to_string()
+        } else if song_number(&name).is_some() {
+            audio_assets::SONGS_FOLDER.to_string()
         } else if let Some((set, ..)) = icon_place(&name) {
             set.folder.to_string()
         } else if let Some((_, table)) = text_place(&name) {
@@ -586,8 +599,12 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
                 edits.samples.insert(id, asset_sounds::decode(bytes)?);
                 Ok(())
             })
+        } else if let Some(id) = song_number(name) {
+            Song::from_midi(bytes).map(|song| {
+                edits.songs.insert(id, song);
+            })
         } else if name.starts_with(audio_assets::SONGS_FOLDER) {
-            audio_assets::song_place(name).ok_or("expected a name like 0001.wav or 0001_intro.wav".into()).and_then(|(id, intro)| {
+            audio_assets::song_place(name).ok_or("expected a name like 0001.mid, 0001.wav or 0001_intro.wav".into()).and_then(|(id, intro)| {
                 let recording = edits.recordings.entry(id).or_default();
                 *(if intro { &mut recording.intro } else { &mut recording.main }) = Some(asset_sounds::decode(bytes)?);
                 Ok(())

@@ -1,8 +1,9 @@
-//! Sounds in editable form: the samples of the instruments, and recordings that take the place of
-//! songs. Format: docs/asset_pack.md.
+//! Sounds in editable form: the samples of the instruments, the notes of the songs, and recordings
+//! that take the place of songs. Format: docs/asset_pack.md.
 use super::audio_directory::AudioDirectory;
 use super::audio_sequences::{AudioSequences, Code};
 use super::audio_tones::{AudioTones, PcmWave};
+use super::song_assets::{self, Song, Songs, WAITS};
 use crate::asset_pack::{Extension, Segment};
 use std::collections::BTreeMap;
 
@@ -21,11 +22,6 @@ const PROGRAMS: usize = 128;
 /// Frames written after the end of a note, which the next one replaces in time.
 const MARGIN: usize = 1;
 const LOOPED: u16 = 0x4000;
-/// Lengths a wait can have, as command numbers from 0x80.
-const WAITS: [usize; 49] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 30, 32, 36, 40,
-    42, 44, 48, 52, 54, 56, 60, 64, 66, 68, 72, 76, 78, 80, 84, 88, 90, 92, 96,
-];
 
 /// A sound as its file holds it.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,6 +76,9 @@ pub type Recordings = BTreeMap<usize, Recording>;
 pub fn sample_name(id: usize) -> String {
     format!("{SAMPLES_FOLDER}/{id:04}.wav")
 }
+pub fn notes_name(id: usize) -> String {
+    format!("{SONGS_FOLDER}/{id:04}.mid")
+}
 /// Song number of a recording, and whether it is the part before.
 pub fn song_place(name: &str) -> Option<(usize, bool)> {
     let stem = name.strip_prefix(SONGS_FOLDER)?.strip_prefix('/')?.strip_suffix(".wav")?;
@@ -119,6 +118,13 @@ impl Audio {
     pub fn sample_count(&self) -> usize {
         self.tones.pcm_waves.len()
     }
+    /// Songs that can be exported as notes.
+    pub fn song_ids(&self) -> Vec<usize> {
+        (0..self.directory.songs.len()).filter(|id| self.export_song(*id).is_some()).collect()
+    }
+    pub fn export_song(&self, id: usize) -> Option<Song> {
+        song_assets::read(&self.directory, &self.sequences, id)
+    }
     pub fn export_sample(&self, id: usize) -> Option<Sound> {
         let wave = self.tones.pcm_waves.get(id)?;
         Some(Sound {
@@ -135,11 +141,25 @@ impl Audio {
         })
     }
 
-    pub fn build(&self, samples: &Samples, recordings: &Recordings, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(&self, samples: &Samples, songs: &Songs, recordings: &Recordings, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
         for (id, sound) in samples {
             if let Err(error) = self.build_sample(*id, sound, extension, &mut segments) {
                 errors.push(format!("{}: {error}", sample_name(*id)));
+            }
+        }
+        for (id, song) in songs {
+            // As the file would be read, so that an unchanged one changes nothing.
+            let original = self.export_song(*id).and_then(|original| Song::from_midi(&original.to_midi()).ok());
+            if original.as_ref() == Some(song) {
+                continue;
+            }
+            let built = match recordings.contains_key(id) {
+                true => Err("there is also a recording of this song; keep one of the two".into()),
+                false => self.build_song(*id, song, extension, &mut segments),
+            };
+            if let Err(error) = built {
+                errors.push(format!("{}: {error}", notes_name(*id)));
             }
         }
         for (id, recording) in recordings {
@@ -196,6 +216,21 @@ impl Audio {
             let tone = self.tones.tone(*tone).ok_or("a missing instrument uses it")?;
             segments.push(Segment { offset: tone.source_offset + 4, bytes: place.to_le_bytes().to_vec() });
         }
+        Ok(())
+    }
+
+    fn build_song(&self, id: usize, song: &Song, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+        let place = self.directory.songs.get(id).ok_or("no such song")?;
+        let header = |id| self.directory.header(id).filter(|header| !header.track_addresses.is_empty());
+        // A free number gets the instruments and the echo of the first song.
+        let header = header(place.header_id).or_else(|| header(self.directory.songs[0].header_id)).ok_or("no such song")?;
+        let capacity = self.directory.players.get(usize::from(place.player_index)).ok_or("no such song")?.track_capacity;
+        song.check(&self.tones, header.tone_bank_address, capacity.into())?;
+        // Many editors drop the marks.
+        let whole = song.repeat.is_none() && self.repeats(place.header_id);
+        let song = Song { repeat: if whole { Some(0) } else { song.repeat }, ..song.clone() };
+        let address = song.add(header, extension, segments)?;
+        segments.push(Segment { offset: place.source_offset, bytes: address.to_le_bytes().to_vec() });
         Ok(())
     }
 

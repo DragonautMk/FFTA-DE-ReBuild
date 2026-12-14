@@ -808,9 +808,46 @@ the build stops and names them.
 
 ## Change the music
 
-`audio/songs/0036.wav` replaces song 36 with a recording. The folder is not part of an export, because the
-game has no recordings: its songs are notes for the [instruments](#change-a-sound). `music` in
+`audio/songs/` holds one file for each song: `0036.mid` has its [notes](#notes-of-a-song), and you can put a
+[recording](#recordings) such as `0036.wav` in its place. `music` in
 [`data/battles.json`](#change-the-units-of-a-battle) tells the song of each battle.
+
+Songs 0 to 99 are music, with 1, 18, 43, 44, 46 and 50 to 99 free. Give a free number notes or a recording, and choose it as
+`music`. Two mods that change the same song are a conflict, and the later one gives all its files. One mod cannot
+change the notes of a song and also give its recording.
+
+### Notes of a song
+
+The 45 songs are exported as MIDI files, which any music editor opens. The instruments are the ones of the game, so
+an editor plays the right notes with the wrong sounds. Any MIDI file of type 0 or 1 is accepted back.
+
+| In the MIDI file | In the game |
+|---|---|
+| Channel | One part of the song, up to 16. Channel 10 is like the others, not a drum set |
+| Program | Number of the [instrument](#change-a-sound), counted from 0 |
+| Marks `[` and `]` | Start and end of the part that repeats. `loopStart` and `loopEnd` work too |
+| Tempo | Whole steps of 2 beats in a minute, from 2 to 510 |
+| Controllers 7 and 11 | Volume; the game has one, so the two multiply |
+| Controller 10, pitch wheel | Side, pitch |
+| Controller 6 after 101 and 100 at 0, or 20 | Range of the pitch wheel in half tones; 2 if missing |
+| Controllers 1, 21, 26 | Vibrato: depth, speed, and wait before it starts |
+| Controller 22 | What the vibrato moves: 0 pitch, 1 volume, 2 side |
+| Controller 24 | Fine pitch, 64 in the middle |
+| Controller 33 | Importance of a part when too many notes play together |
+
+- **Time:** the game counts 24 steps in a quarter note. Times between two steps move to the nearest one.
+- **Repeating:** an editor may drop the marks. A song that repeats in the original then repeats as a whole; the others play once.
+  Where the song starts again, volume, instrument and the other settings return to what they were there the first time.
+- **Instruments:** the songs use 2 to 10, 20, 21, 30, 40, 41, 43 to 46, 48 to 50, 60, 61, 63 to 67, 70, 102, 105 and 112 to 115. The build
+  stops if a number has no instrument, or if a note is outside the range of 10, 20, 30, 50, 64, 65 or 70, and says which ones exist.
+  Some instruments sound an octave away from the written note: 10 plays an octave higher.
+- **Together:** the game plays 8 notes of samples at once, sounds of the battle included, and one for each of the simple waves 102 to 115.
+- **Ignored:** the pedal, the effects of the editor, and every controller that is not in the table.
+- One silent part of song 38 is not exported.
+
+### Recordings
+
+A WAV file replaces the notes. It is not part of an export, because the game has no recordings.
 
 - **File:** PCM WAV, 8 to 32 bits or floating point, one or two channels, 1,000 to 192,000 samples in a second. The game
   plays 15,768 in a second with 8 bits, so sounds above 7,500 Hz are lost.
@@ -823,12 +860,9 @@ game has no recordings: its songs are notes for the [instruments](#change-a-soun
 - **Two channels** are heard with **Enhanced** [audio](audio_controls.md). The game's own mixer plays their average.
   They take twice the space, unless they are equal.
 - **Space:** one channel takes about 0.95 MB for a minute. All the larger data of all active mods shares 16 MiB, so about 17 minutes.
-- **New songs:** numbers 1, 18, 43, 44, 46 and 50 to 99 are free. Give them a recording and choose them as `music`.
 
-Songs 0 to 99 are music, with 169 to 199, 247, 248, 265 to 274 and 512 to 599 empty; the others are sounds, such as
-steps and spells. A recording can replace a sound in the same way.
-
-Two mods that replace the same song are a conflict, and the later one gives both the song and its intro.
+Songs from 100 are sounds, such as steps and spells, with 169 to 199, 247, 248, 265 to 274 and 512 to 599 empty. A recording can
+replace a sound in the same way. So can notes, with fewer channels and other instruments, but the original notes of sounds are not exported.
 
 ## Change a sound
 
@@ -843,7 +877,7 @@ Two channels become one.
 - To play once a sample that repeats, end it with some silence and loop the silence.
 - A longer sample is fine. It moves to the shared space.
 
-Two mods can change different samples. The volume curve of an instrument, its notes and the four simple wave sounds are not editable yet.
+Two mods can change different samples. The volume curve of an instrument, its range of notes and the simple waves are not editable yet.
 
 ## Text tables
 
@@ -900,6 +934,7 @@ the cartridge. Longer text therefore never overwrites its neighbours.
 | Archives | the whole archive, rebuilt | the root literal of the original selector routine |
 | Dialogue | the whole bank, rebuilt | every top and variant offset that selects the bank |
 | Samples | a sample longer than the original | the wave pointer of each instrument that uses it |
+| Notes of a song | a track for each channel and a header | the entry of the song in the song directory |
 | Recordings | notes of at least 4 seconds, their instruments, two tracks and a header | the entry of the song in the song directory |
 
 A recording is a row of notes that follow each other without a gap, because the game forgets the notes that
@@ -1018,6 +1053,9 @@ different ROM is refused.
   music had nearly the same volume as the original, and the Enhanced mixer accepted it (correlation 0.98). With 272 samples
   rewritten at twice the rate and length the same scene sounds the same (correlation 0.998). The
   exported 277 samples give an empty pack.
+- Notes: each of the 45 songs gives the same notes, at the same time, after it becomes a MIDI file and is compiled again. In
+  `recomp frames` on Linux, song 36 compiled again sounds like the original in a clan fight (correlation 0.97 to 1). A tune written
+  from nothing, as an editor saves it with 480 ticks for each quarter note, played its 16 notes in order and started again without a gap.
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
@@ -1033,5 +1071,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window.
 - No Windows or Wine run of this feature.
-- Palettes of the interface and of effects, and notes and instruments of the songs.
+- Palettes of the interface and of effects, and instruments of the songs.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

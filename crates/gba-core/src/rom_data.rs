@@ -21,6 +21,7 @@ pub mod bg_transfers;
 pub mod text_short;
 pub mod text_catalogs;
 pub mod audio_assets;
+pub mod song_assets;
 pub mod event_assets;
 pub mod font_assets;
 pub mod icon_assets;

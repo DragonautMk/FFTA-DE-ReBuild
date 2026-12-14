@@ -263,12 +263,20 @@ fn mods_add_frames_and_steps_to_one_sprite() {
 }
 
 #[test]
-fn recordings_of_one_song_do_not_mix() {
+fn files_of_one_song_do_not_mix() {
     let mods = vec![
         ("first".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![1]), ("audio/songs/0011_intro.wav".into(), vec![2])])),
         ("second".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![3]), ("audio/samples/0001.wav".into(), vec![4])])),
     ];
     let (files, conflicts) = merge(mods, |_| Ok(vec![4]), |_| Ok(None)).unwrap();
     assert_eq!(files, Files::from([("audio/songs/0011.wav".into(), vec![3])]));
-    assert_eq!(conflicts, ["audio/songs/0011.wav: second replaces first"]);
+    assert_eq!(conflicts, ["audio/songs/0011: second replaces first"]);
+
+    // Notes take the place of a recording, unless they are the original ones.
+    let notes = |bytes| ("notes".to_string(), Files::from([("audio/songs/0011.mid".into(), vec![bytes])]));
+    let recording = ("recording".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![3])]));
+    let merge = |mods| merge(mods, |_| Ok(vec![4]), |_| Ok(None)).unwrap();
+    assert_eq!(merge(vec![recording.clone(), notes(4)]), (recording.1.clone(), vec![]));
+    let (files, conflicts) = merge(vec![recording, notes(5)]);
+    assert_eq!((files, conflicts), (notes(5).1, vec!["audio/songs/0011: notes replaces recording".to_string()]));
 }

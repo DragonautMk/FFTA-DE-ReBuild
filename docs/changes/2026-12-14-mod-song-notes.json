@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-song-notes",
+ "title": "Mods change the notes of the songs",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The 45 songs are exported as `audio/songs/NNNN.mid` and accepted back from any MIDI editor, with the part that repeats, tempo, instruments and controllers.",
+  "A free song number accepts a MIDI file as well as a recording.",
+  "Notes, recording and intro of one song come from the same mod; the build refuses changed notes and a recording of the same song in one mod."
+ ],
+ "validation": [
+  "gba-core `song_assets` and `audio_assets` pass; with the private ROM every song gives the same notes after MIDI and back. recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp frames`: song 36 compiled again correlates 0.97 to 1 with the original sound, and a tune written from nothing plays its notes in order and repeats."
+ ],
+ "limitations": [
+  "An editor plays the right notes with its own sounds, not the ones of the game.",
+  "The notes of the sound effects are not exported. Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/audio_assets.rs",
+  "crates/gba-core/src/rom_data/audio_assets_tests.rs",
+  "crates/gba-core/src/rom_data/song_assets.rs",
+  "crates/gba-core/src/rom_data/song_assets_tests.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md"
+ ]
+}

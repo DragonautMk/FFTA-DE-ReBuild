@@ -456,11 +456,16 @@ fn merge(
     let mut result = Files::new();
     for (id, files) in mods {
         for (name, bytes) in files {
-            if let Some((song, _)) = audio_assets::song_place(&name) {
-                // The intro and the rest of a recording come from the same mod.
-                let place = format!("{}/{song:04}.wav", audio_assets::SONGS_FOLDER);
+            // Notes, recording and intro of a song come from the same mod.
+            let song = |name: &str| audio_assets::song_place(name).map(|(song, _)| song).or(asset_files::song_number(name));
+            if let Some(number) = song(&name) {
+                // A free number has no original.
+                if name.ends_with(".mid") && original(&name).is_ok_and(|original| original == bytes) {
+                    continue;
+                }
+                let place = format!("{}/{number:04}", audio_assets::SONGS_FOLDER);
                 if merger.owners.get(&place) != Some(&id) {
-                    let old = |name: &String| audio_assets::song_place(name).is_some_and(|(other, _)| other == song);
+                    let old = |name: &String| song(name) == Some(number);
                     merger.claim(&place, &id, Some(false));
                     result.retain(|name, _| !old(name));
                 }

@@ -1,4 +1,4 @@
-use super::super::audio_directory::{Header, Song};
+use super::super::audio_directory::{Header, Player, Song};
 use super::super::audio_sequences::{DriverTables, Instruction, Track};
 use super::super::audio_tones::Tone;
 use super::*;
@@ -26,7 +26,7 @@ fn audio() -> Audio {
         directory: AudioDirectory {
             player_source_offset: 0,
             directory_source_offset: 0,
-            players: vec![],
+            players: vec![Player { id: 0, source_offset: 0, player_address: 0, tracks_address: 0, track_capacity: 2, opaque09: 0, priority_gate: 0 }],
             songs: (0..3).map(song).collect(),
             headers: (0..3).map(header).collect(),
             red_spring_sounds: None,
@@ -56,7 +56,7 @@ fn audio() -> Audio {
     }
 }
 fn samples(id: usize, sound: Sound) -> Result<Vec<Segment>, Vec<String>> {
-    audio().build(&[(id, sound)].into(), &Recordings::new(), &mut Extension::default())
+    audio().build(&[(id, sound)].into(), &Songs::new(), &Recordings::new(), &mut Extension::default())
 }
 fn word(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
@@ -137,7 +137,7 @@ fn tone(rate: u32, seconds: f64, pitch: f64) -> Vec<f32> {
     (0..(f64::from(rate) * seconds) as usize).map(|i| (i as f64 / f64::from(rate) * pitch * std::f64::consts::TAU).sin() as f32 * 0.5).collect()
 }
 fn record(song: usize, recording: Recording) -> Result<Vec<Segment>, Vec<String>> {
-    audio().build(&Samples::new(), &[(song, recording)].into(), &mut Extension::default())
+    audio().build(&Samples::new(), &Songs::new(), &[(song, recording)].into(), &mut Extension::default())
 }
 
 #[test]
