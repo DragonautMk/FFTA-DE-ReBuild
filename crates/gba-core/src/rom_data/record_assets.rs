@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, text_assets};
+use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,6 +66,54 @@ const MOVEMENT_MODES: &[(u32, &str)] = &[(0, "none"), (1, "walk"), (2, "fly"), (
 const MOVEMENT_CLASSES: &[(u32, &str)] = &[(0, "none"), (1, "dry"), (2, "wade"), (3, "water_walk"), (4, "hover"), (5, "climb")];
 const TARGETING_MODES: &[(u32, &str)] =
     &[(0, "none"), (1, "cursor"), (2, "everyone"), (3, "around_user"), (4, "breath"), (5, "pierce"), (6, "line"), (7, "rush")];
+
+/// Routines at 083AD638: whether a unit takes the effect.
+const EFFECT_TARGETS: &[(u32, &str)] = &[
+    (0, "none"), (2, "blade_holders"), (3, "tossed_side"), (4, "tossed_side_not_undead"), (5, "fallen_not_undead"),
+    (6, "user"), (8, "anyone"), (9, "level_digit_of_user_not_undead"), (10, "level_digit_of_user_undead"),
+    (11, "level_multiple_of_3"), (12, "level_multiple_of_5_not_undead"), (13, "level_multiple_of_5_undead"),
+    (14, "level_digit_of_day"), (15, "enemies"), (16, "enemy_people"), (17, "allies"), (18, "others"),
+    (19, "not_undead"), (20, "people"), (21, "not_dragons"), (22, "undead"), (23, "monsters"), (24, "dragons"),
+    (25, "coverable_allies"), (26, "soul_monsters"), (27, "not_judges"), (28, "judges"),
+];
+/// Routines at 083AD7E4: what happens to it.
+const EFFECT_ACTIONS: &[(u32, &str)] = &[
+    (0, "none"), (1, "reset_turn"), (2, "quicken"), (3, "raise_all_stats"), (4, "doom_archer"), (5, "swap_hp_mp"),
+    (6, "reduce_hp"), (7, "add_jp"), (8, "damage_mp"), (9, "restore_mp"), (10, "astra"), (11, "cure"), (12, "frog"),
+    (13, "cure_frog"), (14, "cover"), (15, "pay_gil"), (16, "draw_weapon"), (17, "advice"), (18, "change_element"),
+    (19, "stop"), (20, "speed_down"), (21, "damage"), (22, "disable"), (23, "cure_disable"), (24, "immobilize"),
+    (25, "cure_immobilize"), (26, "push"), (27, "berserk"), (28, "hastebreak"), (29, "aim_vitals"), (30, "acid"),
+    (31, "regen"), (32, "reflect"), (33, "auto_life"), (34, "reveal"), (35, "blind"), (36, "cure_blind"),
+    (37, "mow_down"), (38, "restore_hp"), (39, "revive_fully"), (40, "steal_money"), (41, "confuse"), (42, "doom"),
+    (43, "bad_breath"), (44, "remove"), (45, "sleep"), (46, "petrify"), (47, "cure_petrify"), (48, "lower_defenses"),
+    (49, "destroy_armor"), (50, "kill"), (51, "slow"), (52, "haste"), (53, "dispel"), (54, "soundwave"),
+    (55, "expert_guard"), (56, "silence"), (57, "cure_silence"), (58, "hibernate"), (59, "steal"), (60, "conceal"),
+    (61, "poison"), (62, "cure_poison"), (63, "zombie"), (64, "cure_zombie"), (65, "munch"), (66, "destroy_weapon"),
+    (67, "drop_weapon"), (68, "revive"), (69, "attack_down"), (70, "boost"), (71, "addle"), (72, "defense_down"),
+    (73, "defense_up"), (74, "capture"), (75, "hurl"), (76, "magic_down"), (77, "resistance_down"),
+    (78, "resistance_up"), (79, "cure_all"), (80, "charm"), (81, "change_law"), (82, "protect"), (83, "shell"),
+    (84, "defend"), (86, "control"), (87, "morph"), (88, "abate"), (89, "bind"), (90, "give_jp"),
+    (91, "clear_yellow_card"), (92, "yellow_card"),
+];
+/// Routines at 083AD6AC. The other codes do the same as 1 (2, 17, 20, 27, 28) or 4 (5, 6).
+const EFFECT_CHANCES: &[(u32, &str)] = &[
+    (0, "never"), (1, "always"), (3, "hit_near_death"), (4, "if_first_hit"), (7, "if_second_hit"), (8, "remove"),
+    (9, "gaze"), (10, "hit"), (11, "hit_doubled"), (12, "hit_halved"), (13, "hit_thrown"), (14, "steal"),
+    (15, "steal_ability"), (16, "destroy"), (18, "drop_weapon"), (19, "capture"), (21, "status"),
+    (22, "support_not_protected"), (23, "support"), (24, "status_if_first_hit"), (25, "status_if_second_hit"),
+    (26, "status_halved"), (29, "status_any"), (30, "morph"), (31, "hit_not_protected"),
+];
+/// Routines at 083AD72C; 14 does the same as 3. Codes 28 and 29 are not used.
+const EFFECT_AMOUNTS: &[(u32, &str)] = &[
+    (0, "none"), (1, "jp"), (2, "fixed_30"), (3, "fixed_999"), (4, "half_hp"), (5, "quarter_hp"), (6, "steal_jp"),
+    (7, "steal_accessory"), (8, "steal_ability"), (9, "steal_gil"), (10, "damage_x4"), (11, "random_part_of_hp"),
+    (12, "damage_random"), (13, "gil_by_max_hp"), (15, "steal_armor"), (16, "steal_helmet"),
+    (17, "steal_exp"), (18, "same_as_before"), (19, "quarter_of_before"), (20, "max_hp"), (21, "nine_tenths_of_hp"),
+    (22, "max_mp"), (23, "defeated_x10"), (24, "damage_slight"), (25, "hp_of_user"), (26, "lost_hp_of_user"),
+    (27, "steal_shield"), (30, "damage"), (31, "damage_x2"), (32, "gil_by_damage"), (33, "damage_to_mp"),
+    (34, "fixed_80"), (35, "healing"), (36, "thrown_item"), (37, "steal_weapon"), (38, "hurled_item"), (39, "drain"),
+    (40, "full_hp"), (41, "half_of_full_hp"), (42, "recoil"), (43, "damage_x3"), (44, "damage_half"),
+];
 
 pub(super) struct Field {
     pub name: &'static str,
@@ -383,10 +431,10 @@ pub const ABILITIES: RecordTable = RecordTable {
         byte("targeting_mode", 0x08, Named(TARGETING_MODES)),
         byte("horizontal_area", 0x09, Named(&[(64, "all"), (128, "line")])),
         byte("vertical_area", 0x0a, UpTo(63)),
-        byte("effect_1", 0x0c, UpTo(208)),
-        byte("effect_2", 0x0d, UpTo(208)),
-        byte("effect_3", 0x0e, UpTo(208)),
-        byte("effect_4", 0x0f, UpTo(208)),
+        byte("effect_1", 0x0c, UpTo(LAST_EFFECT)),
+        byte("effect_2", 0x0d, UpTo(LAST_EFFECT)),
+        byte("effect_3", 0x0e, UpTo(LAST_EFFECT)),
+        byte("effect_4", 0x0f, UpTo(LAST_EFFECT)),
         flag("self_target", 0x10, 0),
         flag("offensive", 0x10, 5),
         flag("ignore_reaction", 0x10, 6),
@@ -607,6 +655,24 @@ pub const CLANS: RecordTable = RecordTable {
         (0x1a, 0xff, "its own number, that no known code reads"),
     ],
 };
+/// What the effects of abilities are made of. Several abilities share one.
+pub const EFFECTS: RecordTable = RecordTable {
+    id: "effects",
+    schema: "ffta-effects-1",
+    source: records4::SOURCE,
+    record_bytes: records4::RECORD_BYTES,
+    count: records4::RECORD_COUNT,
+    names: "",
+    fields: &[
+        byte("target", 0x00, Named(EFFECT_TARGETS)),
+        byte("action", 0x01, Named(EFFECT_ACTIONS)),
+        byte("chance", 0x02, Named(EFFECT_CHANCES)),
+        byte("amount", 0x03, Named(EFFECT_AMOUNTS)),
+    ],
+    omitted: &[],
+};
+/// The last two rows are empty, and no ability uses them.
+const LAST_EFFECT: u32 = records4::RECORD_COUNT as u32 - 1;
 /// Last row of the four text tables of meetings, `archives/archive_02` to `archive_05`.
 const LAST_MEETING: u32 = 50;
 /// 0 goes on like `settled`.
@@ -618,7 +684,7 @@ const LAST_CARD: u32 = 177;
 const FIRST_CHARACTER: u32 = 128;
 const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
 
-pub const TABLES: [&RecordTable; 6] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS];
+pub const TABLES: [&RecordTable; 7] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS];
 
 impl RecordTable {
     fn record<'a>(&self, source: &'a [u8], id: usize) -> Option<&'a [u8]> {
@@ -626,11 +692,20 @@ impl RecordTable {
     }
     /// The field that only helps to find a record.
     fn label(&self) -> &'static str {
-        if self.names.is_empty() { "missions" } else { "name" }
+        match self.id {
+            "scenes" => "missions",
+            "effects" => "abilities",
+            _ => "name",
+        }
     }
     /// Entry of the record's name in the `names` table; 0 where there is no such table.
     pub fn name_entry(&self, source: &[u8], id: usize) -> Option<usize> {
-        let first = if self.id == CHARACTERS.id { usize::from(metadata14::FIRST_ID) } else { 1 };
+        let first = match self.id {
+            "characters" => usize::from(metadata14::FIRST_ID),
+            // The places that an ability does not use hold effect 1, which does nothing.
+            "effects" => 2,
+            _ => 1,
+        };
         let record = self.record(source, id).filter(|_| id >= first)?;
         if self.names.is_empty() {
             return Some(0);
@@ -690,7 +765,12 @@ impl RecordTable {
                 if key == self.label() {
                     let same = matches!(value, Value::Text(text) if text_assets::same_text(text, &label));
                     if !same && self.names.is_empty() {
-                        errors.push(format!("{place}: missions is only a label; `scene` in data/missions.json chooses the scene"));
+                        let chosen = if self.id == EFFECTS.id {
+                            "`effect_1` to `effect_4` in data/abilities.json choose the effects"
+                        } else {
+                            "`scene` in data/missions.json chooses the scene"
+                        };
+                        errors.push(format!("{place}: {key} is only a label; {chosen}"));
                     } else if !same {
                         errors.push(format!(
                             "{place}: name is only a label here; edit entry {:04} of text/<locale>/{}.json",

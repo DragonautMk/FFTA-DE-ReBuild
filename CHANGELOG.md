@@ -25,6 +25,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Mods redraw panels and signs of the interface ([record](docs/changes/2026-12-14-mod-interface-sheets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change instruments and add new ones ([record](docs/changes/2026-12-14-mod-instruments.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Story events and new dialogue lines in mods ([record](docs/changes/2026-12-14-mod-events.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Effects of abilities in words, and new ones ([record](docs/changes/2026-12-14-mod-effects.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change the clans met on the world map ([record](docs/changes/2026-12-14-mod-clans.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Animations and new frames of sprites in mods ([record](docs/changes/2026-12-14-mod-animations-and-new-frames.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw interface icons, job labels and menu units ([record](docs/changes/2026-12-14-menu-picture-assets.json), [details](docs/changelog/2026-12.md))

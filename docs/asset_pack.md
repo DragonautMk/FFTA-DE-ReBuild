@@ -190,7 +190,7 @@ Shoes with one of these effects win over the job. Both fields also have `none`, 
 | `vertical_range` | Greatest difference of height, 0 for no limit, or `weapon` |
 | `horizontal_area` | How many cells it hits: 1, 2, 4, 5 for a cross, 13 for a cross with two steps; `line`, `all` |
 | `vertical_area` | Greatest difference of height inside the area, 0 for no limit |
-| `effect_1` to `effect_4` | Effect numbers |
+| `effect_1` to `effect_4` | What it does, in this order: [numbers of effects](#effects-of-an-ability) from 2 to 210, or 1 for none |
 | `self_target`, `offensive`, `physical`, `reflectable`, `stealable`, `ignore_confusion`, `allowed_in_link_battle` and 8 other switches | `true` or `false` |
 | `announcement` | [Message](rom_data_gameplay.md#the-list-is-the-post-action-banner-queue) that may appear after the action, such as "The laws have changed!". The game checks first that it applies |
 | `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
@@ -211,6 +211,96 @@ The fields must agree, so copy all five from an ability that works as you want. 
 `none` belongs to Doublecast, which opens another list.
 
 The numbers that earlier exports wrote for these words, such as 64 for `all`, still work.
+
+#### Effects of an ability
+
+`effect_1` to `effect_4` point to `data/effects.json`, schema `ffta-effects-1`. They are applied in that order. 1 is no effect.
+Each effect from 0002 to 0210 answers four questions:
+
+```json
+{
+  "schema": "ffta-effects-1",
+  "effects": {
+    "0209": { "target": "anyone", "action": "damage", "chance": "hit", "amount": "half_hp" },
+    "0210": { "target": "user", "action": "poison", "chance": "if_first_hit", "amount": "none" }
+  }
+}
+```
+
+An ability with `effect_1` 209 and `effect_2` 210 takes half of the target's HP, and poisons the user if it hits.
+
+- **Abilities share effects.** `abilities` is a label with the first six that use one, and how many more there are. Effect 0063 is
+  the plain damage of 89 abilities, so to change one ability, give it another effect.
+- **0209 and 0210 are empty**, and no ability uses the effects without a label. They are the places for new effects.
+- The animation stays that of the ability, with the words it shows. Abate with another effect still says "Stop".
+- The computer-controlled units judge an ability by its actions, so they should know how to use a new mix. We have not seen it in game.
+
+`target`: which of the units in the area take the effect. Only `judges` reaches a judge.
+
+| Value | Units |
+|---|---|
+| `anyone`, `user`, `others` | All, the user, all but the user |
+| `enemies`, `allies`, `enemy_people` | By side, seen from the user. People are the units that are not monsters |
+| `undead`, `not_undead` | Undead units are hurt by healing: Cure has one effect for each group |
+| `people`, `monsters`, `dragons`, `not_dragons` | By kind |
+| `fallen_not_undead` | Knocked out units, for revival. The common ones above need a unit that stands |
+| `level_multiple_of_3`, `level_multiple_of_5_not_undead`, `level_multiple_of_5_undead` | By level |
+| `level_digit_of_user_not_undead`, `level_digit_of_user_undead` | The last digit of the level is that of the user's |
+| `level_digit_of_day` | The last digit of the level is that of the day of the month |
+| `tossed_side`, `tossed_side_not_undead` | One of the two sides, as for the Gadgeteer's coin |
+| `blade_holders` | Who carries a blade, for Resonate |
+| `coverable_allies`, `soul_monsters`, `not_judges`, `judges`, `none` | Cover; the monsters of a Morpher's soul; Friend; Abate; nobody |
+
+`chance`: whether it happens.
+
+| Value | Chance |
+|---|---|
+| `always`, `never` | 100%, 0% |
+| `hit`, `hit_doubled`, `hit_halved` | The usual accuracy; twice and half of it |
+| `hit_not_protected` | The usual accuracy; never on bosses and other protected units |
+| `hit_thrown`, `hit_near_death` | Throw and Hurl; only when the user has a tenth of their HP or less |
+| `status` | Accuracy of bad statuses, where immunity and `status_defense` count |
+| `status_halved`, `status_any` | Half of it; 100% if at least one status can work |
+| `support`, `support_not_protected` | 100% if the target can have the status; the second never on protected units |
+| `if_first_hit`, `if_second_hit` | 100% if that effect of the same ability worked |
+| `status_if_first_hit`, `status_if_second_hit` | The same, then the chance of `status` |
+| `steal`, `steal_ability`, `destroy`, `drop_weapon` | The actions with the same names |
+| `remove`, `capture`, `gaze`, `morph` | Oust and Parley; Capture; Stare, which needs the two face to face; a Morpher's souls |
+
+`amount`: how much. `power` of the ability counts in `damage`, `healing` and what comes from them.
+
+| Value | Quantity |
+|---|---|
+| `none` | For statuses and whatever has no quantity |
+| `damage`, `damage_x2`, `damage_x3`, `damage_x4`, `damage_half` | The usual damage, multiplied |
+| `damage_random`, `damage_slight` | From half to one and a half times; a tenth of the user's level and a few points |
+| `healing`, `drain`, `damage_to_mp` | The usual healing; damage up to what the target has; the same for MP |
+| `half_hp`, `quarter_hp`, `random_part_of_hp`, `nine_tenths_of_hp` | Of the HP the target has now. The third goes from a quarter to three quarters |
+| `max_hp`, `max_mp` | All the HP or MP of the target |
+| `full_hp`, `half_of_full_hp` | The same for a revived unit |
+| `hp_of_user`, `lost_hp_of_user` | The HP of the user now; those lost |
+| `same_as_before`, `quarter_of_before`, `recoil` | Part of what the effect before did. `recoil` is a quarter, at least 1 |
+| `fixed_30`, `fixed_80`, `fixed_999` | Always that number |
+| `defeated_x10` | Ten times the units that the target has defeated, for Karma |
+| `jp` | JP given by the judges' abilities and JP Gift |
+| `thrown_item`, `hurled_item`, `gil_by_damage`, `gil_by_max_hp` | Throw; Hurl; Mug; Aim: Wallet |
+| `steal_weapon`, `steal_shield`, `steal_armor`, `steal_helmet`, `steal_accessory`, `steal_ability`, `steal_gil`, `steal_exp`, `steal_jp` | What the action `steal` takes |
+
+`action`: what happens. `damage`, `restore_hp`, `damage_mp`, `restore_mp`, `drain` effects and `reduce_hp` need an `amount`.
+
+| Group | Values |
+|---|---|
+| HP, MP and JP | `damage`, `restore_hp`, `damage_mp`, `restore_mp`, `reduce_hp`, `swap_hp_mp`, `hurl`, `doom_archer`, `revive`, `revive_fully`, `kill`, `add_jp`, `give_jp` |
+| Bad statuses | `poison`, `blind`, `silence`, `sleep`, `confuse`, `charm`, `berserk`, `frog`, `petrify`, `stop`, `slow`, `disable`, `immobilize`, `doom`, `addle`, `zombie`, `bind`, `bad_breath`, `aim_vitals`, `acid` |
+| Good statuses | `haste`, `protect`, `shell`, `regen`, `reflect`, `auto_life`, `astra`, `boost`, `advice`, `expert_guard`, `conceal`, `defend`, `hibernate`, `quicken`, `cover` |
+| Statistics | `attack_down`, `magic_down`, `defense_up`, `defense_down`, `resistance_up`, `resistance_down`, `speed_down`, `lower_defenses`, `raise_all_stats`, `mow_down` |
+| Remedies | `cure`, `cure_all`, `cure_poison`, `cure_blind`, `cure_silence`, `cure_frog`, `cure_petrify`, `cure_zombie`, `cure_disable`, `cure_immobilize` |
+| Remove statuses | `dispel`, `soundwave`, `hastebreak` |
+| Equipment and gil | `steal`, `steal_money`, `destroy_weapon`, `destroy_armor`, `drop_weapon`, `draw_weapon`, `munch`, `pay_gil` |
+| Others | `push`, `reset_turn`, `remove`, `capture`, `control`, `morph`, `change_element`, `change_law`, `reveal`, `abate`, `yellow_card`, `clear_yellow_card`, `none` |
+
+Some originals have a number in place of a word. `chance` 5 does the same as `if_first_hit`, 27 and 28 the same as `always`,
+`amount` 14 the same as `fixed_999`, and `target` 1 takes everyone who stands.
 
 **Missions**
 
@@ -1248,6 +1338,10 @@ different ROM is refused.
   [read in the original code](rom_data_gameplay.md#job-ability-and-mission-field-names), not tried.
   The remaining names come from the same two sources as the items.
 
+- Effects: an unedited export builds an empty pack. In `recomp runc`, Cid used Abate on himself with other effects: 0209 with
+  `fixed_30` took 30 HP, 0063 with `fixed_999` knocked him out, and 0209 with `half_hp` then 0210 with `poison` and `if_first_hit` left
+  him at 270 of 540 and poisoned. With `judges` neither worked. The other words were read in the original routines, and
+  no computer-controlled unit was seen with a changed effect.
 - Ability lists: an unedited export builds an empty pack. In `recomp runc`, with Firaga and Giga Flare
   in two places of the bangaa list, the White Monk's page and battle menu show them, and Firaga was cast
   with its animation and damage. New job runs, item lessons and AP costs were not tried in game; the

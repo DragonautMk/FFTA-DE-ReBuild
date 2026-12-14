@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-effects",
+ "title": "Effects of abilities in words, and new ones",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/effects.json` holds the 209 effects that abilities are made of: which units take them, what happens, with what chance and how much. Words replace the bare numbers of `effect_1` to `effect_4`.",
+  "Effects 0209 and 0210 were empty, and abilities can now name them, so a mod can make new effects without changing those of other abilities.",
+  "Each effect has a label with the abilities that use it."
+ ],
+ "validation": [
+  "gba-core `record_assets` passes, with the original ROM too; recomp `asset` 27 and `mods` 18 pass. A new export and one made before this change both build an empty pack.",
+  "Linux `recomp runc`, battle 272, Cid using Abate on himself: new effects took 30 HP, then half of the HP followed by poison. `fixed_999` in effect 0063 knocked him out, and with `judges` nothing happened."
+ ],
+ "limitations": [
+  "Most words were read in the original routines and not tried with an edit. No computer-controlled unit was seen using a changed effect. Not tried on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-effects-1/data/effects.json"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_gameplay.md"
+ ]
+}

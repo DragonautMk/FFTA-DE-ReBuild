@@ -100,6 +100,12 @@ fn values_are_checked() {
     assert_eq!(ok(&ABILITIES, "horizontal_range", number(6))[0].bytes, [6]);
     assert_eq!(ok(&ABILITIES, "horizontal_range", number(128))[0].bytes, ok(&ABILITIES, "horizontal_range", text("weapon"))[0].bytes);
     assert!(error(&ABILITIES, 1, "horizontal_range", number(16)).contains("must be one of 0 to 15, direction, weapon"));
+    let effect = RecordEdits::from([(2, Edit::from([("amount".into(), text("healing")), ("target".into(), text("allies"))]))]);
+    let built = EFFECTS.build(&source(&EFFECTS), &effect, |_| Ok("Cure".into())).unwrap();
+    assert_eq!(built, [Segment { offset: EFFECTS.source + 8, bytes: vec![17] }, Segment { offset: EFFECTS.source + 11, bytes: vec![35] }]);
+    assert!(error(&EFFECTS, 1, "amount", number(0)).contains("no such entry"));
+    let wrong = EFFECTS.build(&source(&EFFECTS), &[(2, Edit::from([("abilities".into(), text("Fire"))]))].into(), |_| Ok("Cure".into()));
+    assert!(wrong.unwrap_err()[0].contains("`effect_1` to `effect_4`"));
     assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));
 }
 
@@ -118,7 +124,7 @@ fn original_tables_round_trip() {
             let fields = table.export(source, id, "Sample").unwrap_or_else(|e| panic!("{} {id}: {e}", table.id));
             // The characters start at 2, and the clans have two groups of numbers.
             let Some(fields) = fields else {
-                assert!(table.id == CHARACTERS.id && id == 1 || table.id == CLANS.id && (51..115).contains(&id), "{} {id}", table.id);
+                assert!(table.id == CHARACTERS.id && id == 1 || table.id == CLANS.id && (51..115).contains(&id) || table.id == EFFECTS.id && id == 1, "{} {id}", table.id);
                 continue;
             };
             let edit = fields.0.into_iter().map(|(k, v)| (k.to_string(), v)).collect();

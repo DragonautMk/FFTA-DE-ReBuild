@@ -1,0 +1,7 @@
+{
+  "schema": "ffta-effects-1",
+  "effects": {
+    "0005": { "abilities": "Sample", "target": "tossed_side", "action": "shell", "chance": "support", "amount": "none" },
+    "0209": { "target": "enemies", "action": "poison", "chance": 5 }
+  }
+}

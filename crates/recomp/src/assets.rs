@@ -19,6 +19,7 @@ use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
 use gba_core::rom_data::event_assets::EventSources;
 use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::parameter_records27::ParameterRecords27;
+use gba_core::rom_data::records4::Records4;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
@@ -32,7 +33,7 @@ use gba_core::rom_data::obj_graphics::Graphics;
 use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
-use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, CLANS, JOBS, MISSIONS, SCENES};
+use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, CLANS, EFFECTS, JOBS, MISSIONS, SCENES};
 use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
@@ -93,7 +94,7 @@ pub struct Dataset {
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
-    pub records: [Vec<u8>; 6],
+    pub records: [Vec<u8>; 7],
     directory: PathBuf,
     manifest: Manifest,
     /// Read on first use: most mods change no sprite, and their data is large.
@@ -181,11 +182,32 @@ impl Dataset {
         let missions = self.records[2].chunks_exact(MISSIONS.record_bytes).enumerate().filter(|(_, mission)| usize::from(mission[0x45]) == scene);
         missions.filter_map(|(id, _)| MISSIONS.name_entry(&self.records[2], id)).map(|entry| self.sources().markup(table, 0, entry)).collect()
     }
+    /// The abilities that have an effect: the first ones by name, then how many more.
+    fn abilities_with(&self, effect: usize) -> Result<String, String> {
+        const SHOWN: usize = 6;
+        let (mut names, mut more) = (Vec::new(), 0);
+        for (id, ability) in self.records[1].chunks_exact(ABILITIES.record_bytes).enumerate().skip(1) {
+            if !ability[0x0c..0x10].iter().any(|number| usize::from(*number) == effect) {
+                continue;
+            }
+            let name = self.record_name(&ABILITIES, &self.records[1], id)?;
+            match names.len() {
+                _ if name == "-" || names.contains(&name) => {}
+                SHOWN => more += 1,
+                _ => names.push(name),
+            }
+        }
+        let more = if more == 0 { String::new() } else { format!(" and {more} more") };
+        Ok(names.join(", ") + &more)
+    }
     /// English name of a record, the label shown beside its number.
     pub fn record_name(&self, table: &RecordTable, source: &[u8], id: usize) -> Result<String, String> {
         let entry = table.name_entry(source, id).ok_or("no such record")?;
         if table.id == SCENES.id {
             return Ok(self.missions_of(id)?.join(", "));
+        }
+        if table.id == EFFECTS.id {
+            return self.abilities_with(id);
         }
         if table.id == CHARACTERS.id && entry == 0 {
             return Ok(String::new());
@@ -332,8 +354,11 @@ impl Dataset {
             let start = usize::from(record.index) * CLANS.record_bytes;
             clans[start..start + CLANS.record_bytes].copy_from_slice(&record.source_bytes());
         }
+        let effects: Records4 = manifest.load(directory, "gameplay.linked-records4")?;
+        effects.validate()?;
+        let effects = effects.records.iter().flat_map(|record| record.source_bytes()).collect();
         let mut dataset = Self {
-            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes, clans],
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes, clans, effects],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,
