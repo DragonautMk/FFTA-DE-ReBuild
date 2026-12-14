@@ -4,7 +4,8 @@ use super::script_text::{self, ScriptText, TopTarget};
 use super::text_catalogs::{Program, ProgramUnit, TextCatalogs, ARCHIVE_READERS};
 use super::text_short::{self, Encoding, Text};
 use crate::asset_pack::{Extension, Segment};
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 /// Locale codes of original language IDs 0–4.
@@ -23,6 +24,8 @@ pub const STRING_TABLES: [&str; 9] = [
 ];
 /// Distance from each archive reader to the Thumb literal with its root, per language.
 const ARCHIVE_ROOT_LITERALS: [u32; 5] = [84, 72, 48, 56, 64];
+/// The dialogue table whose lines every event can show.
+const COMMON_LINES: usize = 50;
 const GUEST_ROM: u32 = 0x0800_0000;
 const SPACE: u8 = 0x73;
 const NEWLINE: u8 = 0x6e;
@@ -239,6 +242,24 @@ impl TextSources<'_> {
             _ => self.programs(table, language).map_or(0, <[_]>::len),
         }
     }
+    /// Lines that a dialogue table can have: the numbers from 240 stand for the common ones.
+    fn line_limit(table: Table) -> usize {
+        match table {
+            Table::Dialogue(COMMON_LINES) => 16,
+            Table::Dialogue(_) => 240,
+            _ => 0,
+        }
+    }
+    /// Lines that edits add after the original ones of a dialogue table, in any language.
+    fn added_lines(&self, edits: &Edits, table: Table) -> BTreeSet<usize> {
+        let of = |language| edits.get(&(table, language)).into_iter().flat_map(BTreeMap::keys).copied();
+        (0..LOCALES.len()).flat_map(of).filter(|entry| (self.entry_count(table, 0)..Self::line_limit(table)).contains(entry)).collect()
+    }
+    /// Entries of a dialogue table once the edits are made.
+    pub fn line_count(&self, edits: &Edits, table: usize) -> usize {
+        let table = Table::Dialogue(table);
+        self.added_lines(edits, table).last().map_or_else(|| self.entry_count(table, 0), |last| last + 1)
+    }
     pub fn units(&self, table: Table, language: usize, entry: usize) -> Result<Vec<ProgramUnit>, String> {
         match table {
             Table::Strings(id) => string_units(self.string(id, language, entry).ok_or("no such entry")?),
@@ -278,7 +299,18 @@ impl TextSources<'_> {
         let mut errors = Vec::new();
         let mut out = Output { segments: Vec::new(), extension };
         let mut dialogue_capacity = None;
-        for (&(table, language), entries) in edits {
+        // A new line appears in every language; where it is not translated, the first one counts.
+        let mut edits = Cow::Borrowed(edits);
+        let tables: BTreeSet<Table> = edits.keys().map(|(table, _)| *table).collect();
+        for table in tables {
+            for entry in self.added_lines(&edits, table) {
+                let line = (0..LOCALES.len()).find_map(|language| edits.get(&(table, language))?.get(&entry).cloned());
+                for (language, line) in (0..LOCALES.len()).zip(std::iter::repeat(line)) {
+                    edits.to_mut().entry((table, language)).or_default().entry(entry).or_insert_with(|| line.unwrap_or_default());
+                }
+            }
+        }
+        for (&(table, language), entries) in edits.iter() {
             let place = format!("{}/{}", LOCALES.get(language).unwrap_or(&"?"), table.name());
             let capacity = match table {
                 Table::Dialogue(_) => *dialogue_capacity.get_or_insert_with(|| self.capacity(table)),
@@ -286,9 +318,11 @@ impl TextSources<'_> {
             };
             let mut changed = BTreeMap::new();
             for (&entry, markup) in entries {
-                let units = self.units(table, language, entry).and_then(|original| {
+                let added = entry >= self.entry_count(table, language) && entry < Self::line_limit(table);
+                let original = if added { Ok(None) } else { self.units(table, language, entry).map(Some) };
+                let units = original.and_then(|original| {
                     let units = from_markup(markup, letters)?;
-                    if units == original {
+                    if Some(&units) == original.as_ref() {
                         return Ok(None);
                     }
                     let length = expanded_length(&units);
@@ -369,8 +403,11 @@ impl TextSources<'_> {
         let programs = self.programs(table, language).ok_or("no such table")?;
         let mut index = Vec::new();
         let mut body = Vec::new();
-        let start = (programs.len() + 1) * 2;
-        for (entry, original) in programs.iter().enumerate() {
+        let count = changed.keys().last().map_or(0, |last| last + 1).max(programs.len());
+        let start = (count + 1) * 2;
+        for entry in 0..count {
+            // Numbers left free between new lines show the first line.
+            let original = programs.get(entry).or(programs.first()).ok_or("empty table")?;
             while (start + body.len()) % 4 != 0 {
                 body.push(0);
             }

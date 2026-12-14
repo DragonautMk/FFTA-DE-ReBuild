@@ -4,6 +4,7 @@ use crate::asset_files::{self, Files};
 use crate::asset_images;
 use crate::assets::{self, Dataset};
 use gba_core::rom_data::audio_assets;
+use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
 use serde::Deserialize;
@@ -590,10 +591,11 @@ impl Merger {
             } else if Some(value) != original {
                 self.claim(&path, id, target.get(key).map(|old| old == value));
                 target[key] = value.clone();
-                // An action repeats another one or has its own steps; the later mod decides.
-                if path.starts_with(sprite_assets::ANIMATIONS_FOLDER) && (key == "same_as" || value.is_array()) {
+                // An action or an event repeats another one or has its own content; the later mod decides.
+                let repeats = path.starts_with(sprite_assets::ANIMATIONS_FOLDER) || path.starts_with(event_assets::FOLDER);
+                if repeats && (key == "same_as" || value.is_array()) {
                     let fields = target.as_object_mut().unwrap();
-                    let rivals: Vec<_> = fields.keys().filter(|other| *other != "shows" && (*other == "same_as") != (key == "same_as")).cloned().collect();
+                    let rivals: Vec<_> = fields.keys().filter(|other| !["shows", "texts", "missions"].contains(&other.as_str()) && (*other == "same_as") != (key == "same_as")).cloned().collect();
                     for other in rivals {
                         fields.remove(&other);
                         let place = path.strip_suffix(key.as_str()).unwrap_or(&path);

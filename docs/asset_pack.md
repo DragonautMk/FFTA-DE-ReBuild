@@ -684,6 +684,74 @@ Standing and walking repeat. Most other actions stop at their last step.
 Weapons have actions 00, 01 and 02, for the same three heights. Actions 32 and 35 belong to statuses that we
 have not identified. The others are in story scenes or not identified.
 
+## Change an event
+
+`data/events/0001.json` to `0233.json`, schema `ffta-events-1`, hold what happens in a story scene and at
+the start and the end of a battle: who speaks, who moves, where the camera goes. A few numbers have no file,
+because the game has no commands for them.
+
+```json
+{
+  "schema": "ffta-events-1",
+  "event": {
+    "texts": "dialogue/bank_01",
+    "commands": [
+      {"do": "camera_to_unit", "unit": 2, "kind": 0, "time": 2},
+      {"do": "say", "text": 3, "unit": 2, "place": "auto"},
+      {"do": "if_flag", "flag": 589, "label": "skip"},
+      {"do": "act", "unit": 2, "action": 12, "value": 0},
+      {"do": "stand", "unit": 2},
+      {"label": "skip"},
+      {"do": "leave", "how": 5}
+    ]
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `missions` | The missions that use the event. Only a label, to find the one you want |
+| `texts` | The [text table](#text-tables) of its lines. `mission_lines` means `dialogue/bank_51` to `76`, where each mission has 24 lines: number = (mission number − 1, last digit) × 24 + line |
+| `commands` | What happens, in order. The file holds the whole list: copy the original and edit it |
+| `same_as` | The event has the commands of another one, and follows your changes to that one. Give it its own `commands` to separate it |
+
+The commands run one after another. A `label` marks a place; `jump`, `run`, `start` and the `if_` commands
+lead to it. `run` starts the commands at a label while the others go on, until their `end`, and `wait_tasks`
+waits for all of them.
+
+| Commands | Use |
+|---|---|
+| `say` | A line of a unit, with its portrait. `text` is the number of the entry in `texts`; 240 and above are the common lines of `dialogue/bank_50`, from its entry 0. `place`: `auto`, `top_left`, `top_right`, `bottom_left`, `bottom_right` |
+| `show_text`, `ask` | A line without a unit, a question |
+| `wait`, `wait_long` | Wait, in sixtieths of a second |
+| `camera_to_unit`, `camera_to` | Move the camera |
+| `place_unit`, `move_to_cell`, `remove_unit`, `hide_unit`, `show_unit` | Who is on the map, and where |
+| `turn`, `turn_to`, `set_facing` | Directions: 0 to 3, the order of `facing` in [battles](#change-the-units-of-a-battle) |
+| `act`, `start_action`, `stand` | Play an [action](#change-an-animation) of the sprite and wait for it, play it without waiting, go back to standing |
+| `slide_unit`, `slide_to_cell`, `raise_unit`, `jump_unit`, `jump_to_cell`, `shift_unit` | Move a unit by pixels or to a cell. With `by_time` 1, `time` is how long it takes, otherwise how fast it goes |
+| `set_path`, `walk` | A straight way between two cells, kept under a number from 0 to 15, and a unit that walks it |
+| `fade`, `tint_unit`, `aim_effect`, `start_effect`, `wait_effect` | Darken and lighten the screen, color a unit, show the effect of a spell |
+| `play_song`, `fade_song`, `play_sound` | [Music and sounds](#change-the-music). Song 255 is the one of the battle |
+| `set_flag`, `if_flag` | Remember something in the save, and ask for it |
+| `if_unit`, `if_unit_able`, `if_health_above`, `if_all_out` | Ask about the units |
+| `end`, `leave` | End these commands, leave the event |
+
+A `unit` is a number of `data/characters.json` when that character is there. From 128 on, it is a place that
+the event fills itself, with `place_unit` or `choose_unit`; 255 is the unit that `choose_unit` picked.
+[All 115 commands](rom_data_scripts.md#commands-by-name) are listed with what we know. Names such as `command_48`
+stand for what we have not understood: keep them where they are.
+
+| Rule | Reason |
+|---|---|
+| A unit that is not on the map must not speak, move or be followed by the camera | The game does not check it: the camera went off the map in our trial |
+| The last command is `end`, `leave`, `change_state` or `jump` | The game would go on with whatever comes next in memory |
+| Keep the commands that end an event, such as `leave` and `change_state`, with their values | They tell the game what comes after |
+| An event takes up to 32,767 bytes, about 8,000 commands | The game keeps its place in 16 bits |
+| Two mods that change the same event do not mix: the later one wins | The commands only make sense together |
+
+The builder refuses unknown commands and fields, values out of range, labels that do not exist and lines that
+the table does not have.
+
 ## Change the font
 
 All text that the game writes with letters uses one font of 3,175 letters. The [job labels](#change-other-menu-pictures)
@@ -770,6 +838,10 @@ Locales are `en`, `fr`, `de`, `it`, `es`. Entry numbers are the same in all five
 | `strings/` 9 tables | 3,220 | menu labels, names, missions, places |
 | `archives/archive_00`–`28` | 3,407 | help, descriptions, shop and mission text |
 | `dialogue/bank_00`–`76` | 8,202 | event dialogue |
+
+A dialogue table can have new lines for [your events](#change-an-event): use a number after the last one, up to
+239, or up to 15 in `bank_50`. Other languages show the same text unless you translate it. If two mods may use
+one table, leave some free numbers between their lines.
 
 ## Markup
 
@@ -900,6 +972,9 @@ different ROM is refused.
   the Blue Geniuses battle: a Malboro in the Alchemist's place, level 7 and 3, a boss called
   Grissom with the title "Official" and no weapon. The purpose of `hidden_weapon` was
   [read in the code](rom_data_gameplay.md#battle-unit-fields).
+- Events: the 226 events return to the same bytes, and an unedited export builds an empty pack. In `recomp runc`, at the
+  start of a clan battle: three new lines, each place of the window, a jump, an action, a parallel task and a condition
+  on a flag. The battle then went on normally. The other commands were read in the original code, not tried.
 - Font: an unedited export builds an empty pack. In `recomp runc`, English: a new letter `Ж` in slot 291, an
   `e` drawn upside down and a wider `a` show in the unit screen, menus and item list. Both readers of the widths use
   the edited table. The naming screen and the other languages were not tried.
@@ -940,5 +1015,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window.
 - No Windows or Wine run of this feature.
-- Palettes of the interface and of effects, notes and instruments of the songs, and events.
+- Palettes of the interface and of effects, and notes and instruments of the songs.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

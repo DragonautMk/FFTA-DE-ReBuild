@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-events",
+ "title": "Story events and new dialogue lines in mods",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/events/NNNN.json` holds the commands of 226 story events, one per line, with names, fields and labels. Edited events can have any length up to 32 KiB.",
+  "Dialogue tables accept new lines. Languages without a translation show the same text.",
+  "All 115 commands of the event scripts are listed with their fields and what we know about them."
+ ],
+ "validation": [
+  "gba-core filters `event_assets` (6) and `text_assets` pass with the private ROM; the command lengths equal the game's table.",
+  "recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`, start of a clan battle: three new lines, the window in each place, an action, a parallel task and a condition; the battle goes on."
+ ],
+ "limitations": [
+  "Not tried in the normal window or on Windows. Most commands were read in the code, not tried with an edit.",
+  "31 commands have no name yet. A mission cannot choose another event.",
+  "The builder does not check that a unit is on the map when a command uses it."
+ ],
+ "files": [
+  "crates/gba-core/Cargo.toml",
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/event_assets.rs",
+  "crates/gba-core/src/rom_data/event_assets_tests.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-events-1/data/events/0001.json",
+  "crates/recomp/fixtures/assets/ffta-events-1/data/events/0002.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_scripts.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

@@ -252,6 +252,14 @@ fn mods_add_frames_and_steps_to_one_sprite() {
     assert_eq!(conflicts, ["data/animations/0001.json actions 01 front: two replaces one"]);
     let (merged, _) = combine(original, name, &[("one", own), ("two", same)]);
     assert_eq!(merged.unwrap()["actions"], serde_json::json!({"01":{"same_as":"02"}}));
+
+    let name = "data/events/0002.json";
+    let original = r#"{"schema":"s","event":{"texts":"a","same_as":"0001"}}"#;
+    let own = r#"{"schema":"s","event":{"texts":"b","commands":[{"do":"end"}]}}"#;
+    let same = r#"{"schema":"s","event":{"texts":"a","same_as":"0003"}}"#;
+    let (merged, conflicts) = combine(original, name, &[("one", own), ("two", same)]);
+    assert_eq!(merged.unwrap()["event"], serde_json::json!({"texts":"b","same_as":"0003"}));
+    assert_eq!(conflicts, ["data/events/0002.json event same_as: two replaces one"]);
 }
 
 #[test]

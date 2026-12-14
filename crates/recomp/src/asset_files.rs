@@ -6,6 +6,7 @@ use gba_core::rom_data::audio_assets::{self, Recordings, Samples};
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
+use gba_core::rom_data::event_assets::{self, Event, Events};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::map_assets::{self, Map, MapEdits};
 use gba_core::rom_data::map_picture_assets::{self, Layers, PaletteEdits};
@@ -106,6 +107,13 @@ struct AnimationsFile {
     actions: Actions,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EventFile {
+    schema: String,
+    event: Event,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BattlesFile<Unit> {
@@ -159,6 +167,7 @@ pub struct FolderEdits {
     pub sprites: sprite_assets::Details,
     pub sprite_sheets: Sheets,
     pub animations: Animations,
+    pub events: Events,
     pub samples: Samples,
     pub recordings: Recordings,
     /// By table ID: jobs, abilities, missions, characters.
@@ -201,6 +210,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
     names.extend(dataset.sprites()?.animated().map(sprite_assets::animation_name));
+    names.extend(dataset.events()?.ids().map(event_assets::file_name));
     names.extend((0..dataset.audio()?.sample_count()).map(audio_assets::sample_name));
     Ok(names)
 }
@@ -244,6 +254,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if let Some(id) = animation_number(name) {
         let actions = dataset.sprites()?.export_animations(id)?;
         return Ok((animations_text(&actions)?, actions.len()));
+    }
+    if let Some(id) = event_number(name) {
+        let event = dataset.events()?.export(id)?;
+        return Ok((event_text(&event)?, event.commands.map_or(1, |commands| commands.len())));
     }
     match name {
         ITEMS_FILE => {
@@ -339,6 +353,27 @@ fn animations_text(actions: &Actions) -> Result<Vec<u8>, String> {
     Ok(format!("{{\n  \"schema\": \"{schema}\",\n  \"actions\": {{\n{}\n  }}\n}}\n", lines.join(",\n")).into_bytes())
 }
 
+/// Written by hand to keep each command of an event on its line.
+fn event_text(event: &Event) -> Result<Vec<u8>, String> {
+    let text = |value: &Value| serde_json::to_string(value).map_err(|e| e.to_string());
+    let mut fields = Vec::new();
+    for (key, value) in [("missions", &event.missions), ("texts", &event.texts), ("same_as", &event.same_as)] {
+        if let Some(value) = value {
+            fields.push(format!("    \"{key}\": {}", text(&value.as_str().into())?));
+        }
+    }
+    if let Some(commands) = &event.commands {
+        let line = |command: &serde_json::Map<String, Value>| {
+            let fields = event_assets::field_order(command).into_iter().map(|key| Ok(format!("\"{key}\": {}", text(&command[key])?)));
+            Ok(format!("      {{{}}}", fields.collect::<Result<Vec<_>, String>>()?.join(", ")))
+        };
+        let lines = commands.iter().map(line).collect::<Result<Vec<_>, String>>()?;
+        fields.push(format!("    \"commands\": [\n{}\n    ]", lines.join(",\n")));
+    }
+    let schema = event_assets::SCHEMA;
+    Ok(format!("{{\n  \"schema\": \"{schema}\",\n  \"event\": {{\n{}\n  }}\n}}\n", fields.join(",\n")).into_bytes())
+}
+
 /// Language and table of a text file name.
 fn text_place(name: &str) -> Option<(usize, Table)> {
     let (locale, table) = name.strip_prefix("text/")?.strip_suffix(".json")?.split_once('/')?;
@@ -358,6 +393,9 @@ fn sheet_number(name: &str) -> Option<usize> {
 }
 fn animation_number(name: &str) -> Option<usize> {
     file_number(name, sprite_assets::ANIMATIONS_FOLDER, sprite_assets::animation_name)
+}
+fn event_number(name: &str) -> Option<usize> {
+    file_number(name, event_assets::FOLDER, event_assets::file_name)
 }
 fn sample_number(name: &str) -> Option<usize> {
     file_number(name, audio_assets::SAMPLES_FOLDER, audio_assets::sample_name)
@@ -436,6 +474,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             SPRITES_FOLDER.to_string()
         } else if animation_number(&name).is_some() {
             sprite_assets::ANIMATIONS_FOLDER.to_string()
+        } else if event_number(&name).is_some() {
+            event_assets::FOLDER.to_string()
         } else if sample_number(&name).is_some() {
             audio_assets::SAMPLES_FOLDER.to_string()
         } else if let Some((set, ..)) = icon_place(&name) {
@@ -534,6 +574,11 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
         } else if name.starts_with(sprite_assets::ANIMATIONS_FOLDER) {
             animation_number(name).ok_or("expected a four-digit sprite number, like 0001.json".into()).and_then(|id| {
                 edits.animations.insert(id, read_animations_file(bytes)?);
+                Ok(())
+            })
+        } else if name.starts_with(event_assets::FOLDER) {
+            event_number(name).ok_or("expected a four-digit event number, like 0001.json".into()).and_then(|id| {
+                edits.events.insert(id, read_event_file(bytes)?);
                 Ok(())
             })
         } else if name.starts_with(audio_assets::SAMPLES_FOLDER) {
@@ -687,6 +732,15 @@ fn read_animations_file(bytes: &[u8]) -> Result<Actions, String> {
         return Err(format!("schema {:?} is not supported; expected {expected:?}", file.schema));
     }
     Ok(file.actions)
+}
+
+fn read_event_file(bytes: &[u8]) -> Result<Event, String> {
+    let file: EventFile = read_json(bytes)?;
+    let expected = event_assets::SCHEMA;
+    if file.schema != expected {
+        return Err(format!("schema {:?} is not supported; expected {expected:?}", file.schema));
+    }
+    Ok(file.event)
 }
 
 fn read_picture(number: Option<usize>, what: &str, bytes: &[u8]) -> Result<(usize, Image), String> {

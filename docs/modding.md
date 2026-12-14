@@ -27,13 +27,14 @@ This is an early version. It exists only in builds made from source, and field n
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |
 | Maps | 162 | New drawings and colors, what stands in front of the units, height of each cell, walls, water |
 | Music and sounds | 45 songs, 409 effects, 277 samples | Your own recordings, new battle music, another sound for an instrument |
+| Events | 226 scenes | What people say and do in the story and around battles, new lines, camera, music |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- Events: the scenes of the story and what their characters do.
+- Which event a mission starts. You can rewrite the event itself.
 - The effects of spells, and the pictures of the world map.
 - The notes of the original songs. You can replace a song with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
@@ -319,6 +320,28 @@ The same works for a whole translation. If your language needs letters that the 
 Keep the commands in braces, such as `{61}{63}`, where the original has them. The game does not
 wrap lines: text that is too wide is cut. [Text rules](asset_pack.md#markup).
 
+### Events
+
+Each file in `data/events` is one scene. Look for the name of your mission in the files, copy the one you want and edit its
+commands. This adds a line that the game did not have. First the text, `text/en/dialogue/bank_50.json`:
+
+```json
+{
+  "schema": "ffta-text-1",
+  "locale": "en",
+  "table": "dialogue/bank_50",
+  "entries": { "0009": "This line did not\nexist before!{61}{63}" }
+}
+```
+
+Then the command, in your copy of the event. Numbers from 240 are the lines of `bank_50`, so entry 9 is 249:
+
+```json
+{"do": "say", "text": 249, "unit": 128, "place": "bottom_left"}
+```
+
+Only use units that are in the scene. [All about events](asset_pack.md#change-an-event).
+
 ## Use several mods
 
 Put each mod in its own folder inside one folder, and give every mod a `mod.toml`:
@@ -420,7 +443,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A recording as battle music, and rewritten samples, checked by measuring the sound |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -432,4 +455,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-The notes of the songs, events, and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).
+The notes of the songs and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).

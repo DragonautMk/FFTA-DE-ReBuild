@@ -204,6 +204,24 @@ fn version_1_animation_mod_still_loads() {
     }
 }
 
+/// Frozen like the others: every command once.
+#[test]
+fn version_1_event_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-events-1");
+    let edits = read_edits(&folder).unwrap();
+    let event = &edits.events[&1];
+    assert_eq!((event.texts.as_deref(), event.commands.as_ref().unwrap().len()), (Some("dialogue/bank_01"), 117));
+    assert_eq!(edits.events[&2].same_as.as_deref(), Some("0001"));
+    for (path, text, expected) in [
+        ("data/events/0001.json", r#"{"schema":"ffta-events-9","event":{}}"#, "expected \"ffta-events-1\""),
+        ("data/events/1.json", "{}", "four-digit event number"),
+        ("data/events/0001.json", r#"{"schema":"ffta-events-1","event":{"lines":[]}}"#, "unknown field `lines`"),
+    ] {
+        let error = read_edits(folder_with(&[(path, text)]).path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others: every field once, then a sparse edit.
 #[test]
 fn version_1_battle_mod_still_loads() {

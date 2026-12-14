@@ -15,6 +15,7 @@ use gba_core::rom_data::bg_packet_data::Programs;
 use gba_core::rom_data::encounter_coordinates::EncounterCoordinates;
 use gba_core::rom_data::encounter_headers::EncounterHeaders;
 use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
+use gba_core::rom_data::event_assets::EventSources;
 use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
@@ -30,6 +31,7 @@ use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
 use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS};
+use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
 use gba_core::rom_data::text_assets::{Letters, Table, TextSources};
@@ -37,6 +39,7 @@ use gba_core::rom_data::text_catalogs::TextCatalogs;
 use serde::{de::DeserializeOwned, Deserialize};
 use sha2::{Digest, Sha256};
 use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -98,6 +101,8 @@ pub struct Dataset {
     maps: OnceCell<Maps>,
     map_pictures: OnceCell<Pictures>,
     audio: OnceCell<Audio>,
+    /// The archive of the events, and the missions that start with each of them.
+    events: OnceCell<(ScriptArchive, BTreeMap<usize, Vec<String>>)>,
 }
 impl Dataset {
     pub fn maps(&self) -> Result<&Maps, String> {
@@ -129,6 +134,23 @@ impl Dataset {
             let _ = self.audio.set(Audio::new(directory, tones, sequences)?);
         }
         Ok(self.audio.get().unwrap())
+    }
+    pub fn events(&self) -> Result<EventSources<'_>, String> {
+        if self.events.get().is_none() {
+            let archive: ScriptArchive = self.manifest.load(&self.directory, "engine.script-archive")?;
+            let scenes: EventRecords12 = self.manifest.load(&self.directory, "gameplay.event-records12")?;
+            let mut first: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+            for (id, mission) in self.records[2].chunks_exact(MISSIONS.record_bytes).enumerate() {
+                let entry = MISSIONS.name_entry(&self.records[2], id);
+                if let (Some(entry), Some(scene)) = (entry, scenes.records.get(usize::from(mission[0x45])).filter(|scene| scene.event_key01 != 0)) {
+                    let name = self.sources().markup(Table::from_name(MISSIONS.names).unwrap(), 0, entry)?;
+                    first.entry(scene.event_key01.into()).or_default().push(name);
+                }
+            }
+            let _ = self.events.set((archive, first));
+        }
+        let (archive, missions) = self.events.get().unwrap();
+        EventSources::new(archive, &self.script, missions.clone())
     }
     pub fn font(&self) -> Result<&Font, String> {
         if self.font.get().is_none() {
@@ -299,6 +321,7 @@ impl Dataset {
             maps: OnceCell::new(),
             map_pictures: OnceCell::new(),
             audio: OnceCell::new(),
+            events: OnceCell::new(),
         };
         dataset.icons = dataset.read_icons(&indexed)?;
         Ok(dataset)
@@ -493,6 +516,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() || !edits.animations.is_empty() {
         let sprites = dataset.sprites().map_err(|e| vec![e])?;
         parts.push(sprites.build(&edits.sprite_sheets, &edits.sprites, &edits.animations, &mut extension));
+    }
+    if !edits.events.is_empty() {
+        let events = dataset.events().map_err(|e| vec![e])?;
+        parts.push(events.build(&edits.events, |table| dataset.sources().line_count(&edits.text, table), &mut extension));
     }
     // The AP cost of an ability is used where the race lists repeat it.
     let costs = edits.records.get(ABILITIES.id).into_iter().flatten().filter_map(|(id, edit)| match edit.get("ap_cost") {

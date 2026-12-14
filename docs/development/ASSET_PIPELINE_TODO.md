@@ -169,7 +169,7 @@ in game.
   Checked in a battle by measuring the output. [Format](../asset_pack.md#change-the-music).
 - [ ] Audio, notes: export songs as MIDI and accept them back, instruments (volume curve, keys, simple waves) as JSON.
 - [ ] Audio: hear a recording stop and come back after another song, in the normal window.
-- [ ] **Events:** named commands with typed arguments; unknown ones kept raw.
+- [x] **Events:** named commands with typed arguments; unknown ones kept raw.
   First edit: one dialogue reference.
 
 ## AP-7. Mods

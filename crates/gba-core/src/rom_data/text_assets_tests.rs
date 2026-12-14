@@ -165,6 +165,22 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
         }
     }
 
+    // A new line, in all languages even if only one has it, and a free number before it.
+    let table = Table::Dialogue(1);
+    let added = Edits::from([((table, 3), BTreeMap::from([(97, "Nuovo".into())])), ((table, 2), BTreeMap::from([(97, "Neu".into())]))]);
+    assert_eq!((sources.entry_count(table, 0), sources.line_count(&added, 1), sources.line_count(&added, 2)), (95, 98, 25));
+    let segments = sources.build(&added, &Letters::new(), &mut Extension::default()).unwrap();
+    let pack = encode(digest, [0; 32], segments).unwrap();
+    reader.0.set_asset_pack(Some(Arc::new(AssetPack::decode(&pack).unwrap()))).unwrap();
+    for (language, text) in ["Neu", "Neu", "Neu", "Nuovo", "Neu"].into_iter().enumerate() {
+        assert_eq!(to_markup(&reader.units(&sources, table, language, 97)), text);
+        let first = sources.units(table, language, 0).unwrap();
+        assert_eq!((reader.units(&sources, table, language, 0), reader.units(&sources, table, language, 95)), (first.clone(), first));
+        assert_eq!(reader.units(&sources, table, language, 94), sources.units(table, language, 94).unwrap());
+    }
+    let far = Edits::from([((table, 0), BTreeMap::from([(240, "a".into())]))]);
+    assert!(sources.build(&far, &Letters::new(), &mut Extension::default()).unwrap_err()[0].contains("entry 0240: no such entry"));
+
     let long = "x".repeat(5000);
     let bad = BTreeMap::from([(0, long), (9999, "a".into()), (1, "{xx}".into())]);
     let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)]), &Letters::new(), &mut Extension::default()).unwrap_err();

@@ -682,3 +682,146 @@ No performance/space measurement is made. Terminal evidence under
 `windows-cli-{processes,no-write,summary}.json`, `windows-scene-result.json` and
 `windows-snow-auxiliary-full-state-audio.log`. CLI and positive ordinary children
 are closed; remaining map/terrain, other assets/GUI/archive/mod work stays open.
+
+## Commands by name
+
+The [editable events](asset_pack.md#change-an-event) name each command of the story scripts. The names and
+meanings come from reading the 115 handlers at `3acebc` in the European ROM, on 2026-12-14. Those marked as tried in the
+[evidence](asset_pack.md#evidence) were also seen in a changed event. A command is its number, then its arguments
+in this order. An argument is one byte unless noted; two names after each other in `walk`, `walk_paths`, `join_paths`,
+`walk_ready_path` and `place_unit` (`side`, `mode`) share one, the first in the low four bits. In `ask`, `kind` is the high bit.
+A label is a signed 16-bit distance from the end of its command.
+
+A handler that returns `0x110` lets the next command run at once. `0x114` and `0x115` wait.
+
+| Number | Name | Arguments | What it does |
+|---|---|---|---|
+| `00` | `start` | `task`, `label` | Start the commands at a label as task `task` |
+| `01` | `run` | `label` | The same, as a task without a number of its own |
+| `02` | `end` |  | End this task, or the event |
+| `03` | `wait_task` | `task` | Wait for a task |
+| `04` | `wait_tasks` |  | Wait for all tasks |
+| `05` | `command_05` |  | Not identified |
+| `06` | `fade` | `kind`, `time`, `light` | Change the light of the screen: `light` 0 is black and 100 normal. Originals use `kind` 49 to darken and 19 to lighten |
+| `07` | `fade_again` |  | Like `fade`, with values of its own |
+| `08` | `blend_on` |  | Set up color blending |
+| `09` | `blend_off` |  | Remove color blending |
+| `0a` | `command_0a` | `unit`, `value` | Not identified |
+| `0b` | `mosaic` | `from`, `to`, `time` | Change a value from one number to another; not identified further |
+| `0c` | `load_scene` | `scene` | Load a map. 0 is the one of the mission |
+| `0d` | `finish_scene` |  | Close the scene |
+| `0e` | `text_layers` | `on` | Make room for text over the map, or remove it |
+| `0f` | `say` | `text`, `unit`, `place` | Show a line with a portrait |
+| `10` | `set_text_time` | `time` (16 bits) | Store a time used by texts; not tried |
+| `11` | `show_text` | `text` | Show a text in the middle |
+| `12` | `ask` | `text`, `kind` | Show a question; `if_answer` reads the reply |
+| `13` | `command_13` |  | Closes a text |
+| `14` | `command_14` | `value` | Does nothing |
+| `15` | `wait` | `time` | Wait, in sixtieths of a second |
+| `16` | `wait_long` | `time` (16 bits) | The same, above 255 |
+| `17` | `leave` | `how` | Leave the event; the value says what follows (4 and 8 are special in the code) |
+| `18` | `change_state` | `state` | Give way to another part of the game. 3 opens a battle, with its conditions |
+| `19` | `jump` | `label` | Go on from a label |
+| `1a` | `set_flag` | `flag` (16 bits), `value` | Set a bit of the save; flags are the ones of mission conditions |
+| `1b` | `set_counter` | `counter` (16 bits), `value` | Set a byte of the save. No original event uses it |
+| `1c` | `queue_event` | `event` (16 bits) | Add an event to those that follow |
+| `1d` | `set_scene` | `scene` | Store the number of the story scene |
+| `1e` | `command_1e` | `value` | Not identified |
+| `1f` | `place_unit` | `unit`, `cell`, `facing`, `side`, `mode`, `job` | Put a character on the map. `facing` 0 to 3; `job` 0 and 1 keep its own |
+| `20` | `move_to_cell` | `unit`, `cell`, `facing`, `visible` | Put a unit that is there on a cell |
+| `21` | `place_at_start` | `unit`, `place` | Put a unit on one of the starting places of the battle |
+| `22` | `remove_unit` | `unit` | Take a unit away; 0 is all of them |
+| `23` | `hide_unit` | `unit` | Hide a unit |
+| `24` | `show_unit` | `unit` | Show it again |
+| `25` | `turn` | `unit`, `facing`, `value` | Turn a unit, through the directions between |
+| `26` | `turn_to` | `unit`, `other` | Turn a unit towards another one |
+| `27` | `act` | `unit`, `action` (16 bits), `value` | Play an action of the sprite and wait for its end |
+| `28` | `stand` | `unit` | Go back to standing |
+| `29` | `set_facing` | `unit`, `facing` | Change the direction at once |
+| `2a` | `restore_unit` | `unit` | Give back health, magic and good status |
+| `2b` | `tint_unit` | `unit`, `from`, `to`, `time` | Change the colors of a unit between two values, 100 is normal |
+| `2c` | `restore_tint` | `unit`, `value`, `time` | The way back; used once |
+| `2d` | `set_status` | `unit`, `status`, `on` | Give or remove a status |
+| `2e` | `shift_unit` | `unit`, `x` (signed, 16 bits), `y` (signed, 16 bits), `height` (signed, 16 bits) | Move a unit at once, by pixels |
+| `2f` | `set_unit_cell` | `unit`, `x` (signed), `y` (signed) | Set the cell a unit belongs to. −1 takes it from where the unit is |
+| `30` | `unit_depth` | `unit`, `kind`, `value` | What stands in front, and whether the unit is visible |
+| `31` | `start_action` | `unit`, `action` (16 bits), `value` | Play an action without waiting |
+| `32` | `restore_palette` | `unit` | Give back the colors of a unit |
+| `33` | `command_33` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5`, `value_6`, `value_7`, `value_8` | Not identified |
+| `34` | `choose_unit` | `who`, `place` | Pick the unit 255 (253 to 255), or give a place number to a unit |
+| `35` | `keep_unit` | `place`, `unit` | Give a number from 128 to a unit |
+| `36` | `wait_unit` | `unit` | Wait for a unit |
+| `37` | `command_37` | `unit` | Not identified |
+| `38` | `raise_unit` | `unit`, `height` (signed, 16 bits), `by_time`, `time` (16 bits) | Move a unit up or down, by pixels |
+| `39` | `slide_unit` | `unit`, `x` (signed, 16 bits), `y` (signed, 16 bits), `by_time`, `time` (16 bits) | Move a unit, by pixels |
+| `3a` | `slide_to_cell` | `unit`, `x` (signed), `y` (signed), `by_time`, `time` (16 bits) | Move a unit to a cell; −1 keeps that coordinate |
+| `3b` | `command_3b` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5`, `value_6`, `value_7` | Does nothing |
+| `3c` | `command_3c` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5` | Does nothing |
+| `3d` | `jump_unit` | `unit`, `x` (signed, 16 bits), `y` (signed, 16 bits), `kind`, `by_time`, `time` (16 bits) | Like `slide_unit`, in a jump |
+| `3e` | `jump_to_cell` | `unit`, `x` (signed), `y` (signed), `kind`, `by_time`, `time` (16 bits) | Like `slide_to_cell`, in a jump |
+| `3f` | `set_path` | `from`, `to`, `path` | Keep a straight way between two cells |
+| `40` | `set_path_from_unit` | `unit`, `cell`, `path` | The same, from the cell of a unit |
+| `41` | `walk` | `unit`, `path`, `pace`, `value` | Walk one way |
+| `42` | `walk_paths` | `unit`, `first`, `last`, `value` | Walk several ways in a row |
+| `43` | `join_paths` | `path`, `other`, `result` | Join two ways |
+| `44` | `walk_ready_path` | `unit`, `path`, `value`, `pace`, `kind` | Walk a way that the game has ready |
+| `45` | `load_path` | `ready_path` (16 bits), `path` | Copy a ready way to a number |
+| `46` | `camera_to_unit` | `unit`, `kind`, `time` | Move the camera to a unit. `kind` 1 at once or in a time, 0 and 2 at a speed, 3 without waiting |
+| `47` | `camera_to` | `x` (signed, 16 bits), `y` (signed, 16 bits), `kind`, `time` | Move the camera to a point of the map |
+| `48` | `command_48` | `value` | Not identified |
+| `49` | `battle_screen` | `on` | Start or stop the screen of the battle |
+| `4a` | `command_4a` |  | Not identified |
+| `4b` | `play_song` | `song` | Play a song; 255 is the one of the battle |
+| `4c` | `play_sound` | `sound` (16 bits), `player` | Play an effect; `player` 255 is the usual one |
+| `4d` | `fade_song` | `volume`, `time` (16 bits), `players` | Bring the volume to 0–100 in a time. `players` is a set of bits, 1 is the music |
+| `4e` | `command_4e` |  | Not identified |
+| `4f` | `command_4f` | `value`, `on` | Not identified |
+| `50` | `command_50` | `value` | Not identified |
+| `51` | `command_51` |  | Not identified |
+| `52` | `command_52` |  | Not identified |
+| `53` | `start_scene` | `event` (16 bits) | Start the story scene that begins with an event |
+| `54` | `command_54` | `value` | Not identified |
+| `55` | `command_55` | `value_1`, `value_2`, `value_3`, `value_4` | Not identified |
+| `56` | `command_56` |  | Not identified |
+| `57` | `command_57` |  | Not identified |
+| `58` | `command_58` |  | Not identified |
+| `59` | `aim_effect` | `unit` | The target of the next effect |
+| `5a` | `start_effect` | `effect` | Show the effect of a spell |
+| `5b` | `wait_effect` |  | Wait for its end |
+| `5c` | `command_5c` | `value` (16 bits) | Not identified |
+| `5d` | `command_5d` | `value_1`, `value_2` | Not identified |
+| `5e` | `command_5e` |  | Not identified |
+| `5f` | `command_5f` | `value` | Not identified |
+| `60` | `command_60` |  | Not identified |
+| `61` | `command_61` |  | Not identified |
+| `62` | `command_62` | `value_1` (16 bits), `value_2` (16 bits), `value_3` (16 bits), `value_4` (16 bits) | Not identified |
+| `63` | `command_63` |  | Not identified |
+| `64` | `if_unit` | `unit`, `label` | Jump if the unit is there |
+| `65` | `if_flag` | `flag` (16 bits), `label` | Jump if the flag is set |
+| `66` | `if_unit_flag` | `unit`, `value`, `label` | Jump by a bit of the unit |
+| `67` | `if_more_than` | `value`, `label` | Jump if a counter of the scene is above the value |
+| `68` | `if_kind` | `kind`, `label` | Jump by the kind of the place; 0 is any of 1 to 6 |
+| `69` | `if_mission_bit_1` | `label` | Jump by bit 0 of the scene record |
+| `6a` | `if_no_mission_bit_2` | `label` | Jump if bit 1 of the scene record is not set |
+| `6b` | `command_6b` |  | Does nothing |
+| `6c` | `if_unit_able` | `unit`, `label` | Jump if the unit has none of several statuses |
+| `6d` | `if_no_mission_value` | `label` | Jump if the mission has no value in a field |
+| `6e` | `if_answer` | `label` | Jump by the last reply or result |
+| `6f` | `if_health_above` | `unit`, `health`, `label` | Jump if health is above a number up to 9, or a percentage |
+| `70` | `if_all_out` | `label` | Jump if no common unit can fight |
+| `71` | `command_71` | `label` | Not identified |
+| `72` | `if_language` | `language`, `label` | Jump by the language of the game |
+
+Where the data leads:
+
+- `08125e8c` starts an event. Its key at `d68c2c` gives the script bank, the place in it and the text bank. Nothing else
+  reads the archive, so a changed event can live anywhere in the ROM address space.
+- `08009b08` and `08009b7c` find a line. Lines from 240 come from event 170, whose table is `dialogue/bank_50`. Text bank 61
+  takes `(mission − 1) % 10 * 24 + line` from one of 26 tables, chosen by `(mission − 1) / 10`.
+- The `say` position holds x and y in three bits each, as negative numbers. Values below −2 let the unit's direction decide.
+- A mission leads to a 12-byte record at `71c760`, whose byte 1 is its first event. The other events of the scene are in the same
+  script bank. That gives the label `missions`.
+- 226 of the 234 keys lead to commands; 19 of them repeat another one.
+- Event 178 and others after it show lines that their table does not have, so their texts were removed. Only event 179
+  is named by a record, 224, of a mission called "dummy". Nothing else that starts them was found. They may be earlier
+  versions of scenes or tests.
