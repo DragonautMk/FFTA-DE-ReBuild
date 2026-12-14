@@ -159,7 +159,9 @@ in game.
   [Format](../asset_pack.md#change-other-menu-pictures).
 - [x] **Words of the interface:** window titles, objectives and the signs of the status screen in five languages. Seen in battle.
   [Format](../asset_pack.md#change-other-menu-pictures).
-- [ ] The interface pictures in the [other compressed format](../rom_data_ui_graphics.md): panels in battle, START, Dispatch and more.
+- [x] **Panels and signs:** 68 sheets with the pieces of the interface put together, in five languages. Seen on the title, map, menus and
+  in battle. [Format](../asset_pack.md#change-panels-and-signs).
+- [ ] The interface sheets [not exported yet](../rom_data_ui_graphics.md#layouts-of-the-interface-sheets), and colors for the grey pieces.
 - [ ] The other indexed archives, listed in
   [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
 - [x] **Maps, ground:** `data/maps.json`, height and kind of each cell. Seen in the reachable cells.

@@ -7,6 +7,7 @@ use gba_core::rom_data::instrument_assets::{self, Instruments};
 use gba_core::rom_data::song_assets::Song;
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
+use gba_core::rom_data::interface_assets;
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
 use gba_core::rom_data::event_assets::{self, Event, Events};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
@@ -183,6 +184,8 @@ pub struct FolderEdits {
     pub icons: BTreeMap<&'static str, IconEdits>,
     /// By folder, such as `graphics/job_labels/en`.
     pub icon_pictures: BTreeMap<String, Pictures>,
+    /// By file name.
+    pub interface: BTreeMap<String, Image>,
     pub font: LetterEdits,
     pub font_sheets: font_assets::Sheets,
     pub sprites: sprite_assets::Details,
@@ -226,6 +229,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
     names.extend(dataset.icons.iter().flat_map(|icons| icons.set.ids.clone().map(|id| icons.file(id))));
+    names.extend(dataset.interface()?.files());
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.map_pictures()?.moving_layers()?.into_iter().map(map_motion_assets::picture_name));
@@ -251,6 +255,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if let Some((_, folder, id)) = icon_place(name) {
         let picture = icons_of(dataset, &folder).zip(id).and_then(|(icons, id)| icons.export_picture(id));
         return Ok((asset_images::encode(&picture.ok_or("no such picture")?)?, 1));
+    }
+    if name.starts_with(interface_assets::FOLDER) {
+        let sheet = dataset.interface()?.export(name).ok_or("no such sheet")?;
+        return Ok((asset_images::encode(&sheet)?, 1));
     }
     if let Some((set, schema)) = icon_details(name) {
         let icons = icons_of(dataset, set.folder).ok_or("no such file")?.export_details();
@@ -473,6 +481,9 @@ pub fn shared_parts(dataset: &Dataset, name: &str) -> Result<Option<(usize, usiz
     if let Some(id) = sheet_number(name) {
         return Ok(dataset.sprites()?.frame_size(id));
     }
+    if name.starts_with(interface_assets::FOLDER) {
+        return Ok(Some((interface_assets::SQUARE, interface_assets::SQUARE)));
+    }
     let map = || is_map_picture(name).then_some(map_picture_assets::SQUARE);
     Ok(font_number(name).map(|_| font_assets::CELL).or_else(map).map(|side| (side, side)))
 }
@@ -528,6 +539,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             PORTRAITS_FOLDER.to_string()
         } else if font_number(&name).is_some() {
             FONT_FOLDER.to_string()
+        } else if name.starts_with(interface_assets::FOLDER) {
+            interface_assets::FOLDER.to_string()
         } else if is_map_picture(&name) {
             MAPS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
@@ -645,6 +658,10 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
         } else if let Some((set, folder, id)) = icon_place(name) {
             read_picture(id, set.what, bytes).map(|(id, picture)| {
                 edits.icon_pictures.entry(folder).or_default().insert(id, picture);
+            })
+        } else if name.starts_with(interface_assets::FOLDER) {
+            asset_images::decode(bytes).map(|sheet| {
+                edits.interface.insert(name.clone(), sheet);
             })
         } else if name.starts_with(SPRITES_FOLDER) {
             read_picture(sheet_number(name), "sprite", bytes).map(|(id, sheet)| {

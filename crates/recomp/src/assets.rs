@@ -6,6 +6,7 @@ use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
 use gba_core::rom_data::audio_assets::Audio;
 use gba_core::rom_data::font_assets::Font;
 use gba_core::rom_data::icon_assets::{self, Choice, Icons};
+use gba_core::rom_data::interface_assets::Interface;
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
 use gba_core::rom_data::battle_assets::Battles;
@@ -101,6 +102,7 @@ pub struct Dataset {
     font: OnceCell<Font>,
     maps: OnceCell<Maps>,
     map_pictures: OnceCell<Pictures>,
+    interface: OnceCell<Interface>,
     audio: OnceCell<Audio>,
     /// The archive of the events, and the missions that start with each of them.
     events: OnceCell<(ScriptArchive, BTreeMap<usize, Vec<String>>)>,
@@ -126,6 +128,21 @@ impl Dataset {
             });
         }
         Ok(self.map_pictures.get().unwrap())
+    }
+    pub fn interface(&self) -> Result<&Interface, String> {
+        if self.interface.get().is_none() {
+            let packed: Graphics = self.manifest.load(&self.directory, "graphics.obj-custom-banks")?;
+            let more: gba_core::rom_data::ui_graphics::Graphics = self.manifest.load(&self.directory, "graphics.ui-custom-banks")?;
+            let plain: gba_core::rom_data::ui_raw_transfers::RawTransfers = self.manifest.load(&self.directory, "graphics.ui-raw-transfers")?;
+            let palettes: gba_core::rom_data::ui_palettes::Palettes = self.manifest.load(&self.directory, "graphics.ui-raw-palettes")?;
+            let color = |at: u32| {
+                let bank = palettes.banks.iter().find(|bank| (bank.source_offset..bank.source_offset + bank.colors.len() as u32 * 2).contains(&at))?;
+                Some(bank.colors[(at - bank.source_offset) as usize / 2].to_le_bytes()[at as usize % 2])
+            };
+            let byte = |at| self.palettes.byte_at(at).or_else(|| plain.byte_at(at)).or_else(|| color(at));
+            let _ = self.interface.set(Interface::new(packed.banks.iter().chain(&more.banks), byte)?);
+        }
+        Ok(self.interface.get().unwrap())
     }
     pub fn audio(&self) -> Result<&Audio, String> {
         if self.audio.get().is_none() {
@@ -333,6 +350,7 @@ impl Dataset {
             font: OnceCell::new(),
             maps: OnceCell::new(),
             map_pictures: OnceCell::new(),
+            interface: OnceCell::new(),
             audio: OnceCell::new(),
             events: OnceCell::new(),
         };
@@ -549,6 +567,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             let (pictures, details) = (pictures.cloned().unwrap_or_default(), details.cloned().unwrap_or_default());
             parts.push(icons.build(&pictures, &details, &mut extension));
         }
+    }
+    if !edits.interface.is_empty() {
+        let interface = dataset.interface().map_err(|e| vec![e])?;
+        parts.push(interface.build(&edits.interface, &mut extension));
     }
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() || !edits.animations.is_empty() {
         let sprites = dataset.sprites().map_err(|e| vec![e])?;

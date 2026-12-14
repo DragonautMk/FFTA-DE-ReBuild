@@ -168,7 +168,7 @@ To give the Cid of your clan another existing sprite, in `data/characters.json`:
 Draw a 16x16 PNG and name it after the item: `graphics/item_icons/0265.png` is the Bronze Helm. Use the colors of
 one common palette; the exported originals show them. [All the rules](asset_pack.md#change-an-item-icon).
 
-[Other menu pictures](asset_pack.md#change-other-menu-pictures) work the same way, words on windows included. To recolor all windows,
+[Other menu pictures](asset_pack.md#change-other-menu-pictures) work the same way, words on windows included. [Panels and signs](asset_pack.md#change-panels-and-signs), such as Move and Jump, are on larger sheets. To recolor all windows,
 change `interface/window` in [`data/palettes.json`](asset_pack.md#change-a-unit-palette). If you draw a new sprite for a job,
 draw its `graphics/menu_units` picture too: the party list does not use the sprite.
 

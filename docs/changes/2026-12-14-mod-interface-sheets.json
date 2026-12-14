@@ -1,0 +1,35 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-interface-sheets",
+ "title": "Mods redraw panels and signs of the interface",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The export has 68 sheets with the pieces of panels, signs and menus, in five languages, put together as the screens show them."
+ ],
+ "validation": [
+  "gba-core `interface_assets` passes, with the original ROM too; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`: English sheets with every square upside down show on the title, world map, menus and in battle."
+ ],
+ "limitations": [
+  "Pieces whose palette is not known are grey, places of the world map included.",
+  "`party_menu`, `clan_menu`, `trade` and `speech_box` were not seen changed. Only English was tried. Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/interface_assets.rs",
+  "crates/gba-core/src/rom_data/interface_assets_tests.rs",
+  "crates/gba-core/src/rom_data/interface_layouts.txt",
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_ui_graphics.md"
+ ]
+}

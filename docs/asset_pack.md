@@ -672,7 +672,7 @@ objective has the size of its place on the screen, which differs between languag
 | 0029, 0030 | Battle(s), in two halves |
 | 0031, 0032 | A star with a slash, and two slashes |
 
-The panels in battle take Lv, Exp, TO and their digits from other pictures, not exported yet.
+The panels in battle take Lv, Exp, TO and their digits from the [interface sheets](#change-panels-and-signs).
 
 Menu units stand in the party list and in the choice of a job. They are separate from the
 [sprites](#change-a-sprite) that walk on the map and on the unit screen, so a new look for a job needs both.
@@ -690,6 +690,35 @@ They must keep their palette: the game gives them the one of the unit, set in `d
 | 0031 to 0036 | Tabs of the item lists: helmet, armor, weapon, shield, accessory, item |
 | 0037 to 0045 | NEW and other short words, round or plain |
 | 0046 to 0061 | Eight elements in pairs: left part, then the rest |
+
+## Change panels and signs
+
+`graphics/interface/` has the loose pieces of panels, signs and menus, put together as the screens show them. Paint over them.
+
+| Sheet, in the folder of each language | Pieces |
+|---|---|
+| `title_menu.png` | New Game, Saved Game, Color Mode, Language, Push START |
+| `world_map_bars.png`, `world_map_places.png` | Clan funds and day, AP, FORBIDDEN and RECOMMEND; places and Laws |
+| `unit_menu.png` | Status screen and equipment: Move, Jump, Weapon, Magic, Speed, kinds of abilities, tabs of the items |
+| `unit_panel.png`, `side_panel.png`, `target_panel.png` | Panels in battle: frame, Lv, Exp, TO, digits, HIT, damage |
+| `placement.png` | Placing units before a battle: View, Info, To Battle!, Dispatch MODE |
+| `objective_labels.png` | TO WIN |
+| `item_list.png`, `party_menu.png`, `clan_menu.png`, `trade.png` | Signs of these menus |
+
+| Sheet for all languages | Pieces |
+|---|---|
+| `languages.png` | Flags and names at the first start |
+| `world_map_objects.png` | Places of the world map |
+| `speech_box.png` | Corners and sides of speech boxes |
+
+- Keep the size of the sheet, and draw only on the pieces. The screens decide where each square of 8x8 goes, so a word cannot
+  become longer than its piece.
+- Each square has the 15 colors of one palette. Use those that you see in that square. To recolor, change the
+  [palette](#change-a-unit-palette): most pieces use `units/blue`, `units/red` or `interface/window`.
+- **Grey pieces have other colors in the game.** Their palette is not known, or the game computes it, as for the places of the
+  world map. Use the greys that you find there.
+- Some words are cut into rows that do not stand together, because no screen showed them yet.
+- Two mods can paint different squares of one sheet.
 
 ## Change a sprite
 
@@ -1189,6 +1218,9 @@ different ROM is refused.
 - Words of the interface: an unedited export builds an empty pack. In `recomp runc`, mirrored MENU, ACTION and NOTICE, mirrored
   objectives, HP, MP, TO and digits show in a battle and on the status screen, with new colors for windows, messages and the
   objective. Other languages were only exported, and looked at.
+- Interface sheets: an unedited export of the 68 sheets builds an empty pack. In `recomp runc`, with every square of the English sheets upside
+  down: title menu, languages, placement, panels in battle, status screen, TO WIN, item list and world map show it. Pieces of
+  `party_menu`, `clan_menu`, `trade` and `speech_box` were not seen changed, nor were other languages.
 - Animations: an unedited export of the 245 files, 3,070 actions, builds an empty pack. In `recomp runc`, in a clan
   fight: Cid shows two new frames, one in a free place and one in a new row, and changes every 30 sixtieths of a second as
   written. With all attacks and weapons twice as slow, the staff stays up longer, the hit and the damage come with the moved

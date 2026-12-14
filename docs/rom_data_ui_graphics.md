@@ -5,6 +5,31 @@ the guest. The extracted catalog supplies the encoded stream and selection
 data through normal cartridge reads. Original decompression, VRAM transfers
 and display setup continue to run in the guest.
 
+## Layouts of the interface sheets
+
+Read on 2026-12-14. [`interface_layouts.txt`](../crates/gba-core/src/rom_data/interface_layouts.txt) says which tiles of a sheet stand
+together and with which palette. It comes from about 3,400 dumps of VRAM, OAM and palettes, after random keys from saved states and from the
+start, in the five languages: for each tile, the neighbor that most screens give it, and the palette with the same colors. Every
+compressed stream has its own pointer words and no other word of the ROM points to it, so a sheet can move.
+
+| Pointers | Sheet |
+|---|---|
+| `395574` | `world_map_bars` |
+| `39559C` | `world_map_places` |
+| `397D1C`, `397D30`, `397D80` | `unit_menu`, `item_list`, `party_menu` |
+| `71E5B8`, `71E5E0`, `71E680` | `trade`, `clan_menu`, `title_menu` |
+| `71E6BC`, `71E6D0` | `unit_panel`, `target_panel` |
+| `71E694`, `71E6A8`, `71E6E4`, not compressed | `objective_labels`, `side_panel`, `placement` |
+| `032928`, `02A678`, `13FEC0` | `world_map_objects`, `speech_box`, `languages` |
+
+The world map computes the palettes of its places: their colors are nowhere in the ROM.
+
+Not exported, because too few screens showed them: `395588` (Engage! and its burst), `71E644` (GET READY!), `71E5A4` (Mission and Engage
+with), `71E5CC` (the judgement screen), `71E590` (FORBIDDEN and RECOMMEND again), `3ADFB0` (MISSION CLEARED, stars), `71E5F4` (CANCEL),
+`71E608` (CARD), `71E66C` (Enter and Del), `71E6F8` (1P, 2P, ACCESS), and the streams at `3B0AB8` (sparks), `3B0D34` (CANCEL), `3B0F44` (hearts
+and balloons), `3B9430` (crests), `3BAC48` (START: OK), `3BA838`, `3BADE0` (keyboard), `476214` (large letters) and the full screens from
+`B6B434` on.
+
 ## E438 Additional European custom stream source plan
 
 Protected reconstruction `e438-eur-five-custom-stream-source-plan-av4gexqa`

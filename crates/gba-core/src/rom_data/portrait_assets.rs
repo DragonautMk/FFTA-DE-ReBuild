@@ -568,7 +568,7 @@ fn cut(pixels: &[u8]) -> Result<Vec<Piece>, String> {
 }
 
 /// The game's own compression, limited to copied bytes and runs of zeros.
-fn compress(bytes: &[u8]) -> Vec<u8> {
+pub(super) fn compress(bytes: &[u8]) -> Vec<u8> {
     let mut encoded = (bytes.len() as u32).to_be_bytes().to_vec();
     let zeros = |at: usize| bytes[at..].iter().take(33).take_while(|b| **b == 0).count();
     let mut at = 0;

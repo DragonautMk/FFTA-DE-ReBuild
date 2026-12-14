@@ -27,6 +27,7 @@ pub mod soundfont;
 pub mod event_assets;
 pub mod font_assets;
 pub mod icon_assets;
+pub mod interface_assets;
 pub mod item_assets;
 pub mod map_assets;
 pub mod map_motion_assets;
