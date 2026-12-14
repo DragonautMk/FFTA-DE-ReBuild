@@ -281,6 +281,20 @@ fn version_1_map_palette_mod_still_loads() {
     assert!(errors.contains("expected \"ffta-map-palettes-1\"") && errors.contains("like 0001_front.png or 0001_back.png"), "{errors}");
 }
 
+/// Frozen like the others: every field, and each way to write what is exchanged.
+#[test]
+fn version_1_clan_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-clans-1");
+    let clans = read_edits(&folder).unwrap().records["clans"].clone();
+    assert_eq!((clans.len(), clans[&36].len()), (2, 20));
+    assert_eq!(clans[&36]["gives"], Value::Text("law_card_174".into()));
+    assert_eq!(clans[&39]["asks_for"], Value::Number(375));
+    let source = vec![1; CLANS.count * CLANS.record_bytes];
+    assert_eq!(CLANS.build(&source, &clans, |_| Ok("Clan".into())).err(), None);
+    let folder = folder_with(&[("data/clans.json", r#"{"schema":"ffta-clans-9","clans":{}}"#)]);
+    assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-clans-1\""));
+}
+
 /// Frozen like the others.
 #[test]
 fn version_1_ability_list_mod_still_loads() {

@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{event_records12, metadata14, metadata28, metadata52, mission_records70};
+use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,6 +45,10 @@ pub(super) enum Kind {
     RewardItem,
     /// Law card given as a reward: 0 for none, or "random".
     RewardCard,
+    /// What two clans exchange: an item, a quest item, a law card or gil.
+    Goods,
+    /// Who speaks: a job, or a story character.
+    Speaker,
     Flag,
     Names(&'static [&'static str]),
     /// Names for a few codes that do not follow each other.
@@ -97,7 +101,12 @@ impl Field {
             RewardItem if raw == 0xffff => Value::Text("random_mythril".into()),
             RewardItem if raw > 0xfff0 => Value::Text(format!("random_{}", raw - 0xfff0)),
             RewardCard if raw == 0xff => Value::Text("random".into()),
-            RewardItem | RewardCard => Value::Number(raw.into()),
+            Goods if raw == GIL => Value::Text("gil".into()),
+            Goods if raw & CARD != 0 => Value::Text(format!("law_card_{}", raw & !CARD)),
+            Speaker if raw == 0 => Value::Text("none".into()),
+            Speaker if raw < FIRST_CHARACTER => Value::Text(format!("job_{raw:04}")),
+            Speaker => Value::Text(format!("character_{:04}", raw - FIRST_CHARACTER)),
+            RewardItem | RewardCard | Goods => Value::Number(raw.into()),
             Flag => Value::Flag(raw != 0),
             Codes(codes) => Value::Text(
                 codes.iter().find(|c| c.0 == raw).ok_or_else(|| format!("{}: unknown code {raw}", self.name))?.1.into(),
@@ -154,6 +163,32 @@ impl Field {
                 Value::Text(_) => Err("must be a card number or random".into()),
                 _ => number(original().into_iter().filter(|n| *n != 0xff).max().unwrap_or(0)),
             },
+            Goods => match value {
+                Value::Text(text) if text == "gil" => Ok(GIL),
+                Value::Text(text) => text
+                    .strip_prefix("law_card_")
+                    .and_then(|card| card.parse().ok())
+                    .filter(|card| (1..=LAST_CARD).contains(card))
+                    .map(|card| CARD | card)
+                    .ok_or_else(|| format!("must be gil, an item, or law_card_1 to law_card_{LAST_CARD}")),
+                _ => number(LAST_ITEM),
+            },
+            Speaker => {
+                let parse = |text: &str| {
+                    let after = |prefix, first: u32, range: std::ops::RangeInclusive<u32>| {
+                        let digits = text.strip_prefix(prefix)?;
+                        let id = digits.parse().ok().filter(|id| range.contains(id) && format!("{id:04}") == digits)?;
+                        Some(first + id)
+                    };
+                    let people = u32::from(metadata14::FIRST_ID)..=metadata14::RECORD_COUNT as u32 + 1;
+                    (text == "none").then_some(0).or_else(|| after("job_", 0, 1..=LAST_JOB)).or_else(|| after("character_", FIRST_CHARACTER, people))
+                };
+                match value {
+                    Value::Text(text) => parse(text),
+                    _ => None,
+                }
+                .ok_or_else(|| "must be none, a job like job_0002 or a character like character_0002".into())
+            }
             Flag => match value {
                 Value::Flag(on) => Ok(u32::from(*on)),
                 _ => Err("must be true or false".into()),
@@ -501,9 +536,56 @@ pub const SCENES: RecordTable = RecordTable {
     ],
     omitted: &[(0x07, 0x01, "unknown switch of story scenes"), (0x08, 0x04, "unknown switch of story scenes")],
 };
+
+/// Clans that the player meets. Most of them only fight; the others first ask for something.
+pub const CLANS: RecordTable = RecordTable {
+    id: "clans",
+    schema: "ffta-clans-1",
+    source: parameter_records27::SOURCE,
+    record_bytes: parameter_records27::RECORD_BYTES,
+    count: parameter_records27::OBSERVED_RUNS[1].1 as usize + 1,
+    names: "strings/clan_names",
+    fields: &[
+        byte("name_entry", 0x00, UpTo(127)),
+        bits("place", 0x01, 5, 7, UpTo(30)),
+        flag("fixed_place", 0x02, 4),
+        flag("meeting", 0x01, 0),
+        bits("request_speaker", 0x04, 4, 8, Speaker),
+        bits("request", 0x05, 4, 8, UpTo(LAST_MEETING)),
+        bits("answers", 0x03, 5, 7, UpTo(LAST_MEETING)),
+        bits("asks_for", 0x07, 0, 16, Goods),
+        byte("asks_count", 0x09, Number(1)),
+        bits("gives", 0x0a, 0, 16, Goods),
+        byte("gives_count", 0x0c, Signed),
+        byte("accepted_speaker", 0x0e, Speaker),
+        byte("accepted", 0x0f, UpTo(LAST_MEETING)),
+        bits("after_accepted", 0x0d, 4, 2, Names(OUTCOMES)),
+        byte("missing_speaker", 0x10, Speaker),
+        byte("missing", 0x11, UpTo(LAST_MEETING)),
+        bits("after_missing", 0x0d, 6, 2, Names(OUTCOMES)),
+        flag("peace_fails_mission", 0x01, 1),
+        bits("on_peace", 0x12, 0, 16, UpTo(LAST_EVENT)),
+        byte("on_peace_value", 0x15, Signed),
+    ],
+    omitted: &[
+        (0x01, 0x1c, "how the clan walks on the map, not settled"),
+        (0x0d, 0x0f, "two codes, not settled"),
+        (0x14, 0xff, "kind of change that no known code reads; the value is always set"),
+        (0x1a, 0xff, "its own number, that no known code reads"),
+    ],
+};
+/// Last row of the four text tables of meetings, `archives/archive_02` to `archive_05`.
+const LAST_MEETING: u32 = 50;
+/// 0 goes on like `settled`.
+const OUTCOMES: &[&str] = &["none", "settled", "leave", "fight"];
+const GIL: u32 = 0x8000;
+const CARD: u32 = 0x4000;
+/// Highest card that the game gives.
+const LAST_CARD: u32 = 177;
+const FIRST_CHARACTER: u32 = 128;
 const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
 
-pub const TABLES: [&RecordTable; 5] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES];
+pub const TABLES: [&RecordTable; 6] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS];
 
 impl RecordTable {
     fn record<'a>(&self, source: &'a [u8], id: usize) -> Option<&'a [u8]> {
@@ -520,7 +602,11 @@ impl RecordTable {
         if self.names.is_empty() {
             return Some(0);
         }
-        let high = if self.id == CHARACTERS.id { 0 } else { record[1] };
+        // The numbers between the two groups of clans have no name.
+        if self.id == CLANS.id && record[0] == 0 {
+            return None;
+        }
+        let high = if self.id == CHARACTERS.id || self.id == CLANS.id { 0 } else { record[1] };
         Some(usize::from(u16::from_le_bytes([record[0], high])))
     }
     /// Whether a valid number differs from the original one.

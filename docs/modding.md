@@ -30,6 +30,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Instruments | 429 | Volume curve, sample, simple waves, which notes each sound plays, new instruments with your samples |
 | Events | 226 scenes | What people say and do in the story and around battles, new lines, camera, music |
 | Scenes | 255 | Which event and which battle a mission starts, and where |
+| Clans | 58 | What a clan says on the world map, what it asks for and gives, whether it fights |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
@@ -451,7 +452,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -463,4 +464,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-The clans, moving water on the maps and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Moving water on the maps and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).

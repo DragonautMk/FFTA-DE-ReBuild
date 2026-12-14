@@ -1,0 +1,28 @@
+{
+  "schema": "ffta-clans-1",
+  "clans": {
+    "0036": {
+      "name_entry": 37,
+      "place": 3,
+      "fixed_place": true,
+      "meeting": true,
+      "request_speaker": "job_0022",
+      "request": 35,
+      "answers": 34,
+      "asks_for": "gil",
+      "asks_count": 5,
+      "gives": "law_card_174",
+      "gives_count": 2,
+      "accepted_speaker": "character_0002",
+      "accepted": 33,
+      "after_accepted": "settled",
+      "missing_speaker": "none",
+      "missing": 32,
+      "after_missing": "fight",
+      "peace_fails_mission": false,
+      "on_peace": 1441,
+      "on_peace_value": 1
+    },
+    "0039": { "asks_for": 375, "after_accepted": "leave", "after_missing": "none" }
+  }
+}

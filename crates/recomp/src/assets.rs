@@ -17,6 +17,7 @@ use gba_core::rom_data::encounter_headers::EncounterHeaders;
 use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
 use gba_core::rom_data::event_assets::EventSources;
 use gba_core::rom_data::event_records12::EventRecords12;
+use gba_core::rom_data::parameter_records27::ParameterRecords27;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
@@ -30,7 +31,7 @@ use gba_core::rom_data::obj_graphics::Graphics;
 use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
-use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS, SCENES};
+use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, CLANS, JOBS, MISSIONS, SCENES};
 use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
@@ -91,7 +92,7 @@ pub struct Dataset {
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
-    pub records: [Vec<u8>; 5],
+    pub records: [Vec<u8>; 6],
     directory: PathBuf,
     manifest: Manifest,
     /// Read on first use: most mods change no sprite, and their data is large.
@@ -307,8 +308,15 @@ impl Dataset {
                 events.source_bytes(),
             )
         };
+        let parameters: ParameterRecords27 = manifest.load(directory, "gameplay.parameter-records27")?;
+        parameters.validate()?;
+        let mut clans = vec![0; CLANS.count * CLANS.record_bytes];
+        for record in &parameters.records {
+            let start = usize::from(record.index) * CLANS.record_bytes;
+            clans[start..start + CLANS.record_bytes].copy_from_slice(&record.source_bytes());
+        }
         let mut dataset = Self {
-            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes],
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes, clans],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,

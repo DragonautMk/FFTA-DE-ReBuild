@@ -75,6 +75,21 @@ fn values_are_checked() {
     let wrong = error(&SCENES, 1, "missions", text("Other"));
     assert!(wrong.contains("only a label"), "{wrong}");
     assert_eq!(ok(&SCENES, "battle", number(442))[0].offset, SCENES.source + 12 + 2);
+    // What clans exchange, and who speaks.
+    for (key, value, expected) in [
+        ("asks_for", text("gil"), vec![0, 0x80]),
+        ("gives", text("law_card_174"), vec![0xae, 0x40]),
+        ("gives", number(496), vec![0xf0, 0x01]),
+        ("accepted_speaker", text("job_0016"), vec![16]),
+        ("accepted_speaker", text("character_0002"), vec![130]),
+    ] {
+        assert_eq!(ok(&CLANS, key, value)[0].bytes, expected, "{key}");
+    }
+    assert!(error(&CLANS, 1, "gives", text("law_card_0")).contains("law_card_1 to law_card_177"));
+    assert!(error(&CLANS, 1, "gives", number(503)).contains("0 to 502"));
+    for wrong in ["job_2", "job_0117x", "character_0001", "character_0095"] {
+        assert!(error(&CLANS, 1, "missing_speaker", text(wrong)).contains("must be none, a job"), "{wrong}");
+    }
     // Codes: the sample table uses only 0 and one other value.
     assert!(error(&ABILITIES, 1, "targeting_mode", number(7)).contains("must be one of 0, 18"));
     assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));
@@ -93,9 +108,9 @@ fn original_tables_round_trip() {
         let mut edits = RecordEdits::new();
         for id in 1..table.count {
             let fields = table.export(source, id, "Sample").unwrap_or_else(|e| panic!("{} {id}: {e}", table.id));
-            // The characters start at 2.
+            // The characters start at 2, and the clans have two groups of numbers.
             let Some(fields) = fields else {
-                assert!(table.id == CHARACTERS.id && id == 1);
+                assert!(table.id == CHARACTERS.id && id == 1 || table.id == CLANS.id && (51..115).contains(&id), "{} {id}", table.id);
                 continue;
             };
             let edit = fields.0.into_iter().map(|(k, v)| (k.to_string(), v)).collect();

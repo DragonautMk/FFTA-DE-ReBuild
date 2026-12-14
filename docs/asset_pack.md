@@ -212,10 +212,44 @@ missions may share it. `missions` lists them; it is only a label.
 | `first_event` | The [event](#change-an-event) that starts the scene; 0 for none |
 | `battle` | The [battle](#change-the-units-of-a-battle), 0 for none |
 | `clan_battle` | For a fight against a clan: the battle with its members. The ground then comes from the `battle` of the place where the clans meet |
-| `clan` | The opponents. 1 to 50 are the entries of `strings/clan_names`, where you can rename them; the rest of their table is not editable yet. 0 for none |
+| `clan` | The opponents. 1 to 50 are the entries of `strings/clan_names`, where you can rename them, and of the [clans](#clans). 0 for none |
 | `leaders_talk` | The leaders say something before the fight |
 | `silent_enemies` | Only your leader speaks |
 | `clan_fight` | The fight is one of those against the clans that walk on the map |
+
+### Clans
+
+`data/clans.json`, schema `ffta-clans-1`, holds the 58 clans that the `clan` of a scene can name: 1 to 50 and
+115 to 122. Those with `meeting` first talk to you on the world map. You choose between two answers: the first
+accepts, the second starts the fight.
+
+```json
+{
+  "schema": "ffta-clans-1",
+  "clans": { "0036": { "asks_for": "gil", "asks_count": 5, "gives": 10, "gives_count": 2 } }
+}
+```
+
+Here the Blue Geniuses ask for 1,000 gil and give two Victor Swords.
+
+| Field | Meaning |
+|---|---|
+| `name_entry` | Entry of `strings/clan_names` |
+| `place`, `fixed_place` | Place of the world map where the clan appears, 0 for any; it stays there |
+| `meeting` | The clan talks before the fight |
+| `request_speaker`, `request` | Who speaks first, and the entry of `archives/archive_05` with the words |
+| `answers` | Entry of `archives/archive_04` with your two answers |
+| `asks_for`, `asks_count` | What the first answer costs: an item or mission item by number, `"law_card_174"`, or `"gil"`. 0 for nothing. Gil are counted in units of 200 |
+| `gives`, `gives_count` | What you receive, written the same way |
+| `accepted_speaker`, `accepted`, `after_accepted` | If you can pay: who replies, the entry of `archives/archive_03`, and what follows |
+| `missing_speaker`, `missing`, `after_missing` | If you cannot pay: the same, with `archives/archive_02` |
+| `peace_fails_mission` | The mission fails when it ends without a fight. If false, you get its rewards |
+| `on_peace`, `on_peace_value` | Event value that changes when it ends without a fight, and its new value. 0 for none |
+
+- A speaker is `"job_0022"`, `"character_0002"` or `"none"`. The face comes from that job or character.
+- What follows is `settled` or `none` (no fight), `fight`, or `leave`. After `missing`, `leave` always fails the
+  mission; after `accepted` it is the same as `settled`.
+- The text entries go up to 50. Clans 1 to 30 have no meeting in the original game.
 
 ### Mission conditions and results
 
@@ -290,6 +324,9 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Missions | Three-bit number across bytes `03` and `04` | 21 missions use it, no known code does |
 | Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. No known code reads it |
 | Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
+| Clans | Byte `01` bits 2 to 4 | How the clan walks on the world map. The single values are not settled |
+| Clans | Byte `0d` bits 0 to 3 | Two codes, purpose not settled |
+| Clans | Byte `14`, kind of change; byte `1a`, number of the record | No known code reads them |
 
 ## Change what jobs and items teach
 
@@ -1077,6 +1114,10 @@ different ROM is refused.
   on a flag. The battle then went on normally. The other commands were read in the original code, not tried.
 - Scenes: an unedited export builds an empty pack. In `recomp runc` the mission Blue Geniuses starts another event, with
   `first_event` of its scene changed. The other fields were read in the original code.
+- Clans: an unedited export builds an empty pack. In `recomp runc`, with the Blue Geniuses: 1,000 gil paid and an item received,
+  an item paid, a law card received, replies with new words and the faces of two story characters, a fight for those who cannot pay,
+  and the mission that succeeds or fails as `peace_fails_mission` and `after_missing` say. The places, `on_peace` and
+  `meeting` were read in the original code, not tried.
 - Font: an unedited export builds an empty pack. In `recomp runc`, English: a new letter `Ж` in slot 291, an
   `e` drawn upside down and a wider `a` show in the unit screen, menus and item list. Both readers of the widths use
   the edited table. The naming screen and the other languages were not tried.

@@ -162,6 +162,8 @@ in game.
   [Format](../asset_pack.md#change-the-ground-of-a-map).
 - [x] **Maps, pictures:** two PNG layers for each of the 162 maps, their palettes and what hides units. A new object
   and new colors seen in battle. [Format](../asset_pack.md#change-the-picture-of-a-map).
+- [x] **Clans:** `data/clans.json`, 58 clans: their words, what they ask for and give, peace or fight. Seen on the world map.
+  [Format](../asset_pack.md#clans).
 - [ ] Maps: pictures of animated tiles (running water), and more than one picture for the same squares over time.
 - [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
   [Format](../asset_pack.md#change-the-font).

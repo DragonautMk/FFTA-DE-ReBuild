@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-clans",
+ "title": "Mods change the clans met on the world map",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/clans.json` holds the 58 clans: name, place, who speaks and with which words, what they ask for and give, and whether peace, a fight or a failed mission follows."
+ ],
+ "validation": [
+  "gba-core `record_assets` passes with the private ROM; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`, meeting with the Blue Geniuses: gil and an item paid, an item and a law card received, new replies and speakers, a fight or a failed mission for those who cannot pay, and a mission that succeeds without a fight."
+ ],
+ "limitations": [
+  "Places, `meeting` and the event value changed by peace were read in the code, not tried.",
+  "Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-clans-1/data/clans.json",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md"
+ ]
+}
