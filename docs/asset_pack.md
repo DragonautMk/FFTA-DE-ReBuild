@@ -212,7 +212,7 @@ missions may share it. `missions` lists them; it is only a label.
 | `first_event` | The [event](#change-an-event) that starts the scene; 0 for none |
 | `battle` | The [battle](#change-the-units-of-a-battle), 0 for none |
 | `clan_battle` | For a fight against a clan: the battle with its members. The ground then comes from the `battle` of the place where the clans meet |
-| `clan` | Row of the table of the clans, which is not editable yet. 0 for none |
+| `clan` | The opponents. 1 to 50 are the entries of `strings/clan_names`, where you can rename them; the rest of their table is not editable yet. 0 for none |
 | `leaders_talk` | The leaders say something before the fight |
 | `silent_enemies` | Only your leader speaks |
 | `clan_fight` | The fight is one of those against the clans that walk on the map |
