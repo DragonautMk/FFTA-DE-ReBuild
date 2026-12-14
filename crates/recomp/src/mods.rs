@@ -3,6 +3,7 @@
 use crate::asset_files::{self, Files};
 use crate::asset_images;
 use crate::assets::{self, Dataset};
+use gba_core::rom_data::portrait_assets::Image;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -427,7 +428,14 @@ fn merge(
             let original = original(&name)?;
             if name.ends_with(".png") {
                 let picture = asset_images::decode(&bytes)?;
-                if !picture.looks_like(&asset_images::decode(&original)?) {
+                let untouched = asset_images::decode(&original)?;
+                let squares = asset_files::shared_squares(&name);
+                if let Some(side) = squares.filter(|_| (picture.width, picture.height) == (untouched.width, untouched.height)) {
+                    let mut target = result.get(&name).map_or(Ok(untouched.clone()), |old| asset_images::decode(old))?;
+                    if merger.squares(&mut target, &picture, &untouched, side, (&name, &id)) {
+                        result.insert(name, asset_images::encode(&target)?);
+                    }
+                } else if !picture.looks_like(&untouched) {
                     let same = |old: &Vec<u8>| asset_images::decode(old).is_ok_and(|old| old.looks_like(&picture));
                     merger.claim(&name, &id, result.get(&name).map(same));
                     result.insert(name, bytes);
@@ -460,6 +468,25 @@ impl Merger {
         if let (Some(before), Some(false)) = (before, same) {
             self.conflicts.push(format!("{path}: {id} replaces {before}"));
         }
+    }
+
+    /// Copy into `target` the squares that `edit` changes. Returns whether there was any.
+    fn squares(&mut self, target: &mut Image, edit: &Image, original: &Image, side: usize, (name, id): (&str, &str)) -> bool {
+        let mut any = false;
+        for (row, y) in (0..edit.height).step_by(side).enumerate() {
+            for (column, x) in (0..edit.width).step_by(side).enumerate() {
+                let (new, old) = (edit.part(x, y, side), target.part(x, y, side));
+                let original = original.part(x, y, side);
+                if new.looks_like(&original) {
+                    continue;
+                }
+                let same = (!old.looks_like(&original)).then(|| old.looks_like(&new));
+                self.claim(&format!("{name} row {row} column {column}"), id, same);
+                target.draw(x, y, &new);
+                any = true;
+            }
+        }
+        any
     }
 
     /// Copy into `target` what `edit` changes from the original. Values equal to the original

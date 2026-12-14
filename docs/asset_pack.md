@@ -496,6 +496,44 @@ size of the sheet.
 Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. When two mods
 change one sheet, the later sheet replaces the whole earlier one.
 
+## Change the font
+
+All text that the game writes with letters uses one font of 3,175 letters. The [job labels](#change-other-menu-pictures)
+and similar words are pictures.
+
+`graphics/font/0000.png` to `0012.png` hold 256 letters each, 16 in a row, in squares of 16x16. Letter
+number = sheet x 256 + row x 16 + column, all counted from 0. The sheets have four colors:
+
+| Color | Use |
+|---|---|
+| Transparent | Background |
+| `#f8f8f8` | Outline |
+| `#a0a0a0` | Shadow |
+| `#202020` | Body of the letter |
+
+They only tell the parts apart: each screen gives them its own colors. Other colors are refused. Most
+drawings start at the left edge of the square and use rows 2 to 13.
+
+`data/font.json`, schema `ffta-font-1`, describes the letters by their four-digit number:
+
+```json
+{
+  "schema": "ffta-font-1",
+  "letters": { "0291": { "text": "Ж", "width": 10 } }
+}
+```
+
+- `width` is the distance to the next letter, from 1 to 16 pixels.
+- `text` is how [markup](#markup) writes the letter. A letter that shows a token there, such as `{g123}`, has
+  no character yet: give it one, draw it, and all text files of the mod can use that character. A
+  character that already exists cannot be given to another letter, so redraw the one that has it.
+
+Letters 291 to 3174 (`{g123}` to `{gc66}`) are Japanese. A few debug texts use some of them, so the rest
+are free for new alphabets. The squares after 3174 must stay empty; the number of letters cannot grow.
+
+Two mods can draw different letters of one sheet. When both give the same character to different letters,
+the build stops and names them.
+
 ## Text tables
 
 Locales are `en`, `fr`, `de`, `it`, `es`. Entry numbers are the same in all five.
@@ -509,7 +547,8 @@ Locales are `en`, `fr`, `de`, `it`, `es`. Entry numbers are the same in all five
 ## Markup
 
 Ordinary characters are the letters, digits, accents and punctuation of the game font
-([glyph map](rom_data_text.md#readable-glyph-names)). A space is the game's command `73` and
+([glyph map](rom_data_text.md#readable-glyph-names)), and those that the mod
+[adds to it](#change-the-font). A space is the game's command `73` and
 a line break is command `6e`.
 
 | Token | Meaning |
@@ -530,7 +569,7 @@ operands. It does not check that a sequence makes sense.
 - **Width:** the game does not wrap lines. Text past the box edge is cut or drawn outside
   it: "Azioni varie" loses its end in the battle menu. The builder does not check this.
 - **Lines:** a box shows as many lines as the original design, two in the help box.
-- **Characters:** only glyphs in the game font.
+- **Characters:** only those in the game font, or [added to it](#change-the-font).
 - **Table size:** an archive or dialogue bank may not exceed 64 KiB, because the game
   indexes it with 16-bit offsets.
 
@@ -561,7 +600,7 @@ authors: [Use several mods](modding.md#use-several-mods).
    incompatibility, then order the rest.
 2. Build each mod alone, so that a mistake is reported with the name of its mod.
 3. Drop every value equal to the original, then merge the rest field by field. Palettes merge color by
-   color, and pictures as a whole. `all` in a palette replaces the single modes of earlier mods.
+   color, font sheets letter by letter, and other pictures as a whole. `all` in a palette replaces the single modes of earlier mods.
 4. Build the result. One pack reaches the game, as with one folder.
 
 ## Saves
@@ -625,6 +664,9 @@ different ROM is refused.
   the Blue Geniuses battle: a Malboro in the Alchemist's place, level 7 and 3, a boss called
   Grissom with the title "Official" and no weapon. The purpose of `hidden_weapon` was
   [read in the code](rom_data_gameplay.md#battle-unit-fields).
+- Font: an unedited export builds an empty pack. In `recomp runc`, English: a new letter `Ж` in slot 291, an
+  `e` drawn upside down and a wider `a` show in the unit screen, menus and item list. Both readers of the widths use
+  the edited table. The naming screen and the other languages were not tried.
 - Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and

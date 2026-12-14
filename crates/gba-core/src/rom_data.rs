@@ -20,6 +20,7 @@ pub mod bg_graphics;
 pub mod bg_transfers;
 pub mod text_short;
 pub mod text_catalogs;
+pub mod font_assets;
 pub mod icon_assets;
 pub mod item_assets;
 pub mod record_assets;

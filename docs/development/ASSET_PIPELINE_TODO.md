@@ -155,7 +155,8 @@ in game.
   [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
   First edit: one tile's height, seen in the reachable cells.
-- [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.
+- [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
+  [Format](../asset_pack.md#change-the-font).
 - [ ] **Audio:** samples as WAV with loop points, songs as event lists.
   First edit: one instrument.
 - [ ] **Events:** named commands with typed arguments; unknown ones kept raw.
@@ -184,6 +185,7 @@ Mod handling:
 - [x] Enable and disable from the menu, **System > Mods**; changes apply on restart.
   [Use](../modding.md#use-several-mods).
 - [x] Separate save with mods; the base `.sav` is never written. Snapshots already belong to one pack.
+- [ ] Merge two mods that redraw different frames of one sprite sheet, as font letters already do.
 - [ ] Choose the load order from the menu.
 - [ ] Record the active pack in input recordings and debug sessions, and refuse a replay with another one.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no

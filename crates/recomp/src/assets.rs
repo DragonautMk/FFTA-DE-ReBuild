@@ -3,6 +3,7 @@
 use crate::asset_files::{self, FolderEdits};
 use crate::{mod_cache, mods, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
+use gba_core::rom_data::font_assets::Font;
 use gba_core::rom_data::icon_assets::{self, Choice, Icons};
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
@@ -26,7 +27,7 @@ use gba_core::rom_data::portrait_assets::Portraits;
 use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS};
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
-use gba_core::rom_data::text_assets::{Table, TextSources};
+use gba_core::rom_data::text_assets::{Letters, Table, TextSources};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
 use serde::{de::DeserializeOwned, Deserialize};
 use sha2::{Digest, Sha256};
@@ -87,8 +88,17 @@ pub struct Dataset {
     manifest: Manifest,
     /// Read on first use: most mods change no sprite, and their data is large.
     sprites: OnceCell<Sprites>,
+    /// Likewise.
+    font: OnceCell<Font>,
 }
 impl Dataset {
+    pub fn font(&self) -> Result<&Font, String> {
+        if self.font.get().is_none() {
+            let font = Font::new(self.manifest.load(&self.directory, "font.complete-bank")?)?;
+            let _ = self.font.set(font);
+        }
+        Ok(self.font.get().unwrap())
+    }
     pub fn sources(&self) -> TextSources<'_> {
         TextSources { catalogs: &self.catalogs, script: &self.script }
     }
@@ -245,6 +255,7 @@ impl Dataset {
             directory: directory.into(),
             manifest,
             sprites: OnceCell::new(),
+            font: OnceCell::new(),
         };
         dataset.icons = dataset.read_icons(&indexed)?;
         Ok(dataset)
@@ -413,8 +424,17 @@ pub fn load(path: &Path) -> Result<Arc<AssetPack>, String> {
 /// Compile edits. Every family reports its problems before the build stops.
 pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
+    let mut letters = Ok(Letters::new());
+    let mut font = Ok(Vec::new());
+    if !edits.font.is_empty() || !edits.font_sheets.is_empty() {
+        let original = dataset.font().map_err(|e| vec![e])?;
+        letters = original.characters(&edits.font);
+        font = original.build(&edits.font_sheets, &edits.font);
+    }
     let mut parts = vec![
-        dataset.sources().build(&edits.text, &mut extension),
+        font,
+        // Without its letters, a text would only repeat the same mistakes.
+        letters.and_then(|letters| dataset.sources().build(&edits.text, &letters, &mut extension)),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),

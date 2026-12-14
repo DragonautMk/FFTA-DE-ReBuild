@@ -180,3 +180,31 @@ fn a_game_with_mods_has_its_own_save() {
     assert_eq!(save("ffta-slot-02.sav"), "ffta-slot-02-mods.sav");
     assert_eq!(save("ffta-mods.sav"), "ffta-mods.sav");
 }
+
+#[test]
+fn mods_draw_different_letters_of_one_sheet() {
+    let name = "graphics/font/0001.png";
+    let plain = Image { width: 256, height: 256, colors: vec![[0; 3], [248; 3], [32; 3]], pixels: vec![0; 256 * 256] };
+    let drawn = |places: &[usize], number| {
+        let mut image = plain.clone();
+        places.iter().for_each(|at| image.pixels[*at] = number);
+        image
+    };
+    let combine = |mods: [(&str, Image); 2]| {
+        let mods = mods.map(|(id, image)| (id.to_string(), Files::from([(name.into(), asset_images::encode(&image).unwrap())])));
+        let (files, conflicts) = merge(mods.into(), |_| asset_images::encode(&plain)).unwrap();
+        (asset_images::decode(&files[name]).unwrap(), conflicts)
+    };
+    // The second one lists its colors in another order.
+    let mut second = drawn(&[20], 1);
+    second.colors.swap(1, 2);
+    let (merged, conflicts) = combine([("one", drawn(&[0, 40], 1)), ("two", second.clone())]);
+    assert!(conflicts.is_empty());
+    let mut expected = drawn(&[0, 40], 1);
+    expected.pixels[20] = 2;
+    assert!(merged.looks_like(&expected));
+
+    let (merged, conflicts) = combine([("one", drawn(&[0, 17], 1)), ("two", second)]);
+    assert_eq!(conflicts, [format!("{name} row 0 column 1: two replaces one")]);
+    assert_eq!((merged.pixels[0], merged.pixels[17]), (1, 0));
+}

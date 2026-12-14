@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "font-assets",
+ "title": "Redraw the game font and add letters to it",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "graphics/font exports the 3,175 letters of the game font as 13 PNG sheets; data/font.json has their widths and how text files write them.",
+  "A mod can give a new character to a letter without one and use it in all its texts.",
+  "Text files write 50 more letters and signs as characters instead of tokens, such as ç, % and quotation marks; the tokens are still read.",
+  "Two mods can draw different letters of the same sheet."
+ ],
+ "validation": [
+  "gba-core asset tests pass, with the private ROM test that converts every European text to markup and back; recomp asset and mod tests pass in the pinned Linux image.",
+  "An unedited export of 84,782 entries builds an empty pack.",
+  "Linux recomp runc with a new letter, a redrawn one and a wider one: they show in the unit screen, menus and item list."
+ ],
+ "limitations": [
+  "The naming screen, the other languages, the play window, Windows and Wine were not run.",
+  "The number of letters cannot grow; new ones replace Japanese letters that European texts do not use."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/font_assets.rs",
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-font-1/data/font.json",
+  "crates/recomp/fixtures/assets/ffta-font-1/graphics/font/0001.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_text.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

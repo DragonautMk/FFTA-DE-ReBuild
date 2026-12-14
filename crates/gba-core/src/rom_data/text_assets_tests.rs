@@ -20,14 +20,28 @@ fn markup_is_readable_and_lossless() {
         command(0x73, &[]),
         glyph(0x1c),
         command(0x6e, &[]),
-        glyph(0x0fb),
+        glyph(0x0f3),
         glyph(0x0c28),
         command(0x3e, &[0x10]),
         command(0x63, &[]),
     ];
-    let markup = "H è\n{g0fb}{gc28}{3e:10}{63}";
+    let markup = "H è\n{g0f3}{gc28}{3e:10}{63}";
     assert_eq!(to_markup(&units), markup);
-    assert_eq!(from_markup(markup).unwrap(), units);
+    assert_eq!(from_markup(markup, &Letters::new()).unwrap(), units);
+}
+
+#[test]
+fn every_character_names_one_glyph() {
+    let mut seen = std::collections::BTreeSet::new();
+    for index in 0..0x400 {
+        let text = letter(index);
+        assert!(seen.insert(text.clone()), "{text} twice");
+        assert_eq!(from_markup(&text, &Letters::new()).unwrap(), [glyph(index)]);
+    }
+    // The token stays valid for a glyph that has a character.
+    assert_eq!(from_markup("{g02f}ç", &Letters::new()).unwrap(), [glyph(0x2f), glyph(0x2f)]);
+    let added = Letters::from([('Ж', 0x123)]);
+    assert_eq!(from_markup("Ж", &added).unwrap(), [glyph(0x123)]);
 }
 
 #[test]
@@ -42,7 +56,7 @@ fn bad_markup_names_the_problem() {
         ("a}", "no glyph for '}'"),
         ("日", "no glyph for '日'"),
     ] {
-        let error = from_markup(markup).unwrap_err();
+        let error = from_markup(markup, &Letters::new()).unwrap_err();
         assert!(error.contains(problem), "{markup}: {error}");
     }
 }
@@ -52,7 +66,7 @@ fn edited_programs_keep_metadata_bits_and_choose_a_valid_encoding() {
     let original = program(0x1813, &[]);
     let compact = encode_program(&[glyph(5), command(0x8a, &[])], &original).unwrap();
     assert_eq!(compact, [0x11, 0x18, 5, 0x8a, 0xff]);
-    let extended = encode_program(&from_markup("a b").unwrap(), &original).unwrap();
+    let extended = encode_program(&from_markup("a b", &Letters::new()).unwrap(), &original).unwrap();
     assert_eq!(extended, [0x10, 0x18, 0x80, 0xca, 0x40, 0x73, 0x80, 0xcb, 0]);
     assert!(encode_program(&[command(0x3e, &[])], &original).is_err());
 }
@@ -119,7 +133,7 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
             for entry in 0..sources.entry_count(table, language) {
                 let markup = sources.markup(table, language, entry).unwrap();
                 assert_eq!(
-                    from_markup(&markup).unwrap(),
+                    from_markup(&markup, &Letters::new()).unwrap(),
                     sources.units(table, language, entry).unwrap()
                 );
                 same.entry((table, language)).or_default().insert(entry, markup);
@@ -130,9 +144,9 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
         }
     }
     assert_eq!(count, 16_100 + 17_035 + 41_010);
-    assert!(sources.build(&same, &mut Extension::default()).unwrap().is_empty());
+    assert!(sources.build(&same, &Letters::new(), &mut Extension::default()).unwrap().is_empty());
 
-    let segments = sources.build(&edits, &mut Extension::default()).unwrap();
+    let segments = sources.build(&edits, &Letters::new(), &mut Extension::default()).unwrap();
     let digest: [u8; 32] = Sha256::digest(&rom).into();
     let pack = encode(digest, [0; 32], segments).unwrap();
     let mut bus = MemMap::new(rom);
@@ -153,7 +167,7 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
 
     let long = "x".repeat(5000);
     let bad = BTreeMap::from([(0, long), (9999, "a".into()), (1, "{xx}".into())]);
-    let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)]), &mut Extension::default()).unwrap_err();
+    let errors = sources.build(&Edits::from([((Table::Strings(1), 3), bad)]), &Letters::new(), &mut Extension::default()).unwrap_err();
     assert_eq!(errors.len(), 3);
     assert!(errors[0].starts_with("it/strings/names entry 0000: text takes 10000 bytes"));
     assert!(errors[1].contains("entry 0001: unknown token"));

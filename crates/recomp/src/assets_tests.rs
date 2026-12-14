@@ -149,6 +149,20 @@ fn version_1_interface_icon_mod_still_loads() {
 
 /// Frozen like the others.
 #[test]
+fn version_1_font_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-font-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!((edits.font[&291].text.as_deref(), edits.font[&291].width), (Some("Ж"), Some(10)));
+    assert_eq!((edits.font[&177].text.as_deref(), edits.font[&177].width), (None, Some(7)));
+    let sheet = &edits.font_sheets[&1];
+    assert_eq!((sheet.width, sheet.height, sheet.pixels[36 * 256 + 51]), (256, 256, 3));
+    let folder = folder_with(&[("data/font.json", r#"{"schema":"ffta-font-9","letters":{}}"#), ("graphics/font/1.png", "")]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(errors.contains("expected \"ffta-font-1\"") && errors.contains("four-digit sheet number"), "{errors}");
+}
+
+/// Frozen like the others.
+#[test]
 fn version_1_sprite_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-sprites-1");
     let edits = read_edits(&folder).unwrap();

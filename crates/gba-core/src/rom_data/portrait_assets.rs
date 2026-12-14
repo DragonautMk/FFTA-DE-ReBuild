@@ -50,6 +50,26 @@ impl Image {
         (self.width, self.height) == (other.width, other.height)
             && self.pixels.iter().zip(&other.pixels).all(|(a, b)| visible(self, *a) == visible(other, *b))
     }
+    /// The square at a place, cut at the edges.
+    pub fn part(&self, x: usize, y: usize, side: usize) -> Image {
+        let (width, height) = (side.min(self.width - x), side.min(self.height - y));
+        let rows = self.pixels.chunks_exact(self.width).skip(y).take(height);
+        Image { width, height, colors: self.colors.clone(), pixels: rows.flat_map(|row| &row[x..x + width]).copied().collect() }
+    }
+    /// Copy a smaller picture to a place, adding its colors where they are missing.
+    pub fn draw(&mut self, x: usize, y: usize, part: &Image) {
+        for (i, &value) in part.pixels.iter().enumerate() {
+            let color = part.colors.get(usize::from(value)).copied().unwrap_or_default();
+            let number = match value {
+                0 => 0,
+                _ => (1..self.colors.len()).find(|&i| palette_assets::nearest(self.colors[i]) == palette_assets::nearest(color)).unwrap_or_else(|| {
+                    self.colors.push(color);
+                    self.colors.len() - 1
+                }),
+            };
+            self.pixels[(y + i / part.width) * self.width + x + i % part.width] = number as u8;
+        }
+    }
 }
 pub type Images = BTreeMap<usize, Image>;
 

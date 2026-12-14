@@ -53,6 +53,23 @@ impl Table {
     }
 }
 
+/// More characters of the font than `glyph_char` names, each checked on its shape.
+const MORE_LETTERS: [(u16, char); 50] = [
+    (0x00, 'Ç'), (0x02, 'À'), (0x04, 'Â'), (0x06, 'È'), (0x08, 'Ê'),
+    (0x09, 'Ë'), (0x0a, 'Ì'), (0x0b, 'Í'), (0x0c, 'Î'), (0x0d, 'Ï'),
+    (0x0e, 'Ñ'), (0x0f, 'Ò'), (0x11, 'Ô'), (0x13, 'Ù'), (0x15, 'Û'),
+    (0x2d, '°'), (0x2e, '—'), (0x2f, 'ç'), (0xed, '·'), (0xef, '_'),
+    (0xf1, '/'), (0xf2, '~'), (0xf5, '„'), (0xf6, '"'), (0xfb, '['),
+    (0xfc, ']'), (0xfd, '+'), (0xff, '±'), (0x100, '×'), (0x101, '='),
+    (0x102, '<'), (0x103, '>'), (0x104, '∞'), (0x105, '♂'), (0x106, '♀'),
+    (0x107, '%'), (0x108, '&'), (0x109, '*'), (0x10d, '▲'), (0x10e, '▼'),
+    (0x10f, '◀'), (0x110, '▶'), (0x111, '○'), (0x112, '△'), (0x113, '□'),
+    (0x114, '■'), (0x115, '♪'), (0x116, ';'), (0x117, '◎'), (0x1e6, '™'),
+];
+
+/// Characters that a mod adds to the font, with their glyphs.
+pub type Letters = BTreeMap<char, u16>;
+
 /// Editing source for one table and locale: entry index to markup.
 pub type Edits = BTreeMap<(Table, usize), BTreeMap<usize, String>>;
 
@@ -60,10 +77,7 @@ pub fn to_markup(units: &[ProgramUnit]) -> String {
     let mut out = String::new();
     for unit in units {
         match unit {
-            ProgramUnit::Glyph { index } => match text_short::glyph_char(*index) {
-                Some(c) => out.push(c),
-                None => write!(out, "{{g{index:03x}}}").unwrap(),
-            },
+            ProgramUnit::Glyph { index } => out.push_str(&letter(*index)),
             ProgramUnit::Command { opcode: SPACE, operands } if operands.is_empty() => out.push(' '),
             ProgramUnit::Command { opcode: NEWLINE, operands } if operands.is_empty() => {
                 out.push('\n')
@@ -80,7 +94,13 @@ pub fn to_markup(units: &[ProgramUnit]) -> String {
     out
 }
 
-pub fn from_markup(markup: &str) -> Result<Vec<ProgramUnit>, String> {
+/// How markup writes one glyph.
+pub fn letter(index: u16) -> String {
+    let more = || MORE_LETTERS.iter().find(|(id, _)| *id == index).map(|(_, c)| *c);
+    text_short::glyph_char(index).or_else(more).map_or_else(|| format!("{{g{index:03x}}}"), String::from)
+}
+
+pub fn from_markup(markup: &str, letters: &Letters) -> Result<Vec<ProgramUnit>, String> {
     let mut units = Vec::new();
     let mut rest = markup;
     while let Some(c) = rest.chars().next() {
@@ -112,16 +132,19 @@ pub fn from_markup(markup: &str) -> Result<Vec<ProgramUnit>, String> {
                 }
             }
             c => ProgramUnit::Glyph {
-                index: glyph_index(c).ok_or_else(|| format!("the game font has no glyph for {c:?}"))?,
+                index: glyph_index(c)
+                    .or_else(|| letters.get(&c).copied())
+                    .ok_or_else(|| format!("the game font has no glyph for {c:?}"))?,
             },
         });
     }
     Ok(units)
 }
 
-fn glyph_index(c: char) -> Option<u16> {
-    // Mapped glyphs all lie below 0x100.
-    (0..0x100).find(|&index| text_short::glyph_char(index) == Some(c))
+pub fn glyph_index(c: char) -> Option<u16> {
+    // The glyphs of `glyph_char` all lie below 0x100.
+    let more = || MORE_LETTERS.iter().find(|(_, other)| *other == c).map(|(id, _)| *id);
+    (0..0x100).find(|&index| text_short::glyph_char(index) == Some(c)).or_else(more)
 }
 
 /// Pointer strings use the same extended commands as archive programs.
@@ -246,7 +269,12 @@ impl TextSources<'_> {
 
     /// Compile edited entries. Entries equal to the original are ignored. Every problem is
     /// reported, each with its table, locale and entry.
-    pub fn build(&self, edits: &Edits, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(
+        &self,
+        edits: &Edits,
+        letters: &Letters,
+        extension: &mut Extension,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let mut errors = Vec::new();
         let mut out = Output { segments: Vec::new(), extension };
         let mut dialogue_capacity = None;
@@ -259,7 +287,7 @@ impl TextSources<'_> {
             let mut changed = BTreeMap::new();
             for (&entry, markup) in entries {
                 let units = self.units(table, language, entry).and_then(|original| {
-                    let units = from_markup(markup)?;
+                    let units = from_markup(markup, letters)?;
                     if units == original {
                         return Ok(None);
                     }

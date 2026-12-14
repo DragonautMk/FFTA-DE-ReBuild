@@ -12,6 +12,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Area | Amount | Examples |
 |---|---|---|
 | Text | 14,829 entries in each of five languages | Names, menus, help, shop and mission text, story dialogue |
+| Font | 3,175 letters | A new style, the letters of another alphabet, spacing |
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
@@ -255,6 +256,9 @@ free. Replacing a used one removes the original requirement: read the original e
 }
 ```
 
+The same works for a whole translation. If your language needs letters that the game lacks,
+[add them to the font](asset_pack.md#change-the-font).
+
 Keep the commands in braces, such as `{61}{63}`, where the original has them. The game does not
 wrap lines: text that is too wide is cut. [Text rules](asset_pack.md#markup).
 
@@ -314,7 +318,8 @@ recomp play my-eur.gba --assets mods
   active, in alphabetical order. The menu writes this file and puts a mod that you turn on last; edit it to
   choose another order.
 - Mods combine **value by value**. One can change the price of an item and another its defense. When two
-  change the same value, the one that loads later wins and the game prints it.
+  change the same value, the one that loads later wins and the game prints it. A picture counts as one
+  value, except in the font, where each letter does.
 - Only differences from the original count. A mod that contains a whole exported file does not undo the
   mods before it.
 - A mod with a mistake is skipped, with the reason, together with the mods that need it. The others
@@ -359,7 +364,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title and equipment of enemies. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. Units in the party list and job choice, job labels on item pages, tabs of the item list |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title and equipment of enemies. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -371,4 +376,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Animations, then maps, fonts, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Animations, then maps, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).

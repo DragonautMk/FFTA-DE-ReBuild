@@ -1038,8 +1038,13 @@ independent checks in `accented_glyphs_agree_with_font_and_languages`:
 | `25..28`, `29..2C` | ò ó ô ö, ù ú û ü |
 
 The capital accented I glyphs `0A` (Italian) and `0B` (Spanish) are bare stems
-without the capital's serifs. Their bodies do not match `I`, so they stay
-unmapped.
+without the capital's serifs. Their bodies do not match `I`, so this table
+leaves them out.
+
+Text files of [mods](asset_pack.md#markup) also name 50 more glyphs: `MORE_LETTERS` in
+`crates/gba-core/src/rom_data/text_assets.rs`. They are the remaining accented capitals, ç, brackets, quotes, signs such
+as `%` and `&`, arrows and shapes. Each was named from its drawing, without the three checks above. With
+them, the only glyphs without a name in the EUR texts are Japanese, in debug entries.
 
 `text_short::PUNCTUATION_GLYPHS` adds 11 punctuation marks. Each one passes
 `punctuation_glyphs_agree_with_shape_and_position` on two independent grounds:

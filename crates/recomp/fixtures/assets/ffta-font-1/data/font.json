@@ -1,0 +1,12 @@
+{
+  "schema": "ffta-font-1",
+  "letters": {
+    "0177": {
+      "width": 7
+    },
+    "0291": {
+      "text": "Ж",
+      "width": 10
+    }
+  }
+}
