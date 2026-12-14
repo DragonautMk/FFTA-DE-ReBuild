@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "initial-target-candidate-filter",
+  "title": "Trace the EUR initial candidate filter",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document how the initial targeting helper generates candidates, filters positive helper results and returns a count to the distinct-input callback.",
+    "Correct the earlier area-64 state-2 example: when its conditions hold at the first generator call, the helper returns minus one and the callback selects state 3."
+  ],
+  "validation": [
+    "The protected static unit dref2-initial-search-decode-k1hsydn0 decoded the authenticated EUR helper using the existing ARM/Thumb decoder.",
+    "Static proof dref2-initial-search-proof-egsafzh_ passed, checking request construction, generator and filter branches, result counts and the corrected caller transition; synthetic examples did not execute guest code."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented callback paths. The meaning of the candidate filter result, full target acceptance, other handlers, ordinary gameplay, Windows and device checks remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

@@ -31082,3 +31082,11 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Limits: complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
 
 - Synthetic examples: match, miss, zero count and the signed-byte boundary passed without guest execution.
+
+
+### DREF2-04-INITIAL-SEARCH
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the initial candidate filter, its bounded return paths and the caller transition. The prior area-64 state-2 example is superseded under unchanged conditions.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-initial-target-candidate-filter.json), static proof unit dref2-initial-search-proof-egsafzh_.
+- Limits: the filter value meaning, complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.

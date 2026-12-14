@@ -120,8 +120,21 @@ For state `0`, the callback saves the helper's low halfword at context
 For a positive value, it builds a request with the context's ability ID and
 calls `080B82A4` in mode `1`. The subsequent membership check at `080BB728`
 sets the state to `1` on a match or `2` otherwise; the callback then returns
-`1`. The meaning of the first helper's result and the final effects of those
-states remain unconfirmed.
+`1`. The final effects of those states remain unconfirmed.
+
+### Initial candidate filtering in state 0
+
+`080C2044` builds a request using the context's ability ID and the two
+coordinate bytes supplied by the caller. It calls `080B82A4` in mode `1` to
+populate a candidate buffer. If the returned count is nonpositive, `080C2044`
+returns `-1` immediately.
+
+For a positive candidate count, it calls `080C1E8C` for each candidate. When
+that helper returns a positive signed value, `080C2044` writes the candidate's
+two coordinate bytes and the returned word into an eight-byte output entry.
+After further processing, it returns the number of such positive results. The
+meaning of `080C1E8C`'s value and the final target outcome are still unknown.
+The caller interprets the returned low halfword as signed, as described above.
 
 ### Membership check in state 0
 
@@ -140,12 +153,18 @@ but loads the record bytes as unsigned. Consequently an input byte of `128` or
 more cannot match a record byte in this helper. The check ignores the other
 two bytes and does not by itself establish the final target outcome.
 
-For example, if state `0` receives a positive result from `080C2044`, the
-ability uses mode 5 with the high bits of `horizontal_range` clear, the object
-override is inactive and `horizontal_area` is `64`, the mode-`1` generator
-returns a count of zero under the conditions below. The membership check then
-returns `0` and the callback stores state `2`. Later behavior remains to be
-verified.
+For example, if the ability uses mode 5 with the high bits of
+`horizontal_range` clear, the object override is inactive and
+`horizontal_area` is `64` at the first mode-`1` generator call, that call
+returns zero under the conditions below. `080C2044` therefore returns `-1` and
+the callback stores state `3` without reaching the later membership check.
+
+An earlier example combined a positive result from `080C2044` with those same
+conditions at the later generator call and reported state `2`. The positive
+result cannot arise under those conditions at the first call. A state-`2`
+transition remains possible after a positive first result and a later
+membership miss, but a change in conditions between the calls has not been
+established in play.
 
 In state `1`, the callback places the ability ID in a request and calls
 `080B82A4` with mode `0`. It stores the returned low halfword at context
@@ -310,8 +329,15 @@ both generator calls to the prior area-`64` bounds.
 
 `dref2-target-match-decode-q5ubt6rb` decoded the membership helper, and
 `dref2-target-match-proof-uoblybhe` checks its loop, caller arguments, state
-selection and the zero-count example. Its small synthetic examples model the
-decoded comparisons without executing guest code.
+selection and the conditional zero-count path. Its area-`64` state-`2` result
+assumed a positive first helper result and did not establish that the premises
+could coexist under unchanged conditions. The proof below supersedes that
+inference for the first generator call.
+
+`dref2-initial-search-decode-k1hsydn0` decoded the initial filter, and
+`dref2-initial-search-proof-egsafzh_` checks its request, generator result,
+positive-result filtering and caller transition. Its synthetic examples model
+the decoded branches without executing guest code.
 
 No scene, guest execution, Windows or device test was run for this analysis.
 The full callback behavior, final target acceptance and other uses of the two
