@@ -245,6 +245,29 @@ pointers, `08822FFC` and `0882329C`, `r2` = 5 and a `0x800` stack argument; this
 original paired-program interpreter (EUR `0801FE94`, USA `0801ED24`) already used by the
 offline decoder.
 
+## Battle header fields
+
+Read on 2026-12-14 in the EUR code and checked with edits in `recomp runc`. Header *n* is at `70C8CC + 40 n`:
+
+| Offset | Meaning | Reader |
+|---|---|---|
+| `+02` | Map, counted from 1 | `0812684A` |
+| `+08`, `+0A` | Facing of the player's units, and of those of the second linked console | `080BD0B2` |
+| `+10`, `+0C` | Places of the player's units and their number; the first free one is taken | `080BD026` |
+| `+14`, `+0D` | Random places for a clan met on the world map; a 16-bit mask avoids repeats | `0812874C` |
+| `+18`, `+0E` | As `+10`, for the second console (variable 13 set and bit 3 of `030028A0`) | `080BCFE4` |
+| `+1C` | Place of the judge | `080CBE6C`, `080CBEA8` |
+| `+20` | Most units the player can bring | `080BCA7C`, `0802CD68` |
+| `+21` | Judge: 0 none, or unit 1 to 4 of battle 29 | `0812F6E0`, `080D27BA` |
+| `+22` | Not settled; nonzero skips some event steps | `08013EFA`, `081277CA` |
+| `+26` | Song, when the event gives `FF` | `081271DA` |
+
+Unit templates have the cell at `+05`, `+06` and the direction at `+07`, copied to unit `+F6..+F8`: 0 down-left, 1
+up-left, 2 up-right, 3 down-right on the screen. 2,843 of the 2,850 units stand on plain cells of their map.
+
+`02002170` holds two battle numbers. With the second one set, as in clan fights, units and song come from it and
+everything else from the first. `080CE18C` fills at most 12 units from `02002FC4`.
+
 ## Scope and remaining sources
 
 `0801DFB4` uses the same live pointer and width with a ten-byte stride and

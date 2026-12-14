@@ -23,6 +23,7 @@ pub mod text_catalogs;
 pub mod font_assets;
 pub mod icon_assets;
 pub mod item_assets;
+pub mod map_assets;
 pub mod record_assets;
 pub mod ability_assets;
 pub mod battle_assets;

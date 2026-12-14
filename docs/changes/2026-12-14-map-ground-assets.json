@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "map-ground-assets",
+ "title": "Change the ground of maps, the places of units and the enemies of a battle",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "data/maps.json exports the height and kind of every cell of the 162 maps; an edit changes only the named map.",
+  "data/battles.json has the cell and direction of each unit, and for each battle the map, the player's places and number of units, the places of clans, the judge and the music.",
+  "A battle can have new units, up to 12.",
+  "The build refuses places without free ground on the edited map."
+ ],
+ "validation": [
+  "gba-core asset tests pass; recomp asset and mod tests pass in the pinned Linux image.",
+  "An unedited export of 84,944 entries builds an empty pack.",
+  "Linux recomp runc: places, directions, new enemies, player limit, judge, raised and blocked cells in one battle, and another map with new places in a clan fight."
+ ],
+ "limitations": [
+  "The music field was read in the code and not heard.",
+  "The picture of a map does not follow its ground.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/battle_assets.rs",
+  "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+  "crates/gba-core/src/rom_data/map_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-battles-1/data/battles.json",
+  "crates/recomp/fixtures/assets/ffta-maps-1/data/maps.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_maps.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

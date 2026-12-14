@@ -136,7 +136,9 @@ in game.
   Seen in the party list, unit screen, battle and dialogue. [Format](../asset_pack.md#change-a-portrait).
 - [x] **Battle units:** `data/battles.json`, job, level, equipment, abilities, name and side of the
   2,850 units in 442 battles. Seen in battle. [Format](../asset_pack.md#change-the-units-of-a-battle).
-- [ ] Battles: number of units, starting places and map.
+- [x] Battles: new units, starting places, map, judge and number of player units. Seen in battle.
+- [ ] Battles: places for linked consoles (header slot 2), and header byte `0x22`, 0 to 3 and 5, which decides
+  whether some event steps run.
 - [x] **Ability lists:** `data/ability_lists.json`, what each race, job and item teaches, and AP costs.
   [Format](../asset_pack.md#change-what-jobs-and-items-teach).
 - [ ] Other palettes: interface (27 rows of the supplemental book), maps and effects.
@@ -153,8 +155,9 @@ in game.
   [Format](../asset_pack.md#change-other-menu-pictures).
 - [ ] The other indexed archives, listed in
   [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
-- [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
-  First edit: one tile's height, seen in the reachable cells.
+- [x] **Maps, ground:** `data/maps.json`, height and kind of each cell. Seen in the reachable cells.
+  [Format](../asset_pack.md#change-the-ground-of-a-map).
+- [ ] **Maps, pictures:** two layers for each map, tiles, palettes and what hides units.
 - [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
   [Format](../asset_pack.md#change-the-font).
 - [ ] **Audio:** samples as WAV with loop points, songs as event lists.

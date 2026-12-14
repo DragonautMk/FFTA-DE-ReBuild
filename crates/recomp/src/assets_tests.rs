@@ -189,12 +189,23 @@ fn version_1_battle_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-battles-1");
     let battles = read_edits(&folder).unwrap().battles;
     let unit = &battles[&1].units["01"];
-    assert_eq!(unit.len(), 20);
+    assert_eq!(unit.len(), 23);
+    assert_eq!((battles[&1].map, battles[&1].judge.as_deref()), (Some(68), Some("judge_1")));
     assert_eq!(unit["hidden_weapon"], Value::Number(46));
     assert_eq!(unit["abilities"], Value::List(vec!["First Aid".into(), "Cure #33".into()]));
     assert_eq!(battles[&442].units["02"].len(), 1);
     let folder = folder_with(&[("data/battles.json", r#"{"schema":"ffta-battles-9","battles":{}}"#)]);
     assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-battles-1\""));
+}
+
+/// Frozen like the others: every kind of ground.
+#[test]
+fn version_1_map_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-maps-1");
+    let maps = read_edits(&folder).unwrap().maps;
+    assert_eq!((maps[&0].ground["00"].as_str(), maps[&161].heights.len()), (".#~%^oO---------", 1));
+    let folder = folder_with(&[("data/maps.json", r#"{"schema":"ffta-maps-9","maps":{}}"#)]);
+    assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-maps-1\""));
 }
 
 /// Frozen like the others.

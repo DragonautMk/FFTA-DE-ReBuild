@@ -343,6 +343,8 @@ have none. Units keep their number, from `01`. Give only what changes:
 | `job`, `second_job` | Job numbers; the second one gives the second command, 0 for none |
 | `level` | 0 follows the clan: the average level of all its units, give or take one |
 | `level_variance` | Adds a random number from 0 to this one |
+| `x`, `y` | Cell of the [map](#change-the-ground-of-a-map) where it starts |
+| `facing` | `down_left`, `up_left`, `up_right` or `down_right` on the screen |
 | `item_1` to `item_5` | Equipment, in any order; 0 for nothing. The build does not check that the job can wear it |
 | `hidden_weapon` | Weapon that Draw Weapon may take out, and that Sensor and Mog Peek reveal. Usually one the player cannot get easily |
 | `enemy` | Against the player, moved by the game |
@@ -358,8 +360,67 @@ have none. Units keep their number, from `01`. Give only what changes:
 - An ability must belong to the unit's race. If the new job belongs to another race, give
   `abilities`, `reaction` and `support` again; the build says which are missing.
 - `abilities` replaces the whole list. If two mods change the same unit's list, the last one wins.
-- A battle cannot gain or lose units yet, and their starting places are not editable.
+- New units continue the numbers of the battle, up to `12`, and need at least `job`, `x` and `y`. Without
+  other fields they are ordinary enemies without equipment or abilities, at the level of the clan. The
+  original units cannot be removed, because events name them by number.
 - The game creates the units when the battle is prepared. A state saved during a battle keeps its own.
+
+A battle also has fields of its own, beside `units`:
+
+```json
+"0315": { "player_units": 3, "player_places": "6,5 7,5 8,5 9,5", "player_facing": "down_right", "judge_place": "9,9" }
+```
+
+| Field | Meaning |
+|---|---|
+| `map` | Number in `data/maps.json`, 0 to 161. A story event can still choose another one |
+| `player_units` | How many units the player can bring, up to 8 |
+| `player_places` | Cells offered to them, as `x,y`, filled in this order. At least one for each unit |
+| `player_facing` | Where they look at the start |
+| `clan_places` | Cells for the clans met on the world map, taken at random. 10 to 16 |
+| `judge` | `none`, `judge_1`, `judge_2`, `judgemaster` or `leslaie`, with the name they have in the game's data |
+| `judge_place` | Their cell |
+| `music` | Song number, unless an event chooses another. Most battles use 11 and 33 to 41; 0 leaves it to the event |
+
+- Every place must be on free ground of the map: cells marked `.` or `~`. On a new `map` all the places and units of
+  the battle are checked, so move those that the build names.
+- A fight with a clan on the world map joins two battles. The one of the area, with odd numbers from 0171 to 0233,
+  gives the map, the places and the judge. The one of the clan, such as 0272, gives the units and the music, and its
+  `x`, `y` and `map` (147) are not used.
+- Fights between two linked consoles have places of their own, which are not exported.
+
+## Change the ground of a map
+
+`data/maps.json`, schema `ffta-maps-1`, has the height and the kind of every cell of the 162 maps. `battles` is a
+label with the battles that use the map.
+
+```json
+{
+  "schema": "ffta-maps-1",
+  "maps": {
+    "0068": {
+      "heights": { "05": " 5  5  4  2  2  2  6  2  3  3  3  2  2  2  2  -" },
+      "ground": { "05": ".....#.....~...-" }
+    }
+  }
+}
+```
+
+A row has 16 cells. Row `00` is at the back; `x` grows along it, down to the right on the screen, and `y`
+grows with the rows, down to the left. Give only the rows that change.
+
+| Ground | Meaning |
+|---|---|
+| `.` | Free |
+| `#` | Nobody can stand there |
+| `~` | Water: the unit stands one step lower |
+| `%` | Blocked water |
+| `^` | Lava: blocks everyone but floating monsters |
+| `o`, `O` | Outside the field, plain or blocked |
+| `-` | No cell. The height must be `-` too |
+
+Heights go from 1 to 31. The picture of the map does not follow: units on a raised cell stand in the air. Some maps
+share their ground with others or start from them; an edit changes only the maps that you name.
 
 ## Change a unit palette
 
@@ -667,6 +728,11 @@ different ROM is refused.
 - Font: an unedited export builds an empty pack. In `recomp runc`, English: a new letter `Ж` in slot 291, an
   `e` drawn upside down and a wider `a` show in the unit screen, menus and item list. Both readers of the widths use
   the edited table. The naming screen and the other languages were not tried.
+- Maps and places: an unedited export builds an empty pack. In `recomp runc`, White Flowers with 10 enemies, six of them
+  new, on chosen cells and facing the four directions, three player units, five places and another judge: units, places and judge
+  stand where asked, and the new enemies act. A cell raised from 2 to 6 lifts the unit, and blocked cells limit its
+  move. A clan fight in Sprohm's area on the map of White Flowers uses its `clan_places`. `music` was read in the code,
+  not heard. White Flowers was reached by changing the event table in the test pack.
 - Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
@@ -686,5 +752,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window. There is no menu entry yet.
 - No Windows or Wine run of this feature.
-- Graphics, other palettes, maps, audio and events.
+- Pictures of the maps, other palettes, audio and events.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

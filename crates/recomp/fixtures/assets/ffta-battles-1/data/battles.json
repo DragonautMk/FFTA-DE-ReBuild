@@ -3,6 +3,14 @@
   "battles": {
     "0001": {
       "missions": "Sample",
+      "map": 68,
+      "player_units": 6,
+      "player_places": "1,1 2,1 3,1 1,2 2,2 3,2",
+      "player_facing": "down_left",
+      "clan_places": "1,3 2,3 3,3 1,4 2,4 3,4 1,5 2,5 3,5 1,6",
+      "judge": "judge_1",
+      "judge_place": "4,4",
+      "music": 11,
       "units": {
         "01": {
           "name": "Sample",
@@ -11,6 +19,9 @@
           "second_job": 3,
           "level": 10,
           "level_variance": 2,
+          "x": 8,
+          "y": 9,
+          "facing": "up_right",
           "item_1": 1,
           "item_2": 0,
           "item_3": 0,

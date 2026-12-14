@@ -10,12 +10,15 @@ use gba_core::rom_data::ability_assets::{AbilityLists, Names};
 use gba_core::rom_data::battle_assets::Battles;
 use gba_core::rom_data::color_mode_palettes::ColorModePalettes;
 use gba_core::rom_data::conditional_descriptor_banks::DescriptorBanks;
+use gba_core::rom_data::bg_packet_data::Programs;
+use gba_core::rom_data::encounter_coordinates::EncounterCoordinates;
 use gba_core::rom_data::encounter_headers::EncounterHeaders;
 use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
 use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
+use gba_core::rom_data::map_assets::Maps;
 use gba_core::rom_data::metadata14::Metadata14;
 use gba_core::rom_data::metadata28::Metadata28;
 use gba_core::rom_data::metadata52::Metadata52;
@@ -90,8 +93,17 @@ pub struct Dataset {
     sprites: OnceCell<Sprites>,
     /// Likewise.
     font: OnceCell<Font>,
+    maps: OnceCell<Maps>,
 }
 impl Dataset {
+    pub fn maps(&self) -> Result<&Maps, String> {
+        if self.maps.get().is_none() {
+            let programs: Programs = self.manifest.load(&self.directory, "graphics.bg-packet-programs")?;
+            let ground = &programs.auxiliary;
+            let _ = self.maps.set(Maps::new(ground, self.battles.by_map(ground.descriptor_programs.len()))?);
+        }
+        Ok(self.maps.get().unwrap())
+    }
     pub fn font(&self) -> Result<&Font, String> {
         if self.font.get().is_none() {
             let font = Font::new(self.manifest.load(&self.directory, "font.complete-bank")?)?;
@@ -221,6 +233,8 @@ impl Dataset {
             let banks: DescriptorBanks = manifest.load(directory, "gameplay.conditional-descriptor-banks")?;
             units.validate()?;
             headers.validate()?;
+            let coordinates: EncounterCoordinates = manifest.load(directory, "gameplay.encounter-coordinates")?;
+            coordinates.validate_headers(&headers)?;
             events.validate()?;
             banks.validate()?;
             let labels = mission_labels(&missions.source_bytes(), &events, headers.headers.len(), english)?;
@@ -237,7 +251,7 @@ impl Dataset {
             let ability_name = |entry| english("strings/menu_labels", entry);
             (
                 AbilityLists::new(&banks, jobs, job_names, &links, set_items, ability_name)?,
-                Battles::new(&units, &headers, people.clone(), labels)?,
+                Battles::new(&units, &headers, &coordinates, people.clone(), labels)?,
             )
         };
         let mut dataset = Self {
@@ -256,6 +270,7 @@ impl Dataset {
             manifest,
             sprites: OnceCell::new(),
             font: OnceCell::new(),
+            maps: OnceCell::new(),
         };
         dataset.icons = dataset.read_icons(&indexed)?;
         Ok(dataset)
@@ -455,14 +470,27 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         _ => None,
     });
     let original = &dataset.ability_lists;
-    match original.build(&edits.ability_lists, &costs.collect()) {
+    let edited = match original.build(&edits.ability_lists, &costs.collect()) {
         Ok((edited, segments)) => {
             parts.push(Ok(segments));
-            parts.push(dataset.battles.build(&Names { original, edited: &edited }, &edits.battles));
+            Some(edited)
         }
         Err(errors) => {
             parts.push(Err(errors));
-            parts.push(dataset.battles.build(&Names { original, edited: original }, &edits.battles));
+            None
+        }
+    };
+    // Reading the maps takes time, so only for who needs them.
+    if !edits.maps.is_empty() || !edits.battles.is_empty() {
+        let maps = dataset.maps().map_err(|e| vec![e])?;
+        match maps.edit(&edits.maps) {
+            Ok(ground) => {
+                parts.push(maps.build(&ground, &mut extension));
+                let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
+                parts.push(dataset.battles.build(&names, &ground, &edits.battles, &mut extension));
+            }
+            // Places in battles depend on the maps, so they come after.
+            Err(errors) => parts.push(Err(errors)),
         }
     }
     for (table, source) in record_assets::TABLES.iter().zip(&dataset.records) {

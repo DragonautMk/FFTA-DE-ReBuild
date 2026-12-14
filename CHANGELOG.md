@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw interface icons, job labels and menu units ([record](docs/changes/2026-12-14-menu-picture-assets.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Change the ground of maps, the places of units and the enemies of a battle ([record](docs/changes/2026-12-14-map-ground-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw the game font and add letters to it ([record](docs/changes/2026-12-14-font-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Translate the save manager implementation plan ([record](docs/changes/2026-12-12-translate-save-manager-plan.json), [details](docs/changelog/2026-12.md))

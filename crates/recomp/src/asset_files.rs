@@ -6,6 +6,7 @@ use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
+use gba_core::rom_data::map_assets::{self, Map, MapEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
 use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
@@ -21,6 +22,7 @@ const ITEMS_SCHEMA: &str = "ffta-items-1";
 const ITEMS_FILE: &str = "data/items.json";
 const LISTS_FILE: &str = "data/ability_lists.json";
 const BATTLES_FILE: &str = "data/battles.json";
+const MAPS_FILE: &str = "data/maps.json";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
@@ -97,6 +99,14 @@ struct BattlesFile<Unit> {
     battles: BTreeMap<String, Battle<Unit>>,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MapsFile {
+    schema: String,
+    /// Four-digit number.
+    maps: BTreeMap<String, Map>,
+}
+
 #[derive(Serialize)]
 struct ListsFile {
     schema: String,
@@ -111,6 +121,7 @@ pub struct FolderEdits {
     pub items: ItemEdits,
     pub ability_lists: ListEdits,
     pub battles: BattleEdits,
+    pub maps: MapEdits,
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
@@ -152,7 +163,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -213,6 +224,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let battles = dataset.battles.export(&dataset.ability_lists)?;
             let count = battles.values().map(|battle| battle.units.len()).sum();
             Ok((json(&BattlesFile { schema: battle_assets::SCHEMA.into(), battles })?, count))
+        }
+        MAPS_FILE => {
+            let maps = dataset.maps()?.export()?;
+            let count = maps.len();
+            Ok((json(&MapsFile { schema: map_assets::SCHEMA.into(), maps })?, count))
         }
         PALETTES_FILE => {
             let palettes = palette_assets::export(&dataset.palettes)?;
@@ -387,6 +403,8 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_sections(bytes, ability_assets::SCHEMA).map(|lists| edits.ability_lists = lists)
         } else if name == BATTLES_FILE {
             read_battles_file(bytes).map(|battles| edits.battles = battles)
+        } else if name == MAPS_FILE {
+            read_maps_file(bytes).map(|maps| edits.maps = maps)
         } else if name == PALETTES_FILE {
             read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
         } else if name == PORTRAITS_FILE {
@@ -501,6 +519,14 @@ fn read_battles_file(bytes: &[u8]) -> Result<BattleEdits, String> {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, battle_assets::SCHEMA));
     }
     numbered(file.battles)
+}
+
+fn read_maps_file(bytes: &[u8]) -> Result<MapEdits, String> {
+    let file: MapsFile = read_json(bytes)?;
+    if file.schema != map_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, map_assets::SCHEMA));
+    }
+    numbered(file.maps)
 }
 
 fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {
