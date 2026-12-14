@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "distinct-pointer-targeting-callback",
+  "title": "Trace the EUR distinct-pointer targeting callback",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the selected EUR mode-5 callback entry-state branches, selected state transitions and sequential mode-0 and mode-1 candidate calls.",
+    "Connect the two calls to the previously verified conditional area-64 iteration bounds without assigning a general target shape."
+  ],
+  "validation": [
+    "The protected static unit dref2-distinct-callback-decode-7vm3elwy decoded the authenticated EUR callback window using the existing ARM/Thumb decoder.",
+    "Static proof dref2-distinct-callback-proof-w9l82820 passed, checking the state dispatch, request and output-pointer flow, generator modes and line-branch conditions against decoded instructions and prior proofs."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented callback paths. Full target acceptance, other handlers, ordinary gameplay, Windows and device checks remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

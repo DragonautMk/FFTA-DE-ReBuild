@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "mode-zero-targeting-range",
+  "title": "Trace EUR mode-zero targeting range checks",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the selected EUR mode-0 candidate reader, its horizontal and vertical range checks, and its conditional iteration bounds.",
+    "Record why area code 64 can have different iteration bounds in the two previously traced candidate paths."
+  ],
+  "validation": [
+    "The protected static unit dref2-mode0-decode-n9paicgf decoded the authenticated EUR reader and its range helper using the existing ARM/Thumb decoder.",
+    "Static proof dref2-mode0-static-proof-4xk2d67u passed, checking the field selectors, early returns, range masks and comparisons, and area-64 iteration-bound examples against decoded instructions."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented path and conditions. Final target acceptance, other handlers, ordinary gameplay, Windows and device behavior remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

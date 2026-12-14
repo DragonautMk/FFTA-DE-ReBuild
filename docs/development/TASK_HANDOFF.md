@@ -80,10 +80,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: static pilot has 16 corroborated locations of 20, four unresolved; the EUR ability getter, three mode readers, bounded parts of callbacks 080C3648 and 080C2360, and conditional area checks are documented. Static proofs PASS. [Targeting evidence](../rom_data_targeting.md); 21 synthetic adapter tests PASS.
-- Missing: complete callback behavior, observed accepted and rejected targets, other area interactions, gameplay, Windows, device checks and native integration. Two USA reader mappings have only one caller vote. Real gameplay and device tests remain deferred by the user.
+- Verified: static pilot has 16 corroborated locations of 20, four unresolved; the EUR ability getter, three mode readers, bounded parts of callbacks 080C3648, 080C2360 and 080C27C0, candidate membership, and conditional area and range checks are documented. Static proofs PASS. [Targeting evidence](../rom_data_targeting.md); 21 synthetic adapter tests PASS.
+- Missing: complete callback behavior, observed accepted and rejected targets, other area and range interactions, gameplay, Windows, device checks and native integration. Two USA reader mappings have only one caller vote. Real gameplay and device tests remain deferred by the user.
 - Risks: regional differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE. Old ability-key compatibility remains untested. [Field review](FFTADECOMP_FIELD_REVIEW.md).
-- Resume: choose the mode-0 area reader 080A372C or the remaining callback 080C27C0 after checking current asset ownership. Preserve completed callback and area evidence and keep real tests deferred.
+- Resume: choose an unresolved helper such as 080C2044 or another area-64 handler after checking current asset ownership. Preserve completed callback, range and area evidence and keep real tests deferred.
 
 ### ANDROID-KEYBOARD-REMAP
 

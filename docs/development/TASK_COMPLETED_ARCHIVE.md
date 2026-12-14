@@ -31056,3 +31056,29 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated EUR instructions document the selected equal-input callback's entry states, shared guard and conditional mode-0 candidate path.
 - Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-equal-pointer-targeting-callback.json), static proof unit dref2-self-callback-proof-24kr7qp1.
 - Limits: complete callback semantics, other handlers, area behavior, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-MODE0-RANGE
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the selected mode-0 reader's range fields, conditional checks and separate area-64 iteration-bound examples.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-mode-zero-targeting-range.json), static proof unit dref2-mode0-static-proof-4xk2d67u.
+- Limits: complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-DISTINCT-CALLBACK
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the selected distinct-input callback's entry states, selected transitions and sequential candidate calls, with bounded links to prior area-64 results.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-distinct-pointer-targeting-callback.json), static proof unit dref2-distinct-callback-proof-w9l82820.
+- Limits: complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-TARGET-MATCH
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the candidate membership helper, its argument and signed-byte behavior, callback state selection and the conditional zero-candidate area-64 path.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-target-position-membership.json), static proof unit dref2-target-match-proof-uoblybhe.
+- Limits: complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+- Synthetic examples: match, miss, zero count and the signed-byte boundary passed without guest execution.

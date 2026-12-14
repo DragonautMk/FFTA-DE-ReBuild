@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-position-membership",
+  "title": "Trace EUR candidate position membership",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document how the distinct-input callback compares a coordinate pair with generated four-byte candidate records and selects its next state.",
+    "Connect the previous conditional area-64 zero-candidate result to that callback state transition, without inferring the final target outcome."
+  ],
+  "validation": [
+    "The protected static unit dref2-target-match-decode-q5ubt6rb decoded the authenticated EUR membership helper using the existing ARM/Thumb decoder.",
+    "Static proof dref2-target-match-proof-uoblybhe passed, checking the loop, argument flow, signed-byte behavior and state decisions; its synthetic examples did not execute guest code."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented callback paths. Full target acceptance, other handlers, ordinary gameplay, Windows and device checks remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

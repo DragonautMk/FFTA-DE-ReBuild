@@ -97,13 +97,107 @@ copies the ability ID into a request and calls `080B82A4` with mode `0`. With
 the object override inactive, that generator uses `080B7B6C`. If it selects
 the line helper `080B8024`, mode `0` makes the helper call `080A372C` for a
 candidate. The mode-`1` path described below calls `080A396C` instead. The
-area-code observations for that mode-`1` path do not establish this callback's
+mode-`0` checks are described below; neither path establishes this callback's
 complete area behavior.
+
+## Callback for distinct input pointers
+
+For mode 5, when the selector's second and third input pointers differ and the
+earlier ability checks pass with bit `0x40` of byte `+0x06` clear, it can
+choose `080C27C0`. This callback also dispatches on the unsigned halfword at
+context `+0x1B8`:
+
+| State on entry | Observed branch |
+|---|---|
+| `0` | Calls `080C2044` and branches on the signed low halfword of its result. |
+| `1` | Builds a request and calls the candidate generator in modes `0` and `1`. |
+| `2` | Enters a separate block at `080C28C8`. |
+| `3` | Enters a separate block at `080C2CD4`. |
+| Other values | Returns `1` immediately. |
+
+For state `0`, the callback saves the helper's low halfword at context
+`+0x208`. Zero returns `0`; a negative value stores state `3` and returns `1`.
+For a positive value, it builds a request with the context's ability ID and
+calls `080B82A4` in mode `1`. The subsequent membership check at `080BB728`
+sets the state to `1` on a match or `2` otherwise; the callback then returns
+`1`. The meaning of the first helper's result and the final effects of those
+states remain unconfirmed.
+
+### Membership check in state 0
+
+Before generating candidates, the callback copies bytes `+0xF6` and `+0xF7`
+from the second input's object into the request. These offsets are used as
+tile coordinates elsewhere in the [unit layout](rom_data_gameplay.md).
+After the generator returns, the callback reads the two request bytes again
+and passes them, the generated buffer and the returned count to `080BB728`.
+If the request bytes have not changed, it checks the original pair.
+
+The helper scans records of four bytes, comparing only the first two bytes of
+each with the supplied pair. In the line-generator path, those bytes contain
+the candidate coordinates. A match returns `1`; no match, including a
+nonpositive count, returns `0`. It interprets each supplied low byte as signed
+but loads the record bytes as unsigned. Consequently an input byte of `128` or
+more cannot match a record byte in this helper. The check ignores the other
+two bytes and does not by itself establish the final target outcome.
+
+For example, if state `0` receives a positive result from `080C2044`, the
+ability uses mode 5 with the high bits of `horizontal_range` clear, the object
+override is inactive and `horizontal_area` is `64`, the mode-`1` generator
+returns a count of zero under the conditions below. The membership check then
+returns `0` and the callback stores state `2`. Later behavior remains to be
+verified.
+
+In state `1`, the callback places the ability ID in a request and calls
+`080B82A4` with mode `0`. It stores the returned low halfword at context
+`+0x20C`, calls another helper, then passes the same request pointer to
+`080B82A4` with mode `1`. The second output pointer is advanced by four times
+the signed halfword read back from `+0x20C` after that intervening call.
+
+For a nonzero mode-5 ability with the high bits of `horizontal_range` clear,
+the object override inactive and the relevant request fields unchanged, both
+generator calls take the line branch. With `horizontal_range: 2` and
+`horizontal_area: 64`, the previously documented bounds give two iterations
+for the mode-`0` call and zero for the mode-`1` call. These are bounds inside
+one callback state, not the final set of accepted targets.
+
+## Range checks in the mode-0 line generator
+
+The mode-`0` line helper calls `080A372C` for a candidate. For a nonzero
+ability with bit `0x80` of `horizontal_range` clear, this reader checks
+`self_target` and can reject a candidate at the source coordinates. Another
+helper, `08131E30`, can then return a result that makes the reader return `0`
+or `1` immediately. The range checks below apply when that helper returns a
+value other than `0` or `1`, and the earlier map checks have passed.
+
+The reader obtains `vertical_range` through selector 5 and masks it with
+`0x7F`. If the result is nonzero, a terrain-height difference greater than that
+result returns `0`. If it is zero, this particular comparison is skipped. For
+example, `2` and `0x82` produce the same limit of two in this check.
+
+It also obtains `horizontal_range` through selector 4 and masks it to the low
+six bits. For shape class `0x30`, it rejects a candidate when both coordinates
+differ from the source. When the masked range is nonzero, it also rejects an
+aligned candidate whose distance exceeds it. A masked zero skips this
+particular distance comparison. Other shape classes and earlier returns have
+their own paths.
+
+The line helper separately obtains an iteration bound from `080BB51C`. When
+the ability ID is nonzero, the two high bits of `horizontal_range` are clear,
+and the object override is inactive, a nonzero `horizontal_range` is returned
+as that bound before the helper consults `horizontal_area`. For example, with
+`horizontal_area: 64`, range `2` gives a bound of two iterations; range `0`
+reaches a fallback that gives zero. This applies when the line helper is
+actually invoked. Each position still has to pass the reader and later checks.
+
+The earlier mode-`1` line path uses `horizontal_area` for its bound and gives
+zero iterations for area `64` under its documented conditions. These two
+observations describe separate candidate paths and do not determine the
+ability's overall target set.
 
 ## Candidate-direction dispatch
 
-After the preceding checks pass, the callback can call `080B82A4` with its
-third argument set to `1` and save the returned halfword at context `+0x20C`.
+After the preceding checks pass, callback `080C3648` can call `080B82A4` with
+its third argument set to `1` and save the returned halfword at context `+0x20C`.
 For a nonzero ability ID, with bit `0x80` of record byte `+0x06` clear and
 the override at `080B82CA`–`080B82D6` inactive, this helper uses the
 `080B7C74` result from the table above. That override applies when the
@@ -123,10 +217,10 @@ the equality checks above but does not guarantee a successful target.
 
 ## Area checks in the line generator
 
-In the callback path above, the call to `080B8024` supplies mode `1`. For each
-position it examines, this helper calls `080A396C` and includes the position
-only when that check returns nonzero. The following observations apply when
-the ability ID is nonzero, bit `0x80` of record byte `+0x06` is clear and
+In the `080C3648` callback path, the call to `080B8024` supplies mode `1`. For
+each position it examines, this helper calls `080A396C` and includes the
+position only when that check returns nonzero. The following observations apply
+when the ability ID is nonzero, bit `0x80` of record byte `+0x06` is clear and
 the object override described above is inactive. They cover this candidate
 path, not every use of the area fields in the game.
 
@@ -202,6 +296,22 @@ The equal-input callback was decoded in
 `dref2-self-callback-proof-24kr7qp1` checks its entry dispatch, shared guard,
 state update and conditional mode-`0` call against the decoded EUR windows.
 The earlier selector and guard proofs establish the pointer and field context.
+
+`dref2-mode0-decode-n9paicgf` decoded the mode-`0` reader and range helper.
+`dref2-mode0-static-proof-4xk2d67u` checks the field selectors, early returns,
+height and distance branches, and the two area-`64` iteration-bound examples.
+Its retained `proof.py` states the exact instruction assertions.
+
+The distinct-input callback was decoded in
+`dref2-distinct-callback-decode-7vm3elwy`. Static proof
+`dref2-distinct-callback-proof-w9l82820` checks its entry dispatch, selected
+state transitions, request and output-pointer flow, and the conditions linking
+both generator calls to the prior area-`64` bounds.
+
+`dref2-target-match-decode-q5ubt6rb` decoded the membership helper, and
+`dref2-target-match-proof-uoblybhe` checks its loop, caller arguments, state
+selection and the zero-count example. Its small synthetic examples model the
+decoded comparisons without executing guest code.
 
 No scene, guest execution, Windows or device test was run for this analysis.
 The full callback behavior, final target acceptance and other uses of the two

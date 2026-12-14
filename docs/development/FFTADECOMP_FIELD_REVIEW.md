@@ -37,7 +37,7 @@ The linked review also covers parts of the selected callbacks and their
 candidate generation. These observations describe static code paths. The
 resulting target shapes remain unknown.
 
-The linked review also records conditional area checks and an iteration-bound
-case for code `64`, which the asset guide describes as whole-map. Its scope is
-one callback path; keep the existing numeric values while target acceptance,
-other handlers and ordinary-play and Windows behavior remain unverified.
+The linked review also records conditional area and range checks, including
+different iteration bounds for code `64`, which the asset guide describes as
+whole-map. Keep the existing numeric values while target acceptance, other
+handlers and ordinary-play and Windows behavior remain unverified.
