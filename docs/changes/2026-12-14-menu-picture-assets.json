@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "menu-picture-assets",
+ "title": "Redraw interface icons, job labels and menu units",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "graphics/interface_icons, graphics/job_labels/<locale> and graphics/menu_units export 62, 5 x 44 and 54 menu pictures as PNG files; edited ones are compiled back.",
+  "data/interface_icons.json has the palettes of the interface icons.",
+  "One module handles these sets and the item icons, whose files are unchanged."
+ ],
+ "validation": [
+  "Four gba-core icon tests pass; recomp asset and mod tests pass in the pinned Linux image.",
+  "An unedited export of 81,594 entries builds an empty pack.",
+  "Linux recomp runc with flipped pictures: they show in the party list, job choice, item list tabs and item page."
+ ],
+ "limitations": [
+  "Most interface icons, and the labels of the other four languages, were not seen in game.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/icon_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-interface-icons-1/data/interface_icons.json",
+  "crates/recomp/fixtures/assets/ffta-interface-icons-1/graphics/interface_icons/0000.png",
+  "crates/recomp/fixtures/assets/ffta-interface-icons-1/graphics/job_labels/en/0002.png",
+  "crates/recomp/fixtures/assets/ffta-interface-icons-1/graphics/menu_units/0053.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_indexed_graphics.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

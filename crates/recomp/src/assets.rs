@@ -3,7 +3,7 @@
 use crate::asset_files::{self, FolderEdits};
 use crate::{mod_cache, mods, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
-use gba_core::rom_data::icon_assets::{self, Icons};
+use gba_core::rom_data::icon_assets::{self, Choice, Icons};
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
 use gba_core::rom_data::battle_assets::Battles;
@@ -77,7 +77,8 @@ pub struct Dataset {
     pub items: Items,
     pub palettes: ColorModePalettes,
     pub portraits: Portraits,
-    pub icons: Icons,
+    /// One for each folder of menu pictures.
+    pub icons: Vec<Icons>,
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
@@ -99,10 +100,8 @@ impl Dataset {
         }
         self.sources().markup(Table::from_name(table.names).unwrap(), 0, entry)
     }
-    pub fn sprites(&self) -> Result<&Sprites, String> {
-        if let Some(sprites) = self.sprites.get() {
-            return Ok(sprites);
-        }
+    /// The sprites of jobs and characters.
+    fn unit_users(&self) -> Result<Vec<User>, String> {
         // The code asks for this one by number.
         let mut users = vec![User { sprite: 230, name: "Frog status".into(), palette: String::new() }];
         for (table, source) in [(&JOBS, &self.records[0]), (&CHARACTERS, &self.records[3])] {
@@ -130,6 +129,13 @@ impl Dataset {
                 }
             }
         }
+        Ok(users)
+    }
+    pub fn sprites(&self) -> Result<&Sprites, String> {
+        if let Some(sprites) = self.sprites.get() {
+            return Ok(sprites);
+        }
+        let mut users = self.unit_users()?;
         for (id, item) in self.items.records.iter().enumerate().skip(1) {
             let item = item_assets::export(item, self.item_name(id)?.0)?;
             // 0 stands for no picture.
@@ -192,25 +198,6 @@ impl Dataset {
         items.validate()?;
         let palettes: ColorModePalettes = manifest.load(directory, "graphics.color-mode-palettes")?;
         palettes.validate()?;
-        let icons = {
-            let sources = TextSources { catalogs: &catalogs, script: &script };
-            let name = |id: usize| {
-                let entry = match items.records.get(id) {
-                    _ if id == 0 => None,
-                    Some(item) => Some(item.halfwords_00_06[0].into()),
-                    // Mission items follow the items; the first ones are not shown as such.
-                    None => (id >= FIRST_MISSION_ITEM).then_some(id + 104),
-                };
-                let names = Table::from_name("strings/names").unwrap();
-                entry.map_or(Ok(String::new()), |entry| sources.markup(names, 0, entry))
-            };
-            let names = (0..icon_assets::COUNT).map(name).collect::<Result<_, _>>()?;
-            let attributes = manifest.spans(directory, "graphics.indexed-tile-attributes")?;
-            let attributes = attributes.into_iter().find(|(at, _)| *at == icon_assets::ATTRIBUTES);
-            let (_, attributes) = attributes.ok_or("The dataset has no item icon palettes")?;
-            let shared: Vec<_> = palette_assets::first_mode(&palettes)?.into_iter().take(3).map(|(_, colors)| colors).collect();
-            Icons::new(&indexed, &attributes, names, shared.try_into().unwrap())?
-        };
         let (ability_lists, battles) = {
             let sources = TextSources { catalogs: &catalogs, script: &script };
             let english = |table: &str, entry| sources.markup(Table::from_name(table).unwrap(), 0, entry);
@@ -243,13 +230,13 @@ impl Dataset {
                 Battles::new(&units, &headers, people.clone(), labels)?,
             )
         };
-        Ok(Self {
+        let mut dataset = Self {
             records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,
             portraits,
-            icons,
+            icons: Vec::new(),
             ability_lists,
             battles,
             items,
@@ -258,7 +245,65 @@ impl Dataset {
             directory: directory.into(),
             manifest,
             sprites: OnceCell::new(),
-        })
+        };
+        dataset.icons = dataset.read_icons(&indexed)?;
+        Ok(dataset)
+    }
+    /// The menu pictures, with the palettes the game gives them.
+    fn read_icons(&self, indexed: &IndexedGraphics) -> Result<Vec<Icons>, String> {
+        let missing = || "The dataset has no menu pictures; extract the European ROM again".to_string();
+        let colors = palette_assets::first_mode(&self.palettes)?;
+        let tables = self.manifest.spans(&self.directory, "graphics.indexed-tile-attributes")?;
+        let table = |offset| tables.iter().find(|(at, _)| *at == offset).ok_or_else(missing);
+        let banks = indexed.reader_banks.as_ref().ok_or_else(missing)?;
+        let bank = |offset| banks.archives.iter().find(|archive| archive.source_offset == offset).ok_or_else(missing);
+        let mut icons = Vec::new();
+
+        let name = |id: usize| {
+            let entry = match self.items.records.get(id) {
+                _ if id == 0 => None,
+                Some(item) => Some(item.halfwords_00_06[0].into()),
+                // Mission items follow the items; the first ones are not shown as such.
+                None => (id >= FIRST_MISSION_ITEM).then_some(id + 104),
+            };
+            let names = Table::from_name("strings/names").unwrap();
+            entry.map_or(Ok(String::new()), |entry| self.sources().markup(names, 0, entry))
+        };
+        let names = (0..icon_assets::ITEMS.ids.end).map(name).collect::<Result<_, _>>()?;
+        let (at, palettes) = table(0x3bd70c)?;
+        let folder = |set: &icon_assets::Set| set.folder.to_string();
+        let set = &icon_assets::ITEMS;
+        icons.push(Icons::new(set, folder(set), bank(0x3bdb24)?, Choice::Table(*at, palettes), names, colors.clone())?);
+
+        let set = &icon_assets::INTERFACE;
+        let (at, first) = table(0x3c943c)?;
+        let (_, rest) = table(0x3c9461)?;
+        // Another resource owns the byte between them, half of a pair of equal ones.
+        let palettes = [&first[..], &rest[..1], &rest[..]].concat();
+        let archive = &indexed.white_flowers_direct.as_ref().ok_or_else(missing)?.archive;
+        icons.push(Icons::new(set, folder(set), archive, Choice::Table(*at, &palettes), vec![], colors.clone())?);
+
+        let set = &icon_assets::JOB_LABELS;
+        let labels = indexed.additional.as_ref().ok_or_else(missing)?;
+        for (folder, prefix) in set.folders().into_iter().zip(&labels.embedded_prefixes) {
+            let start = prefix.source_offset + prefix.bytes.len() as u32;
+            let archive = labels.archives.iter().find(|archive| archive.source_offset == start).ok_or_else(missing)?;
+            let choice = Choice::Table(prefix.source_offset, &prefix.bytes);
+            icons.push(Icons::new(set, folder, archive, choice, vec![], colors.clone())?);
+        }
+
+        // The game finds the picture from the unit's sprite and gives it the unit's palette.
+        let set = &icon_assets::MENU_UNITS;
+        let selectors = &indexed.vram_selectors.as_ref().ok_or_else(missing)?.program_indices;
+        let users = self.unit_users()?;
+        let palette = |id: usize| {
+            let mut users = users.iter().filter(|user| selectors.get(user.sprite).is_some_and(|program| usize::from(*program) == id));
+            // The last two are a sign and a gate; the monsters with their numbers are never listed.
+            users.next().filter(|_| id < 52).map_or("units/blue", |user| &user.palette).to_string()
+        };
+        let choice = Choice::Elsewhere(set.ids.clone().map(palette).collect());
+        icons.push(Icons::new(set, folder(set), bank(0x3b5acc)?, choice, vec![], colors)?);
+        Ok(icons)
     }
 }
 
@@ -373,8 +418,14 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
-        dataset.icons.build(&edits.icon_pictures, &edits.icons, &mut extension),
     ];
+    for icons in &dataset.icons {
+        let (pictures, details) = (edits.icon_pictures.get(&icons.folder), icons.set.details.and_then(|(file, _)| edits.icons.get(file)));
+        if pictures.is_some() || details.is_some() {
+            let (pictures, details) = (pictures.cloned().unwrap_or_default(), details.cloned().unwrap_or_default());
+            parts.push(icons.build(&pictures, &details, &mut extension));
+        }
+    }
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() {
         parts.push(dataset.sprites().map_err(|e| vec![e]).and_then(|sprites| sprites.build(&edits.sprite_sheets, &edits.sprites)));
     }

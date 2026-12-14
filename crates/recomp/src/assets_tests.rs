@@ -122,13 +122,29 @@ fn version_1_portrait_mod_still_loads() {
 fn version_1_item_icon_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-item-icons-1");
     let edits = read_edits(&folder).unwrap();
-    assert_eq!((edits.icons[&1].name.as_deref(), edits.icons[&1].palette.as_deref()), (Some("Sample"), Some("red")));
-    assert_eq!(edits.icons[&2], Default::default());
-    let picture = &edits.icon_pictures[&1];
+    let icons = &edits.icons["data/item_icons.json"];
+    assert_eq!((icons[&1].name.as_deref(), icons[&1].palette.as_deref()), (Some("Sample"), Some("red")));
+    assert_eq!(icons[&2], Default::default());
+    let picture = &edits.icon_pictures["graphics/item_icons"][&1];
     assert_eq!((picture.width, picture.height, picture.pixels[2 * 16 + 3]), (16, 16, 1));
     let folder = folder_with(&[("data/item_icons.json", r#"{"schema":"ffta-item-icons-9","icons":{}}"#), ("graphics/item_icons/1.png", "")]);
     let errors = read_edits(folder.path()).unwrap_err().join("\n");
     assert!(errors.contains("expected \"ffta-item-icons-1\"") && errors.contains("four-digit item number"), "{errors}");
+}
+
+/// Frozen like the others. Job labels and menu units are pictures only.
+#[test]
+fn version_1_interface_icon_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-interface-icons-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!(edits.icons["data/interface_icons.json"][&0].palette.as_deref(), Some("green"));
+    let size = |folder: &str, id: usize| (edits.icon_pictures[folder][&id].width, edits.icon_pictures[folder][&id].height);
+    assert_eq!(size("graphics/interface_icons", 0), (16, 16));
+    assert_eq!(size("graphics/job_labels/en", 2), (32, 16));
+    assert_eq!(size("graphics/menu_units", 53), (32, 40));
+    let folder = folder_with(&[("graphics/job_labels/en/2.png", ""), ("graphics/job_labels/0002.png", "")]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(errors.contains("four-digit job number") && errors.contains("graphics/job_labels/0002.png"), "{errors}");
 }
 
 /// Frozen like the others.

@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-14 — Redraw interface icons, job labels and menu units ([record](docs/changes/2026-12-14-menu-picture-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Translate the save manager implementation plan ([record](docs/changes/2026-12-12-translate-save-manager-plan.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Trace EUR ability targeting modes through three readers ([record](docs/changes/2026-12-12-targeting-mode-readers.json), [details](docs/changelog/2026-12.md))

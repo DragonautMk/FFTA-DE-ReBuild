@@ -438,6 +438,35 @@ Change `palette` alone to recolor an icon without drawing:
 
 The weapon swung in battle is another drawing, its [`attack_sprite`](#change-an-item).
 
+## Change other menu pictures
+
+These follow the same drawing rules as item icons.
+
+| Folder | Size | Number |
+|---|---|---|
+| `graphics/interface_icons/` | 16x16 | 0000 to 0061, in the list below |
+| `graphics/job_labels/<locale>/` | 32x16 | The job in `data/jobs.json`, 2 to 43: its face and short name. 0044 says MONSTER and 0045 EXPERT |
+| `graphics/menu_units/` | 32x40 | 0000 to 0041 are jobs 2 to 43, in order. Then a frog, Marche, Mewt, Ritz, Doned, Montblanc, Babus, Ezel, Shara, Cid, a sign and a gate |
+
+The short names are part of the drawing, so a label has one file for each of `en`, `fr`, `de`, `it` and `es`.
+
+Menu units stand in the party list and in the choice of a job. They are separate from the
+[sprites](#change-a-sprite) that walk on the map and on the unit screen, so a new look for a job needs both.
+They must keep their palette: the game gives them the one of the unit, set in `data/jobs.json`.
+
+`data/interface_icons.json`, schema `ffta-interface-icons-1`, has the `palette` of each interface icon. Icons
+37 to 41 have none, because the screens choose it; they are exported in blue.
+
+| Interface icons | Picture |
+|---|---|
+| 0000 to 0004, 0008 to 0012 | Two sets of five framed marks, for kinds of abilities |
+| 0005 to 0007, 0013 to 0019 | Chests, masks, plants, scroll, sword, flag, two people, question mark |
+| 0020 to 0027 | Eight framed tools |
+| 0028 to 0030 | NEW, check mark, red card |
+| 0031 to 0036 | Tabs of the item lists: helmet, armor, weapon, shield, accessory, item |
+| 0037 to 0045 | NEW and other short words, round or plain |
+| 0046 to 0061 | Eight elements in pairs: left part, then the rest |
+
 ## Change a sprite
 
 `graphics/sprites/0000.png` to `0247.png` are the units on the map and the weapons in their hands. Each

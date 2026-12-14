@@ -1030,4 +1030,20 @@ Read on 2026-12-12 in the EUR code. `080CF3B0` unpacks program *n* of the archiv
   green palettes. Item field `+0x0D`, used for the attack sprite, is independent of it.
 - Programs need not be compressed: an entry that points to one literal packet of 128 bytes works.
 
-`3C94BC` has 62 more pictures of the same size. Their table `3C943C` holds 13, 14 or 15 directly.
+## Other menu pictures
+
+Read on 2026-12-14. These archives have the same format:
+
+| Archive | Pictures | Palette |
+|---|---|---|
+| `3C94BC` | 62 interface icons, 2x2 tiles. Getters `080CF3E0` and `080CF3FC` | `3C943C`, values 13 to 15 as background rows. 37 to 41 hold 0 and their caller `08070F10` does not ask |
+| Table at `397D94` + `B4`, one per language | 44 job labels, 4x2 tiles. `080CF410` subtracts 2 from the job; 44 to 76 give 42, 77 and those over 82 give 43 | The first `B4` bytes of each, four bytes per label |
+| `3B5ACC` | 54 standing units, 4x5 tiles | The unit's own, from `080233A8` |
+
+`080233A8` returns the sprite number of a unit, and `397E70` the program of each sprite number. Sprites 88 and
+89 lead to a sign and a gate, though their only users are Goblins and Jellies, which are never listed.
+The table at `3B58AC` would give the same palettes to the 54 units, but no reader is known.
+
+Not exported yet: `3B8C50` (the Mission sign in five languages), `3AED7C` (30 small units in three parts),
+`3BAFB4`, the 16 archives at `398E54` and those of the localized groups. `3B8FBC` (L and R buttons, INFO,
+REMOVE and other signs) has no known reader.

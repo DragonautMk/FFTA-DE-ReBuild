@@ -1,118 +1,238 @@
-//! Editable item icons: the 16x16 pictures of the menus, one file per item. Format:
-//! docs/asset_pack.md.
-use super::indexed_graphics::IndexedGraphics;
+//! Editable small pictures of the menus, one file each: item icons, interface icons, job
+//! labels and units. Format: docs/asset_pack.md.
+use super::indexed_graphics::Archive;
 use super::palette_assets;
 use super::portrait_assets::Image;
 use super::sprite_assets::numbers;
+use super::text_assets::LOCALES;
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::ops::Range;
 
-pub const SCHEMA: &str = "ffta-item-icons-1";
-/// Icon 0 is empty; 1 to 375 are the items and the rest the mission items.
-pub const COUNT: usize = 522;
-pub const SIDE: usize = 16;
-pub const ATTRIBUTES_BYTES: usize = HEADER + COUNT * 2;
-/// Four bits per tile with the palette, after a header with the sizes.
-pub const ATTRIBUTES: u32 = 0x3bd70c;
-const HEADER: usize = 4;
-const ARCHIVE: u32 = 0x3bdb24;
 const COLORS: usize = 16;
-const PIXELS: usize = SIDE * SIDE;
-const BYTES: usize = PIXELS / 2;
+const TILE_BYTES: usize = 32;
+/// Size of the header of a palette table.
+const HEADER: usize = 4;
+/// The palettes an icon can choose, first in `palette_assets::first_mode`.
 pub const PALETTES: [&str; 3] = ["blue", "red", "green"];
 
-/// What `data/item_icons.json` says of an icon.
+/// A family of pictures with one size.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Set {
+    pub folder: &'static str,
+    /// What a number stands for, in messages.
+    pub what: &'static str,
+    /// File with the palettes and its schema.
+    pub details: Option<(&'static str, &'static str)>,
+    pub ids: Range<usize>,
+    /// Number of the archive's first picture.
+    first: usize,
+    /// Size in tiles.
+    wide: usize,
+    high: usize,
+    /// One folder per language.
+    pub localized: bool,
+    /// Value of the first palette in the table.
+    base: u8,
+}
+pub static ITEMS: Set = Set {
+    folder: "graphics/item_icons",
+    what: "item",
+    details: Some(("data/item_icons.json", "ffta-item-icons-1")),
+    // Icon 0 is empty; 1 to 375 are the items and the rest the mission items.
+    ids: 1..522,
+    first: 0,
+    wide: 2,
+    high: 2,
+    localized: false,
+    base: 0,
+};
+pub static INTERFACE: Set = Set {
+    folder: "graphics/interface_icons",
+    what: "icon",
+    details: Some(("data/interface_icons.json", "ffta-interface-icons-1")),
+    ids: 0..62,
+    first: 0,
+    wide: 2,
+    high: 2,
+    localized: false,
+    base: 13,
+};
+/// Face and short name of a job.
+pub static JOB_LABELS: Set = Set {
+    folder: "graphics/job_labels",
+    what: "job",
+    details: None,
+    ids: 2..46,
+    first: 2,
+    wide: 4,
+    high: 2,
+    localized: true,
+    base: 13,
+};
+/// Standing units of the clan and team menus.
+pub static MENU_UNITS: Set = Set {
+    folder: "graphics/menu_units",
+    what: "unit",
+    details: None,
+    ids: 0..54,
+    first: 0,
+    wide: 4,
+    high: 5,
+    localized: false,
+    base: 0,
+};
+pub static SETS: [&Set; 4] = [&ITEMS, &INTERFACE, &JOB_LABELS, &MENU_UNITS];
+
+impl Set {
+    /// Folder of each language, or the only one.
+    pub fn folders(&self) -> Vec<String> {
+        match self.localized {
+            true => LOCALES.iter().map(|locale| format!("{}/{locale}", self.folder)).collect(),
+            false => vec![self.folder.into()],
+        }
+    }
+    fn pixels(&self) -> usize {
+        self.wide * self.high * 64
+    }
+    /// Picture position of each pixel of the tiles, which go row by row.
+    fn places(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.pixels()).map(|i| {
+            let (tile, pixel) = (i / 64, i % 64);
+            (tile / self.wide * 8 + pixel / 8) * self.wide * 8 + tile % self.wide * 8 + pixel % 8
+        })
+    }
+}
+
+/// What a details file says of an icon.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Icon {
     /// English name of the item, for reading only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Absent where each screen brings its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub palette: Option<String>,
 }
 pub type IconEdits = BTreeMap<usize, Icon>;
 pub type Pictures = BTreeMap<usize, Image>;
+/// Name and colors of every palette.
+pub type Colors = Vec<(String, [u16; COLORS])>;
 
-pub struct Icons {
-    tiles: Vec<[u8; BYTES]>,
-    palettes: Vec<usize>,
-    names: Vec<String>,
-    colors: [[u16; COLORS]; 3],
+/// Where the palettes of a set come from.
+pub enum Choice<'a> {
+    /// ROM offset and content of the table the game reads, two digits per tile pair.
+    Table(u32, &'a [u8]),
+    /// Chosen by other data; the name of the palette of each picture.
+    Elsewhere(Vec<String>),
 }
 
-/// Picture position of each pixel: four tiles of 8x8, row by row.
-fn places() -> impl Iterator<Item = usize> {
-    (0..PIXELS).map(|i| {
-        let (tile, pixel) = (i / 64, i % 64);
-        (tile / 2 * 8 + pixel / 8) * SIDE + tile % 2 * 8 + pixel % 8
-    })
+struct Picture {
+    tiles: Vec<u8>,
+    palette: usize,
+    /// Offset of its row in the palette table, where its palette can change.
+    row: Option<u32>,
+    name: String,
+}
+
+/// The pictures of one folder.
+pub struct Icons {
+    pub set: &'static Set,
+    pub folder: String,
+    archive: u32,
+    pictures: Vec<Picture>,
+    colors: Colors,
 }
 
 impl Icons {
-    /// `names` has the item of each icon, empty for none; `colors` the blue, red and green palettes.
+    /// `names` has the item of each picture, empty for none.
     pub fn new(
-        graphics: &IndexedGraphics,
-        attributes: &[u8],
+        set: &'static Set,
+        folder: String,
+        archive: &Archive,
+        choice: Choice,
         names: Vec<String>,
-        colors: [[u16; COLORS]; 3],
+        colors: Colors,
     ) -> Result<Self, String> {
-        let banks = graphics.reader_banks.as_ref().ok_or("The dataset has no item icons")?;
-        let archive = banks.archives.iter().find(|archive| archive.source_offset == ARCHIVE);
-        let archive = archive.ok_or("The dataset has no item icons")?;
-        let tiles = archive
-            .programs
-            .iter()
-            .map(|program| program.decoded_bytes().try_into().map_err(|_| "An item icon has a wrong size".to_string()))
-            .collect::<Result<Vec<[u8; BYTES]>, _>>()?;
-        Self::from_parts(tiles, attributes, names, colors)
+        let tiles = archive.programs.iter().map(|program| program.decoded_bytes()).collect();
+        Self::from_parts(set, folder, archive.source_offset, tiles, choice, names, colors)
     }
 
     fn from_parts(
-        tiles: Vec<[u8; BYTES]>,
-        attributes: &[u8],
-        names: Vec<String>,
-        colors: [[u16; COLORS]; 3],
+        set: &'static Set,
+        folder: String,
+        archive: u32,
+        tiles: Vec<Vec<u8>>,
+        choice: Choice,
+        mut names: Vec<String>,
+        colors: Colors,
     ) -> Result<Self, String> {
-        if tiles.len() != COUNT || attributes.len() != ATTRIBUTES_BYTES || names.len() != COUNT {
-            return Err("Wrong number of item icons".into());
+        let wrong = |what: &str| format!("{folder}: wrong {what} in the dataset");
+        let row_bytes = set.wide * set.high / 2;
+        if tiles.len() != set.ids.end - set.first || tiles.iter().any(|tiles| tiles.len() * 2 != set.pixels()) {
+            return Err(wrong("pictures"));
         }
-        let palettes = attributes[HEADER..]
-            .chunks_exact(2)
-            .map(|tiles| {
-                let palette = tiles[0] & 15;
-                // The game reads the first tile's and the original repeats it.
-                (usize::from(palette) < PALETTES.len() && tiles.iter().all(|byte| *byte == palette * 0x11))
-                    .then_some(palette.into())
-                    .ok_or("An item icon has an unknown palette")
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(Self { tiles, palettes, names, colors })
+        names.resize(tiles.len(), String::new());
+        let mut pictures = Vec::new();
+        for (i, (tiles, name)) in tiles.into_iter().zip(names).enumerate() {
+            let (palette, row) = match &choice {
+                Choice::Table(offset, table) => {
+                    // The game reads the first tile's palette; the original nearly always repeats it.
+                    let at = HEADER + i * row_bytes;
+                    let value = table.get(at).ok_or_else(|| wrong("palettes"))? >> 4;
+                    match value.checked_sub(set.base).map(usize::from) {
+                        Some(palette) if palette < PALETTES.len() => (palette, Some(offset + at as u32)),
+                        None if value == 0 => (0, None),
+                        _ => return Err(wrong("palettes")),
+                    }
+                }
+                Choice::Elsewhere(palettes) => {
+                    let name = palettes.get(i).ok_or_else(|| wrong("palettes"))?;
+                    (colors.iter().position(|(other, _)| other == name).ok_or_else(|| wrong("palettes"))?, None)
+                }
+            };
+            pictures.push(Picture { tiles, palette, row, name });
+        }
+        Ok(Self { set, folder, archive, pictures, colors })
     }
 
+    pub fn file(&self, id: usize) -> String {
+        format!("{}/{id:04}.png", self.folder)
+    }
+    fn picture(&self, id: usize) -> Option<&Picture> {
+        self.set.ids.contains(&id).then(|| &self.pictures[id - self.set.first])
+    }
+    fn range(&self) -> String {
+        format!("they go from {:04} to {:04}", self.set.ids.start, self.set.ids.end - 1)
+    }
     fn table(&self, palette: usize) -> Vec<[u8; 3]> {
-        let words = self.colors[palette][1..].iter().map(|word| palette_assets::rgb(*word));
+        let words = self.colors[palette].1[1..].iter().map(|word| palette_assets::rgb(*word));
         std::iter::once([0; 3]).chain(words).collect()
     }
-    fn pixels(&self, id: usize) -> Vec<u8> {
-        let mut pixels = vec![0; PIXELS];
-        for (i, at) in places().enumerate() {
-            pixels[at] = self.tiles[id][i / 2] >> (i % 2 * 4) & 15;
+    fn pixels(&self, picture: &Picture) -> Vec<u8> {
+        let mut pixels = vec![0; self.set.pixels()];
+        for (i, at) in self.set.places().enumerate() {
+            pixels[at] = picture.tiles[i / 2] >> (i % 2 * 4) & 15;
         }
         pixels
     }
 
     pub fn export_picture(&self, id: usize) -> Option<Image> {
-        let palette = *self.palettes.get(id).filter(|_| id != 0)?;
-        Some(Image { width: SIDE, height: SIDE, colors: self.table(palette), pixels: self.pixels(id) })
+        let picture = self.picture(id)?;
+        let (width, height) = (self.set.wide * 8, self.set.high * 8);
+        Some(Image { width, height, colors: self.table(picture.palette), pixels: self.pixels(picture) })
     }
 
     pub fn export_details(&self) -> IconEdits {
-        (1..COUNT)
+        self.set
+            .ids
+            .clone()
             .map(|id| {
-                let name = Some(self.names[id].clone()).filter(|name| !name.is_empty());
-                (id, Icon { name, palette: Some(PALETTES[self.palettes[id]].into()) })
+                let picture = self.picture(id).unwrap();
+                let name = Some(picture.name.clone()).filter(|name| !name.is_empty());
+                (id, Icon { name, palette: picture.row.map(|_| PALETTES[picture.palette].into()) })
             })
             .collect()
     }
@@ -125,20 +245,24 @@ impl Icons {
     ) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
         let mut palettes = BTreeMap::new();
+        let file = self.set.details.map_or("", |(file, _)| file);
         for (&id, icon) in details {
-            let place = format!("data/item_icons.json icon {id:04}");
-            if !(1..COUNT).contains(&id) {
-                errors.push(format!("{place}: they go from 0001 to {:04}", COUNT - 1));
+            let place = format!("{file} icon {id:04}");
+            let Some(original) = self.picture(id) else {
+                errors.push(format!("{place}: {}", self.range()));
                 continue;
-            }
-            if icon.name.as_ref().is_some_and(|name| *name != self.names[id]) {
+            };
+            if icon.name.as_ref().is_some_and(|name| *name != original.name) {
                 errors.push(format!("{place}: name is only a label here; edit text/<locale>/strings/names.json"));
             }
             if let Some(name) = &icon.palette {
                 match PALETTES.iter().position(|palette| palette == name) {
+                    Some(_) if original.row.is_none() => {
+                        errors.push(format!("{place}: the screens choose the palette of this icon"));
+                    }
                     Some(palette) => {
                         // The original value in a whole exported file leaves the picture free.
-                        if palette != self.palettes[id] {
+                        if palette != original.palette {
                             palettes.insert(id, palette);
                         }
                     }
@@ -147,71 +271,71 @@ impl Icons {
             }
         }
         for (&id, picture) in pictures {
-            match self.build_picture(id, picture, palettes.get(&id).copied()) {
+            let Some(original) = self.picture(id) else {
+                errors.push(format!("{}: {}", self.file(id), self.range()));
+                continue;
+            };
+            match self.build_picture(original, picture, palettes.get(&id).copied()) {
                 Ok((palette, tiles)) => {
-                    if palette != self.palettes[id] {
+                    if palette != original.palette {
                         palettes.insert(id, palette);
                     }
-                    if tiles != self.tiles[id] {
-                        // One run of literal bytes; the archive's offsets are big-endian.
-                        let mut program = vec![0x80 | (BYTES - 1) as u8];
-                        program.extend(tiles);
-                        match out.add(&mut segments, program) {
+                    if tiles != original.tiles {
+                        // Runs of literal bytes; the archive's offsets are big-endian.
+                        let runs = tiles.chunks(128).flat_map(|run| std::iter::once(0x80 | (run.len() - 1) as u8).chain(run.iter().copied()));
+                        match out.add(&mut segments, runs.collect()) {
                             Ok(moved) => segments.push(Segment {
-                                offset: ARCHIVE + 8 + id as u32 * 4,
-                                bytes: (moved - ARCHIVE).to_be_bytes().to_vec(),
+                                offset: self.archive + 8 + (id - self.set.first) as u32 * 4,
+                                bytes: (moved - self.archive).to_be_bytes().to_vec(),
                             }),
-                            Err(error) => errors.push(format!("{}: {error}", picture_name(id))),
+                            Err(error) => errors.push(format!("{}: {error}", self.file(id))),
                         }
                     }
                 }
-                Err(error) => errors.push(format!("{}: {error}", picture_name(id))),
+                Err(error) => errors.push(format!("{}: {error}", self.file(id))),
             }
         }
-        segments.extend(palettes.into_iter().map(|(id, palette)| Segment {
-            offset: ATTRIBUTES + (HEADER + id * 2) as u32,
-            bytes: vec![palette as u8 * 0x11; 2],
+        segments.extend(palettes.into_iter().filter_map(|(id, palette)| {
+            let bytes = vec![(self.set.base + palette as u8) * 0x11; self.set.wide * self.set.high / 2];
+            Some(Segment { offset: self.picture(id)?.row?, bytes })
         }));
         if errors.is_empty() { Ok(segments) } else { Err(errors) }
     }
 
-    /// The palette with all the colors of a picture, and its pixels.
-    fn build_picture(&self, id: usize, picture: &Image, chosen: Option<usize>) -> Result<(usize, [u8; BYTES]), String> {
-        if !(1..COUNT).contains(&id) {
-            return Err(format!("icons go from 0001 to {:04}", COUNT - 1));
+    /// The palette with all the colors of a picture, and its tiles.
+    fn build_picture(&self, original: &Picture, picture: &Image, chosen: Option<usize>) -> Result<(usize, Vec<u8>), String> {
+        let (width, height) = (self.set.wide * 8, self.set.high * 8);
+        if (picture.width, picture.height) != (width, height) || picture.pixels.len() != width * height {
+            return Err(format!("the picture must be {width}x{height}, not {}x{}", picture.width, picture.height));
         }
-        if (picture.width, picture.height) != (SIDE, SIDE) || picture.pixels.len() != PIXELS {
-            return Err(format!("the icon must be {SIDE}x{SIDE}, not {}x{}", picture.width, picture.height));
-        }
-        let original = self.pixels(id);
+        let before = self.pixels(original);
         // An untouched picture whose palette changes in the other file keeps its color numbers.
-        if let (Some(palette), Ok(pixels)) = (chosen, numbers(&self.table(self.palettes[id]), picture, &original)) {
-            if pixels == original {
-                return Ok((palette, self.tiles[id]));
+        if let (Some(palette), Ok(pixels)) = (chosen, numbers(&self.table(original.palette), picture, &before)) {
+            if pixels == before {
+                return Ok((palette, original.tiles.clone()));
             }
         }
-        let first = chosen.unwrap_or(self.palettes[id]);
-        let others = (0..PALETTES.len()).filter(|palette| chosen.is_none() && *palette != first);
+        let first = chosen.unwrap_or(original.palette);
+        let free = chosen.is_none() && original.row.is_some();
+        let others = (0..PALETTES.len()).filter(|palette| free && *palette != first);
         let mut error = String::new();
         for palette in std::iter::once(first).chain(others) {
-            match numbers(&self.table(palette), picture, &original) {
+            match numbers(&self.table(palette), picture, &before) {
                 Ok(pixels) => {
-                    let mut tiles = [0; BYTES];
-                    for (i, at) in places().enumerate() {
+                    let mut tiles = vec![0; self.set.wide * self.set.high * TILE_BYTES];
+                    for (i, at) in self.set.places().enumerate() {
                         tiles[i / 2] |= pixels[at] << (i % 2 * 4);
                     }
                     return Ok((palette, tiles));
                 }
-                Err(reason) if error.is_empty() => error = format!("palette {}: {reason}", PALETTES[palette]),
+                Err(reason) if error.is_empty() => {
+                    error = format!("palette {}: {reason}", self.colors[palette].0.trim_start_matches("units/"));
+                }
                 Err(_) => {}
             }
         }
         Err(error)
     }
-}
-
-pub fn picture_name(id: usize) -> String {
-    format!("graphics/item_icons/{id:04}.png")
 }
 
 #[cfg(test)]
@@ -220,18 +344,23 @@ mod tests {
 
     const RED: u16 = 31;
     const BLUE: u16 = 31 << 10;
+    const ARCHIVE: u32 = 0x3bdb24;
+    const ATTRIBUTES: u32 = 0x3bd70c;
 
+    fn colors() -> Colors {
+        let mut colors: Colors = PALETTES.iter().map(|name| (format!("units/{name}"), [0; COLORS])).collect();
+        (colors[0].1[1], colors[0].1[2], colors[1].1[1], colors[1].1[2]) = (RED, BLUE, RED, 31 << 5);
+        colors
+    }
     /// Icon 1 draws color 1 in its first pixel and color 2 below, in the third tile.
     fn icons() -> Icons {
-        let mut tiles = vec![[0; BYTES]; COUNT];
+        let mut tiles = vec![vec![0; 128]; 522];
         (tiles[1][0], tiles[1][64]) = (1, 2);
-        let mut attributes = vec![0; ATTRIBUTES_BYTES];
+        let mut attributes = vec![0; HEADER + 522 * 2];
         attributes[HEADER + 4..HEADER + 6].fill(0x22);
-        let mut names = vec![String::new(); COUNT];
-        names[1] = "Sword".into();
-        let mut colors = [[0; COLORS]; 3];
-        (colors[0][1], colors[0][2], colors[1][1], colors[1][2]) = (RED, BLUE, RED, 31 << 5);
-        Icons::from_parts(tiles, &attributes, names, colors).unwrap()
+        let names = vec![String::new(), "Sword".into()];
+        let folder = ITEMS.folder.into();
+        Icons::from_parts(&ITEMS, folder, ARCHIVE, tiles, Choice::Table(ATTRIBUTES, &attributes), names, colors()).unwrap()
     }
     fn build(picture: Option<Image>, icon: Option<Icon>) -> Result<Vec<Segment>, String> {
         let (pictures, details) = (picture.map(|p| (1, p)), icon.map(|i| (1, i)));
@@ -239,17 +368,20 @@ mod tests {
             .build(&pictures.into_iter().collect(), &details.into_iter().collect(), &mut Extension::default())
             .map_err(|e| e.join("\n"))
     }
+    fn originals(icons: &Icons) -> Pictures {
+        icons.set.ids.clone().map(|id| (id, icons.export_picture(id).unwrap())).collect()
+    }
 
     #[test]
     fn originals_build_nothing_and_an_edit_moves_one_icon() {
         let icons = icons();
-        let pictures = (1..COUNT).map(|id| (id, icons.export_picture(id).unwrap())).collect();
+        let pictures = originals(&icons);
         let details = icons.export_details();
         assert_eq!((details[&1].name.as_deref(), details[&2].palette.as_deref()), (Some("Sword"), Some("green")));
         assert_eq!(icons.build(&pictures, &details, &mut Extension::default()), Ok(vec![]));
         let mut picture = pictures[&1].clone();
-        assert_eq!((picture.pixels[0], picture.pixels[8 * SIDE]), (1, 2));
-        picture.pixels[8 * SIDE + 1] = 1;
+        assert_eq!((picture.pixels[0], picture.pixels[8 * 16]), (1, 2));
+        picture.pixels[8 * 16 + 1] = 1;
         let segments = build(Some(picture), details.get(&1).cloned()).unwrap();
         let moved = u32::from_be_bytes(segments[1].bytes[..].try_into().unwrap()) + ARCHIVE;
         assert_eq!((segments.len(), segments[1].offset, moved), (2, ARCHIVE + 12, segments[0].offset));
@@ -274,5 +406,47 @@ mod tests {
         let wrong = Icon { name: Some("Axe".into()), palette: Some("pink".into()) };
         let error = build(None, Some(wrong)).unwrap_err();
         assert!(error.contains("only a label") && error.contains("use one of: blue, red, green"));
+    }
+
+    /// The third interface icon has no palette of its own; the others have values from 13.
+    #[test]
+    fn an_icon_without_a_palette_cannot_choose_one() {
+        let mut attributes = vec![0xee; HEADER + 62 * 2];
+        attributes[HEADER + 4..HEADER + 6].fill(0);
+        let choice = Choice::Table(0x3c943c, &attributes);
+        let icons = Icons::from_parts(&INTERFACE, INTERFACE.folder.into(), 0x3c94bc, vec![vec![0; 128]; 62], choice, vec![], colors()).unwrap();
+        let details = icons.export_details();
+        assert_eq!((details[&0].palette.as_deref(), &details[&2]), (Some("red"), &Icon::default()));
+        assert_eq!(icons.build(&originals(&icons), &details, &mut Extension::default()), Ok(vec![]));
+        let blue = Icon { palette: Some("blue".into()), name: None };
+        let edit = |id| icons.build(&Pictures::new(), &IconEdits::from([(id, blue.clone())]), &mut Extension::default());
+        assert_eq!(edit(0), Ok(vec![Segment { offset: 0x3c9440, bytes: vec![0xdd; 2] }]));
+        assert!(edit(2).unwrap_err()[0].contains("the screens choose"));
+        assert!(edit(62).unwrap_err()[0].contains("from 0000 to 0061"));
+    }
+
+    /// Labels start at job 2; a unit needs five runs and keeps its one palette.
+    #[test]
+    fn larger_pictures_use_their_own_numbers_and_runs() {
+        let attributes = vec![0xdd; HEADER + 44 * 4];
+        let choice = Choice::Table(0x43d990, &attributes);
+        let labels = Icons::from_parts(&JOB_LABELS, JOB_LABELS.folders()[0].clone(), 0x43da44, vec![vec![0; 256]; 44], choice, vec![], colors()).unwrap();
+        let mut label = labels.export_picture(3).unwrap();
+        assert_eq!((labels.file(3).as_str(), label.width, label.height), ("graphics/job_labels/en/0003.png", 32, 16));
+        label.colors[2] = [0, 255, 0];
+        label.pixels[0] = 2;
+        let segments = labels.build(&Pictures::from([(3, label)]), &IconEdits::new(), &mut Extension::default()).unwrap();
+        assert_eq!((segments[0].bytes.len(), segments[1].offset), (258, 0x43da44 + 12));
+        assert_eq!(segments[2], Segment { offset: 0x43d994 + 4, bytes: vec![0xee; 4] });
+
+        let choice = Choice::Elsewhere(vec!["units/red".into(); 54]);
+        let units = Icons::from_parts(&MENU_UNITS, MENU_UNITS.folder.into(), 0x3b5acc, vec![vec![0; 640]; 54], choice, vec![], colors()).unwrap();
+        let mut unit = units.export_picture(53).unwrap();
+        unit.pixels[0] = 2;
+        let built = |unit: &Image| units.build(&Pictures::from([(53, unit.clone())]), &IconEdits::new(), &mut Extension::default());
+        let segments = built(&unit).unwrap();
+        assert_eq!((segments.len(), segments[0].bytes.len(), segments[0].bytes[1]), (2, 645, 2));
+        unit.colors[2] = [0, 0, 255];
+        assert!(built(&unit).unwrap_err()[0].contains("palette red: 1 color(s)"));
     }
 }

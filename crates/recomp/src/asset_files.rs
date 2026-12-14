@@ -3,7 +3,7 @@ use crate::asset_images;
 use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
-use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Pictures};
+use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
@@ -25,8 +25,6 @@ const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
 const SPRITES_FILE: &str = "data/sprites.json";
 const SPRITES_FOLDER: &str = "graphics/sprites";
-const ICONS_FILE: &str = "data/item_icons.json";
-const ICONS_FOLDER: &str = "graphics/item_icons";
 const INDEX_SCHEMA: &str = "ffta-assets-1";
 const INDEX_FILE: &str = "assets.json";
 /// Files for people, accepted in the main folder of a mod and not read.
@@ -69,7 +67,7 @@ struct PortraitsFile {
 #[serde(deny_unknown_fields)]
 struct IconsFile {
     schema: String,
-    /// Four-digit item number.
+    /// Four-digit number.
     icons: BTreeMap<String, Icon>,
 }
 
@@ -105,8 +103,10 @@ pub struct FolderEdits {
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
-    pub icons: IconEdits,
-    pub icon_pictures: Pictures,
+    /// By file, such as `data/item_icons.json`.
+    pub icons: BTreeMap<&'static str, IconEdits>,
+    /// By folder, such as `graphics/job_labels/en`.
+    pub icon_pictures: BTreeMap<String, Pictures>,
     pub sprites: sprite_assets::Details,
     pub sprite_sheets: Sheets,
     /// By table ID: jobs, abilities, missions, characters.
@@ -139,11 +139,12 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), ICONS_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into()];
+    names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
-    names.extend((1..icon_assets::COUNT).map(icon_assets::picture_name));
+    names.extend(dataset.icons.iter().flat_map(|icons| icons.set.ids.clone().map(|id| icons.file(id))));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
     Ok(names)
 }
@@ -159,9 +160,15 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
         let image = dataset.portraits.export_image(id).ok_or("no such portrait")?;
         return Ok((asset_images::encode(&image)?, 1));
     }
-    if let Some(id) = icon_number(name) {
-        let picture = dataset.icons.export_picture(id).ok_or("no such icon")?;
-        return Ok((asset_images::encode(&picture)?, 1));
+    if let Some((_, folder, id)) = icon_place(name) {
+        let picture = icons_of(dataset, &folder).zip(id).and_then(|(icons, id)| icons.export_picture(id));
+        return Ok((asset_images::encode(&picture.ok_or("no such picture")?)?, 1));
+    }
+    if let Some((set, schema)) = icon_details(name) {
+        let icons = icons_of(dataset, set.folder).ok_or("no such file")?.export_details();
+        let icons: BTreeMap<_, _> = icons.into_iter().map(|(id, icon)| (format!("{id:04}"), icon)).collect();
+        let count = icons.len();
+        return Ok((json(&IconsFile { schema: schema.into(), icons })?, count));
     }
     if let Some(id) = sheet_number(name) {
         let sheet = dataset.sprites()?.export_sheet(id).ok_or("this sprite has no sheet")?;
@@ -199,12 +206,6 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let count = details.palettes.len();
             Ok((json(&PortraitsFile { schema: portrait_assets::SCHEMA.into(), details })?, count))
         }
-        ICONS_FILE => {
-            let icons: BTreeMap<_, _> =
-                dataset.icons.export_details().into_iter().map(|(id, icon)| (format!("{id:04}"), icon)).collect();
-            let count = icons.len();
-            Ok((json(&IconsFile { schema: icon_assets::SCHEMA.into(), icons })?, count))
-        }
         SPRITES_FILE => {
             let details = dataset.sprites()?.export_details();
             let count = details.sprites.len();
@@ -240,8 +241,19 @@ fn portrait_number(name: &str) -> Option<usize> {
 fn sheet_number(name: &str) -> Option<usize> {
     picture_number(name, SPRITES_FOLDER, sprite_assets::sheet_name)
 }
-fn icon_number(name: &str) -> Option<usize> {
-    picture_number(name, ICONS_FOLDER, icon_assets::picture_name)
+/// The set, folder and number of a menu picture. No number if the file name is not one.
+fn icon_place(name: &str) -> Option<(&'static Set, String, Option<usize>)> {
+    let (folder, file) = name.rsplit_once('/')?;
+    let set = icon_assets::SETS.into_iter().find(|set| set.folders().iter().any(|other| other == folder))?;
+    let digits = file.strip_suffix(".png").filter(|id| id.len() == 4 && id.bytes().all(|b| b.is_ascii_digit()));
+    Some((set, folder.into(), digits.and_then(|id| id.parse().ok())))
+}
+/// The set described by a file, and its schema.
+fn icon_details(name: &str) -> Option<(&'static Set, &'static str)> {
+    icon_assets::SETS.into_iter().find_map(|set| set.details.filter(|(file, _)| *file == name).map(|(_, schema)| (set, schema)))
+}
+fn icons_of<'a>(dataset: &'a Dataset, folder: &str) -> Option<&'a Icons> {
+    dataset.icons.iter().find(|icons| icons.folder == folder)
 }
 
 fn export_records(dataset: &Dataset, table: &RecordTable, source: &[u8]) -> Result<(Vec<u8>, usize), String> {
@@ -281,8 +293,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             PORTRAITS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
             SPRITES_FOLDER.to_string()
-        } else if icon_number(&name).is_some() {
-            ICONS_FOLDER.to_string()
+        } else if let Some((set, ..)) = icon_place(&name) {
+            set.folder.to_string()
         } else if let Some((_, table)) = text_place(&name) {
             tables.remove(&table.name());
             table.name()
@@ -347,11 +359,13 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_sections(bytes, portrait_assets::SCHEMA).map(|details| edits.portraits = details)
         } else if name == SPRITES_FILE {
             read_sections(bytes, sprite_assets::SCHEMA).map(|details| edits.sprites = details)
-        } else if name == ICONS_FILE {
-            read_icons_file(bytes).map(|icons| edits.icons = icons)
-        } else if name.starts_with(ICONS_FOLDER) {
-            read_picture(icon_number(name), "item", bytes).map(|(id, picture)| {
-                edits.icon_pictures.insert(id, picture);
+        } else if let Some((set, schema)) = icon_details(name) {
+            read_icons_file(bytes, schema).map(|icons| {
+                edits.icons.insert(set.details.unwrap().0, icons);
+            })
+        } else if let Some((set, folder, id)) = icon_place(name) {
+            read_picture(id, set.what, bytes).map(|(id, picture)| {
+                edits.icon_pictures.entry(folder).or_default().insert(id, picture);
             })
         } else if name.starts_with(SPRITES_FOLDER) {
             read_picture(sheet_number(name), "sprite", bytes).map(|(id, sheet)| {
@@ -457,10 +471,10 @@ fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {
     Ok(file.palettes)
 }
 
-fn read_icons_file(bytes: &[u8]) -> Result<IconEdits, String> {
+fn read_icons_file(bytes: &[u8], schema: &str) -> Result<IconEdits, String> {
     let file: IconsFile = read_json(bytes)?;
-    if file.schema != icon_assets::SCHEMA {
-        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, icon_assets::SCHEMA));
+    if file.schema != schema {
+        return Err(format!("schema {:?} is not supported; expected {schema:?}", file.schema));
     }
     numbered(file.icons)
 }

@@ -148,7 +148,11 @@ in game.
 - [ ] Sprites: order and duration of frames, frames larger than their original area, new sprites.
 - [x] **Item icons:** `graphics/item_icons/`, 521 PNG pictures of 16x16 and their palettes. Seen in the
   equipment menus. [Format](../asset_pack.md#change-an-item-icon).
-- [ ] The second set of 62 icons at `3C94BC`, then other interface art and effects.
+- [x] **Other menu pictures:** 62 interface icons, 44 job labels in five languages, 54 menu units.
+  Seen in the party list, job choice, item list and item page.
+  [Format](../asset_pack.md#change-other-menu-pictures).
+- [ ] The other indexed archives, listed in
+  [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
 - [ ] **Maps:** JSON grids for height, terrain and layers; tile art in sheets.
   First edit: one tile's height, seen in the reachable cells.
 - [ ] **Fonts:** PNG glyph sheet with widths. First edit: one missing letter.
