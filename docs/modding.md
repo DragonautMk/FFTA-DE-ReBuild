@@ -24,14 +24,14 @@ This is an early version. It exists only in builds made from source, and field n
 | Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
 | Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |
-| Ground of the maps | 162 | Height of each cell, walls, water |
+| Maps | 162 | New drawings and colors, what stands in front of the units, height of each cell, walls, water |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The order and speed of animations, the pictures of the maps, music, sounds and events.
+- The order and speed of animations, music, sounds and events.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
 - The USA and Japanese ROMs.
@@ -214,6 +214,13 @@ To find cells, read the map in `data/maps.json`: `x` is the place in the row and
 [Rules for places](asset_pack.md#change-the-units-of-a-battle) and
 [for the ground](asset_pack.md#change-the-ground-of-a-map).
 
+### Maps
+
+To redraw a map, copy `graphics/maps/0040_back.png` or `0040_front.png` from the export and paint on it in any editor.
+The back is the map itself. The front is for what covers units, and `data/maps.json` says on which cell each piece stands.
+`battles` in that file tells you which battles use a map; it is often more than one.
+[Example with an object, colors and limits](asset_pack.md#change-the-picture-of-a-map).
+
 ### Mission rewards and recruits
 
 In `data/missions.json`:
@@ -375,7 +382,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -387,4 +394,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Pictures of the maps, animations, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Animations, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).

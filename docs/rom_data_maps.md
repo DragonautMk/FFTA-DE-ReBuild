@@ -95,6 +95,18 @@ These names were checked on EUR (2026-12-07, DREF-13) against the 162 descriptor
 A wrapper starts with a type byte (`0x11` LZ77, `0x01` raw) and a 24-bit
 `FFFFFF`. Any other 24-bit value is the index of the map whose block is reused.
 
+**Clipping format** (read on 2026-12-14 at EUR `0801F880` and `0801E7A0`, and checked with an edit in `recomp runc`). The 8,192
+bytes are two grids of 32 columns by 64 rows, one halfword for each 16x8 piece of the 512x512 picture. A halfword has the map column in bits
+0–4, the height in 5–9 and the row in 10–14. The first grid says which cell the front layer belongs to. For each piece
+behind a unit, the code projects that cell to the screen: the unit goes behind the layer if the cell is not higher on the
+screen and the unit's height is below the piece's. `0x7FFF` therefore hides every unit, and 0 none. Of 18,650 pieces 468 are `0x7FFF`
+and nearly all others have the height of their ground. The second grid names the cell whose ground the piece shows. All
+callers of `0801BEA8` that read pass 0, so no reader of the second grid was found.
+
+**Palettes in battle** (2026-12-14, about 150 private states). Background palettes 0–5 hold the map and stay as loaded. The battle writes 6 and 7, for
+the marked cells and effects; only maps of scenes, 17 of 162, have palettes there. The fill word at `02007F5E` was 0 in every state. The tiles
+of a map are at most 639, and almost all the tiles in a block are used by a map that shares it.
+
 **Terrain format.** The decompressed `+0x10` block is a list of runs:
 `u16 destination, u16 byte count, bytes`. Four zero bytes end the list. Each
 destination is a byte offset into the 512-byte grid: 16 columns of two-byte cells

@@ -419,8 +419,68 @@ grows with the rows, down to the left. Give only the rows that change.
 | `o`, `O` | Outside the field, plain or blocked |
 | `-` | No cell. The height must be `-` too |
 
-Heights go from 1 to 31. The picture of the map does not follow: units on a raised cell stand in the air. Some maps
-share their ground with others or start from them; an edit changes only the maps that you name.
+Heights go from 1 to 31. The [picture](#change-the-picture-of-a-map) of the map does not follow: units on a raised
+cell stand in the air until you draw it. Some maps share their ground with others or start from them; an edit changes
+only the maps that you name.
+
+## Change the picture of a map
+
+`graphics/maps/0000_back.png` to `0161_back.png` are the maps as you see them, and the `_front.png` files are what can
+cover the units: trees, walls, the near edge of a step. Both have 512x512 pixels and lie on top of each other. Any ordinary
+PNG works, and you need only the files that you change.
+
+A cell at `x`, `y` with height `h` is a rhombus 32 pixels wide and 16 high. Its box has the corner at
+`240 + 16 * (x - y)`, `256 - 8 * h + 8 * (x + y)`.
+
+**To put an object on a cell**, draw it on the front layer and say to which cell it belongs, in `front` of
+`data/maps.json`. This column on cell 8,8 of map 40 hides whoever stands behind it:
+
+```json
+{
+  "schema": "ffta-maps-1",
+  "maps": {
+    "0040": {
+      "heights": { "08": "11 11  6  6  7  7  2  2  7  2  2  2  2  -  -  -" },
+      "ground": { "08": "........#....---" },
+      "front": {
+        "240,320": "8,8", "256,320": "8,8", "240,328": "8,8", "256,328": "8,8",
+        "240,336": "8,8", "256,336": "8,8", "240,344": "8,8", "256,344": "8,8",
+        "240,352": "8,8", "256,352": "8,8", "240,360": "8,8", "256,360": "8,8",
+        "240,368": "8,8", "256,368": "8,8", "240,376": "8,8", "256,376": "8,8"
+      }
+    }
+  }
+}
+```
+
+- `front` divides the layer into pieces of 16x8 pixels. The key is the corner of a piece, the value its cell as
+  `column,row`.
+- A piece hides a unit that stands farther back **and** lower than the piece. The height is the one of the cell, so raise the
+  cell of an object, and mark it `#` if nobody can stand there. The original maps do the same with their trees. To give
+  another height write `column,row,height`.
+- `always` hides every unit, `never` none. A piece that is not listed is always behind the units.
+
+**Colors.** A map has up to 6 palettes of 15 colors, and each square of 8x8 pixels uses one of them. Most maps fill them all, so
+draw with the colors of the map where you can. New ones take the places that nothing uses, in the three values of Color
+Mode. Without a place, the build takes the closest color if it differs little, and otherwise stops and names the first square.
+
+`data/map_palettes.json`, schema `ffta-map-palettes-1`, recolors a map without drawing. `palettes` has the number of the map, the
+number of the palette and the lists of a [unit palette](#change-a-unit-palette):
+
+```json
+{
+  "schema": "ffta-map-palettes-1",
+  "palettes": { "0068": { "2": { "all": ["transparent", "#203010", "…14 more colors"] } } }
+}
+```
+
+The PNG is drawn with the original colors, and this file then changes them.
+
+**Squares.** A map can have 638 different squares of 8x8 pixels, counting both layers; equal ones count once. The build reuses
+those that you replace, and most maps have room for 100 to 400 more.
+
+Squares that you leave as they are keep their animation, such as running water. The PNG shows its first picture, and what you draw
+over it stays still.
 
 ## Change a unit palette
 
@@ -733,6 +793,9 @@ different ROM is refused.
   stand where asked, and the new enemies act. A cell raised from 2 to 6 lifts the unit, and blocked cells limit its
   move. A clan fight in Sprohm's area on the map of White Flowers uses its `clan_places`. `music` was read in the code,
   not heard. White Flowers was reached by changing the event table in the test pack.
+- Pictures of the maps: an unedited export of the 324 layers and 923 palettes builds an empty pack. In `recomp runc`, a clan
+  fight on map 40 with the column above: it hides the unit behind it and keeps its colors with LCD A, LCD B and TV. New
+  colors in every palette of the map show in LCD B and TV too. On map 68 the water still moves beside a new drawing.
 - Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
@@ -750,7 +813,7 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 ## Not covered yet
 
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
-  viewed in the window. There is no menu entry yet.
+  viewed in the window.
 - No Windows or Wine run of this feature.
-- Pictures of the maps, other palettes, audio and events.
+- Palettes of the interface and of effects, audio and events.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

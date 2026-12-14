@@ -206,6 +206,20 @@ fn version_1_map_mod_still_loads() {
     assert_eq!((maps[&0].ground["00"].as_str(), maps[&161].heights.len()), (".#~%^oO---------", 1));
     let folder = folder_with(&[("data/maps.json", r#"{"schema":"ffta-maps-9","maps":{}}"#)]);
     assert!(read_edits(folder.path()).unwrap_err()[0].contains("expected \"ffta-maps-1\""));
+    assert_eq!(maps[&0].front["16,8"], "3,0,9");
+}
+
+/// Frozen like the others, with a picture of a map.
+#[test]
+fn version_1_map_palette_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-map-palettes-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!(edits.map_palettes[&68]["4"].lcd_a.as_ref().unwrap().len(), 16);
+    let front = &edits.map_layers[&136];
+    assert_eq!((front.width, front.pixels[16 * 512 + 8], front.pixels[17 * 512 + 15]), (512, 1, 2));
+    let folder = folder_with(&[("data/map_palettes.json", r#"{"schema":"ffta-maps-1","palettes":{}}"#), ("graphics/maps/0068.png", "")]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(errors.contains("expected \"ffta-map-palettes-1\"") && errors.contains("like 0001_front.png or 0001_back.png"), "{errors}");
 }
 
 /// Frozen like the others.

@@ -7,6 +7,7 @@ use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::map_assets::{self, Map, MapEdits};
+use gba_core::rom_data::map_picture_assets::{self, Layers, PaletteEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
 use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
@@ -23,6 +24,8 @@ const ITEMS_FILE: &str = "data/items.json";
 const LISTS_FILE: &str = "data/ability_lists.json";
 const BATTLES_FILE: &str = "data/battles.json";
 const MAPS_FILE: &str = "data/maps.json";
+const MAP_PALETTES_FILE: &str = "data/map_palettes.json";
+const MAPS_FOLDER: &str = "graphics/maps";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
@@ -107,6 +110,14 @@ struct MapsFile {
     maps: BTreeMap<String, Map>,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MapPalettesFile {
+    schema: String,
+    /// Four-digit map number, then palette number.
+    palettes: BTreeMap<String, Palettes>,
+}
+
 #[derive(Serialize)]
 struct ListsFile {
     schema: String,
@@ -122,6 +133,8 @@ pub struct FolderEdits {
     pub ability_lists: ListEdits,
     pub battles: BattleEdits,
     pub maps: MapEdits,
+    pub map_layers: Layers,
+    pub map_palettes: PaletteEdits,
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
@@ -163,13 +176,14 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
     names.extend(dataset.icons.iter().flat_map(|icons| icons.set.ids.clone().map(|id| icons.file(id))));
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
+    names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
     Ok(names)
 }
@@ -198,6 +212,9 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if let Some(id) = font_number(name) {
         let sheet = dataset.font()?.export_sheet(id).ok_or("no such sheet")?;
         return Ok((asset_images::encode(&sheet)?, 1));
+    }
+    if let Some(id) = map_picture_assets::layer_number(name) {
+        return Ok((asset_images::encode(&dataset.map_pictures()?.export_layer(id)?)?, 1));
     }
     if let Some(id) = sheet_number(name) {
         let sheet = dataset.sprites()?.export_sheet(id).ok_or("this sprite has no sheet")?;
@@ -229,6 +246,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let maps = dataset.maps()?.export()?;
             let count = maps.len();
             Ok((json(&MapsFile { schema: map_assets::SCHEMA.into(), maps })?, count))
+        }
+        MAP_PALETTES_FILE => {
+            let palettes = dataset.map_pictures()?.export_palettes()?;
+            let count = palettes.values().map(BTreeMap::len).sum();
+            Ok((json(&MapPalettesFile { schema: map_picture_assets::PALETTE_SCHEMA.into(), palettes })?, count))
         }
         PALETTES_FILE => {
             let palettes = palette_assets::export(&dataset.palettes)?;
@@ -287,7 +309,8 @@ fn font_number(name: &str) -> Option<usize> {
 /// Size of the squares that different mods may draw in one picture, such as the letters of a
 /// font sheet. Other pictures belong to one mod as a whole.
 pub fn shared_squares(name: &str) -> Option<usize> {
-    font_number(name).map(|_| font_assets::CELL)
+    let map = || map_picture_assets::layer_number(name).map(|_| map_picture_assets::SQUARE);
+    font_number(name).map(|_| font_assets::CELL).or_else(map)
 }
 /// The set, folder and number of a menu picture. No number if the file name is not one.
 fn icon_place(name: &str) -> Option<(&'static Set, String, Option<usize>)> {
@@ -341,6 +364,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             PORTRAITS_FOLDER.to_string()
         } else if font_number(&name).is_some() {
             FONT_FOLDER.to_string()
+        } else if map_picture_assets::layer_number(&name).is_some() {
+            MAPS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
             SPRITES_FOLDER.to_string()
         } else if let Some((set, ..)) = icon_place(&name) {
@@ -405,6 +430,13 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_battles_file(bytes).map(|battles| edits.battles = battles)
         } else if name == MAPS_FILE {
             read_maps_file(bytes).map(|maps| edits.maps = maps)
+        } else if name == MAP_PALETTES_FILE {
+            read_map_palettes_file(bytes).map(|palettes| edits.map_palettes = palettes)
+        } else if name.starts_with(MAPS_FOLDER) {
+            let id = map_picture_assets::layer_number(name).ok_or("expected a name like 0001_front.png or 0001_back.png".to_string());
+            id.and_then(|id| Ok((id, asset_images::decode(bytes)?))).map(|(id, layer)| {
+                edits.map_layers.insert(id, layer);
+            })
         } else if name == PALETTES_FILE {
             read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
         } else if name == PORTRAITS_FILE {
@@ -527,6 +559,14 @@ fn read_maps_file(bytes: &[u8]) -> Result<MapEdits, String> {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, map_assets::SCHEMA));
     }
     numbered(file.maps)
+}
+
+fn read_map_palettes_file(bytes: &[u8]) -> Result<PaletteEdits, String> {
+    let file: MapPalettesFile = read_json(bytes)?;
+    if file.schema != map_picture_assets::PALETTE_SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, map_picture_assets::PALETTE_SCHEMA));
+    }
+    numbered(file.palettes)
 }
 
 fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {

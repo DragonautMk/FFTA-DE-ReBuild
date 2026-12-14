@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "map-picture-assets",
+ "title": "Redraw and recolor the maps",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "graphics/maps exports the two layers of each of the 162 maps as PNG; a mod can draw on them in any editor, and the build makes the tiles and finds places for new colors.",
+  "data/maps.json has `front`, the cell each piece of the front layer belongs to, which decides the units it hides.",
+  "data/map_palettes.json has the colors of every map in the three values of Color Mode.",
+  "Two mods can draw different squares of the same map."
+ ],
+ "validation": [
+  "gba-core map tests and recomp asset and mod tests pass.",
+  "An unedited export of 86,191 entries builds an empty pack.",
+  "Linux recomp runc: a new column on map 40 hides the unit behind it, in LCD A, LCD B and TV; all the palettes of the map recolored; on map 68 the water still moves beside a new drawing."
+ ],
+ "limitations": [
+  "Animated squares can be painted over, but their moving pictures cannot be changed.",
+  "New colors are few on most maps: battles reserve two of the eight palettes.",
+  "The play window, Windows and Wine were not run."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/map_assets.rs",
+  "crates/gba-core/src/rom_data/map_picture_assets.rs",
+  "crates/gba-core/src/rom_data/map_picture_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-maps-1/data/maps.json",
+  "crates/recomp/fixtures/assets/ffta-map-palettes-1/data/map_palettes.json",
+  "crates/recomp/fixtures/assets/ffta-map-palettes-1/graphics/maps/0068_front.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_maps.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

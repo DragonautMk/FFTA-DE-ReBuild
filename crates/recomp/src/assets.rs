@@ -19,6 +19,7 @@ use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
 use gba_core::rom_data::map_assets::Maps;
+use gba_core::rom_data::map_picture_assets::Pictures;
 use gba_core::rom_data::metadata14::Metadata14;
 use gba_core::rom_data::metadata28::Metadata28;
 use gba_core::rom_data::metadata52::Metadata52;
@@ -94,15 +95,29 @@ pub struct Dataset {
     /// Likewise.
     font: OnceCell<Font>,
     maps: OnceCell<Maps>,
+    map_pictures: OnceCell<Pictures>,
 }
 impl Dataset {
     pub fn maps(&self) -> Result<&Maps, String> {
         if self.maps.get().is_none() {
             let programs: Programs = self.manifest.load(&self.directory, "graphics.bg-packet-programs")?;
             let ground = &programs.auxiliary;
-            let _ = self.maps.set(Maps::new(ground, self.battles.by_map(ground.descriptor_programs.len()))?);
+            let _ = self.maps.set(Maps::new(ground, &programs.halfwords, self.battles.by_map(ground.descriptor_programs.len()))?);
         }
         Ok(self.maps.get().unwrap())
+    }
+    pub fn map_pictures(&self) -> Result<&Pictures, String> {
+        if self.map_pictures.get().is_none() {
+            let programs: Programs = self.manifest.load(&self.directory, "graphics.bg-packet-programs")?;
+            let _ = self.map_pictures.set(Pictures {
+                graphics: self.manifest.load(&self.directory, "graphics.bg-main-graphics")?,
+                planes: programs.paired,
+                bases: self.manifest.load(&self.directory, "graphics.bg-base-palettes")?,
+                alternates: self.manifest.load(&self.directory, "graphics.bg-alternate-palettes")?,
+                transfers: self.manifest.load(&self.directory, "graphics.bg-transfer-programs")?,
+            });
+        }
+        Ok(self.map_pictures.get().unwrap())
     }
     pub fn font(&self) -> Result<&Font, String> {
         if self.font.get().is_none() {
@@ -271,6 +286,7 @@ impl Dataset {
             sprites: OnceCell::new(),
             font: OnceCell::new(),
             maps: OnceCell::new(),
+            map_pictures: OnceCell::new(),
         };
         dataset.icons = dataset.read_icons(&indexed)?;
         Ok(dataset)
@@ -481,6 +497,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         }
     };
     // Reading the maps takes time, so only for who needs them.
+    if !edits.map_layers.is_empty() || !edits.map_palettes.is_empty() {
+        let pictures = dataset.map_pictures().map_err(|e| vec![e])?;
+        parts.push(pictures.build(&edits.map_layers, &edits.map_palettes, &mut extension));
+    }
     if !edits.maps.is_empty() || !edits.battles.is_empty() {
         let maps = dataset.maps().map_err(|e| vec![e])?;
         match maps.edit(&edits.maps) {

@@ -141,7 +141,7 @@ in game.
   whether some event steps run.
 - [x] **Ability lists:** `data/ability_lists.json`, what each race, job and item teaches, and AP costs.
   [Format](../asset_pack.md#change-what-jobs-and-items-teach).
-- [ ] Other palettes: interface (27 rows of the supplemental book), maps and effects.
+- [ ] Other palettes: interface (27 rows of the supplemental book) and effects.
   Export each one together with the pictures that use it.
 - [ ] Find the screens behind the
   [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
@@ -157,7 +157,9 @@ in game.
   [the notes](../rom_data_indexed_graphics.md#other-menu-pictures), then effects.
 - [x] **Maps, ground:** `data/maps.json`, height and kind of each cell. Seen in the reachable cells.
   [Format](../asset_pack.md#change-the-ground-of-a-map).
-- [ ] **Maps, pictures:** two layers for each map, tiles, palettes and what hides units.
+- [x] **Maps, pictures:** two PNG layers for each of the 162 maps, their palettes and what hides units. A new object
+  and new colors seen in battle. [Format](../asset_pack.md#change-the-picture-of-a-map).
+- [ ] Maps: pictures of animated tiles (running water), and more than one picture for the same squares over time.
 - [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
   [Format](../asset_pack.md#change-the-font).
 - [ ] **Audio:** samples as WAV with loop points, songs as event lists.
