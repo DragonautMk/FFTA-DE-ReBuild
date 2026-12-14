@@ -1066,13 +1066,41 @@ a line break is command `6e`.
 
 | Token | Meaning |
 |---|---|
-| `{63}`, `{3e:10}` | Game command, then its operand bytes, all in hexadecimal |
+| `{wait}` | Wait for a button |
+| `{more}` | The same, with the arrow that says that the text goes on |
+| `{clear}` | Empty the box and start from its first line |
+| `{hold}` | Leave the text on the screen until the game closes the box |
+| `{pause:40}` | Wait 40 frames, without a button; 60 are a second |
+| `{choice:Yes/\|No}` | Two answers, with the cursor on the first. `{choice2:…}` puts it on the second |
+| `{skip:4}`, `{back:1}` | Move 4 pixels right, 1 pixel left. Original texts use it for narrow or wide spaces |
+| `{color:0}`, `{color:3}` | The two colors of the box. In a notice 0 is orange and 3 is normal, on mission sheets 3 stands out |
+| `{icon:0}` | A small picture |
+| `{insert:3}` | A text that the game knows, such as the name of the clan |
+| `{sound:1}` | A sound effect, from 1 to 4 in dialogue |
 | `{g0fb}` | Font glyph without a known character, by hexadecimal ID |
+| `{78}`, `{66:01:02}` | Any other command by number, then its values, all in hexadecimal. The commands above can be written like this too |
 
-Keep the commands of the original entry, above all those at the end such as `{61}{63}`.
-Their names are not settled yet. In dialogue `{70}{63}` separates two pages and `{61}{63}`
-ends a message. The builder checks that a command exists and has the right number of
-operands. It does not check that a sequence makes sense.
+`{more}{clear}` separates two pages, and `{wait}{clear}` ends a message. Keep the end of the original entry: a menu that expects
+`{hold}{clear}` or an answer may not work without it. Numbers without a mark are decimal.
+
+| `{insert:…}` | Text |
+|---|---|
+| 0, 3 | Name of the hero, name of your clan: good in any text |
+| 4, 16, 27, 58 | Prices: shop, bail, information, trade |
+| 12 | Unit that speaks in a mission report |
+| 28, 129 to 133, 135 | Mission: name, gil and other rewards, what to do |
+| 33, 50 | Item to discard, mission that uses an item |
+| 51, 83, 84 | Another clan, targets of a law or mission |
+| 69 to 72 | What you obtained: item, clan title, law card, unit |
+
+The others belong to one screen each: look at the original text of that screen. Except for 0 and 3, the game fills them just
+before it shows its own text, so elsewhere they can be old or empty. The builder refuses numbers that do not exist.
+
+| `{icon:…}` | Picture |
+|---|---|
+| 0, 2, 3, 4 | Mission, mission item, item, law card |
+| 129 to 133 | Rewards of a mission |
+| 134 to 141 | Combat, Magic, Smithing, Craft, Appraise, Gather, Negotiate, Track |
 
 ## Limits
 
@@ -1080,8 +1108,11 @@ operands. It does not check that a sequence makes sense.
   table in any language. Dialogue banks share one limit. The game copies text into RAM
   buffers whose sizes are not documented, so this is the size known to fit.
 - **Width:** the game does not wrap lines. Text past the box edge is cut or drawn outside
-  it: "Azioni varie" loses its end in the battle menu. The builder does not check this.
-- **Lines:** a box shows as many lines as the original design, two in the help box.
+  it: "Azioni varie" loses its end in the battle menu. Original lines reach 192 pixels in help texts, 152 in dialogue and 88 in names.
+- **Lines:** a box shows as many lines as the original design: two in the help box, three in dialogue.
+- **Warnings:** `recomp assets check` and `build` list lines that are wider than the original texts of the same table, pages with
+  more lines, and other commands at the end. Menu labels are compared with the five translations of the same label. `{insert:…}`
+  counts as nothing, because its width depends on the game.
 - **Characters:** only those in the game font, or [added to it](#change-the-font).
 - **Table size:** an archive or dialogue bank may not exceed 64 KiB, because the game
   indexes it with 16-bit offsets.
@@ -1241,6 +1272,9 @@ different ROM is refused.
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
   pointers, and the sampled neighbours keep their content.
+- Named commands: an export with the old numbers and one with names both build an empty pack. In `recomp runc`, a notice with
+  the name of the clan, an icon, a color, a space and two new answers, with the cursor on the second. `{pause:…}`, `{sound:…}` and
+  `{hold}` are read in the game's code and were not tried in an edit.
 - In `recomp runc`, Italian: a longer menu label, dialogue line and help message appear in
   place of the originals. Without the pack the dialogue scene gives the original frame hash.
 

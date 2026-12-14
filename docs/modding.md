@@ -327,8 +327,10 @@ free. Replacing a used one removes the original requirement: read the original e
 The same works for a whole translation. If your language needs letters that the game lacks,
 [add them to the font](asset_pack.md#change-the-font).
 
-Keep the commands in braces, such as `{61}{63}`, where the original has them. The game does not
-wrap lines: text that is too wide is cut. [Text rules](asset_pack.md#markup).
+The words in braces are commands: `{wait}` waits for a button, `{clear}` starts a new page, `{insert:3}` is the name of the clan.
+You can add them, but keep those at the end of the original. [All commands](asset_pack.md#markup).
+
+The game does not wrap lines, so text that is too wide is cut. `recomp assets check` warns you about it.
 
 ### Events
 
@@ -340,7 +342,7 @@ commands. This adds a line that the game did not have. First the text, `text/en/
   "schema": "ffta-text-1",
   "locale": "en",
   "table": "dialogue/bank_50",
-  "entries": { "0009": "This line did not\nexist before!{61}{63}" }
+  "entries": { "0009": "This line did not\nexist before!{wait}{clear}" }
 }
 ```
 

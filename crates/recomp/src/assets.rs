@@ -635,6 +635,13 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
+/// What a mod should look at again, although it can be built.
+pub fn warnings(dataset: &Dataset, edits: &FolderEdits) -> Vec<String> {
+    let Some(font) = (!edits.text.is_empty()).then(|| dataset.font().ok()).flatten() else { return Vec::new() };
+    let (letters, widths) = (font.characters(&edits.font).unwrap_or_default(), font.widths(&edits.font));
+    dataset.sources().warnings(&edits.text, &letters, &|glyph| widths.get(&glyph).copied().unwrap_or(0))
+}
+
 /// Attach what `--assets` names: one built pack, or folders of editable files. Folders are the
 /// form to distribute; a pack only fits one game version. They are compiled from the extracted
 /// data when something changed, and otherwise taken from the previous start. Returns what to
@@ -666,7 +673,11 @@ pub fn attach(
                     }
                 };
                 let result = mods::compile(&Dataset::open(directory)?, mods)?;
-                let report = result.report();
+                let mut report = result.report();
+                let warnings: usize = result.warnings.iter().map(|(_, warnings)| warnings.len()).sum();
+                if warnings > 0 {
+                    report += &format!("{warnings} warning(s) about the texts; recomp assets check lists them\n");
+                }
                 // The game can start without it; the next start compiles again.
                 if let Some(Err(error)) = entry.map(|entry| entry.store(&result.pack, &report)) {
                     eprintln!("Compiled mods were not kept: {error}");
@@ -709,7 +720,7 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
         }
         ["build", dataset, ref folders @ .., output] if !folders.is_empty() => {
             let result = compile(dataset, folders)?;
-            print!("{}", result.report());
+            print!("{}{}", result.report(), result.warning_list());
             // Written beside the target and renamed, so a failure keeps the last working pack.
             let temporary = PathBuf::from(format!("{output}.partial"));
             write(&temporary, &result.pack)?;
@@ -719,7 +730,7 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
         }
         ["check", dataset, ref folders @ ..] if !folders.is_empty() => {
             let result = compile(dataset, folders)?;
-            print!("{}", result.report());
+            print!("{}{}", result.report(), result.warning_list());
             if !result.skipped.is_empty() {
                 return Err(format!("{} mod(s) would be skipped", result.skipped.len()));
             }

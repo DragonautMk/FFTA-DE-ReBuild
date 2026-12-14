@@ -25,9 +25,42 @@ fn markup_is_readable_and_lossless() {
         command(0x3e, &[0x10]),
         command(0x63, &[]),
     ];
-    let markup = "H è\n{g0f3}{gc28}{3e:10}{63}";
+    let markup = "H è\n{g0f3}{gc28}{skip:16}{clear}";
     assert_eq!(to_markup(&units), markup);
     assert_eq!(from_markup(markup, &Letters::new()).unwrap(), units);
+}
+
+#[test]
+fn commands_have_names_and_bytes_stay_valid() {
+    let none = Letters::new();
+    for (named, bytes) in [
+        ("{wait}{clear}", "{61}{63}"),
+        ("{more}{hold}{pause:40}", "{70}{77}{74:28}"),
+        ("{skip:4}{back:1}{color:3}{icon:129}{sound:2}{insert:3}", "{3e:04}{3c:01}{6c:03}{67:81}{21:02}{25:03}"),
+        ("{choice:YES/|NO}", "{53:10:80:c8:80:b4:80:c2:80:f1:00:80:bd:80:be:00}"),
+        ("{choice2:A B|C}", "{53:11:80:b0:40:73:80:b1:00:80:b2:00}"),
+        // Commands of short texts are the same commands.
+        ("a\nb c{insert:28}{hold}{clear}", "a{88}b{89}c{80:1c}{90}{8a}"),
+    ] {
+        let units = from_markup(bytes, &none).unwrap();
+        assert_eq!(to_markup(&units), named);
+        assert_eq!(from_markup(named, &none).unwrap(), units);
+    }
+    assert!(same_text("Meeting{3e:03}Doned", "Meeting{skip:3}Doned") && !same_text("Meeting Doned", "Meeting{skip:3}Doned"));
+    // Without a name, or with bytes that a name would lose.
+    for raw in ["{78}", "{66:01:02}", "{53:20:80:c8:00:80:bd:00}", "{53:10:40:6e:00:80:bd:00}", "{53:10:80:c8:00:00}"] {
+        assert_eq!(to_markup(&from_markup(raw, &none).unwrap()), raw);
+    }
+    assert!(text_commands::check(&from_markup("{insert:3}{insert:135}", &none).unwrap()).is_ok());
+    assert_eq!(text_commands::check(&from_markup("{insert:1}", &none).unwrap()).unwrap_err(), "the game has no text 1 to insert");
+}
+
+#[test]
+fn sizes_count_pixels_and_lines_of_a_page() {
+    let size = |markup| text_commands::size(&from_markup(markup, &Letters::new()).unwrap(), &|_| 8);
+    assert_eq!(size("ab c\nd{wait}"), Size { width: 30, lines: 2 });
+    assert_eq!(size("a\nb{more}{clear}c\nd\ne{skip:20}{back:3}"), Size { width: 28, lines: 3 });
+    assert_eq!(size("{icon:0}{icon:143}{insert:3}"), Size { width: 40, lines: 1 });
 }
 
 #[test]
@@ -48,7 +81,14 @@ fn every_character_names_one_glyph() {
 fn bad_markup_names_the_problem() {
     for (markup, problem) in [
         ("a{63", "without a closing"),
-        ("{wait}", "unknown token {wait}"),
+        ("{stop}", "unknown token {stop}"),
+        ("{wait:3}", "{wait} takes no value"),
+        ("{pause}", "write {pause:N}"),
+        ("{pause:+3}", "write {pause:N}"),
+        ("{pause:256}", "N from 0 to 255"),
+        ("{choice:Yes}", "write {choice:first answer|second answer}"),
+        ("{choice:Yes|}", "an answer is empty"),
+        ("{choice:Ç|No}", "an answer cannot contain \"Ç\""),
         ("{6}", "unknown token"),
         ("{}", "unknown token"),
         ("{g12}", "unknown token"),
@@ -64,7 +104,7 @@ fn bad_markup_names_the_problem() {
 #[test]
 fn edited_programs_keep_metadata_bits_and_choose_a_valid_encoding() {
     let original = program(0x1813, &[]);
-    let compact = encode_program(&[glyph(5), command(0x8a, &[])], &original).unwrap();
+    let compact = encode_program(&[glyph(5), command(0x63, &[])], &original).unwrap();
     assert_eq!(compact, [0x11, 0x18, 5, 0x8a, 0xff]);
     let extended = encode_program(&from_markup("a b", &Letters::new()).unwrap(), &original).unwrap();
     assert_eq!(extended, [0x10, 0x18, 0x80, 0xca, 0x40, 0x73, 0x80, 0xcb, 0]);
@@ -87,7 +127,9 @@ impl Reader {
     }
     fn archive_entry(&mut self, root: u32, entry: usize) -> Program {
         let address = root + u32::from(self.0.read16(root + entry as u32 * 2));
-        Program::decode(&self.bytes(address), 0).unwrap().0
+        let mut program = Program::decode(&self.bytes(address), 0).unwrap().0;
+        program.units = text_commands::expand(program.units);
+        program
     }
     fn units(&mut self, sources: &TextSources, table: Table, language: usize, entry: usize) -> Vec<ProgramUnit> {
         match table {
@@ -149,6 +191,7 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
     let segments = sources.build(&edits, &Letters::new(), &mut Extension::default()).unwrap();
     let digest: [u8; 32] = Sha256::digest(&rom).into();
     let pack = encode(digest, [0; 32], segments).unwrap();
+    let font = crate::rom_data::fonts::Catalog::from_rom(&rom).unwrap().decoded;
     let mut bus = MemMap::new(rom);
     bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&pack).unwrap()))).unwrap();
     let mut reader = Reader(bus);
@@ -180,6 +223,25 @@ fn every_eur_text_round_trips_and_edits_resolve_through_original_pointers() {
     }
     let far = Edits::from([((table, 0), BTreeMap::from([(240, "a".into())]))]);
     assert!(sources.build(&far, &Letters::new(), &mut Extension::default()).unwrap_err()[0].contains("entry 0240: no such entry"));
+
+    // Every original text inserts only what exists, and the widest lines are as wide as their boxes.
+    for (&(table, language), entries) in &same {
+        for &entry in entries.keys() {
+            text_commands::check(&sources.units(table, language, entry).unwrap()).unwrap();
+        }
+    }
+    let widths: BTreeMap<u16, usize> = font.glyphs.iter().map(|g| (g.index, g.width.into())).collect();
+    let width = |glyph: u16| widths.get(&glyph).copied().unwrap_or(0);
+    let known = |name: &str, entry| sources.original_size(Table::from_name(name).unwrap(), entry, &width);
+    assert_eq!(known("dialogue/bank_03", 0), Size { width: 152, lines: 3 });
+    assert_eq!(known("archives/archive_20", 0), Size { width: 192, lines: 2 });
+    assert_eq!(known("strings/names", 0), Size { width: 88, lines: 1 });
+    let warned = Edits::from([((table, 1), BTreeMap::from([(0, format!("{}\na\nb\nc", "m".repeat(40))), (1, sources.markup(table, 1, 1).unwrap())]))]);
+    let warnings = sources.warnings(&warned, &Letters::new(), &width);
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings[0].starts_with("fr/dialogue/bank_01 entry 0000: a line is ") && warnings[0].contains("reach 152"));
+    assert!(warnings[1].contains("4 lines without {clear}"));
+    assert!(warnings[2].contains("ends with no command; the original with {"), "{}", warnings[2]);
 
     let long = "x".repeat(5000);
     let bad = BTreeMap::from([(0, long), (9999, "a".into()), (1, "{xx}".into())]);

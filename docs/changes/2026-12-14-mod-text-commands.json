@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-text-commands",
+ "title": "Names for the commands in texts, and warnings about lines that do not fit",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Text files write commands with names, such as `{wait}`, `{clear}`, `{insert:3}` and `{choice:Yes/|No}`. The old numbers still work.",
+  "`recomp assets check` and `build` warn about lines that are too wide, pages with too many lines and a different end.",
+  "The builder refuses inserted texts that the game does not have."
+ ],
+ "validation": [
+  "gba-core `text_assets` passes, with the original ROM too: all 74,145 texts convert and back, and every original text inserts only what exists. recomp filters `asset` and `mods` pass.",
+  "An export with the old numbers and one with names both build an empty pack.",
+  "Linux `recomp runc`: a notice with the clan name, an icon, a color and two new answers."
+ ],
+ "limitations": [
+  "`{pause}`, `{sound}` and `{hold}` were not tried in an edit. Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/font_assets.rs",
+  "crates/gba-core/src/rom_data/icon_assets.rs",
+  "crates/gba-core/src/rom_data/item_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/gba-core/src/rom_data/text_assets_tests.rs",
+  "crates/gba-core/src/rom_data/text_commands.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/mods.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_text.md"
+ ]
+}

@@ -2,6 +2,7 @@
 //! asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::script_text::{self, ScriptText, TopTarget};
 use super::text_catalogs::{Program, ProgramUnit, TextCatalogs, ARCHIVE_READERS};
+use super::text_commands::{self, Size};
 use super::text_short::{self, Encoding, Text};
 use crate::asset_pack::{Extension, Segment};
 use std::borrow::Cow;
@@ -27,8 +28,8 @@ const ARCHIVE_ROOT_LITERALS: [u32; 5] = [84, 72, 48, 56, 64];
 /// The dialogue table whose lines every event can show.
 const COMMON_LINES: usize = 50;
 const GUEST_ROM: u32 = 0x0800_0000;
-const SPACE: u8 = 0x73;
-const NEWLINE: u8 = 0x6e;
+pub(super) const SPACE: u8 = 0x73;
+pub(super) const NEWLINE: u8 = 0x6e;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Table {
@@ -86,6 +87,10 @@ pub fn to_markup(units: &[ProgramUnit]) -> String {
                 out.push('\n')
             }
             ProgramUnit::Command { opcode, operands } => {
+                if let Some(name) = text_commands::name(*opcode, operands) {
+                    write!(out, "{{{name}}}").unwrap();
+                    continue;
+                }
                 write!(out, "{{{opcode:02x}").unwrap();
                 for operand in operands {
                     write!(out, ":{operand:02x}").unwrap();
@@ -95,6 +100,11 @@ pub fn to_markup(units: &[ProgramUnit]) -> String {
         }
     }
     out
+}
+
+/// Whether a label is the same text, also when an earlier export wrote its commands as numbers.
+pub fn same_text(label: &str, original: &str) -> bool {
+    label == original || from_markup(label, &Letters::new()).is_ok_and(|units| to_markup(&units) == original)
 }
 
 /// How markup writes one glyph.
@@ -116,6 +126,11 @@ pub fn from_markup(markup: &str, letters: &Letters) -> Result<Vec<ProgramUnit>, 
                 let end = rest.find('}').ok_or("'{' without a closing '}'")?;
                 let token = &rest[..end];
                 rest = &rest[end + 1..];
+                if let Some(command) = text_commands::parse(token, letters) {
+                    let (opcode, operands) = command?;
+                    units.push(ProgramUnit::Command { opcode, operands });
+                    continue;
+                }
                 let bad = || format!("unknown token {{{token}}}");
                 let hex = |text: &str, digits: usize| -> Result<u16, String> {
                     (text.len() == digits && text.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -141,7 +156,7 @@ pub fn from_markup(markup: &str, letters: &Letters) -> Result<Vec<ProgramUnit>, 
             },
         });
     }
-    Ok(units)
+    Ok(text_commands::expand(units))
 }
 
 pub fn glyph_index(c: char) -> Option<u16> {
@@ -193,11 +208,14 @@ fn program(header: u16, units: &[ProgramUnit]) -> Program {
 /// Edited programs are stored uncompressed. A compact program stays compact while its new
 /// content allows it; all other header bits are kept.
 fn encode_program(units: &[ProgramUnit], original: &Program) -> Result<Vec<u8>, String> {
-    let mut edited = program(original.header & !2, units);
-    if edited.program_bytes().is_err() {
-        edited.header &= !1;
+    let header = original.header & !2;
+    if header & 1 != 0 {
+        let short = program(header, &text_commands::shorten(units));
+        if short.program_bytes().is_ok() {
+            return short.source_bytes();
+        }
     }
-    edited.source_bytes()
+    program(header & !1, units).source_bytes()
 }
 
 /// Bytes the original reader expands the units to; the basis of the length limits.
@@ -209,6 +227,11 @@ fn expanded_length(units: &[ProgramUnit]) -> usize {
             ProgramUnit::Command { operands, .. } => 2 + operands.len(),
         })
         .sum()
+}
+
+/// Menu labels have places of many sizes, so each one is compared with its own translations.
+fn is_label(table: Table) -> bool {
+    matches!(table, Table::Strings(id) if matches!(STRING_TABLES[id], "menu_labels" | "misc_labels"))
 }
 
 pub struct TextSources<'a> {
@@ -263,12 +286,10 @@ impl TextSources<'_> {
     pub fn units(&self, table: Table, language: usize, entry: usize) -> Result<Vec<ProgramUnit>, String> {
         match table {
             Table::Strings(id) => string_units(self.string(id, language, entry).ok_or("no such entry")?),
-            _ => Ok(self
-                .programs(table, language)
-                .and_then(|p| p.get(entry))
-                .ok_or("no such entry")?
-                .units
-                .clone()),
+            _ => {
+                let program = self.programs(table, language).and_then(|p| p.get(entry)).ok_or("no such entry")?;
+                Ok(text_commands::expand(program.units.clone()))
+            }
         }
     }
     pub fn markup(&self, table: Table, language: usize, entry: usize) -> Result<String, String> {
@@ -286,6 +307,63 @@ impl TextSources<'_> {
             .map(|units| expanded_length(&units))
             .max()
             .unwrap_or(0)
+    }
+
+    /// Size of the original texts that share the place of an entry on the screen: all languages
+    /// of a label, the whole table for the others, all dialogue tables together.
+    fn original_size(&self, table: Table, entry: usize, width: &dyn Fn(u16) -> usize) -> Size {
+        let dialogue = matches!(table, Table::Dialogue(_));
+        Table::all()
+            .filter(|&t| t == table || dialogue && matches!(t, Table::Dialogue(_)))
+            .flat_map(|t| (0..LOCALES.len()).map(move |l| (t, l)))
+            .flat_map(|(t, l)| {
+                let entries = if is_label(t) { entry..entry + 1 } else { 0..self.entry_count(t, l) };
+                entries.filter_map(move |e| self.units(t, l, e).ok())
+            })
+            .fold(Size::default(), |size, units| size.max(text_commands::size(&units, width)))
+    }
+
+    /// What the game would accept but may show badly. Entries that do not build are left out.
+    pub fn warnings(&self, edits: &Edits, letters: &Letters, width: &dyn Fn(u16) -> usize) -> Vec<String> {
+        let mut warnings = Vec::new();
+        let mut sizes = BTreeMap::new();
+        for (&(table, language), entries) in edits {
+            for (&entry, markup) in entries {
+                let Ok(units) = from_markup(markup, letters) else { continue };
+                let original = self.units(table, language, entry).ok();
+                if original.as_ref() == Some(&units) {
+                    continue;
+                }
+                let mut warn = |text| warnings.push(format!("{}/{} entry {entry:04}: {text}", LOCALES[language], table.name()));
+                let key = match table {
+                    Table::Dialogue(_) => (Table::Dialogue(0), 0),
+                    _ if is_label(table) => (table, entry),
+                    _ => (table, 0),
+                };
+                let known = *sizes.entry(key).or_insert_with(|| self.original_size(table, entry, width));
+                let size = text_commands::size(&units, width);
+                let same = if is_label(table) { "this label in any language" } else { "the original texts of this kind" };
+                if size.width > known.width {
+                    warn(format!("a line is {} pixels wide; {same} reach {}, so its end may be cut", size.width, known.width));
+                }
+                if size.lines > known.lines {
+                    warn(format!("{} lines without {{clear}}; {same} have at most {}", size.lines, known.lines));
+                }
+                // A new line of dialogue has no original to compare with.
+                let ending = text_commands::ending(&units);
+                if let Some(expected) = original.as_deref().map(text_commands::ending) {
+                    let opcode = |unit: &ProgramUnit| match unit {
+                        ProgramUnit::Command { opcode, .. } => Some(*opcode),
+                        ProgramUnit::Glyph { .. } => None,
+                    };
+                    if !ending.iter().map(opcode).eq(expected.iter().map(opcode)) {
+                        let show = |units: &[ProgramUnit]| if units.is_empty() { "no command".into() } else { to_markup(units) };
+                        warn(format!("ends with {}; the original with {}", show(ending), show(expected)));
+                    }
+                }
+            }
+        }
+        warnings
     }
 
     /// Compile edited entries. Entries equal to the original are ignored. Every problem is
@@ -325,6 +403,7 @@ impl TextSources<'_> {
                     if Some(&units) == original.as_ref() {
                         return Ok(None);
                     }
+                    text_commands::check(&units)?;
                     let length = expanded_length(&units);
                     if length > capacity {
                         return Err(format!(

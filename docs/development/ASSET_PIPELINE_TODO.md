@@ -56,8 +56,8 @@ Rules that hold for every step:
   archives (descriptions, help, mission text) and the 77 dialogue banks.
 - [x] Record in an index the base ROM, the dataset and each table's entry count.
 
-- [ ] Name the commands after confirming each one in the original reader, for example
-  page break, wait and end of message. Accept the raw form too.
+- [x] Name the commands after confirming each one in the original reader, for example
+  page break, wait and end of message. Accept the raw form too. [Names](../asset_pack.md#markup).
 - [ ] Give the 29 archives descriptive titles next to their stable numbers.
 
 ## AP-3. Text: check and build
@@ -65,8 +65,8 @@ Rules that hold for every step:
 - [x] Accept sparse edits: a folder may hold only the changed files and keys.
 - [x] Reject bad input with file, table, entry and reason: unknown key, wrong schema,
   character without a glyph, malformed command, text too long.
-- [ ] Warn when an edit drops the commands that end the original entry.
-- [ ] Warn when a line is wider than the longest original line of its table, using the
+- [x] Warn when an edit drops the commands that end the original entry.
+- [x] Warn when a line is wider than the longest original line of its table, using the
   font widths.
 - [x] Build string-table edits. The edited string moves to the extension area and its
   pointer changes.

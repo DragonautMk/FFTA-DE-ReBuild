@@ -76,6 +76,8 @@ pub struct Resolved {
 
 #[derive(Debug, Default)]
 pub struct Compiled {
+    /// By mod: what can be built but may look wrong in the game.
+    pub warnings: Vec<(String, Vec<String>)>,
     pub pack: Vec<u8>,
     used: Vec<String>,
     pub skipped: Vec<(String, Vec<String>)>,
@@ -83,6 +85,11 @@ pub struct Compiled {
     conflicts: Vec<String>,
 }
 impl Compiled {
+    pub fn warning_list(&self) -> String {
+        let part = |(title, warnings): &(String, Vec<String>)| format!("{} warning(s) in {title}:\n  {}\n", warnings.len(), warnings.join("\n  "));
+        self.warnings.iter().map(part).collect()
+    }
+
     pub fn report(&self) -> String {
         let mut text = String::new();
         if self.used.len() > 1 || !self.skipped.is_empty() {
@@ -390,13 +397,20 @@ fn sort(mut found: Resolved) -> Result<Resolved, String> {
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
 pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
+    let mut warnings = Vec::new();
     let mut files = loop {
         let mut contents = Vec::new();
+        warnings.clear();
         let mut broken = None;
         for (at, layer) in mods.layers.iter().enumerate() {
             // Alone first, so that a mistake is reported with the name of its mod.
             let checked = asset_files::read_folder(&layer.folder).and_then(|files| {
-                assets::build(dataset, &asset_files::parse(&files)?)?;
+                let edits = asset_files::parse(&files)?;
+                assets::build(dataset, &edits)?;
+                let found = assets::warnings(dataset, &edits);
+                if !found.is_empty() {
+                    warnings.push((layer.title(), found));
+                }
                 Ok(files)
             });
             match checked {
@@ -420,6 +434,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     let mut result = Compiled {
         used: mods.layers.iter().map(Layer::title).collect(),
         skipped: mods.skipped,
+        warnings,
         ..Default::default()
     };
     let files = if files.len() == 1 {

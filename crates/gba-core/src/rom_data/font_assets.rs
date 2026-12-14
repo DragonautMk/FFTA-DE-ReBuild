@@ -70,6 +70,12 @@ impl Font {
         (sheet < SHEETS).then(|| Image { width: side, height: side, colors: COLORS.into(), pixels })
     }
 
+    /// Width of each glyph once the edits are made, in the order of the glyph numbers.
+    pub fn widths(&self, letters: &LetterEdits) -> BTreeMap<u16, usize> {
+        let width = |(id, glyph): (usize, &Glyph)| (glyph.index, letters.get(&id).and_then(|l| l.width).unwrap_or(glyph.width).into());
+        self.glyphs.iter().enumerate().map(width).collect()
+    }
+
     pub fn export_letters(&self) -> LetterEdits {
         let letter = |glyph: &Glyph| Letter { text: Some(text_assets::letter(glyph.index)), width: Some(glyph.width) };
         self.glyphs.iter().map(letter).enumerate().collect()

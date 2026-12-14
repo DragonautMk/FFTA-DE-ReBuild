@@ -1,6 +1,7 @@
 //! Editable items: the 32-byte item records as named fields, and compilation of edits into
 //! asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::record_assets::changed_runs;
+use super::text_assets;
 use super::items::{Items, Record, RECORD_BYTES, RECORD_COUNT, SOURCE_OFFSET};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -226,7 +227,7 @@ pub fn build(
                 .ok_or_else(|| format!("no such item; they go from 0001 to {:04}", RECORD_COUNT - 1))?;
             if let Some(given) = &item.name {
                 let (original, entry) = name(id)?;
-                if *given != original {
+                if !text_assets::same_text(given, &original) {
                     return Err(format!(
                         "name is only a label here; edit entry {entry:04} of text/<locale>/strings/names.json"
                     ));

@@ -1066,3 +1066,31 @@ With letters, digits, accents and punctuation, 99.69–99.91% of the glyphs in
 the nine pointer catalogs are readable. What remains is 24–82 uses per language
 of rare symbols, several of them standalone between spaces, and the capital
 accented I glyphs. They render as `{gNNN}`.
+
+## Text commands
+
+Read on 2026-12-14 in the interpreter of text boxes, `08012248`. It takes the byte after `40`, subtracts `21` and jumps through the table
+at `08012278`. The box is the structure at `[0200918c]`; its byte 8 is what it waits for. Names are those of
+[text mods](asset_pack.md#markup).
+
+| Command | Routine | What it does |
+|---|---|---|
+| `21 nn` | `08012A36` | Plays sound `nn` + 147; 0 plays nothing |
+| `25 nn` | `080128D4` | Copies a text from the routine `nn` of the table at `08371158`, then reads it |
+| `3C nn`, `3E nn` | `08012A04` | Moves left or right by `nn` pixels |
+| `53 …` | `0801274A` | Two answers. The low half of the first byte is the first place of the cursor |
+| `61`, `70` | `080125E4` | Waits for a button, state 6; `70` shows the arrow. State 7, for a time, in boxes that go on alone |
+| `63` | `0801248C` | Clears the box and goes back to its first line |
+| `67 nn` | `0801292C` | Draws icon `nn` |
+| `6C nn` | `08012884` | Color: 0 is color 0 of the letters, others color 3. From 1 to 4 also change palette color `18C` |
+| `6E`, `73` | `080123DC`, `08012474` | New line; space of 6 pixels |
+| `74 nn` | `08012966` | Waits `nn` frames, state 7 |
+| `77` | `080126C4` | Sets state 8: the text stays until the caller closes the box |
+
+`6B`, `72`, `75`, `78` and `79` have routines, but no European text uses them: boxes that go on alone, another inserted text, normal speed, full speed
+and text aligned to the right. `08013D44` lists the texts that are copied before the box opens: 19, 85, 86, 128, 135 and 137.
+
+Short texts write the same commands as bytes from `80` on. `0801448C` translates them, for example `88` to `6E`, `8A` to `63` and `8D` to `61`.
+
+`08014868` measures a line with the same widths. Over all original texts the widest lines are 192 pixels in help texts, 152 in dialogue and
+88 in names.

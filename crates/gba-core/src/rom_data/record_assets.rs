@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27};
+use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, text_assets};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -655,9 +655,10 @@ impl RecordTable {
             let mut record = original.to_vec();
             for (key, value) in edit {
                 if key == self.label() {
-                    if *value != Value::Text(label.clone()) && self.names.is_empty() {
+                    let same = matches!(value, Value::Text(text) if text_assets::same_text(text, &label));
+                    if !same && self.names.is_empty() {
                         errors.push(format!("{place}: missions is only a label; `scene` in data/missions.json chooses the scene"));
-                    } else if *value != Value::Text(label.clone()) {
+                    } else if !same {
                         errors.push(format!(
                             "{place}: name is only a label here; edit entry {:04} of text/<locale>/{}.json",
                             self.name_entry(source, id).unwrap(),

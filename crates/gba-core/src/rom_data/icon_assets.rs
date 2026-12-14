@@ -347,7 +347,7 @@ impl Icons {
                 errors.push(format!("{place}: {}", self.range()));
                 continue;
             };
-            if icon.name.as_ref().is_some_and(|name| *name != original.name) {
+            if icon.name.as_ref().is_some_and(|name| !super::text_assets::same_text(name, &original.name)) {
                 errors.push(format!("{place}: name is only a label here; edit text/<locale>/strings/names.json"));
             }
             if let Some(name) = &icon.palette {
