@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-sprite-frame-merge",
+ "title": "Two mods can redraw different frames of one sprite",
+ "kind": "changed",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Mods that change the same sprite sheet combine frame by frame; only frames that both change are conflicts.",
+  "A picture lists its first four conflicts and counts the others."
+ ],
+ "validation": [
+  "recomp mod tests pass in the pinned Linux image, with parts that are not square."
+ ],
+ "limitations": [
+  "Tried with generated pictures, not with two sprite mods in game."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/gba-core/src/rom_data/map_picture_assets_tests.rs",
+  "crates/gba-core/src/rom_data/sprite_assets.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

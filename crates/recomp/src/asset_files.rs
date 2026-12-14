@@ -306,11 +306,14 @@ fn sheet_number(name: &str) -> Option<usize> {
 fn font_number(name: &str) -> Option<usize> {
     picture_number(name, FONT_FOLDER, font_assets::sheet_name)
 }
-/// Size of the squares that different mods may draw in one picture, such as the letters of a
+/// Width and height of the parts that different mods may draw in one picture, such as the letters of a
 /// font sheet. Other pictures belong to one mod as a whole.
-pub fn shared_squares(name: &str) -> Option<usize> {
+pub fn shared_parts(dataset: &Dataset, name: &str) -> Result<Option<(usize, usize)>, String> {
+    if let Some(id) = sheet_number(name) {
+        return Ok(dataset.sprites()?.frame_size(id));
+    }
     let map = || map_picture_assets::layer_number(name).map(|_| map_picture_assets::SQUARE);
-    font_number(name).map(|_| font_assets::CELL).or_else(map)
+    Ok(font_number(name).map(|_| font_assets::CELL).or_else(map).map(|side| (side, side)))
 }
 /// The set, folder and number of a menu picture. No number if the file name is not one.
 fn icon_place(name: &str) -> Option<(&'static Set, String, Option<usize>)> {

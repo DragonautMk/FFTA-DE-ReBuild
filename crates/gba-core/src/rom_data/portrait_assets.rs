@@ -50,9 +50,9 @@ impl Image {
         (self.width, self.height) == (other.width, other.height)
             && self.pixels.iter().zip(&other.pixels).all(|(a, b)| visible(self, *a) == visible(other, *b))
     }
-    /// The square at a place, cut at the edges.
-    pub fn part(&self, x: usize, y: usize, side: usize) -> Image {
-        let (width, height) = (side.min(self.width - x), side.min(self.height - y));
+    /// The rectangle at a place, cut at the edges.
+    pub fn part(&self, x: usize, y: usize, (width, height): (usize, usize)) -> Image {
+        let (width, height) = (width.min(self.width - x), height.min(self.height - y));
         let rows = self.pixels.chunks_exact(self.width).skip(y).take(height);
         Image { width, height, colors: self.colors.clone(), pixels: rows.flat_map(|row| &row[x..x + width]).copied().collect() }
     }

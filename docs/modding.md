@@ -337,7 +337,7 @@ recomp play my-eur.gba --assets mods
   choose another order.
 - Mods combine **value by value**. One can change the price of an item and another its defense. When two
   change the same value, the one that loads later wins and the game prints it. A picture counts as one
-  value, except in the font, where each letter does.
+  value, with three exceptions: each letter of the font, each frame of a sprite and each 8x8 square of a map stands alone.
 - Only differences from the original count. A mod that contains a whole exported file does not undo the
   mods before it.
 - A mod with a mistake is skipped, with the reason, together with the mods that need it. The others

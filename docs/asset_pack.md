@@ -614,8 +614,8 @@ size of the sheet.
 | `borrows` | Sheets and frames with the rest of this sprite's pictures |
 | `same_as` | Another number with the same pictures and animations |
 
-Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. When two mods
-change one sheet, the later sheet replaces the whole earlier one.
+Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. Two mods
+can change different frames of one sheet.
 
 ## Change the font
 

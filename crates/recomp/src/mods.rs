@@ -399,7 +399,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         files.remove(0).1
     } else {
         let original = |name: &str| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes);
-        let (files, conflicts) = merge(files, original)?;
+        let (files, conflicts) = merge(files, original, |name| asset_files::shared_parts(dataset, name))?;
         result.conflicts = conflicts;
         files
     };
@@ -408,6 +408,9 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         .map_err(|reasons| format!("the mods do not work together:\n  {}", reasons.join("\n  ")))?;
     Ok(result)
 }
+
+/// Conflicts listed one by one for each picture.
+const LISTED_PARTS: usize = 4;
 
 /// The value of each changed field, and the mod it comes from.
 #[derive(Default)]
@@ -419,6 +422,7 @@ struct Merger {
 fn merge(
     mods: Vec<(String, Files)>,
     original: impl Fn(&str) -> Result<Vec<u8>, String>,
+    parts: impl Fn(&str) -> Result<Option<(usize, usize)>, String>,
 ) -> Result<(Files, Vec<String>), String> {
     let mut merger = Merger::default();
     let mut merged: BTreeMap<String, Value> = BTreeMap::new();
@@ -429,10 +433,9 @@ fn merge(
             if name.ends_with(".png") {
                 let picture = asset_images::decode(&bytes)?;
                 let untouched = asset_images::decode(&original)?;
-                let squares = asset_files::shared_squares(&name);
-                if let Some(side) = squares.filter(|_| (picture.width, picture.height) == (untouched.width, untouched.height)) {
+                if let Some(size) = parts(&name)?.filter(|_| (picture.width, picture.height) == (untouched.width, untouched.height)) {
                     let mut target = result.get(&name).map_or(Ok(untouched.clone()), |old| asset_images::decode(old))?;
-                    if merger.squares(&mut target, &picture, &untouched, side, (&name, &id)) {
+                    if merger.parts(&mut target, &picture, &untouched, size, (&name, &id)) {
                         result.insert(name, asset_images::encode(&target)?);
                     }
                 } else if !picture.looks_like(&untouched) {
@@ -470,13 +473,14 @@ impl Merger {
         }
     }
 
-    /// Copy into `target` the squares that `edit` changes. Returns whether there was any.
-    fn squares(&mut self, target: &mut Image, edit: &Image, original: &Image, side: usize, (name, id): (&str, &str)) -> bool {
+    /// Copy into `target` the parts that `edit` changes. Returns whether there was any.
+    fn parts(&mut self, target: &mut Image, edit: &Image, original: &Image, size: (usize, usize), (name, id): (&str, &str)) -> bool {
         let mut any = false;
-        for (row, y) in (0..edit.height).step_by(side).enumerate() {
-            for (column, x) in (0..edit.width).step_by(side).enumerate() {
-                let (new, old) = (edit.part(x, y, side), target.part(x, y, side));
-                let original = original.part(x, y, side);
+        let before = self.conflicts.len();
+        for (row, y) in (0..edit.height).step_by(size.1).enumerate() {
+            for (column, x) in (0..edit.width).step_by(size.0).enumerate() {
+                let (new, old) = (edit.part(x, y, size), target.part(x, y, size));
+                let original = original.part(x, y, size);
                 if new.looks_like(&original) {
                     continue;
                 }
@@ -485,6 +489,12 @@ impl Merger {
                 target.draw(x, y, &new);
                 any = true;
             }
+        }
+        // Two drawings of one map can meet in thousands of squares.
+        let more = (self.conflicts.len() - before).saturating_sub(LISTED_PARTS);
+        if more != 0 {
+            self.conflicts.truncate(before + LISTED_PARTS);
+            self.conflicts.push(format!("{name}: {id} replaces {more} more parts"));
         }
         any
     }

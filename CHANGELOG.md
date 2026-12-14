@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-14 — Two mods can redraw different frames of one sprite ([record](docs/changes/2026-12-14-mod-sprite-frame-merge.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw interface icons, job labels and menu units ([record](docs/changes/2026-12-14-menu-picture-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw and recolor the maps ([record](docs/changes/2026-12-14-map-picture-assets.json), [details](docs/changelog/2026-12.md))

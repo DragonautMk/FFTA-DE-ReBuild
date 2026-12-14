@@ -128,7 +128,7 @@ fn palettes_recolor_without_drawing() {
 fn limits_are_explained() {
     let original = pictures().export_layer(1).unwrap();
     let refuse = |image: Image| build(Layers::from([(1, image)]), &PaletteEdits::new()).unwrap_err();
-    assert!(refuse(original.part(0, 0, 256)).contains("must have 512x512 pixels, not 256x256"));
+    assert!(refuse(original.part(0, 0, (256, 256))).contains("must have 512x512 pixels, not 256x256"));
     let many = |count: u16, start: usize, image: &mut Image| {
         (0..count).for_each(|i| {
             image.colors.push(rgb(i * 33 + 64));

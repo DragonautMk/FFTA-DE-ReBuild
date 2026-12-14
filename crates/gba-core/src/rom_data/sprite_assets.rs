@@ -277,6 +277,11 @@ impl Sprites {
         (0..self.sprites.len()).filter(|id| !self.sprites[*id].frames.is_empty())
     }
 
+    /// Width and height of the frames on a sheet.
+    pub fn frame_size(&self, id: usize) -> Option<(usize, usize)> {
+        self.sprites.get(id).filter(|sprite| !sprite.frames.is_empty()).map(|sprite| (sprite.width, sprite.height))
+    }
+
     fn colors(&self, sprite: &Sprite) -> Vec<[u8; 3]> {
         let words = &self.palettes[sprite.palette].1;
         std::iter::once([0; 3])

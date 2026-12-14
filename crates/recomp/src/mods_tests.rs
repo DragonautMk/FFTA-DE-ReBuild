@@ -90,7 +90,7 @@ fn combine(original: &str, name: &str, mods: &[(&str, &str)]) -> (Option<Value>,
         .iter()
         .map(|(id, content)| (id.to_string(), Files::from([(name.to_string(), content.as_bytes().to_vec())])))
         .collect();
-    let (files, conflicts) = merge(mods, |_| Ok(original.as_bytes().to_vec())).unwrap();
+    let (files, conflicts) = merge(mods, |_| Ok(original.as_bytes().to_vec()), |_| Ok(None)).unwrap();
     (files.get(name).map(|bytes| serde_json::from_slice(bytes).unwrap()), conflicts)
 }
 
@@ -192,7 +192,7 @@ fn mods_draw_different_letters_of_one_sheet() {
     };
     let combine = |mods: [(&str, Image); 2]| {
         let mods = mods.map(|(id, image)| (id.to_string(), Files::from([(name.into(), asset_images::encode(&image).unwrap())])));
-        let (files, conflicts) = merge(mods.into(), |_| asset_images::encode(&plain)).unwrap();
+        let (files, conflicts) = merge(mods.into(), |_| asset_images::encode(&plain), |_| Ok(Some((16, 8)))).unwrap();
         (asset_images::decode(&files[name]).unwrap(), conflicts)
     };
     // The second one lists its colors in another order.
@@ -207,4 +207,10 @@ fn mods_draw_different_letters_of_one_sheet() {
     let (merged, conflicts) = combine([("one", drawn(&[0, 17], 1)), ("two", second)]);
     assert_eq!(conflicts, [format!("{name} row 0 column 1: two replaces one")]);
     assert_eq!((merged.pixels[0], merged.pixels[17]), (1, 0));
+
+    // A part is 16 pixels wide and 8 high. Only the first conflicts are listed.
+    let many: Vec<usize> = (0..7).map(|row| row * 8 * 256).collect();
+    let (_, conflicts) = combine([("one", drawn(&many, 1)), ("two", drawn(&many, 2))]);
+    assert_eq!((conflicts.len(), conflicts[3].as_str()), (5, "graphics/font/0001.png row 3 column 0: two replaces one"));
+    assert_eq!(conflicts[4], format!("{name}: two replaces 3 more parts"));
 }

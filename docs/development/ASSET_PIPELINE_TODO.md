@@ -190,7 +190,7 @@ Mod handling:
 - [x] Enable and disable from the menu, **System > Mods**; changes apply on restart.
   [Use](../modding.md#use-several-mods).
 - [x] Separate save with mods; the base `.sav` is never written. Snapshots already belong to one pack.
-- [ ] Merge two mods that redraw different frames of one sprite sheet, as font letters already do.
+- [x] Merge two mods that redraw different frames of one sprite sheet, as font letters and map squares already do.
 - [ ] Choose the load order from the menu.
 - [ ] Record the active pack in input recordings and debug sessions, and refuse a replay with another one.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no
