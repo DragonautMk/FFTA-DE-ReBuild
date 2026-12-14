@@ -138,3 +138,45 @@ fn palettes_combine_color_by_color() {
     assert!(blue.get("tv").is_none() && blue["all"][3] == "#333333");
     assert_eq!(conflicts, ["data/palettes.json palettes blue tv: two replaces one"]);
 }
+
+#[test]
+fn the_menu_turns_mods_on_and_off() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\nname = \"First\"\ndescription = \"Does things.\""),
+        ("b/mod.toml", "id = \"b\""),
+        ("c/mod.toml", "broken ="),
+    ]);
+    let path = folder.path();
+    let state = || installed(path).unwrap().iter().map(|m| format!("{}{}", m.id, if m.enabled { "+" } else { "-" })).collect::<String>();
+    // Without a list everything is active.
+    assert_eq!(state(), "a+b+c+");
+    let mods = installed(path).unwrap();
+    let first = &mods[0];
+    assert_eq!((first.title.as_str(), first.label.as_str(), first.description.as_str(), &first.problem), ("a (First)", "First", "Does things.", &None));
+    assert!(mods[2].problem.as_ref().unwrap().contains("mod.toml"));
+    set_enabled(path, "a", false).unwrap();
+    assert_eq!(state(), "a-b+c-");
+    set_enabled(path, "a", true).unwrap();
+    assert_eq!(state(), "a+b+c-");
+    assert_eq!(order(&resolve(&[path.into()]).unwrap()), ["b", "a"]);
+    set_enabled(path, "b", false).unwrap();
+    set_enabled(path, "a", false).unwrap();
+    assert_eq!((state().as_str(), resolve(&[path.into()]).unwrap().layers.len()), ("a-b-c-", 0));
+    assert_eq!(installed(&path.join("absent")).unwrap(), []);
+}
+
+#[test]
+fn the_report_tells_why_a_mod_is_not_in_use() {
+    let skipped = vec![("a (First)".to_string(), vec!["one".to_string(), "two".to_string()]), ("b".into(), vec!["three".into()])];
+    let report = Compiled { skipped, ..Default::default() }.report();
+    assert_eq!(super::skipped(&report, "a (First)").as_deref(), Some("one; two"));
+    assert_eq!((super::skipped(&report, "b").as_deref(), super::skipped(&report, "c")), (Some("three"), None));
+}
+
+#[test]
+fn a_game_with_mods_has_its_own_save() {
+    let save = |name: &str| save_path(Path::new(name)).to_string_lossy().into_owned();
+    assert_eq!(save("saves/ffta.sav"), "saves/ffta-mods.sav");
+    assert_eq!(save("ffta-slot-02.sav"), "ffta-slot-02-mods.sav");
+    assert_eq!(save("ffta-mods.sav"), "ffta-mods.sav");
+}

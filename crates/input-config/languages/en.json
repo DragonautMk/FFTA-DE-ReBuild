@@ -2,6 +2,13 @@
   "code": "en",
   "name": "English",
   "messages": {
+    "Mods": "Mods",
+    "Restart with these mods": "Restart with these mods",
+    "Mods folder: {folder}": "Mods folder: {folder}",
+    "Changed. Restart with these mods to apply it.": "Changed. Restart with these mods to apply it.",
+    "Stop recording or close the debug session first.": "Stop recording or close the debug session first.",
+    "Cannot change mods: {error}": "Cannot change mods: {error}",
+    "The game runs without mods: {error}": "The game runs without mods: {error}",
     "Estimated files: {size}": "Estimated files: {size}",
     "Game data preparation stopped unexpectedly": "Game data preparation stopped unexpectedly",
     "Data source (next launch)": "Data source (next launch)",

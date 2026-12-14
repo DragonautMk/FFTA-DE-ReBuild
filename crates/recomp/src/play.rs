@@ -564,6 +564,12 @@ struct PlayApp {
     replay_preparation_seen:usize,
     replay_message: String,
     game_saves: crate::game_saves::GameSaves,
+    /// The save without mods, when `sav_path` is the one with them.
+    original_save: Option<std::path::PathBuf>,
+    /// The player's folder of mods, and what happened to them at startup.
+    mods_folder: Option<std::path::PathBuf>,
+    mods_report: String,
+    mods_changed: bool,
     state_slots: crate::save_state::Slots,
     save_backups: crate::save_backups::Backups,
     boot_state: Vec<u8>,
@@ -891,7 +897,8 @@ impl PlayApp {
             if let Some(data)=self.machine.bus.save_data() {
                 write_sav(&self.sav_path,data).map_err(|e|format!("Cannot save the current game: {e}"))?;
             }
-            crate::rom_switch::launch(&path,&self.sav_path)
+            let save=self.original_save.as_ref().map_or(self.sav_path.clone(),|path|path.to_string_lossy().into_owned());
+            crate::rom_switch::launch(&path,&save)
         });
         match result {Ok(())=>true,Err(e)=>{crate::rom_switch::show_error(&e);false}}
     }
@@ -3128,6 +3135,7 @@ impl PlayApp {
             Err(e) if e.kind()==std::io::ErrorKind::NotFound => self.menu.set_standard_save_status("No standard save found".into()),
             Err(_) => self.menu.set_standard_save_status(".sav file: metadata unavailable".into()),
         }
+        self.refresh_mods();
         self.menu.set_state_undo_description(self.state_slots.undo_description());
         let expected = self.machine.bus.save_data().map_or(0, |data| data.len());
         if self.av.debug_extended_saves {
@@ -3176,6 +3184,60 @@ impl PlayApp {
         pixels
     }
 
+    /// Read the folder again: the player may have added a mod since the last time.
+    fn refresh_mods(&mut self) {
+        let folder = self.mods_folder.clone();
+        let (entries, note) = match folder.as_deref().map(|folder| (folder, crate::mods::installed(folder))) {
+            Some((folder, Ok(found))) => {
+                let entry = |found: crate::mods::Installed| {
+                    // After a change the report no longer says what the next start will do.
+                    let skipped = (found.enabled && !self.mods_changed).then(|| crate::mods::skipped(&self.mods_report, &found.title)).flatten();
+                    let details = found.problem.or(skipped).unwrap_or(found.description);
+                    menu::ModEntry { title: found.label, details, enabled: found.enabled }
+                };
+                let note = self.menu_text("Mods folder: {folder}", &[("folder", folder.display().to_string())]);
+                (found.into_iter().map(entry).collect(), note)
+            }
+            Some((_, Err(error))) => (Vec::new(), self.menu_text("Cannot change mods: {error}", &[("error", error)])),
+            None => (Vec::new(), self.menu_text("Cannot change mods: {error}", &[("error", "--assets / --no-mods".into())])),
+        };
+        self.menu.set_mods(entries, note);
+        self.menu_dirty = true;
+    }
+
+    fn toggle_mod(&mut self, index: usize) {
+        let Some(folder) = self.mods_folder.clone() else { return };
+        let result = crate::mods::installed(&folder).and_then(|found| match found.get(index) {
+            Some(found) => crate::mods::set_enabled(&folder, &found.id, !found.enabled),
+            None => Ok(()),
+        });
+        match result {
+            Ok(()) => {
+                self.mods_changed = true;
+                self.menu.session_result(self.menu_text("Changed. Restart with these mods to apply it.", &[]));
+            }
+            Err(error) => self.menu.session_result(self.menu_text("Cannot change mods: {error}", &[("error", error)])),
+        }
+        self.refresh_mods();
+    }
+
+    /// Mods are compiled at startup, so a new process takes over. False keeps this one.
+    fn apply_mods(&mut self) -> bool {
+        if self.debug_session || self.recording_active() {
+            self.menu.session_result(self.menu_text("Stop recording or close the debug session first.", &[]));
+            self.menu_dirty = true;
+            return false;
+        }
+        let saved = match self.machine.bus.save_data() {
+            Some(data) => write_sav(&self.sav_path, data).map_err(|e| format!("Cannot save the current game: {e}")),
+            None => Ok(()),
+        };
+        match saved.and_then(|_| crate::rom_switch::relaunch()) {
+            Ok(()) => true,
+            Err(error) => { crate::rom_switch::show_error(&error); false }
+        }
+    }
+
     fn choose_asset_folder(&mut self) {
         if self.debug_session || self.recording_active() {
             self.menu.diagnosis_result("Choose the asset folder from the normal game after stopping recording.".into());
@@ -3218,9 +3280,12 @@ impl PlayApp {
                 self.sav_seen = self.machine.bus.save_data().map(fnv64);
                 self.save_backups = self.game_saves.current_backups(&path);
                 self.state_slots.clear_undo();
-                self.av.debug_game_save_slot = slot;
-                crate::save_path::remember(self.game_saves.base_path());
-                let persisted = self.av.save();
+                // The next game without mods must find its own save.
+                let persisted = if self.original_save.is_some() { Ok(()) } else {
+                    self.av.debug_game_save_slot = slot;
+                    crate::save_path::remember(self.game_saves.base_path());
+                    self.av.save()
+                };
                 let enabled = self.icfg.mouse_keyboard || std::env::var("FFTA_MOUSE").as_deref() == Ok("1");
                 self.game_mouse = gba_core::ffta_mouse::LanguageMouse::new(&self.machine.bus.rom, enabled);
                 self.machine.bus.ffta_battle_mouse.set_enabled(self.icfg.mouse_keyboard);
@@ -4604,6 +4669,10 @@ impl PlayApp {
                     menu::MenuAction::CheatChoose => self.choose_tool_input(menu::ContentSlot::CheatCatalog,self.menu_text("Select the catalog, return and press Reload. No code is executed.",&[])),
                     menu::MenuAction::ChooseDebugCatalog => self.open_debug_catalog(true),
                     menu::MenuAction::ChooseAssetFolder => self.choose_asset_folder(),
+                    menu::MenuAction::ToggleMod(index) => self.toggle_mod(index.into()),
+                    menu::MenuAction::ApplyMods => {
+                        if self.apply_mods() {self.observe_menu("apply-mods");self.host_action_returned(action);quit=true;break;}
+                    },
                     menu::MenuAction::CatalogSelection(index) => self.catalog_preview(index),
                     menu::MenuAction::CatalogImport(index) => self.catalog_import(index),
                     menu::MenuAction::CatalogOpen(index) => self.catalog_open(index),
@@ -5121,6 +5190,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     // Opt-in decoded resources until the equivalence/cost gates pass.
     let mut prepare_rom_data = false;
     let mut assets: Vec<std::path::PathBuf> = Vec::new();
+    let mut use_mods_folder = session.is_none();
     // Machine-readable lifecycle lines on stdout for a supervising frontend
     // (the launcher): `STATUS building <pct>` / `STATUS playing`.
     let mut status = false;
@@ -5142,6 +5212,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
             }
             "--interp" => interp_only = true,
             "--rom-data" => prepare_rom_data = true,
+            "--no-mods" => use_mods_folder = false,
             "--assets" => assets.push(std::path::PathBuf::from(it.next().ok_or("--assets needs a pack or folder")?)),
             "--status" => status = true,
             "--stats" => show_stats = true,
@@ -5243,7 +5314,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     if game_saves.current > 1 && debug_root.is_some() {
         std::fs::create_dir_all(selected_save.parent().ok_or("Missing debug save directory")?).map_err(|e| e.to_string())?;
     }
-    let sav_path = selected_save.to_string_lossy().into_owned();
+    let mut sav_path = selected_save.to_string_lossy().into_owned();
 
     // Product boot path: real BIOS when an image is installed (explicit --bios
     // > the launcher-installed image via the shared resolution), BIOS HLE
@@ -5345,7 +5416,36 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         }
         (None, _) => {}
     }
-    crate::assets::attach(&mut machine, &assets, prepared_resources_directory.as_deref(), status)?;
+    // Mods exist for the European game. The command line takes the place of the player's folder.
+    use_mods_folder &= assets.is_empty() && benchmark.is_none()
+        && gba_core::ffta_rom::version(&machine.bus.rom) == Some(gba_core::ffta_rom::Version::Europe);
+    let mods_folder = crate::mods::home().filter(|_| use_mods_folder);
+    let mut mods_report = crate::assets::attach(&mut machine, &assets, prepared_resources_directory.as_deref(), status)?;
+    if let Some(folder) = mods_folder.as_ref().filter(|folder| folder.is_dir()) {
+        let folders = [folder.clone()];
+        // A mistake in someone's mod must not keep the player out of the game.
+        let attached = crate::mods::active(folder)
+            .and_then(|active| crate::assets::attach(&mut machine, if active { &folders } else { &[] }, prepared_resources_directory.as_deref(), status));
+        match attached {
+            Ok(report) => mods_report = report,
+            Err(error) => eprintln!("The game runs without mods: {error}"),
+        }
+    }
+    let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0);
+    let original_save = modded.then(|| std::path::PathBuf::from(&sav_path));
+    if let Some(original) = &original_save {
+        // Progress with mods stays apart: it can hold things the original game does not have.
+        let path = crate::mods::save_path(original);
+        game_saves = crate::game_saves::GameSaves::new(&path);
+        game_saves.set_automatic_backups(av.automatic_save_backups);
+        debug_root = None;
+        if !path.exists() && original.is_file() && !crate::save_backups::Backups::new(&path).has_copies() {
+            let bytes = std::fs::read(original).map_err(|e| format!("{}: {e}", original.display()))?;
+            crate::save_backups::atomic_write(&path, &bytes, false)?;
+            eprintln!("save: {} starts as a copy of {}", path.display(), original.display());
+        }
+        sav_path = path.to_string_lossy().into_owned();
+    }
     let save_backups = game_saves.prepare_backups(Path::new(&sav_path))?;
     if benchmark.is_none() {
         if let Some(sav) = save_backups.load_startup(av.automatic_save_backups).map_err(|e| format!("Cannot load cartridge save: {e}"))? {
@@ -5580,6 +5680,10 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         machine,
         sav_path,
         game_saves,
+        original_save,
+        mods_folder,
+        mods_report,
+        mods_changed: false,
         state_slots,
         save_backups,
         boot_state,

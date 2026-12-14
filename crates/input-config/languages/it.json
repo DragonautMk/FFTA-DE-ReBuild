@@ -2,6 +2,13 @@
   "code": "it",
   "name": "Italiano",
   "messages": {
+    "Mods": "Mod",
+    "Restart with these mods": "Riavvia con queste mod",
+    "Mods folder: {folder}": "Cartella delle mod: {folder}",
+    "Changed. Restart with these mods to apply it.": "Modificato. Riavvia con queste mod per applicare.",
+    "Stop recording or close the debug session first.": "Prima ferma la registrazione o chiudi la sessione di debug.",
+    "Cannot change mods: {error}": "Impossibile cambiare le mod: {error}",
+    "The game runs without mods: {error}": "Il gioco funziona senza mod: {error}",
     "Estimated files: {size}": "File stimati: {size}",
     "Game data preparation stopped unexpectedly": "Preparazione dei dati interrotta inaspettatamente",
     "Data source (next launch)": "Origine dati (prossimo avvio)",

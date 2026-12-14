@@ -50,12 +50,16 @@ pub struct Layer {
 }
 impl Layer {
     fn title(&self) -> String {
+        match self.manifest.name {
+            Some(_) => format!("{} ({})", self.manifest.id, self.label()),
+            None => self.label(),
+        }
+    }
+    /// The same without the ID, for players.
+    fn label(&self) -> String {
         let version = self.manifest.version.as_ref().map(|v| format!(" {v}")).unwrap_or_default();
         let author = self.manifest.author.as_ref().map(|a| format!(" by {a}")).unwrap_or_default();
-        match &self.manifest.name {
-            Some(name) => format!("{} ({name}{version}{author})", self.manifest.id),
-            None => format!("{}{version}{author}", self.manifest.id),
-        }
+        format!("{}{version}{author}", self.manifest.name.as_ref().unwrap_or(&self.manifest.id))
     }
 }
 
@@ -127,11 +131,14 @@ fn layer(folder: &Path, required: bool) -> Result<Layer, String> {
     Ok(Layer { manifest, folder: folder.to_path_buf(), required })
 }
 
-/// Mods in a folder of mods, or `None` if it is a mod itself.
-fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
-    if folder.join(MANIFEST).exists() {
-        return Ok(None);
-    }
+/// The mods in a folder by ID, and the folders that cannot be used, with the reasons.
+#[derive(Default)]
+struct Found {
+    layers: BTreeMap<String, Layer>,
+    broken: Vec<(String, Vec<String>)>,
+}
+
+fn find(folder: &Path) -> Result<Found, String> {
     let error = |e| format!("Cannot list {}: {e}", folder.display());
     let mut folders = BTreeMap::new();
     for entry in std::fs::read_dir(folder).map_err(error)? {
@@ -140,24 +147,33 @@ fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
             folders.insert(folder_name(&path), path);
         }
     }
-    let list = folder.join(LIST);
-    if folders.is_empty() && !list.exists() {
-        return Ok(None);
-    }
-    let mut found = Resolved::default();
-    let mut layers = BTreeMap::new();
+    let mut found = Found::default();
     for (name, path) in folders {
         match layer(&path, false) {
-            Ok(layer) if layers.contains_key(&layer.manifest.id) => {
+            Ok(layer) if found.layers.contains_key(&layer.manifest.id) => {
                 let reason = format!("another folder already has the id {:?}", layer.manifest.id);
-                found.skipped.push((name, vec![reason]));
+                found.broken.push((name, vec![reason]));
             }
             Ok(layer) => {
-                layers.insert(layer.manifest.id.clone(), layer);
+                found.layers.insert(layer.manifest.id.clone(), layer);
             }
-            Err(error) => found.skipped.push((name, vec![error])),
+            Err(error) => found.broken.push((name, vec![error])),
         }
     }
+    Ok(found)
+}
+
+/// Mods in a folder of mods, or `None` if it is a mod itself.
+fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
+    if folder.join(MANIFEST).exists() {
+        return Ok(None);
+    }
+    let Found { mut layers, broken } = find(folder)?;
+    let list = folder.join(LIST);
+    if layers.is_empty() && broken.is_empty() && !list.exists() {
+        return Ok(None);
+    }
+    let mut found = Resolved { layers: Vec::new(), skipped: broken };
     if list.exists() {
         let enabled = toml_file::<List>(&list)?.enabled;
         // A broken mod that the player turned off is not worth a message.
@@ -173,6 +189,106 @@ fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
         found.layers.extend(layers.into_values());
     }
     Ok(Some(found))
+}
+
+/// The player's folder of mods, used when the command line names none. It may not exist.
+pub fn home() -> Option<PathBuf> {
+    std::env::var_os("FFTA_MODS_DIR")
+        .map(PathBuf::from)
+        .or_else(|| input_config::storage::portable_root().map(|root| root.join("mods")))
+        .or_else(|| dirs::data_local_dir().map(|root| root.join("FFTARecomp").join("mods")))
+}
+
+/// One mod as the menu shows it.
+#[derive(Debug, PartialEq)]
+pub struct Installed {
+    pub id: String,
+    /// As reports call it.
+    pub title: String,
+    pub label: String,
+    pub description: String,
+    pub enabled: bool,
+    /// Why it cannot be used.
+    pub problem: Option<String>,
+}
+
+/// Why a mod that was turned on is not in use, from the report of its compilation.
+pub fn skipped(report: &str, title: &str) -> Option<String> {
+    let mut lines = report.lines().skip_while(|line| line.strip_prefix("Mod skipped: ") != Some(title));
+    lines.next()?;
+    Some(lines.take_while(|line| line.starts_with("  ")).map(str::trim).collect::<Vec<_>>().join("; "))
+}
+
+/// Every mod in a folder of mods, by ID: turning one on or off does not move it.
+pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
+    if !folder.is_dir() {
+        return Ok(Vec::new());
+    }
+    let found = find(folder)?;
+    let enabled = enabled(folder)?;
+    let enabled = |id: &String| enabled.as_ref().is_none_or(|ids| ids.contains(id));
+    let problem = |id: String, reasons: Vec<String>| Installed {
+        enabled: enabled(&id),
+        title: id.clone(),
+        label: id.clone(),
+        id,
+        description: String::new(),
+        problem: Some(reasons.join("; ")),
+    };
+    let mut mods: Vec<_> = found
+        .layers
+        .into_values()
+        .map(|layer| Installed {
+            enabled: enabled(&layer.manifest.id),
+            title: layer.title(),
+            label: layer.label(),
+            description: layer.manifest.description.unwrap_or_default(),
+            id: layer.manifest.id,
+            problem: None,
+        })
+        .chain(found.broken.into_iter().map(|(name, reasons)| problem(name, reasons)))
+        .collect();
+    mods.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(mods)
+}
+
+/// Content of the list, or `None` without one: then every mod is active.
+fn enabled(folder: &Path) -> Result<Option<Vec<String>>, String> {
+    let list = folder.join(LIST);
+    if !list.exists() {
+        return Ok(None);
+    }
+    Ok(Some(toml_file::<List>(&list)?.enabled))
+}
+
+/// Whether a folder of mods asks for any mod, even a broken one that needs a message.
+pub fn active(folder: &Path) -> Result<bool, String> {
+    Ok(installed(folder)?.iter().any(|found| found.enabled))
+}
+
+/// Turn one mod on or off in the list. The others keep their order, and a new one goes last.
+pub fn set_enabled(folder: &Path, id: &str, on: bool) -> Result<(), String> {
+    let mut ids = match enabled(folder)? {
+        Some(ids) => ids,
+        None => find(folder)?.layers.into_keys().collect(),
+    };
+    ids.retain(|other| other != id);
+    if on {
+        ids.push(id.into());
+    }
+    let text = format!("enabled = {}\n", serde_json::to_string(&ids).map_err(|e| e.to_string())?);
+    crate::save_backups::atomic_write(&folder.join(LIST), text.as_bytes(), true)
+}
+
+/// Cartridge save of a game with mods, beside the original one, which mods never write.
+pub fn save_path(original: &Path) -> PathBuf {
+    const SUFFIX: &str = "-mods";
+    let stem = original.file_stem().unwrap_or_default().to_string_lossy();
+    if stem.ends_with(SUFFIX) {
+        return original.into();
+    }
+    let extension = original.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    original.with_file_name(format!("{stem}{SUFFIX}{extension}"))
 }
 
 /// Find the mods behind the given folders and put them in load order.

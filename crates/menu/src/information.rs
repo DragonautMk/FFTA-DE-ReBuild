@@ -86,6 +86,9 @@ impl Menu {
             parts.push(self.catalog.details(self.language()));
             parts.push(self.tr(&self.catalog.message).into());
         }
+        if self.page == Page::Mods {
+            parts.push(self.mod_details().into());
+        }
         parts.push(self.tr_format("Keyboard menu: {0}", &[("0", (cfg.menu_key).to_string())]));
         parts.push(self.tr_format("Gamepad menu: {0}", &[("0", (cfg.menu_pad).to_string())]));
         if matches!(

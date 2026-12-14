@@ -91,6 +91,7 @@ fn title(menu: &Menu) -> &str {
         Page::DebugTools => menu.tr("Parameters and profiles"),
         Page::ScriptLibrary => menu.tr("Scripts and tools"),
         Page::SaveStates => menu.tr("Save states"),
+        Page::Mods => menu.tr("Mods"),
         Page::GameSaves => menu.tr("Game saves"),
         Page::SaveBackups => menu.tr("Backups"),
         _ => menu.tr(menu.atlas.title()),
@@ -405,6 +406,7 @@ pub(super) fn draw(
     );
     }
     let feedback = [
+        if menu.page == Page::Mods { menu.mods_text() } else { "" },
         menu.state_message.as_str(),
         menu.game_save_message.as_str(),
         menu.backup_message.as_str(),

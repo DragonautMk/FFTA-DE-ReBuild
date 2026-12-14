@@ -181,8 +181,11 @@ Mod handling:
 - [x] `mods/<id>/mod.toml`: ID, version, base, dependencies. Schema versions stay in each file.
 - [x] Layered builds: fixed order, field-by-field merge. [Use](../modding.md#use-several-mods).
 - [x] Two mods that change the same value: the later one wins and the conflict is printed.
-- [ ] Enable and disable from the menu; changes apply on restart.
-- [ ] Tie saves and replays to the active set of mods. Never modify the base `.sav`.
+- [x] Enable and disable from the menu, **System > Mods**; changes apply on restart.
+  [Use](../modding.md#use-several-mods).
+- [x] Separate save with mods; the base `.sav` is never written. Snapshots already belong to one pack.
+- [ ] Choose the load order from the menu.
+- [ ] Record the active pack in input recordings and debug sessions, and refuse a replay with another one.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no
   older pack is needed.
 - [x] [Author guide](../modding.md) with examples that contain no extracted game data. Keep its

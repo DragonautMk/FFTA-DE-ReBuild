@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-menu",
+ "title": "Turn mods on and off in the menu",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "play loads the mods of the player's own folder, without a command-line option. FFTA_MODS_DIR moves it and --no-mods ignores it.",
+  "System > Mods lists them with descriptions or the reason one was skipped, turns them on and off and restarts the game.",
+  "A game with mods, also from --assets, uses a separate cartridge save that starts as a copy of the normal one. Its snapshots are separate too.",
+  "A mistake in the player's folder starts the game without mods instead of stopping it."
+ ],
+ "validation": [
+  "menu and input-config tests pass on the host; recomp mod, save and debug-operation tests pass in the pinned Linux image.",
+  "Linux play window on a virtual display, interpreter: three mods listed, the broken one explained, one turned off, restart with the new list.",
+  "With every mod off, and with --no-mods, the game loads the normal save; with mods it loads the copy."
+ ],
+ "limitations": [
+  "Windows and Wine were not run.",
+  "The load order is chosen only in mods.toml.",
+  "Recordings and debug sessions do not record the active mods.",
+  "The restart was not tried from the launcher."
+ ],
+ "files": [
+  "crates/input-config/languages/en.json",
+  "crates/input-config/languages/it.json",
+  "crates/menu/src/atlas_theme.rs",
+  "crates/menu/src/clan_atlas.rs",
+  "crates/menu/src/information.rs",
+  "crates/menu/src/lib.rs",
+  "crates/menu/src/mods.rs",
+  "crates/menu/src/selection.rs",
+  "crates/menu/src/theme.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/debug_operations.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "crates/recomp/src/play.rs",
+  "crates/recomp/src/rom_switch.rs"
+ ],
+ "references": [
+  "docs/modding.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

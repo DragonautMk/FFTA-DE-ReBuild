@@ -1,12 +1,10 @@
 # Making mods: what works today
 
-Status on December 12, 2026, for the EUR ROM. A mod is a folder of small JSON files and PNG pictures. You write
+Status on December 14, 2026, for the EUR ROM. A mod is a folder of small JSON files and PNG pictures. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-This is an early version. It exists only in builds made from source, mods are chosen on the command
-line and not in a menu, and field
-names can still change until the first public release that accepts mods. From then on they are
+This is an early version. It exists only in builds made from source, and field names can still change until the first public release that accepts mods. From then on they are
 [permanent](asset_pack.md#compatibility-rules).
 
 ## What you can change
@@ -295,14 +293,26 @@ forever. Leave out the lines you do not need.
 | `incompatible` | This mod is left out if one of them is active |
 | `game` | `"eur"`, the only choice today |
 
-Then play with the whole folder:
+Players put mods in their own `mods` folder and turn them on and off in the game menu, under
+**System > Mods**. Changes apply with **Restart with these mods**. The page shows each mod's description, or why
+it was skipped.
+
+| Installation | Folder |
+|---|---|
+| Portable | `mods` beside the program |
+| Windows | `%LOCALAPPDATA%\FFTARecomp\mods` |
+| Linux | `~/.local/share/FFTARecomp/mods` |
+
+`FFTA_MODS_DIR` names another folder and `--no-mods` ignores it once. While you write a mod, `--assets` is
+quicker. It takes the place of the player's folder:
 
 ```sh
 recomp play my-eur.gba --assets mods
 ```
 
 - `mods.toml` contains one line, `enabled = ["cheap-shop", "round-faces"]`. Without it every mod is
-  active, in alphabetical order.
+  active, in alphabetical order. The menu writes this file and puts a mod that you turn on last; edit it to
+  choose another order.
 - Mods combine **value by value**. One can change the price of an item and another its defense. When two
   change the same value, the one that loads later wins and the game prints it.
 - Only differences from the original count. A mod that contains a whole exported file does not undo the
@@ -336,7 +346,9 @@ folder, which contains the game's own data.
 
 ## Saves
 
-- **In-game saves** work with and without the mod. What the game already wrote stays: money
+- **In-game saves** with mods go to their own file, such as `ffta-mods.sav` beside `ffta.sav`. It starts as a
+  copy of the normal save. The game with mods never writes the normal one.
+- All sets of mods share that file. What the game already wrote stays when you turn a mod off: money
   earned, units recruited, missions completed.
 - **Snapshots** made with a mod load only with exactly the same mod content. Use the in-game save
   while you are still editing.
@@ -351,12 +363,12 @@ folder, which contains the game's own data.
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
-Edits were tried on Linux with the test commands. A modded game in the normal window, and on
-Windows, has not been tested yet.
+Edits were tried on Linux with the test commands. In the normal window, also on Linux, we tried the mod
+list, the restart and the separate save. Windows has not been tested yet.
 
 Data whose purpose is still unknown is not editable. It is
 [listed with what we know](asset_pack.md#not-exported), and you are welcome to help identify it.
 
 ## What comes next
 
-Animations, then maps, fonts, sounds and events; after that a mod list in the menu. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Animations, then maps, fonts, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).

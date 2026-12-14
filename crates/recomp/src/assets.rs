@@ -465,17 +465,18 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
 
 /// Attach what `--assets` names: one built pack, or folders of editable files. Folders are the
 /// form to distribute; a pack only fits one game version. They are compiled from the extracted
-/// data when something changed, and otherwise taken from the previous start.
+/// data when something changed, and otherwise taken from the previous start. Returns what to
+/// tell about the mods.
 pub fn attach(
     machine: &mut gba_core::Machine,
     paths: &[PathBuf],
     dataset: Option<&Path>,
     status: bool,
-) -> Result<(), String> {
+) -> Result<String, String> {
     if paths.is_empty() {
-        return Ok(());
+        return Ok(String::new());
     }
-    let pack = if paths.iter().any(|path| path.is_dir()) {
+    let (pack, report) = if paths.iter().any(|path| path.is_dir()) {
         let mods = mods::resolve(paths)?;
         let entry = match (rom_data::storage_root(), mod_cache::program()) {
             (Ok(root), Some(program)) => mod_cache::Entry::new(&root, &program, &machine.bus.rom, &mods),
@@ -502,14 +503,15 @@ pub fn attach(
             }
         };
         print!("{report}");
-        Arc::new(pack)
+        (Arc::new(pack), report)
     } else if let [path] = paths {
-        load(path)?
+        (load(path)?, String::new())
     } else {
         return Err("Only folders can be combined; use one pack alone".into());
     };
     println!("ASSET_PACK id={} segments={}", pack.id(), pack.segments().len());
-    machine.bus.set_asset_pack(Some(pack))
+    machine.bus.set_asset_pack(Some(pack))?;
+    Ok(report)
 }
 
 pub fn report_usage(machine: &gba_core::Machine) {

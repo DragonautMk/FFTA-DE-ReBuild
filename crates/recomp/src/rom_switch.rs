@@ -36,6 +36,20 @@ pub fn launch(path:&Path, save:&str)->Result<(),String> {
     }
     command.spawn().map(|_|crate::save_path::remember(&save)).map_err(|e|format!("Cannot start the selected ROM: {e}"))
 }
+/// Start this program again with the same options, for settings that are read once.
+pub fn relaunch()->Result<(),String> {
+    let exe=std::env::current_exe().map_err(|e|e.to_string())?;
+    let mut command=std::process::Command::new(exe);
+    // The frontend that reads these lines watches the first process only.
+    let watched=std::env::args_os().any(|arg|arg=="--status");
+    command.args(std::env::args_os().skip(1).filter(|arg|arg!="--status"));
+    if watched {command.stdout(std::process::Stdio::null());}
+    #[cfg(windows)] {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // No extra console window.
+    }
+    command.spawn().map(|_|()).map_err(|e|format!("Cannot start the game again: {e}"))
+}
 pub fn show_error(message:&str) {
     rfd::MessageDialog::new().set_title("Switch ROM")
         .set_description(message).set_level(rfd::MessageLevel::Error)
