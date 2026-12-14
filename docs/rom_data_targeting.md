@@ -277,9 +277,10 @@ established in play.
 
 In state `1`, the callback places the ability ID in a request and calls
 `080B82A4` with mode `0`. It stores the returned low halfword at context
-`+0x20C`, calls another helper, then passes the same request pointer to
-`080B82A4` with mode `1`. The second output pointer is advanced by four times
-the signed halfword read back from `+0x20C` after that intervening call.
+`+0x20C`, calls the ordering helper described below, then passes the same
+request pointer to `080B82A4` with mode `1`. The second output pointer is
+advanced by four times the signed halfword read back from `+0x20C` after that
+intervening call.
 
 For a nonzero mode-5 ability with the high bits of `horizontal_range` clear,
 the object override inactive and the relevant request fields unchanged, both
@@ -287,6 +288,160 @@ generator calls take the line branch. With `horizontal_range: 2` and
 `horizontal_area: 64`, the previously documented bounds give two iterations
 for the mode-`0` call and zero for the mode-`1` call. These are bounds inside
 one callback state, not the final set of accepted targets.
+
+### Ordering of mode-0 positions
+
+In that state-`1` path, EUR `080C12C8` rearranges the mode-`0` generator's
+four-byte position records before the mode-`1` generator appends its output.
+It uses the request's bytes `+6` and `+7` as a reference pair and orders the
+first records by this key, from largest to smallest:
+
+```text
+abs(record_x - reference_x) - abs(record_y - reference_y)
+```
+
+The record coordinates are read as unsigned bytes, while the reference
+coordinates are interpreted as signed low bytes. For example, relative to
+`(0, 0)`, `(2, 0)` has key `2` and `(0, 2)` has key `-2`, even though both
+have the same Manhattan distance. Each swap moves all four bytes of a record;
+the other two bytes do not participate in this comparison. With the signed
+halfword count supplied by this caller, counts of one or less perform no swaps.
+
+The comparison only swaps when a later key is strictly greater. That does not
+make the overall ordering stable: if records `A` and `B` have equal keys and a
+later record `C` has a higher key, `[A, B, C]` becomes `[C, B, A]`. This
+ordering applies to the mode-`0` records before the separate mode-`1` append;
+it is not a rule for all generated positions or proof of a final target.
+
+<a id="position-score-in-states-2-and-3"></a>
+
+### Position score in states 1 and 3
+
+The EUR helper `080C1C50` scores a pair of candidate coordinates against the
+same two group arrays at context `+0x0C` and `+0x10`. It skips any group entry
+whose first pointer equals the context's first pointer. For every other entry,
+it reads the unit coordinates at `+0xF6` and `+0xF7` and calculates:
+
+```text
+contribution = 32 - (abs(unit_x - candidate_x) + abs(unit_y - candidate_y))
+```
+
+When context byte `+0x28` is zero, the helper subtracts contributions from the
+first array and adds those from the second. When it is nonzero, those signs
+are reversed. It sums the signed contributions and returns the total. A
+contribution at distance 32 is zero and one beyond 32 is negative; there is no
+clamp in this helper. Candidate arguments use their signed low bytes, whereas
+the unit coordinates are loaded as unsigned bytes. For example, candidate
+byte `0x80` is `-128` in this calculation, while a unit byte `0x80` is `128`.
+The helper does not directly read the ability's area fields; generation and
+other checks around it can still depend on those fields.
+
+In state `1`, one path computes this score for a generated position and
+continues past the score comparison only if it is strictly greater than the
+word at context `+0x1C`; further checks still apply. In state `3`, if the
+preceding checks permit the scan, the callback visits coordinates `0..15`
+for each axis, with `x` varying first. It calls `080C190C` before scoring and
+skips a position when that helper returns zero. The best score starts at the
+lowest signed 32-bit value. A strictly higher score replaces it and stores the
+candidate coordinates at context `+0x1AC` and `+0x1AD`; an equal score leaves
+the earlier candidate in place. For example, with both groups empty all scores
+are zero, so the first position allowed by `080C190C` wins this comparison.
+
+These are static properties of one callback path, not proof of final target
+acceptance or gameplay. The scoring model assumes valid pointers and group
+counts no greater than 127; the signed entry index wraps beyond that boundary.
+Other callback behavior remains open.
+
+### Map check before position scoring
+
+`080C190C` reads a 16×16 byte map through context `+0x214`. Its candidate
+coordinates are signed low bytes. A coordinate outside `0..15`, or a map byte
+with bit `0x80` set, makes it return zero before the remaining checks.
+
+When bit `0x04` of context byte `+0x218` is set, the helper returns one only
+if the candidate coordinates equal the acting unit's bytes `+0xF6` and
+`+0xF7`; the in-bounds and `0x80` checks still apply. When that bit is clear,
+an in-bounds, unblocked map byte equal to `0x02` returns one. The state-3
+scan passes the same coordinates as the start and end of the request, and
+calls the distance score only for a return of one. For example, with bit
+`0x04` clear, byte `0x02` passes this check while `0x82` does not. This is a
+local check, not a demonstration of final target acceptance.
+
+A return of zero does not necessarily mean the helper had no side effects.
+With bit `0x04` clear, an in-bounds, unblocked, nonzero byte other than `0x02`
+can update a fallback flag and four coordinate bytes at context `+0x1B2` to
+`+0x1B6`. If a fallback already exists, the helper compares two unsigned bytes
+from the acting unit's map: the current candidate and the saved fallback use
+`map + 7 * (16 * y + x) + 4`. Only a strictly lower byte replaces the saved
+fallback; equal values retain it. The comparison helper itself does not check
+the saved coordinates' bounds, so this description assumes valid pointers and
+saved coordinates.
+
+### Movement cost behind the fallback
+
+The actor's map pointer used by `080C190C` is at actor context `+0x3C`.
+Existing [terrain observations](rom_data_maps.md#live-terrain-and-display-state)
+identify a shared movement map used by path building. Independently decoded
+EUR search code at `0814C524` gives a conditional meaning to the byte read by
+`0814CD70`: in search state `3`, expanding a valid five-byte queued entry copies
+it to bytes `+2..+6` of its seven-byte cell. The queued byte at `+2` therefore
+becomes cell byte `+4`, which is what the fallback compares.
+
+Search state `2` seeds that queued byte with zero. For an eligible neighbour,
+state `3` calculates a new byte as
+`(current_cost + (destination_cell[1] & 0x0F) + step_index) & 0xFF`, where
+the step index is `0` or `1`. Other checks determine whether the neighbour is
+queued. When the destination is already valid and its stored byte is lower,
+this search skips the higher candidate. The cell initializer `0814CB84` sets
+the destination byte's low nibble to `1`; later writes could change it.
+
+The search compares the narrowed byte against a limit at search state `+0x983`
+unless that limit is `0xFF`. For invented inputs, a current value of `4`, a
+low nibble of `1` and step index `0` produce `5`; index `1` produces `6`.
+The arithmetic is eight-bit: `250 + 15 + 1` produces `10`. These examples do
+not establish that every input is reachable during play.
+
+When the actor's pointer refers to a grid populated by this search, and the
+cell's copied value is still current, the fallback comparison prefers a lower
+stored movement cost. The byte reader does not check cell validity or bounds,
+and the selected targeting path has not been observed with this search state.
+The byte alone does not prove that the cell is reachable or that the value is
+the globally shortest path. Other search modes, writers and actual movement
+outcomes remain to be verified.
+
+### How the saved fallback is used
+
+The EUR dispatcher at `080C3CF4` passes its embedded context at outer offset
+`+0x5290` to selector `080C3A68`, saves the returned callback and calls it in
+phase `4`. A nonzero low byte from the callback ends that dispatch; a zero
+low byte proceeds to cleanup and the phase-`5` checks. Phase `5` can also be
+entered directly. The predicate's zero return described above is a separate
+return value: it does not by itself mean the callback has finished.
+
+In phase `5`, a nonzero byte at context `+0x1B1` takes the main-position
+branch. The state-`3` scan sets this byte when it stores a new best position.
+When that byte is zero, context `+0x1B2` is nonzero, and bit `0x01` of outer
+byte `+0x54AF` is clear, the dispatcher sets that bit and copies the four
+bytes at context `+0x1B3..+0x1B6` to outer `+0x54B6..+0x54B9`. While the
+outer bit remains set, later alternatives do not overwrite this saved copy.
+When there is no primary position, the dispatcher then advances its choice
+index, whether or not a fallback was copied. Exhausting the relevant iteration
+can move the dispatcher to phase `6`.
+
+In phase `6`, if bits `0x08` and `0x40` of outer `+0x54AF` are clear and bit
+`0x01` is set, the dispatcher passes the first two saved bytes at outer
+`+0x54B6` and `+0x54B7` to `0809DD1C`. A positive return uses the first two
+bytes of the corresponding last four-byte entry in that helper's output;
+otherwise it uses the acting unit's coordinate bytes `+0xF6` and `+0xF7`.
+The resulting pair is stored at outer `+0x54B4` and `+0x54B5` and passed to
+`080C2288`. The phase-`6` path shown here does not establish a use for the
+other two saved bytes.
+
+These are static EUR control and data flows, assuming valid pointers and
+helper output; they do not prove that a real battle reaches the path or moves
+a unit. Real target outcomes and gameplay remain to be tested. The USA
+`080C045C` to EUR `080C3CF4` reference correspondence is still a one-caller
+lead, not an accepted regional function match.
 
 ## Range checks in the mode-0 line generator
 
@@ -467,6 +622,38 @@ branches after `080C1764` returns. It checks the first direct reads or
 redefinitions of `r8` and `r9`, and models the saved-register writes and sign
 branch with invented values. It does not execute guest code or prove memory
 contents, aliases, real equipment combinations or the behavior of other callers.
+
+`dref2-position-score-decode-_x3_uyho` decoded EUR `080C1C50`;
+`dref2-position-score-proof-42_f2khy` checks the group loops, coordinate
+widths, contribution signs and selected caller branches. It mislabeled the
+`080C2A2C` call as state `2`; the dispatch check in
+`dref2-candidate-order-dispatch-proof-gsab94pg` identifies it as state `1`.
+Invented examples cover empty groups, zero and negative contributions, signed
+coordinate boundaries and tied scores without executing guest code.
+
+`dref2-candidate-order-decode-8nm5bf7c` decoded the EUR ordering helper.
+`dref2-candidate-order-dispatch-proof-gsab94pg` checks its comparisons,
+four-byte swaps and state-`1` caller sequence, with 1,555 invented lists and
+explicit equal-key and signed-byte examples. Its two earlier proof attempts
+are superseded by this dispatch check; no guest code was executed.
+
+`dref2-predicate-decode-h0uf5amn` and
+`dref2-predicate-metric-decode-7bz3gqu3` decoded the EUR map check and its
+byte-reader helper. `dref2-predicate-proof-gu3fxhfu` checks the bounds, flag
+branches, return values, fallback writes and state-3 call using invented map
+and coordinate examples. On its own it does not identify the map byte's role.
+
+`dref2-movement-cost-decode-jm50dql9` and
+`dref2-movement-copy-decode-plu_ios6` decoded the EUR search and copy windows.
+`dref2-movement-cost-proof-07qtem08` checks the seed, byte copy, candidate
+arithmetic, selected queue comparisons and fallback reader. Its invented
+arithmetic examples do not execute guest code or establish real reachability.
+
+`dref2-fallback-decode-ewyzt3cz` decoded the dispatcher window.
+`dref2-fallback-use-proof-50pmd63_` checks its phase table, callback context,
+fallback promotion and selected later use against authenticated EUR
+instructions. Invented cases exercise the flag and result branches; no guest
+code was executed.
 
 No scene, guest execution, Windows or device test was run for this analysis.
 The full callback behavior, final target acceptance and other uses of the two

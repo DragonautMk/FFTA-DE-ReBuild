@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-position-fallback-use",
+  "title": "Trace the EUR saved-position fallback",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document when the EUR dispatcher preserves an alternative position and how its first coordinate pair is used in a later phase."
+  ],
+  "validation": [
+    "Protected unit dref2-fallback-use-proof-50pmd63_ checked authenticated EUR control and data flow and invented flag and result cases without guest execution."
+  ],
+  "limitations": [
+    "Gameplay, other callback behavior, the saved final-coordinate pair, map-byte meaning, Windows and devices remain unverified. Valid pointers and helper output are assumed; the USA dispatcher correspondence remains a one-caller lead."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

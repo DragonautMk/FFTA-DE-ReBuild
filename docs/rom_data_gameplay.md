@@ -9446,12 +9446,15 @@ positive, so only its last candidate got 100. No group had the positive-then-
 negative order that triggers step 1 there. At this point the candidates are not
 always in priority order (26 of 110 groups).
 
-A wider run (2026-12-08) observed step 1: `--dump-candidates --auto-wait` for 1,500
-frames on each of 302 private battle states dumped 834 groups, and the rule predicted
-all 834. In 28 of them step 1 marked a candidate other than the last. For example, a
-river-map group of abilities 177, 173, 0, 172 with values 104, 90, 103, −100 left
-with priorities 80, 80, 100, 100: ability 0 (the last positive before −100) and the
-last candidate. Another (0, 172, 177 with 105, −100, 105) gave 100, 30, 100.
+A wider run (2026-12-08) requested 1,500 `--dump-candidates --auto-wait` frames
+for each of 302 private battle states. Its original analysis kept the last
+before and after record for each state, frame and group key: all 834 retained
+keys matched the rule. In 28 of them step 1 marked a candidate other than the
+last. For example, a river-map group of abilities 177, 173, 0, 172 with values
+104, 90, 103, −100 left with priorities 80, 80, 100, 100: ability 0 (the last
+positive before −100) and the last candidate. Another (0, 172, 177 with 105,
+−100, 105) gave 100, 30, 100. The later comparison below also retains repeated
+occurrences of a key.
 
 #### Standalone priority-rule trial
 
@@ -9480,8 +9483,9 @@ existing `ffta_unit_probe --dump-candidates` log. It pairs before/after groups
 with the same frame and group number, checks that their group pointer and
 record counts agree, and compares every record byte with the modeled result.
 It reports the first difference and rejects malformed records, conflicting
-text and raw bytes, duplicate or unmatched groups, and logs with no candidate
-records. It does not create a capture or run the game:
+text and raw bytes, duplicate unmatched groups, unmatched groups, and logs
+with no candidate records. A key can occur again after its previous pair has
+been matched. The tool does not create a capture or run the game:
 
 ```sh
 rustc --edition=2021 scripts/ffta_priority_compare.rs -o /tmp/ffta-priority-compare
@@ -9495,10 +9499,23 @@ halves fall in different frames cannot be paired by this tool. The probe caps
 captured groups, records and lines; a successful comparison covers only the
 records present, and cannot detect complete pairs omitted from the log.
 
-The historical 834-group observation above was not rerun or compared directly
-with this Rust model. Comparison against recorded before/after groups, shadow
-execution beside the guest, other AI behavior, gameplay, Windows and device
-validation remain open. No native dispatch or guest fallback was changed.
+The previously recorded corpus was compared directly with the Rust model in
+`dref2-recorded-priority-corpus-z60ptzjn`, without rerunning the game. The
+comparison processed each file independently and removed only the historical
+state-name prefix from its candidate lines. All 1,263 logged before/after
+group occurrences matched, covering 2,639 candidate records and every byte of
+each 20-byte record. These occurrences include 429 repeated keys in addition
+to the 834 distinct state, frame and group keys reported earlier; repeated keys
+are not necessarily different battle situations. Each nonempty file had one
+distinct state prefix.
+
+Of the 302 historical output files, 76 contained candidate lines and 226 were
+empty. The capture script filtered its output and suppressed command failures,
+so these files alone do not prove every requested run completed or that no
+events were omitted. The comparison covers only recorded, paired data; it does
+not treat an empty file as a successful gameplay case. Shadow execution beside
+the guest, other AI behavior, gameplay, Windows and device validation remain
+open. No native dispatch or guest fallback was changed.
 
 #### Status-effect gates
 

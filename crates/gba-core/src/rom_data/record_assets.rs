@@ -77,7 +77,7 @@ const EFFECT_TARGETS: &[(u32, &str)] = &[
     (25, "coverable_allies"), (26, "soul_monsters"), (27, "not_judges"), (28, "judges"),
 ];
 /// Routines at 083AD7E4: what happens to it.
-const EFFECT_ACTIONS: &[(u32, &str)] = &[
+pub(super) const EFFECT_ACTIONS: &[(u32, &str)] = &[
     (0, "none"), (1, "reset_turn"), (2, "quicken"), (3, "raise_all_stats"), (4, "doom_archer"), (5, "swap_hp_mp"),
     (6, "reduce_hp"), (7, "add_jp"), (8, "damage_mp"), (9, "restore_mp"), (10, "astra"), (11, "cure"), (12, "frog"),
     (13, "cure_frog"), (14, "cover"), (15, "pay_gil"), (16, "draw_weapon"), (17, "advice"), (18, "change_element"),

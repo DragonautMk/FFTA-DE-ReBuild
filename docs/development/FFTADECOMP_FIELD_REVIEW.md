@@ -40,7 +40,14 @@ resulting target shapes remain unknown.
 The linked review also records conditional area and range checks, including
 different iteration bounds for code `64`, which the asset guide describes as
 whole-map. Keep the existing numeric values while target acceptance, other
-handlers and ordinary-play and Windows behavior remain unverified.
+handlers and ordinary-play and Windows behavior remain unverified. For the
+mode-5 distinct-pointer callback, the linked review now identifies a position
+score based on both groups' unit distances and a preceding map-byte check. The
+score itself does not directly read the ability's area fields; surrounding
+generation and checks still can. A zero from the map check can also save a
+fallback, so it does not by itself describe the final target outcome. The
+linked [movement-cost trace](../rom_data_targeting.md#movement-cost-behind-the-fallback)
+explains the compared byte under a documented search-state condition.
 
 ## Equipment list capacity
 

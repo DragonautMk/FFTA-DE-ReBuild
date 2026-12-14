@@ -31130,3 +31130,48 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: bounded EUR control-flow proof distinguishes overwritten r8 from the fifth-item change to r9 and its immediate conditional byte read and branch.
 - Evidence: [targeting analysis](../rom_data_targeting.md#effect-value-and-equipment-list-constraint), [field review](FFTADECOMP_FIELD_REVIEW.md#equipment-list-capacity), [change record](../changes/2026-12-14-target-equipment-stack-caller.json), static proof unit dref2-stack-caller-proof-q9bw_4ao.
 - Limits: actual reachability, memory contents or aliases, other callers and gameplay impact remain open in DREF2. No guest execution was run. Primary model and effort were not independently confirmed; the cause and next discriminator were supported, so no Sol consultation was triggered.
+
+
+### DREF2-03-TARGET-CALLEE-BATCH
+
+- Outcome: completed
+- Verified criteria: selected seven USA callback callees before EUR comparison, authenticated the recovered reference and both images, mapped seven unique candidates and decoded 14 corresponding caller pairs. One start matched the earlier reference; six did not.
+- Evidence: [batch](FFTADECOMP_REFERENCE.md#callback-callee-batch), [change record](../changes/2026-12-14-fftadecomp-callback-callee-batch.json), units dref2-batch-map-2u5qd7b_ and dref2-batch-caller-review-l7rihf8d.
+- Limits: three EUR meanings, all seven extents, wider mapping, gameplay, runtime integration, Windows and devices remain open in DREF2. The first download unit failed DNS and the exact archive was recovered and rechecked; no guest execution was run.
+
+
+### DREF2-04-POSITION-SCORE
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the group-weighted position distance score and its selected state-2 and state-3 caller uses, with invented boundary and tie examples.
+- Evidence: [targeting analysis](../rom_data_targeting.md#position-score-in-states-2-and-3), [change record](../changes/2026-12-14-target-position-distance-score.json), proof unit dref2-position-score-proof-42_f2khy and private-map update dref2-position-score-map-9b5q3mp2.
+- Limits: 080C190C meaning, complete target acceptance, function extent, other callbacks, gameplay, Windows and devices remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-POSITION-PREDICATE
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the 16×16 map bounds, flag-dependent return, conditional fallback writes and byte comparison, with invented examples.
+- Evidence: [targeting analysis](../rom_data_targeting.md#map-check-before-position-scoring), [change record](../changes/2026-12-14-target-position-map-predicate.json), proof unit dref2-predicate-proof-gu3fxhfu and private-map update dref2-predicate-map-720fm1lr.
+- Limits: the second map byte and later fallback use, complete target acceptance, function extent, other callbacks, gameplay, Windows and devices remain open in DREF2. No guest execution was run.
+
+### DREF2-04-FALLBACK-USE
+
+- Outcome: completed
+- Verified criteria: independently traced the EUR embedded callback context, fallback promotion and a later conditional use of its first coordinate pair; the USA dispatcher correspondence remains an unresolved one-vote lead.
+- Evidence: protected static/synthetic unit `dref2-fallback-use-proof-50pmd63_` PASS; dispatcher window `dref2-fallback-decode-ewyzt3cz`; `docs/changes/2026-12-14-target-position-fallback-use.json`; `docs/rom_data_targeting.md`.
+- Limits: no guest or gameplay execution; map-byte meaning, remaining saved-pair use, complete targeting and Windows/devices remain open. Valid pointers and helper output assumed.
+
+### DREF2-06-RECORDED-CORPUS
+
+- Outcome: completed
+- Verified criteria: compared each recorded before/after occurrence with the independent Rust priority model, including repeated keys and every recorded byte; 1,263 pairs and 2,639 records match, with no rejected nonempty files.
+- Evidence: protected offline unit `dref2-recorded-priority-corpus-z60ptzjn` PASS; `docs/changes/2026-12-14-priority-rule-recorded-corpus.json`; `docs/rom_data_gameplay.md`.
+- Limits: 76 of 302 historical output files were nonempty; filtering and suppressed capture errors do not establish completeness. No new game execution; shadow, runtime integration, gameplay, Windows and devices remain open.
+
+### DREF2-04-MOVEMENT-COST
+
+- Outcome: completed
+- Verified criteria: authenticated EUR search code seeds, computes and copies the queued movement cost into the byte read by the fallback helper; documented conditional provenance, eight-bit arithmetic and selected validity checks.
+- Evidence: protected static/synthetic unit `dref2-movement-cost-proof-07qtem08` PASS; `docs/changes/2026-12-14-target-fallback-movement-cost.json`; `docs/rom_data_targeting.md`.
+- Limits: the selected targeting path's actual search state and reachability, global shortest paths, other modes/writers, full callback behavior, gameplay, Windows and devices remain open. No guest execution.

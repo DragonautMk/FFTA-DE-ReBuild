@@ -20,6 +20,8 @@ use gba_core::rom_data::event_assets::EventSources;
 use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::parameter_records27::ParameterRecords27;
 use gba_core::rom_data::records4::Records4;
+use gba_core::rom_data::metadata12::Metadata12;
+use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
@@ -109,6 +111,12 @@ pub struct Dataset {
     events: OnceCell<(ScriptArchive, BTreeMap<usize, Vec<String>>)>,
 }
 impl Dataset {
+    /// What each action and reaction does with the statuses of a unit.
+    pub fn status_rules(&self) -> Result<Metadata12, String> {
+        let rules: Metadata12 = self.manifest.load(&self.directory, "gameplay.linked-metadata12")?;
+        rules.validate()?;
+        Ok(rules)
+    }
     pub fn maps(&self) -> Result<&Maps, String> {
         if self.maps.get().is_none() {
             let programs: Programs = self.manifest.load(&self.directory, "graphics.bg-packet-programs")?;
@@ -610,6 +618,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         Some(Value::Number(cost)) if ABILITIES.changes(&dataset.records[1], *id, "ap_cost", *cost) => Some((*id, (*cost / 10) as u8)),
         _ => None,
     });
+    if edits.status_rules != StatusRules::default() {
+        parts.push(dataset.status_rules().map_err(|e| vec![e]).and_then(|rules| status_assets::build(&rules, &edits.status_rules)));
+    }
     let original = &dataset.ability_lists;
     let edited = match original.build(&edits.ability_lists, &costs.collect()) {
         Ok((edited, segments)) => {

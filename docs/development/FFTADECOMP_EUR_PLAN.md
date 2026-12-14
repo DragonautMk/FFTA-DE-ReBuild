@@ -87,8 +87,9 @@ image and quarantine any inconsistent entry.
   matching. Never feed an expected address into the search. Check every proposed
   unique result against EUR control flow or a known caller. Record false matches,
   ambiguities and misses. [Results and limits](FFTADECOMP_REFERENCE.md#pilot-comparison).
-- [ ] Record review time by group for the next selected batch. The pilot did not
-  record it, and does not need to be rerun to recover timings.
+- [x] Record review time by group for the next selected batch. The pilot did
+  not record it; the later [callback-callee batch](FFTADECOMP_REFERENCE.md#callback-callee-batch)
+  records its wall-clock review interval without rerunning the pilot.
 
 | Control from the pinned USA reports | Expected result from existing EUR evidence |
 |---|---|
@@ -101,6 +102,9 @@ reference. Otherwise record the failing case and narrow the next check to it.
 Manual identifications stay separate from automated results.
 
 ## DREF2-03. Measure what the new reference adds
+
+The first [callback-callee batch](FFTADECOMP_REFERENCE.md#callback-callee-batch)
+is recorded; the broader map and coverage comparison remain open.
 
 - [ ] Map eligible functions in batches. Keep a versioned private `eur-map.json`
   under `stage/decomp-reference/shubshub/<revision>/`. Retain the mapper's
@@ -145,10 +149,14 @@ finish the review. Track any resulting implementation separately.
   the intended effect in EUR and restore the baseline with the mod disabled.
   A published incompatible schema needs its converter in the same release.
 - [ ] **DREF2-06 · Engine trial.** Use EUR evidence to specify just the final
-  priority-100 assignment. Cover one candidate, zeros, sign changes and the last
-  candidate in a group. Compare a pure Rust version with recorded before/after
-  groups, then run it alongside guest code without writing game state. Report
-  the first differing field. Keep guest execution as the default.
+  priority-100 assignment. Keep guest execution as the default.
+  - [x] Implement the standalone Rust rule and cover one candidate, zeros,
+    sign changes and the last candidate with synthetic inputs.
+  - [x] Compare it with recorded before/after groups. The
+    [comparison](../rom_data_gameplay.md#standalone-priority-rule-trial) covers
+    captured records; omitted events and incomplete runs remain unknown.
+  - [ ] Run it alongside guest code without writing game state and report the
+    first differing field.
 - [ ] **DREF2-07 · Runtime decision.** Only for a selected replacement, replay
   identical inputs and initial state using [RB-01 and RB-05](ENGINE_REBUILD_TODO.md).
   Check side effects, RNG order, guest clock, state, video and audio. Demonstrate

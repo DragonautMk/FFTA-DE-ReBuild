@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-fallback-movement-cost",
+  "title": "Trace the EUR fallback movement cost",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR movement-search byte behind the target fallback comparison, including the queued-cost arithmetic, copy and validity conditions."
+  ],
+  "validation": [
+    "Protected unit dref2-movement-cost-proof-07qtem08 checked authenticated EUR instructions and invented arithmetic, copy and tie cases without guest execution."
+  ],
+  "limitations": [
+    "The selected targeting path has not been observed with that populated search state; real reachability, globally shortest paths, other modes and writers, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

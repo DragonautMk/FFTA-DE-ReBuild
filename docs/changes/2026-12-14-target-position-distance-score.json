@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-position-distance-score",
+  "title": "Trace the EUR target-position distance score",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR position score, group-dependent signs and its bounded use in distinct-input callback states 2 and 3.",
+    "Update the asset field review and the private reference-map meaning status while retaining the other unresolved leads."
+  ],
+  "validation": [
+    "Protected static proof dref2-position-score-proof-42_f2khy checked authenticated EUR instructions and invented distance, signed-byte, empty-group and tie examples without guest execution.",
+    "Metadata-only unit dref2-position-score-map-9b5q3mp2 prepared the partial-map meaning update, which was published with a checked preimage."
+  ],
+  "limitations": [
+    "This does not prove complete target acceptance, the preceding position predicate, other callback behavior, function extent, gameplay, Windows or device behavior. The score model assumes valid pointers and bounded group counts."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md",
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

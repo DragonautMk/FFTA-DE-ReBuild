@@ -6,9 +6,14 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-14 — Trace EUR candidate position membership ([record](docs/changes/2026-12-14-target-position-membership.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Trace the EUR map check before position scoring ([record](docs/changes/2026-12-14-target-position-map-predicate.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Trace the EUR saved-position fallback ([record](docs/changes/2026-12-14-target-position-fallback-use.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Trace the EUR target-position distance score ([record](docs/changes/2026-12-14-target-position-distance-score.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Trace the EUR fallback movement cost ([record](docs/changes/2026-12-14-target-fallback-movement-cost.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the caller of the conditional equipment-list overwrite ([record](docs/changes/2026-12-14-target-equipment-stack-caller.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace target evaluation and its equipment-list capacity ([record](docs/changes/2026-12-14-target-effect-equipment-capacity.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace EUR per-candidate target evaluation ([record](docs/changes/2026-12-14-target-candidate-evaluation.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Compare the priority rule with recorded candidate groups ([record](docs/changes/2026-12-14-priority-rule-recorded-corpus.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Compare captured candidate groups with the priority trial ([record](docs/changes/2026-12-14-priority-candidate-log-comparison.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Prototype the EUR candidate priority rule ([record](docs/changes/2026-12-14-native-priority-rule-trial.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace EUR mode-zero targeting range checks ([record](docs/changes/2026-12-14-mode-zero-targeting-range.json), [details](docs/changelog/2026-12.md))
@@ -33,6 +38,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Change the ground of maps, the places of units and the enemies of a battle ([record](docs/changes/2026-12-14-map-ground-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR initial candidate filter ([record](docs/changes/2026-12-14-initial-target-candidate-filter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw the game font and add letters to it ([record](docs/changes/2026-12-14-font-assets.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Map a first callback-callee reference batch ([record](docs/changes/2026-12-14-fftadecomp-callback-callee-batch.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR equal-pointer targeting callback ([record](docs/changes/2026-12-14-equal-pointer-targeting-callback.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR distinct-pointer targeting callback ([record](docs/changes/2026-12-14-distinct-pointer-targeting-callback.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-position-map-predicate",
+  "title": "Trace the EUR map check before position scoring",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR map bounds, flag-dependent return values and fallback side effects before the state-3 position score.",
+    "Update the asset field review and private reference-map meaning status while keeping the remaining unknown lead separate."
+  ],
+  "validation": [
+    "Protected static proof dref2-predicate-proof-gu3fxhfu checked authenticated EUR instructions and invented bounds, flag, tile, fallback and tie examples without guest execution.",
+    "Metadata-only unit dref2-predicate-map-720fm1lr prepared the partial-map meaning update, which was published with a checked preimage."
+  ],
+  "limitations": [
+    "The second map byte and later fallback use, complete target acceptance, other handlers, function extent, gameplay, Windows and devices remain unverified. Valid map pointers and saved fallback coordinates are assumed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md",
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

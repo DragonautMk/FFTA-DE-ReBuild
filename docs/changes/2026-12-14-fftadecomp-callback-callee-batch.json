@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "fftadecomp-callback-callee-batch",
+  "title": "Map a first callback-callee reference batch",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Freeze and document a seven-function USA callback-callee batch, its EUR candidate starts, first-reference comparison and separate unknown meanings.",
+    "Retain a versioned metadata-only partial map and record the selected batch review interval while leaving the broader map and byte coverage open."
+  ],
+  "validation": [
+    "Protected selection dref2-batch-selection-4269d2n3 authenticated the USA image and selected report digests before EUR comparison; the recovered source archive reproduced the prior hash and index.",
+    "Mapper unit dref2-batch-map-2u5qd7b_ found seven unique candidates; unit dref2-batch-caller-review-l7rihf8d decoded fourteen corresponding USA/EUR callsite pairs. One start matched the earlier reference and six had no matching start.",
+    "The first in-run snapshot download failed DNS in dref2-batch-restore-5ye4nxi6; the exact public archive was subsequently retrieved and verified in dref2-batch-restore-local-sg79l6yx."
+  ],
+  "limitations": [
+    "This is one partial batch: caller reachability, EUR function extents, new reader semantics, byte coverage, Git ancestry of the source archive, gameplay, Windows and devices remain unverified. No guest code ran."
+  ],
+  "files": [
+    "docs/development/FFTADECOMP_REFERENCE.md",
+    "docs/development/FFTADECOMP_EUR_PLAN.md"
+  ],
+  "references": [
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ]
+}

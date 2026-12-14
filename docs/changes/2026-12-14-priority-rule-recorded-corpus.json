@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "priority-rule-recorded-corpus",
+  "title": "Compare the priority rule with recorded candidate groups",
+  "kind": "docs",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Compare the independent Rust priority model with the retained before-and-after candidate logs, preserving repeated occurrences, and mark the completed corpus step in the decompilation plan."
+  ],
+  "validation": [
+    "Protected offline unit dref2-recorded-priority-corpus-z60ptzjn passed all 1263 logged pairs and all bytes of 2639 candidate records in 76 nonempty files; no game execution was performed."
+  ],
+  "limitations": [
+    "The 226 empty files and capture script filtering or suppressed errors do not establish completed runs or unrecorded events. Shadow execution, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_EUR_PLAN.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -151,9 +151,76 @@ conflict with its corroborating evidence.
 
 The metadata-only report is retained in `dref2-static-pilot-47j0umjb`.
 Its SHA-256 is `5b92a68b2f051a63ace278cbf96cac40f9c4c2a0e7cd2ea1ee2897f356c48c1b`.
-Review time was not recorded by sample group. A future batch should record it
-without repeating this comparison merely to recover timings.
+The pilot did not record review time by sample group. The next batch records
+its interval below without repeating this comparison merely to recover timings.
 
 These are static location checks. They do not prove complete function
 boundaries, identical behavior, guest execution, native engine equivalence or
 mod behavior. No gameplay, Windows or device test was run for this pilot.
+
+## Callback-callee batch
+
+A first DREF2-03 batch follows the USA callback at `080BEF28`, previously
+located at EUR `080C27C0`. Before comparing this batch with EUR, the selection
+took up to 20 distinct, eligible targets of Thumb BL-like pairs within the
+authenticated USA callback span, excluding the earlier DREF2 selections and
+ordering by first USA site. The first-reference map was checked afterward. Seven met those criteria. The initial scan may also see data; the
+subsequent decoder checks establish instruction decoding at the selected
+sites, not that every site is reached. The selection is retained in
+`dref2-batch-selection-4269d2n3`.
+
+The pinned source archive was recovered outside the repository and matched the
+previously recorded SHA-256. Its inspected index reproduced the retained index
+exactly (`dref2-batch-restore-local-sg79l6yx`). The archive has no Git metadata,
+so this does not independently verify its claimed revision. Both ROM identities
+and each selected USA report digest were checked by the existing mapper.
+
+| USA start | EUR candidate | Method | Prior first-reference start |
+|---|---|---|---|
+| `080B4A1C` | `080B82A4` | masked | no match |
+| `080B7EA0` | `080BB728` | exact | no match |
+| `080BDA30` | `080C12C8` | masked | no match |
+| `080BE074` | `080C190C` | masked | no match |
+| `080BE3B8` | `080C1C50` | exact | no match |
+| `080BE7AC` | `080C2044` | masked | no match |
+| `0812F0D8` | `08132D60` | exact | same USA/EUR starts |
+
+All seven produced unique candidate starts: three exact and four masked.
+`dref2-batch-caller-review-l7rihf8d` independently decoded 14 corresponding
+USA/EUR direct callsite pairs in the previously matched callback, and each
+points to its proposed target. The first-reference comparison covered unique
+function and named **starts**, not overlapping extents. It found one
+duplicate and six starts absent from that earlier map. The target generator,
+membership helper, initial filter and equipment-list wrapper were already
+discussed in the [EUR targeting analysis](../rom_data_targeting.md); the
+batch itself established no new reader behavior. A later independent EUR
+analysis identifies the [position score](../rom_data_targeting.md#position-score-in-states-1-and-3)
+at `080C1C50` and a [map check](../rom_data_targeting.md#map-check-before-position-scoring)
+at `080C190C`. EUR `080C12C8` also has a documented
+[candidate ordering](../rom_data_targeting.md#ordering-of-mode-0-positions);
+the actual target outcome remains open.
+
+The mapping command took 2.25 seconds. For the `callback_callee` group, the
+interval from the mapper result file to the caller-review result file was
+approximately 113.225 seconds by file timestamps, including the initial
+callsite check, tooling and waiting. The narrower monotonic timer recorded
+67.313 seconds after that initial check. Neither is hands-on effort. The
+metadata-only partial map is retained privately
+at `stage/decomp-reference/shubshub/fba878c400e86de1d12a0ceb5c58e904fa79cad8/eur-map.json`
+(initial SHA-256 `c48516f218aae02c10209803da5a87e0993fea5f1900b52c5b7e73dc0f75914a`,
+receipt `dref2-batch-version-ip13zv_f`). The later score review updates that
+file's meaning status (SHA-256
+`f43c093036a9bcf8195929eff583f878b795eff11892fb649587bc1dcdc01713`, receipt
+`dref2-position-score-map-9b5q3mp2`). The map-check review updated it again
+(SHA-256 `d9909b5e7aaf92041c0fefba2e5f6afcb4ebe07b75607bb7e1be779c521b7ab2`,
+receipt `dref2-predicate-map-720fm1lr`). The ordering review updates the last
+unknown meaning in this batch (SHA-256
+`805b324a8d1bb4aa0e0832af03be8ac05fc94c8ef922372dd3e23482e551102c`, receipt
+`dref2-candidate-order-map-o63_6jlu`). All seven now have a documented EUR
+path, not necessarily a complete function meaning. The map contains this
+batch only, with identities, methods, caller checks and separate meaning status.
+
+None of the seven EUR extents is verified by this batch, so it adds no
+claimed byte coverage. Callsites may be unreachable and matching starts do
+not prove identical regional behavior. No guest execution, gameplay, Windows
+or device test was run.
