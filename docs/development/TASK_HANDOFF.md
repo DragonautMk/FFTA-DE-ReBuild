@@ -54,7 +54,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Outcome: partial
 - Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
 - Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. Portraits as PNG, `data/characters.json`, several mods with order, merge and conflicts, `data/battles.json` (2,850 units), `data/ability_lists.json` (races, jobs, items, AP): each with an edit seen in game. AP-5 startup and read speed with `--rom-data`. `docs/changes/2026-12-12-{asset-pack-and-text-format,asset-compatibility-and-play,rom-data-startup,item-assets,job-ability-mission-assets,mod-guide-mission-fields,unit-palette-assets,portrait-assets,several-mods,battle-unit-assets,ability-list-assets}.json`.
-- Missing: edited text viewed in the `play` window, Windows run, command names and width warnings, about 1.2 GB peak memory at startup (AP-5), other palettes, item icons, unit sprites, maps, fonts, audio and events (AP-6), pack cache, mod menu, saves tied to mods and schema converters (AP-7).
+- Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save. Records `docs/changes/2026-12-1{2,4}-*.json`.
+- Missing: Windows run, command names and width warnings, about 1.2 GB peak memory at the first compile (AP-5), other palettes and interface art, song notes and instruments, events (AP-6), comparison profiles with mods and schema converters (AP-7).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ROM-DATA-FULL-EUR
@@ -79,10 +80,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: static pilot has 16 corroborated locations of 20, four unresolved; the EUR ability getter, three mode readers, part of callback 080C3648 and its conditional area checks are documented. Callback and area static proofs PASS. [Targeting evidence](../rom_data_targeting.md); 21 synthetic adapter tests PASS.
+- Verified: static pilot has 16 corroborated locations of 20, four unresolved; the EUR ability getter, three mode readers, bounded parts of callbacks 080C3648 and 080C2360, and conditional area checks are documented. Static proofs PASS. [Targeting evidence](../rom_data_targeting.md); 21 synthetic adapter tests PASS.
 - Missing: complete callback behavior, observed accepted and rejected targets, other area interactions, gameplay, Windows, device checks and native integration. Two USA reader mappings have only one caller vote. Real gameplay and device tests remain deferred by the user.
 - Risks: regional differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE. Old ability-key compatibility remains untested. [Field review](FFTADECOMP_FIELD_REVIEW.md).
-- Resume: choose an unexamined targeting callback or another handler for area code 64 after checking current asset ownership. Preserve completed callback and area evidence and continue independent static work.
+- Resume: choose the mode-0 area reader 080A372C or the remaining callback 080C27C0 after checking current asset ownership. Preserve completed callback and area evidence and keep real tests deferred.
 
 ### ANDROID-KEYBOARD-REMAP
 
@@ -190,8 +191,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
-- Last verified result: enemies of every battle and the ability lists of races, jobs and items as JSON; a changed enemy team and a White Monk casting Firaga seen in battle (Linux `runc`).
-- Remaining work: AP-6 icons, unit sprites, other palettes, maps, fonts, audio and events; small leftovers in AP-2..AP-5; mod menu, pack cache and saves (AP-7).
+- Last verified result: editable animations and new sprite frames, seen in a clan fight on Linux (b6be7ac1). Before it: load order in the menu and mods in debug copies (4586fad0), recordings and samples (6ceaadb9).
+- Remaining work: AP-6 events, song notes as MIDI, other palettes and interface art, animated map tiles; AP-7 comparison profiles with mods, schema converters; small leftovers in AP-2..AP-5.
 - Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
-- Next action: AP-7 cache of the compiled pack, then item icons as indexed PNG. Use a built pack, not a folder, for quick `runc` checks. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/fin/p3-a.ffstate` (battle, spell list), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272).
-- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-12-ability-list-assets.json. [Ability field review](FFTADECOMP_FIELD_REVIEW.md): `announcement` is named; legacy `ai_condition` acceptance is untested. [EUR targeting branches](../rom_data_targeting.md) are available.
+- Next action: first unchecked AP-7 and AP-6 items in the checklist. Tools in `stage/assets/tools`: `run2.sh` and `multi.py` (runc montages), `actsheet.py` (actions of a sprite), `vplay.sh` and `x.sh` (play window on a virtual display), `d.py`, `xr2.py`, `commit.sh`. Sound: `RECOMP_DUMP_AUDIO=prefix RECOMP_MP2K=1 recomp frames --state`. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272). Scripts that edit sources must keep CRLF files as they are.
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/changes/2026-12-14-mod-animations-and-new-frames.json. [Ability field review](FFTADECOMP_FIELD_REVIEW.md): `announcement` is named; legacy `ai_condition` acceptance is untested. [EUR targeting branches](../rom_data_targeting.md) are available.

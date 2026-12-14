@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "equal-pointer-targeting-callback",
+  "title": "Trace the EUR equal-pointer targeting callback",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the selected EUR mode-5 callback entry-state branches, shared self-target guard and conditional mode-0 candidate generation.",
+    "Clarify the scope of earlier mode-1 area findings in the targeting field review."
+  ],
+  "validation": [
+    "The protected static unit dref2-self-callback-decode-pqozr45l decoded the authenticated EUR callback window using the existing ARM/Thumb decoder.",
+    "Static proof dref2-self-callback-proof-24kr7qp1 passed, checking the entry dispatch, reused guard, later state update and conditional generator arguments against decoded instructions and prior selector evidence."
+  ],
+  "limitations": [
+    "Read-only static evidence covers only the documented callback paths. Full target acceptance, other handlers, area behavior, ordinary gameplay, Windows and device checks remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

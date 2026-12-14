@@ -33,9 +33,9 @@ gameplay or Windows validation is claimed here.
 [EUR reader review](../rom_data_targeting.md) found that 5 and 6 share the
 same branch in two routines, while another routine can select a different
 callback for mode 5. Mode 7 takes a separate branch in the first two routines.
-The linked review also covers part of the selected callback and its candidate
-generation. These observations describe static code paths. The resulting
-target shapes remain unknown.
+The linked review also covers parts of the selected callbacks and their
+candidate generation. These observations describe static code paths. The
+resulting target shapes remain unknown.
 
 The linked review also records conditional area checks and an iteration-bound
 case for code `64`, which the asset guide describes as whole-map. Its scope is

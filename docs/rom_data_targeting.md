@@ -68,6 +68,38 @@ the word at record `+0x10`, which the existing asset format names
 `self_target`. These observations apply to this callback path; they do not
 establish every rule for selecting the acting unit in the game.
 
+## Callback for equal input pointers
+
+For mode 5, when the selector's second and third input pointers are equal and
+the earlier ability checks pass with bit `0x40` of byte `+0x06` clear, the
+selector can choose `080C2360`. Its first argument is the same context. This
+callback dispatches on the unsigned halfword at context `+0x1B8`:
+
+| State on entry | Observed branch |
+|---|---|
+| `0` or `1` | Calls the same `080C1834` guard described above. A zero result returns `0` before the following scan. |
+| `2` | Enters a separate block with additional checks; it can call the candidate generator. |
+| `3` | Enters a separate block at `080C2646`. |
+| Other values | Returns `1` immediately. |
+
+With equal context pointers and `self_target` clear, the guard rejects states
+`0` and `1`. With that flag set, the guard can continue to other checks. For
+states `2` and `3`, the initial dispatch enters their blocks without calling
+this guard first; this alone does not establish whether the target succeeds.
+
+After the guard passes, the callback can scan entries and re-read the state.
+At that later update, a value of `1` is changed to `2`; any other value is
+changed to `1`. The callback then returns `1`. The state names and the effects
+of the intervening helpers remain unconfirmed.
+
+In the state-`2` block, when its preceding conditions pass, the callback
+copies the ability ID into a request and calls `080B82A4` with mode `0`. With
+the object override inactive, that generator uses `080B7B6C`. If it selects
+the line helper `080B8024`, mode `0` makes the helper call `080A372C` for a
+candidate. The mode-`1` path described below calls `080A396C` instead. The
+area-code observations for that mode-`1` path do not establish this callback's
+complete area behavior.
+
 ## Candidate-direction dispatch
 
 After the preceding checks pass, the callback can call `080B82A4` with its
@@ -164,6 +196,12 @@ on the decoded EUR instructions and the existing asset field definition.
 `dref2-area-static-proof-m90e975o` checks the mode and ability arguments,
 field selectors, conditions, height and distance branches, and iteration
 bounds. Its retained `proof.py` states the exact instruction assertions.
+
+The equal-input callback was decoded in
+`dref2-self-callback-decode-pqozr45l`. Static proof
+`dref2-self-callback-proof-24kr7qp1` checks its entry dispatch, shared guard,
+state update and conditional mode-`0` call against the decoded EUR windows.
+The earlier selector and guard proofs establish the pointer and field context.
 
 No scene, guest execution, Windows or device test was run for this analysis.
 The full callback behavior, final target acceptance and other uses of the two

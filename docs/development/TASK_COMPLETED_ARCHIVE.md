@@ -31048,3 +31048,11 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated EUR instructions document the selected candidate path's area-field checks, conditions and separate iteration bound; the field review flags the limited area-code-64 result for the asset owner.
 - Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-12-targeting-area-checks.json), static proof unit dref2-area-static-proof-m90e975o.
 - Limits: other handlers, final target acceptance and shapes, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-SELF-CALLBACK
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the selected equal-input callback's entry states, shared guard and conditional mode-0 candidate path.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-equal-pointer-targeting-callback.json), static proof unit dref2-self-callback-proof-24kr7qp1.
+- Limits: complete callback semantics, other handlers, area behavior, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.

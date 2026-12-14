@@ -14,6 +14,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Redraw and recolor the maps ([record](docs/changes/2026-12-14-map-picture-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Change the ground of maps, the places of units and the enemies of a battle ([record](docs/changes/2026-12-14-map-ground-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw the game font and add letters to it ([record](docs/changes/2026-12-14-font-assets.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Trace the EUR equal-pointer targeting callback ([record](docs/changes/2026-12-14-equal-pointer-targeting-callback.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Edit unit palettes as JSON ([record](docs/changes/2026-12-12-unit-palette-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Translate the save manager implementation plan ([record](docs/changes/2026-12-12-translate-save-manager-plan.json), [details](docs/changelog/2026-12.md))
 - 2026-12-12 — Trace EUR ability targeting modes through three readers ([record](docs/changes/2026-12-12-targeting-mode-readers.json), [details](docs/changelog/2026-12.md))
