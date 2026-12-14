@@ -169,6 +169,8 @@ pub struct MemView<'a> {
     pub ewram: &'a [u8],
     pub iwram: &'a [u8],
     pub resources: Option<&'a crate::rom_data::RuntimeResources>,
+    /// Mod data, which comes before everything else in ROM.
+    pub pack: Option<&'a crate::asset_pack::AssetPack>,
 }
 
 impl<'a> MemView<'a> {
@@ -184,8 +186,30 @@ impl<'a> MemView<'a> {
         region.get(off..off.checked_add(len)?)
     }
 
-    /// Read values through the typed audio owner while preserving RAM and raw-gap behavior.
+    /// True when every byte of a range can be read. Data of a pack is in one piece.
+    fn holds(&self, addr: u32, len: usize) -> bool {
+        let Some(last) = u32::try_from(len).ok().and_then(|len| addr.checked_add(len.checked_sub(1)?)) else { return false };
+        self.slice(addr, len).is_some() || [addr, last].into_iter().all(|at| self.packed(at, 1).is_some_and(|(pack, at)| pack.byte(at).is_some()))
+    }
+
+    fn packed(&self, addr: u32, len: usize) -> Option<(&'a crate::asset_pack::AssetPack, usize)> {
+        let at = (addr & 0x01ff_ffff) as usize;
+        self.pack.filter(|pack| matches!(addr >> 24, 0x08..=0x0d) && pack.touches(at, len)).map(|pack| (pack, at))
+    }
+
+    /// Read values as the game does: from the pack, then the typed audio owner, then ROM.
     pub fn bytes<const N: usize>(&self, addr: u32) -> Option<[u8; N]> {
+        let Some((pack, at)) = self.packed(addr, N) else { return self.unpacked(addr) };
+        let below = self.unpacked::<N>(addr);
+        let mut bytes = [0; N];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = pack.byte(at + i).or(below.map(|below| below[i]))?;
+        }
+        Some(bytes)
+    }
+
+    /// Read values through the typed audio owner while preserving RAM and raw-gap behavior.
+    fn unpacked<const N: usize>(&self, addr: u32) -> Option<[u8; N]> {
         let raw = self.slice(addr, N)?;
         if matches!(addr >> 24, 0x08..=0x0d) {
             if let Some(value) = self.resources.and_then(|r| r.audio_host_read::<N>((addr & 0x01ff_ffff) as usize, self.rom)) {
@@ -744,7 +768,7 @@ fn note_on(v: &mut Voice, mem: &MemView, ctype: u8, count: u32, wav: u32, count_
     } else {
         size as usize
     };
-    if mem.slice(wav + 16, bytes).is_none() {
+    if !mem.holds(wav + 16, bytes) {
         return false;
     }
     v.data = wav + 16;
@@ -877,6 +901,7 @@ mod tests {
         let (iwram, rom, _) = synth_guest();
         let ewram = vec![0u8; 0x4_0000];
         let mem = MemView {
+            pack: None,
             resources: None,
             rom: &rom,
             ewram: &ewram,
@@ -915,6 +940,7 @@ mod tests {
         iwram[s..s + 4].copy_from_slice(&0x6873_6D53u32.to_le_bytes());
         let ewram = vec![0u8; 0x4_0000];
         let mem = MemView {
+            pack: None,
             resources: None,
             rom: &rom,
             ewram: &ewram,
@@ -937,6 +963,7 @@ mod tests {
         iwram[s + 0x50 + 0x24..s + 0x50 + 0x28].copy_from_slice(&0x0500_0000u32.to_le_bytes());
         let ewram = vec![0u8; 0x4_0000];
         let mem = MemView {
+            pack: None,
             resources: None,
             rom: &rom,
             ewram: &ewram,
@@ -960,6 +987,7 @@ mod tests {
             *b = i as u8; // ramp 0..,  values < 128 stay positive
         }
         let mem = MemView {
+            pack: None,
             resources: None,
             rom: &rom,
             ewram: &ewram,
@@ -1003,6 +1031,7 @@ mod tests {
         rom[1] = 0xFF; // high nibble must be IGNORED (SDK never reads it)
         rom[2] = 0x12; // sample2 += LUT[1]=1, sample3 += LUT[2]=4
         let mem = MemView {
+            pack: None,
             resources: None,
             rom: &rom,
             ewram: &ewram,

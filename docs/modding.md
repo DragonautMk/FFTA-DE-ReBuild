@@ -1,6 +1,6 @@
 # Making mods: what works today
 
-Status on December 14, 2026, for the EUR ROM. A mod is a folder of small JSON files and PNG pictures. You write
+Status on December 14, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
@@ -25,13 +25,15 @@ This is an early version. It exists only in builds made from source, and field n
 | Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |
 | Maps | 162 | New drawings and colors, what stands in front of the units, height of each cell, walls, water |
+| Music and sounds | 45 songs, 409 effects, 277 samples | Your own recordings, new battle music, another sound for an instrument |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The order and speed of animations, music, sounds and events.
+- The order and speed of animations, and events.
+- The notes of the original songs. You can replace a song with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
 - The USA and Japanese ROMs.
@@ -221,6 +223,21 @@ The back is the map itself. The front is for what covers units, and `data/maps.j
 `battles` in that file tells you which battles use a map; it is often more than one.
 [Example with an object, colors and limits](asset_pack.md#change-the-picture-of-a-map).
 
+### Music
+
+Save your track as a WAV and name it after the song: `audio/songs/0011.wav` is the most common battle music. Put a part
+that plays only once at the start in a second file:
+
+```text
+my-mod/
+  audio/songs/0011_intro.wav
+  audio/songs/0011.wav
+```
+
+The second file repeats for as long as the battle lasts. `music` in the exported `data/battles.json` tells the song of each battle. To add a
+song instead of replacing one, use a free number such as `0050.wav` and write it as the `music` of your battle.
+[All the rules](asset_pack.md#change-the-music).
+
 ### Mission rewards and recruits
 
 In `data/missions.json`:
@@ -382,7 +399,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A recording as battle music, and rewritten samples, checked by measuring the sound |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -394,4 +411,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Animations, sounds and events. See the [plan](development/ASSET_PIPELINE_TODO.md).
+Animations, the notes of the songs, and events. See the [plan](development/ASSET_PIPELINE_TODO.md).

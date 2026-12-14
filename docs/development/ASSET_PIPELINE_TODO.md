@@ -162,8 +162,10 @@ in game.
 - [ ] Maps: pictures of animated tiles (running water), and more than one picture for the same squares over time.
 - [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
   [Format](../asset_pack.md#change-the-font).
-- [ ] **Audio:** samples as WAV with loop points, songs as event lists.
-  First edit: one instrument.
+- [x] **Audio, sounds:** 277 samples as WAV with loop points, and recordings that replace songs or use free numbers.
+  Checked in a battle by measuring the output. [Format](../asset_pack.md#change-the-music).
+- [ ] Audio, notes: export songs as MIDI and accept them back, instruments (volume curve, keys, simple waves) as JSON.
+- [ ] Audio: hear a recording stop and come back after another song, in the normal window.
 - [ ] **Events:** named commands with typed arguments; unknown ones kept raw.
   First edit: one dialogue reference.
 

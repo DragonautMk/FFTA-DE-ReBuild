@@ -11,6 +11,7 @@ use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSou
 
 mod asset_files;
 mod asset_images;
+mod asset_sounds;
 mod assets;
 mod mods;
 mod mod_cache;
@@ -378,7 +379,7 @@ frame hashes, print MATCH or MISMATCH (exit code follows)."),
         "--hist           print a hot-PC histogram at exit",
         "--bios FILE      execute a real 16 KB BIOS image (boot from the reset vector; no HLE)",
     ], "Headless interpreter run; the conformance-suite driver (a pass parks with r12=0)."),
-    ("frames", "recomp frames <rom> [--frames N] [--out img.ppm] [--keys MASK] [--demo] [--input file] [--sav file] [--bios file]", &[
+    ("frames", "recomp frames <rom> [--frames N] [--out img.ppm] [--keys MASK] [--demo] [--input file] [--sav file] [--state file] [--bios file]", &[
         "--rom-data         prepare and consume source-verified decoded base game data",
         "--assets PATH      use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders",
         "--frames N      frames to run (default 600)",
@@ -387,6 +388,7 @@ frame hashes, print MATCH or MISMATCH (exit code follows)."),
         "--demo          deterministic demo input: periodic Start, then A taps",
         "--input FILE    replay a recorded input script (see play's RECOMP_RECORD_INPUT)",
         "--sav FILE      preload a save file",
+        "--state FILE    start from a snapshot",
         "--bios FILE     execute a real 16 KB BIOS image (boot from the reset vector; no HLE)",
     ], "Headless boot to frame N on the interpreter; prints the frame hash plus \
 boot diagnostics (DISPCNT/PC/SWI and live disassembly at PC)."),
@@ -771,6 +773,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     let mut input: Option<InputScript> = None; // recorded-session replay
     let mut sav: Option<String> = None; // load backup media before boot
     let mut bios: Option<Vec<u8>> = None; // real-BIOS execution (no HLE)
+    let mut state: Option<String> = None;
 
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -793,6 +796,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
                 )?)
             }
             "--sav" => sav = Some(it.next().ok_or("--sav needs a value")?.to_string()),
+            "--state" => state = Some(it.next().ok_or("--state needs a value")?.to_string()),
             "--bios" => bios = Some(load_bios_file(it.next().ok_or("--bios needs a value")?)?),
             other if rom_path.is_none() => rom_path = Some(other.to_string()),
             other => return Err(format!("unexpected argument {other:?}")),
@@ -811,6 +815,11 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
         eprintln!("loaded {p}");
     }
 
+    if let Some(path) = &state {
+        save_state::load_with_history(&mut m, Path::new(path))?;
+    }
+    // Recorded keys count from the start of this run.
+    let first = m.bus.frames;
     // Diagnostic (RECOMP_DUMP_AUDIO=<prefix>): capture the full audio taps
     // headless — <prefix>.mixed.wav / .psg.wav (PCM16 mono @ tap rate)
     // and <prefix>.fifoN.bin ((i8 sample, u32le period) DAC events).
@@ -848,8 +857,8 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
             m.bus.keys = demo_keys(m.bus.frames);
         }
         if let Some(s) = &input {
-            m.bus.keys = s.keys_at(m.bus.frames);
-            let frame=m.bus.frames;s.apply_mouse(&mut m.bus,frame)?;
+            m.bus.keys = s.keys_at(m.bus.frames - first);
+            let frame=m.bus.frames - first;s.apply_mouse(&mut m.bus,frame)?;
         }
         if let Some(a) = watch {
             use gba_core::Bus as _;

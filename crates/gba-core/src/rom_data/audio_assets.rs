@@ -1,0 +1,384 @@
+//! Sounds in editable form: the samples of the instruments, and recordings that take the place of
+//! songs. Format: docs/asset_pack.md.
+use super::audio_directory::AudioDirectory;
+use super::audio_sequences::{AudioSequences, Code};
+use super::audio_tones::{AudioTones, PcmWave};
+use crate::asset_pack::{Extension, Segment};
+use std::collections::BTreeMap;
+
+pub const SAMPLES_FOLDER: &str = "audio/samples";
+pub const SONGS_FOLDER: &str = "audio/songs";
+const ROM: u32 = 0x0800_0000;
+/// The game mixes this many samples for each frame, so a sound can only start at their multiples.
+const FRAME: usize = 264;
+/// Samples in a second, from the length of a frame.
+const RATE: f64 = FRAME as f64 * 16_777_216.0 / 280_896.0;
+/// A recording is cut into notes of at least this many frames. The game forgets the notes that
+/// play when it stops the music, and the next one is where the music comes back.
+const NOTE_FRAMES: usize = 240;
+/// Instruments in a bank.
+const PROGRAMS: usize = 128;
+/// Frames written after the end of a note, which the next one replaces in time.
+const MARGIN: usize = 1;
+const LOOPED: u16 = 0x4000;
+/// Lengths a wait can have, as command numbers from 0x80.
+const WAITS: [usize; 49] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 30, 32, 36, 40,
+    42, 44, 48, 52, 54, 56, 60, 64, 66, 68, 72, 76, 78, 80, 84, 88, 90, 92, 96,
+];
+
+/// A sound as its file holds it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sound {
+    /// Samples in a second.
+    pub rate: u32,
+    /// Values from -1 to 1. One list for each channel, all with the same length.
+    pub channels: Vec<Vec<f32>>,
+    /// First and last sample of the part that repeats.
+    pub repeat: Option<(usize, usize)>,
+}
+impl Sound {
+    pub fn len(&self) -> usize {
+        self.channels.first().map_or(0, Vec::len)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    fn mono(&self) -> Vec<f32> {
+        let count = self.channels.len() as f32;
+        (0..self.len()).map(|i| self.channels.iter().map(|c| c[i]).sum::<f32>() / count).collect()
+    }
+    fn check(&self) -> Result<(), String> {
+        let length = self.len();
+        if !(1..=2).contains(&self.channels.len()) || self.channels.iter().any(|c| c.len() != length) {
+            return Err("expected one or two channels".into());
+        }
+        if length < 2 {
+            return Err("the sound is empty".into());
+        }
+        if !(1000..=192_000).contains(&self.rate) {
+            return Err(format!("{} samples in a second; expected 1000 to 192000", self.rate));
+        }
+        match self.repeat {
+            Some((first, last)) if first >= last || last >= length => Err("the part that repeats is outside the sound".into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Sample number to its new sound.
+pub type Samples = BTreeMap<usize, Sound>;
+/// A recording, and what plays once before it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recording {
+    pub intro: Option<Sound>,
+    pub main: Option<Sound>,
+}
+/// Song number to its recording.
+pub type Recordings = BTreeMap<usize, Recording>;
+
+pub fn sample_name(id: usize) -> String {
+    format!("{SAMPLES_FOLDER}/{id:04}.wav")
+}
+/// Song number of a recording, and whether it is the part before.
+pub fn song_place(name: &str) -> Option<(usize, bool)> {
+    let stem = name.strip_prefix(SONGS_FOLDER)?.strip_prefix('/')?.strip_suffix(".wav")?;
+    let (digits, intro) = stem.strip_suffix("_intro").map_or((stem, false), |digits| (digits, true));
+    let id = digits.parse().ok().filter(|id| format!("{id:04}") == digits)?;
+    Some((id, intro))
+}
+
+fn byte(value: f32) -> u8 {
+    (value * 128.0).round().clamp(-128.0, 127.0) as i8 as u8
+}
+fn wave(flags: u16, frequency: u32, loop_start: usize, length: usize, samples: impl Iterator<Item = u8>) -> Vec<u8> {
+    let mut bytes = vec![0, 0];
+    bytes.extend(flags.to_le_bytes());
+    for word in [frequency, loop_start as u32, length as u32] {
+        bytes.extend(word.to_le_bytes());
+    }
+    bytes.extend(samples);
+    bytes
+}
+
+pub struct Audio {
+    directory: AudioDirectory,
+    tones: AudioTones,
+    sequences: AudioSequences,
+}
+impl Audio {
+    pub fn new(directory: AudioDirectory, tones: AudioTones, sequences: AudioSequences) -> Result<Self, String> {
+        directory.validate()?;
+        tones.validate()?;
+        // The game must know the waits that recordings use.
+        if sequences.driver.clocks.iter().map(|clock| usize::from(*clock)).ne(WAITS) {
+            return Err("unexpected music clocks".into());
+        }
+        Ok(Self { directory, tones, sequences })
+    }
+    pub fn sample_count(&self) -> usize {
+        self.tones.pcm_waves.len()
+    }
+    pub fn export_sample(&self, id: usize) -> Option<Sound> {
+        let wave = self.tones.pcm_waves.get(id)?;
+        Some(Sound {
+            rate: rate(wave),
+            channels: vec![wave.samples.iter().map(|s| f32::from(*s) / 128.0).collect()],
+            repeat: (wave.flags & LOOPED != 0).then(|| (wave.loop_start as usize, wave.samples.len() - 1)),
+        })
+    }
+    /// True when a song repeats instead of ending.
+    fn repeats(&self, header: u16) -> bool {
+        self.sequences.tracks.iter().filter(|track| track.directory_header == header).any(|track| {
+            let rest = self.sequences.instructions.iter().skip(track.entry as usize);
+            rest.map(|i| &i.code).find(|code| matches!(code, Code::End | Code::Jump { .. })).is_some_and(|code| *code != Code::End)
+        })
+    }
+
+    pub fn build(&self, samples: &Samples, recordings: &Recordings, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+        let (mut segments, mut errors) = (Vec::new(), Vec::new());
+        for (id, sound) in samples {
+            if let Err(error) = self.build_sample(*id, sound, extension, &mut segments) {
+                errors.push(format!("{}: {error}", sample_name(*id)));
+            }
+        }
+        for (id, recording) in recordings {
+            if let Err(error) = self.build_recording(*id, recording, extension, &mut segments) {
+                errors.push(format!("{SONGS_FOLDER}/{id:04}.wav: {error}"));
+            }
+        }
+        if errors.is_empty() { Ok(segments) } else { Err(errors) }
+    }
+
+    fn build_sample(&self, id: usize, sound: &Sound, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+        let original = self.tones.pcm_waves.get(id).ok_or("no such sample")?;
+        sound.check()?;
+        let mut samples: Vec<u8> = sound.mono().into_iter().map(byte).collect();
+        let looped = original.flags & LOOPED != 0;
+        let start = match sound.repeat {
+            Some((first, last)) => {
+                samples.truncate(last + 1);
+                Some(first)
+            }
+            // Many editors drop the loop.
+            None if looped && samples.len() == original.samples.len() => Some(original.loop_start as usize),
+            None if looped => {
+                return Err(format!(
+                    "the original repeats from sample {}, and this file does not say what to repeat; mark the loop in an editor that saves it, or keep the length of {} samples",
+                    original.loop_start,
+                    original.samples.len()
+                ))
+            }
+            None => None,
+        };
+        let frequency = if sound.rate == rate(original) { original.frequency_word } else { sound.rate * 1024 };
+        let flags = if start.is_some() { original.flags | LOOPED } else { original.flags & !LOOPED };
+        let length = samples.len();
+        // A sample that plays once keeps its unused loop start, so that an unchanged file changes nothing.
+        let first = start.unwrap_or((original.loop_start as usize).min(length));
+        // The game reads one sample more to smooth the last one.
+        let after = match original.interpolation_endpoint {
+            Some(after) if samples.iter().copied().eq(original.samples.iter().map(|s| *s as u8)) => after as u8,
+            _ => samples[start.unwrap_or(length - 1)],
+        };
+        let room = original.source_bytes();
+        let mut bytes = wave(flags, frequency, first, length, samples.into_iter().chain([after]));
+        bytes[..2].copy_from_slice(&original.header_type.to_le_bytes());
+        if bytes.starts_with(&room) {
+            return Ok(());
+        }
+        if bytes.len() <= room.len() {
+            segments.push(Segment { offset: original.source_offset, bytes });
+            return Ok(());
+        }
+        let place = ROM + extension.add(segments, bytes)?;
+        for tone in &original.tone_ids {
+            let tone = self.tones.tone(*tone).ok_or("a missing instrument uses it")?;
+            segments.push(Segment { offset: tone.source_offset + 4, bytes: place.to_le_bytes().to_vec() });
+        }
+        Ok(())
+    }
+
+    fn build_recording(&self, id: usize, recording: &Recording, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+        let song = self.directory.songs.get(id).ok_or("no such song")?;
+        let header = self.directory.header(song.header_id).ok_or("no such song")?;
+        let main = recording.main.as_ref().ok_or("the part that plays after the intro is missing")?;
+        for sound in recording.intro.iter().chain([main]) {
+            sound.check()?;
+        }
+        let repeats = recording.intro.is_some() || self.repeats(header.id);
+        let (channels, start) = mix(recording.intro.as_ref(), main, repeats)?;
+        let frames = channels[0].len() / FRAME;
+
+        // First frame of each note. The part that repeats starts with one.
+        let parts = [Some(0..start.unwrap_or(frames)), start.map(|start| start..frames)];
+        let notes = |length: usize| {
+            parts.iter().flatten().flat_map(|part| part.clone().step_by(length).map(|at| at..part.end.min(at + length))).collect::<Vec<_>>()
+        };
+        let mut length = NOTE_FRAMES;
+        while notes(length).len() * channels.len() > PROGRAMS {
+            length += NOTE_FRAMES / 4;
+        }
+        let notes = notes(length);
+
+        // Quiet recordings use the whole range of a sample, and the volume makes them quiet again.
+        let peak = channels.iter().flatten().fold(0f32, |peak, s| peak.max(s.abs())).clamp(1.0 / 128.0, 1.0);
+        let volume = (127.0 * peak).ceil();
+        let gain = 127.0 / volume;
+
+        let mut tones = Vec::new();
+        for samples in &channels {
+            for note in &notes {
+                // What follows the last note is what plays next: the part that repeats, or silence.
+                let after = (note.end..note.end + MARGIN).map(|frame| match start {
+                    Some(start) if frame >= frames => Some(start + (frame - frames) % (frames - start)),
+                    _ => (frame < frames).then_some(frame),
+                });
+                let frame = |frame: Option<usize>| {
+                    (0..FRAME).map(move |i| frame.map_or(0, |frame| byte(samples[frame * FRAME + i] * gain)))
+                };
+                let data = note.clone().map(Some).chain(after).flat_map(frame).chain([0]);
+                let length = (note.len() + MARGIN) * FRAME;
+                let place = ROM + extension.add(segments, wave(0, RATE.round() as u32 * 1024, 0, length, data))?;
+                // Played at the rate of the mixer, at once, and cut at once.
+                tones.extend([8, 60, 0, 0]);
+                tones.extend(place.to_le_bytes());
+                tones.extend([255, 0, 255, 0]);
+            }
+        }
+        let bank = ROM + extension.add(segments, tones)?;
+        let mut tracks = Vec::new();
+        // One track for each side, also when they play the same: a single one is quieter than the
+        // music of the game. The game itself plays the average of the sides.
+        for (side, pan) in [(0, 0), (1, 127)] {
+            let channel = side.min(channels.len() - 1);
+            // Music must not lose its only notes to the sounds of a battle.
+            let priority = if song.player_index == 0 { 255 } else { 0 };
+            // One tick for each frame.
+            let mut bytes = vec![0xbc, 0, 0xbb, 75, 0xba, priority, 0xbe, volume as u8, 0xbf, pan];
+            let mut back = None;
+            for (number, note) in notes.iter().enumerate() {
+                if start == Some(note.start) {
+                    back = Some(bytes.len() as u32);
+                }
+                bytes.extend([0xbd, (channel * notes.len() + number) as u8, 0xcf, 60, 127]);
+                let mut ticks = note.len();
+                while ticks > 0 {
+                    let wait = WAITS.iter().rposition(|wait| *wait <= ticks).unwrap();
+                    bytes.push(0x80 + wait as u8);
+                    ticks -= WAITS[wait];
+                }
+                bytes.extend([0xce, 60]);
+            }
+            let jump = back.map(|back| (bytes.len() + 1, back));
+            match jump {
+                Some(_) => bytes.extend([0xb2, 0, 0, 0, 0]),
+                None => bytes.push(0xb1),
+            }
+            let place = ROM + extension.add(segments, bytes)?;
+            if let Some((at, back)) = jump {
+                segments.last_mut().unwrap().bytes[at..at + 4].copy_from_slice(&(place + back).to_le_bytes());
+            }
+            tracks.push(place);
+        }
+        // Music turns off the echo of the song before; other sounds leave it alone.
+        let echo = if song.player_index == 0 { 0x80 } else { header.reverb };
+        let mut bytes = vec![tracks.len() as u8, 0, header.priority, echo];
+        bytes.extend(bank.to_le_bytes());
+        bytes.extend(tracks.iter().flat_map(|track| track.to_le_bytes()));
+        let place = ROM + extension.add(segments, bytes)?;
+        segments.push(Segment { offset: song.source_offset, bytes: place.to_le_bytes().to_vec() });
+        Ok(())
+    }
+}
+
+fn rate(wave: &PcmWave) -> u32 {
+    (f64::from(wave.frequency_word) / 1024.0).round() as u32
+}
+
+/// The whole recording at the rate of the game, in whole frames, and the frame where it starts again.
+fn mix(intro: Option<&Sound>, main: &Sound, repeats: bool) -> Result<(Vec<Vec<f32>>, Option<usize>), String> {
+    let before = intro.map_or(0, Sound::len);
+    if intro.is_some_and(|intro| intro.rate != main.rate) {
+        return Err("the intro has another sample rate".into());
+    }
+    let repeat = main.repeat.or(repeats.then(|| (0, main.len() - 1)));
+    let end = before + repeat.map_or(main.len(), |(_, last)| last + 1);
+    let start = repeat.map(|(first, _)| before + first);
+    let count = intro.iter().map(|intro| intro.channels.len()).chain([main.channels.len()]).max().unwrap();
+    let mut step = f64::from(main.rate) / RATE;
+    // Whole frames: the part that repeats changes its speed a little, and silence fills the rest.
+    let mut body = 0;
+    if let Some(start) = start {
+        let frames = ((end - start) as f64 / step / FRAME as f64).round().max(1.0);
+        if (end - start) as f64 / step < (FRAME * 30) as f64 {
+            return Err("the part that repeats is shorter than half a second".into());
+        }
+        step = (end - start) as f64 / (frames * FRAME as f64);
+        body = frames as usize;
+    }
+    let first = (start.unwrap_or(end) as f64 / step).ceil() as usize;
+    let first_frames = first.div_ceil(FRAME);
+    // With a start, silence goes before, so that the start falls on a frame.
+    let silence = if start.is_some() { (first_frames * FRAME) as f64 - start.unwrap() as f64 / step } else { 0.0 };
+    let length = (first_frames + body) * FRAME;
+    let filter = Filter::new(step);
+    let mut channels: Vec<Vec<f32>> = (0..count)
+        .map(|channel| {
+            let part = |sound: &Sound, at: usize| sound.channels[channel.min(sound.channels.len() - 1)][at];
+            let source = |at: isize| {
+                let mut at = usize::try_from(at).ok()?;
+                if at >= end {
+                    at = start? + (at - end) % (end - start?);
+                }
+                Some(match intro {
+                    Some(intro) if at < before => part(intro, at),
+                    _ => part(main, at - before),
+                })
+            };
+            (0..length).map(|i| filter.at((i as f64 - silence) * step, &source)).collect()
+        })
+        .collect();
+    // Two equal channels would take twice the space.
+    if count == 2 && channels[0].iter().zip(&channels[1]).all(|(a, b)| (a - b).abs() < 1.0 / 512.0) {
+        channels.pop();
+    }
+    Ok((channels, start.map(|_| first_frames)))
+}
+
+/// Changes the rate of a sound, leaving out what the new rate cannot hold.
+struct Filter {
+    /// Half of a windowed sinc.
+    table: Vec<f32>,
+    /// Part of the source range that is kept.
+    cutoff: f64,
+}
+impl Filter {
+    const CROSSINGS: usize = 24;
+    const STEPS: usize = 256;
+    fn new(step: f64) -> Self {
+        let size = Self::CROSSINGS * Self::STEPS;
+        let table = (0..=size + 1).map(|i| {
+            let x = std::f64::consts::PI * i as f64 / Self::STEPS as f64;
+            let sinc = if i == 0 { 1.0 } else { x.sin() / x };
+            let window = (std::f64::consts::FRAC_PI_2 * i as f64 / size as f64).cos().powi(2);
+            if i >= size { 0.0 } else { (sinc * window) as f32 }
+        });
+        Self { table: table.collect(), cutoff: if step > 1.0 { 0.96 / step } else { 1.0 } }
+    }
+    fn at(&self, position: f64, source: &impl Fn(isize) -> Option<f32>) -> f32 {
+        let reach = Self::CROSSINGS as f64 / self.cutoff;
+        let mut sum = 0.0;
+        for at in (position - reach).ceil() as isize..=(position + reach).floor() as isize {
+            let Some(value) = source(at) else { continue };
+            let place = (at as f64 - position).abs() * self.cutoff * Self::STEPS as f64;
+            let (index, rest) = (place as usize, place.fract() as f32);
+            sum += value * (self.table[index] + (self.table[index + 1] - self.table[index]) * rest);
+        }
+        sum * self.cutoff as f32
+    }
+}
+
+#[cfg(test)]
+#[path = "audio_assets_tests.rs"]
+mod tests;

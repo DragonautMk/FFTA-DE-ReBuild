@@ -48,6 +48,7 @@ fn probe_capture_and_instruction_fetch(rom: &[u8]) {
     assert_eq!(machine.bus.read8(0x0a000000), rom[0]);
     assert_eq!(machine.bus.read8(0x0c000000), rom[0]);
     let view = gba_core::mp2k::MemView {
+        pack: None,
         rom: &machine.bus.rom,
         ewram: &machine.bus.ewram,
         iwram: &machine.bus.iwram,

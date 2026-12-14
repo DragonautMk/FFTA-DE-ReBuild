@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-recordings-and-samples",
+ "title": "Mods can replace music with recordings and change samples",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`audio/songs/NNNN.wav`, with an optional `NNNN_intro.wav`, replaces any of the 640 songs and sounds, or fills a free song number.",
+  "`recomp assets export` writes the 277 samples as WAV with their loops; edited ones are built back, also when longer.",
+  "The Enhanced audio mixer reads modified and relocated sounds from the asset pack.",
+  "`recomp frames` accepts `--state`, so its sound capture can start from a snapshot."
+ ],
+ "validation": [
+  "gba-core audio tests: 5 new ones and the mixer's 7 pass. recomp `asset` and `mods` filters: 35 passed.",
+  "An unedited export of the 277 samples builds an empty pack.",
+  "Linux, `recomp frames`, clan fight: a recording with an intro repeats without a gap under the battle sounds; volume close to the original; Enhanced mixer proven at correlation 0.98.",
+  "272 samples rewritten at twice the rate and length give the same sound, correlation 0.998."
+ ],
+ "limitations": [
+  "Measured, not listened to. Not tried in the normal window, on Windows or under Wine.",
+  "Music stopped and resumed by the game was not tried with a recording.",
+  "Notes and instruments of the original songs are not editable."
+ ],
+ "files": [
+  "crates/gba-core/src/mp2k.rs",
+  "crates/gba-core/src/mem.rs",
+  "crates/gba-core/src/gax.rs",
+  "crates/gba-core/src/rdrv.rs",
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/audio_assets.rs",
+  "crates/gba-core/src/rom_data/audio_assets_tests.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/asset_sounds.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "crates/recomp/src/rom_data/physical_audio_bank_tests.rs",
+  "crates/recomp/src/rom_data/audio_driver_runtime_tests.rs",
+  "crates/recomp/src/rom_data/conditional_audio_note_tests.rs",
+  "crates/recomp/src/rom_data/audio_tone_runtime_tests.rs",
+  "crates/recomp/src/rom_data/audio_sequence_runtime_tests.rs",
+  "crates/recomp/src/rom_data/host_rom_read_audit_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

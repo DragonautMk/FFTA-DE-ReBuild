@@ -6,8 +6,8 @@ start with [Making mods](modding.md). Plan and open work:
 [asset pipeline checklist](development/ASSET_PIPELINE_TODO.md).
 
 ```text
-verified dataset  ->  asset files (JSON, PNG)  ->  pack  ->  game
-   read-only           people edit these      recomp assets build      --assets PACK
+verified dataset  ->  asset files (JSON, PNG, WAV)  ->  pack  ->  game
+   read-only           people edit these           recomp assets build      --assets PACK
 ```
 
 ## Compatibility rules
@@ -655,6 +655,45 @@ are free for new alphabets. The squares after 3174 must stay empty; the number o
 Two mods can draw different letters of one sheet. When both give the same character to different letters,
 the build stops and names them.
 
+## Change the music
+
+`audio/songs/0036.wav` replaces song 36 with a recording. The folder is not part of an export, because the
+game has no recordings: its songs are notes for the [instruments](#change-a-sound). `music` in
+[`data/battles.json`](#change-the-units-of-a-battle) tells the song of each battle.
+
+- **File:** PCM WAV, 8 to 32 bits or floating point, one or two channels, 1,000 to 192,000 samples in a second. The game
+  plays 15,768 in a second with 8 bits, so sounds above 7,500 Hz are lost.
+- **Repeating:** a song that repeats in the original plays your file again and again. To play a part only once at the
+  start, put it in `0036_intro.wav`, with the same sample rate. A loop that an editor saved in the WAV
+  (`smpl` chunk) works too, and then what follows the loop is not played. The part that repeats lasts at least half a second.
+- **Songs that end:** 2, 3, 4, 5, 6, 8, 10, 13, 16, 23, 32, 42, 47 and 48 play once, unless the file has an intro or a loop.
+- **Volume:** a file as loud as a normal music track is about as loud as the original songs. The game cuts what is too
+  loud, so leave room for the sounds of a battle.
+- **Two channels** are heard with **Enhanced** [audio](audio_controls.md). The game's own mixer plays their average.
+  They take twice the space, unless they are equal.
+- **Space:** one channel takes about 0.95 MB for a minute. All the larger data of all active mods shares 16 MiB, so about 17 minutes.
+- **New songs:** numbers 1, 18, 43, 44, 46 and 50 to 99 are free. Give them a recording and choose them as `music`.
+
+Songs 0 to 99 are music, with 169 to 199, 247, 248, 265 to 274 and 512 to 599 empty; the others are sounds, such as
+steps and spells. A recording can replace a sound in the same way.
+
+Two mods that replace the same song are a conflict, and the later one gives both the song and its intro.
+
+## Change a sound
+
+`audio/samples/0000.wav` to `0276.wav` are the pieces of sound that instruments and effects are made of. One can serve
+several instruments and songs. They are exported with 8 bits, as the game has them, and any WAV described above is accepted back.
+Two channels become one.
+
+- The sample rate of the file sets its pitch. Saving the same sound at another rate keeps the pitch.
+- 129 samples repeat a part of themselves while the note lasts. The file holds that part as a loop (`smpl` chunk), and
+  everything after it is left out. Some editors drop the loop: the build then keeps the original one if the length is the same,
+  and otherwise stops and tells you.
+- To play once a sample that repeats, end it with some silence and loop the silence.
+- A longer sample is fine. It moves to the shared space.
+
+Two mods can change different samples. The volume curve of an instrument, its notes and the four simple wave sounds are not editable yet.
+
 ## Text tables
 
 Locales are `en`, `fr`, `de`, `it`, `es`. Entry numbers are the same in all five.
@@ -705,6 +744,12 @@ the cartridge. Longer text therefore never overwrites its neighbours.
 | Strings | the edited string | its 32-bit table entry |
 | Archives | the whole archive, rebuilt | the root literal of the original selector routine |
 | Dialogue | the whole bank, rebuilt | every top and variant offset that selects the bank |
+| Samples | a sample longer than the original | the wave pointer of each instrument that uses it |
+| Recordings | notes of at least 4 seconds, their instruments, two tracks and a header | the entry of the song in the song directory |
+
+A recording is a row of notes that follow each other without a gap, because the game forgets the notes that
+play when it stops the music. Each note starts on a frame, 264 samples. The part that repeats is therefore stretched or
+shortened by at most half a frame.
 
 Edited programs are stored uncompressed and keep their other header bits. Unchanged programs
 in a rebuilt archive keep their exact source bytes.
@@ -800,6 +845,11 @@ different ROM is refused.
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
   copies: [Color Mode palettes](rom_data_color_palettes.md#who-uses-each-palette).
+- Audio, in `recomp frames` on Linux: a recording with an intro replaced song 36 in a clan fight. The intro played once, the
+  rest repeated for 40 seconds without a gap, and the sounds of the battle played over it. A recording of the original
+  music had nearly the same volume as the original, and the Enhanced mixer accepted it (correlation 0.98). With 272 samples
+  rewritten at twice the rate and length the same scene sounds the same (correlation 0.998). The
+  exported 277 samples give an empty pack.
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
@@ -815,5 +865,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window.
 - No Windows or Wine run of this feature.
-- Palettes of the interface and of effects, audio and events.
+- Palettes of the interface and of effects, notes and instruments of the songs, and events.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

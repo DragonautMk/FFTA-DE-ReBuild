@@ -3,6 +3,7 @@
 use crate::asset_files::{self, FolderEdits};
 use crate::{mod_cache, mods, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
+use gba_core::rom_data::audio_assets::Audio;
 use gba_core::rom_data::font_assets::Font;
 use gba_core::rom_data::icon_assets::{self, Choice, Icons};
 use gba_core::rom_data::item_assets;
@@ -96,6 +97,7 @@ pub struct Dataset {
     font: OnceCell<Font>,
     maps: OnceCell<Maps>,
     map_pictures: OnceCell<Pictures>,
+    audio: OnceCell<Audio>,
 }
 impl Dataset {
     pub fn maps(&self) -> Result<&Maps, String> {
@@ -118,6 +120,15 @@ impl Dataset {
             });
         }
         Ok(self.map_pictures.get().unwrap())
+    }
+    pub fn audio(&self) -> Result<&Audio, String> {
+        if self.audio.get().is_none() {
+            let directory = self.manifest.load(&self.directory, "audio.m4a-directory")?;
+            let tones = self.manifest.load(&self.directory, "audio.m4a-tones")?;
+            let sequences = self.manifest.load(&self.directory, "audio.m4a-sequences")?;
+            let _ = self.audio.set(Audio::new(directory, tones, sequences)?);
+        }
+        Ok(self.audio.get().unwrap())
     }
     pub fn font(&self) -> Result<&Font, String> {
         if self.font.get().is_none() {
@@ -287,6 +298,7 @@ impl Dataset {
             font: OnceCell::new(),
             maps: OnceCell::new(),
             map_pictures: OnceCell::new(),
+            audio: OnceCell::new(),
         };
         dataset.icons = dataset.read_icons(&indexed)?;
         Ok(dataset)
@@ -496,6 +508,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             None
         }
     };
+    if !edits.samples.is_empty() || !edits.recordings.is_empty() {
+        let audio = dataset.audio().map_err(|e| vec![e])?;
+        parts.push(audio.build(&edits.samples, &edits.recordings, &mut extension));
+    }
     // Reading the maps takes time, so only for who needs them.
     if !edits.map_layers.is_empty() || !edits.map_palettes.is_empty() {
         let pictures = dataset.map_pictures().map_err(|e| vec![e])?;

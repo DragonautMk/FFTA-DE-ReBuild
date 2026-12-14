@@ -336,6 +336,7 @@ fn european_audio_tones_managed_authentication_alias_and_lifecycle() {
     );
     assert_eq!(stats.cgb_mask, 3);
     let view = MemView {
+        pack: None,
         rom: &m.bus.rom,
         ewram: &m.bus.ewram,
         iwram: &m.bus.iwram,
@@ -846,6 +847,7 @@ fn european_audio_tones_guest_native_shadow_and_source_boundaries() {
     for wave in &data.pcm_waves {
         if let Some(v) = wave.interpolation_endpoint {
             let view = MemView {
+                pack: None,
                 rom: &decoded.bus.rom,
                 ewram: &decoded.bus.ewram,
                 iwram: &decoded.bus.iwram,
@@ -862,6 +864,7 @@ fn european_audio_tones_guest_native_shadow_and_source_boundaries() {
     for value in [7, 99] {
         ram[20] = value;
         let view = MemView {
+            pack: None,
             rom: &decoded.bus.rom,
             ewram: &ram,
             iwram: &decoded.bus.iwram,
@@ -871,6 +874,7 @@ fn european_audio_tones_guest_native_shadow_and_source_boundaries() {
     }
     decoded.bus.rom[raw] ^= 0x5a;
     let view = MemView {
+        pack: None,
         rom: &decoded.bus.rom,
         ewram: &ram,
         iwram: &decoded.bus.iwram,

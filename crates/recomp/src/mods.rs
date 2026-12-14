@@ -3,6 +3,7 @@
 use crate::asset_files::{self, Files};
 use crate::asset_images;
 use crate::assets::{self, Dataset};
+use gba_core::rom_data::audio_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -429,6 +430,24 @@ fn merge(
     let mut result = Files::new();
     for (id, files) in mods {
         for (name, bytes) in files {
+            if let Some((song, _)) = audio_assets::song_place(&name) {
+                // The intro and the rest of a recording come from the same mod.
+                let place = format!("{}/{song:04}.wav", audio_assets::SONGS_FOLDER);
+                if merger.owners.get(&place) != Some(&id) {
+                    let old = |name: &String| audio_assets::song_place(name).is_some_and(|(other, _)| other == song);
+                    merger.claim(&place, &id, Some(false));
+                    result.retain(|name, _| !old(name));
+                }
+                result.insert(name, bytes);
+                continue;
+            }
+            if name.ends_with(".wav") {
+                if bytes != original(&name)? {
+                    merger.claim(&name, &id, result.get(&name).map(|old| *old == bytes));
+                    result.insert(name, bytes);
+                }
+                continue;
+            }
             let original = original(&name)?;
             if name.ends_with(".png") {
                 let picture = asset_images::decode(&bytes)?;

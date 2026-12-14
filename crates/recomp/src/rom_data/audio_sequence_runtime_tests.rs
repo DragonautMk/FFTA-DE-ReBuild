@@ -363,6 +363,7 @@ fn european_audio_sequences_managed_real_owners_authentication_and_lifecycle() {
     assert_eq!(stats.command_mask, (1u64 << 36) - 1);
     assert_eq!(stats.extended_mask, 3);
     let view = MemView {
+        pack: None,
         rom: &m.bus.rom,
         ewram: &m.bus.ewram,
         iwram: &m.bus.iwram,
@@ -803,6 +804,7 @@ fn european_audio_sequences_native_live_running_and_typed_boundaries() {
     let s = owner.audio_sequences_stats().unwrap();
     let t = owner.audio_tones_stats().unwrap();
     let view = MemView {
+        pack: None,
         rom: &decoded.bus.rom,
         ewram: &decoded.bus.ewram,
         iwram: &decoded.bus.iwram,
@@ -825,6 +827,7 @@ fn european_audio_sequences_native_live_running_and_typed_boundaries() {
     decoded.bus.rom[raw] ^= 0x5a;
     assert_eq!(decoded.bus.read8(0x08000000 + raw as u32), rom[raw] ^ 0x5a);
     let view = MemView {
+        pack: None,
         rom: &decoded.bus.rom,
         ewram: &decoded.bus.ewram,
         iwram: &decoded.bus.iwram,

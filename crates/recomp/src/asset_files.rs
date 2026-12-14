@@ -1,7 +1,8 @@
 //! The files of an asset folder: names, schemas, export and reading. Format: docs/asset_pack.md.
-use crate::asset_images;
+use crate::{asset_images, asset_sounds};
 use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
+use gba_core::rom_data::audio_assets::{self, Recordings, Samples};
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
@@ -38,6 +39,8 @@ const INDEX_FILE: &str = "assets.json";
 /// Files for people, accepted in the main folder of a mod and not read.
 const NOTES: [&str; 5] = ["README.md", "README.txt", "LICENSE", "LICENSE.txt", "preview.png"];
 const MAX_EDIT_FILE_BYTES: u64 = 16 * 1024 * 1024;
+/// Recordings hold minutes of sound.
+const MAX_SOUND_BYTES: u64 = 128 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +149,8 @@ pub struct FolderEdits {
     pub font_sheets: font_assets::Sheets,
     pub sprites: sprite_assets::Details,
     pub sprite_sheets: Sheets,
+    pub samples: Samples,
+    pub recordings: Recordings,
     /// By table ID: jobs, abilities, missions, characters.
     pub records: BTreeMap<&'static str, RecordEdits>,
 }
@@ -185,6 +190,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
+    names.extend((0..dataset.audio()?.sample_count()).map(audio_assets::sample_name));
     Ok(names)
 }
 
@@ -215,6 +221,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     }
     if let Some(id) = map_picture_assets::layer_number(name) {
         return Ok((asset_images::encode(&dataset.map_pictures()?.export_layer(id)?)?, 1));
+    }
+    if let Some(id) = sample_number(name) {
+        let sound = dataset.audio()?.export_sample(id).ok_or("no such sample")?;
+        return Ok((asset_sounds::encode(&sound), 1));
     }
     if let Some(id) = sheet_number(name) {
         let sheet = dataset.sprites()?.export_sheet(id).ok_or("this sprite has no sheet")?;
@@ -292,19 +302,22 @@ fn text_place(name: &str) -> Option<(usize, Table)> {
     Some((LOCALES.iter().position(|l| *l == locale)?, Table::from_name(table)?))
 }
 
-/// Number in the name of a picture, such as `graphics/portraits/0007.png`.
-fn picture_number(name: &str, folder: &str, file: fn(usize) -> String) -> Option<usize> {
-    let id = name.strip_prefix(folder)?.strip_prefix('/')?.strip_suffix(".png")?.parse().ok()?;
+/// Number in the name of a picture or sound, such as `graphics/portraits/0007.png`.
+fn file_number(name: &str, folder: &str, file: fn(usize) -> String) -> Option<usize> {
+    let id = name.strip_prefix(folder)?.strip_prefix('/')?.split_once('.')?.0.parse().ok()?;
     (file(id) == name).then_some(id)
 }
 fn portrait_number(name: &str) -> Option<usize> {
-    picture_number(name, PORTRAITS_FOLDER, portrait_assets::image_name)
+    file_number(name, PORTRAITS_FOLDER, portrait_assets::image_name)
 }
 fn sheet_number(name: &str) -> Option<usize> {
-    picture_number(name, SPRITES_FOLDER, sprite_assets::sheet_name)
+    file_number(name, SPRITES_FOLDER, sprite_assets::sheet_name)
+}
+fn sample_number(name: &str) -> Option<usize> {
+    file_number(name, audio_assets::SAMPLES_FOLDER, audio_assets::sample_name)
 }
 fn font_number(name: &str) -> Option<usize> {
-    picture_number(name, FONT_FOLDER, font_assets::sheet_name)
+    file_number(name, FONT_FOLDER, font_assets::sheet_name)
 }
 /// Width and height of the parts that different mods may draw in one picture, such as the letters of a
 /// font sheet. Other pictures belong to one mod as a whole.
@@ -371,6 +384,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             MAPS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
             SPRITES_FOLDER.to_string()
+        } else if sample_number(&name).is_some() {
+            audio_assets::SAMPLES_FOLDER.to_string()
         } else if let Some((set, ..)) = icon_place(&name) {
             set.folder.to_string()
         } else if let Some((_, table)) = text_place(&name) {
@@ -464,6 +479,17 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_picture(sheet_number(name), "sprite", bytes).map(|(id, sheet)| {
                 edits.sprite_sheets.insert(id, sheet);
             })
+        } else if name.starts_with(audio_assets::SAMPLES_FOLDER) {
+            sample_number(name).ok_or("expected a four-digit sample number, like 0001.wav".into()).and_then(|id| {
+                edits.samples.insert(id, asset_sounds::decode(bytes)?);
+                Ok(())
+            })
+        } else if name.starts_with(audio_assets::SONGS_FOLDER) {
+            audio_assets::song_place(name).ok_or("expected a name like 0001.wav or 0001_intro.wav".into()).and_then(|(id, intro)| {
+                let recording = edits.recordings.entry(id).or_default();
+                *(if intro { &mut recording.intro } else { &mut recording.main }) = Some(asset_sounds::decode(bytes)?);
+                Ok(())
+            })
         } else if name.starts_with(PORTRAITS_FOLDER) {
             read_picture(portrait_number(name), "portrait", bytes).map(|(id, image)| {
                 edits.portrait_images.insert(id, image);
@@ -494,7 +520,8 @@ fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_EDIT_FILE_BYTES {
+    let limit = if path.extension().is_some_and(|kind| kind == "wav") { MAX_SOUND_BYTES } else { MAX_EDIT_FILE_BYTES };
+    if fs::metadata(path).map_err(|e| e.to_string())?.len() > limit {
         return Err("file is too large".into());
     }
     read(path)

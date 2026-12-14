@@ -288,6 +288,7 @@ fn european_audio_driver_managed_authentication_and_lifecycle() {
     assert_eq!(stats.table_bytes, [180, 48, 24, 132, 24, 60, 16]);
     assert_eq!(stats.entries_used, [180, 12, 12, 132, 12, 60, 16]);
     let view = MemView {
+        pack: None,
         rom: &m.bus.rom,
         ewram: &m.bus.ewram,
         iwram: &m.bus.iwram,
@@ -634,6 +635,7 @@ fn european_audio_driver_native_integer_readers_and_adjacent_aliases() {
         let d = owner.audio_driver_stats().unwrap();
         let s = owner.audio_sequences_stats().unwrap();
         let view = MemView {
+            pack: None,
             rom: &decoded.bus.rom,
             ewram: &decoded.bus.ewram,
             iwram: &decoded.bus.iwram,
@@ -656,6 +658,7 @@ fn european_audio_driver_native_integer_readers_and_adjacent_aliases() {
     decoded.bus.rom[raw] ^= 0x5a;
     assert_eq!(decoded.bus.read8(0x08000000 + raw as u32), rom[raw] ^ 0x5a);
     let view = MemView {
+        pack: None,
         rom: &decoded.bus.rom,
         ewram: &decoded.bus.ewram,
         iwram: &decoded.bus.iwram,

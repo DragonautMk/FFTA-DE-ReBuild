@@ -48,6 +48,7 @@ struct Proof {
 
 fn host_view(machine: &Machine) -> MemView<'_> {
     MemView {
+        pack: None,
         rom: &machine.bus.rom,
         ewram: &machine.bus.ewram,
         iwram: &machine.bus.iwram,

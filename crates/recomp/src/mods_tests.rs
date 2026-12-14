@@ -214,3 +214,14 @@ fn mods_draw_different_letters_of_one_sheet() {
     assert_eq!((conflicts.len(), conflicts[3].as_str()), (5, "graphics/font/0001.png row 3 column 0: two replaces one"));
     assert_eq!(conflicts[4], format!("{name}: two replaces 3 more parts"));
 }
+
+#[test]
+fn recordings_of_one_song_do_not_mix() {
+    let mods = vec![
+        ("first".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![1]), ("audio/songs/0011_intro.wav".into(), vec![2])])),
+        ("second".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![3]), ("audio/samples/0001.wav".into(), vec![4])])),
+    ];
+    let (files, conflicts) = merge(mods, |_| Ok(vec![4]), |_| Ok(None)).unwrap();
+    assert_eq!(files, Files::from([("audio/songs/0011.wav".into(), vec![3])]));
+    assert_eq!(conflicts, ["audio/songs/0011.wav: second replaces first"]);
+}
