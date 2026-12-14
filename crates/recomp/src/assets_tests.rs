@@ -305,6 +305,7 @@ fn version_1_record_mods_still_load() {
         (TABLES[1], 35, 1, "mp_cost", 1),
         (TABLES[2], 70, 3, "reward_gil", 800),
         (TABLES[3], 14, 2, "portrait", 0),
+        (TABLES[4], 9, 2, "battle", 177),
     ] {
         let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
         let edits = &edits[table.id];

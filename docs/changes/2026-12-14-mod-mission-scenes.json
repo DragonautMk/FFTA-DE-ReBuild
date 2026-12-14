@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-mission-scenes",
+ "title": "Mods choose the event and the battle of a mission",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/scenes.json` holds the 255 scenes of missions: place, first event, battle, clan and who speaks before the fight.",
+  "The mission field `event` is now called `scene`, because `data/events` holds the events. It accepts every scene.",
+  "Records without a name in the game show the missions that use them."
+ ],
+ "validation": [
+  "gba-core `record_assets` and the other asset tests pass with the private ROM; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`: the mission Blue Geniuses starts event 168 instead of 173, with its changed lines."
+ ],
+ "limitations": [
+  "Mods made before this change must rename `event` to `scene` in their missions file.",
+  "Two switches of the scenes are not identified and not exported. The table of the clans is not editable yet."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/battle_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-missions-1/data/missions.json",
+  "crates/recomp/fixtures/assets/ffta-scenes-1/data/scenes.json",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md"
+ ]
+}

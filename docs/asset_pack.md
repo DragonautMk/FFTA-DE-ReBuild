@@ -195,11 +195,27 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `required_item_1`, `required_item_2`, `required_skill`, `required_skill_level` | What the clan needs |
 | `consume_item_1`, `consume_item_2` | Whether the required item is used up |
 | `dispatch_*` | Jobs, skill, excluded item and threshold for dispatch missions |
-| `event`, `territory` | Row of the map and event table; area the mission belongs to, 0 to 30 |
+| `scene`, `territory` | Number of the [scene](#scenes-of-missions), 0 for none; area the mission belongs to, 0 to 30 |
 | `cancellable` | The clan may give it up |
 | `hidden_in_clan_list` | Once accepted, it is missing from the clan's Mission List. The pub still shows it |
 | `withdrawn_by_mission_383` | Accepting mission 383, Memories, removes it |
 | `hide_item_reward_1`, `hide_item_reward_2`, `hide_card_reward_1`, `hide_card_reward_2` | The pub hides the reward |
+
+### Scenes of missions
+
+`data/scenes.json`, schema `ffta-scenes-1`, holds 255 scenes. The `scene` of a mission chooses one, and several
+missions may share it. `missions` lists them; it is only a label.
+
+| Field | Meaning |
+|---|---|
+| `place` | Place of the world map, 1 to 30; 0 for none |
+| `first_event` | The [event](#change-an-event) that starts the scene; 0 for none |
+| `battle` | The [battle](#change-the-units-of-a-battle), 0 for none |
+| `clan_battle` | For a fight against a clan: the battle with its members. The ground then comes from the `battle` of the place where the clans meet |
+| `clan` | Row of the table of the clans, which is not editable yet. 0 for none |
+| `leaders_talk` | The leaders say something before the fight |
+| `silent_enemies` | Only your leader speaks |
+| `clan_fight` | The fight is one of those against the clans that walk on the map |
 
 ### Mission conditions and results
 
@@ -975,6 +991,8 @@ different ROM is refused.
 - Events: the 226 events return to the same bytes, and an unedited export builds an empty pack. In `recomp runc`, at the
   start of a clan battle: three new lines, each place of the window, a jump, an action, a parallel task and a condition
   on a flag. The battle then went on normally. The other commands were read in the original code, not tried.
+- Scenes: an unedited export builds an empty pack. In `recomp runc` the mission Blue Geniuses starts another event, with
+  `first_event` of its scene changed. The other fields were read in the original code.
 - Font: an unedited export builds an empty pack. In `recomp runc`, English: a new letter `Ж` in slot 291, an
   `e` drawn upside down and a wider `a` show in the unit screen, menus and item list. Both readers of the widths use
   the edited table. The naming screen and the other languages were not tried.

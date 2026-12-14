@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{metadata14, metadata28, metadata52, mission_records70};
+use super::{event_records12, metadata14, metadata28, metadata52, mission_records70};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -404,7 +404,7 @@ pub const MISSIONS: RecordTable = RecordTable {
         flag("priority", 0x41, 0),
         flag("hidden_in_clan_list", 0x42, 2),
         flag("withdrawn_by_mission_383", 0x42, 4),
-        byte("event", 0x45, Code),
+        byte("scene", 0x45, UpTo(event_records12::RECORD_COUNT as u32 - 1)),
         bits("territory", 0x02, 6, 6, UpTo(30)),
         bits("availability_days", 0x0f, 3, 8, UpTo(40)),
         bits("clear_condition", 0x10, 3, 3, Names(&["battle", "days", "battles", "enemies", "none"])),
@@ -481,16 +481,45 @@ pub const CHARACTERS: RecordTable = RecordTable {
     omitted: &[],
 };
 
-pub const TABLES: [&RecordTable; 4] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS];
+/// Where a mission takes place and what happens there. These records have no names.
+pub const SCENES: RecordTable = RecordTable {
+    id: "scenes",
+    schema: "ffta-scenes-1",
+    source: event_records12::SOURCE,
+    record_bytes: event_records12::RECORD_BYTES,
+    count: event_records12::RECORD_COUNT,
+    names: "",
+    fields: &[
+        byte("place", 0x00, UpTo(30)),
+        byte("first_event", 0x01, UpTo(super::script_archive::KEY_COUNT as u32 - 1)),
+        bits("battle", 0x02, 0, 16, UpTo(LAST_BATTLE)),
+        bits("clan_battle", 0x04, 0, 16, UpTo(LAST_BATTLE)),
+        byte("clan", 0x06, Code),
+        flag("leaders_talk", 0x08, 0),
+        flag("silent_enemies", 0x08, 1),
+        flag("clan_fight", 0x08, 3),
+    ],
+    omitted: &[(0x07, 0x01, "unknown switch of story scenes"), (0x08, 0x04, "unknown switch of story scenes")],
+};
+const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
+
+pub const TABLES: [&RecordTable; 5] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES];
 
 impl RecordTable {
     fn record<'a>(&self, source: &'a [u8], id: usize) -> Option<&'a [u8]> {
         source.chunks_exact(self.record_bytes).nth(id)
     }
-    /// Entry of the record's name in the `names` table.
+    /// The field that only helps to find a record.
+    fn label(&self) -> &'static str {
+        if self.names.is_empty() { "missions" } else { "name" }
+    }
+    /// Entry of the record's name in the `names` table; 0 where there is no such table.
     pub fn name_entry(&self, source: &[u8], id: usize) -> Option<usize> {
         let first = if self.id == CHARACTERS.id { usize::from(metadata14::FIRST_ID) } else { 1 };
         let record = self.record(source, id).filter(|_| id >= first)?;
+        if self.names.is_empty() {
+            return Some(0);
+        }
         let high = if self.id == CHARACTERS.id { 0 } else { record[1] };
         Some(usize::from(u16::from_le_bytes([record[0], high])))
     }
@@ -508,7 +537,7 @@ impl RecordTable {
         if name == "-" || self.name_entry(source, id).is_none() {
             return Ok(None);
         }
-        let mut fields = vec![("name", Value::Text(name.into()))];
+        let mut fields = vec![(self.label(), Value::Text(name.into()))];
         for field in self.fields {
             fields.push((field.name, field.read(record)?));
         }
@@ -539,8 +568,10 @@ impl RecordTable {
             let original = self.record(source, id).unwrap();
             let mut record = original.to_vec();
             for (key, value) in edit {
-                if key == "name" {
-                    if *value != Value::Text(label.clone()) {
+                if key == self.label() {
+                    if *value != Value::Text(label.clone()) && self.names.is_empty() {
+                        errors.push(format!("{place}: missions is only a label; `scene` in data/missions.json chooses the scene"));
+                    } else if *value != Value::Text(label.clone()) {
                         errors.push(format!(
                             "{place}: name is only a label here; edit entry {:04} of text/<locale>/{}.json",
                             self.name_entry(source, id).unwrap(),

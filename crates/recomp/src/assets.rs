@@ -30,7 +30,7 @@ use gba_core::rom_data::obj_graphics::Graphics;
 use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
 use gba_core::rom_data::portrait_assets::Portraits;
-use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS};
+use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, JOBS, MISSIONS, SCENES};
 use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
@@ -91,7 +91,7 @@ pub struct Dataset {
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
-    pub records: [Vec<u8>; 4],
+    pub records: [Vec<u8>; 5],
     directory: PathBuf,
     manifest: Manifest,
     /// Read on first use: most mods change no sprite, and their data is large.
@@ -138,14 +138,9 @@ impl Dataset {
     pub fn events(&self) -> Result<EventSources<'_>, String> {
         if self.events.get().is_none() {
             let archive: ScriptArchive = self.manifest.load(&self.directory, "engine.script-archive")?;
-            let scenes: EventRecords12 = self.manifest.load(&self.directory, "gameplay.event-records12")?;
             let mut first: BTreeMap<usize, Vec<String>> = BTreeMap::new();
-            for (id, mission) in self.records[2].chunks_exact(MISSIONS.record_bytes).enumerate() {
-                let entry = MISSIONS.name_entry(&self.records[2], id);
-                if let (Some(entry), Some(scene)) = (entry, scenes.records.get(usize::from(mission[0x45])).filter(|scene| scene.event_key01 != 0)) {
-                    let name = self.sources().markup(Table::from_name(MISSIONS.names).unwrap(), 0, entry)?;
-                    first.entry(scene.event_key01.into()).or_default().push(name);
-                }
+            for (id, scene) in self.records[4].chunks_exact(SCENES.record_bytes).enumerate().filter(|(_, scene)| scene[1] != 0) {
+                first.entry(scene[1].into()).or_default().extend(self.missions_of(id)?);
             }
             let _ = self.events.set((archive, first));
         }
@@ -162,9 +157,18 @@ impl Dataset {
     pub fn sources(&self) -> TextSources<'_> {
         TextSources { catalogs: &self.catalogs, script: &self.script }
     }
+    /// English names of the missions that use a scene.
+    fn missions_of(&self, scene: usize) -> Result<Vec<String>, String> {
+        let table = Table::from_name(MISSIONS.names).unwrap();
+        let missions = self.records[2].chunks_exact(MISSIONS.record_bytes).enumerate().filter(|(_, mission)| usize::from(mission[0x45]) == scene);
+        missions.filter_map(|(id, _)| MISSIONS.name_entry(&self.records[2], id)).map(|entry| self.sources().markup(table, 0, entry)).collect()
+    }
     /// English name of a record, the label shown beside its number.
     pub fn record_name(&self, table: &RecordTable, source: &[u8], id: usize) -> Result<String, String> {
         let entry = table.name_entry(source, id).ok_or("no such record")?;
+        if table.id == SCENES.id {
+            return Ok(self.missions_of(id)?.join(", "));
+        }
         if table.id == CHARACTERS.id && entry == 0 {
             return Ok(String::new());
         }
@@ -268,7 +272,7 @@ impl Dataset {
         items.validate()?;
         let palettes: ColorModePalettes = manifest.load(directory, "graphics.color-mode-palettes")?;
         palettes.validate()?;
-        let (ability_lists, battles) = {
+        let (ability_lists, battles, scenes) = {
             let sources = TextSources { catalogs: &catalogs, script: &script };
             let english = |table: &str, entry| sources.markup(Table::from_name(table).unwrap(), 0, entry);
             let jobs = jobs.source_bytes();
@@ -300,10 +304,11 @@ impl Dataset {
             (
                 AbilityLists::new(&banks, jobs, job_names, &links, set_items, ability_name)?,
                 Battles::new(&units, &headers, &coordinates, people.clone(), labels)?,
+                events.source_bytes(),
             )
         };
         let mut dataset = Self {
-            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people],
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,

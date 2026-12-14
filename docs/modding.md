@@ -28,13 +28,13 @@ This is an early version. It exists only in builds made from source, and field n
 | Maps | 162 | New drawings and colors, what stands in front of the units, height of each cell, walls, water |
 | Music and sounds | 45 songs, 409 effects, 277 samples | Your own recordings, new battle music, another sound for an instrument |
 | Events | 226 scenes | What people say and do in the story and around battles, new lines, camera, music |
+| Scenes | 255 | Which event and which battle a mission starts, and where |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
 
 Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- Which event a mission starts. You can rewrite the event itself.
 - The effects of spells, and the pictures of the world map.
 - The notes of the original songs. You can replace a song with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.

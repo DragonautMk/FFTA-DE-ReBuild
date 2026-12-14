@@ -270,7 +270,7 @@ impl Battles {
                 continue;
             };
             if battle.missions.as_ref().is_some_and(|label| Some(label) != self.missions.get(id)) {
-                errors.push(format!("{place}: missions is only a label; `event` in data/missions.json chooses the battle"));
+                errors.push(format!("{place}: missions is only a label; `scene` in data/missions.json and `battle` in data/scenes.json choose the battle"));
             }
             let (map, mut header) = match self.build_scene(id, battle, ground, &mut segments, out) {
                 Ok(scene) => scene,

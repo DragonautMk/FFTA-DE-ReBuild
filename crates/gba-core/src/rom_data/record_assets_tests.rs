@@ -22,7 +22,7 @@ fn fields_do_not_overlap_and_stay_inside_the_record() {
         for field in table.fields {
             let start = field.byte * 8 + field.shift as usize;
             for bit in &mut used[start..start + field.width as usize] {
-                assert!(!*bit && field.name != "name", "{}/{}", table.id, field.name);
+                assert!(!*bit && field.name != table.label(), "{}/{}", table.id, field.name);
                 *bit = true;
             }
         }
@@ -72,6 +72,9 @@ fn values_are_checked() {
     assert!(error(&MISSIONS, 1, "on_success_1_value", number(200)).contains("-128 to 127"));
     assert_eq!(ok(&MISSIONS, "recruit", text("viera"))[0].bytes, [32]);
     assert!(error(&MISSIONS, 1, "recruit", number(32)).contains("must be one of from_items"));
+    let wrong = error(&SCENES, 1, "missions", text("Other"));
+    assert!(wrong.contains("only a label"), "{wrong}");
+    assert_eq!(ok(&SCENES, "battle", number(442))[0].offset, SCENES.source + 12 + 2);
     // Codes: the sample table uses only 0 and one other value.
     assert!(error(&ABILITIES, 1, "targeting_mode", number(7)).contains("must be one of 0, 18"));
     assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));

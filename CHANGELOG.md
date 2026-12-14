@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Trace EUR mode-zero targeting range checks ([record](docs/changes/2026-12-14-mode-zero-targeting-range.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Two mods can redraw different frames of one sprite ([record](docs/changes/2026-12-14-mod-sprite-frame-merge.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods can replace music with recordings and change samples ([record](docs/changes/2026-12-14-mod-recordings-and-samples.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Mods choose the event and the battle of a mission ([record](docs/changes/2026-12-14-mod-mission-scenes.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Load order of mods in the menu, and mods in debug copies ([record](docs/changes/2026-12-14-mod-load-order-and-debug-copies.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Story events and new dialogue lines in mods ([record](docs/changes/2026-12-14-mod-events.json), [details](docs/changelog/2026-12.md))

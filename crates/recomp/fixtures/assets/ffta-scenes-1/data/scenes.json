@@ -1,0 +1,19 @@
+{
+  "schema": "ffta-scenes-1",
+  "scenes": {
+    "0005": {
+      "missions": "Sample",
+      "place": 1,
+      "first_event": 1,
+      "battle": 1,
+      "clan_battle": 1,
+      "clan": 1,
+      "leaders_talk": true,
+      "silent_enemies": true,
+      "clan_fight": true
+    },
+    "0002": {
+      "battle": 177
+    }
+  }
+}

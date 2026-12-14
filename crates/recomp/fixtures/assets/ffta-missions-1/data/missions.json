@@ -49,7 +49,7 @@
       "priority": true,
       "hidden_in_clan_list": true,
       "withdrawn_by_mission_383": false,
-      "event": 1,
+      "scene": 1,
       "territory": 1,
       "availability_days": 1,
       "clear_condition": "days",
