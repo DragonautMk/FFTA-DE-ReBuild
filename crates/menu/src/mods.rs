@@ -1,5 +1,5 @@
 //! The page that turns mods on and off. The frontend owns the list and applies it.
-use super::{Menu, Page, Row};
+use super::{Menu, MenuAction, Page, Row};
 
 const LIMIT: usize = 64;
 /// Rows are static, so the page uses the end of this list: `Mod(0)` is the last mod.
@@ -48,6 +48,30 @@ impl Menu {
     pub(super) fn mod_entry(&self, row: Row) -> Option<&ModEntry> {
         self.mods.entries.get(self.mod_index(row)?)
     }
+    /// What can be done with a mod, when there is more than turning it on or off. The active
+    /// mods come first in the list, in load order.
+    pub(super) fn mod_choices(&self, row: Row) -> Vec<(&'static str, MenuAction)> {
+        let Some((index, entry)) = self.mod_index(row).zip(self.mod_entry(row)) else { return Vec::new() };
+        let active = self.mods.entries.iter().filter(|entry| entry.enabled).count();
+        if !entry.enabled || active < 2 {
+            return Vec::new();
+        }
+        let number = index as u8;
+        let mut choices = vec![("Turn off", MenuAction::ToggleMod(number))];
+        if index > 0 {
+            choices.push(("Load earlier", MenuAction::MoveMod(number, false)));
+        }
+        if index + 1 < active {
+            choices.push(("Load later", MenuAction::MoveMod(number, true)));
+        }
+        choices
+    }
+    /// Put the cursor on a mod that changed its place.
+    pub fn select_mod(&mut self, index: usize) {
+        if self.page == Page::Mods && index < self.mods.entries.len() {
+            self.selected = index;
+        }
+    }
     /// Line at the foot of the page: the outcome of the last operation, or the selected mod.
     pub(super) fn mods_text(&self) -> &str {
         Some(self.session_message.as_str()).filter(|text| !text.is_empty()).unwrap_or(self.mod_details())
@@ -61,7 +85,7 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{AvConfig, MenuAction, MenuInput};
+    use crate::{AvConfig, MenuInput};
 
     #[test]
     fn mods_are_listed_in_order_and_confirm_asks_for_the_change() {
@@ -77,6 +101,14 @@ mod tests {
         assert_eq!((menu.mods_text().to_string().as_str(), menu.handle(MenuInput::Confirm, &mut av)), ("It is broken.", Some(MenuAction::ToggleMod(1))));
         menu.handle(MenuInput::Down, &mut av);
         assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::ApplyMods));
+        // With two active mods there is an order to choose.
+        menu.set_mods(vec![entry("First", "", true), entry("Second", "", true), entry("Third", "", false)], String::new());
+        menu.select_mod(1);
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), None);
+        menu.handle(MenuInput::Down, &mut av);
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::MoveMod(1, false)));
+        let choices = |menu: &Menu, index: usize| menu.mod_choices(menu.rows()[index]).len();
+        assert_eq!([choices(&menu, 0), choices(&menu, 1), choices(&menu, 2)], [2, 2, 0]);
         menu.set_mods(vec![ModEntry::default(); 100], String::new());
         assert_eq!(menu.rows().len(), LIMIT + 2);
         menu.selected = 65;

@@ -24,6 +24,9 @@ pub(crate) struct Manifest {
     pub(crate) bios_sha256: String,
     pub(crate) executable_sha256: String,
     pub(crate) dataset_manifest_sha256: Option<String>,
+    /// ID of the pack built from the active mods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) asset_pack: Option<String>,
     pub(crate) interp: bool,
     pub(crate) first_frame: u64,
     pub(crate) first_clock: u64,
@@ -137,6 +140,7 @@ impl Capture {
             bios_sha256: gba_core::ffta_rom::digest(&machine.bus.bios),
             executable_sha256,
             dataset_manifest_sha256,
+            asset_pack: machine.bus.asset_pack().map(|pack| pack.id().to_string()),
             interp,
             first_frame: machine.bus.frames,
             first_clock: machine.bus.clock,
@@ -429,6 +433,9 @@ pub(crate) fn verify(directory: &Path, machine: &mut Machine) -> Result<serde_js
     {
         return Err("Recording ROM/BIOS mismatch".into());
     }
+    if manifest.asset_pack.as_deref() != machine.bus.asset_pack().map(|pack| pack.id()) {
+        return Err("Recording was made with other mods".into());
+    }
     if manifest.executable_sha256
         != identity(
             &std::env::current_exe().map_err(|e| e.to_string())?,
@@ -552,6 +559,7 @@ pub(crate) fn cmd(args: &[String]) -> Result<(), String> {
             if let Some(dataset) = dataset {
                 crate::rom_data::attach_from_directory(&mut machine, &dataset)?;
             }
+            crate::debug_session::attach_pack(&session.root, &mut machine)?;
             let report = verify(directory, &mut machine)?;
             println!("{}", report);
             if report["ok"] == true {

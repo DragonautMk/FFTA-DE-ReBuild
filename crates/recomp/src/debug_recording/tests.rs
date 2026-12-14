@@ -233,3 +233,16 @@ fn cheat_derived_origin_is_recorded_without_reapplying_prior_applications() {
     let path=root.join("cheat-ancestry.json");let mut damaged=fs::read(&path).unwrap();damaged.push(b' ');fs::write(path,damaged).unwrap();
     assert!(export(&root).err().unwrap().contains("ancestry checksum"));
 }
+
+#[test]
+fn a_recording_needs_the_mods_it_was_made_with() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("capture");
+    complete(&path);
+    let mut modded = machine();
+    let rom: [u8; 32] = sha2::Digest::finalize(<sha2::Sha256 as sha2::Digest>::new_with_prefix(&modded.bus.rom)).into();
+    let file = gba_core::asset_pack::encode(rom, [1; 32], vec![gba_core::asset_pack::Segment { offset: 0x180, bytes: vec![1] }]).unwrap();
+    modded.bus.set_asset_pack(Some(std::sync::Arc::new(gba_core::asset_pack::AssetPack::decode(&file).unwrap()))).unwrap();
+    assert!(verify(&path, &mut modded).unwrap_err().contains("other mods"));
+    assert_eq!(verify(&path, &mut machine()).unwrap()["ok"], true);
+}

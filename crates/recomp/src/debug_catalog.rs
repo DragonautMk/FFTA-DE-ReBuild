@@ -148,7 +148,7 @@ impl Catalog {
         if entry.region!=region {return Err("Catalog region does not match selected ROM".into());}
         let executable=std::env::current_exe().map_err(|e|e.to_string())?;
         let source=crate::debug_session::Source{rom,bios,save:machine.bus.save_data(),state:snapshot.then_some(bytes.as_slice()),
-            av,input,interp,dataset,executable:&executable,cheat_favorites:None};
+            av,input,interp,dataset,executable:&executable,cheat_favorites:None,pack:None};
         let root=if let Some(assets)=assets {crate::debug_session::create_with_asset_root(destination,source,assets)?}
             else {crate::debug_session::create(destination,source)?};
         std::fs::write(root.join("catalog-entry.json"),serde_json::to_vec_pretty(entry).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;

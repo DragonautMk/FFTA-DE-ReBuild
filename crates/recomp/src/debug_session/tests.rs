@@ -46,7 +46,7 @@ impl Fixture {
     fn source(&self) -> Source<'_> {
         let mut av = input_config::AvConfig::default(); av.debug_game_save_slot = 99;
         Source { rom: &self.rom, bios: None, save: Some(&self.save), state: Some(&self.state),
-            av, input: input_config::InputConfig::default(), interp: true, dataset: None, executable: &self.executable, cheat_favorites: None }
+            av, input: input_config::InputConfig::default(), interp: true, dataset: None, executable: &self.executable, cheat_favorites: None, pack: None }
     }
     fn root(&self) -> PathBuf { self.dir.path().join("isolated case") }
     fn originals(&self) -> Vec<Vec<u8>> {
@@ -224,4 +224,25 @@ fn child_environment_scrubs_inherited_project_paths_and_preserves_host_environme
     let removed=command.get_envs().filter(|(_,v)|v.is_none()).map(|(n,_)|n.to_string_lossy().into_owned()).collect::<Vec<_>>();
     for key in &names[..4] { assert!(removed.iter().any(|n|n.eq_ignore_ascii_case(key))); }
     assert!(!removed.iter().any(|n|n=="PATH"||n=="DISPLAY"));
+}
+
+#[test]
+fn a_copy_of_a_game_with_mods_has_the_same_mods() {
+    use gba_core::asset_pack::{encode, AssetPack, Segment};
+    let f = Fixture::new();
+    let mut machine = crate::make_machine(f.rom.clone(), None);
+    let rom: [u8; 32] = sha2::Digest::finalize(<sha2::Sha256 as sha2::Digest>::new_with_prefix(&f.rom)).into();
+    let file = encode(rom, [1; 32], vec![Segment { offset: 0x180, bytes: vec![1, 2] }, Segment { offset: 0x0100_0000, bytes: vec![3] }]).unwrap();
+    let pack = std::sync::Arc::new(AssetPack::decode(&file).unwrap());
+    machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+    let state = machine.save_state().unwrap();
+    // Without its mods the state does not fit.
+    let mut source = f.source(); source.state = Some(&state);
+    assert!(create(&f.dir.path().join("refused"), source).unwrap_err().contains("modified assets"));
+    let mut source = f.source(); source.state = Some(&state); source.pack = Some(&pack);
+    let root = create(&f.root(), source).unwrap();
+    assert_eq!(fs::read(open(&root).unwrap().pack().unwrap()).unwrap(), file);
+    let mut copy = crate::make_machine(f.rom.clone(), None);
+    assert_eq!(attach_pack(&root, &mut copy).unwrap().as_deref(), Some(pack.id()));
+    crate::save_state::load(&mut copy, &root.join("seed.ffstate")).unwrap();
 }

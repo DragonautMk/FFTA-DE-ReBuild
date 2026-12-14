@@ -334,7 +334,7 @@ forever. Leave out the lines you do not need.
 
 Players put mods in their own `mods` folder and turn them on and off in the game menu, under
 **System > Mods**. Changes apply with **Restart with these mods**. The page shows each mod's description, or why
-it was skipped.
+it was skipped. Active mods come first, in load order: press Enter on one and choose **Load earlier** or **Load later**.
 
 | Installation | Folder |
 |---|---|
@@ -350,8 +350,7 @@ recomp play my-eur.gba --assets mods
 ```
 
 - `mods.toml` contains one line, `enabled = ["cheap-shop", "round-faces"]`. Without it every mod is
-  active, in alphabetical order. The menu writes this file and puts a mod that you turn on last; edit it to
-  choose another order.
+  active, in alphabetical order. The menu writes this file and puts a mod that you turn on last.
 - Mods combine **value by value**. One can change the price of an item and another its defense. When two
   change the same value, the one that loads later wins and the game prints it. A picture counts as one
   value, with three exceptions: each letter of the font, each frame of a sprite and each 8x8 square of a map stands alone.

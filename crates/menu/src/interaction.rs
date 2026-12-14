@@ -11,6 +11,7 @@ impl Menu {
                 .map(|i| i.to_string())
                 .collect(),
             Row::MouseMode => vec!["OFF".into(), "ON".into()],
+            Row::Mod(_) => self.mod_choices(row).into_iter().map(|(text, _)| text.into()).collect(),
             Row::CatalogRegion
             | Row::CatalogStatus
             | Row::CatalogKind
@@ -67,6 +68,7 @@ impl Menu {
                     None
                 }
             }
+            Row::Mod(_) => self.mod_choices(dd.row).get(dd.index).map(|(_, action)| *action),
             Row::CatalogRegion
             | Row::CatalogStatus
             | Row::CatalogKind

@@ -87,6 +87,8 @@ pub enum MenuAction {
     SwitchRom,
     /// Turn the mod at this place of the list on or off, from the next start.
     ToggleMod(u8),
+    /// Load a mod one place earlier (false) or later (true).
+    MoveMod(u8, bool),
     /// Start the game again with the chosen mods.
     ApplyMods,
     /// A persisted setting changed; the loop reapplies live state and

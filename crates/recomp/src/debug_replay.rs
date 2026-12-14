@@ -348,6 +348,12 @@ fn create_inner(
         })
         .transpose()?;
     let mut machine = crate::make_machine(rom.clone(), bios.as_deref());
+    if crate::debug_session::attach_pack(session, &mut machine)? != m.asset_pack {
+        return Err("Recording and session have different mods".into());
+    }
+    if m.asset_pack.is_some() && comparison.is_some() {
+        return Err("Comparison profiles do not support mods".into());
+    }
     if digest(&rom) != m.rom_sha256
         || digest(&machine.bus.bios) != m.bios_sha256
         || dataset_sha256 != m.dataset_manifest_sha256
@@ -410,6 +416,7 @@ fn create_inner(
             dataset: dataset.as_deref(),
             executable: runtime,
             cheat_favorites: None,
+            pack: machine.bus.asset_pack(),
         },
     )?;
     put(&root, "input.input", &data.input)?;
@@ -647,6 +654,7 @@ fn worker(path: &Path, run: &str, limit:Option<WorkerLimit>) -> Result<Report, S
         preparation(&p,&root,run,&mut preparation_events,preparation_started,"dataset",if result.is_ok(){"attached"}else{"refused"},serde_json::json!({"manifest_sha256":p.dataset_sha256,"error":result.as_ref().err().map(|e|e.chars().take(512).collect::<String>())}));
         result?;
     }else{preparation(&p,&root,run,&mut preparation_events,preparation_started,"dataset","not-selected",serde_json::json!({}));}
+    crate::debug_session::attach_pack(&root, &mut machine)?;
     let start = checked(
         &root,
         "seed.ffstate",

@@ -155,10 +155,18 @@ fn the_menu_turns_mods_on_and_off() {
     assert_eq!((first.title.as_str(), first.label.as_str(), first.description.as_str(), &first.problem), ("a (First)", "First", "Does things.", &None));
     assert!(mods[2].problem.as_ref().unwrap().contains("mod.toml"));
     set_enabled(path, "a", false).unwrap();
-    assert_eq!(state(), "a-b+c-");
+    assert_eq!(state(), "b+a-c-");
     set_enabled(path, "a", true).unwrap();
-    assert_eq!(state(), "a+b+c-");
+    assert_eq!(state(), "b+a+c-");
     assert_eq!(order(&resolve(&[path.into()]).unwrap()), ["b", "a"]);
+    move_mod(path, "a", false).unwrap();
+    assert_eq!((state().as_str(), order(&resolve(&[path.into()]).unwrap())), ("a+b+c-", vec!["a", "b"]));
+    // The first cannot go further, and one that is off has no place.
+    move_mod(path, "a", false).unwrap();
+    move_mod(path, "c", true).unwrap();
+    assert_eq!(state(), "a+b+c-");
+    move_mod(path, "a", true).unwrap();
+    assert_eq!(state(), "b+a+c-");
     set_enabled(path, "b", false).unwrap();
     set_enabled(path, "a", false).unwrap();
     assert_eq!((state().as_str(), resolve(&[path.into()]).unwrap().layers.len()), ("a-b-c-", 0));

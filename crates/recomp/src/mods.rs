@@ -221,14 +221,14 @@ pub fn skipped(report: &str, title: &str) -> Option<String> {
     Some(lines.take_while(|line| line.starts_with("  ")).map(str::trim).collect::<Vec<_>>().join("; "))
 }
 
-/// Every mod in a folder of mods, by ID: turning one on or off does not move it.
+/// Every mod in a folder of mods: the active ones in the order of the list, then the others by ID.
 pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
     if !folder.is_dir() {
         return Ok(Vec::new());
     }
     let found = find(folder)?;
-    let enabled = enabled(folder)?;
-    let enabled = |id: &String| enabled.as_ref().is_none_or(|ids| ids.contains(id));
+    let list = enabled(folder)?;
+    let enabled = |id: &String| list.as_ref().is_none_or(|ids| ids.contains(id));
     let problem = |id: String, reasons: Vec<String>| Installed {
         enabled: enabled(&id),
         title: id.clone(),
@@ -250,7 +250,8 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         })
         .chain(found.broken.into_iter().map(|(name, reasons)| problem(name, reasons)))
         .collect();
-    mods.sort_by(|a, b| a.id.cmp(&b.id));
+    let place = |id: &String| list.iter().flatten().position(|other| other == id);
+    mods.sort_by_cached_key(|found| (!found.enabled, place(&found.id), found.id.clone()));
     Ok(mods)
 }
 
@@ -270,15 +271,38 @@ pub fn active(folder: &Path) -> Result<bool, String> {
 
 /// Turn one mod on or off in the list. The others keep their order, and a new one goes last.
 pub fn set_enabled(folder: &Path, id: &str, on: bool) -> Result<(), String> {
-    let mut ids = match enabled(folder)? {
-        Some(ids) => ids,
-        None => find(folder)?.layers.into_keys().collect(),
-    };
+    let mut ids = chosen(folder)?;
     ids.retain(|other| other != id);
     if on {
         ids.push(id.into());
     }
-    let text = format!("enabled = {}\n", serde_json::to_string(&ids).map_err(|e| e.to_string())?);
+    write_list(folder, &ids)
+}
+
+/// Exchange an active mod with the one that loads before or after it.
+pub fn move_mod(folder: &Path, id: &str, later: bool) -> Result<(), String> {
+    let active: Vec<_> = installed(folder)?.into_iter().filter(|found| found.enabled).map(|found| found.id).collect();
+    let mut ids = chosen(folder)?;
+    let Some(at) = active.iter().position(|other| other == id) else { return Ok(()) };
+    let other = if later { active.get(at + 1) } else { at.checked_sub(1).map(|at| &active[at]) };
+    // The list can also name mods that are not in the folder now; they stay where they are.
+    let place = |id: &str| ids.iter().position(|other| other == id);
+    if let Some((here, there)) = place(id).zip(other.and_then(|other| place(other))) {
+        ids.swap(here, there);
+    }
+    write_list(folder, &ids)
+}
+
+/// Active mods in the order of the list. Without one, all that work, by ID.
+fn chosen(folder: &Path) -> Result<Vec<String>, String> {
+    Ok(match enabled(folder)? {
+        Some(ids) => ids,
+        None => find(folder)?.layers.into_keys().collect(),
+    })
+}
+
+fn write_list(folder: &Path, ids: &[String]) -> Result<(), String> {
+    let text = format!("enabled = {}\n", serde_json::to_string(ids).map_err(|e| e.to_string())?);
     crate::save_backups::atomic_write(&folder.join(LIST), text.as_bytes(), true)
 }
 

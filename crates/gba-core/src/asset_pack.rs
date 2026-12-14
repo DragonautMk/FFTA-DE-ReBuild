@@ -163,6 +163,12 @@ impl AssetPack {
         })
     }
 
+    /// The file this pack was read from.
+    pub fn file(&self) -> Result<Vec<u8>, String> {
+        let segments = self.segments().map(|(offset, bytes)| Segment { offset, bytes: bytes.to_vec() });
+        encode(self.rom_sha256, self.dataset_sha256, segments.collect())
+    }
+
     /// SHA-256 of the whole pack; identifies the file in logs and caches.
     pub fn id(&self) -> &str {
         &self.id

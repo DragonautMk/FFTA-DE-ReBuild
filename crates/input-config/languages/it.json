@@ -3,6 +3,9 @@
   "name": "Italiano",
   "messages": {
     "Mods": "Mod",
+    "Turn off": "Disattiva",
+    "Load earlier": "Carica prima",
+    "Load later": "Carica dopo",
     "Restart with these mods": "Riavvia con queste mod",
     "Mods folder: {folder}": "Cartella delle mod: {folder}",
     "Changed. Restart with these mods to apply it.": "Modificato. Riavvia con queste mod per applicare.",

@@ -4,6 +4,8 @@ use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::Write,
     path::{Component, Path, PathBuf}, process::{Child, Command}};
 
 const MANIFEST: &str = "debug-session.json";
+/// Compiled mods of the copied game.
+const PACK: &str = "mods.pack";
 const MAX_PAYLOAD: u64 = 768 * 1024 * 1024;
 const MAX_TREE_FILES: usize = 4096;
 const MAX_DEFAULT_SESSIONS: usize = 8;
@@ -20,6 +22,8 @@ pub(crate) struct Source<'a> {
     pub dataset: Option<&'a Path>,
     pub executable: &'a Path,
     pub cheat_favorites: Option<&'a [u8]>,
+    /// The mods of the game that is copied.
+    pub pack: Option<&'a std::sync::Arc<gba_core::asset_pack::AssetPack>>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -158,6 +162,7 @@ impl Session {
     pub fn dataset(&self) -> Option<PathBuf> { self.manifest.has_dataset.then(|| self.root.join("Data/dataset")) }
     pub fn state(&self) -> Option<PathBuf> { self.manifest.has_state.then(|| self.root.join("seed.ffstate")) }
     pub fn bios(&self) -> Option<PathBuf> { self.manifest.real_bios.then(|| self.root.join("gba_bios.bin")) }
+    pub fn pack(&self) -> Option<PathBuf> { self.manifest.pins.contains_key(PACK).then(|| self.root.join(PACK)) }
     pub fn interp(&self) -> bool { self.manifest.interp }
     pub fn result(&self, result: &Result<(), String>) {
         let value = serde_json::json!({"schema":1,"kind":"ffta-debug-session-result","ok":result.is_ok(),
@@ -207,6 +212,7 @@ fn create_inner(destination: &Path, source: Source<'_>, assets: Option<&Path>) -
     if let Some(save) = source.save {
         if scratch.bus.save_data().is_none_or(|s| s.len() != save.len()) { return Err("Cartridge save size does not match this ROM".into()); }
     }
+    scratch.bus.set_asset_pack(source.pack.cloned())?;
     if let Some(state) = source.state { crate::save_state::load_bytes(&mut scratch, state)?; }
     if let Some(dataset) = source.dataset { crate::rom_data::diagnosis::inspect(source.rom, dataset)?; }
     let library = if source.interp { None } else { Some(recomp_core::tcc_memory::library_path().ok_or("Bundled TinyCC is required for a movable native session; use --interp or install tcc/libtcc beside the source runtime")?) };
@@ -271,6 +277,7 @@ fn create_inner(destination: &Path, source: Source<'_>, assets: Option<&Path>) -
     }
     if let Some(bios) = source.bios { put("gba_bios.bin", bios, true)?; }
     if let Some(save) = source.save { put("Data/saves/ffta.sav", save, false)?; }
+    if let Some(pack) = source.pack { put(PACK, &pack.file()?, true)?; }
     if let Some(state) = source.state {
         put("seed.ffstate", state, true)?;
         put(&format!("Data/saves/SaveStates/{}/slot-1.ffstate", gba_core::ffta_rom::digest(source.rom)), state, false)?;
@@ -319,6 +326,15 @@ pub(crate) fn profile_source(root:&Path)->Result<(PathBuf,Option<PathBuf>,Option
     let lease=if owned{None}else{Some(open(root)?)};
     let m=read_manifest(root)?;
     Ok((root.join("ffta.gba"),m.real_bios.then(||root.join("gba_bios.bin")),m.has_dataset.then(||root.join("Data/dataset")),lease))
+}
+
+/// Give a machine the mods of a session and tell which they are. A session without mods removes them.
+pub(crate) fn attach_pack(root: &Path, machine: &mut gba_core::Machine) -> Result<Option<String>, String> {
+    let path = root.join(PACK);
+    let pack = read_manifest(root)?.pins.contains_key(PACK).then(|| crate::assets::load(&path)).transpose()?;
+    let id = pack.as_ref().map(|pack| pack.id().to_string());
+    machine.bus.set_asset_pack(pack)?;
+    Ok(id)
 }
 
 pub(crate) fn replay_command(root: &Path) -> Result<Command, String> {
@@ -399,7 +415,7 @@ fn create_cmd(args: &[String]) -> Result<(), String> {
     let dataset = report["dataset"]["directory"].as_str().map(PathBuf::from);
     let root = create(&destination, Source { rom:&rom, bios:bios.as_deref(), save:save.as_deref(), state:state.as_deref(),
         av:input_config::AvConfig::load(), input:input_config::InputConfig::load(), interp:request.interp,
-        dataset:dataset.as_deref(), executable:&std::env::current_exe().map_err(|e| e.to_string())?, cheat_favorites:None })?;
+        dataset:dataset.as_deref(), executable:&std::env::current_exe().map_err(|e| e.to_string())?, cheat_favorites:None, pack:None })?;
     println!("{}", serde_json::json!({"schema":1,"kind":"ffta-debug-session-created","root":root,"opened":open}));
     if open { let status = launch(&root)?.wait().map_err(|e| e.to_string())?; if !status.success() { return Err(format!("Debug session failed: {status}")); } }
     Ok(())

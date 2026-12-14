@@ -191,6 +191,7 @@ pub(crate) fn write_synthetic_menu_fixture() {
             dataset: None,
             executable: &executable,
             cheat_favorites: None,
+            pack: None,
         },
     )
     .unwrap();

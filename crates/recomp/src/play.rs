@@ -1848,6 +1848,7 @@ impl PlayApp {
                 save: self.machine.bus.save_data(), state: Some(&state),
                 av: self.av.clone(), input: self.icfg.clone(), interp: force_interpreter || self.native.is_none(),
                 dataset: self.diagnosis.dataset.as_deref(), executable: &exe, cheat_favorites: favorites.as_deref(),
+                pack: self.machine.bus.asset_pack(),
             };
             let assets = input_config::storage::debug_asset_root(&self.av);
             let root = if let Some(assets) = assets.filter(|p| p.is_dir()) {
@@ -3205,20 +3206,34 @@ impl PlayApp {
         self.menu_dirty = true;
     }
 
-    fn toggle_mod(&mut self, index: usize) {
+    /// Turn a mod on or off, or load it earlier (`Some(false)`) or later.
+    fn change_mod(&mut self, index: usize, later: Option<bool>) {
         let Some(folder) = self.mods_folder.clone() else { return };
-        let result = crate::mods::installed(&folder).and_then(|found| match found.get(index) {
-            Some(found) => crate::mods::set_enabled(&folder, &found.id, !found.enabled),
-            None => Ok(()),
+        let result = crate::mods::installed(&folder).and_then(|mut found| {
+            if index >= found.len() {
+                return Ok(None);
+            }
+            let found = found.swap_remove(index);
+            match later {
+                Some(later) => crate::mods::move_mod(&folder, &found.id, later)?,
+                None => crate::mods::set_enabled(&folder, &found.id, !found.enabled)?,
+            }
+            let place = crate::mods::installed(&folder)?.iter().position(|other| other.id == found.id);
+            Ok(place)
         });
+        let mut place = None;
         match result {
-            Ok(()) => {
+            Ok(found) => {
+                place = found;
                 self.mods_changed = true;
                 self.menu.session_result(self.menu_text("Changed. Restart with these mods to apply it.", &[]));
             }
             Err(error) => self.menu.session_result(self.menu_text("Cannot change mods: {error}", &[("error", error)])),
         }
         self.refresh_mods();
+        if let Some(place) = place {
+            self.menu.select_mod(place);
+        }
     }
 
     /// Mods are compiled at startup, so a new process takes over. False keeps this one.
@@ -4669,7 +4684,8 @@ impl PlayApp {
                     menu::MenuAction::CheatChoose => self.choose_tool_input(menu::ContentSlot::CheatCatalog,self.menu_text("Select the catalog, return and press Reload. No code is executed.",&[])),
                     menu::MenuAction::ChooseDebugCatalog => self.open_debug_catalog(true),
                     menu::MenuAction::ChooseAssetFolder => self.choose_asset_folder(),
-                    menu::MenuAction::ToggleMod(index) => self.toggle_mod(index.into()),
+                    menu::MenuAction::ToggleMod(index) => self.change_mod(index.into(), None),
+                    menu::MenuAction::MoveMod(index, later) => self.change_mod(index.into(), Some(later)),
                     menu::MenuAction::ApplyMods => {
                         if self.apply_mods() {self.observe_menu("apply-mods");self.host_action_returned(action);quit=true;break;}
                     },
@@ -5189,7 +5205,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     let mut interp_only = session.is_some_and(|s| s.interp());
     // Opt-in decoded resources until the equivalence/cost gates pass.
     let mut prepare_rom_data = false;
-    let mut assets: Vec<std::path::PathBuf> = Vec::new();
+    let mut assets: Vec<std::path::PathBuf> = session.and_then(|s| s.pack()).into_iter().collect();
     let mut use_mods_folder = session.is_none();
     // Machine-readable lifecycle lines on stdout for a supervising frontend
     // (the launcher): `STATUS building <pct>` / `STATUS playing`.

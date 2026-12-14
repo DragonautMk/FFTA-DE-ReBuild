@@ -781,6 +781,9 @@ snapshot therefore also covers the active pack's content.
 | without modified assets | in any session; the file is the same as before packs existed |
 | with modified assets | only where the pack serves the same bytes; otherwise it is refused with a message |
 
+An isolated debug copy of a game with mods carries their pack as `mods.pack`. Input recordings name the pack, and
+a replay with another one is refused.
+
 Changing any edit makes earlier modified snapshots unusable, so use the in-game save while
 editing. Snapshots share the normal slots.
 

@@ -3,6 +3,9 @@
   "name": "English",
   "messages": {
     "Mods": "Mods",
+    "Turn off": "Turn off",
+    "Load earlier": "Load earlier",
+    "Load later": "Load later",
     "Restart with these mods": "Restart with these mods",
     "Mods folder: {folder}": "Mods folder: {folder}",
     "Changed. Restart with these mods to apply it.": "Changed. Restart with these mods to apply it.",

@@ -113,6 +113,7 @@ impl Fixture {
                 dataset: None,
                 executable: &std::env::current_exe().unwrap(),
                 cheat_favorites: None,
+                pack: None,
             },
         )
         .unwrap();
@@ -451,7 +452,7 @@ fn cheat_recording_replays_exact_state_and_refuses_changed_inputs() {
     assert_eq!(&m.bus.ewram[0x3ffe0..0x3ffe2],&[1,0]);
     let end=m.save_state().unwrap();let end_clock=m.bus.clock;capture.finish(&m,"synthetic test",true).unwrap();
     let mut verify_machine=crate::make_machine(rom.clone(),None);let checked=crate::debug_recording::verify(&recording,&mut verify_machine).unwrap();assert_eq!(checked["ok"],true,"{checked}");assert_eq!(checked["clock"],end_clock);assert_eq!(verify_machine.save_state().unwrap(),end);assert_eq!(checked["cheat_timeline"]["applications"],4);assert_eq!(checked["starting_cheat_ancestry"]["summary"]["observed_variants"][0],"CH-0003");
-    let session=crate::debug_session::create(&root.join("source"),crate::debug_session::Source{rom:&rom,bios:None,save:m.bus.save_data(),state:Some(&initial),av,input,interp:true,dataset:None,executable:&std::env::current_exe().unwrap(),cheat_favorites:None}).unwrap();
+    let session=crate::debug_session::create(&root.join("source"),crate::debug_session::Source{rom:&rom,bios:None,save:m.bus.save_data(),state:Some(&initial),av,input,interp:true,dataset:None,executable:&std::env::current_exe().unwrap(),cheat_favorites:None,pack:None}).unwrap();
     let profile=create(&recording,&session,&root.join("profile"),"synthetic-cheat",120000,&std::env::current_exe().unwrap(),None).unwrap();
     let profile_root=profile.parent().unwrap();fs::create_dir_all(outputs(profile_root)).unwrap();let result=worker(&profile,"cheat-test",None).unwrap();
     assert_eq!(result.outcome,"passed","{}",result.message);assert_eq!(result.clock,Some(end_clock));assert_eq!(result.cheat_timeline.unwrap()["variants"][0]["id"],"CH-0001");assert_eq!(result.starting_cheat_ancestry.unwrap()["summary"]["observed_variants"][0],"CH-0003");
