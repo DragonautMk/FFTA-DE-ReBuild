@@ -151,7 +151,7 @@ impl Dataset {
     /// The sprites of jobs and characters.
     fn unit_users(&self) -> Result<Vec<User>, String> {
         // The code asks for this one by number.
-        let mut users = vec![User { sprite: 230, name: "Frog status".into(), palette: String::new() }];
+        let mut users = vec![User { sprite: 230, name: "Frog status".into(), palette: String::new(), weapon: false }];
         for (table, source) in [(&JOBS, &self.records[0]), (&CHARACTERS, &self.records[3])] {
             for id in 0..table.count {
                 if table.name_entry(source, id).is_none() {
@@ -172,7 +172,7 @@ impl Dataset {
                     let number = fields.0.iter().find(|(key, _)| *key == field);
                     // Jobs that never fight have 0 as their sprite in water, the Soldier's number.
                     if let Some((_, Value::Number(sprite))) = number.filter(|(key, v)| *key == "sprite" || *v != Value::Number(0)) {
-                        users.push(User { sprite: *sprite as usize, name: name.clone(), palette: palette.clone() });
+                        users.push(User { sprite: *sprite as usize, name: name.clone(), palette: palette.clone(), weapon: false });
                     }
                 }
             }
@@ -188,7 +188,7 @@ impl Dataset {
             let item = item_assets::export(item, self.item_name(id)?.0)?;
             // 0 stands for no picture.
             if let (Some(sprite @ 1..), Some(name), Some(palette)) = (item.attack_sprite, item.name, item.attack_palette) {
-                users.push(User { sprite: sprite.into(), name, palette: format!("units/{palette}") });
+                users.push(User { sprite: sprite.into(), name, palette: format!("units/{palette}"), weapon: true });
             }
         }
         let source = sprite_source(&self.manifest, &self.directory)?;
@@ -383,6 +383,7 @@ fn sprite_source(manifest: &Manifest, directory: &Path) -> Result<sprite_assets:
         "graphics.unit-obj-script-registry-generic" => data::unit_obj_script_registry_generic::UnitObjScriptRegistryGeneric,
         "graphics.script39-registry-poses" => data::script39_registry_poses::Script39RegistryPoses,
         "graphics.script39-special-poses" => data::script39_special_poses::Script39SpecialPoses,
+        "graphics.unit-obj-property-words" => data::unit_obj_property_words::UnitObjPropertyWords,
     }
     spans.extend(manifest.spans(directory, "graphics.physical-unit-obj-bank")?);
     sprite_assets::Source::new(spans)
@@ -489,8 +490,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             parts.push(icons.build(&pictures, &details, &mut extension));
         }
     }
-    if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() {
-        parts.push(dataset.sprites().map_err(|e| vec![e]).and_then(|sprites| sprites.build(&edits.sprite_sheets, &edits.sprites)));
+    if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() || !edits.animations.is_empty() {
+        let sprites = dataset.sprites().map_err(|e| vec![e])?;
+        parts.push(sprites.build(&edits.sprite_sheets, &edits.sprites, &edits.animations, &mut extension));
     }
     // The AP cost of an ability is used where the race lists repeat it.
     let costs = edits.records.get(ABILITIES.id).into_iter().flatten().filter_map(|(id, edit)| match edit.get("ap_cost") {

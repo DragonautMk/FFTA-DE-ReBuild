@@ -18,6 +18,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
+| Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
 | Item icons | 521 pictures | New drawings or colors for items and mission items in the menus |
 | Other menu pictures | 62 icons, 44 job labels in five languages, 54 units | Tabs, marks, the short name of a job, the units of the party list |
 | Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
@@ -32,7 +33,8 @@ Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The order and speed of animations, and events.
+- Events: the scenes of the story and what their characters do.
+- The effects of spells, and the pictures of the world map.
 - The notes of the original songs. You can replace a song with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
@@ -178,8 +180,28 @@ my-mod/
   graphics/sprites/0203.png
 ```
 
-The second one is the same unit standing in water. Drawings stay inside the area that is not dark purple.
+The second one is the same unit standing in water.
 [All the rules](asset_pack.md#change-a-sprite).
+
+To add frames, draw them after the last one, also in new rows at the bottom of the sheet. Then show them in
+`data/animations/0015.json`. This gives the White Monk a slower breath that ends with a new frame, number 42:
+
+```json
+{
+  "schema": "ffta-animations-1",
+  "actions": {
+    "00": {
+      "front": [
+        { "frame": 0, "at": [0, 8], "time": 24 },
+        { "frame": 1, "at": [0, 8], "time": 12 },
+        { "frame": 42, "at": [0, 8], "time": 24 }
+      ]
+    }
+  }
+}
+```
+
+[Steps, actions and their numbers](asset_pack.md#change-an-animation).
 
 ### Enemies
 
@@ -398,7 +420,7 @@ folder, which contains the game's own data.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A recording as battle music, and rewritten samples, checked by measuring the sound |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A recording as battle music, and rewritten samples, checked by measuring the sound |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
@@ -410,4 +432,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-Animations, the notes of the songs, and events. See the [plan](development/ASSET_PIPELINE_TODO.md).
+The notes of the songs, events, and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).

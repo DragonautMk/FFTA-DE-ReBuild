@@ -147,7 +147,10 @@ in game.
   [unchecked copies](../rom_data_color_palettes.md#who-uses-each-palette) of the blue palette.
 - [x] **Unit and weapon sprites:** 242 PNG sheets with 5,262 frames, and who uses them.
   Seen in battle. [Format](../asset_pack.md#change-a-sprite).
-- [ ] Sprites: order and duration of frames, frames larger than their original area, new sprites.
+- [x] **Animations:** `data/animations/`, steps of 3,070 actions, and new or larger frames on the sheets. Seen in battle.
+  [Format](../asset_pack.md#change-an-animation).
+- [ ] Sprites: more than 248 of them, frames of more than 24 tiles, names of the
+  [unidentified actions](../rom_data_unit_obj.md#steps-of-an-animation).
 - [x] **Item icons:** `graphics/item_icons/`, 521 PNG pictures of 16x16 and their palettes. Seen in the
   equipment menus. [Format](../asset_pack.md#change-an-item-icon).
 - [x] **Other menu pictures:** 62 interface icons, 44 job labels in five languages, 54 menu units.

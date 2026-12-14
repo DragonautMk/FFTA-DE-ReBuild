@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Mods can replace music with recordings and change samples ([record](docs/changes/2026-12-14-mod-recordings-and-samples.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Load order of mods in the menu, and mods in debug copies ([record](docs/changes/2026-12-14-mod-load-order-and-debug-copies.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Animations and new frames of sprites in mods ([record](docs/changes/2026-12-14-mod-animations-and-new-frames.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw interface icons, job labels and menu units ([record](docs/changes/2026-12-14-menu-picture-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Redraw and recolor the maps ([record](docs/changes/2026-12-14-map-picture-assets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Change the ground of maps, the places of units and the enemies of a battle ([record](docs/changes/2026-12-14-map-ground-assets.json), [details](docs/changelog/2026-12.md))

@@ -5,6 +5,7 @@ use crate::asset_images;
 use crate::assets::{self, Dataset};
 use gba_core::rom_data::audio_assets;
 use gba_core::rom_data::portrait_assets::Image;
+use gba_core::rom_data::sprite_assets;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -474,10 +475,18 @@ fn merge(
             }
             let original = original(&name)?;
             if name.ends_with(".png") {
-                let picture = asset_images::decode(&bytes)?;
-                let untouched = asset_images::decode(&original)?;
+                let mut picture = asset_images::decode(&bytes)?;
+                let mut untouched = asset_images::decode(&original)?;
+                // A sprite sheet with new frames has more rows; compare them with empty ones.
+                let grown = asset_files::can_grow(&name) && picture.width == untouched.width && picture.height >= untouched.height;
+                if grown {
+                    let old = result.get(&name).map_or(Ok(0), |old| asset_images::decode(old).map(|old| old.height))?;
+                    untouched.grow(picture.height.max(old));
+                    picture.grow(untouched.height);
+                }
                 if let Some(size) = parts(&name)?.filter(|_| (picture.width, picture.height) == (untouched.width, untouched.height)) {
                     let mut target = result.get(&name).map_or(Ok(untouched.clone()), |old| asset_images::decode(old))?;
+                    target.grow(untouched.height);
                     if merger.parts(&mut target, &picture, &untouched, size, (&name, &id)) {
                         result.insert(name, asset_images::encode(&target)?);
                     }
@@ -581,6 +590,18 @@ impl Merger {
             } else if Some(value) != original {
                 self.claim(&path, id, target.get(key).map(|old| old == value));
                 target[key] = value.clone();
+                // An action repeats another one or has its own steps; the later mod decides.
+                if path.starts_with(sprite_assets::ANIMATIONS_FOLDER) && (key == "same_as" || value.is_array()) {
+                    let fields = target.as_object_mut().unwrap();
+                    let rivals: Vec<_> = fields.keys().filter(|other| *other != "shows" && (*other == "same_as") != (key == "same_as")).cloned().collect();
+                    for other in rivals {
+                        fields.remove(&other);
+                        let place = path.strip_suffix(key.as_str()).unwrap_or(&path);
+                        if let Some(before) = self.owners.remove(&format!("{place}{other}")).filter(|before| before != id) {
+                            self.conflicts.push(format!("{path}: {id} replaces {before}"));
+                        }
+                    }
+                }
             }
         }
     }

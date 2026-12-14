@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-animations-and-new-frames",
+ "title": "Animations and new frames of sprites in mods",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/animations/NNNN.json` holds the steps of each action of a sprite: frames, position, mirror, time and signals. Edited animations can have any length.",
+  "Sprite sheets accept new frames in free places and in more rows, and drawings outside the original area of a frame, up to the squares reserved for the sprite.",
+  "Mods that add frames or change actions of one sprite combine."
+ ],
+ "validation": [
+  "gba-core filter `sprite_assets` with the private ROM: 6 tests pass. recomp filters `mods` (16) and `asset` (23) pass.",
+  "An unedited export, with 3,070 actions, builds an empty pack.",
+  "Linux `recomp runc`, clan fight: two new frames alternate every 30 frames as written; with attacks twice as slow a staff attack hits at the moved signal and the battle goes on."
+ ],
+ "limitations": [
+  "Not tried in the normal window or on Windows.",
+  "A sprite cannot get more actions than its table has; frames have at most 24 squares of 8x8 pixels.",
+  "Many action numbers have no name yet."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/portrait_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_animations.rs",
+  "crates/gba-core/src/rom_data/sprite_assets.rs",
+  "crates/gba-core/src/rom_data/sprite_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-animations-1/data/animations/0015.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md",
+  "docs/rom_data_unit_obj.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ]
+}

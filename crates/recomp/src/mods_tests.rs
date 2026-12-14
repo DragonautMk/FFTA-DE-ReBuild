@@ -224,6 +224,37 @@ fn mods_draw_different_letters_of_one_sheet() {
 }
 
 #[test]
+fn mods_add_frames_and_steps_to_one_sprite() {
+    let name = "graphics/sprites/0001.png";
+    let plain = Image { width: 8, height: 4, colors: vec![[0; 3], [248; 3], [32; 3]], pixels: vec![0; 32] };
+    let drawn = |height, at: usize, number| {
+        let mut image = plain.clone();
+        image.grow(height);
+        image.pixels[at] = number;
+        image
+    };
+    // The first mod draws in the third row, the second in an original frame and the second row.
+    let mut second = drawn(8, 4, 2);
+    second.pixels[32] = 1;
+    let mods = [("one", drawn(12, 64, 1)), ("two", second)];
+    let mods = mods.map(|(id, image)| (id.to_string(), Files::from([(name.into(), asset_images::encode(&image).unwrap())])));
+    let (files, conflicts) = merge(mods.into(), |_| asset_images::encode(&plain), |_| Ok(Some((4, 4)))).unwrap();
+    let merged = asset_images::decode(&files[name]).unwrap();
+    assert!(conflicts.is_empty());
+    assert_eq!((merged.height, merged.pixels[4], merged.pixels[32], merged.pixels[64]), (12, 2, 1, 1));
+
+    let name = "data/animations/0001.json";
+    let original = r#"{"schema":"s","actions":{"00":{"front":[{"time":1}]},"01":{"same_as":"00"}}}"#;
+    let own = r#"{"schema":"s","actions":{"01":{"front":[{"time":2}]}}}"#;
+    let same = r#"{"schema":"s","actions":{"01":{"same_as":"02"}}}"#;
+    let (merged, conflicts) = combine(original, name, &[("one", same), ("two", own)]);
+    assert_eq!(merged.unwrap()["actions"], serde_json::json!({"01":{"front":[{"time":2}]}}));
+    assert_eq!(conflicts, ["data/animations/0001.json actions 01 front: two replaces one"]);
+    let (merged, _) = combine(original, name, &[("one", own), ("two", same)]);
+    assert_eq!(merged.unwrap()["actions"], serde_json::json!({"01":{"same_as":"02"}}));
+}
+
+#[test]
 fn recordings_of_one_song_do_not_mix() {
     let mods = vec![
         ("first".to_string(), Files::from([("audio/songs/0011.wav".into(), vec![1]), ("audio/songs/0011_intro.wav".into(), vec![2])])),

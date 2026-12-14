@@ -12,9 +12,10 @@ use gba_core::rom_data::map_picture_assets::{self, Layers, PaletteEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
 use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
-use gba_core::rom_data::sprite_assets::{self, Sheets};
+use gba_core::rom_data::sprite_assets::{self, Actions, Animations, Sheets};
 use gba_core::rom_data::text_assets::{Edits, Table, LOCALES};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -97,6 +98,14 @@ struct SpritesFile {
     details: sprite_assets::Details,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationsFile {
+    schema: String,
+    /// Two-digit number.
+    actions: Actions,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BattlesFile<Unit> {
@@ -149,6 +158,7 @@ pub struct FolderEdits {
     pub font_sheets: font_assets::Sheets,
     pub sprites: sprite_assets::Details,
     pub sprite_sheets: Sheets,
+    pub animations: Animations,
     pub samples: Samples,
     pub recordings: Recordings,
     /// By table ID: jobs, abilities, missions, characters.
@@ -190,6 +200,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
+    names.extend(dataset.sprites()?.animated().map(sprite_assets::animation_name));
     names.extend((0..dataset.audio()?.sample_count()).map(audio_assets::sample_name));
     Ok(names)
 }
@@ -229,6 +240,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if let Some(id) = sheet_number(name) {
         let sheet = dataset.sprites()?.export_sheet(id).ok_or("this sprite has no sheet")?;
         return Ok((asset_images::encode(&sheet)?, 1));
+    }
+    if let Some(id) = animation_number(name) {
+        let actions = dataset.sprites()?.export_animations(id)?;
+        return Ok((animations_text(&actions)?, actions.len()));
     }
     match name {
         ITEMS_FILE => {
@@ -296,6 +311,34 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     }
 }
 
+/// Written by hand to keep each step of an animation on its line.
+fn animations_text(actions: &Actions) -> Result<Vec<u8>, String> {
+    let text = |value: &Value| serde_json::to_string(value).map_err(|e| e.to_string());
+    let mut lines = Vec::new();
+    for (number, action) in actions {
+        let Value::Object(fields) = serde_json::to_value(action).map_err(|e| e.to_string())? else { continue };
+        let fields = ["shows", "same_as", "front", "front_2", "front_3", "back", "back_2", "back_3"].iter().filter_map(|key| Some((key, fields.get(*key)?)));
+        let fields = fields
+            .map(|(key, value)| match value {
+                Value::Array(steps) => {
+                    let order = ["frame", "sheet", "at", "flip", "layer", "turn", "hide", "signal", "time"];
+                    let line = |step: &Value| {
+                        let fields = order.iter().filter_map(|key| Some((key, step.get(*key)?)));
+                        let fields = fields.map(|(key, value)| Ok(format!("\"{key}\": {}", text(value)?))).collect::<Result<Vec<_>, String>>()?;
+                        Ok(format!("        {{{}}}", fields.join(", ")))
+                    };
+                    let steps = steps.iter().map(line).collect::<Result<Vec<_>, String>>()?;
+                    Ok(format!("      \"{key}\": [\n{}\n      ]", steps.join(",\n")))
+                }
+                value => Ok(format!("      \"{key}\": {}", text(value)?)),
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        lines.push(format!("    \"{number}\": {{\n{}\n    }}", fields.join(",\n")));
+    }
+    let schema = sprite_assets::ANIMATIONS_SCHEMA;
+    Ok(format!("{{\n  \"schema\": \"{schema}\",\n  \"actions\": {{\n{}\n  }}\n}}\n", lines.join(",\n")).into_bytes())
+}
+
 /// Language and table of a text file name.
 fn text_place(name: &str) -> Option<(usize, Table)> {
     let (locale, table) = name.strip_prefix("text/")?.strip_suffix(".json")?.split_once('/')?;
@@ -313,11 +356,18 @@ fn portrait_number(name: &str) -> Option<usize> {
 fn sheet_number(name: &str) -> Option<usize> {
     file_number(name, SPRITES_FOLDER, sprite_assets::sheet_name)
 }
+fn animation_number(name: &str) -> Option<usize> {
+    file_number(name, sprite_assets::ANIMATIONS_FOLDER, sprite_assets::animation_name)
+}
 fn sample_number(name: &str) -> Option<usize> {
     file_number(name, audio_assets::SAMPLES_FOLDER, audio_assets::sample_name)
 }
 fn font_number(name: &str) -> Option<usize> {
     file_number(name, FONT_FOLDER, font_assets::sheet_name)
+}
+/// Whether a picture may have more rows than the original one.
+pub fn can_grow(name: &str) -> bool {
+    sheet_number(name).is_some()
 }
 /// Width and height of the parts that different mods may draw in one picture, such as the letters of a
 /// font sheet. Other pictures belong to one mod as a whole.
@@ -384,6 +434,8 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             MAPS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
             SPRITES_FOLDER.to_string()
+        } else if animation_number(&name).is_some() {
+            sprite_assets::ANIMATIONS_FOLDER.to_string()
         } else if sample_number(&name).is_some() {
             audio_assets::SAMPLES_FOLDER.to_string()
         } else if let Some((set, ..)) = icon_place(&name) {
@@ -479,6 +531,11 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_picture(sheet_number(name), "sprite", bytes).map(|(id, sheet)| {
                 edits.sprite_sheets.insert(id, sheet);
             })
+        } else if name.starts_with(sprite_assets::ANIMATIONS_FOLDER) {
+            animation_number(name).ok_or("expected a four-digit sprite number, like 0001.json".into()).and_then(|id| {
+                edits.animations.insert(id, read_animations_file(bytes)?);
+                Ok(())
+            })
         } else if name.starts_with(audio_assets::SAMPLES_FOLDER) {
             sample_number(name).ok_or("expected a four-digit sample number, like 0001.wav".into()).and_then(|id| {
                 edits.samples.insert(id, asset_sounds::decode(bytes)?);
@@ -542,9 +599,9 @@ fn numbered<T>(entries: BTreeMap<String, T>) -> Result<BTreeMap<usize, T>, Strin
 }
 
 fn read_records_file(table: &RecordTable, bytes: &[u8]) -> Result<RecordEdits, String> {
-    let mut file: BTreeMap<String, serde_json::Value> = read_json(bytes)?;
+    let mut file: BTreeMap<String, Value> = read_json(bytes)?;
     match file.remove("schema") {
-        Some(serde_json::Value::String(schema)) if schema == table.schema => {}
+        Some(Value::String(schema)) if schema == table.schema => {}
         Some(schema) => {
             return Err(format!("schema {schema} is not supported; expected {:?}", table.schema))
         }
@@ -567,7 +624,7 @@ fn read_items_file(bytes: &[u8]) -> Result<ItemEdits, String> {
 
 /// Content of a file whose sections stand beside the schema; unknown ones are errors.
 fn read_sections<T: DeserializeOwned>(bytes: &[u8], expected: &str) -> Result<T, String> {
-    let mut file: serde_json::Map<String, serde_json::Value> = read_json(bytes)?;
+    let mut file: serde_json::Map<String, Value> = read_json(bytes)?;
     match file.remove("schema") {
         Some(schema) if schema == expected => serde_json::from_value(file.into()).map_err(|e| e.to_string()),
         Some(schema) => Err(format!("schema {schema} is not supported; expected {expected:?}")),
@@ -621,6 +678,15 @@ fn read_font_file(bytes: &[u8]) -> Result<LetterEdits, String> {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, font_assets::SCHEMA));
     }
     numbered(file.letters)
+}
+
+fn read_animations_file(bytes: &[u8]) -> Result<Actions, String> {
+    let file: AnimationsFile = read_json(bytes)?;
+    let expected = sprite_assets::ANIMATIONS_SCHEMA;
+    if file.schema != expected {
+        return Err(format!("schema {:?} is not supported; expected {expected:?}", file.schema));
+    }
+    Ok(file.actions)
 }
 
 fn read_picture(number: Option<usize>, what: &str, bytes: &[u8]) -> Result<(usize, Image), String> {

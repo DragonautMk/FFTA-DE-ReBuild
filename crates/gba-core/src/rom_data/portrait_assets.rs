@@ -50,6 +50,11 @@ impl Image {
         (self.width, self.height) == (other.width, other.height)
             && self.pixels.iter().zip(&other.pixels).all(|(a, b)| visible(self, *a) == visible(other, *b))
     }
+    /// Add empty rows at the bottom up to a height.
+    pub fn grow(&mut self, height: usize) {
+        self.height = self.height.max(height);
+        self.pixels.resize(self.width * self.height, 0);
+    }
     /// The rectangle at a place, cut at the edges.
     pub fn part(&self, x: usize, y: usize, (width, height): (usize, usize)) -> Image {
         let (width, height) = (width.min(self.width - x), height.min(self.height - y));

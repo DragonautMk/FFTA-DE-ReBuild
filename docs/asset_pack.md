@@ -592,12 +592,17 @@ They must keep their palette: the game gives them the one of the unit, set in `d
 
 `graphics/sprites/0000.png` to `0247.png` are the units on the map and the weapons in their hands. Each
 file is a sheet with every frame, 16 in a row, numbered from 0. Paint over the frames and keep the
-size of the sheet.
+width of the sheet.
 
 - Use only the colors of the sheet: 15 and transparent. They are one of the
   [unit palettes](#change-a-unit-palette), and the game changes it for enemies, status effects and the
   weapon's `attack_palette`. Other colors are refused. Saving as true color is fine.
-- Dark purple marks the places that the game does not draw for that frame. Drawings cannot go there.
+- Dark purple marks the places that the original frame does not use. You can draw there too.
+- A frame can use as many squares of 8x8 pixels as `squares` says in `data/sprites.json`: 16, or 24 for
+  large units. The build looks for the division that needs fewest. A drawing of 16x40 pixels needs 10
+  when its edges fall on the squares.
+- **New frames** go after the last one: in its free places, then in more rows at the bottom of the
+  sheet. Nothing shows them until an [animation](#change-an-animation) does.
 - The shadow is part of the drawing.
 - Many weapons share their slash effects. A shared frame is in the sheet of one sprite only, and
   changing it there changes it for all.
@@ -610,12 +615,74 @@ size of the sheet.
 | `palette` | Palette of the sheet |
 | `frames`, `frame_size` | Number of frames, width and height of each |
 | `origin` | Point of a frame that stands on the unit's place |
+| `squares` | How many squares of 8x8 pixels a frame can have |
 | `shared_frames` | Frames that other sprites also show |
 | `borrows` | Sheets and frames with the rest of this sprite's pictures |
 | `same_as` | Another number with the same pictures and animations |
 
 Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. Two mods
-can change different frames of one sheet.
+can change different frames of one sheet. Two mods that add frames to one sheet must use different
+places, otherwise the later one wins and the conflict is printed.
+
+## Change an animation
+
+`data/animations/0000.json` to `0247.json`, schema `ffta-animations-1`, say which frames a sprite shows
+for each action, in which order and for how long. The number is the one of the sheet.
+
+```json
+{
+  "schema": "ffta-animations-1",
+  "actions": {
+    "00": {
+      "front": [
+        {"frame": 0, "at": [0, 8], "time": 30},
+        {"frame": 42, "at": [0, 8], "time": 30}
+      ]
+    },
+    "21": { "same_as": "13" }
+  }
+}
+```
+
+Each action has the unit seen from the front, `front`, and from behind, `back`. The game mirrors them for
+the other two directions. `front_2`, `front_3`, `back_2` and `back_3` are further pictures shown at the same time, such as
+the trail of a blade. Each one is a list of steps:
+
+| Step | Meaning |
+|---|---|
+| `frame`, `at` | Show a frame, moved right and down by these pixels from the unit's place. Most originals use `[0, 8]` |
+| `sheet` | With `frame`: take it from the sheet of another sprite, such as `"0184"` |
+| `flip` | With `frame`: mirror it, `"x"`, `"y"` or `"xy"` |
+| `layer` | With `frame`: in front of the unit if above 0, behind it if below |
+| `at` alone | Move what is shown |
+| `turn` | Mirror what is shown, `"x"` or `"y"` |
+| `hide` | `true` hides it until the next `frame` |
+| `signal` | Tell the battle that a moment has come. 0 is the hit: damage and effects start there |
+| `time` | How long the step lasts, 1 to 255 sixtieths of a second. Every step needs it |
+
+Standing and walking repeat. Most other actions stop at their last step.
+
+| Rule | Reason |
+|---|---|
+| An animation keeps every `signal` of the original. Move it, do not remove it | The battle waits for it and would stop |
+| `same_as` means that the action uses the animations of another one | It follows your changes to that one. Give it its own steps to separate it |
+| You may add an action that the sprite does not have, up to the last number of its table | The table cannot grow |
+| A weapon has its own animation, with the same signals and times as the unit that holds it | Change both, or the weapon no longer follows the hand |
+
+`shows` tells when the game uses an action. It is only information, and only there when we know it:
+
+| Units | Action |
+|---|---|
+| 00 to 03, 05 | Standing, walking, hit, weak, fallen |
+| 12, 13, 14 | Attack with bare hands, knuckles or soul: target higher, at the same height, lower |
+| 17, 18 | Preparing and using an ability |
+| 20, 21, 22 | Sword, blade, saber, knightsword, greatsword, broadsword, knife, katana |
+| 23, 24, 25 | Rapier, spear |
+| 26, 27, 28 | Bow, greatbow. A gun always uses 28 |
+| 29, 30, 31 | Staff, rod, mace, instrument |
+
+Weapons have actions 00, 01 and 02, for the same three heights. Actions 32 and 35 belong to statuses that we
+have not identified. The others are in story scenes or not identified.
 
 ## Change the font
 
@@ -848,6 +915,11 @@ different ROM is refused.
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and
   copies: [Color Mode palettes](rom_data_color_palettes.md#who-uses-each-palette).
+- Animations: an unedited export of the 245 files, 3,070 actions, builds an empty pack. In `recomp runc`, in a clan
+  fight: Cid shows two new frames, one in a free place and one in a new row, and changes every 30 sixtieths of a second as
+  written. With all attacks and weapons twice as slow, the staff stays up longer, the hit and the damage come with the moved
+  signal, and the battle goes on. The meaning of the steps was
+  [read in the code](rom_data_unit_obj.md#steps-of-an-animation).
 - Audio, in `recomp frames` on Linux: a recording with an intro replaced song 36 in a clan fight. The intro played once, the
   rest repeated for 40 seconds without a gap, and the sounds of the battle played over it. A recording of the original
   music had nearly the same volume as the original, and the Enhanced mixer accepted it (correlation 0.98). With 272 samples

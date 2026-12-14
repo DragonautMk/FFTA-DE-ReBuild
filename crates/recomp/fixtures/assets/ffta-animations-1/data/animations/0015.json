@@ -1,0 +1,22 @@
+{
+  "schema": "ffta-animations-1",
+  "actions": {
+    "12": {
+      "front": [
+        {"frame": 3, "at": [0, 8], "time": 6},
+        {"frame": 4, "sheet": "0016", "at": [-4, 7], "flip": "xy", "layer": -1, "time": 12},
+        {"at": [1, 7], "time": 3},
+        {"signal": 0, "time": 1},
+        {"turn": "x", "time": 1},
+        {"hide": true, "time": 2},
+        {"time": 4}
+      ],
+      "front_2": [{"frame": 0, "time": 1}],
+      "front_3": [{"frame": 0, "time": 1}],
+      "back": [{"frame": 0, "time": 1}],
+      "back_2": [{"frame": 0, "time": 1}],
+      "back_3": [{"frame": 0, "time": 1}]
+    },
+    "13": { "shows": "walking", "same_as": "12" }
+  }
+}

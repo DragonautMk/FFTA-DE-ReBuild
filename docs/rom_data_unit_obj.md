@@ -2860,3 +2860,69 @@ Manifest SHA-256
 Ordinary action producers, translated execution, Linux, USA and native
 Windows remain open in the recovery checklist.
 [Recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## Steps of an animation
+
+Read in the code on 2026-12-14 for the [editable animations](asset_pack.md#change-an-animation), and
+checked on all 4,934 animations of the directory at `394834`.
+
+**Directory.** `08022174` takes an action number times four plus a direction. Each action has six
+pointers: parts 0, 1 and 2 from the front, then from behind. Directions 1 and 2 use the view from behind;
+2 and 3 are mirrored by flag `0x20`. The 245 distinct tables hold 2 to 59 actions. A null pointer means that the
+sprite does not have that part.
+
+**Sequence.** A halfword with the number of steps, a halfword that is always 0, then 20 bytes per step.
+`08022254` runs a step and `08022400` counts its time, one unit for each sixtieth of a second.
+
+| Byte | Meaning |
+|---|---|
+| `00`, `04` | Pixels from `898A40` and pieces from `A50020`. Used by command 1 only |
+| `08` | Time |
+| `09` | Command |
+| `0A` | Signal, for command 8 |
+| `0B` | Order in depth, signed, for command 1 |
+| `0C`, `0E` | Offset, for commands 1 and 2 |
+| `10` | No reader found. It repeats the time or the vertical offset less 8 |
+| `11`, `12` | Mirror, horizontal and vertical, for command 1 |
+| `13` | Always 0 |
+
+| Command | Effect | Steps |
+|---|---|---|
+| 1 | Show a picture | 19,491 |
+| 2 | Move it | 3,242 |
+| 3, 4 | Mirror it, horizontally or vertically | 82, 0 |
+| 6 | Hide it | 678 |
+| 8 | Give a signal | 4,279 |
+| 0, 5, 7 | Only wait | 45, 0, 1 |
+
+**Signals.** The task keeps the number with bit 7 set for one step. Only `08022DAC` reads it. Thirty ability routines call it through
+`0809D34C` and start the hit at signal 0. The routine at `080E1610` waits for a chosen number.
+Attacks give 2, 1, 0 and 3 in this order; we found no fixed reader for 1, 2 and 3.
+
+**Room.** The halfword at `394C14` gives the tiles reserved for a sprite: 24 or 16. The parts of
+an attack get 16, from `398DEA`. `08022254` also never copies more than 24 tiles in one frame, so a larger
+picture would not appear.
+
+**Action numbers.** `0809BA84` gets a state and chooses the action:
+
+| State | Action |
+|---|---|
+| 0, 9, 10 | 0. Instead of 0: 3 when the unit is weak, 5 at 0 HP, 32 or 35 with some statuses |
+| 1 | 1 |
+| 2 | 16, present in 12 sprites |
+| 3 | 18 |
+| 4 | 17 |
+| 5 | 2 |
+| 6, 7, 8 | An attack: target higher, at the same height, lower. The item type selects the group |
+| 11 | 1 if byte 4 of the unit is 29, 32, 72 or 73, otherwise 0 |
+| 12, 13 | 12 with weapon sprite 185 |
+| 14, 15 | 7 |
+| 16, 17 | 37 and 38, with weapon sprite 126 or 124 |
+
+Groups: 12 for no weapon, knuckles and soul; 20 for sword, blade, saber, knightsword, greatsword,
+broadsword, knife and katana; 23 for rapier and spear; 26 for bow and greatbow; 28 for gun at every height; 29 for
+staff, rod, mace and instrument. The sprite of the weapon uses action 0, 1 or 2 for the height.
+
+**Still unknown:** which statuses choose 32 (three bits: `E9` `0x20` and `0x40`, `EC` `0x02`) and 35
+(`EA` `0x04`); when the other actions appear, such as 4, 6, 8 to 11, 33, 34, 36 and 39 to 58.
+Marche alone has 44 to 58, with a snow-covered one, so they probably belong to story scenes.

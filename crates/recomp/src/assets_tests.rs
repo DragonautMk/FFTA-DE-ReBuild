@@ -182,6 +182,28 @@ fn version_1_sprite_mod_still_loads() {
     }
 }
 
+/// Frozen like the others.
+#[test]
+fn version_1_animation_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-animations-1");
+    let edits = read_edits(&folder).unwrap();
+    let actions = &edits.animations[&15];
+    let front = actions["12"].front.as_ref().unwrap();
+    assert_eq!((front[0].frame, front[0].at, front[0].time), (Some(3), Some([0, 8]), 6));
+    assert_eq!((front[1].sheet.as_deref(), front[1].flip.as_deref(), front[1].layer), (Some("0016"), Some("xy"), Some(-1)));
+    assert_eq!((front[2].at, front[3].signal, front[4].turn.as_deref(), front[5].hide), (Some([1, 7]), Some(0), Some("x"), Some(true)));
+    assert_eq!((actions["13"].same_as.as_deref(), actions["13"].shows.as_deref()), (Some("12"), Some("walking")));
+    assert!(actions["12"].back.is_some() && actions["12"].front_2.is_some() && actions["12"].back_3.is_some());
+    for (path, text, expected) in [
+        ("data/animations/0015.json", r#"{"schema":"ffta-animations-9","actions":{}}"#, "expected \"ffta-animations-1\""),
+        ("data/animations/15.json", "{}", "four-digit sprite number"),
+        ("data/animations/0015.json", r#"{"schema":"ffta-animations-1","actions":{"00":{"front":[{"duration":1}]}}}"#, "unknown field `duration`"),
+    ] {
+        let error = read_edits(folder_with(&[(path, text)]).path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others: every field once, then a sparse edit.
 #[test]
 fn version_1_battle_mod_still_loads() {
