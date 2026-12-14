@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-candidate-evaluation",
+  "title": "Trace EUR per-candidate target evaluation",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the secondary position generation, two group scans, matched ability checks and counted or early-negative returns for EUR helper 080C1E8C.",
+    "Distinguish a zero secondary generator result from the initial generator sentinel and record the unresolved missing-ability-record read."
+  ],
+  "validation": [
+    "The protected static decoder unit dref2-candidate-eval-decode-toq19xxa authenticated the EUR ROM and decoded the helper.",
+    "Static proof dref2-candidate-eval-proof-dd78hlue passed instruction and branch assertions plus synthetic matched-record, flag, sign and zero-count examples; no guest code was executed."
+  ],
+  "limitations": [
+    "Missing-record behavior, 080C1764 semantics, buffer capacity, other callback paths, final targets, gameplay, Windows and device behavior remain unverified. No asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

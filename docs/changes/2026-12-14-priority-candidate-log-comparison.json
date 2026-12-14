@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "priority-candidate-log-comparison",
+  "title": "Compare captured candidate groups with the priority trial",
+  "kind": "added",
+  "platforms": [],
+  "changes": [
+    "Add a read-only comparator for existing candidate-dump logs that uses the isolated Rust priority model and reports the first differing record byte.",
+    "Reject missing, ambiguous or malformed group pairs and describe probe capture limits; no game data is created or modified."
+  ],
+  "validation": [
+    "The protected unit dref2-priority-comparator-formatted-3sq44ch5 passed twelve Rust tests and synthetic file and standard-input CLI checks, including mismatch and incomplete-log rejection.",
+    "Both standalone Rust files passed rustfmt from the locally installed stable toolchain."
+  ],
+  "limitations": [
+    "Only unambiguous groups captured in the same frame can be paired. Probe output can omit whole groups, entries or lines; a pass covers only the captured records. No real corpus, guest execution, Windows or device check was run."
+  ],
+  "files": [
+    "scripts/ffta_priority_compare.rs",
+    "docs/rom_data_gameplay.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

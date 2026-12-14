@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-effect-equipment-capacity",
+  "title": "Trace target evaluation and its equipment-list capacity",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document EUR helper 080C1764 guard, wrapped 16-bit value accumulation and the caller effect of a zero result.",
+    "Record the conditional three-item write past the caller local list and an asset-owner review for current editable item place and type fields."
+  ],
+  "validation": [
+    "The protected static proof dref2-target-effect-proof-sa2y0lrh checked authenticated EUR instructions, the item selectors and fields, saved-register layout and invented arithmetic and equipment examples."
+  ],
+  "limitations": [
+    "No ordinary gameplay or mod has been shown to reach the conditional write; its practical effects, inner calculation meanings, other callbacks, USA, Windows and devices remain unverified. No guest code ran and no asset implementation was changed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ]
+}

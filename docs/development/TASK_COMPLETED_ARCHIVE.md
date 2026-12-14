@@ -31090,3 +31090,43 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated EUR instructions document the initial candidate filter, its bounded return paths and the caller transition. The prior area-64 state-2 example is superseded under unchanged conditions.
 - Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-initial-target-candidate-filter.json), static proof unit dref2-initial-search-proof-egsafzh_.
 - Limits: the filter value meaning, complete callback semantics, other handlers, final target acceptance, gameplay, Windows, device checks and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-CANDIDATE-EVALUATION
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the selected helper's secondary generation, matched-record scans, conditional early return and count, with synthetic sign and empty-generator examples.
+- Evidence: [EUR targeting reference](../rom_data_targeting.md), [change record](../changes/2026-12-14-target-candidate-evaluation.json), static proof unit dref2-candidate-eval-proof-dd78hlue.
+- Limits: missing-record read and 080C1764 semantics, complete callback behavior, final targets, gameplay, Windows, devices and native integration remain open in DREF2. No guest execution was run.
+
+
+### DREF2-06-PRIORITY-PROTOTYPE
+
+- Outcome: completed
+- Verified criteria: standalone Rust priority-100 rule, authenticated EUR branch proof and six synthetic tests including 9,841 sign patterns through eight candidates.
+- Evidence: [trial](../rom_data_gameplay.md#standalone-priority-rule-trial), [change record](../changes/2026-12-14-native-priority-rule-trial.json), unit dref2-priority-trial-4so9kv8_.
+- Limits: historical corpus comparison, shadow guest execution, runtime integration, gameplay, Windows and devices remain open in DREF2. No guest execution was run; rustfmt is unavailable in the active toolchain.
+
+
+### DREF2-06-CORPUS-COMPARATOR
+
+- Outcome: completed
+- Verified criteria: standalone read-only comparison of same-frame candidate dump pairs, first differing byte, invalid and incomplete pair rejection; 12 Rust tests and synthetic CLI cases PASS.
+- Evidence: [trial](../rom_data_gameplay.md#standalone-priority-rule-trial), [change record](../changes/2026-12-14-priority-candidate-log-comparison.json), unit dref2-priority-comparator-formatted-3sq44ch5.
+- Limits: probe capture limits prevent a completeness claim. Historical corpus comparison, shadow guest execution, gameplay, Windows and devices remain open in DREF2; no real corpus or guest execution was run.
+
+
+### DREF2-04-TARGET-EFFECT
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions document the effect helper's gate, wrapped arithmetic, equipment enumeration and a conditional write into saved registers when three or more entries pass its checks.
+- Evidence: [targeting analysis](../rom_data_targeting.md#effect-value-and-equipment-list-constraint), [field review](FFTADECOMP_FIELD_REVIEW.md#equipment-list-capacity), [change record](../changes/2026-12-14-target-effect-equipment-capacity.json), static proof unit dref2-target-effect-proof-sa2y0lrh.
+- Limits: no gameplay or mod has been shown to reach the conditional write; its practical effects, inner effect meanings, full target behavior, USA, Windows and devices remain open in DREF2. No guest execution was run.
+
+
+### DREF2-04-STACK-CALLER
+
+- Outcome: completed
+- Verified criteria: bounded EUR control-flow proof distinguishes overwritten r8 from the fifth-item change to r9 and its immediate conditional byte read and branch.
+- Evidence: [targeting analysis](../rom_data_targeting.md#effect-value-and-equipment-list-constraint), [field review](FFTADECOMP_FIELD_REVIEW.md#equipment-list-capacity), [change record](../changes/2026-12-14-target-equipment-stack-caller.json), static proof unit dref2-stack-caller-proof-q9bw_4ao.
+- Limits: actual reachability, memory contents or aliases, other callers and gameplay impact remain open in DREF2. No guest execution was run. Primary model and effort were not independently confirmed; the cause and next discriminator were supported, so no Sol consultation was triggered.

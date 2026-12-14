@@ -41,3 +41,23 @@ The linked review also records conditional area and range checks, including
 different iteration bounds for code `64`, which the asset guide describes as
 whole-map. Keep the existing numeric values while target acceptance, other
 handlers and ordinary-play and Windows behavior remain unverified.
+
+## Equipment list capacity
+
+At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the
+implementation accepts `one_hand` and `two_hands` as place values and
+`shield` as a type. The [EUR targeting analysis](../rom_data_targeting.md#effect-value-and-equipment-list-constraint)
+identifies a conditional write past a two-entry local list if at least three
+equipped items meet the original helper's checks. In the traced caller, a
+fifth matching item can also change the context pointer used immediately
+afterward; the linked analysis describes the conditions. Changing item
+metadata or equipment records could be relevant, but no particular mod or
+ordinary-game configuration has been shown to reach the path.
+
+Before a format freeze, the asset owner can consider documenting the
+constraint and designing a cross-resource or runtime warning. Do not reject
+item edits solely on this static finding: existing equipment, the original
+guards and the actual effect of the overwritten saved registers still need
+a representative test. Check both unchanged equipment and edited item
+metadata when gameplay validation is resumed. This review changes no schema
+and does not establish USA behavior.

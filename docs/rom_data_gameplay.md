@@ -9453,6 +9453,53 @@ river-map group of abilities 177, 173, 0, 172 with values 104, 90, 103, −100 l
 with priorities 80, 80, 100, 100: ability 0 (the last positive before −100) and the
 last candidate. Another (0, 172, 177 with 105, −100, 105) gave 100, 30, 100.
 
+#### Standalone priority-rule trial
+
+The experimental [Rust model](../scripts/ffta_priority_trial.rs) applies this
+priority assignment to one already-decoded group. It leaves an empty group
+unchanged. For a nonempty group it sets the last priority to 100; if the
+first signed value is positive and a later one is negative, it also sets the
+last positive priority before that first negative to 100. Zeros in between
+are ignored. The function preserves the candidate values and all other
+priority bytes. It neither reads nor writes guest memory and is not connected
+to the game or asset pipeline.
+
+The authenticated EUR instruction window `080C6A6E`–`080C6B3A` was decoded
+in `dref2-priority-decode-auiqgo3o`. Static proof and the standalone Rust
+suite passed in `dref2-priority-formatted-ul9n_wgc`, including empty groups,
+signed boundaries and all 9,841 sign patterns through eight candidates. Run
+the synthetic suite without a ROM or saved state:
+
+```sh
+rustc --edition=2021 --test scripts/ffta_priority_trial.rs -o /tmp/ffta-priority-trial-tests
+/tmp/ffta-priority-trial-tests
+```
+
+The companion [comparison tool](../scripts/ffta_priority_compare.rs) reads an
+existing `ffta_unit_probe --dump-candidates` log. It pairs before/after groups
+with the same frame and group number, checks that their group pointer and
+record counts agree, and compares every record byte with the modeled result.
+It reports the first difference and rejects malformed records, conflicting
+text and raw bytes, duplicate or unmatched groups, and logs with no candidate
+records. It does not create a capture or run the game:
+
+```sh
+rustc --edition=2021 scripts/ffta_priority_compare.rs -o /tmp/ffta-priority-compare
+/tmp/ffta-priority-compare path/to/probe.log
+# Pass - instead of a path to read standard input.
+```
+
+The comparator's 12 Rust tests and file/stdin command checks passed with
+invented logs in `dref2-priority-comparator-formatted-3sq44ch5`. A capture whose two
+halves fall in different frames cannot be paired by this tool. The probe caps
+captured groups, records and lines; a successful comparison covers only the
+records present, and cannot detect complete pairs omitted from the log.
+
+The historical 834-group observation above was not rerun or compared directly
+with this Rust model. Comparison against recorded before/after groups, shadow
+execution beside the guest, other AI behavior, gameplay, Windows and device
+validation remain open. No native dispatch or guest fallback was changed.
+
 #### Status-effect gates
 
 Many evaluator effect cases test `Rand() % 101` against a fixed threshold. A

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "target-equipment-stack-caller",
+  "title": "Trace the caller of the conditional equipment-list overwrite",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Distinguish the caller's post-return handling of overwritten r8 from the fifth-item change to the context pointer in r9.",
+    "Record the conditional effect of the substituted context byte on the candidate count or early negative return and update the asset-owner review."
+  ],
+  "validation": [
+    "The protected static proof dref2-stack-caller-proof-q9bw_4ao checks authenticated EUR instructions, explores both branch edges to the first register use or redefinition, and models invented stack and sign examples."
+  ],
+  "limitations": [
+    "No real game or mod was run. Reachability, actual memory contents or aliases, other callers, gameplay effects, USA, Windows and devices remain unverified; the proof assumes no additional writes to saved slots."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-14",
+  "slug": "native-priority-rule-trial",
+  "title": "Prototype the EUR candidate priority rule",
+  "kind": "added",
+  "platforms": [],
+  "changes": [
+    "Add a standalone Rust model for the EUR priority-100 assignment on one decoded candidate group without changing guest execution or asset behavior.",
+    "Document the empty-group, first-positive sign-change and last-candidate rules and their validation limits."
+  ],
+  "validation": [
+    "The protected static decoder unit dref2-priority-decode-auiqgo3o authenticated the EUR ROM and decoded the selected assignment block.",
+    "Unit dref2-priority-trial-4so9kv8_ passed EUR branch assertions and six Rust tests including 9841 synthetic sign patterns through eight candidates; dref2-priority-formatted-ul9n_wgc repeated them on the formatted source.",
+    "Both standalone files pass rustfmt from the locally installed stable toolchain."
+  ],
+  "limitations": [
+    "The historical before/after corpus was not directly compared with this model. Shadow guest execution, runtime integration, gameplay, Windows and device checks remain open."
+  ],
+  "files": [
+    "scripts/ffta_priority_trial.rs",
+    "docs/rom_data_gameplay.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -133,8 +133,117 @@ For a positive candidate count, it calls `080C1E8C` for each candidate. When
 that helper returns a positive signed value, `080C2044` writes the candidate's
 two coordinate bytes and the returned word into an eight-byte output entry.
 After further processing, it returns the number of such positive results. The
-meaning of `080C1E8C`'s value and the final target outcome are still unknown.
-The caller interprets the returned low halfword as signed, as described above.
+caller interprets the returned low halfword as signed, as described above.
+`080C1E8C`'s bounded counting behavior is described next; the final target
+outcome remains unconfirmed.
+
+### Per-candidate evaluation in state 0
+
+For each candidate, `080C1E8C` builds another request with that candidate's
+coordinate bytes and the context's ability ID. It calls `080B82A4` in mode
+`1` again, writing the resulting four-byte records after the initial candidate
+array. It then scans those generated positions against two arrays referenced
+at context `+0x0C` and `+0x10`. These arrays have the group layout described
+in the [gameplay analysis](rom_data_gameplay.md#where-priority-100-comes-from):
+a count at array `+0x2908`, groups of `0x328` bytes and ability records at
+group `+4` with stride `0x14` and count at group `+0x324`.
+
+For each position and each array, the helper selects the first group whose
+object's bytes `+0xF6` and `+0xF7` match the generated coordinate bytes. If
+there is no match, or the group's first pointer equals the context's first
+pointer, it skips that position in that array. It searches the selected group
+for the first ability record whose ID equals the context's ability ID. For a
+matched record, a signed halfword at record `+0x0C` of zero also skips it.
+
+For a matched, nonzero record, the following checks either return `-1`
+immediately or add one to the count:
+
+1. Bit `0` of context byte `+0x218` returns `-1`. Bit `1` also returns `-1`
+   when bit `1` of record byte `+0x11` is set.
+2. Otherwise, `080C1764` is called with the first pointer from the context,
+   the first pointer from the group, the ability ID and the halfword at
+   context `+0x1A`. Its signed low halfword is
+   converted to an absolute value. A negative record halfword makes this value
+   negative and multiplies its magnitude by 100. A nonzero context byte `+0x28`
+   reverses its sign, as does processing the second array.
+3. A negative result returns `-1`; a result of zero or more increments the
+   count. Thus an `080C1764` result of zero can still increment it.
+
+If no check returns early, the helper returns the count, which `080C2044`
+stores with the candidate only when it is positive. For example, if the
+initial generator returns a positive count but the secondary generator returns
+zero for every initial candidate, each evaluation returns zero, `080C2044`
+returns zero, and the callback returns zero. This differs from a zero result
+from the *initial* generator, which makes `080C2044` return `-1`.
+
+The record search has an unresolved edge: if no ability record matches, the
+code sets its record pointer to zero and reads a signed halfword from address
+`0x0000000C`. The value observed there and its meaning are not established;
+the conclusions above for record fields require a matching record. The inner
+calculations, full callback and actual target outcomes also remain unverified.
+These observations assume valid pointers and completed calls; the local-buffer
+constraint below has not been validated in gameplay.
+
+### Effect value and equipment-list constraint
+
+`080C1764` first calls `080C813C` with the dereferenced context and group
+pointers and the ability ID. If the returned low byte is zero, it returns
+zero immediately. Under the matched-record and flag preconditions above, that
+zero remains nonnegative through the caller's sign changes and increments
+its count. Other entries can still make the evaluation return `-1`.
+
+Otherwise, the helper obtains a base value from `08131D44`. That routine
+selects `08130524` for ability ID zero or `08131820` for a nonzero ID. If its
+initial result is nonzero and the target check `080D14B8` returns a nonzero
+low byte, it substitutes `100`. The base value used by `080C1764` is its low
+halfword; these branches do not establish its complete gameplay meaning.
+
+The helper also obtains a list through `08132D60` → `081321E4` → `0813217C`.
+The last routine scans the five equipment selectors 29–33, corresponding to
+the unit halfwords `+0x2A` through `+0x32`. It appends each nonzero item ID
+whose item property 6 is `1` or `2` and whose property 3 is not `20`. In the
+current asset schema these properties correspond to `place` values
+`one_hand`/`two_hands` and `type` value `shield`, respectively. An earlier
+`080D13B0` check skips this enumeration when its low byte is nonzero.
+
+When the list is empty, `080C1764` evaluates one zero entry instead. Ability
+ID zero also limits the subsequent loop to one entry, after the list has been
+built. For each selected entry the helper calls `08133E88` and accumulates the
+result modulo 16 bits. If the resulting signed subtotal is negative, it
+negates the base modulo 16 bits before adding it; otherwise it adds the base
+unchanged. The final result is again the signed low halfword. Neither the
+inner helper's meaning nor the possible values in ordinary play are established.
+For invented inputs, a subtotal wrapping from `32767 + 1` to `-32768` and a
+base of `5` produce `32763` after the final 16-bit addition; this illustrates
+why a sign inferred before wrapping is not enough.
+
+**Conditional stack risk.** The list builder can append up to five halfwords,
+without a capacity argument. This caller reserves only two halfwords at
+`sp+8..sp+11`. If `080C813C` passes, `080D13B0` allows enumeration and at
+least three of the five equipment entries satisfy the item checks, the third
+append writes at `sp+12`, overlapping the saved low half of `r8`. A fourth
+can overlap its high half and a fifth the saved low half of `r9`. This is a
+static consequence of the decoded path, not evidence that an unmodified game
+or a particular mod reaches it. The asset-owner question and pending checks
+are recorded in the [field review](development/FFTADECOMP_FIELD_REVIEW.md#equipment-list-capacity).
+
+In the examined `080C1E8C` caller, the distinction between those writes
+matters. With three or four matching entries, the saved `r8` is overwritten,
+but the decoded paths after `080C1764` returns do not directly read that
+restored value before assigning `r8` again or restoring the caller's own
+saved register. This observation covers these explicit instructions only; it
+does not establish that the overall calculation or other callers are safe.
+
+With five matching entries, the fifth ID also replaces the low halfword of
+the saved `r9`. Assuming no further writes to that saved slot, the caller
+receives `(original_context & 0xFFFF0000) | fifth_item_id` in `r9`. It next
+reads the byte at that address plus `0x28`. The address is unchanged if the
+fifth ID equals the original low halfword; otherwise the different address
+can still yield the same byte or alias the same memory. If the original and
+substituted bytes differ in whether they are zero, and the intermediate
+magnitude is nonzero, this entry's subsequent branch changes between
+incrementing the count and returning `-1`. Actual addresses, reachability,
+memory contents and final gameplay effects have not been observed.
 
 ### Membership check in state 0
 
@@ -338,6 +447,26 @@ inference for the first generator call.
 `dref2-initial-search-proof-egsafzh_` checks its request, generator result,
 positive-result filtering and caller transition. Its synthetic examples model
 the decoded branches without executing guest code.
+
+`dref2-candidate-eval-decode-toq19xxa` decoded `080C1E8C` from the
+authenticated EUR ROM. `dref2-candidate-eval-proof-dd78hlue` checks the
+secondary generator, two group scans, record lookup, signed branches and
+caller result against the decoded instructions. Its synthetic examples cover
+matched records and deliberately leave the missing-record read unresolved.
+
+`dref2-target-effect-decode-e4_50edb` and the dependent decoder units
+`dref2-effect-deps-decode-q25d0sli`, `dref2-list-helper-decode-93i59hwt`
+and `dref2-list-source-decode-1b2gloq4` supply the EUR instruction windows.
+`dref2-target-effect-proof-sa2y0lrh` checks the guard, signed arithmetic,
+equipment selectors, append loop and caller stack layout. Its invented inputs
+exercise the conditional third-through-fifth writes without executing guest
+code or asserting that a real configuration reaches them.
+
+`dref2-stack-caller-proof-q9bw_4ao` explores both sides of the decoded caller
+branches after `080C1764` returns. It checks the first direct reads or
+redefinitions of `r8` and `r9`, and models the saved-register writes and sign
+branch with invented values. It does not execute guest code or prove memory
+contents, aliases, real equipment combinations or the behavior of other callers.
 
 No scene, guest execution, Windows or device test was run for this analysis.
 The full callback behavior, final target acceptance and other uses of the two
