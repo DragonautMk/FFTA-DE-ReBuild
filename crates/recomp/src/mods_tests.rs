@@ -280,3 +280,21 @@ fn files_of_one_song_do_not_mix() {
     let (files, conflicts) = merge(vec![recording, notes(5)]);
     assert_eq!((files, conflicts), (notes(5).1, vec!["audio/songs/0011: notes replaces recording".to_string()]));
 }
+
+#[test]
+fn an_instrument_keeps_one_kind_of_sound() {
+    let name = "data/instruments.json";
+    let original = r#"{"schema":"s","instruments":{"songs":{"0002":{"sample":0,"attack":255}}}}"#;
+    let wave = r#"{"schema":"s","instruments":{"songs":{"0002":{"square":"50%","attack":1}}}}"#;
+    let other = r#"{"schema":"s","instruments":{"songs":{"0002":{"sample":5}}}}"#;
+    let (merged, conflicts) = combine(original, name, &[("one", other), ("two", wave)]);
+    assert_eq!(merged.unwrap()["instruments"]["songs"]["0002"], serde_json::json!({"square":"50%","attack":1}));
+    assert_eq!(conflicts, ["data/instruments.json instruments songs 0002 square: two replaces one"]);
+}
+
+#[test]
+fn new_samples_have_no_original_and_the_soundfont_is_left_out() {
+    let files = Files::from([("audio/samples/0300.wav".into(), vec![4]), (audio_assets::SOUNDFONT_FILE.into(), vec![5])]);
+    let (files, conflicts) = merge(vec![("one".into(), files)], |_| Err("no such sample".into()), |_| Ok(None)).unwrap();
+    assert_eq!((files, conflicts), (Files::from([("audio/samples/0300.wav".into(), vec![4])]), vec![]));
+}

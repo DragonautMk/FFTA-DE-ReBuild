@@ -2,8 +2,9 @@
 use crate::{asset_images, asset_sounds};
 use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
-use gba_core::rom_data::audio_assets::{self, Recordings, Samples};
-use gba_core::rom_data::song_assets::{Song, Songs};
+use gba_core::rom_data::audio_assets::{self, INSTRUMENTS_FILE, SOUNDFONT_FILE};
+use gba_core::rom_data::instrument_assets::{self, Instruments};
+use gba_core::rom_data::song_assets::Song;
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
@@ -68,6 +69,13 @@ struct ItemsFile {
 struct PalettesFile {
     schema: String,
     palettes: Palettes,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InstrumentsFile {
+    schema: String,
+    instruments: Instruments,
 }
 
 #[derive(Serialize)]
@@ -169,9 +177,7 @@ pub struct FolderEdits {
     pub sprite_sheets: Sheets,
     pub animations: Animations,
     pub events: Events,
-    pub samples: Samples,
-    pub songs: Songs,
-    pub recordings: Recordings,
+    pub audio: audio_assets::Edits,
     /// By table ID: jobs, abilities, missions, characters.
     pub records: BTreeMap<&'static str, RecordEdits>,
 }
@@ -202,7 +208,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -298,6 +304,12 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let count = palettes.values().map(BTreeMap::len).sum();
             Ok((json(&MapPalettesFile { schema: map_picture_assets::PALETTE_SCHEMA.into(), palettes })?, count))
         }
+        INSTRUMENTS_FILE => {
+            let instruments = dataset.audio()?.export_instruments()?;
+            let count = instruments.values().map(BTreeMap::len).sum();
+            Ok((json(&InstrumentsFile { schema: instrument_assets::SCHEMA.into(), instruments })?, count))
+        }
+        SOUNDFONT_FILE => Ok((dataset.audio()?.soundfont()?, 1)),
         PALETTES_FILE => {
             let palettes = palette_assets::export(&dataset.palettes)?;
             let count = palettes.len();
@@ -560,6 +572,17 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             id.and_then(|id| Ok((id, asset_images::decode(bytes)?))).map(|(id, layer)| {
                 edits.map_layers.insert(id, layer);
             })
+        } else if name == INSTRUMENTS_FILE {
+            read_json(bytes).and_then(|file: InstrumentsFile| {
+                if file.schema != instrument_assets::SCHEMA {
+                    return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, instrument_assets::SCHEMA));
+                }
+                edits.audio.instruments = file.instruments;
+                Ok(())
+            })
+        } else if name == SOUNDFONT_FILE {
+            // Made for music editors.
+            Ok(())
         } else if name == PALETTES_FILE {
             read_palettes_file(bytes).map(|palettes| edits.palettes = palettes)
         } else if name == PORTRAITS_FILE {
@@ -596,16 +619,16 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             })
         } else if name.starts_with(audio_assets::SAMPLES_FOLDER) {
             sample_number(name).ok_or("expected a four-digit sample number, like 0001.wav".into()).and_then(|id| {
-                edits.samples.insert(id, asset_sounds::decode(bytes)?);
+                edits.audio.samples.insert(id, asset_sounds::decode(bytes)?);
                 Ok(())
             })
         } else if let Some(id) = song_number(name) {
             Song::from_midi(bytes).map(|song| {
-                edits.songs.insert(id, song);
+                edits.audio.songs.insert(id, song);
             })
         } else if name.starts_with(audio_assets::SONGS_FOLDER) {
             audio_assets::song_place(name).ok_or("expected a name like 0001.mid, 0001.wav or 0001_intro.wav".into()).and_then(|(id, intro)| {
-                let recording = edits.recordings.entry(id).or_default();
+                let recording = edits.audio.recordings.entry(id).or_default();
                 *(if intro { &mut recording.intro } else { &mut recording.main }) = Some(asset_sounds::decode(bytes)?);
                 Ok(())
             })

@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-instruments",
+ "title": "Mods change instruments and add new ones",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/instruments.json` holds the 429 instruments of songs and sounds: sample, square or drawn wave, noise, volume curve, or other instruments for ranges of notes. Free numbers accept new ones.",
+  "Samples from 0277 are new and can be used by any instrument.",
+  "The export has `audio/instruments.sf2`, a SoundFont that plays the MIDI songs with the instruments of the game in a music editor."
+ ],
+ "validation": [
+  "gba-core `audio_assets`, `song_assets` and `soundfont` pass with the private ROM; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp frames`: a new instrument with a new sample and a new wave plays the expected pitches in a battle. FluidSynth loads the SoundFont and plays the same notes."
+ ],
+ "limitations": [
+  "The SoundFont is an approximation and does not follow the changes of a mod.",
+  "Noise and the volume curve of the simple waves were not tried in the game. Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/audio_assets.rs",
+  "crates/gba-core/src/rom_data/audio_assets_tests.rs",
+  "crates/gba-core/src/rom_data/instrument_assets.rs",
+  "crates/gba-core/src/rom_data/song_assets.rs",
+  "crates/gba-core/src/rom_data/song_assets_tests.rs",
+  "crates/gba-core/src/rom_data/soundfont.rs",
+  "crates/gba-core/src/rom_data/soundfont_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-instruments-1/data/instruments.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md"
+ ]
+}

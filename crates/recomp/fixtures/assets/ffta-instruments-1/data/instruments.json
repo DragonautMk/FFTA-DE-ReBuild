@@ -1,0 +1,81 @@
+{
+  "schema": "ffta-instruments-1",
+  "instruments": {
+    "songs": {
+      "0002": {
+        "sample": 5,
+        "fixed_pitch": true,
+        "attack": 255,
+        "decay": 243,
+        "sustain": 10,
+        "release": 204
+      },
+      "0010": {
+        "notes": [
+          {
+            "from": 14,
+            "to": 39,
+            "instrument": 17
+          },
+          {
+            "from": 40,
+            "to": 84,
+            "instrument": 16
+          }
+        ]
+      },
+      "0102": {
+        "square": "12.5%",
+        "generator": 2,
+        "attack": 1,
+        "decay": 2,
+        "sustain": 3,
+        "release": 4
+      },
+      "0112": {
+        "wave": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "0018": {
+        "noise": "hiss"
+      }
+    },
+    "sounds_1": {
+      "0001": {
+        "release": 9
+      }
+    }
+  }
+}

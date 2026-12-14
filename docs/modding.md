@@ -27,6 +27,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |
 | Maps | 162 | New drawings and colors, what stands in front of the units, height of each cell, walls, water |
 | Music and sounds | 45 songs, 409 effects, 277 samples | The notes of a song as a MIDI file, your own recordings, new battle music, another sound for an instrument |
+| Instruments | 429 | Volume curve, sample, simple waves, which notes each sound plays, new instruments with your samples |
 | Events | 226 scenes | What people say and do in the story and around battles, new lines, camera, music |
 | Scenes | 255 | Which event and which battle a mission starts, and where |
 | Missions | 511 | Fee, rewards, who may join, when it appears, what it unlocks |
@@ -36,7 +37,7 @@ Every field is in the [format reference](asset_pack.md).
 ## What you cannot change yet
 
 - The effects of spells, and the pictures of the world map.
-- The volume curves and simple waves of the instruments, and the notes of the sound effects.
+- The notes of the sound effects. You can replace a sound with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
 - The USA and Japanese ROMs.
@@ -249,8 +250,8 @@ The back is the map itself. The front is for what covers units, and `data/maps.j
 ### Music
 
 To change the notes, open `audio/songs/0011.mid` from the export in a music editor, and save it as MIDI with the same name
-in your mod. Keep the marks `[` and `]`: they say which part repeats. The program numbers are the instruments of the game, so your
-editor plays other sounds. [What each channel and controller does](asset_pack.md#notes-of-a-song).
+in your mod. Keep the marks `[` and `]`: they say which part repeats. The program numbers are the instruments of the game: load
+`audio/instruments.sf2` from the export in your editor to hear them. [What each channel and controller does](asset_pack.md#notes-of-a-song).
 
 To use a recording instead, save your track as a WAV and name it after the song: `audio/songs/0011.wav` is the most common battle music. Put a part
 that plays only once at the start in a second file:
@@ -264,6 +265,9 @@ my-mod/
 The second file repeats for as long as the battle lasts. `music` in the exported `data/battles.json` tells the song of each battle. To add a
 song instead of replacing one, use a free number such as `0050.wav` or `0050.mid` and write it as the `music` of your battle.
 [All the rules](asset_pack.md#change-the-music).
+
+To make a new instrument, add its sound as `audio/samples/0300.wav` and describe it in `data/instruments.json`. Then choose its number as
+the program of a channel. [Fields and example](asset_pack.md#change-an-instrument).
 
 ### Mission rewards and recruits
 
@@ -459,4 +463,4 @@ Data whose purpose is still unknown is not editable. It is
 
 ## What comes next
 
-The instruments, the clans and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).
+The clans, moving water on the maps and more graphics. See the [plan](development/ASSET_PIPELINE_TODO.md).

@@ -1,7 +1,7 @@
 //! The notes of the songs as MIDI files. Format: docs/asset_pack.md.
 use super::audio_directory::{AudioDirectory, Header};
 use super::audio_sequences::{AudioSequences, Code};
-use super::audio_tones::AudioTones;
+use super::instrument_assets::Ranges;
 use crate::asset_pack::{Extension, Segment};
 use std::collections::{BTreeMap, HashMap};
 
@@ -17,7 +17,6 @@ pub(super) const WAITS: [usize; 49] = [
 ];
 /// A note can be this much longer than one of the lengths.
 const EXTRA: usize = 3;
-const SPLIT: u8 = 0x40;
 
 const END: u8 = 0xb1;
 const JUMP: u8 = 0xb2;
@@ -306,15 +305,14 @@ impl Song {
         Ok(ROM + extension.add(segments, bytes)?)
     }
 
-    /// Every instrument must exist in the bank and know the notes.
-    pub(super) fn check(&self, tones: &AudioTones, bank: u32, capacity: usize) -> Result<(), String> {
+    /// Every instrument must exist and know the notes.
+    pub(super) fn check(&self, instruments: &Ranges, capacity: usize) -> Result<(), String> {
         if self.parts.is_empty() {
             return Err("there are no notes".into());
         }
         if self.parts.len() > capacity {
             return Err(format!("{} channels with notes; this song can have {capacity}", self.parts.len()));
         }
-        let tone = |program: u8| tones.tones.iter().find(|tone| tone.source_offset + ROM == bank + 12 * u32::from(program));
         for (channel, part) in &self.parts {
             let channel = channel + 1;
             if let Some((.., value)) = part.controls.iter().find(|(_, command, value)| *command == 0xc5 && *value > 2) {
@@ -327,17 +325,12 @@ impl Song {
                     program = *value;
                 }
                 let place = || format!("channel {channel}, beat {}", note.at / BEAT + 1);
-                let Some(tone) = tone(program) else {
-                    let known: Vec<_> = (0..128).filter(|program| tone(*program).is_some()).map(|program| program.to_string()).collect();
+                let Some((low, high)) = instruments.get(&program) else {
+                    let known: Vec<_> = instruments.keys().map(u8::to_string).collect();
                     return Err(format!("{}: no instrument {program}; there are {}", place(), known.join(", ")));
                 };
-                if tone.ctype == SPLIT {
-                    // Made of several samples, each for some notes.
-                    let keys = || tones.map_links.iter().filter(|link| link.parent_tone == tone.id).map(|link| link.key);
-                    let (low, high) = (keys().min().unwrap_or(0), keys().max().unwrap_or(0));
-                    if !(low..=high).contains(&note.key) {
-                        return Err(format!("{}: instrument {program} plays notes {low} to {high}, not {}", place(), note.key));
-                    }
+                if !(low..=high).contains(&&note.key) {
+                    return Err(format!("{}: instrument {program} plays notes {low} to {high}, not {}", place(), note.key));
                 }
             }
         }

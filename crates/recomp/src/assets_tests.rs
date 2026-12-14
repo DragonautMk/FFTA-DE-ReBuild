@@ -222,6 +222,25 @@ fn version_1_event_mod_still_loads() {
     }
 }
 
+/// Frozen like the others: every kind of instrument, then one field.
+#[test]
+fn version_1_instrument_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-instruments-1");
+    let instruments = read_edits(&folder).unwrap().audio.instruments;
+    let songs = &instruments["songs"];
+    assert_eq!((songs["0002"].sample, songs["0002"].fixed_pitch, songs["0002"].decay), (Some(5), Some(true), Some(243)));
+    assert_eq!((songs["0010"].notes.as_ref().unwrap().len(), songs["0112"].wave.as_ref().unwrap().len()), (2, 32));
+    assert!(songs["0102"].square.is_some() && songs["0102"].generator == Some(2) && songs["0018"].noise.is_some());
+    assert_eq!((instruments["sounds_1"]["0001"].release, instruments["sounds_1"]["0001"].sample), (Some(9), None));
+    for (text, expected) in [
+        (r#"{"schema":"ffta-instruments-9","instruments":{}}"#, "expected \"ffta-instruments-1\""),
+        (r#"{"schema":"ffta-instruments-1","instruments":{"songs":{"0002":{"volume":1}}}}"#, "unknown field `volume`"),
+    ] {
+        let error = read_edits(folder_with(&[("data/instruments.json", text)]).path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others: every field once, then a sparse edit.
 #[test]
 fn version_1_battle_mod_still_loads() {

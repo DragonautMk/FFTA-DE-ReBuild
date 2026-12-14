@@ -3,7 +3,7 @@
 use crate::asset_files::{self, Files};
 use crate::asset_images;
 use crate::assets::{self, Dataset};
-use gba_core::rom_data::audio_assets;
+use gba_core::rom_data::{audio_assets, instrument_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
@@ -472,8 +472,12 @@ fn merge(
                 result.insert(name, bytes);
                 continue;
             }
+            if name == audio_assets::SOUNDFONT_FILE {
+                continue;
+            }
             if name.ends_with(".wav") {
-                if bytes != original(&name)? {
+                // A new number has no original.
+                if !original(&name).is_ok_and(|original| original == bytes) {
                     merger.claim(&name, &id, result.get(&name).map(|old| *old == bytes));
                     result.insert(name, bytes);
                 }
@@ -598,9 +602,16 @@ impl Merger {
                 target[key] = value.clone();
                 // An action or an event repeats another one or has its own content; the later mod decides.
                 let repeats = path.starts_with(sprite_assets::ANIMATIONS_FOLDER) || path.starts_with(event_assets::FOLDER);
-                if repeats && (key == "same_as" || value.is_array()) {
+                // An instrument is made of one kind of sound.
+                let kinds = instrument_assets::KINDS;
+                let replaces = path.starts_with(audio_assets::INSTRUMENTS_FILE) && kinds.contains(&key.as_str());
+                if replaces || repeats && (key == "same_as" || value.is_array()) {
                     let fields = target.as_object_mut().unwrap();
-                    let rivals: Vec<_> = fields.keys().filter(|other| !["shows", "texts", "missions"].contains(&other.as_str()) && (*other == "same_as") != (key == "same_as")).cloned().collect();
+                    let rival = |other: &str| match replaces {
+                        true => kinds.contains(&other) && other != key,
+                        false => !["shows", "texts", "missions"].contains(&other) && (other == "same_as") != (key == "same_as"),
+                    };
+                    let rivals: Vec<_> = fields.keys().filter(|other| rival(other)).cloned().collect();
                     for other in rivals {
                         fields.remove(&other);
                         let place = path.strip_suffix(key.as_str()).unwrap_or(&path);

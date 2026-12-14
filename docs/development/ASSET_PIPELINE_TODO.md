@@ -169,7 +169,9 @@ in game.
   Checked in a battle by measuring the output. [Format](../asset_pack.md#change-the-music).
 - [x] **Audio, notes:** 45 songs as MIDI files, accepted back from any editor. A new tune checked in a battle by measuring
   the pitches. [Format](../asset_pack.md#notes-of-a-song).
-- [ ] Audio, instruments: volume curve, keys and simple waves as JSON; a SoundFont, so that editors play the real sounds.
+- [x] **Audio, instruments:** 429 instruments and new ones, new samples, and a SoundFont so that editors play the sounds of the game.
+  A new instrument checked in a battle by measuring the pitches. [Format](../asset_pack.md#change-an-instrument).
+- [ ] Audio: notes of the sound effects, whose parts repeat each on its own.
 - [ ] Audio: hear a recording stop and come back after another song, in the normal window.
 - [x] **Events:** named commands with typed arguments; unknown ones kept raw.
   First edit: one dialogue reference.

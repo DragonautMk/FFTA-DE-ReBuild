@@ -1,4 +1,4 @@
-use super::super::{audio_directory, audio_sequences, audio_tones};
+use super::super::{audio_directory, audio_sequences, audio_tones, instrument_assets};
 use super::*;
 
 /// A tune with a long note, a change of every kind and a part that repeats.
@@ -124,7 +124,7 @@ fn every_eur_song_plays_the_same_from_its_midi_file() {
     let rom = std::fs::read(std::env::var("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let directory = audio_directory::Catalog::from_rom(&rom).unwrap().decoded;
     let sequences = audio_sequences::Catalog::from_rom(&rom).unwrap().decoded;
-    let tones = audio_tones::Catalog::from_rom(&rom).unwrap().decoded;
+    let sets = instrument_assets::read(&audio_tones::Catalog::from_rom(&rom).unwrap().decoded).unwrap();
     assert_eq!(sequences.driver.clocks.iter().map(|clock| usize::from(*clock)).collect::<Vec<_>>(), WAITS);
     let mut songs = 0;
     for id in 0..directory.songs.len() {
@@ -136,7 +136,7 @@ fn every_eur_song_plays_the_same_from_its_midi_file() {
         songs += 1;
         assert_eq!(Song::from_midi(&song.to_midi()), Ok(song.clone()), "song {id}");
         let bank = directory.header(directory.songs[id].header_id).unwrap().tone_bank_address;
-        song.check(&tones, bank, 16).unwrap();
+        song.check(&sets.iter().find(|set| set.address == bank).unwrap().ranges(), 16).unwrap();
         let played = compile(&song);
         assert_eq!((played.repeat, played.length), (song.repeat, song.length), "song {id}");
         // The original may start a note again before the part that repeats ends.

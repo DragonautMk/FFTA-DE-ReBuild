@@ -818,13 +818,14 @@ change the notes of a song and also give its recording.
 
 ### Notes of a song
 
-The 45 songs are exported as MIDI files, which any music editor opens. The instruments are the ones of the game, so
-an editor plays the right notes with the wrong sounds. Any MIDI file of type 0 or 1 is accepted back.
+The 45 songs are exported as MIDI files, which any music editor opens. Any MIDI file of type 0 or 1 is accepted back.
+To hear the instruments of the game in your editor, load `audio/instruments.sf2` from the export. This SoundFont is close to
+the game, not equal: there is no echo, and volume curves are approximate. It has the original instruments, not your changes, and the build does not read it.
 
 | In the MIDI file | In the game |
 |---|---|
 | Channel | One part of the song, up to 16. Channel 10 is like the others, not a drum set |
-| Program | Number of the [instrument](#change-a-sound), counted from 0 |
+| Program | Number of the [instrument](#change-an-instrument), counted from 0 |
 | Marks `[` and `]` | Start and end of the part that repeats. `loopStart` and `loopEnd` work too |
 | Tempo | Whole steps of 2 beats in a minute, from 2 to 510 |
 | Controllers 7 and 11 | Volume; the game has one, so the two multiply |
@@ -877,7 +878,54 @@ Two channels become one.
 - To play once a sample that repeats, end it with some silence and loop the silence.
 - A longer sample is fine. It moves to the shared space.
 
-Two mods can change different samples. The volume curve of an instrument, its range of notes and the simple waves are not editable yet.
+Two mods can change different samples. 
+**New samples** take the numbers from 0277 to 9999, such as `0300.wav`. An [instrument](#change-an-instrument) must use them. They repeat only if
+the file has a loop. Two mods with the same new number are a conflict, so choose an uncommon one.
+
+## Change an instrument
+
+`data/instruments.json` has four sets. `songs` plays the songs 0 to 99; `sounds_1`, `sounds_2` and `sounds_3` play the sounds from 100.
+
+```json
+{
+  "schema": "ffta-instruments-1",
+  "instruments": {
+    "songs": {
+      "0002": { "release": 230 },
+      "0001": { "sample": 300, "attack": 60, "decay": 250, "sustain": 120, "release": 200 },
+      "0018": { "notes": [
+        { "from": 0, "to": 59, "instrument": 1 },
+        { "from": 60, "to": 127, "instrument": 2 }
+      ] }
+    }
+  }
+}
+```
+
+An instrument is made of one of these. Choosing another one replaces it.
+
+| Field | What plays |
+|---|---|
+| `sample` | [Sample](#change-a-sound) number. Note 60 plays the file as it is, and each half tone above makes it faster |
+| `square` | Square wave that is high for `12.5%`, `25%`, `50%` or `75%` of the time. `generator` is 1 or 2 |
+| `wave` | 32 steps from 0 to 15, one turn of the wave. It sounds an octave below the note |
+| `noise` | `hiss` or `buzz`. No original instrument uses it |
+| `notes` | Other instruments of the same set, each for some notes. A note between two parts belongs to the nearest |
+
+The volume of a note follows four fields.
+
+| Field | With `sample`, each 60th of a second | With `square`, `wave` and `noise` |
+|---|---|---|
+| `attack` | Volume added until 255; 255 starts at once | 0 to 7, from at once to slow |
+| `decay` | Part of the volume that is left, in 256ths; 0 falls at once | 0 to 7, from at once to slow |
+| `sustain` | Volume that stays while the note lasts, 0 to 255 | 0 to 15 |
+| `release` | Like `decay`, after the note ends; 0 stops at once | 0 to 7, from at once to slow |
+
+- **Fixed pitch:** `"fixed_pitch": true` plays a sample at 15,768 a second for every note.
+- **New instruments:** the numbers that the file does not have are free, up to 116 in `songs`, 127 in `sounds_1` and 126 in the other two.
+  Without the four fields, a new instrument starts at once, stays loud and stops at once.
+- **One at a time:** each generator, the wave and the noise play one note at once. The last note wins if it is as important as the one before.
+- Two mods can change different fields of one instrument. If they choose different kinds, the later one wins.
 
 ## Text tables
 
@@ -935,6 +983,7 @@ the cartridge. Longer text therefore never overwrites its neighbours.
 | Dialogue | the whole bank, rebuilt | every top and variant offset that selects the bank |
 | Samples | a sample longer than the original | the wave pointer of each instrument that uses it |
 | Notes of a song | a track for each channel and a header | the entry of the song in the song directory |
+| Instruments | the 32 steps of a wave, or the list of notes of an instrument made of others | the 12 bytes of the instrument, in their place |
 | Recordings | notes of at least 4 seconds, their instruments, two tracks and a header | the entry of the song in the song directory |
 
 A recording is a row of notes that follow each other without a gap, because the game forgets the notes that
@@ -1056,6 +1105,9 @@ different ROM is refused.
 - Notes: each of the 45 songs gives the same notes, at the same time, after it becomes a MIDI file and is compiled again. In
   `recomp frames` on Linux, song 36 compiled again sounds like the original in a clan fight (correlation 0.97 to 1). A tune written
   from nothing, as an editor saves it with 480 ticks for each quarter note, played its 16 notes in order and started again without a gap.
+- Instruments: an unedited export gives an empty pack. In `recomp frames` on Linux, a new instrument made of a new sample for low notes and
+  a new wave for high ones played the 16 notes of a tune at the expected pitches. FluidSynth loads the SoundFont without errors and
+  plays the same tune with the same pitches. `noise` and the curve of simple waves were not tried.
 - All 74,145 EUR text entries convert to markup and back without loss. Building an unedited
   export gives an empty pack.
 - An edited last entry in all 115 tables and five languages resolves through the original
@@ -1071,5 +1123,5 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 - In `recomp play` the pack is attached and checked at startup, but no edited text was
   viewed in the window.
 - No Windows or Wine run of this feature.
-- Palettes of the interface and of effects, and instruments of the songs.
+- Palettes of the interface and of effects, and the notes of the sound effects.
 - Text in `text.localized-inline-ui` and text drawn as graphics is not exported.

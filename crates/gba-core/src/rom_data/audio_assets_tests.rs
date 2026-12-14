@@ -1,6 +1,6 @@
 use super::super::audio_directory::{Header, Player, Song};
 use super::super::audio_sequences::{DriverTables, Instruction, Track};
-use super::super::audio_tones::Tone;
+use super::super::audio_tones::{Bank, Tone};
 use super::*;
 
 /// Song 0 repeats, song 1 ends and song 2 is a sound of a battle. Sample 0 repeats and sample 1 does not.
@@ -17,7 +17,7 @@ fn audio() -> Audio {
         samples,
         tone_ids: vec![id],
     };
-    let tone = |id: u16| Tone { id, source_offset: 0x100 + 12 * u32::from(id), ctype: 0, key: 60, length: 0, pan_or_sweep: 0, word04: 0, word08: 0 };
+    let tone = |id: u16| Tone { id, source_offset: 0x100 + 12 * u32::from(id), ctype: 0, key: 60, length: 0, pan_or_sweep: 0, word04: 0, word08: u32::from_le_bytes([255, 0, 255, 0]) };
     let song = |id: u16| Song { id, source_offset: 0x200 + 8 * u32::from(id), header_id: id, header_address: 0, player_index: u16::from(id == 2), opaque06: 0 };
     let header = |id: u16| Header { id, source_offset: 0, track_count: 1, opaque01: 0, priority: 1, reverb: 0, tone_bank_address: 0, track_addresses: vec![0] };
     let code = |id, code| Instruction { id, source_offset: 0, explicit: true, code };
@@ -33,7 +33,7 @@ fn audio() -> Audio {
             timed_sounds: None,
         },
         tones: AudioTones {
-            banks: vec![],
+            banks: vec![Bank { id: 0, source_address: ROM + 0x100, programs: vec![] }],
             tones: (0..2).map(tone).collect(),
             map_bytes: vec![],
             map_links: vec![],
@@ -56,7 +56,7 @@ fn audio() -> Audio {
     }
 }
 fn samples(id: usize, sound: Sound) -> Result<Vec<Segment>, Vec<String>> {
-    audio().build(&[(id, sound)].into(), &Songs::new(), &Recordings::new(), &mut Extension::default())
+    audio().build(&Edits { samples: [(id, sound)].into(), ..Default::default() }, &mut Extension::default())
 }
 fn word(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
@@ -83,7 +83,9 @@ fn samples_change_in_place_or_move() {
     let moved = samples(0, sound).unwrap();
     assert_eq!((word(&moved[0].bytes, 8), word(&moved[0].bytes, 12), moved[0].bytes.len()), (4, 7, 16 + 8));
     assert_eq!((moved[1].offset, word(&moved[1].bytes, 0)), (0x104, ROM + moved[0].offset));
-    assert!(samples(2, audio.export_sample(0).unwrap()).unwrap_err()[0].contains("no such sample"));
+    // A new number stands alone until an instrument uses it.
+    let new = samples(2, audio.export_sample(0).unwrap()).unwrap();
+    assert_eq!((new.len(), word(&new[0].bytes, 12), &new[0].bytes[16..]), (1, 4, &[0, 10, 20, 30, 20][..]));
 }
 
 /// Play a recording as the game would, for some frames.
@@ -137,7 +139,7 @@ fn tone(rate: u32, seconds: f64, pitch: f64) -> Vec<f32> {
     (0..(f64::from(rate) * seconds) as usize).map(|i| (i as f64 / f64::from(rate) * pitch * std::f64::consts::TAU).sin() as f32 * 0.5).collect()
 }
 fn record(song: usize, recording: Recording) -> Result<Vec<Segment>, Vec<String>> {
-    audio().build(&Samples::new(), &Songs::new(), &[(song, recording)].into(), &mut Extension::default())
+    audio().build(&Edits { recordings: [(song, recording)].into(), ..Default::default() }, &mut Extension::default())
 }
 
 #[test]
@@ -198,4 +200,47 @@ fn names_of_recordings_have_four_digits() {
     assert_eq!(song_place("audio/songs/0011.wav"), Some((11, false)));
     assert_eq!(song_place("audio/songs/0011_intro.wav"), Some((11, true)));
     assert_eq!(song_place("audio/songs/11.wav"), None);
+}
+
+#[test]
+fn instruments_change_and_new_ones_play_new_samples() {
+    let audio = audio();
+    let original = audio.export_instruments().unwrap();
+    assert_eq!(serde_json::to_string(&original["songs"]["0001"]).unwrap(), r#"{"sample":1,"attack":255,"decay":0,"sustain":255,"release":0}"#);
+    let build = |text: &str, samples: Samples| {
+        let instruments: Instruments = [("songs".to_string(), serde_json::from_str(text).unwrap())].into();
+        audio.build(&Edits { samples, instruments, ..Default::default() }, &mut Extension::default())
+    };
+    assert_eq!(build(&serde_json::to_string(&original["songs"]).unwrap(), Samples::new()), Ok(vec![]));
+
+    // One field, a moved sample and a new number.
+    let new = Sound { rate: 8000, channels: vec![vec![0.5; 10]], repeat: None };
+    let built = build(r#"{"0000":{"release":9},"0003":{"sample":7,"fixed_pitch":true}}"#, [(1, new.clone()), (7, new)].into()).unwrap();
+    let at = |offset| &built.iter().find(|s| s.offset == offset).unwrap().bytes;
+    let places: Vec<_> = built[..2].iter().map(|s| (ROM + s.offset).to_le_bytes()).collect();
+    assert_eq!(at(0x100)[..], [&[0, 60, 0, 0][..], &(ROM + 0x1000).to_le_bytes(), &[255, 0, 255, 9]].concat());
+    assert_eq!(at(0x10c + 4)[..], places[0]);
+    assert_eq!(at(0x100 + 36)[..], [&[8, 60, 0, 0][..], &places[1], &[255, 0, 255, 0]].concat());
+
+    // Simple waves, and an instrument made of others.
+    let wave = (0..32).map(|i| (i % 16).to_string()).collect::<Vec<_>>().join(",");
+    let text = format!(r#"{{"0000":{{"square":"50%","attack":2}},"0004":{{"wave":[{wave}]}},"0005":{{"noise":"buzz"}},"0006":{{"notes":[{{"from":20,"to":40,"instrument":1}},{{"from":50,"to":60,"instrument":4}}]}}}}"#);
+    let built = build(&text, Samples::new()).unwrap();
+    let at = |offset| &built.iter().find(|s| s.offset == offset).unwrap().bytes;
+    assert_eq!(at(0x100)[..], [1, 60, 0, 0, 2, 0, 0, 0, 2, 0, 15, 0]);
+    assert_eq!(at(0x100 + 60)[..], [4, 60, 0, 0, 1, 0, 0, 0, 0, 0, 15, 0]);
+    let split = at(0x100 + 72);
+    assert_eq!((split[0], word(split, 4)), (0x40, ROM + 0x100));
+    let keys = at(word(split, 8) - ROM);
+    assert_eq!((keys.len(), [0, 20, 44, 46, 60, 127].map(|key| keys[key])), (128, [1, 1, 1, 4, 4, 4]));
+
+    let error = |text: &str| build(text, Samples::new()).unwrap_err().join("; ");
+    assert!(error(r#"{"0000":{"sample":1,"square":"25%"}}"#).contains("needs only one of"));
+    assert!(error(r#"{"0009":{"attack":1}}"#).contains("0009: a new instrument needs one of"));
+    assert!(error(r#"{"0000":{"sample":9}}"#).contains("no sample 0009"));
+    assert!(error(r#"{"0000":{"square":"25%","attack":8}}"#).contains("attack is 8; expected 0 to 7"));
+    assert!(error(r#"{"0000":{"wave":[1]}}"#).contains("32 steps"));
+    assert!(error(r#"{"0000":{"notes":[{"from":9,"to":5,"instrument":1}]}}"#).contains("parts in order"));
+    assert!(error(r#"{"0000":{"notes":[{"from":1,"to":5,"instrument":0}]}}"#).contains("itself made of others"));
+    assert!(error(r#"{"0200":{"sample":1}}"#).contains("expected 0000 to 0127"));
 }

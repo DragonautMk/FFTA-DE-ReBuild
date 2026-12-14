@@ -3,7 +3,9 @@
 use super::audio_directory::AudioDirectory;
 use super::audio_sequences::{AudioSequences, Code};
 use super::audio_tones::{AudioTones, PcmWave};
+use super::instrument_assets::{self, Instruments, Set};
 use super::song_assets::{self, Song, Songs, WAITS};
+use super::soundfont;
 use crate::asset_pack::{Extension, Segment};
 use std::collections::BTreeMap;
 
@@ -72,10 +74,25 @@ pub struct Recording {
 }
 /// Song number to its recording.
 pub type Recordings = BTreeMap<usize, Recording>;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Edits {
+    pub samples: Samples,
+    pub instruments: Instruments,
+    pub songs: Songs,
+    pub recordings: Recordings,
+}
+impl Edits {
+    pub fn is_empty(&self) -> bool {
+        self.samples.is_empty() && self.instruments.is_empty() && self.songs.is_empty() && self.recordings.is_empty()
+    }
+}
 
 pub fn sample_name(id: usize) -> String {
     format!("{SAMPLES_FOLDER}/{id:04}.wav")
 }
+/// Every instrument for a music editor. The build does not read it.
+pub const SOUNDFONT_FILE: &str = "audio/instruments.sf2";
+pub const INSTRUMENTS_FILE: &str = "data/instruments.json";
 pub fn notes_name(id: usize) -> String {
     format!("{SONGS_FOLDER}/{id:04}.mid")
 }
@@ -125,6 +142,16 @@ impl Audio {
     pub fn export_song(&self, id: usize) -> Option<Song> {
         song_assets::read(&self.directory, &self.sequences, id)
     }
+    pub fn export_instruments(&self) -> Result<Instruments, String> {
+        let name = |(id, instrument)| (format!("{id:04}"), instrument);
+        Ok(self.sets()?.into_iter().map(|set| (set.name.to_string(), set.instruments.into_iter().map(name).collect())).collect())
+    }
+    pub fn soundfont(&self) -> Result<Vec<u8>, String> {
+        Ok(soundfont::write(&self.sets()?, |id| self.export_sample(id)))
+    }
+    fn sets(&self) -> Result<Vec<Set>, String> {
+        instrument_assets::read(&self.tones)
+    }
     pub fn export_sample(&self, id: usize) -> Option<Sound> {
         let wave = self.tones.pcm_waves.get(id)?;
         Some(Sound {
@@ -141,28 +168,40 @@ impl Audio {
         })
     }
 
-    pub fn build(&self, samples: &Samples, songs: &Songs, recordings: &Recordings, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(&self, edits: &Edits, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
-        for (id, sound) in samples {
-            if let Err(error) = self.build_sample(*id, sound, extension, &mut segments) {
-                errors.push(format!("{}: {error}", sample_name(*id)));
+        let mut moved = BTreeMap::new();
+        for (id, sound) in &edits.samples {
+            match self.build_sample(*id, sound, extension, &mut segments) {
+                Ok(place) => moved.extend(place.map(|place| (*id, place))),
+                Err(error) => errors.push(format!("{}: {error}", sample_name(*id))),
             }
         }
-        for (id, song) in songs {
+        let mut sets = self.sets().map_err(|error| vec![error])?;
+        let mut places: BTreeMap<_, _> = self.tones.pcm_waves.iter().enumerate().map(|(id, wave)| (id, ROM + wave.source_offset)).collect();
+        places.extend(&moved);
+        for name in edits.instruments.keys().filter(|name| sets.iter().all(|set| set.name != **name)) {
+            errors.push(format!("{INSTRUMENTS_FILE}: no set {name:?}; there are {}", sets.iter().map(|set| set.name).collect::<Vec<_>>().join(", ")));
+        }
+        for set in &mut sets {
+            let problems = set.build(edits.instruments.get(set.name), &places, &moved, (&mut *extension, &mut segments));
+            errors.extend(problems.into_iter().map(|error| format!("{INSTRUMENTS_FILE}: {} {error}", set.name)));
+        }
+        for (id, song) in &edits.songs {
             // As the file would be read, so that an unchanged one changes nothing.
             let original = self.export_song(*id).and_then(|original| Song::from_midi(&original.to_midi()).ok());
             if original.as_ref() == Some(song) {
                 continue;
             }
-            let built = match recordings.contains_key(id) {
+            let built = match edits.recordings.contains_key(id) {
                 true => Err("there is also a recording of this song; keep one of the two".into()),
-                false => self.build_song(*id, song, extension, &mut segments),
+                false => self.build_song(*id, song, &sets, extension, &mut segments),
             };
             if let Err(error) = built {
                 errors.push(format!("{}: {error}", notes_name(*id)));
             }
         }
-        for (id, recording) in recordings {
+        for (id, recording) in &edits.recordings {
             if let Err(error) = self.build_recording(*id, recording, extension, &mut segments) {
                 errors.push(format!("{SONGS_FOLDER}/{id:04}.wav: {error}"));
             }
@@ -170,9 +209,19 @@ impl Audio {
         if errors.is_empty() { Ok(segments) } else { Err(errors) }
     }
 
-    fn build_sample(&self, id: usize, sound: &Sound, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
-        let original = self.tones.pcm_waves.get(id).ok_or("no such sample")?;
+    /// Returns the address of the sample if it is not the original one.
+    fn build_sample(&self, id: usize, sound: &Sound, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<Option<u32>, String> {
         sound.check()?;
+        let Some(original) = self.tones.pcm_waves.get(id) else {
+            // A new number, for the instruments that a mod changes.
+            let mut samples: Vec<u8> = sound.mono().into_iter().map(byte).collect();
+            let (first, last) = sound.repeat.unwrap_or((0, samples.len() - 1));
+            samples.truncate(last + 1);
+            samples.push(samples[if sound.repeat.is_some() { first } else { last }]);
+            let flags = if sound.repeat.is_some() { LOOPED } else { 0 };
+            let bytes = wave(flags, sound.rate * 1024, first, last + 1, samples.into_iter());
+            return Ok(Some(ROM + extension.add(segments, bytes)?));
+        };
         let mut samples: Vec<u8> = sound.mono().into_iter().map(byte).collect();
         let looped = original.flags & LOOPED != 0;
         let start = match sound.repeat {
@@ -205,27 +254,23 @@ impl Audio {
         let mut bytes = wave(flags, frequency, first, length, samples.into_iter().chain([after]));
         bytes[..2].copy_from_slice(&original.header_type.to_le_bytes());
         if bytes.starts_with(&room) {
-            return Ok(());
+            return Ok(None);
         }
         if bytes.len() <= room.len() {
             segments.push(Segment { offset: original.source_offset, bytes });
-            return Ok(());
+            return Ok(None);
         }
-        let place = ROM + extension.add(segments, bytes)?;
-        for tone in &original.tone_ids {
-            let tone = self.tones.tone(*tone).ok_or("a missing instrument uses it")?;
-            segments.push(Segment { offset: tone.source_offset + 4, bytes: place.to_le_bytes().to_vec() });
-        }
-        Ok(())
+        Ok(Some(ROM + extension.add(segments, bytes)?))
     }
 
-    fn build_song(&self, id: usize, song: &Song, extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+    fn build_song(&self, id: usize, song: &Song, sets: &[Set], extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
         let place = self.directory.songs.get(id).ok_or("no such song")?;
         let header = |id| self.directory.header(id).filter(|header| !header.track_addresses.is_empty());
         // A free number gets the instruments and the echo of the first song.
         let header = header(place.header_id).or_else(|| header(self.directory.songs[0].header_id)).ok_or("no such song")?;
         let capacity = self.directory.players.get(usize::from(place.player_index)).ok_or("no such song")?.track_capacity;
-        song.check(&self.tones, header.tone_bank_address, capacity.into())?;
+        let set = sets.iter().find(|set| set.address == header.tone_bank_address).ok_or("no instruments")?;
+        song.check(&set.ranges(), capacity.into())?;
         // Many editors drop the marks.
         let whole = song.repeat.is_none() && self.repeats(place.header_id);
         let song = Song { repeat: if whole { Some(0) } else { song.repeat }, ..song.clone() };

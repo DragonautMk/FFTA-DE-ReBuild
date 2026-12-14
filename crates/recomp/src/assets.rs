@@ -542,9 +542,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             None
         }
     };
-    if !edits.samples.is_empty() || !edits.songs.is_empty() || !edits.recordings.is_empty() {
+    if !edits.audio.is_empty() {
         let audio = dataset.audio().map_err(|e| vec![e])?;
-        parts.push(audio.build(&edits.samples, &edits.songs, &edits.recordings, &mut extension));
+        parts.push(audio.build(&edits.audio, &mut extension));
     }
     // Reading the maps takes time, so only for who needs them.
     if !edits.map_layers.is_empty() || !edits.map_palettes.is_empty() {
