@@ -164,7 +164,8 @@ in game.
   and new colors seen in battle. [Format](../asset_pack.md#change-the-picture-of-a-map).
 - [x] **Clans:** `data/clans.json`, 58 clans: their words, what they ask for and give, peace or fight. Seen on the world map.
   [Format](../asset_pack.md#clans).
-- [ ] Maps: pictures of animated tiles (running water), and more than one picture for the same squares over time.
+- [x] **Maps, moving parts:** the pictures of running water and the like as PNG layers, `data/map_animations.json` with their times, and new
+  animations on still maps. Seen in battle. [Format](../asset_pack.md#moving-parts-of-a-map).
 - [x] **Fonts:** 13 PNG sheets, widths, and characters for new letters. A new letter seen in menus.
   [Format](../asset_pack.md#change-the-font).
 - [x] **Audio, sounds:** 277 samples as WAV with loop points, and recordings that replace songs or use free numbers.

@@ -63,7 +63,20 @@ fn fill(image: &mut Image, square: usize, color: u16) {
     (0..64).for_each(|i| image.pixels[i / 8 * SIZE + square * 8 + i % 8] = number as u8);
 }
 fn build(layers: Layers, palettes: &PaletteEdits) -> Result<Vec<Segment>, String> {
-    pictures().build(&layers, palettes, &mut Extension::default()).map_err(|e| e.join("\n"))
+    move_(layers, MovingLayers::new(), MotionEdits::new(), palettes)
+}
+fn move_(layers: Layers, moving: MovingLayers, motions: MotionEdits, palettes: &PaletteEdits) -> Result<Vec<Segment>, String> {
+    pictures().build(&layers, &moving, &motions, palettes, &mut Extension::default()).map_err(|e| e.join("\n"))
+}
+fn steps(map: usize, letter: &str, steps: &[(usize, u16)]) -> MotionEdits {
+    let steps = steps.iter().map(|&(picture, time)| Step { picture, time }).collect();
+    MotionEdits::from([(map, Motions::from([(letter.to_string(), steps)]))])
+}
+/// Data that a link of a map points to.
+fn linked(segments: &[Segment], map: u32, field: u32) -> &[u8] {
+    let link = segments.iter().find(|s| s.offset == ROOT + map * 88 + field).unwrap();
+    let at = u32::from_le_bytes(link.bytes[..].try_into().unwrap()) + ROOT;
+    &segments.iter().find(|s| s.offset == at).unwrap().bytes
 }
 fn half(bytes: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([bytes[at], bytes[at + 1]])
@@ -77,8 +90,13 @@ fn names_and_originals() {
     assert_eq!(back.colors, [[0; 3], rgb(RED), rgb(BLUE), rgb(0)]);
     assert_eq!([0, 8, 16, 24].map(|x| back.pixels[x]), [1, 1, 2, 0]);
     let layers = (0..4).map(|id| (id, pictures().export_layer(id).unwrap())).collect();
+    assert_eq!(pictures().moving_layers().unwrap(), [(1, 0, 2), (3, 0, 2)]);
+    assert_eq!([0, 8].map(|x| pictures().export_moving((1, 0, 2)).unwrap().pixels[x]), [2, 1]);
+    let moving = pictures().moving_layers().unwrap().into_iter().map(|place| (place, pictures().export_moving(place).unwrap())).collect();
+    let motions = pictures().export_motions().unwrap().into_values().enumerate().collect();
+    assert_eq!(motions, MotionEdits::from_iter([steps(0, "a", &[(1, 8), (2, 8)]), steps(1, "a", &[(1, 8), (2, 8)])].into_iter().flatten()));
     let palettes = pictures().export_palettes().unwrap().into_values().enumerate().collect();
-    assert_eq!(build(layers, &palettes), Ok(vec![]));
+    assert_eq!(move_(layers, moving, motions, &palettes), Ok(vec![]));
 }
 
 #[test]
@@ -163,4 +181,78 @@ fn limits_are_explained() {
     }
     let error = refuse(image);
     assert!(error.contains("699 new squares of 8x8 pixels, but there is room for 635"), "{error}");
+}
+
+#[test]
+fn names_of_moving_pictures() {
+    assert_eq!(motion::picture_name((137, 1, 12)), "graphics/maps/0068_back_b12.png");
+    assert_eq!(motion::picture_place("graphics/maps/0068_back_b12.png"), Some((137, 1, 12)));
+    for wrong in ["0068_back_b1", "0068_back_b02", "0068_back_d2", "0068_b2", "0068_back_a65", "0068_back"] {
+        assert_eq!(motion::picture_place(&format!("graphics/maps/{wrong}.png")), None, "{wrong}");
+    }
+}
+
+#[test]
+fn squares_start_to_move() {
+    // Square 1 was still and now has two more colors; square 0 goes on between red and blue.
+    let mut second = pictures().export_moving((1, 0, 2)).unwrap();
+    fill(&mut second, 1, GREEN);
+    let moving = MovingLayers::from([((1, 0, 2), second.clone())]);
+    let segments = move_(Layers::new(), moving.clone(), steps(0, "a", &[(1, 4), (2, 5), (1, 6)]), &PaletteEdits::new()).unwrap();
+    assert_eq!(linked(&segments, 0, 0x14), [64, 0, 3, 0, 4, 0, 0, 0, 5, 0, 2, 0, 6, 0, 0, 0]);
+    let tiles = linked(&segments, 0, 0x18);
+    // Both moving squares are red at first, so only their second pictures tell them apart.
+    assert_eq!((tiles.len(), [0, 32, 64, 96].map(|at| tiles[at])), (128, [0x11, 0x11, 0x33, 0x22]));
+    let squares = linked(&segments, 0, 4);
+    assert_eq!([0, 2, 4, 6].map(|at| half(squares, 4 + 0x2000 + at)), [2, 1, 3, 0]);
+    let destination = segments.iter().find(|s| s.offset == ROOT + 0x1c).unwrap();
+    assert_eq!(destination.bytes, (VRAM + 32).to_le_bytes());
+    assert!(!segments.iter().any(|s| (ROOT + 88 + 0x14..ROOT + 88 + 0x20).contains(&s.offset)));
+
+    // A second animation takes a free link, and cannot move the squares of the first.
+    let other = |square| {
+        let mut image = pictures().export_layer(1).unwrap();
+        fill(&mut image, square, BLUE);
+        move_(Layers::new(), MovingLayers::from([((1, 1, 2), image)]), steps(0, "b", &[(1, 9), (2, 9)]), &PaletteEdits::new())
+    };
+    let segments = other(1).unwrap();
+    assert_eq!(linked(&segments, 0, 0x20)[..4], [32, 0, 2, 0]);
+    assert_eq!(linked(&segments, 0, 0x14)[..4], [32, 0, 2, 0]);
+    assert!(other(0).unwrap_err().contains("0000_back.png: 1 squares of 8x8 pixels move in two animations, the first at 0,0"));
+}
+
+#[test]
+fn squares_stop_moving() {
+    // Drawn over in the picture of the map, with the other ones as they were.
+    let mut back = pictures().export_layer(1).unwrap();
+    fill(&mut back, 0, BLUE);
+    let same = MovingLayers::from([((1, 0, 2), pictures().export_moving((1, 0, 2)).unwrap())]);
+    let alone = build(Layers::from([(1, back.clone())]), &PaletteEdits::new()).unwrap();
+    assert_eq!(half(linked(&alone, 0, 4), 4 + 0x2000), 3);
+    assert_eq!(move_(Layers::from([(1, back)]), same, MotionEdits::new(), &PaletteEdits::new()), Ok(alone));
+    // Without steps the whole animation goes away.
+    let segments = move_(Layers::new(), MovingLayers::new(), steps(1, "a", &[]), &PaletteEdits::new()).unwrap();
+    for field in [0x14, 0x18, 0x1c] {
+        assert_eq!(segments.iter().find(|s| s.offset == ROOT + 88 + field).unwrap().bytes, [0; 4]);
+    }
+    assert_eq!([0, 2, 4].map(|at| half(linked(&segments, 1, 4), 4 + 0x2000 + at)), [1, 1, 2]);
+}
+
+#[test]
+fn wrong_motions_are_explained() {
+    let refuse = |moving: MovingLayers, motions| move_(Layers::new(), moving, motions, &PaletteEdits::new()).unwrap_err();
+    let none = MovingLayers::new;
+    assert!(refuse(none(), steps(0, "d", &[])).contains("animations are called a, b, c"));
+    assert!(refuse(none(), steps(0, "a", &[(1, 0)])).contains("each step has a time"));
+    let missing = refuse(none(), steps(0, "a", &[(1, 8), (3, 8)]));
+    assert!(missing.contains("picture 3 needs graphics/maps/0000_front_a3.png or graphics/maps/0000_back_a3.png"), "{missing}");
+    let unused = MovingLayers::from([((1, 1, 2), pictures().export_layer(1).unwrap())]);
+    assert!(refuse(unused, MotionEdits::new()).contains("0000_back_b2.png: no step of map 0000 b"));
+    // 33 different squares take two copies.
+    let mut image = pictures().export_moving((1, 0, 2)).unwrap();
+    for square in 0..33 {
+        (0..6).filter(|bit| (square + 1) >> bit & 1 != 0).for_each(|bit| image.pixels[8 * SIZE + square * 8 + bit] = 1);
+    }
+    let error = refuse(MovingLayers::from([((1, 0, 2), image)]), steps(0, "a", &[(1, 1), (2, 8)]));
+    assert!(error.contains("map 0000 a: moves 34 different squares of 8x8 pixels, so every step needs a time of 2 or more"), "{error}");
 }

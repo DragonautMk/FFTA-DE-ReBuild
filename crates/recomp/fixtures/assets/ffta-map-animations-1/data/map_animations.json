@@ -1,0 +1,7 @@
+{
+  "schema": "ffta-map-animations-1",
+  "maps": {
+    "0040": { "c": [] },
+    "0068": { "a": [{"picture": 1, "time": 30}, {"picture": 2, "time": 10}] }
+  }
+}

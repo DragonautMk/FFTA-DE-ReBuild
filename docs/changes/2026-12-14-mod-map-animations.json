@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "date": "2026-12-14",
+ "slug": "mod-map-animations",
+ "title": "Mods change running water and other moving parts of the maps",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "The export has 422 more pictures of the maps, one for each moment of what moves, and `data/map_animations.json` with their order and times.",
+  "A still map can get up to three animations."
+ ],
+ "validation": [
+  "gba-core `map_picture` and `map_assets` pass; recomp filters `asset` and `mods` pass. An unedited export builds an empty pack.",
+  "Linux `recomp runc`: four new pictures on map 40 and changed water on map 68 follow the written times."
+ ],
+ "limitations": [
+  "Two animations added to one map were not tried in game.",
+  "Not tried in the normal window or on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/map_assets.rs",
+  "crates/gba-core/src/rom_data/map_motion_assets.rs",
+  "crates/gba-core/src/rom_data/map_picture_assets.rs",
+  "crates/gba-core/src/rom_data/map_picture_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-map-animations-1/data/map_animations.json",
+  "crates/recomp/fixtures/assets/ffta-map-animations-1/graphics/maps/0068_back_a2.png",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/modding.md"
+ ]
+}

@@ -11,6 +11,7 @@ use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Se
 use gba_core::rom_data::event_assets::{self, Event, Events};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
 use gba_core::rom_data::map_assets::{self, Map, MapEdits};
+use gba_core::rom_data::map_motion_assets::{self, MotionEdits, Motions, MovingLayers};
 use gba_core::rom_data::map_picture_assets::{self, Layers, PaletteEdits};
 use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
@@ -30,6 +31,7 @@ const LISTS_FILE: &str = "data/ability_lists.json";
 const BATTLES_FILE: &str = "data/battles.json";
 const MAPS_FILE: &str = "data/maps.json";
 const MAP_PALETTES_FILE: &str = "data/map_palettes.json";
+const MAP_MOTIONS_FILE: &str = "data/map_animations.json";
 const MAPS_FOLDER: &str = "graphics/maps";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
@@ -147,6 +149,14 @@ struct MapPalettesFile {
     palettes: BTreeMap<String, Palettes>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MapMotionsFile {
+    schema: String,
+    /// Four-digit map number, then letter.
+    maps: BTreeMap<String, Motions>,
+}
+
 #[derive(Serialize)]
 struct ListsFile {
     schema: String,
@@ -164,6 +174,8 @@ pub struct FolderEdits {
     pub maps: MapEdits,
     pub map_layers: Layers,
     pub map_palettes: PaletteEdits,
+    pub map_motions: MotionEdits,
+    pub map_moving: MovingLayers,
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
@@ -208,7 +220,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -216,6 +228,7 @@ fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     names.extend(dataset.icons.iter().flat_map(|icons| icons.set.ids.clone().map(|id| icons.file(id))));
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
+    names.extend(dataset.map_pictures()?.moving_layers()?.into_iter().map(map_motion_assets::picture_name));
     names.extend(dataset.sprites()?.sheets().map(sprite_assets::sheet_name));
     names.extend(dataset.sprites()?.animated().map(sprite_assets::animation_name));
     names.extend(dataset.events()?.ids().map(event_assets::file_name));
@@ -251,6 +264,9 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     }
     if let Some(id) = map_picture_assets::layer_number(name) {
         return Ok((asset_images::encode(&dataset.map_pictures()?.export_layer(id)?)?, 1));
+    }
+    if let Some(place) = map_motion_assets::picture_place(name) {
+        return Ok((asset_images::encode(&dataset.map_pictures()?.export_moving(place)?)?, 1));
     }
     if let Some(id) = song_number(name) {
         let song = dataset.audio()?.export_song(id).ok_or("no such song")?;
@@ -298,6 +314,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let maps = dataset.maps()?.export()?;
             let count = maps.len();
             Ok((json(&MapsFile { schema: map_assets::SCHEMA.into(), maps })?, count))
+        }
+        MAP_MOTIONS_FILE => {
+            let maps = dataset.map_pictures()?.export_motions()?;
+            let count = maps.values().map(BTreeMap::len).sum();
+            Ok((map_motions_text(&maps), count))
         }
         MAP_PALETTES_FILE => {
             let palettes = dataset.map_pictures()?.export_palettes()?;
@@ -372,6 +393,19 @@ fn animations_text(actions: &Actions) -> Result<Vec<u8>, String> {
     Ok(format!("{{\n  \"schema\": \"{schema}\",\n  \"actions\": {{\n{}\n  }}\n}}\n", lines.join(",\n")).into_bytes())
 }
 
+/// Written by hand to keep each animation on its line.
+fn map_motions_text(maps: &BTreeMap<String, Motions>) -> Vec<u8> {
+    let maps = maps.iter().map(|(map, motions)| {
+        let motions = motions.iter().map(|(letter, steps)| {
+            let steps = steps.iter().map(|step| format!("{{\"picture\": {}, \"time\": {}}}", step.picture, step.time));
+            format!("      \"{letter}\": [{}]", steps.collect::<Vec<_>>().join(", "))
+        });
+        format!("    \"{map}\": {{\n{}\n    }}", motions.collect::<Vec<_>>().join(",\n"))
+    });
+    let maps = maps.collect::<Vec<_>>().join(",\n");
+    format!("{{\n  \"schema\": \"{}\",\n  \"maps\": {{\n{maps}\n  }}\n}}\n", map_motion_assets::SCHEMA).into_bytes()
+}
+
 /// Written by hand to keep each command of an event on its line.
 fn event_text(event: &Event) -> Result<Vec<u8>, String> {
     let text = |value: &Value| serde_json::to_string(value).map_err(|e| e.to_string());
@@ -426,6 +460,9 @@ pub fn song_number(name: &str) -> Option<usize> {
 fn font_number(name: &str) -> Option<usize> {
     file_number(name, FONT_FOLDER, font_assets::sheet_name)
 }
+fn is_map_picture(name: &str) -> bool {
+    map_picture_assets::layer_number(name).is_some() || map_motion_assets::picture_place(name).is_some()
+}
 /// Whether a picture may have more rows than the original one.
 pub fn can_grow(name: &str) -> bool {
     sheet_number(name).is_some()
@@ -436,7 +473,7 @@ pub fn shared_parts(dataset: &Dataset, name: &str) -> Result<Option<(usize, usiz
     if let Some(id) = sheet_number(name) {
         return Ok(dataset.sprites()?.frame_size(id));
     }
-    let map = || map_picture_assets::layer_number(name).map(|_| map_picture_assets::SQUARE);
+    let map = || is_map_picture(name).then_some(map_picture_assets::SQUARE);
     Ok(font_number(name).map(|_| font_assets::CELL).or_else(map).map(|side| (side, side)))
 }
 /// The set, folder and number of a menu picture. No number if the file name is not one.
@@ -491,7 +528,7 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
             PORTRAITS_FOLDER.to_string()
         } else if font_number(&name).is_some() {
             FONT_FOLDER.to_string()
-        } else if map_picture_assets::layer_number(&name).is_some() {
+        } else if is_map_picture(&name) {
             MAPS_FOLDER.to_string()
         } else if sheet_number(&name).is_some() {
             SPRITES_FOLDER.to_string()
@@ -567,8 +604,14 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_maps_file(bytes).map(|maps| edits.maps = maps)
         } else if name == MAP_PALETTES_FILE {
             read_map_palettes_file(bytes).map(|palettes| edits.map_palettes = palettes)
+        } else if name == MAP_MOTIONS_FILE {
+            read_map_motions_file(bytes).map(|motions| edits.map_motions = motions)
+        } else if let Some(place) = map_motion_assets::picture_place(name) {
+            asset_images::decode(bytes).map(|picture| {
+                edits.map_moving.insert(place, picture);
+            })
         } else if name.starts_with(MAPS_FOLDER) {
-            let id = map_picture_assets::layer_number(name).ok_or("expected a name like 0001_front.png or 0001_back.png".to_string());
+            let id = map_picture_assets::layer_number(name).ok_or("expected a name like 0001_front.png or 0001_back.png, or 0001_back_a2.png for what moves".to_string());
             id.and_then(|id| Ok((id, asset_images::decode(bytes)?))).map(|(id, layer)| {
                 edits.map_layers.insert(id, layer);
             })
@@ -739,6 +782,14 @@ fn read_map_palettes_file(bytes: &[u8]) -> Result<PaletteEdits, String> {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, map_picture_assets::PALETTE_SCHEMA));
     }
     numbered(file.palettes)
+}
+
+fn read_map_motions_file(bytes: &[u8]) -> Result<MotionEdits, String> {
+    let file: MapMotionsFile = read_json(bytes)?;
+    if file.schema != map_motion_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, map_motion_assets::SCHEMA));
+    }
+    numbered(file.maps)
 }
 
 fn read_palettes_file(bytes: &[u8]) -> Result<Palettes, String> {

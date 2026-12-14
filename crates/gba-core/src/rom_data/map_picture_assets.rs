@@ -4,12 +4,13 @@ use super::bg_graphics::{Graphics, DESTINATION_BYTES};
 use super::bg_packet_data::{Family, Writes};
 use super::bg_palettes::Palettes as Bases;
 use super::bg_transfers::Transfers;
-use super::map_assets::relink;
+use super::bg_descriptors::RECORD_BYTES;
+use super::map_assets::{relink, ROOT};
+use super::map_motion_assets::{self as motion, Motion, MotionEdits, Motions, MovingLayers, Place, Program, Step, LETTERS};
 use super::palette_assets::{self, nearest, rgb, Palette};
 use super::portrait_assets::Image;
 use crate::asset_pack::{Extension, Segment};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::ops::Range;
 
 pub const PALETTE_SCHEMA: &str = "ffta-map-palettes-1";
 /// Pixels on each side of a layer.
@@ -36,8 +37,10 @@ const TOLERANCE: u16 = 6;
 /// Code words with the address of the palettes for LCD B and for TV.
 const ALTERNATE_LITERALS: [[u32; 2]; 2] = [[0x1b594, 0x1b684], [0x1b574, 0x1b668]];
 
-type Tile = [u8; SQUARE * SQUARE];
+pub(super) type Tile = [u8; SQUARE * SQUARE];
 type Bank = [u16; 16];
+/// Screen colors of a square; none where it is transparent.
+type Look8 = [Option<u16>; SQUARE * SQUARE];
 /// Numbers of the changed maps, then of their palettes.
 pub type PaletteEdits = BTreeMap<usize, BTreeMap<String, Palette>>;
 /// By number: twice the map, plus one for the back.
@@ -59,8 +62,7 @@ struct Look {
     squares: Vec<u16>,
     /// Colors for each value of Color Mode. Some maps have only the first.
     modes: Vec<Vec<Bank>>,
-    /// Tiles that the game replaces while it runs, with all their pictures.
-    animated: Vec<(Range<usize>, Vec<Tile>)>,
+    motions: Vec<Motion>,
 }
 
 /// What changes in a map.
@@ -69,6 +71,34 @@ struct Change {
     tiles: Option<Vec<u8>>,
     squares: Option<Vec<u16>>,
     modes: Vec<Option<Vec<Bank>>>,
+    /// By link; none to stop it.
+    motions: Vec<(usize, Option<Program>)>,
+}
+
+/// What the mods want for a map.
+struct Wishes<'a> {
+    layers: [Option<&'a Image>; 2],
+    moving: BTreeMap<Place, &'a Image>,
+    motions: Option<&'a Motions>,
+    palettes: Option<&'a BTreeMap<String, Palette>>,
+}
+
+/// A square that changes.
+struct Drawn {
+    index: usize,
+    /// One, or those of the animation.
+    pictures: Vec<Look8>,
+    animation: Option<usize>,
+    colors: BTreeSet<u16>,
+}
+
+/// Colors of a square in a drawing.
+fn read(image: &Image, table: &[u16], at: usize) -> Look8 {
+    let (x, y) = (at % SQUARES * SQUARE, at / SQUARES * SQUARE);
+    std::array::from_fn(|i| {
+        let value = image.pixels[(y + i / SQUARE) * SIZE + x + i % SQUARE];
+        (value != 0).then(|| table.get(usize::from(value)).copied().unwrap_or_default())
+    })
 }
 
 pub fn layer_name(id: usize) -> String {
@@ -90,8 +120,7 @@ fn pack(tiles: &[Tile]) -> Vec<u8> {
 fn split(square: u16) -> (usize, usize) {
     (usize::from(square & 0x3ff), usize::from(square >> 12))
 }
-/// Screen colors of a square; none where it is transparent.
-fn colors(tile: &Tile, bank: &Bank) -> [Option<u16>; SQUARE * SQUARE] {
+fn colors(tile: &Tile, bank: &Bank) -> Look8 {
     tile.map(|value| (value != 0).then(|| bank[usize::from(value)] & 0x7fff))
 }
 
@@ -102,23 +131,31 @@ fn distance(a: u16, b: u16) -> (u16, u16) {
 }
 
 impl Look {
-    fn colors(&self, square: u16) -> [Option<u16>; SQUARE * SQUARE] {
+    fn colors(&self, square: u16) -> Look8 {
         let (tile, bank) = split(square);
         match (self.tiles.get(tile), self.modes[0].get(bank)) {
             (Some(tile), Some(bank)) => colors(tile, bank),
             _ => [None; SQUARE * SQUARE],
         }
     }
+    /// Colors of a square in a picture of an animation; none if the animation does not move it.
+    fn moving(&self, square: u16, animation: usize, picture: usize) -> Option<Look8> {
+        let (tile, bank) = split(square);
+        let motion = self.motions.get(animation).filter(|motion| motion.tiles.contains(&tile))?;
+        Some(colors(&motion.pictures.get(picture - 1)?[tile - motion.tiles.start], self.modes[0].get(bank)?))
+    }
     fn table(&self) -> Vec<u16> {
         let mut seen = BTreeSet::new();
         self.modes[0].iter().flat_map(|bank| &bank[1..]).map(|word| word & 0x7fff).filter(|word| seen.insert(*word)).collect()
     }
-    fn export(&self, layer: usize) -> Image {
+    /// A layer, or one of its pictures in an animation.
+    fn export(&self, layer: usize, moving: Option<(usize, usize)>) -> Image {
         let table = self.table();
         let number = |color: u16| table.iter().position(|other| *other == color).unwrap() as u8 + 1;
         let mut pixels = vec![0; SIZE * SIZE];
         for (at, &square) in self.squares[layer * SQUARES * SQUARES..][..SQUARES * SQUARES].iter().enumerate() {
-            for (i, color) in self.colors(square).into_iter().enumerate() {
+            let moved = moving.and_then(|(animation, picture)| self.moving(square, animation, picture));
+            for (i, color) in moved.unwrap_or_else(|| self.colors(square)).into_iter().enumerate() {
                 let (x, y) = (at % SQUARES * SQUARE + i % SQUARE, at / SQUARES * SQUARE + i / SQUARE);
                 pixels[y * SIZE + x] = color.map_or(0, number);
             }
@@ -127,12 +164,12 @@ impl Look {
         Image { width: SIZE, height: SIZE, colors, pixels }
     }
 
-    fn change(&self, layers: [Option<&Image>; 2], palettes: Option<&BTreeMap<String, Palette>>, map: usize) -> Result<Change, Vec<String>> {
+    fn change(&self, wishes: Wishes, map: usize) -> Result<Change, Vec<String>> {
         let mut errors = Vec::new();
         let mut modes = self.modes.clone();
         // Numbers of the colors that new ones cannot replace.
         let mut taken = [[false; 16]; BANKS];
-        for (key, palette) in palettes.into_iter().flatten() {
+        for (key, palette) in wishes.palettes.into_iter().flatten() {
             let place = format!("data/map_palettes.json map {map:04} palette {key}");
             let Some(bank) = (0..self.modes[0].len()).find(|bank| bank.to_string() == *key) else {
                 errors.push(format!("{place}: this map has 0 to {}", self.modes[0].len() - 1));
@@ -152,35 +189,82 @@ impl Look {
             }
         }
 
+        let sized = wishes.layers.iter().enumerate().filter_map(|(layer, image)| Some((layer_name(map * 2 + layer), (*image)?)));
+        for (name, image) in sized.chain(wishes.moving.iter().map(|(place, image)| (motion::picture_name(*place), *image))) {
+            if (image.width, image.height) != (SIZE, SIZE) {
+                errors.push(format!("{name}: must have {SIZE}x{SIZE} pixels, not {}x{}", image.width, image.height));
+            }
+        }
+        let plans = motion::plan(map, &self.motions, wishes.motions, &wishes.moving).unwrap_or_else(|more| {
+            errors.extend(more);
+            Default::default()
+        });
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+
         // Squares that look as before keep their tile, animation included.
+        let counts = plans.each_ref().map(|steps| motion::last(steps));
+        let steps = |animation: usize| self.motions.get(animation).map_or(&[][..], |motion| &motion.steps);
+        let retimed = (0..LETTERS.len()).any(|animation| plans[animation] != steps(animation));
+        let table = |image: &Image| image.colors.iter().map(|color| nearest(*color)).collect::<Vec<u16>>();
         let mut squares = self.squares.clone();
         let mut drawn = Vec::new();
-        for (layer, image) in layers.into_iter().enumerate().filter_map(|(layer, image)| Some((layer, image?))) {
+        for (layer, image) in wishes.layers.into_iter().enumerate() {
             let place = layer_name(map * 2 + layer);
-            if (image.width, image.height) != (SIZE, SIZE) {
-                errors.push(format!("{place}: must have {SIZE}x{SIZE} pixels, not {}x{}", image.width, image.height));
-                continue;
-            }
-            let table: Vec<u16> = image.colors.iter().map(|color| nearest(*color)).collect();
-            let mut crowded = Vec::new();
+            let image = image.map(|image| (image, table(image)));
+            let moving: BTreeMap<(usize, usize), _> = wishes
+                .moving
+                .iter()
+                .filter(|((id, ..), _)| id % 2 == layer)
+                .map(|((_, animation, picture), image)| ((*animation, *picture), (*image, table(image))))
+                .collect();
+            let (mut crowded, mut torn) = (Vec::new(), Vec::new());
             for at in 0..SQUARES * SQUARES {
-                let (x, y) = (at % SQUARES * SQUARE, at / SQUARES * SQUARE);
-                let new: [Option<u16>; SQUARE * SQUARE] = std::array::from_fn(|i| {
-                    let value = image.pixels[(y + i / SQUARE) * SIZE + x + i % SQUARE];
-                    (value != 0).then(|| table.get(usize::from(value)).copied().unwrap_or_default())
-                });
                 let index = layer * SQUARES * SQUARES + at;
-                if new == self.colors(self.squares[index]) {
+                let square = self.squares[index];
+                let original = self.colors(square);
+                let base = image.as_ref().map_or(original, |(image, table)| read(image, table, at));
+                let mut kept = base == original;
+                if kept && !retimed && moving.is_empty() {
                     continue;
                 }
-                let set: BTreeSet<u16> = new.iter().flatten().copied().collect();
-                if set.len() > 15 {
-                    crowded.push(format!("{x},{y}"));
+                let (mut pictures, mut animation) = (vec![base], None);
+                for (i, count) in counts.into_iter().enumerate() {
+                    let inside = self.motions.get(i).is_some_and(|motion| motion.tiles.contains(&split(square).0));
+                    kept &= !inside || count != 0;
+                    let mut others = Vec::new();
+                    for picture in 2..=count {
+                        let before = self.moving(square, i, picture);
+                        let now = moving.get(&(i, picture)).map(|(image, table)| read(image, table, at));
+                        let now = now.filter(|now| *now != before.unwrap_or(original));
+                        kept &= now.is_none() && (!inside || before.is_some());
+                        // What nobody draws follows the picture of the map.
+                        others.push(now.or(before.filter(|_| base == original)).unwrap_or(base));
+                    }
+                    if others.iter().any(|other| *other != base) {
+                        if animation.is_some() {
+                            torn.push(format!("{},{}", at % SQUARES * SQUARE, at / SQUARES * SQUARE));
+                        }
+                        animation = Some(i);
+                        pictures.truncate(1);
+                        pictures.extend(others);
+                    }
                 }
-                drawn.push((index, new, set));
+                if kept {
+                    continue;
+                }
+                let colors: BTreeSet<u16> = pictures.iter().flatten().flatten().copied().collect();
+                if colors.len() > 15 {
+                    crowded.push(format!("{},{}", at % SQUARES * SQUARE, at / SQUARES * SQUARE));
+                }
+                drawn.push(Drawn { index, pictures, animation, colors });
             }
             if let Some(first) = crowded.first() {
                 errors.push(format!("{place}: {} squares of 8x8 pixels have more than 15 colors, the first at {first}", crowded.len()));
+            }
+            if let Some(first) = torn.first() {
+                errors.push(format!("{place}: {} squares of 8x8 pixels move in two animations, the first at {first}", torn.len()));
             }
         }
         if !errors.is_empty() {
@@ -189,10 +273,10 @@ impl Look {
 
         let mut used = [false; TILES];
         used[0] = true;
-        for (range, _) in &self.animated {
-            used.iter_mut().take(range.end).skip(range.start).for_each(|used| *used = true);
+        for motion in &self.motions {
+            used.iter_mut().take(motion.tiles.end).skip(motion.tiles.start).for_each(|used| *used = true);
         }
-        let changed: BTreeSet<usize> = drawn.iter().map(|(index, ..)| *index).collect();
+        let changed: BTreeSet<usize> = drawn.iter().map(|drawn| drawn.index).collect();
         let mut kept = BTreeSet::new();
         for square in (0..squares.len()).filter(|index| !changed.contains(index)).map(|index| squares[index]) {
             if !kept.insert(square) {
@@ -202,8 +286,8 @@ impl Look {
             if let Some(used) = used.get_mut(tile) {
                 *used = true;
             }
-            let moving = self.animated.iter().filter(|(range, _)| range.contains(&tile)).flat_map(|(range, pictures)| {
-                pictures.iter().skip(tile - range.start).step_by(range.len())
+            let moving = self.motions.iter().filter(|motion| motion.tiles.contains(&tile)).flat_map(|motion| {
+                motion.pictures.iter().map(move |picture| &picture[tile - motion.tiles.start])
             });
             for value in self.tiles.get(tile).into_iter().chain(moving).flatten() {
                 if let Some(taken) = taken.get_mut(bank) {
@@ -219,12 +303,12 @@ impl Look {
         original.resize(BANKS, [0; 16]);
         let known: BTreeSet<u16> = self.table().into_iter().collect();
         let mut order: Vec<usize> = (0..drawn.len()).collect();
-        order.sort_by_key(|i| std::cmp::Reverse((drawn[*i].2.difference(&known).count(), drawn[*i].2.len())));
+        order.sort_by_key(|i| std::cmp::Reverse((drawn[*i].colors.difference(&known).count(), drawn[*i].colors.len())));
         let mut places = vec![(0, BTreeMap::new()); drawn.len()];
         let mut filled = count;
         let mut homeless = Vec::new();
         for i in order {
-            let (index, _, set) = &drawn[i];
+            let Drawn { index, colors: set, .. } = &drawn[i];
             let old = split(self.squares[*index]).1;
             // The numbers that a palette has for the colors, and whether the others find a place in it.
             let fit = |bank: usize, tolerance: u16| {
@@ -278,15 +362,30 @@ impl Look {
             )]);
         }
 
+        let paint = |look: &Look8, chosen: &BTreeMap<u16, usize>| look.map(|color| color.map_or(0, |color| chosen[&color] as u8));
+        let drawn = drawn.into_iter().zip(places);
+        for (mode, original) in modes.iter_mut().zip(&self.modes) {
+            mode.truncate(filled.max(original.len()));
+        }
+        let modes = modes.into_iter().zip(&self.modes).map(|(new, old)| (new != *old).then_some(new)).collect();
+        let drawn: Vec<(usize, Option<usize>, usize, Vec<Tile>)> = drawn
+            .map(|(square, (bank, chosen))| {
+                (square.index, square.animation, bank, square.pictures.iter().map(|look| paint(look, &chosen)).collect())
+            })
+            .collect();
+        if retimed || drawn.iter().any(|(_, animation, ..)| animation.is_some()) {
+            return self.arrange(map, &plans, drawn, modes);
+        }
+
         let mut tiles = self.tiles.clone();
         tiles.resize(TILES.max(tiles.len()), [0; SQUARE * SQUARE]);
-        let still = |tile: &usize| !self.animated.iter().any(|(range, _)| range.contains(tile));
+        let still = |tile: &usize| !self.motions.iter().any(|motion| motion.tiles.contains(tile));
         let mut numbers: HashMap<Tile, usize> = (1..TILES).filter(|n| used[*n]).filter(still).map(|n| (tiles[n], n)).collect();
         numbers.insert([0; SQUARE * SQUARE], 0);
         let mut free = (1..TILES).filter(|n| !used[*n]);
         let (mut added, mut lost) = (0, 0);
-        for ((index, new, _), (bank, chosen)) in drawn.iter().zip(&places) {
-            let tile = new.map(|color| color.map_or(0, |color| chosen[&color] as u8));
+        for (index, _, bank, pictures) in drawn {
+            let tile = pictures[0];
             let number = *numbers.entry(tile).or_insert_with(|| match free.next() {
                 Some(n) => {
                     tiles[n] = tile;
@@ -298,7 +397,7 @@ impl Look {
                     0
                 }
             });
-            squares[*index] = if number == 0 { 0 } else { (number | bank << 12) as u16 };
+            squares[index] = if number == 0 { 0 } else { (number | bank << 12) as u16 };
         }
         if lost != 0 {
             return Err(vec![format!(
@@ -307,14 +406,81 @@ impl Look {
             )]);
         }
         let last = (0..TILES).rev().find(|n| tiles[*n] != [0; SQUARE * SQUARE]).map_or(0, |n| n + 1);
-        for (mode, original) in modes.iter_mut().zip(&self.modes) {
-            mode.truncate(filled.max(original.len()));
-        }
         Ok(Change {
             tiles: (added != 0).then(|| pack(&tiles[..last])),
             squares: (squares != self.squares).then_some(squares),
-            modes: modes.into_iter().zip(&self.modes).map(|(new, old)| (new != *old).then_some(new)).collect(),
+            modes,
+            motions: Vec::new(),
         })
+    }
+
+    /// Number all the tiles again: the empty one, those of each animation together, then the others.
+    /// `drawn` has place, animation, palette and pictures of the squares that change.
+    fn arrange(
+        &self,
+        map: usize,
+        plans: &[Vec<Step>; LETTERS.len()],
+        drawn: Vec<(usize, Option<usize>, usize, Vec<Tile>)>,
+        modes: Vec<Option<Vec<Bank>>>,
+    ) -> Result<Change, Vec<String>> {
+        let blank = [0; SQUARE * SQUARE];
+        // The last group does not move.
+        let mut groups: [Vec<Vec<Tile>>; LETTERS.len() + 1] = Default::default();
+        let mut numbers: [HashMap<Vec<Tile>, usize>; LETTERS.len() + 1] = Default::default();
+        let mut add = |group: usize, pictures: Vec<Tile>| {
+            let number = *numbers[group].entry(pictures.clone()).or_insert(groups[group].len());
+            if number == groups[group].len() {
+                groups[group].push(pictures);
+            }
+            Some((group, number))
+        };
+        let mut places: Vec<(Option<(usize, usize)>, usize)> = vec![(None, 0); self.squares.len()];
+        let changed: BTreeSet<usize> = drawn.iter().map(|(index, ..)| *index).collect();
+        for (index, animation, bank, pictures) in drawn {
+            if animation.is_some() || pictures[0] != blank {
+                places[index] = (add(animation.unwrap_or(LETTERS.len()), pictures), bank);
+            }
+        }
+        for index in (0..self.squares.len()).filter(|index| !changed.contains(index)) {
+            let (tile, bank) = split(self.squares[index]);
+            let place = match self.motions.iter().position(|motion| motion.tiles.contains(&tile)) {
+                _ if tile == 0 => None,
+                Some(animation) => {
+                    let motion = &self.motions[animation];
+                    let pictures = motion.pictures.iter().take(motion::last(&plans[animation]));
+                    add(animation, pictures.map(|picture| picture[tile - motion.tiles.start]).collect())
+                }
+                None => add(LETTERS.len(), vec![self.tiles.get(tile).copied().unwrap_or(blank)]),
+            };
+            places[index] = (place, bank);
+        }
+
+        let count = groups.iter().map(Vec::len).sum::<usize>();
+        if count >= TILES {
+            return Err(vec![format!(
+                "graphics/maps/{map:04}: {count} different squares of 8x8 pixels, but a map has room for {}; repeat some of them",
+                TILES - 1
+            )]);
+        }
+        let mut tiles = vec![blank];
+        let mut firsts = [0; LETTERS.len() + 1];
+        for (first, group) in firsts.iter_mut().zip(&groups) {
+            *first = tiles.len();
+            tiles.extend(group.iter().map(|pictures| pictures[0]));
+        }
+        let slots = motion::slots(&self.motions);
+        let mut motions = Vec::new();
+        for (i, steps) in plans.iter().enumerate() {
+            if !groups[i].is_empty() {
+                let program = Program::new(firsts[i], steps, &groups[i]);
+                let program = program.map_err(|e| vec![format!("data/map_animations.json map {map:04} {}: {e}", LETTERS[i])])?;
+                motions.push((slots[i], Some(program)));
+            } else if i < self.motions.len() {
+                motions.push((slots[i], None));
+            }
+        }
+        let squares = places.into_iter().map(|(place, bank)| place.map_or(0, |(group, number)| (firsts[group] + number | bank << 12) as u16));
+        Ok(Change { tiles: Some(pack(&tiles)), squares: Some(squares.collect()), modes, motions })
     }
 }
 
@@ -344,29 +510,50 @@ impl Pictures {
         let mut bytes = vec![0; graphic.destination_offset as usize];
         bytes.extend(graphic.source_bytes());
         let mut tiles = unpack(&bytes);
-        let mut animated = Vec::new();
-        for link in self.transfers.descriptor_links[map].iter().flatten() {
+        let mut motions = Vec::new();
+        for (slot, link) in self.transfers.descriptor_links[map].iter().enumerate().filter_map(|(slot, link)| Some((slot, link.as_ref()?))) {
             let control = &self.transfers.controls[usize::from(link.control)];
             let source = unpack(&self.transfers.tiles[usize::from(link.tiles)].source_bytes());
-            let first = (link.destination - VRAM) as usize / TILE_BYTES;
-            let range = first..first + usize::from(control.transfer_bytes) / TILE_BYTES;
-            let mut pictures = Vec::new();
-            for frame in &control.frames {
-                let start = usize::from(frame.source_tile);
-                pictures.extend(source.get(start..start + range.len()).ok_or("map animation outside its tiles")?);
-            }
-            tiles.resize(tiles.len().max(range.end), [0; SQUARE * SQUARE]);
-            tiles[range.clone()].copy_from_slice(pictures.get(..range.len()).ok_or("map animation without pictures")?);
-            animated.push((range, pictures));
+            let motion = Motion::new(slot, (link.destination - VRAM) as usize / TILE_BYTES, control, &source)?;
+            tiles.resize(tiles.len().max(motion.tiles.end), [0; SQUARE * SQUARE]);
+            tiles[motion.tiles.clone()].copy_from_slice(&motion.pictures[0]);
+            motions.push(motion);
         }
         let mut modes = vec![self.bases.entries[map].banks.clone()];
         // Color Mode values: 1 is LCD B, 2 is TV.
         modes.extend([1, 2].into_iter().filter_map(|mode| Some(self.alternates.get(map, mode)?.banks.to_vec())));
-        Ok(Look { tiles, squares: self.squares(map)?, modes, animated })
+        Ok(Look { tiles, squares: self.squares(map)?, modes, motions })
     }
 
     pub fn export_layer(&self, id: usize) -> Result<Image, String> {
-        Ok(self.look(id / 2)?.export(id % 2))
+        Ok(self.look(id / 2)?.export(id % 2, None))
+    }
+    /// The pictures from the second one, for each layer that has something that moves.
+    pub fn moving_layers(&self) -> Result<Vec<Place>, String> {
+        let mut places = Vec::new();
+        for map in (0..self.count()).filter(|map| self.transfers.descriptor_links[*map].iter().any(Option::is_some)) {
+            let look = self.look(map)?;
+            for (layer, squares) in look.squares.chunks_exact(SQUARES * SQUARES).enumerate() {
+                for (animation, motion) in look.motions.iter().enumerate() {
+                    if squares.iter().any(|square| motion.tiles.contains(&split(*square).0)) {
+                        places.extend((2..=motion.pictures.len()).map(|picture| (map * 2 + layer, animation, picture)));
+                    }
+                }
+            }
+        }
+        Ok(places)
+    }
+    /// Where nothing moves, the picture is the one of the map.
+    pub fn export_moving(&self, (id, animation, picture): Place) -> Result<Image, String> {
+        Ok(self.look(id / 2)?.export(id % 2, Some((animation, picture))))
+    }
+    /// Only the maps with something that moves.
+    pub fn export_motions(&self) -> Result<BTreeMap<String, Motions>, String> {
+        let export = |map: usize| {
+            let motions = self.look(map)?.motions.into_iter().zip(LETTERS);
+            Ok((format!("{map:04}"), motions.map(|(motion, letter)| (letter.to_string(), motion.steps)).collect()))
+        };
+        (0..self.count()).map(export).filter(|map| !matches!(map, Ok((_, motions)) if Motions::is_empty(motions))).collect()
     }
 
     pub fn export_palettes(&self) -> Result<BTreeMap<String, BTreeMap<String, Palette>>, String> {
@@ -381,16 +568,29 @@ impl Pictures {
     }
 
     /// Every changed map gets its own tiles, layers and colors.
-    pub fn build(&self, layers: &Layers, palettes: &PaletteEdits, out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(
+        &self,
+        layers: &Layers,
+        moving: &MovingLayers,
+        motions: &MotionEdits,
+        palettes: &PaletteEdits,
+        out: &mut Extension,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
         let mut changes = BTreeMap::new();
-        for map in layers.keys().map(|id| id / 2).chain(palettes.keys().copied()).collect::<BTreeSet<_>>() {
+        let drawn = layers.keys().chain(moving.keys().map(|(id, ..)| id)).map(|id| id / 2);
+        for map in drawn.chain(motions.keys().copied()).chain(palettes.keys().copied()).collect::<BTreeSet<_>>() {
             if map >= self.count() {
                 errors.push(format!("map {map:04}: they go from 0000 to {:04}", self.count() - 1));
                 continue;
             }
-            let pictures = [0, 1].map(|layer| layers.get(&(map * 2 + layer)));
-            match self.look(map).map_err(|e| vec![e]).and_then(|look| look.change(pictures, palettes.get(&map), map)) {
+            let wishes = Wishes {
+                layers: [0, 1].map(|layer| layers.get(&(map * 2 + layer))),
+                moving: moving.range((map * 2, 0, 0)..(map * 2 + 2, 0, 0)).map(|(place, image)| (*place, image)).collect(),
+                motions: motions.get(&map),
+                palettes: palettes.get(&map),
+            };
+            match self.look(map).map_err(|e| vec![e]).and_then(|look| look.change(wishes, map)) {
                 Ok(change) if change.tiles.is_none() && change.squares.is_none() && change.modes.iter().all(Option::is_none) => {}
                 Ok(change) => {
                     changes.insert(map, change);
@@ -426,6 +626,19 @@ impl Pictures {
                 let squares = new.map_or_else(|| self.squares(map), Ok).map_err(all)?;
                 link(&mut segments, (map, LAYERS_LINK), 0, flat(&squares)).map_err(all)?;
             }
+        }
+        let mut programs = BTreeMap::new();
+        for (map, (slot, program)) in changes.iter().flat_map(|(map, change)| change.motions.iter().map(|motion| (*map, motion))) {
+            let [steps, tiles, destination] = motion::fields(*slot);
+            let word = |field, word: u32| Segment { offset: ROOT + (map * RECORD_BYTES) as u32 + field, bytes: word.to_le_bytes().to_vec() };
+            let Some(program) = program else {
+                segments.extend([steps, tiles, destination].map(|field| word(field, 0)));
+                continue;
+            };
+            for (field, bytes) in [(steps, program.control.clone()), (tiles, pack(&program.tiles))] {
+                relink(&mut segments, &mut programs, out, (map, field), bytes).map_err(all)?;
+            }
+            segments.push(word(destination, VRAM + (program.first * TILE_BYTES) as u32));
         }
         for mode in [1, 2] {
             let edited = changes.iter().filter_map(|(map, change)| Some((*map, change.modes.get(mode)?.as_ref()?)));

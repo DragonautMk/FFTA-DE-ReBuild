@@ -12,7 +12,7 @@ pub const SIDE: usize = 16;
 /// Highest original ground.
 const MAX_HEIGHT: u8 = 31;
 /// Table of the maps; its links count from here.
-const ROOT: u32 = 0x7662a8;
+pub(super) const ROOT: u32 = 0x7662a8;
 /// Places of the links in a descriptor.
 const FRONT_LINK: u32 = 8;
 const GROUND_LINK: u32 = 0x10;

@@ -555,9 +555,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         parts.push(audio.build(&edits.audio, &mut extension));
     }
     // Reading the maps takes time, so only for who needs them.
-    if !edits.map_layers.is_empty() || !edits.map_palettes.is_empty() {
+    if !(edits.map_layers.is_empty() && edits.map_moving.is_empty() && edits.map_motions.is_empty() && edits.map_palettes.is_empty()) {
         let pictures = dataset.map_pictures().map_err(|e| vec![e])?;
-        parts.push(pictures.build(&edits.map_layers, &edits.map_palettes, &mut extension));
+        parts.push(pictures.build(&edits.map_layers, &edits.map_moving, &edits.map_motions, &edits.map_palettes, &mut extension));
     }
     if !edits.maps.is_empty() || !edits.battles.is_empty() {
         let maps = dataset.maps().map_err(|e| vec![e])?;

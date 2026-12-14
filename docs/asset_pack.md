@@ -532,8 +532,38 @@ The PNG is drawn with the original colors, and this file then changes them.
 **Squares.** A map can have 638 different squares of 8x8 pixels, counting both layers; equal ones count once. The build reuses
 those that you replace, and most maps have room for 100 to 400 more.
 
-Squares that you leave as they are keep their animation, such as running water. The PNG shows its first picture, and what you draw
-over it stays still.
+Squares that you leave as they are keep their animation. What you draw over them stays still, unless you also draw the other pictures.
+
+### Moving parts of a map
+
+Running water, smoke and lights are a few pictures shown in turn. The first is the picture of the map. The others have the same name
+with a letter for the animation and a number: `0068_back_a2.png`, `0068_back_a3.png`, `0068_back_a4.png`. Each is the whole layer at that moment.
+
+`data/map_animations.json`, schema `ffta-map-animations-1`, has the order of the pictures and how long each one stays, in sixtieths of a second:
+
+```json
+{
+  "schema": "ffta-map-animations-1",
+  "maps": {
+    "0040": { "a": [{"picture": 1, "time": 20}, {"picture": 2, "time": 20}, {"picture": 3, "time": 20}, {"picture": 2, "time": 20}] }
+  }
+}
+```
+
+**To make something move on a still map**, copy `0040_back.png` to `0040_back_a2.png` and `0040_back_a3.png`, draw on the copies, and
+write the steps as above. Only the squares of 8x8 pixels that differ between the pictures move.
+
+| Rule | Reason |
+|---|---|
+| A map can have the animations `a`, `b` and `c`, each with its own times | The game has room for four and breaks with one more |
+| A square belongs to one animation | |
+| All the pictures of a square together have up to 15 colors, from one palette of the map | The game changes the drawing, not the palette |
+| Each step lasts at least 1 sixtieth for every 32 moving squares | The game copies 32 of them at a time. Equal squares count once |
+| A moving square counts once among the 638 of the map | Its other pictures take no place there |
+| Up to 64 pictures and 255 steps. An empty list, `"a": []`, stops the animation | |
+
+If you change a square in the picture of the map, draw it in the other pictures too. The squares that you leave there as in the original
+follow the picture of the map.
 
 ## Change a unit palette
 
@@ -1129,6 +1159,9 @@ different ROM is refused.
 - Pictures of the maps: an unedited export of the 324 layers and 923 palettes builds an empty pack. In `recomp runc`, a clan
   fight on map 40 with the column above: it hides the unit behind it and keeps its colors with LCD A, LCD B and TV. New
   colors in every palette of the map show in LCD B and TV too. On map 68 the water still moves beside a new drawing.
+- Moving parts of the maps: an unedited export of the 422 further pictures builds an empty pack. In `recomp runc`, a drawing of four pictures
+  added to map 40, which has no animation, changes every 20 sixtieths of a second as written, and the rest of the map looks as before. On map 68 the
+  water shows a new second picture and the times 30, 10 and 10. Two animations added to one map were not tried in game.
 - Palettes: an unedited export builds an empty pack. In `recomp runc`, `units/blue` with magenta in
   place of blue shows on the world map, party list, unit screen and in battle, after loading a
   saved game. `clan_palette` and `enemy_palette` recolor the chosen units. Addresses and

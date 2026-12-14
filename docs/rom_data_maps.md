@@ -103,6 +103,11 @@ screen and the unit's height is below the piece's. `0x7FFF` therefore hides ever
 and nearly all others have the height of their ground. The second grid names the cell whose ground the piece shows. All
 callers of `0801BEA8` that read pass 0, so no reader of the second grid was found.
 
+**Tile animations** (read on 2026-12-14 at EUR `0801BBCA`, `0801B138` and `08021D10`, and checked with edits in `recomp runc`). A map has five
+links: steps at `+14`, tiles at `+18` and destination at `+1C`, and four more at `+20`, `+30` and `+40`. All of them can be set together, but
+`08021F10` has only four places for running animations and writes to address 0 when none is free. Each step copies 1,024 bytes
+for each call of `08021D10`, one for each frame of the screen, so 32 tiles in a sixtieth of a second. The originals use at most three links.
+
 **Palettes in battle** (2026-12-14, about 150 private states). Background palettes 0–5 hold the map and stay as loaded. The battle writes 6 and 7, for
 the marked cells and effects; only maps of scenes, 17 of 162, have palettes there. The fill word at `02007F5E` was 0 in every state. The tiles
 of a map are at most 639, and almost all the tiles in a block are used by a map that shares it.

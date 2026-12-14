@@ -281,6 +281,22 @@ fn version_1_map_palette_mod_still_loads() {
     assert!(errors.contains("expected \"ffta-map-palettes-1\"") && errors.contains("like 0001_front.png or 0001_back.png"), "{errors}");
 }
 
+/// Frozen like the others, with one picture of something that moves.
+#[test]
+fn version_1_map_animation_mod_still_loads() {
+    use gba_core::rom_data::map_motion_assets::Step;
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-map-animations-1");
+    let edits = read_edits(&folder).unwrap();
+    assert_eq!(edits.map_motions[&68]["a"], [Step { picture: 1, time: 30 }, Step { picture: 2, time: 10 }]);
+    assert!(edits.map_motions[&40]["c"].is_empty());
+    let picture = &edits.map_moving[&(137, 0, 2)];
+    assert_eq!((picture.width, picture.pixels[16 * 512 + 8], picture.pixels[17 * 512 + 15]), (512, 1, 2));
+    let wrong = r#"{"schema":"ffta-map-animations-9","maps":{}}"#;
+    let folder = folder_with(&[("data/map_animations.json", wrong), ("graphics/maps/0068_back_a1.png", "")]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(errors.contains("expected \"ffta-map-animations-1\"") && errors.contains("0001_back_a2.png for what moves"), "{errors}");
+}
+
 /// Frozen like the others: every field, and each way to write what is exchanged.
 #[test]
 fn version_1_clan_mod_still_loads() {

@@ -29,6 +29,7 @@ pub mod font_assets;
 pub mod icon_assets;
 pub mod item_assets;
 pub mod map_assets;
+pub mod map_motion_assets;
 pub mod map_picture_assets;
 pub mod record_assets;
 pub mod ability_assets;

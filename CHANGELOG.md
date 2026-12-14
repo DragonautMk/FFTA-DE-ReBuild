@@ -17,6 +17,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-14 — Mods can replace music with recordings and change samples ([record](docs/changes/2026-12-14-mod-recordings-and-samples.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods choose the event and the battle of a mission ([record](docs/changes/2026-12-14-mod-mission-scenes.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Turn mods on and off in the menu ([record](docs/changes/2026-12-14-mod-menu.json), [details](docs/changelog/2026-12.md))
+- 2026-12-14 — Mods change running water and other moving parts of the maps ([record](docs/changes/2026-12-14-mod-map-animations.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Load order of mods in the menu, and mods in debug copies ([record](docs/changes/2026-12-14-mod-load-order-and-debug-copies.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Mods change instruments and add new ones ([record](docs/changes/2026-12-14-mod-instruments.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Story events and new dialogue lines in mods ([record](docs/changes/2026-12-14-mod-events.json), [details](docs/changelog/2026-12.md))
