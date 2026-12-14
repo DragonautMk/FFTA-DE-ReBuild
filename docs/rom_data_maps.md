@@ -170,6 +170,12 @@ Across the 116 job rows, `movement_style_low` is 0–3 and never 4, so
 states, live units had `+0xFC` 1 or 3 and `+0xFD` 1, 2, 3 or 5. Value-4 cells
 occur only on maps 130 and 151–154.
 
+**Names of the values** (2026-12-14). `080CDD30` reads byte `+0x3D`, the movement effect of the equipment: 4 sets `+0xFD` to 5 (Galmia Shoes, "ignore
+elevation, cannot walk over water"), 5 sets it to 3 (Feather Boots, "waterwalking"), and 6 sets `+0xFC` to 3 (Fairy Shoes, "teleportation").
+`0809AF2C` does not block cells with bit 0, or with other units, when `+0xFC` is 2 or 3. [Mods](asset_pack.md#movement) therefore write `+0xFC` as
+`walk` (1), `fly` (2), `teleport` (3), and `+0xFD` as `dry` (1), `wade` (2), `water_walk` (3), `hover` (4), `climb` (5). In battle 272 a
+walking Cid cannot reach the roofs; with `fly`, `teleport` or `climb` in the job, they are in his Move range.
+
 **Value 4 is lava (observed 2026-12-08).** No saved battle uses those maps, so
 the White Flowers battle entry (private Giza navigation state) was replayed with
 the map setter `0801B270` given argument `0x83` (`ffta_unit_probe --set-reg`).

@@ -125,7 +125,7 @@ in game.
 - [x] Missions: rewards, recruits, conditions, results and repeat rules are editable; an edited
   reward was paid and an edited recruit offered in game.
 - [ ] Try in game: a mission unlock chain and one worn effect.
-- [ ] Give names to the area, targeting and movement codes before the names are frozen.
+- [x] Give names to the area, targeting and movement codes before the names are frozen.
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu

@@ -91,7 +91,15 @@ fn values_are_checked() {
         assert!(error(&CLANS, 1, "missing_speaker", text(wrong)).contains("must be none, a job"), "{wrong}");
     }
     // Codes: the sample table uses only 0 and one other value.
-    assert!(error(&ABILITIES, 1, "targeting_mode", number(7)).contains("must be one of 0, 18"));
+    assert!(error(&ABILITIES, 1, "ai_behavior", number(7)).contains("must be one of 0, "));
+    // Words, and the numbers that earlier exports had in their place.
+    assert_eq!(ok(&ABILITIES, "targeting_mode", text("rush"))[0].bytes, [7]);
+    assert_eq!(ok(&ABILITIES, "targeting_mode", number(7))[0].bytes, [7]);
+    assert!(error(&ABILITIES, 1, "targeting_mode", number(8)).contains("none, cursor, everyone"));
+    assert_eq!(ok(&JOBS, "movement_class", text("hover"))[0].bytes[0] >> 4, 4);
+    assert_eq!(ok(&ABILITIES, "horizontal_range", number(6))[0].bytes, [6]);
+    assert_eq!(ok(&ABILITIES, "horizontal_range", number(128))[0].bytes, ok(&ABILITIES, "horizontal_range", text("weapon"))[0].bytes);
+    assert!(error(&ABILITIES, 1, "horizontal_range", number(16)).contains("must be one of 0 to 15, direction, weapon"));
     assert!(error(&ABILITIES, 1, "physical", number(1)).contains("true or false"));
 }
 

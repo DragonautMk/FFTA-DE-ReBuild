@@ -153,11 +153,29 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `innate_element` | One of the item elements |
 | `affinity_*` | Reaction to each element: `weak`, `normal`, `nullify`, `absorb`, `resist` |
 | `unarmed_attack`, `ai_priority` | Attack without a weapon; hint for computer-controlled units |
-| `movement_mode`, `movement_class` | Game codes for how the unit crosses terrain. Class 4 is flyers, 2 most units |
+| `movement_mode`, `movement_class` | [How the unit crosses the map](#movement) |
 | `clan_palette`, `enemy_palette` | `blue`, `red` or `green`: the [palette](#change-a-unit-palette) of the job's sprite on each side |
 | `equipment_set`, `job_requirement` | Rows of other tables |
 
 `growth_*` counts tenths of a point per level: 84 gives 8 points and a 40% chance of one more.
+
+#### Movement
+
+| `movement_mode` | The unit |
+|---|---|
+| `walk` | Goes from cell to cell. Other units can stop it |
+| `fly` | Passes over units and obstacles, like the Ahriman |
+| `teleport` | Appears on the cell, like the Vampire and with Fairy Shoes |
+
+| `movement_class` | Where |
+|---|---|
+| `wade` | Enters water and stands one step lower. Most units |
+| `dry` | Never enters water |
+| `water_walk` | Stays on the surface, as with Feather Boots |
+| `hover` | Crosses water and lava |
+| `climb` | Ignores height, but never enters water, as with Galmia Shoes |
+
+Shoes with one of these effects win over the job. Both fields also have `none`, which only two jobs without battles use.
 
 **Abilities**
 
@@ -167,13 +185,32 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `ap_cost` | AP to master it, in steps of 10 up to 1270, for every race that can learn it |
 | `element` | One of the item elements |
 | `weapon_required` | `none`, `any`, `spear`, `bow` |
-| `horizontal_range`, `vertical_range` | Reach in tiles; horizontal 64 is a line and 128 the weapon's own range |
-| `horizontal_area`, `vertical_area` | Codes. Horizontal: 1 one target, 2 two in a row, 4 breath or around, 5 cross, 13 large, 64 whole map, 128 line |
-| `targeting_mode` | Code: 1 free cursor, 2 everyone, 3 around the user, 4 a direction; 5 to 7 are special cases |
+| `targeting_mode` | [How you choose the target](#targets-of-an-ability) |
+| `horizontal_range` | Distance in tiles, 0 to 15. `weapon`: that of the weapon. `direction`: you choose only a side |
+| `vertical_range` | Greatest difference of height, 0 for no limit, or `weapon` |
+| `horizontal_area` | How many cells it hits: 1, 2, 4, 5 for a cross, 13 for a cross with two steps; `line`, `all` |
+| `vertical_area` | Greatest difference of height inside the area, 0 for no limit |
 | `effect_1` to `effect_4` | Effect numbers |
 | `self_target`, `offensive`, `physical`, `reflectable`, `stealable`, `ignore_confusion`, `allowed_in_link_battle` and 8 other switches | `true` or `false` |
 | `announcement` | [Message](rom_data_gameplay.md#the-list-is-the-post-action-banner-queue) that may appear after the action, such as "The laws have changed!". The game checks first that it applies |
 | `ai_behavior`, `ai_priority` | Hints for computer-controlled units |
+
+#### Targets of an ability
+
+| `targeting_mode` | You choose | Original example: range, area |
+|---|---|---|
+| `cursor` | A cell in range | Cura: 4, 5 |
+| `everyone` | Nothing: all units | Prominence: 0, `all` |
+| `around_user` | Nothing: the cells next to the user | Whirlwind: 0, 4 |
+| `breath` | A side | Fire Breath: `direction`, 4 |
+| `pierce` | A side | Piercethrough: `direction`, 2 |
+| `line` | A side | Earth Render: `direction`, `line` |
+| `rush` | A side | Chocobo Rush: `direction`, `line` |
+
+The fields must agree, so copy all five from an ability that works as you want. Then change the numbers: range 15 covers most maps.
+`none` belongs to Doublecast, which opens another list.
+
+The numbers that earlier exports wrote for these words, such as 64 for `all`, still work.
 
 **Missions**
 

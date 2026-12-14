@@ -53,8 +53,19 @@ pub(super) enum Kind {
     Names(&'static [&'static str]),
     /// Names for a few codes that do not follow each other.
     Codes(&'static [(u32, &'static str)]),
+    /// The same, with numbers for the other codes of the original records. Numbers stay valid for
+    /// the named ones too, because earlier exports wrote them.
+    Named(&'static [(u32, &'static str)]),
+    /// A quantity up to the first number, and names for a few codes above it.
+    Reach(u32, &'static [(u32, &'static str)]),
 }
 use Kind::*;
+
+/// Read at 0809AF2C, which prepares the cells a unit can reach.
+const MOVEMENT_MODES: &[(u32, &str)] = &[(0, "none"), (1, "walk"), (2, "fly"), (3, "teleport")];
+const MOVEMENT_CLASSES: &[(u32, &str)] = &[(0, "none"), (1, "dry"), (2, "wade"), (3, "water_walk"), (4, "hover"), (5, "climb")];
+const TARGETING_MODES: &[(u32, &str)] =
+    &[(0, "none"), (1, "cursor"), (2, "everyone"), (3, "around_user"), (4, "breath"), (5, "pierce"), (6, "line"), (7, "rush")];
 
 pub(super) struct Field {
     pub name: &'static str,
@@ -96,6 +107,10 @@ impl Field {
         Ok(match self.kind {
             Number(factor) => Value::Number((raw * factor).into()),
             UpTo(_) | Code => Value::Number(raw.into()),
+            Named(codes) | Reach(_, codes) => match codes.iter().find(|c| c.0 == raw) {
+                Some((_, name)) => Value::Text((*name).into()),
+                None => Value::Number(raw.into()),
+            },
             QuestItem => Value::Number(if raw == 0 { 0 } else { raw + 375 }.into()),
             Signed => Value::Number((raw as u8 as i8).into()),
             RewardItem if raw == 0xffff => Value::Text("random_mythril".into()),
@@ -200,6 +215,24 @@ impl Field {
             .ok_or_else(|| {
                 format!("must be one of {}", codes.iter().map(|c| c.1).collect::<Vec<_>>().join(", "))
             }),
+            Named(codes) | Reach(_, codes) => {
+                let named = |n: u32| codes.iter().any(|c| c.0 == n);
+                let found = match value {
+                    Value::Text(text) => codes.iter().find(|c| c.1 == text).map(|c| c.0),
+                    _ => number(u32::MAX).ok().filter(|n| match self.kind {
+                        Reach(top, _) => *n <= top || named(*n),
+                        _ => named(*n) || original().contains(n),
+                    }),
+                };
+                found.ok_or_else(|| {
+                    let mut list: Vec<String> = match self.kind {
+                        Reach(top, _) => vec![format!("0 to {top}")],
+                        _ => original().into_iter().filter(|n| !named(*n)).map(|n| n.to_string()).collect(),
+                    };
+                    list.extend(codes.iter().map(|c| c.1.to_string()));
+                    format!("must be one of {}", list.join(", "))
+                })
+            }
             Names(names) => match value {
                 Value::Text(text) => names.iter().position(|n| n == text).map(|i| i as u32),
                 _ => None,
@@ -306,8 +339,8 @@ pub const JOBS: RecordTable = RecordTable {
         byte("job_requirement", 0x30, UpTo(19)),
         byte("unarmed_attack", 0x33, Number(1)),
         byte("ai_priority", 0x32, UpTo(100)),
-        bits("movement_mode", 0x2b, 0, 4, Code),
-        bits("movement_class", 0x2b, 4, 4, Code),
+        bits("movement_mode", 0x2b, 0, 4, Named(MOVEMENT_MODES)),
+        bits("movement_class", 0x2b, 4, 4, Named(MOVEMENT_CLASSES)),
         bits("clan_palette", 0x0b, 0, 4, Names(UNIT_PALETTES)),
         bits("enemy_palette", 0x0b, 4, 4, Names(UNIT_PALETTES)),
         bits("sprite", 0x07, 0, 16, Code),
@@ -345,11 +378,11 @@ pub const ABILITIES: RecordTable = RecordTable {
         byte("power", 0x0b, Number(1)),
         byte("element", 0x02, Names(&ELEMENTS)),
         byte("weapon_required", 0x05, Names(&["none", "any", "spear", "bow"])),
-        byte("horizontal_range", 0x06, Code),
-        byte("vertical_range", 0x07, Code),
-        byte("targeting_mode", 0x08, Code),
-        byte("horizontal_area", 0x09, Code),
-        byte("vertical_area", 0x0a, Code),
+        byte("horizontal_range", 0x06, Reach(15, &[(64, "direction"), (128, "weapon")])),
+        byte("vertical_range", 0x07, Reach(63, &[(128, "weapon")])),
+        byte("targeting_mode", 0x08, Named(TARGETING_MODES)),
+        byte("horizontal_area", 0x09, Named(&[(64, "all"), (128, "line")])),
+        byte("vertical_area", 0x0a, UpTo(63)),
         byte("effect_1", 0x0c, UpTo(208)),
         byte("effect_2", 0x0d, UpTo(208)),
         byte("effect_3", 0x0e, UpTo(208)),
