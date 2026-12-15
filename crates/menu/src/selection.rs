@@ -14,12 +14,12 @@ impl Menu {
         let mut state = vec![("page".into(), format!("{:?}", self.page)), ("row".into(), self.selected.to_string())];
         if let Some(row) = self.rows().get(self.selected).copied() {
             state.push(("item_id".into(), format!("{:?}/{row:?}", self.page)));
-            state.push(("label".into(), self.mod_entry(row).map_or(row.localized_label(av.menu_language), |entry| &entry.title).into()));
+            state.push(("label".into(), self.mod_label(row).unwrap_or_else(|| row.localized_label(av.menu_language).into())));
             let pad = self.page == Page::Gamepad;
             let keys = if pad { &cfg.pads } else if self.page == Page::MouseKeyboard { &cfg.mouse_keys } else { &cfg.keys };
             let value = match row {
                 Row::FastForwardToggle => Some(self.atlas.fast_active.to_string()),
-                Row::Mod(_) => self.mod_entry(row).map(|entry| if entry.enabled { "ON" } else { "OFF" }.into()),
+                Row::Mod(_) | Row::CheckMods => self.mod_value(row).map(Into::into),
                 Row::Menu => Some(if pad { &cfg.menu_pad } else { &cfg.menu_key }.clone()),
                 Row::FfKey => Some(if pad { &cfg.ff_pad } else { &cfg.ff_key }.clone()),
                 Row::FfToggleKey => Some(if pad { &cfg.ff_toggle_pad } else { &cfg.ff_toggle_key }.clone()),
@@ -38,7 +38,7 @@ impl Menu {
         state.push(("capture".into(), self.capture.map(|b|format!("{b:?}")).unwrap_or_default()));
         state.push(("input_device".into(), format!("{:?}",cfg.device)));
         let feedback=match self.page {
-            Page::Main=>&self.session_message,
+            Page::Main|Page::Mods=>&self.session_message,
             Page::SaveStates|Page::ReplaceState=>&self.state_message,
             Page::GameSaves|Page::SwitchGameSave|Page::ReplaceGameSave=>&self.game_save_message,
             Page::SaveBackups|Page::RestoreBackup=>&self.backup_message,

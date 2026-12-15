@@ -372,27 +372,102 @@ mods/
 
 ```toml
 id = "round-faces"
+api = 1
 name = "Round faces"
 version = "1.0"
 author = "You"
 description = "New portraits for the clan"
-requires = ["other-mod"]
+changes = ["portraits"]
+source = "https://github.com/you/round-faces"
+requires = ["other-mod >= 1.2"]
 after = ["cheap-shop"]
 ```
 
-Only `id` is required: lowercase letters, digits, `-` and `_`. It is how other mods name yours, so keep it
-forever. Leave out the lines you do not need.
+`id` is how other mods name yours, so keep it forever: lowercase letters, digits, `-` and `_`. Leave out
+the lines you do not need.
 
 | Field | Effect |
 |---|---|
-| `requires` | Those mods must be active. They load first |
+| `api` | The [mod API level](#mod-api-level) you wrote the mod for. With it, `name`, `version` and `description` are required too |
+| `changes` | The [areas of the game](#see-what-mods-change) it changes |
+| `source` | Where you publish it. **Check for mod updates** also looks there when a player copied the folder by hand |
+| `requires` | Those mods must be active. They load first. `>= 1.2` asks for that version or a later one |
 | `after` | Those mods load first if they are active |
 | `incompatible` | This mod is left out if one of them is active |
 | `game` | `"eur"`, the only choice today |
 
-Players put mods in their own `mods` folder and turn them on and off in the game menu, under
-**System > Mods**. Changes apply with **Restart with these mods**. The page shows each mod's description, or why
-it was skipped. Active mods come first, in load order: press Enter on one and choose **Load earlier** or **Load later**.
+### Mod API level
+
+The level says what mods can use. The game has one level, shown in **System > Mods** and by `recomp mods`.
+It rises when the files or `mod.toml` gain something new.
+
+| Level | What it brought |
+|---|---|
+| 1 | Everything in this guide |
+
+- Write `api` with the level of the game you test with.
+- A mod for a higher level than the game has is skipped, and the player is told to update the game.
+- A mod for a lower level keeps working. If an old format ever has to be dropped, mods below that level
+  are skipped with a message that asks for an update of the mod.
+- A mod without `api` still works from the folder, with a notice. Installing from a link requires it.
+
+### Install mods
+
+Players find everything in the game menu, under **System > Mods**.
+
+**From a link.** Copy the address of the mod in the browser, then choose **Add a mod from the copied link**.
+The game downloads it, checks it and turns it on. **Restart with these mods** applies it.
+
+| Link | What is installed |
+|---|---|
+| A repository, `https://github.com/author/mod` | The highest version tag, such as `v1.2`. Without version tags, the main branch |
+| A branch, or a folder in it | That branch |
+| A release or a tag | Always that version |
+| A `.zip` or `.tar.gz` file | That file |
+
+GitHub, GitLab, Codeberg, Bitbucket and other public Git services work, without an account. A repository can hold one mod in
+its main folder, or several up to two folders deep. Several are installed turned off, so that you can choose.
+
+The link is kept. The game looks for later versions when it starts, at most every six hours, and tells you in the
+menu. It never installs one by itself: choose **Install updates**. **Look for mod updates at startup**
+turns the search off. An update replaces the folder of the mod, including files you changed there. The version
+before is kept, and `recomp mods restore <id>` brings it back.
+
+Only data files are installed: programs, scripts and links inside a download are left out. The download needs
+the program `curl`, which Windows 10 and later and most Linux systems have.
+
+**By hand.** Choose **Open the mods folder** and put the folder of the mod there. The game looks at the folder
+each time it starts and each time you open the menu.
+
+Then turn mods on and off in the same page. The line at the bottom tells what the selected mod is and what it
+changes, or why it was skipped; **F1** shows all of it. Active mods come first, in load order: press Enter on one and
+choose **Load earlier** or **Load later**.
+
+The same from a terminal:
+
+```sh
+recomp mods                 # every mod: API level, areas, shared values, link
+recomp mods add <link>
+recomp mods check
+recomp mods update [id]
+recomp mods restore <id>    # the version before the last update
+recomp mods open
+```
+
+### See what mods change
+
+The game finds the areas of each mod from its files and shows them. `changes` lets you declare them, and
+`recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
+
+`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `maps`, `missions`,
+`music`, `portraits`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
+
+Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
+many times, even before you turn them on. Then choose the order, because the later mod wins. `recomp assets check`
+names each of those values. The count in the menu does not look at the original data, so a mod
+that contains whole exported files can count too many.
+
+### Folders and rules
 
 | Installation | Folder |
 |---|---|
@@ -419,7 +494,8 @@ recomp play my-eur.gba --assets mods
 - To try folders without moving them, repeat the option: `--assets mod-a --assets mod-b`.
 
 `recomp assets check <dataset> mods` shows the load order, the skipped mods and the conflicts without
-starting the game. A mod folder may also contain `README.md`, `LICENSE` and `preview.png`.
+starting the game. A mod folder may also contain `.md` files, `LICENSE`, `preview.png`, hidden files, and the folders `docs`,
+`tools` and `source` for your own work. The game does not read them.
 
 ## When a value is refused
 
@@ -440,6 +516,15 @@ The check covers form, not balance or logic. It accepts a mission that can never
 Share the folder, not the `.ffpack` file: a pack fits one game version only, while the game
 compiles a folder by itself. Include only the entries you changed, and nothing from the `originals`
 folder, which contains the game's own data.
+
+The easiest way is a public repository with `mod.toml` in its main folder. Players paste its link, and get your
+updates:
+
+1. Change `version` in `mod.toml` and commit.
+2. Add a tag with the same version, such as `v1.1`, and push it. Tags like `v2.0-beta` are not offered.
+
+Without version tags players follow the main branch, and every commit is an update. Keep the `id`: an update with another
+one is refused.
 
 ## Saves
 

@@ -712,7 +712,7 @@ pub fn attach(
                 let mut report = result.report();
                 let warnings: usize = result.warnings.iter().map(|(_, warnings)| warnings.len()).sum();
                 if warnings > 0 {
-                    report += &format!("{warnings} warning(s) about the texts; recomp assets check lists them\n");
+                    report += &format!("{warnings} warning(s); recomp assets check lists them\n");
                 }
                 // The game can start without it; the next start compiles again.
                 if let Some(Err(error)) = entry.map(|entry| entry.store(&result.pack, &report)) {

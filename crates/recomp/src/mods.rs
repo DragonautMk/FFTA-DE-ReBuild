@@ -3,6 +3,7 @@
 use crate::asset_files::{self, Files};
 use crate::asset_images;
 use crate::assets::{self, Dataset};
+use crate::mod_info;
 use gba_core::rom_data::{audio_assets, instrument_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
@@ -21,6 +22,8 @@ const MAX_LINES: usize = 40;
 #[serde(deny_unknown_fields)]
 struct Manifest {
     id: String,
+    /// Level of the mod API it was written for; see `mod_info::MOD_API`.
+    api: Option<i64>,
     name: Option<String>,
     version: Option<String>,
     author: Option<String>,
@@ -36,6 +39,11 @@ struct Manifest {
     /// Mods that cannot be used together with this one.
     #[serde(default)]
     incompatible: Vec<String>,
+    /// Areas of the game it changes; see `mod_info::AREAS`.
+    #[serde(default)]
+    changes: Vec<String>,
+    /// Where it is published, to look for updates of a copy that was not installed from a link.
+    source: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +135,11 @@ fn folder_name(folder: &Path) -> String {
 fn layer(folder: &Path, required: bool) -> Result<Layer, String> {
     let path = folder.join(MANIFEST);
     let manifest = if path.exists() {
+        // The level comes first: a newer mod may have fields that this program does not know.
+        let api = toml_file::<toml::Table>(&path)?.get("api").and_then(|api| api.as_integer());
+        if let Some(problem) = api.and_then(mod_info::api_problem) {
+            return Err(format!("{}: {problem}", path.display()));
+        }
         let manifest: Manifest = toml_file(&path)?;
         let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_';
         if manifest.id.is_empty() || !manifest.id.chars().all(valid) {
@@ -135,11 +148,60 @@ fn layer(folder: &Path, required: bool) -> Result<Layer, String> {
         if manifest.game.as_deref().is_some_and(|game| game != "eur") {
             return Err(format!("{}: game must be \"eur\"", path.display()));
         }
+        check_manifest(&manifest).map_err(|error| format!("{}: {error}", path.display()))?;
         manifest
     } else {
         Manifest { id: folder_name(folder), ..Default::default() }
     };
     Ok(Layer { manifest, folder: folder.to_path_buf(), required })
+}
+
+fn check_manifest(manifest: &Manifest) -> Result<(), String> {
+    // Mods from before the levels may lack these.
+    if manifest.api.is_some() {
+        let fields = [("name", &manifest.name), ("version", &manifest.version), ("description", &manifest.description)];
+        let missing = |text: &Option<String>| text.as_ref().is_none_or(|text| text.trim().is_empty());
+        if let Some((field, _)) = fields.into_iter().find(|(_, text)| missing(text)) {
+            return Err(format!("{field} is missing"));
+        }
+    }
+    for text in &manifest.requires {
+        if let (id, Some(version)) = mod_info::requirement(text) {
+            if mod_info::compare(version, version).is_none() {
+                return Err(format!("requires: {version:?} is not a version like 1.2, for the mod {id:?}"));
+            }
+        }
+    }
+    mod_info::check_areas(&manifest.changes)
+}
+
+/// A folder about to be installed: its ID and title. It must declare its API level, and its
+/// files must be understood. The values are checked with the game data at the next start.
+pub fn check_new(folder: &Path) -> Result<(String, String), String> {
+    let layer = layer(folder, true)?;
+    if layer.manifest.api.is_none() {
+        return Err(format!("{MANIFEST} does not say which mod API it uses"));
+    }
+    asset_files::read_folder(folder).and_then(|files| asset_files::parse(&files)).map_err(|reasons| reasons.join("\n  "))?;
+    Ok((layer.manifest.id.clone(), layer.label()))
+}
+
+/// What an author should correct in the description of a mod.
+fn manifest_warnings(layer: &Layer, files: &Files) -> Vec<String> {
+    if !layer.folder.join(MANIFEST).exists() {
+        return Vec::new();
+    }
+    let manifest = &layer.manifest;
+    let mut warnings = Vec::new();
+    if manifest.api.is_none() {
+        warnings.push(format!("{MANIFEST} does not say which mod API it uses; this game has api = {}", mod_info::MOD_API));
+    }
+    let found = mod_info::areas(files.keys());
+    if !manifest.changes.is_empty() && found != manifest.changes.iter().map(String::as_str).collect() {
+        let found: Vec<_> = found.into_iter().collect();
+        warnings.push(format!("{MANIFEST}: changes says {}, but the files change {}", manifest.changes.join(", "), found.join(", ")));
+    }
+    warnings
 }
 
 /// The mods in a folder by ID, and the folders that cannot be used, with the reasons.
@@ -154,7 +216,9 @@ fn find(folder: &Path) -> Result<Found, String> {
     let mut folders = BTreeMap::new();
     for entry in std::fs::read_dir(folder).map_err(error)? {
         let path = entry.map_err(error)?.path();
-        if path.join(MANIFEST).is_file() {
+        // Hidden folders hold downloads in progress and earlier versions.
+        let hidden = path.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.'));
+        if !hidden && path.join(MANIFEST).is_file() {
             folders.insert(folder_name(&path), path);
         }
     }
@@ -221,6 +285,17 @@ pub struct Installed {
     pub enabled: bool,
     /// Why it cannot be used.
     pub problem: Option<String>,
+    pub folder: PathBuf,
+    pub version: String,
+    pub api: Option<i64>,
+    /// The link in its own description.
+    pub source: Option<String>,
+}
+impl Installed {
+    /// Areas of the game that its files change.
+    pub fn changes(&self) -> Vec<&'static str> {
+        mod_info::areas(asset_files::names_in(&self.folder).iter()).into_iter().collect()
+    }
 }
 
 /// Why a mod that was turned on is not in use, from the report of its compilation.
@@ -242,9 +317,13 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         enabled: enabled(&id),
         title: id.clone(),
         label: id.clone(),
+        folder: folder.join(&id),
         id,
         description: String::new(),
         problem: Some(reasons.join("; ")),
+        version: String::new(),
+        api: None,
+        source: None,
     };
     let mut mods: Vec<_> = found
         .layers
@@ -256,6 +335,10 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
             description: layer.manifest.description.unwrap_or_default(),
             id: layer.manifest.id,
             problem: None,
+            folder: layer.folder,
+            version: layer.manifest.version.unwrap_or_default(),
+            api: layer.manifest.api,
+            source: layer.manifest.source,
         })
         .chain(found.broken.into_iter().map(|(name, reasons)| problem(name, reasons)))
         .collect();
@@ -364,8 +447,16 @@ fn sort(mut found: Resolved) -> Result<Resolved, String> {
         let ids: Vec<String> = found.layers.iter().map(|layer| layer.manifest.id.clone()).collect();
         for at in 0..ids.len() {
             let manifest = &found.layers[at].manifest;
-            if let Some(id) = manifest.requires.iter().find(|id| !ids.contains(id)) {
-                let reason = format!("needs the mod {id:?}, which is not active");
+            let missing = manifest.requires.iter().find_map(|text| {
+                let (id, least) = mod_info::requirement(text);
+                let Some(other) = found.layers.iter().find(|layer| layer.manifest.id == id) else {
+                    return Some(format!("needs the mod {id:?}, which is not active"));
+                };
+                let (least, version) = (least?, other.manifest.version.as_deref().unwrap_or("without a version"));
+                let enough = mod_info::compare(version, least).is_some_and(|order| order.is_ge());
+                (!enough).then(|| format!("needs the mod {id:?} {least} or later, but it is {version}"))
+            });
+            if let Some(reason) = missing {
                 leave_out(&mut found, at, reason)?;
                 continue 'check;
             }
@@ -380,8 +471,8 @@ fn sort(mut found: Resolved) -> Result<Resolved, String> {
     let mut waiting = std::mem::take(&mut found.layers);
     while !waiting.is_empty() {
         let blocked = |layer: &Layer| {
-            let mut first = layer.manifest.requires.iter().chain(&layer.manifest.after);
-            first.any(|id| *id != layer.manifest.id && waiting.iter().any(|other| other.manifest.id == *id))
+            let mut first = layer.manifest.requires.iter().map(|text| mod_info::requirement(text).0).chain(layer.manifest.after.iter().map(String::as_str));
+            first.any(|id| id != layer.manifest.id && waiting.iter().any(|other| other.manifest.id == id))
         };
         match waiting.iter().position(|layer| !blocked(layer)) {
             Some(next) => found.layers.push(waiting.remove(next)),
@@ -407,7 +498,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             let checked = asset_files::read_folder(&layer.folder).and_then(|files| {
                 let edits = asset_files::parse(&files)?;
                 assets::build(dataset, &edits)?;
-                let found = assets::warnings(dataset, &edits);
+                let mut found = manifest_warnings(layer, &files);
+                found.extend(assets::warnings(dataset, &edits));
                 if !found.is_empty() {
                     warnings.push((layer.title(), found));
                 }

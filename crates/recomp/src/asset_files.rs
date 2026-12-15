@@ -45,8 +45,10 @@ const FONT_FILE: &str = "data/font.json";
 const FONT_FOLDER: &str = "graphics/font";
 const INDEX_SCHEMA: &str = "ffta-assets-1";
 const INDEX_FILE: &str = "assets.json";
-/// Files for people, accepted in the main folder of a mod and not read.
-const NOTES: [&str; 5] = ["README.md", "README.txt", "LICENSE", "LICENSE.txt", "preview.png"];
+/// Files for people, accepted in the main folder of a mod and not read, beside any .md.
+const NOTES: [&str; 5] = ["README.txt", "LICENSE", "LICENSE.txt", "COPYING", "preview.png"];
+/// Folders of a mod's repository for its author, not read.
+const AUTHOR_FOLDERS: [&str; 3] = ["docs", "tools", "source"];
 const MAX_EDIT_FILE_BYTES: u64 = 16 * 1024 * 1024;
 /// Recordings hold minutes of sound.
 const MAX_SOUND_BYTES: u64 = 128 * 1024 * 1024;
@@ -592,6 +594,24 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
     Ok(total)
 }
 
+/// Whether a file of a mod is not part of what it changes: its description, notes, the author's
+/// own folders, and hidden files such as those of Git.
+pub fn not_content(name: &str) -> bool {
+    let first = name.split('/').next().unwrap_or(name);
+    let in_main_folder = first == name;
+    name.split('/').any(|part| part.starts_with('.'))
+        || !in_main_folder && AUTHOR_FOLDERS.contains(&first)
+        || in_main_folder && (name == INDEX_FILE || name == crate::mods::MANIFEST || NOTES.contains(&name) || name.ends_with(".md"))
+}
+
+/// Names of the files that an asset folder changes; empty when it cannot be listed.
+pub fn names_in(folder: &Path) -> Vec<String> {
+    let mut paths = Vec::new();
+    let _ = list_files(folder, &mut paths);
+    let name = |path: &PathBuf| path.strip_prefix(folder).unwrap_or(path).iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
+    paths.iter().map(name).filter(|name| !not_content(name)).collect()
+}
+
 /// Content of an asset folder. The index, the mod description and notes are left out.
 pub fn read_folder(folder: &Path) -> Result<Files, Vec<String>> {
     let mut paths = Vec::new();
@@ -602,7 +622,7 @@ pub fn read_folder(folder: &Path) -> Result<Files, Vec<String>> {
         let relative = path.strip_prefix(folder).unwrap_or(&path);
         let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
         let name = parts.join("/");
-        if name == INDEX_FILE || name == crate::mods::MANIFEST || NOTES.contains(&name.as_str()) {
+        if not_content(&name) {
             continue;
         }
         match read_limited(&path) {
@@ -732,6 +752,9 @@ fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let error = |e| format!("Cannot list {}: {e}", folder.display());
     for entry in fs::read_dir(folder).map_err(error)? {
         let entry = entry.map_err(error)?;
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
         if entry.file_type().map_err(error)?.is_dir() {
             list_files(&entry.path(), files)?;
         } else {

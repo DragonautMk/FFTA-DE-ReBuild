@@ -215,6 +215,11 @@ Mod handling:
 - [x] Merge two mods that redraw different frames of one sprite sheet, as font letters and map squares already do.
 - [x] Choose the load order from the menu.
 - [x] Debug copies carry the active pack, input recordings name it, and a replay with another one is refused.
+- [x] Mod API level declared by the game and by each mod. [Rules](../modding.md#mod-api-level).
+- [x] Areas and shared values of each mod, shown before it is turned on.
+- [x] Install from a link, keep it, look for updates at startup, go back one version, open the folder.
+  [Use](../modding.md#install-mods).
+- [ ] Try install, update and the folder button on Windows.
 - [ ] Comparison profiles with mods.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no
   older pack is needed.

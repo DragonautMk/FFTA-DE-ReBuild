@@ -20,8 +20,8 @@ fn binding_value(
     zin: &str,
     zout: &str,
 ) -> Option<String> {
-    if let Some(entry) = menu.mod_entry(row) {
-        return Some(menu.tr(if entry.enabled { "ON" } else { "OFF" }).into());
+    if let Some(value) = menu.mod_value(row) {
+        return Some(menu.tr(value).into());
     }
     if row == Row::FastForwardToggle {
         return Some(if menu.atlas.fast_active { menu.tr("ON") } else { menu.tr("OFF") }.into());
@@ -355,13 +355,14 @@ pub(super) fn draw_rows(
             0.
         };
         let vx = xx + bw - vw - 8. * scale;
+        let mod_label = menu.mod_label(row);
         c.text(
             tx,
             if row == Row::Fps { yy + 2. * scale } else { ty },
             if row == Row::Audio && !menu.audio_live {
                 menu.tr("ENHANCED (RESTART)")
-            } else if let Some(entry) = menu.mod_entry(row) {
-                &entry.title
+            } else if let Some(label) = &mod_label {
+                label
             } else {
                 row.localized_label(menu.language())
             },

@@ -1,0 +1,161 @@
+//! What a mod says about itself compared with what it contains: the mod API level, versions,
+//! and the areas of the game it changes. Rules for authors: docs/modding.md.
+use crate::asset_files;
+use serde_json::Value;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// What mods can use in this program. It rises with every addition to the asset files or to
+/// `mod.toml`; docs/modding.md lists what each level brought.
+pub const MOD_API: i64 = 1;
+/// Mods written for a lower level no longer work. It only rises when an old format is dropped.
+pub const OLDEST_MOD_API: i64 = 1;
+
+/// Why a mod written for this level cannot be used here.
+pub fn api_problem(api: i64) -> Option<String> {
+    if api > MOD_API {
+        Some(format!("it needs mod API {api}, but this game has {MOD_API}; update the game"))
+    } else if api < OLDEST_MOD_API {
+        Some(format!("it was made for mod API {api}, but this game supports {OLDEST_MOD_API} to {MOD_API}; it needs an update"))
+    } else {
+        None
+    }
+}
+
+/// Areas a mod can name in `changes`, and the files that belong to each.
+const AREAS: [(&str, &[&str]); 18] = [
+    ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
+    ("battles", &["data/battles.json"]),
+    ("characters", &["data/characters.json"]),
+    ("clans", &["data/clans.json"]),
+    ("events", &["data/events/", "data/scenes.json"]),
+    ("font", &["data/font.json", "graphics/font/"]),
+    ("interface", &["data/interface_icons.json", "graphics/"]),
+    ("items", &["data/items.json", "data/item_icons.json", "graphics/item_icons/"]),
+    ("jobs", &["data/jobs.json", "graphics/job_labels/"]),
+    ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
+    ("missions", &["data/missions.json"]),
+    ("music", &["audio/songs/"]),
+    ("portraits", &["data/portraits.json", "graphics/portraits/"]),
+    ("sounds", &["audio/samples/", "data/instruments.json"]),
+    ("sprites", &["data/sprites.json", "data/animations/", "graphics/sprites/", "graphics/menu_units/"]),
+    ("status", &["data/status_rules.json", "graphics/status_signs/"]),
+    ("texts", &["text/"]),
+    ("unit_colors", &["data/palettes.json"]),
+];
+
+fn area(name: &str) -> Option<&'static str> {
+    // The longest match: the interface has every picture that nobody else names.
+    let length = |prefixes: &[&str]| prefixes.iter().filter(|prefix| name.starts_with(**prefix)).map(|prefix| prefix.len()).max();
+    AREAS.iter().filter_map(|(area, prefixes)| Some((length(prefixes)?, *area))).max().map(|(_, area)| area)
+}
+
+pub fn areas<'a>(files: impl Iterator<Item = &'a String>) -> BTreeSet<&'static str> {
+    files.filter_map(|name| area(name)).collect()
+}
+
+/// A misspelled area would hide a conflict.
+pub fn check_areas(changes: &[String]) -> Result<(), String> {
+    match changes.iter().find(|name| !AREAS.iter().any(|(area, _)| area == name)) {
+        Some(name) => {
+            let known: Vec<_> = AREAS.iter().map(|(area, _)| *area).collect();
+            Err(format!("changes: {name:?} is not an area; choose from {}", known.join(", ")))
+        }
+        None => Ok(()),
+    }
+}
+
+/// `1.2` or `v1.2.0`. Anything else, such as a preview, is not a version that can be compared.
+fn numbers(version: &str) -> Option<Vec<u64>> {
+    let text = version.strip_prefix('v').unwrap_or(version);
+    let mut numbers = text.split('.').map(|part| part.parse().ok()).collect::<Option<Vec<u64>>>()?;
+    while numbers.last() == Some(&0) {
+        numbers.pop();
+    }
+    Some(numbers)
+}
+
+pub fn compare(a: &str, b: &str) -> Option<Ordering> {
+    Some(numbers(a)?.cmp(&numbers(b)?))
+}
+
+/// The parts of `other-mod` or `other-mod >= 1.2`.
+pub fn requirement(text: &str) -> (&str, Option<&str>) {
+    match text.split_once(">=") {
+        Some((id, version)) => (id.trim(), Some(version.trim())),
+        None => (text.trim(), None),
+    }
+}
+
+/// Larger shared files count as one value, so that opening the menu stays quick.
+const MAX_COMPARED_BYTES: u64 = 1024 * 1024;
+
+/// How many values each pair of mods sets differently, by their places in the list. The original
+/// data is not looked at, so an untouched value in a whole exported file can count too.
+pub fn shared_values(folders: &[&Path]) -> BTreeMap<(usize, usize), usize> {
+    let names: Vec<BTreeSet<String>> = folders.iter().map(|folder| asset_files::names_in(folder).into_iter().collect()).collect();
+    let mut shared = BTreeMap::new();
+    for a in 0..folders.len() {
+        for b in a + 1..folders.len() {
+            let count: usize = names[a].intersection(&names[b]).map(|name| differences(&folders[a].join(name), &folders[b].join(name))).sum();
+            if count > 0 {
+                shared.insert((a, b), count);
+            }
+        }
+    }
+    shared
+}
+
+fn differences(a: &Path, b: &Path) -> usize {
+    let small = |path: &Path| std::fs::metadata(path).is_ok_and(|data| data.len() <= MAX_COMPARED_BYTES);
+    if !small(a) || !small(b) {
+        return 1;
+    }
+    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else { return 0 };
+    let json = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
+    match json(&a_bytes).zip(json(&b_bytes)) {
+        Some((a, b)) => different_values(&a, &b),
+        None => usize::from(a_bytes != b_bytes),
+    }
+}
+
+fn different_values(a: &Value, b: &Value) -> usize {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => a.iter().filter_map(|(key, a)| Some(different_values(a, b.get(key)?))).sum(),
+        _ => usize::from(a != b),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn areas_come_from_the_files() {
+        let files = ["data/abilities.json", "graphics/maps/0001_front.png", "graphics/window_titles/0001.png", "text/en/x.json", "README.md"].map(String::from);
+        assert_eq!(areas(files.iter()).into_iter().collect::<Vec<_>>(), ["abilities", "interface", "maps", "texts"]);
+        assert!(check_areas(&["abilities".into()]).is_ok());
+        assert!(check_areas(&["abilitys".into()]).unwrap_err().contains("\"abilitys\" is not an area"));
+    }
+
+    #[test]
+    fn versions_and_levels_are_compared_as_numbers() {
+        assert_eq!(compare("v1.10", "1.9.3"), Some(Ordering::Greater));
+        assert_eq!(compare("1.0", "v1"), Some(Ordering::Equal));
+        assert_eq!((compare("1.0-beta", "1.0"), compare("", "1")), (None, None));
+        assert_eq!(requirement("other >= 1.2"), ("other", Some("1.2")));
+        assert_eq!(requirement("other"), ("other", None));
+        assert!(api_problem(MOD_API).is_none());
+        assert!(api_problem(MOD_API + 1).unwrap().contains("update the game"));
+        assert!(api_problem(OLDEST_MOD_API - 1).is_some());
+    }
+
+    #[test]
+    fn only_values_set_by_both_mods_count() {
+        let value = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+        let a = value(r#"{"schema":"x","items":{"0001":{"price":1,"attack":2},"0002":{"price":3}}}"#);
+        let b = value(r#"{"schema":"x","items":{"0001":{"price":9,"defense":2},"0002":{"price":3}}}"#);
+        assert_eq!(different_values(&a, &b), 1);
+    }
+}

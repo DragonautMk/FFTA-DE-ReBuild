@@ -21,9 +21,12 @@ until then the formats can still change.
    name, such as `ffta-text-2`, and the same release ships a converter from the previous
    one. Old files then keep loading without work from their authors. Adding an optional
    field does not need a new version.
-3. **Names are permanent.** Locale codes, table names and entry numbers do not change after
+3. **Mods declare a level.** `api` in `mod.toml` names the mod API level it was written for. `MOD_API` in
+   `crates/recomp/src/mod_info.rs` rises with every addition to the files or to `mod.toml`, and the table in
+   [the guide](modding.md#mod-api-level) tells what it brought. `OLDEST_MOD_API` only rises if a format is dropped.
+4. **Names are permanent.** Locale codes, table names and entry numbers do not change after
    publication. A better title is added beside the name.
-4. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
+5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only.
 
 | What changes | Effect on a mod |

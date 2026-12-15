@@ -91,6 +91,13 @@ pub enum MenuAction {
     MoveMod(u8, bool),
     /// Start the game again with the chosen mods.
     ApplyMods,
+    /// Download a mod from the link in the clipboard.
+    AddMod,
+    CheckModUpdates,
+    UpdateMods,
+    /// Look for updates at startup, or stop doing it.
+    ToggleModChecks,
+    OpenModsFolder,
     /// A persisted setting changed; the loop reapplies live state and
     /// writes `av.cfg`. The variant says which surface moved so the loop
     /// only rebuilds what it must.
@@ -266,6 +273,10 @@ enum Row {
     ModsMenu,
     Mod(u8),
     ApplyMods,
+    AddMod,
+    UpdateMods,
+    CheckMods,
+    ModsFolder,
     AssetFolder,
     CompareReplay,
     CaptureReplay,
@@ -437,7 +448,7 @@ fn rows_of(page: Page) -> &'static [Row] {
         Page::CliReference => &[Row::Back],
         Page::Saves => clan_atlas::SAVES_ROWS,
         Page::System => clan_atlas::SYSTEM_ROWS,
-        Page::Mods => &[Row::ApplyMods, Row::Back],
+        Page::Mods => &mods::ACTIONS,
         Page::Debug => &[Row::ContentPicker, Row::ToolInputsMenu, Row::DebugToolsMenu, Row::ScriptLibraryMenu, Row::ExtendedSaves, Row::GameSavesMenu, Row::CopyDiagnosis, Row::StartDebugSession, Row::StartInterpreterDebugSession, Row::CloseDebugSession, Row::DebugCatalog, Row::CheatCatalog, Row::StartInputRecording, Row::StopInputRecording, Row::ReplayCase, Row::ChooseReplayProfile, Row::CancelReplay, Row::AuditReplay, Row::CaptureReplay, Row::CompareReplay, Row::DebugStepOne, Row::DebugStepTen, Row::DebugResume, Row::InspectPC, Row::CaptureGraphics, Row::StartUiTrace, Row::SaveUiReport, Row::ToggleEventConsole, Row::ToggleUnitPanel, Row::OpenCommandConsole, Row::StartAudioCapture, Row::SaveAudioReport, Row::StartCodeTrace, Row::SaveCodeReport, Row::CreateIssueReport, Row::StartGameplayTrace, Row::SaveGameplayReport, Row::StartRecentEvents, Row::SaveRecentEvents, Row::Back],
         Page::DebugTools => &[Row::DebugTool(DebugTool::Replay),Row::DebugTool(DebugTool::Audit),Row::DebugTool(DebugTool::Capture),Row::DebugTool(DebugTool::Compare),Row::DebugTool(DebugTool::Step),Row::DebugTool(DebugTool::Inspect),Row::DebugTool(DebugTool::Audio),Row::DebugTool(DebugTool::Code),Row::DebugTool(DebugTool::Gameplay),Row::DebugTool(DebugTool::Recent),Row::DebugTool(DebugTool::Graphics),Row::DebugTool(DebugTool::Issue),Row::Back],
         Page::ScriptLibrary => &[Row::DebugTool(DebugTool::Homepage), Row::DebugTool(DebugTool::CampaignReport), Row::DebugTool(DebugTool::ArtifactPreview), Row::DebugTool(DebugTool::Recipe), Row::DebugTool(DebugTool::GuestScripts), Row::Back],
@@ -505,6 +516,10 @@ impl Row {
             Row::ModsMenu => "Mods",
             Row::Mod(_) => "Mod",
             Row::ApplyMods => "Restart with these mods",
+            Row::AddMod => "Add a mod from the copied link",
+            Row::UpdateMods => "Check for mod updates",
+            Row::CheckMods => "Look for mod updates at startup",
+            Row::ModsFolder => "Open the mods folder",
             Row::AssetFolder => "Asset folder",
             Row::CaptureGraphics => "Capture graphics report",
             Row::CreateIssueReport => "Create issue report",
@@ -1214,6 +1229,8 @@ impl Menu {
             }
             self.dropdown=Some(dd);return None;
         }
+        // The line of the page goes back to the selected mod.
+        if self.page==Page::Mods && matches!(input,MenuInput::Up|MenuInput::Down) {self.session_message.clear();}
         if self.atlas.sidebar_focus && self.capture.is_none() {
             match input {
                 MenuInput::Up=>self.atlas.nav_cursor=(self.atlas.nav_cursor+9)%10,
@@ -1280,6 +1297,10 @@ impl Menu {
                 Row::ExtractData=>Some(MenuAction::ExtractData),
                 Row::Mod(_)=>self.mod_index(row).map(|index| MenuAction::ToggleMod(index as u8)),
                 Row::ApplyMods=>Some(MenuAction::ApplyMods),
+                Row::AddMod=>Some(MenuAction::AddMod),
+                Row::UpdateMods=>Some(self.mod_updates_action()),
+                Row::CheckMods=>Some(MenuAction::ToggleModChecks),
+                Row::ModsFolder=>Some(MenuAction::OpenModsFolder),
                 Row::DebugTool(tool) => Some(MenuAction::OpenDebugTool(tool)),
                 Row::ToolInput(slot) => Some(MenuAction::ChooseToolInput(slot)),
                 Row::ContentPicker => Some(MenuAction::ContentOpen),
@@ -1726,7 +1747,7 @@ fn value_of(
         Row::AutomaticSaveBackups => if av.automatic_save_backups { "ON" } else { "OFF" }.into(),
         Row::DataSource => if av.use_extracted_data { "ROM + DATA" } else { "ROM ONLY" }.into(),
         Row::ModsMenu => ">".into(),
-        Row::ExtractData | Row::Mod(_) | Row::ApplyMods => return None,
+        Row::ExtractData | Row::Mod(_) | Row::ApplyMods | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => return None,
         Row::AssetFolder => if av.debug_asset_root.is_empty() { "DEFAULT" } else { "CUSTOM" }.into(),
         Row::ScriptLibraryMenu | Row::DebugToolsMenu | Row::DebugTool(_) | Row::ToolInputsMenu | Row::ToolInput(_) | Row::ContentPicker | Row::DebugCatalog | Row::CheatCatalog | Row::CatalogRegion | Row::CatalogStatus | Row::CatalogKind | Row::CatalogCase | Row::CatalogEntry | Row::CatalogImport | Row::CatalogOpen | Row::CatalogChoose
             | Row::StartRecentEvents | Row::SaveRecentEvents | Row::StartGameplayTrace | Row::SaveGameplayReport | Row::CreateIssueReport | Row::StartCodeTrace | Row::SaveCodeReport | Row::StartAudioCapture | Row::SaveAudioReport | Row::StartUiTrace | Row::SaveUiReport | Row::ToggleEventConsole | Row::ToggleUnitPanel | Row::OpenCommandConsole | Row::CaptureGraphics | Row::InspectPC | Row::DebugStepOne | Row::DebugStepTen | Row::DebugResume | Row::CompareReplay | Row::CaptureReplay | Row::AuditReplay | Row::ReplayCase | Row::ChooseReplayProfile | Row::CancelReplay | Row::StartInputRecording | Row::StopInputRecording | Row::StartDebugSession | Row::StartInterpreterDebugSession | Row::CloseDebugSession | Row::CopyDiagnosis | Row::GameSaveSlot | Row::UseGameSave | Row::CopyGameSave | Row::ConfirmSwitchGameSave | Row::ConfirmCopyGameSave => return None,
@@ -1883,7 +1904,7 @@ fn cycle(row: Row, av: &mut AvConfig, forward: bool) -> Option<Changed> {
         },
         Row::MenuTransparency=>step_slider(&mut av.menu_transparency,forward,0,10).then_some(Changed::Overlay),
         Row::DataSource => { av.use_extracted_data = !av.use_extracted_data; Some(Changed::Overlay) },
-        Row::ExtractData | Row::ModsMenu | Row::Mod(_) | Row::ApplyMods => None,
+        Row::ExtractData | Row::ModsMenu | Row::Mod(_) | Row::ApplyMods | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => None,
         Row::AutomaticSaveBackups => {
             av.automatic_save_backups = !av.automatic_save_backups;
             Some(Changed::Debug)

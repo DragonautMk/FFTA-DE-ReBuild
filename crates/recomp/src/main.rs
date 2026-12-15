@@ -14,6 +14,10 @@ mod asset_images;
 mod asset_sounds;
 mod assets;
 mod mods;
+mod mod_info;
+mod mod_links;
+mod mod_archive;
+mod mods_cmd;
 mod mod_cache;
 mod ff_audio;
 mod fast_audio_rate;
@@ -167,6 +171,7 @@ fn main() -> ExitCode {
         Some("engine-scan") => cmd_engine_scan(&args[1..]),
         Some("rom-data") => rom_data::cmd(&args[1..]),
         Some("assets") => assets::cmd(&args[1..]),
+        Some("mods") => mods_cmd::cmd(&args[1..]),
         Some("runc") => cmd_runc(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
         Some("labels") => cmd_labels(&args[1..]),
@@ -319,6 +324,8 @@ const HELP: &[(&str, &str, &[&str], &str)] = &[
      "Extract, verify or prepare source-authenticated decoded data for exact FFTA EUR/USA images. Managed preparation reuses or repairs versioned application data. Plan the European task-345 tilemap bank as source ranges. Audit declared spans against a manifest to report ownership and gaps."),
     ("assets", assets::USAGE, &[],
      "Export editable files from a verified dataset, compile mod folders into an asset pack, check how mods combine, or list what a pack changes. Later folders win. Export refuses an existing folder; a failed build keeps the previous pack."),
+    ("mods", mods_cmd::USAGE, &[],
+     "List the player's mods with the mod API level, areas and shared values, add one from a link to a repository or archive, check the saved links, install updates, or bring back the version before. Nothing is installed by a check."),
     ("controllers", "recomp controllers [--poll]", &["--poll    sample each DirectInput controller"], "List detected gilrs and Windows DirectInput controllers without loading a ROM."),
     ("build", "recomp build <rom> [--ram] [--bios file] [--labels file] [--gamedb file]", &[
         "--ram    profile a short interpreter run first, translating the RAM-resident \

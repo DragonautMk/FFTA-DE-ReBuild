@@ -298,3 +298,41 @@ fn new_samples_have_no_original_and_the_soundfont_is_left_out() {
     let (files, conflicts) = merge(vec![("one".into(), files)], |_| Err("no such sample".into()), |_| Ok(None)).unwrap();
     assert_eq!((files, conflicts), (Files::from([("audio/samples/0300.wav".into(), vec![4])]), vec![]));
 }
+
+#[test]
+fn the_api_level_is_checked_before_the_other_fields() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\napi = 99\nfield_of_the_future = 1"),
+        ("b/mod.toml", "id = \"b\"\napi = 1\nname = \"B\"\nversion = \"1\""),
+        ("c/mod.toml", "id = \"c\"\napi = 1\nname = \"C\"\nversion = \"1.2\"\ndescription = \"Fine\"\nchanges = [\"items\"]"),
+        ("d/mod.toml", "id = \"d\"\nrequires = [\"c >= 1.10\"]"),
+        ("e/mod.toml", "id = \"e\"\nrequires = [\"c >= 1.2.0\"]"),
+        ("f/mod.toml", "id = \"f\"\nchanges = [\"everything\"]"),
+        (".previous/c/mod.toml", "id = \"c\""),
+    ]);
+    let found = resolve(&[folder.path().into()]).unwrap();
+    assert_eq!(order(&found), ["c", "e"]);
+    for expected in [
+        "it needs mod API 99, but this game has 1; update the game",
+        "description is missing",
+        "d: needs the mod \"c\" 1.10 or later, but it is 1.2",
+        "\"everything\" is not an area",
+    ] {
+        assert!(reasons(&found).contains(expected), "{expected}: {}", reasons(&found));
+    }
+}
+
+#[test]
+fn authors_are_told_when_the_description_does_not_match() {
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\nchanges = [\"items\"]"),
+        ("a/data/jobs.json", "{}"),
+        ("a/.git/config", "x"),
+        ("a/docs/plan.json", "x"),
+    ]);
+    let layer = layer(&folder.path().join("a"), true).unwrap();
+    let files = asset_files::read_folder(&layer.folder).unwrap();
+    assert_eq!(files.keys().collect::<Vec<_>>(), ["data/jobs.json"]);
+    let warnings = manifest_warnings(&layer, &files);
+    assert!(warnings[0].contains("api = 1") && warnings[1].contains("changes says items, but the files change jobs"), "{warnings:?}");
+}

@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-links-and-api",
+ "title": "Mods from links, with updates and a declared API level",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "System > Mods can add a mod from a copied link: a repository on GitHub, GitLab, Codeberg, Bitbucket or another Git service, or a `.zip` or `.tar.gz` file. The link is kept, later versions are looked for at startup without delaying it, and the player installs them with one choice. The version before is kept.",
+  "System > Mods can open the mods folder in the file manager.",
+  "The game declares mod API level 1. `mod.toml` has `api`, `changes` and `source`, and `requires` accepts a least version. With `api`, a name, version and description are required. A mod for a later level is skipped with a message.",
+  "Each mod shows the areas of the game it changes, and how many values it sets differently from the other mods, before they are turned on.",
+  "New command `recomp mods` with `list`, `add`, `check`, `update`, `restore` and `open`.",
+  "A mod folder may be a Git clone: hidden files, `.md` files and the folders `docs`, `tools` and `source` are not read."
+ ],
+ "validation": [
+  "New tests cover links, version tags, archives with unsafe content, refused updates, restore and API levels. The `recomp` tests for mods and assets, and the `menu` and `input-config` tests pass.",
+  "Linux, in the game window on a virtual display with a local Git server: add from the clipboard, update found at startup, notice in the first page, install the update, turn the search off, open the folder (with a stand-in for the file manager).",
+  "Real answers from GitHub, GitLab and Codeberg: public repositories were downloaded and refused because they hold no mod.",
+  "The Windows program passes `cargo check`."
+ ],
+ "limitations": [
+  "Not run on Windows or Wine. Bitbucket and other Git services were not contacted.",
+  "Private repositories are not supported. Downloads need the program `curl`.",
+  "The count of shared values in the menu does not look at the original data, so whole exported files can raise it."
+ ],
+ "files": [
+  "Cargo.lock",
+  "crates/input-config/languages/en.json",
+  "crates/input-config/languages/it.json",
+  "crates/menu/src/atlas_theme.rs",
+  "crates/menu/src/lib.rs",
+  "crates/menu/src/mods.rs",
+  "crates/menu/src/selection.rs",
+  "crates/menu/src/theme.rs",
+  "crates/recomp/Cargo.toml",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/debug_operations.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_archive.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mod_links.rs",
+  "crates/recomp/src/mod_links_tests.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_cmd.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "crates/recomp/src/play.rs",
+  "crates/recomp/tests/fixtures/mod_archive.zip"
+ ],
+ "references": [
+  "docs/modding.md",
+  "docs/asset_pack.md"
+ ]
+}

@@ -405,8 +405,13 @@ pub(super) fn draw(
         g.shortcuts.w.saturating_sub(20) as f32,
     );
     }
+    let mods = match menu.page {
+        Page::Mods => menu.mods_text(),
+        Page::Main if menu.session_message.is_empty() => menu.mod_updates_notice(),
+        _ => String::new(),
+    };
     let feedback = [
-        if menu.page == Page::Mods { menu.mods_text() } else { "" },
+        mods.as_str(),
         menu.state_message.as_str(),
         menu.game_save_message.as_str(),
         menu.backup_message.as_str(),

@@ -3778,6 +3778,7 @@ dependencies = [
  "armv4t",
  "cpal",
  "dirs",
+ "flate2",
  "gamedb",
  "gba-core",
  "gilrs",
