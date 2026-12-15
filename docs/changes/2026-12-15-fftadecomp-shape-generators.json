@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "fftadecomp-shape-generators",
+  "title": "Document EUR shape 0x40 candidate generators",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR shape-0x40 dispatch, diamond candidate bounds and conditional area behavior; update two entries of the partial reference map."
+  ],
+  "validation": [
+    "Protected decoder yrs0z0ig and static proof ybnlv3q6 passed, including invented interior-coordinate cases and 256 area-byte inputs; guarded map preparation 08qah7o2 passed."
+  ],
+  "limitations": [
+    "This establishes selected EUR static paths only; other shapes, map edges, target acceptance, regional equivalence, guest execution, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md",
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

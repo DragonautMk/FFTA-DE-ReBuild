@@ -103,8 +103,9 @@ Manual identifications stay separate from automated results.
 
 ## DREF2-03. Measure what the new reference adds
 
-The first [callback-callee batch](FFTADECOMP_REFERENCE.md#callback-callee-batch)
-is recorded; the broader map and coverage comparison remain open.
+The [callback-callee](FFTADECOMP_REFERENCE.md#callback-callee-batch) and
+[targeting-helper](FFTADECOMP_REFERENCE.md#targeting-helper-callee-batch)
+batches are recorded; the broader map and coverage comparison remain open.
 
 - [ ] Map eligible functions in batches. Keep a versioned private `eur-map.json`
   under `stage/decomp-reference/shubshub/<revision>/`. Retain the mapper's

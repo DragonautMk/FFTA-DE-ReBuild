@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "fftadecomp-targeting-helper-batch",
+  "title": "Map targeting-helper callees across USA and EUR",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Extend the partial reference map with nine targeting-helper callees and distinguish four previously documented EUR paths from five unknown meanings."
+  ],
+  "validation": [
+    "Protected selection yi1dinvz, mapping jowck5s4 and paired-caller review kp_b44d6 passed: nine unique starts and 15 agreeing callsite pairs without guest execution.",
+    "Metadata-only unit 565z0ny7 prepared the guarded partial-map update; both ROM identities, source archive and reference index were authenticated."
+  ],
+  "limitations": [
+    "The first-reference comparison covers starts only; EUR extents, the five unknown meanings, reachable calls, full target behavior, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/development/FFTADECOMP_REFERENCE.md",
+    "docs/development/FFTADECOMP_EUR_PLAN.md"
+  ],
+  "references": [
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ]
+}

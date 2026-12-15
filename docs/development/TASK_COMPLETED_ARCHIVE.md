@@ -31183,3 +31183,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Evidence: protected static/synthetic unit `dref2-candidate-order-dispatch-proof-gsab94pg` PASS; guarded private-map unit `dref2-candidate-order-map-o63_6jlu`; `docs/changes/2026-12-15-eur-candidate-order-and-dispatch-correction.json`; `docs/rom_data_targeting.md`.
 - Correction: the earlier DREF2-04-POSITION-SCORE archive entry and proof `dref2-candidate-order-proof-mn120a85` call 080C2A2C state 2; dispatcher evidence identifies state 1. The archived bytes and old link anchor are preserved.
 - Limits: the full EUR extent, other entries, actual target acceptance, other modes, gameplay, Windows and devices remain open. No guest execution.
+
+### DREF2-03-GENERATOR-BATCH
+
+- Outcome: completed
+- Verified criteria: froze nine eligible unmapped USA callee targets before EUR comparison; all nine have unique candidates corroborated by 15 independently decoded callsite pairs. None matches a unique first-reference start; four EUR paths were already documented and five remain unknown.
+- Evidence: selection `dref2-generator-batch-selection-yi1dinvz`, mapping `dref2-generator-batch-map-jowck5s4`, review `dref2-generator-batch-review-kp_b44d6`, guarded private map `dref2-generator-batch-private-map-565z0ny7`; `docs/changes/2026-12-15-fftadecomp-targeting-helper-batch.json`; `docs/development/FFTADECOMP_REFERENCE.md`.
+- Limits: starts only, no verified EUR extents or new behavior; caller reachability, gameplay, Windows and devices remain open. No guest execution. The first map launch was refused before execution because the old temporary reference was gone; an authenticated archive was reacquired and extracted only in managed scratch.
+
+### DREF2-04-DIAMOND-GENERATORS
+
+- Outcome: completed
+- Verified criteria: EUR shape-0x40 dispatch, radius/budget, filter and diamond-ring paths checked; invented interior cases cover relevant area values. Two meanings updated, while EUR extents remain unverified.
+- Evidence: `dref2-area-diamond-decode-yrs0z0ig`, `dref2-area-diamond-proof-ybnlv3q6`, `dref2-area-diamond-private-map-08qah7o2`; `docs/rom_data_targeting.md#shape-0x40-generators`.
+- Limits: static EUR analysis only; map edges, target acceptance, other shapes, regional equivalence, guest execution, gameplay, Windows and devices remain unverified. DREF2 remains partial.

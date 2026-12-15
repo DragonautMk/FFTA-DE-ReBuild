@@ -539,6 +539,58 @@ checked before generalizing either observation. For code `128`, the candidate
 check masks the distance value to zero, while the separate generator bound is
 16. The overall ability and the remaining callbacks can apply other rules.
 
+## Shape `0x40` generators
+
+When `080B82A4` masks its selected shape with `0x70` and gets `0x40`, its
+mode-`0` path calls `080B7F00`; a nonzero mode calls `080B7D80`. For example,
+the previously documented mode-`1` reader produces `0x44` for targeting mode
+3 when the ability ID is nonzero, bit `0x80` of record byte `+0x06` is clear
+and the object override is inactive. Masking that result selects these paths.
+This does not extend the observation to the separate mode-5, mode-6 or mode-7
+line paths.
+
+The mode-`0` generator obtains a radius from `080BB51C`, truncates it to a
+byte, and tries the center followed by successive rings through that radius.
+Away from coordinate wrapping, each ring is a Manhattan-distance diamond.
+Each attempted position is passed to `080A372C` and is written only if that
+check returns nonzero. Even radius zero tries the center. For radii 0, 1, 2
+and 4, an all-accepting check would write 1, 5, 13 and 41 positions,
+respectively. When the request's first pointer is non-null and selector 40 on
+it returns bit `0x04`, this generator uses radius 4 instead of the helper
+result.
+
+The nonzero-mode generator obtains a byte-sized budget using `080BB51C` with
+mode `1`; the same object override replaces it with 1. Budget 1 is a special
+case: it writes the center and its height, then returns 1 without calling
+`080A396C`. Other budgets select radius 1 for 4 or 5, radius 2 for 12 or 13,
+and radius 0 otherwise. The first ring has distance 0 for an odd budget and
+1 for an even budget. Each attempted position calls `080A396C` and spends
+one budget unit whether that check accepts or rejects it. Only accepted
+positions are written. Coordinate wrapping, map checks and later acceptance
+can change the result in play.
+
+Under the nonzero-ability, clear-`+0x06`-bit-`0x80` and inactive-override
+conditions above, mode `1` maps `horizontal_area` to budget 16 if its high
+bit is set and otherwise to its low six bits. For invented interior
+coordinates, the following counts assume that `080A396C` accepts every
+position it is asked to check:
+
+| `horizontal_area` | Budget | Written positions on this path |
+|---|---:|---:|
+| `0` or `64` | 0 | 0 |
+| `1` | 1 | 1, through the direct center case |
+| `2` | 2 | 0 |
+| `4` | 4 | 4 |
+| `5` | 5 | 5 |
+| `12` | 12 | 12 |
+| `13` | 13 | 13 |
+| `128` | 16 | 0 |
+
+These are results of the selected generator, not the ability's final target
+set. The direct budget-1 case bypasses this particular candidate check, not
+necessarily every earlier or later check. Other shapes, map edges, target
+acceptance and ordinary play remain unverified.
+
 ## Evidence and limits
 
 The second USA reference led to the getter and these consumers. The prior
@@ -573,6 +625,12 @@ on the decoded EUR instructions and the existing asset field definition.
 `dref2-area-static-proof-m90e975o` checks the mode and ability arguments,
 field selectors, conditions, height and distance branches, and iteration
 bounds. Its retained `proof.py` states the exact instruction assertions.
+
+`dref2-area-diamond-decode-yrs0z0ig` decoded the two EUR shape-`0x40`
+generators. `dref2-area-diamond-proof-ybnlv3q6` checks their dispatch,
+branches, write paths and ring steps against the authenticated EUR listings;
+its retained script also compares invented interior-coordinate cases with
+mathematical diamond sets. It did not execute guest code or test gameplay.
 
 The equal-input callback was decoded in
 `dref2-self-callback-decode-pqozr45l`. Static proof

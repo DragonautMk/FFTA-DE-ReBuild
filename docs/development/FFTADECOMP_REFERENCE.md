@@ -217,10 +217,61 @@ receipt `dref2-predicate-map-720fm1lr`). The ordering review updates the last
 unknown meaning in this batch (SHA-256
 `805b324a8d1bb4aa0e0832af03be8ac05fc94c8ef922372dd3e23482e551102c`, receipt
 `dref2-candidate-order-map-o63_6jlu`). All seven now have a documented EUR
-path, not necessarily a complete function meaning. The map contains this
-batch only, with identities, methods, caller checks and separate meaning status.
+path, not necessarily a complete function meaning. At that checkpoint, the
+map contained this batch only, with identities, methods, caller checks and
+separate meaning status.
 
 None of the seven EUR extents is verified by this batch, so it adds no
 claimed byte coverage. Callsites may be unreachable and matching starts do
 not prove identical regional behavior. No guest execution, gameplay, Windows
 or device test was run.
+
+## Targeting-helper callee batch
+
+The next DREF2-03 batch selects direct-call candidates from four previously
+matched USA helpers: `080B4A1C`, `080BE7AC`, `080BE074` and `080BE3B8`.
+Before inspecting EUR candidates, `dref2-generator-batch-selection-yi1dinvz`
+froze the first 20 distinct, eligible, previously unmapped targets found in
+those authenticated USA spans, ordered by parent and first callsite. Nine
+met the criteria. BL-like data can enter this initial selection; the review
+below decodes the chosen sites but does not prove they are reachable.
+
+The pinned archive was downloaded again and matched its previously recorded
+SHA-256. `dref2-generator-batch-map-jowck5s4` extracted it only inside the
+validation unit, rechecked the reference index and both image identities, and
+removed the temporary copy after passing. All nine candidates had a unique EUR
+start: four exact and five masked.
+
+| USA start | EUR candidate | Method | Paired callsites | Existing EUR path description |
+|---|---|---|---:|---|
+| `080C92F0` | `080CCC48` | exact | 2 | [Job getter](../rom_data_maps.md#descriptor-fields-and-terrain-cells-in-play) |
+| `080B7C2C` | `080BB4B4` | exact | 1 | Not yet reviewed |
+| `0809D66C` | `080A0D84` | exact | 3 | Not yet reviewed |
+| `080B479C` | `080B8024` | masked | 3 | [Line generator](../rom_data_targeting.md#area-checks-in-the-line-generator) |
+| `080B48CC` | `080B8154` | masked | 1 | Not yet reviewed |
+| `080B4678` | `080B7F00` | masked | 1 | [Shape `0x40` generators](../rom_data_targeting.md#shape-0x40-generators) |
+| `080B44F8` | `080B7D80` | masked | 1 | [Shape `0x40` generators](../rom_data_targeting.md#shape-0x40-generators) |
+| `080BE5F4` | `080C1E8C` | masked | 1 | [Candidate evaluation](../rom_data_targeting.md#per-candidate-evaluation-in-state-0) |
+| `081493AC` | `0814CD70` | exact | 2 | [Movement-cost reader](../rom_data_targeting.md#movement-cost-behind-the-fallback) |
+
+`dref2-generator-batch-review-kp_b44d6` independently decoded 15 paired
+USA/EUR direct callsites in the matched parent functions; all point to the
+proposed targets. None of these nine had a matching USA or EUR start among the
+unique function and named starts in the first-reference map. That comparison
+does not check overlapping ranges. Four EUR paths were already documented at
+the batch checkpoint; the batch itself did not establish additional behavior.
+The later shape review linked above documents two more EUR paths.
+
+The mapping command took 2.292 seconds; automated caller review, including
+decoder compilation and subprocesses, took 1.809 seconds. Neither timing is a
+hands-on review estimate. The guarded private map update
+`dref2-generator-batch-private-map-565z0ny7` has SHA-256
+`d55e732fba421d1d7b3be83ebcbd93b1c468e2f1f554bb4682a788011cf852bc` at
+that checkpoint. The guarded shape-review update
+`dref2-area-diamond-private-map-08qah7o2` changes two meanings, producing
+SHA-256 `0d0c6d37ea7d862aa3c120be49a098145eada8ce2eebda7031ff526e59a87de5`.
+Across both batches the partial map contains 16 unique starts: 15 absent from
+the first-reference start list and one previously matched, with 13 documented
+EUR paths and three unknown meanings. None has a verified EUR extent, so no
+new byte coverage is claimed. Actual target outcomes, guest execution,
+gameplay, Windows and devices remain unverified.

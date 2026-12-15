@@ -49,6 +49,11 @@ fallback, so it does not by itself describe the final target outcome. The
 linked [movement-cost trace](../rom_data_targeting.md#movement-cost-behind-the-fallback)
 explains the compared byte under a documented search-state condition.
 
+The [shape-`0x40` generator review](../rom_data_targeting.md#shape-0x40-generators)
+adds bounded candidate results for mode 3, including area codes `64` and
+`128`. These are static candidate paths, not a basis for changing the asset
+schema or asserting the final target set.
+
 ## Equipment list capacity
 
 At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the
