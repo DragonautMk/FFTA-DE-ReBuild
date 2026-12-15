@@ -22,8 +22,8 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        ["check"] => report("Update available", "No updates found", mod_links::check(net, &folder, true)?),
-        ["update"] => report("Updated", "Everything is up to date", mod_links::update(net, &folder, None)?),
+        ["check"] => report("Update available", "No updates found", mod_links::check(net, &folder, false)?),
+        ["update"] => report("Updated", "No update is known; look for them with: recomp mods check", mod_links::update(net, &folder, None)?),
         ["update", id] => report("Updated", "It is up to date", mod_links::update(net, &folder, Some(id))?),
         ["restore", id] => {
             println!("Brought back: {}", mod_links::restore(&folder, id)?);
@@ -38,8 +38,11 @@ fn report(done: &str, nothing: &str, outcome: mod_links::Outcome) -> Result<(), 
     for title in &outcome.titles {
         println!("{done}: {title}");
     }
+    if outcome.waiting > 0 {
+        println!("{} mod(s) left for later, to respect the limits of their sites", outcome.waiting);
+    }
     if outcome.errors.is_empty() {
-        if outcome.titles.is_empty() {
+        if outcome.titles.is_empty() && outcome.waiting == 0 {
             println!("{nothing}");
         }
         Ok(())

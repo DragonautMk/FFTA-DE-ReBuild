@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-checks-in-turns",
+ "title": "Mod updates are looked up in turns, within a limit for each site",
+ "kind": "changed",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "The automatic search asks about at most five links of each site at startup and every ten minutes after, the ones not asked about for longest first.",
+  "Every request counts toward an hourly limit of its site, kept in `links.toml`: 30 for GitHub and GitLab, 20 for Bitbucket and Codeberg, 15 for others. The automatic search uses half.",
+  "A site that answers 429, or refuses with a waiting time, is left alone until then. Other sites go on, and mods left for later are counted in the menu.",
+  "Installing updates only asks about the mods with a known update. A site that cannot be reached is asked once for each search."
+ ],
+ "validation": [
+  "New tests: 53 mods on three sites asked in turns, a site that refuses, no connection, and the waiting times in the headers of several sites. All 554 `recomp` tests, and the `menu` and `input-config` tests, pass.",
+  "Linux, real `curl` and a local Git server that answers 429 with `Retry-After`: one request, then none until the time was over, then the update was found and installed. The search in the game window also found an update.",
+  "The Windows program passes `cargo check`."
+ ],
+ "limitations": [
+  "The limits are our own estimates; the real ones were not measured. Two programs that use the same mods folder at the same moment can lose a count.",
+  "Not run on Windows or Wine."
+ ],
+ "files": [
+  "crates/input-config/languages/en.json",
+  "crates/input-config/languages/it.json",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_links.rs",
+  "crates/recomp/src/mod_links_tests.rs",
+  "crates/recomp/src/mod_pace.rs",
+  "crates/recomp/src/mods_cmd.rs",
+  "crates/recomp/src/play.rs"
+ ],
+ "references": [
+  "docs/modding.md"
+ ]
+}

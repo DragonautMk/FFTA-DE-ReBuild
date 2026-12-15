@@ -428,10 +428,23 @@ The game downloads it, checks it and turns it on. **Restart with these mods** ap
 GitHub, GitLab, Codeberg, Bitbucket and other public Git services work, without an account. A repository can hold one mod in
 its main folder, or several up to two folders deep. Several are installed turned off, so that you can choose.
 
-The link is kept. The game looks for later versions when it starts, at most every six hours, and tells you in the
-menu. It never installs one by itself: choose **Install updates**. **Look for mod updates at startup**
+The link is kept. The game looks for later versions by itself and tells you in the menu. It never installs one by itself: choose **Install updates**. **Look for mod updates at startup**
 turns the search off. An update replaces the folder of the mod, including files you changed there. The version
 before is kept, and `recomp mods restore <id>` brings it back.
+
+**Many mods are looked up in turns.** Sites limit how much they can be asked in an hour, so the game never asks about
+all mods together:
+
+- When it starts, and then every ten minutes while you play, it asks about at most five links of each site. The mods
+  not asked about for longest go first, and each one is asked about every six hours at most.
+- Each site has its own count for the hour: 30 requests for GitHub and GitLab, 20 for Bitbucket and Codeberg, 15 for any other.
+  These are careful numbers of this game, not the limits of the sites. The automatic search uses half of them, so that you can still
+  add or update mods.
+- A site that answers "too many requests" is left alone for as long as it says. The other sites go on.
+- **Check for mod updates** asks about all mods at once, as far as the hour allows. The rest is left for later, and the
+  menu says how many. **Install updates** only asks about the mods with a known update.
+
+The counts are kept in `links.toml`, in the mods folder, so restarting does not reset them.
 
 Only data files are installed: programs, scripts and links inside a download are left out. The download needs
 the program `curl`, which Windows 10 and later and most Linux systems have.
@@ -449,7 +462,7 @@ The same from a terminal:
 recomp mods                 # every mod: API level, areas, shared values, link
 recomp mods add <link>
 recomp mods check
-recomp mods update [id]
+recomp mods update [id]     # the updates that a check found, or one mod
 recomp mods restore <id>    # the version before the last update
 recomp mods open
 ```

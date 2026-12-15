@@ -21,6 +21,7 @@
     "Installed {count} mods. Turn on the ones you want.": "Installed {count} mods. Turn on the ones you want.",
     "Updated: {mods}. Restart with these mods to apply it.": "Updated: {mods}. Restart with these mods to apply it.",
     "Mod updates available: {count}. See System > Mods.": "Mod updates available: {count}. See System > Mods.",
+    "{count} mod(s) left for later, to respect the limits of their sites.": "{count} mod(s) left for later, to respect the limits of their sites.",
     "Updates available: {mods}": "Updates available: {mods}",
     "No mod updates found.": "No mod updates found.",
     "Update available: {version}": "Update available: {version}",

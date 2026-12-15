@@ -537,7 +537,7 @@ fn key_name(code: KeyCode) -> Option<&'static str> {
 /// event loop is active).
 use crate::debug_control::ReplayMode as ReplayKind;
 
-/// What a download or a check of the mods brought. `true` marks the check at startup.
+/// What a download or a check of the mods brought. `true` marks a check nobody asked for.
 enum ModsDone {
     Added(Result<Vec<String>, String>),
     Checked(Result<crate::mod_links::Outcome, String>, bool),
@@ -578,6 +578,8 @@ struct PlayApp {
     mods_report: String,
     mods_changed: bool,
     mods_job: Option<std::sync::mpsc::Receiver<ModsDone>>,
+    /// When to ask about the next few mods.
+    mods_next_check: Instant,
     state_slots: crate::save_state::Slots,
     save_backups: crate::save_backups::Backups,
     boot_state: Vec<u8>,
@@ -3308,8 +3310,21 @@ impl PlayApp {
         std::thread::spawn(move || send.send(job(&folder)));
     }
 
+    /// Many mods are not looked up together: a few at a time, also while the game goes on.
+    fn check_next_mods(&mut self) {
+        const BETWEEN_CHECKS: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+        let now = Instant::now();
+        if now < self.mods_next_check {
+            return;
+        }
+        self.mods_next_check = now + BETWEEN_CHECKS;
+        if self.mods_folder.as_deref().is_some_and(crate::mod_links::check_is_due) {
+            self.start_mods_job(String::new(), |folder| ModsDone::Checked(crate::mod_links::check(&crate::mod_links::Curl, folder, true), true));
+        }
+    }
+
     fn poll_mods_job(&mut self) {
-        let Some(done) = self.mods_job.as_ref().map(|receiver| receiver.try_recv()) else { return };
+        let Some(done) = self.mods_job.as_ref().map(|receiver| receiver.try_recv()) else { return self.check_next_mods() };
         let done = match done {
             Ok(done) => done,
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
@@ -3318,10 +3333,11 @@ impl PlayApp {
         self.mods_job = None;
         let failed = |error: String| self.menu_text("Cannot change mods: {error}", &[("error", error)]);
         let outcome = |result: Result<crate::mod_links::Outcome, String>, key: &str, nothing: &str| match result {
-            Ok(outcome) if outcome.titles.is_empty() && outcome.errors.is_empty() => self.menu_text(nothing, &[]),
+            Ok(outcome) if outcome.titles.is_empty() && outcome.errors.is_empty() && outcome.waiting == 0 => self.menu_text(nothing, &[]),
             Ok(outcome) => {
                 let done = (!outcome.titles.is_empty()).then(|| self.menu_text(key, &[("mods", outcome.titles.join(", "))]));
-                done.into_iter().chain(outcome.errors.into_iter().map(failed)).collect::<Vec<_>>().join(" · ")
+                let waiting = (outcome.waiting > 0).then(|| self.menu_text("{count} mod(s) left for later, to respect the limits of their sites.", &[("count", outcome.waiting.to_string())]));
+                done.into_iter().chain(waiting).chain(outcome.errors.into_iter().map(failed)).collect::<Vec<_>>().join(" · ")
             }
             Err(error) => failed(error),
         };
@@ -3335,7 +3351,7 @@ impl PlayApp {
                 }
             }
             ModsDone::Added(Err(error)) => failed(error),
-            // Without a connection the start of the game should not complain.
+            // Without a connection the game should not complain.
             ModsDone::Checked(Err(error), true) => {
                 eprintln!("Mod updates were not checked: {error}");
                 return;
@@ -4815,7 +4831,7 @@ impl PlayApp {
                     menu::MenuAction::AddMod => self.add_mod(),
                     menu::MenuAction::CheckModUpdates => {
                         let message = self.menu_text("Looking for mod updates", &[]);
-                        self.start_mods_job(message, |folder| ModsDone::Checked(crate::mod_links::check(&crate::mod_links::Curl, folder, true), false));
+                        self.start_mods_job(message, |folder| ModsDone::Checked(crate::mod_links::check(&crate::mod_links::Curl, folder, false), false));
                     },
                     menu::MenuAction::UpdateMods => {
                         let message = self.menu_text("Installing mod updates", &[]);
@@ -5838,6 +5854,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         mods_report,
         mods_changed: false,
         mods_job: None,
+        mods_next_check: Instant::now(),
         state_slots,
         save_backups,
         boot_state,
@@ -5977,10 +5994,6 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
     if start_recording {
         app.start_input_recording();
         if app.capture.is_none() { return Err("Cannot start input recording; see recording error in the session log".into()); }
-    }
-
-    if app.mods_folder.as_deref().is_some_and(crate::mod_links::check_is_due) {
-        app.start_mods_job(String::new(), |folder| ModsDone::Checked(crate::mod_links::check(&crate::mod_links::Curl, folder, false), true));
     }
 
     // Teardown (final save, fallback census, label recording) runs in the
