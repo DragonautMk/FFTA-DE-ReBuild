@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "scene-byte-script-mode",
+  "title": "Trace the EUR scene byte that selects script modes",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the scene +07 whole-byte test, global override, mode-dependent event commands and one battle-flow distinction; flag the whole-byte behavior for asset review."
+  ],
+  "validation": [
+    "Protected EUR discovery hju1vpl3, battle and transition windows, and independent proof 3dz_inu3 passed, including 3072 synthetic instruction-model states and the authenticated 256-row scene census."
+  ],
+  "limitations": [
+    "Other mode writers and readers, persistence across paths, observable effects, edited scenes, USA equivalence, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

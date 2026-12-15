@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "job-animation-target-flags",
+  "title": "Identify two EUR job flag paths",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document how two previously unsettled bits of job byte +0x31 affect selected animation-offset and targeting paths, and connect the finding to the asset field review."
+  ],
+  "validation": [
+    "Protected EUR census a_cne2m5, decoder units 0tmfxvwg and d3fri1qn, and independent static proof eivkxy_d passed; original row counts and invented bit combinations were checked."
+  ],
+  "limitations": [
+    "Other consumers, effective runtime redirects, actual target and visual outcomes, regional equivalence, gameplay, Windows and devices remain unverified; the asset schema is unchanged."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

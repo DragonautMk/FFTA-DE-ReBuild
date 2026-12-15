@@ -8360,8 +8360,9 @@ December 12, 2026. Static reading, with the in-game checks listed in the
 | Random item rewards | `086E900C`, `080D5C34` | Seven lists of 20 items and one of Mythril weapons. Item +18 is the category, flag bit 7 keeps the item at every shop stage |
 | Worn effects | `0813359C`, `08133784`, `081307D4` | Five per element in the order absorb, nullify, halve, weak, boost; then 41–55 single status, 56 all, 57–59 groups |
 
-Still open: the three-bit number at +03 bit 7, set on 21 missions, and +41 bit 1, set on 325.
-No reader was found for either.
+At that checkpoint no reader had been found for the three-bit number at +03
+bit 7 or +41 bit 1. The later [mission region-filter trace](#mission-region-filter-eur)
+identifies direct readers of the first field; the second remains unresolved.
 
 ## Battle unit fields
 
@@ -8962,9 +8963,10 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   this store wrote `0xE4` to three entries at frame 472. Its source records are ROM
   templates: for the five Clan Dip enemies `08128748` passed `0x086FAED8 + 0x30 * k`, and
   for every enemy bit *n* of the template's bitmask at `+0x14` matched the `0xE4` byte at
-  ability-state offset `+0x0D + n` (16 of 16 bytes). One more `0xE4` on one enemy came
-  from `080CDC74`, which receives the template address `+0x29` but picks the entry from
-  `080CBC60(unit, 0x21)` instead.
+  ability-state offset `+0x0D + n` (16 of 16 bytes). The earlier notes attributed one
+  more enemy write to `080CDC74` and named `080CBC60` as its getter. The corrected
+  [job-field trace](#job-provided-initial-ability-eur) identifies `080CCC48` and records
+  the remaining question about the effective job at that earlier write.
 
   **Enemy template layout** (2026-12-07), from the builder `080CCF9C(unit, template,
   level)` and the five Clan Dip templates compared with the records it built:
@@ -8986,8 +8988,8 @@ royal-valley slot-3 (Start, A, A, then the same cycle from frame 1150). Results,
   | `+0x2D` | nonzero: stored at unit `+0x100` | 0 |
 
   Readings of the unused rows are limited to these five templates; the
-  [section below](#battle-unit-fields) settles them on the whole table. `080CDC74` stores `0xE4` into one
-  entry chosen through a stat getter. The ROM's only immediate `0xEE` byte stores
+  [section below](#battle-unit-fields) settles them on the whole table. `080CDC74` can store `0xE4` into an
+  entry chosen through the job getter, as explained in the linked trace. The ROM's only immediate `0xEE` byte stores
   (`08075B6E`, `080768EA`, `08076A50`) go to offset `+0xCC` of a different object, so no
   game code was found that writes `0xEE` to an ability byte. **`0xEE` comes from a cheat**
   (2026-12-07). The 616 loadable debug states with `0xEE` clan ability bytes are the
@@ -9243,14 +9245,17 @@ without counting.
 
 ### Status flags and their accessors (EUR)
 
-The six live status bytes `+0xE8..+0xED` each have one getter and one setter per bit
-in two parallel ROM families. The [reference map](development/DECOMP_REFERENCE_TODO.md)
-places the EUR getters at `080D1308..080D1740` and the setters at `080D1770..080D1DD4`
-(USA + `0x3A54`). `ffta_unit_probe --disasm` checked all 93 accessors on EUR
-(2026-12-07): each one loads exactly the expected byte and tests or writes exactly
-the expected mask. Getters are 24 bytes (`add r0,#byte; ldrb; and mask; bool`), and
-setters clear the bit, then set it again when `r1` is non-zero. `+0xE8` bit 0 has no
-accessor, and `+0xED` bit 7 has only a setter (`080D1DD4`).
+The six live status bytes `+0xE8..+0xED` have corresponding getter and setter
+families, except that `+0xE8` bit 0 has no accessor in this family. The
+[reference map](development/DECOMP_REFERENCE_TODO.md) identifies these families;
+the EUR getters run from `080D1308` to `080D1758` and the setters from
+`080D1770` to `080D1DD4` (USA + `0x3A54` for the mapped accessors).
+`ffta_unit_probe --disasm` checked 93 accessors on EUR (2026-12-07): each one
+loads exactly the expected byte and tests or writes exactly the expected mask.
+A [later independent trace](#scene-flag-and-unit-marking-eur) confirms the
+previously omitted 94th accessor: `080D1758` reads `+0xED` bit 7, paired with
+setter `080D1DD4`. Getters are 24 bytes (`add r0,#byte; ldrb; and mask; bool`),
+and setters clear the bit, then set it again when `r1` is non-zero.
 
 Status names come from the USA decompilation's behaviour evidence (effect handler →
 setter). Bold names were also observed in EUR play, as a live bit or a duration ([status durations](#status-durations-in-play),
@@ -10365,3 +10370,244 @@ and 52). In that state every target record had flags `0x8081` and zeros at
 cases that always accept. The branches that accept on a flag, an amount or an
 id are read from the code only. What sets the flag bits and the amounts in the
 target record is not traced.
+
+## Job-provided initial ability (EUR)
+
+Job-record byte `+0x2C` is a race ability-list row used by one unit-construction
+path. EUR `080CD40C` calls `080CDC74` after the template ability initializer.
+That helper calls `080CCC48(unit, 0x21)`, which passes the unit's job bytes
+`+0x05` and `+0x07` to `080CBEC8` as the primary and alternate rows. The
+getter's selector `0x21` reaches `080CC294`, which reads job byte `+0x2C`
+after the normal redirect handling. For a zero result, `080CDC74` skips its
+ability-byte write. For a nonzero result *n*, it writes `0xE4` to unit
+`+0x40 + n`. This marks the selected list entry learned and stores 100 in
+its low seven-bit AP counter; the AP display uses tens as described above.
+This particular helper does not equip that entry as the unit's support
+ability. The nonzero path does not check the list length before the write.
+
+In the 116 original EUR job records, only rows 62 and 63 have nonzero values:
+3 and 7 respectively. Both have race 14 and no redirect. Their selected rows
+are inside their own job ranges, 1–4 and 5–8. The two race-list entries have
+the same descriptor values: kind 3 (support), ability ID 14 within that kind,
+and the same name and description references. The field stores the **list
+row**, not that ability ID. The asset implementation labels race 14 `panther`.
+
+The earlier Clan Dip summary above reports one additional `080CDC74` write
+and lists template jobs 11, 2, 33, 31 and 39. In the authenticated EUR table,
+all five of those direct job rows have redirect byte zero and `+0x2C` zero.
+If the unit's primary job at the call matched one of those rows, this helper
+would skip the write. The effective job at the reported write and its
+provenance need reconciliation before assigning it to one of those templates;
+no new replay was run.
+
+The authenticated census and decoder results are retained in
+`dref2-job2c-discovery-pss5w_7h`, `dref2-job2c-context-miz_4bga` and
+`dref2-job2c-builder-decode-omrn640n`. The independent instruction assertions
+and invented state examples passed in `dref2-job2c-proof-wampfn8r`. The call
+search is bounded and does not exclude indirect or dynamic consumers. Other
+writers, ordinary reachability, regional equivalence and gameplay effects
+remain unverified.
+
+## Job flags in animation and targeting (EUR)
+
+Selector 40 of `080CCC48` passes the unit's primary and alternate job bytes
+to `080CBEC8`. After its redirect handling, the getter reads byte `+0x31` of
+the effective 52-byte job record. This byte is currently omitted from
+`ffta-jobs-1` and has previously been associated with monster families. The
+following EUR paths establish additional uses of two of its bits; they do not
+establish a complete name or meaning for the byte.
+
+In `0809ACF8`, the incoming offset byte is saved at animation context `+0x1F`.
+When bit `0x02` is set in the unit's effective job byte, the code instead uses
+the signed byte at context `+0x20` as the offset added to the animation value
+passed to `08022788`. In `0809AE1C`, the same bit makes the third argument's
+signed animation offset zero before it is added to the animation value sent
+to that helper. The unit is read through the context's first pointer. These
+are code paths, not a visual test of any particular sprite.
+
+Bit `0x04` affects a different path. With a non-null unit, `080B82A4` chooses
+shape flags `0x1C0` for generator mode 0 or `0x1C2` for a nonzero mode;
+both select shape `0x40` after masking. The selected mode-0 generator uses
+radius 4. The nonzero-mode generator uses budget 1 and writes the center via
+the direct case described in the [targeting review](rom_data_targeting.md#shape-0x40-generators).
+Other target checks can still apply.
+
+Across the 116 raw EUR job rows, byte `+0x31` has values 0, 1, 2 and 4 in
+84, 20, 5 and 7 rows respectively. The five rows with bit `0x02` are 99,
+100 and 109–111; the seven with bit `0x04` are 90–96. This is a census of
+the original rows: redirects and alternate job bytes determine the effective
+value at a call, and no global restriction on edited values is implied.
+
+`dref2-job31-discovery-a_cne2m5` authenticated the EUR census and located
+bounded direct-call leads. `dref2-job31-animation-decode-0tmfxvwg` and
+`dref2-job31-routing-decode-d3fri1qn` decoded the selected instruction
+windows. `dref2-job31-proof-eivkxy_d` independently checked the getter,
+redirects, selected bit tests, animation arguments and targeting branches.
+It also checked invented bit combinations; no guest code was executed. Other
+consumers, actual target outcomes, visual behavior, regional equivalence and
+gameplay remain unverified.
+
+## Mission region filter (EUR)
+
+The mission record's three-bit value spanning `+0x03` bit 7 and `+0x04`
+bits 0–1 is returned by selector 7 of `080D1F30`. It is separate from the
+editable `territory` and `rank` fields in the adjacent bits. In three passes
+of `080D3FC4`, the game reads this value directly while walking the linked
+mission board described in [Pub mission board](#pub-mission-board-eur).
+After the preceding checks for each pass, a zero value passes this particular
+comparison. A nonzero value must equal the routine's third argument; a
+mismatch skips the entry in that pass. A match can still fail later checks.
+
+Two checked callers, `0805F5D6` and `08060A60`, derive that argument by
+passing the byte at `02001F69` to `080377DC`. On its ordinary lookup path,
+that helper compares the input against byte `+3` of the 30 twelve-byte world
+records beginning at `02002CC0` and returns the first matching record's
+one-based position. It can return zero when no position matches or when its
+earlier special-case guards apply. The selected callers pass the result to the
+mission-list routine with a maximum of 16 entries.
+
+For example, on these calls a field value of 3 passes this comparison when
+the helper returns 3 and is skipped when it returns 2 or 0. Field value 0
+passes this comparison for any helper result. The authenticated EUR mission
+table has 21 nonzero values: seven 2s, three 3s, four 4s, five 5s and two 6s.
+This describes a location-dependent filter on selected list-building paths,
+not the complete conditions for offering or completing a mission.
+
+Selector 6 still returns bit 1 of byte `+0x41`; 325 original rows set it.
+The bounded direct-call search in
+`dref2-mission-opaque-discovery-rdyrzm8y` found no immediate selector-6 call
+in its 32-byte lookback, but cannot rule out indirect calls, dynamic
+selectors or direct record reads. Its meaning remains unknown; see the
+[bounded reader search](#mission-bit-1-reader-search-eur).
+
+`dref2-mission-filter-decode-_7s7sc3o`,
+`dref2-mission-filter-callers-bf51ylf_`,
+`dref2-mission-filter-context-j7dwxila` and
+`dref2-mission-region-tail-1xlheclk` retain the decoded EUR windows.
+`dref2-mission-region-proof-wtxpw2iw` checks those paths and exhaustively
+compares invented packed-byte values and local filter outcomes. No guest code
+or gameplay was run; other callers, final screen behavior, regional
+equivalence and the selector-6 meaning remain open.
+
+## Mission bit 1 reader search (EUR)
+
+A bounded follow-up searched the authenticated EUR code range
+`08000000..08150000` for references to the start of the 70-byte mission
+table or its next row. It found 40 aligned literal words and 41 possible
+PC-relative loads. Within 512 bytes after those loads, the `add #65` and
+nearby byte-load pattern identified 12 distinct candidate instruction sites.
+These are syntactic candidates: proximity alone does not establish that every
+site receives a mission-record pointer or that it is reached in play.
+
+One candidate, `080D2096`, is the previously known selector-6 getter. Under
+local record-pointer assumptions, the other 11 candidate windows isolate these
+masks of the little-endian `+0x41..+0x42` word, rather than bit `0x0002`:
+
+| Mask | Candidate sites |
+|---|---|
+| `0x0001` | `080D2082` |
+| `0x0004` | `080D69A0` |
+| `0x0008` | `080D378C` |
+| `0x0010` | `080D2BCA` |
+| `0x0020` | `080D2C0C` |
+| `0x0400` | `080D4144`, `080D4534`, `080D4CC0`, `080D4D70` |
+| `0x0800` | `08031CC6` |
+| `0x1000` | `080D68B8` |
+
+A further search over the same literal-load neighborhoods found no candidate
+using either `add #64` followed by a byte load at offset 1, or `mov #65`
+followed by a three-register add and a byte load at offset 0. Both searches
+use bounded instruction gaps and do not cover all possible encodings.
+
+`dref2-mission-bit1-discovery-0b1brqdw` retains the candidate census and decoded
+windows; `dref2-mission-bit1-alt-6usi5frg` retains the alternative-pattern
+search. `dref2-mission-bit1-mask-proof-3i1rem53` checks each candidate's local
+instruction sequence against all 65,536 invented packed values, assuming the
+record-pointer aliases for that window. No guest code was executed. A consumer
+of selector 6 or a direct test of its bit remains the prerequisite for naming
+it; dynamic selectors, other address derivations, pointer provenance, other
+code ranges, regional equivalence and gameplay are still unverified.
+
+## Scene flag and unit marking (EUR)
+
+Bit `0x04` of scene-record byte `+0x08`, currently omitted from
+`ffta-scenes-1`, has a reader in the original EUR code. In the state-1 branch
+of `08125C70`, `08125CAC` calls `08128EF0` before advancing the state byte to
+2. The helper uses the selected scene index at `02003C2A` to read the
+little-endian flags at `0871C760 + 12 * index + 8`. With bit `0x04` clear,
+it skips the following conditional unit lookup and write.
+
+With the bit set, `080CBD24(2)` searches the twelve live unit records at
+`02002FC4`, then the 24 at `02000080`, in that order. Their stride is
+`0x108`; it returns the first whose byte `+0x04` equals 2, or zero. The result
+is passed to `0809CC78`, which searches the actor list owned by the pointer
+at `0200F4B0` for an actor whose first word matches that result. When the
+actor search returns nonzero, `080D1DD4(unit_pointer, 1)` sets bit `0x80`
+in unit byte `+0xED`, preserving the other bits. The caller does not explicitly reject
+a zero unit result before the actor search. All branches then continue into
+the shared scene-state cleanup. The lookup and matching conditions matter;
+the scene bit alone does not prove that a unit is changed.
+
+The previously unrecorded getter `080D1758` returns that unit bit as 0 or 1.
+On one path through dispatcher `080BBC9C`, when its second argument has bit
+0 clear and bit 1 set, `080BD40E` applies the getter to the selected actor's
+unit. If the bit is set, the path calls `08144F04` with sound-directory ID
+106 and takes the dispatcher's shared return with result 1. If clear, it
+continues at `080BD424`, calling the same audio helper with ID 104. The
+helper starts the selected sound only when bit `0x02` at `020084D8` is set.
+This describes the checked branch; it does not prove that a particular scene
+reaches it or that the marked unit is the one selected later.
+
+The authenticated EUR scene table has 33 rows with the scene bit set: 1–26,
+51, 116 and 216–220. This census includes all 256 physical rows and is not a
+restriction on edited values. `dref2-scene04-discovery-v36w3ibd` retains the
+reference-led location and census. EUR instruction windows are retained in
+`dref2-scene04-context-px34ue37`, `dref2-scene04-actors-d10gs31c`,
+`dref2-scene04-getter-mt0rtkuf`, `dref2-scene04-audio-r1b108yn`,
+`dref2-scene04-dispatcher-k63gyk3w` and `dref2-scene04-branch-x4nns8xi`.
+The independent `dref2-scene04-proof-hcu_uq23` checks opcode, literal, call
+and branch pins.
+No guest code or gameplay ran. Actor identity continuity, other readers,
+observable effects, edited scenes, USA equivalence, Windows and devices remain
+unverified. The separate [scene byte `+0x07` trace](#scene-byte-and-script-mode-eur)
+describes another conditional path.
+
+## Scene byte and script mode (EUR)
+
+In the state-5 branch of `08125C70`, the original code reads the selected
+scene at `0871C760 + 12 * byte(02003C2A)`. If the **whole byte** at `+0x07`
+is nonzero, or bit `0x04` of the word at `02003C24` is set, it writes 3 to
+halfword `0200F426` and clears byte `0200F391`. Otherwise it writes 2 to
+`0200F426`, without that byte clear. Both paths advance the command state byte
+from 5 to 6. The prior call and other state updates still occur.
+
+The authenticated 256-row EUR table contains 207 zero bytes and 49 bytes equal
+to 1 at this offset. The observed data therefore uses only bit 0, but the code
+tests all eight bits for zero. An edited value such as `0x80` also selects 3;
+the census is not a restriction on edited data.
+
+The selected mode has these independently checked consumers:
+
+- Event command `06` (`fade`) uses handler `0812670C`. When the current
+  halfword at `0200F426` is 3, it returns `0x110` without calling the fade
+  helper. For other values it calls `0812A638` and returns `0x115`.
+- Event command `18` (`change_state`) with argument 9 uses the branch at
+  `0812602E`. It first stores the argument in its command state. Mode 3 then
+  returns `0x110` without calling the transition helper `0812DBBC`. With
+  another mode, story flag `0x40` and another helper can also prevent that
+  call; reaching mode 2 alone does not guarantee a transition.
+- A separate battle-flow path reads the low byte of `0200F426` via
+  `0809E018`. At `08098810`, value 2 reaches `08094F04` and advances the
+  local state to 109; value 3 reaches `08095480` and advances it to 107.
+  This is a distinction between the checked branches, not a complete name
+  for either mode or a claim that the earlier value remains unchanged.
+
+`dref2-scene07-discovery-hju1vpl3` retains the source census, command-directory
+join and EUR windows; `dref2-scene07-battle-e3eunpdt` and
+`dref2-scene07-transitions-rw_4_emu` retain the other decoded windows.
+`dref2-scene07-proof-3dz_inu3` independently checks opcode, literal, call and
+branch pins and models the selected instructions on 3,072 invented memory
+states, including all 256 possible byte values. The game was not run. Other
+mode writers and consumers, persistence between these paths, actual visual
+behavior, edited-scene gameplay, USA equivalence, Windows and devices remain
+unverified.

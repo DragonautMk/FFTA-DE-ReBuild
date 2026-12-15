@@ -5,9 +5,15 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-15 — Trace the EUR scene flag and its unit-state reader ([record](docs/changes/2026-12-15-scene-flag-actor-marking.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Trace the EUR scene byte that selects script modes ([record](docs/changes/2026-12-15-scene-byte-script-mode.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mods from links, with updates and a declared API level ([record](docs/changes/2026-12-15-mod-links-and-api.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mod updates are looked up in turns, within a limit for each site ([record](docs/changes/2026-12-15-mod-checks-in-turns.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify the EUR mission region filter ([record](docs/changes/2026-12-15-mission-region-filter-field.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Bound the search for an unknown EUR mission flag ([record](docs/changes/2026-12-15-mission-bit1-reader-search.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify the EUR job-provided initial ability row ([record](docs/changes/2026-12-15-job-initial-ability-field.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify two EUR job flag paths ([record](docs/changes/2026-12-15-job-animation-target-flags.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Map targeting-helper callees across USA and EUR ([record](docs/changes/2026-12-15-fftadecomp-targeting-helper-batch.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Document EUR shape 0x40 candidate generators ([record](docs/changes/2026-12-15-fftadecomp-shape-generators.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Explain EUR candidate ordering and correct its caller phase ([record](docs/changes/2026-12-15-eur-candidate-order-and-dispatch-correction.json), [details](docs/changelog/2026-12.md))

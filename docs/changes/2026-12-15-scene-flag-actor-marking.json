@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "scene-flag-actor-marking",
+  "title": "Trace the EUR scene flag and its unit-state reader",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the scene +08 bit-2 path, conditional unit-state marking and a downstream dispatcher branch; correct the omitted +ED bit-7 getter and flag the scene omissions to the asset owner."
+  ],
+  "validation": [
+    "Protected EUR instruction windows and independent opcode, branch, literal and call-target proof hcu_uq23 passed; the authenticated 256-row scene census found 33 rows with the bit set."
+  ],
+  "limitations": [
+    "This establishes selected static paths only; other readers, actual actor continuity, visible effects, edited scenes, USA equivalence, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

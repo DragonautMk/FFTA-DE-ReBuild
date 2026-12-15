@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "mission-region-filter-field",
+  "title": "Identify the EUR mission region filter",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the mission record field used by three location-dependent list filters and correct the earlier statement that no reader was known."
+  ],
+  "validation": [
+    "Protected EUR census rdyrzm8y, filter and caller decoders _7s7sc3o and bf51ylf_, context j7dwxila and independent proof wtxpw2iw passed, including invented packed-byte and comparison cases."
+  ],
+  "limitations": [
+    "The other mission flag at +0x41 bit 1 still lacks an identified consumer; final list behavior, other callers, regional equivalence and gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

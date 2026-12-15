@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "job-initial-ability-field",
+  "title": "Identify the EUR job-provided initial ability row",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Explain how job byte +0x2C selects a learned race-list entry during one unit-construction path; correct the previously cited getter and flag the earlier replay attribution for reconciliation."
+  ],
+  "validation": [
+    "Authenticated EUR census pss5w_7h, context miz_4bga, builder decoder omrn640n and instruction proof wampfn8r passed; the proof includes invented state examples and checks the five previously listed job rows."
+  ],
+  "limitations": [
+    "Other consumers, previous write provenance, ordinary reachability, regional equivalence and gameplay, Windows and device behavior remain unverified; the asset schema is unchanged."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

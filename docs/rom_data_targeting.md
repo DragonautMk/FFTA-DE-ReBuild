@@ -485,6 +485,8 @@ For a nonzero ability ID, with bit `0x80` of record byte `+0x06` clear and
 the override at `080B82CA`–`080B82D6` inactive, this helper uses the
 `080B7C74` result from the table above. That override applies when the
 request's first pointer is non-null and selector 40 on it returns bit `0x04`.
+That selector reads the effective job's byte `+0x31`, as traced in the
+[job flag review](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur).
 The helper masks the `080B7C74` result with `0x70` and follows these paths for
 each invocation:
 

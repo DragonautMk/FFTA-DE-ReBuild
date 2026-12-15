@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "mission-bit1-reader-search",
+  "title": "Bound the search for an unknown EUR mission flag",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document a bounded search for consumers of mission record byte +0x41 bit 1 and classify the masks in its candidate instruction windows."
+  ],
+  "validation": [
+    "Protected EUR discovery 0b1brqdw and alternative-pattern search 6usi5frg passed; local instruction models 3i1rem53 checked all 65,536 invented packed values for each of 12 candidates."
+  ],
+  "limitations": [
+    "The bit remains unexplained; pointer provenance, other encodings and readers, dynamic selectors, regional equivalence and gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

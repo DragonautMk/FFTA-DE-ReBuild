@@ -54,6 +54,51 @@ adds bounded candidate results for mode 3, including area codes `64` and
 `128`. These are static candidate paths, not a basis for changing the asset
 schema or asserting the final target set.
 
+## Initial learned ability in job records
+
+At commit `a21d5e0a`, `ffta-jobs-1` omits byte `+0x2C` as unsettled. The
+[EUR job-field trace](../rom_data_gameplay.md#job-provided-initial-ability-eur)
+identifies an initial learned-entry write on one construction path. If the
+asset owner chooses to expose it, a nonzero value needs to refer to a valid
+row of that job's race list, including after edits to the list; zero retains
+the no-write case. The original path does not perform that bounds check. Keep
+the existing format until the owner decides the field and tests an edited job,
+unchanged export, mod ordering and gameplay. A previous replay attribution also
+needs reconciliation as described in the trace.
+
+## Job flags and cross-field effects
+
+At commit `a21d5e0a`, the job asset omits byte `+0x31`, including two bits
+whose roles were unsettled. The [EUR flag trace](../rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur)
+connects `0x02` to animation offsets and `0x04` to a targeting override on
+selected paths. Keep the existing field format and labels until the asset
+owner has decided how to represent these cross-field effects and the paths
+have been checked in play. The trace does not establish every use of the byte.
+
+## Mission region filter
+
+At commit `a21d5e0a`, `ffta-missions-1` omits the three-bit value spanning
+`+0x03` and `+0x04` because its purpose was unsettled. The
+[EUR mission trace](../rom_data_gameplay.md#mission-region-filter-eur)
+identifies a location-dependent comparison in one mission-list routine. It is
+distinct from the existing `territory` field. If the asset owner later
+exposes it, the zero case and the interaction with world placement need to be
+preserved and verified with edited data in play. The separate flag at `+0x41`
+bit 1 remains unexplained. This review changes no schema.
+
+## Scene flags and actor state
+
+At commit `a21d5e0a`, `ffta-scenes-1` omits `+0x07` bit 0 and `+0x08`
+bit 2. The [EUR scene trace](../rom_data_gameplay.md#scene-flag-and-unit-marking-eur)
+connects the latter to a conditional unit-state write and a later dispatcher
+branch. The [byte-07 trace](../rom_data_gameplay.md#scene-byte-and-script-mode-eur)
+connects the former to script and battle-mode branches; the original checks the
+whole byte for nonzero, not only bit 0. Neither trace establishes the complete
+gameplay effect. The asset guide's "Not exported" table does not currently list
+either scene omission. The owner can document both and decide whether to expose
+fields after checking edited scenes and runtime behavior; this review changes
+no schema.
+
 ## Equipment list capacity
 
 At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the

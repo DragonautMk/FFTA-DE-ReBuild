@@ -31197,3 +31197,38 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: EUR shape-0x40 dispatch, radius/budget, filter and diamond-ring paths checked; invented interior cases cover relevant area values. Two meanings updated, while EUR extents remain unverified.
 - Evidence: `dref2-area-diamond-decode-yrs0z0ig`, `dref2-area-diamond-proof-ybnlv3q6`, `dref2-area-diamond-private-map-08qah7o2`; `docs/rom_data_targeting.md#shape-0x40-generators`.
 - Limits: static EUR analysis only; map edges, target acceptance, other shapes, regional equivalence, guest execution, gameplay, Windows and devices remain unverified. DREF2 remains partial.
+
+### DREF2-04-JOB-BYTE2C
+
+- Outcome: completed
+- Verified criteria: authenticated EUR census identifies two nonzero rows; selector 33, job redirect, construction call and conditional learned-entry store are independently decoded. The earlier helper address is corrected and replay attribution remains an explicit open question.
+- Evidence: `dref2-job2c-discovery-pss5w_7h`, `dref2-job2c-context-miz_4bga`, `dref2-job2c-builder-decode-omrn640n`, `dref2-job2c-proof-wampfn8r`; `docs/rom_data_gameplay.md#job-provided-initial-ability-eur`.
+- Limits: selected EUR path only; other writers, prior write provenance, other job/mission fields, regional equivalence and gameplay/Windows/devices remain open. No schema or runtime changes.
+
+### DREF2-04-JOB-BYTE31
+
+- Outcome: completed
+- Verified criteria: authenticated EUR job-byte census, selector 40 and redirect path, selected bit-0x02 animation offsets and bit-0x04 targeting overrides. Previously unsettled bits now have bounded path descriptions.
+- Evidence: `dref2-job31-discovery-a_cne2m5`, `dref2-job31-animation-decode-0tmfxvwg`, `dref2-job31-routing-decode-d3fri1qn`, `dref2-job31-proof-eivkxy_d`; `docs/rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur`.
+- Limits: selected EUR paths and original raw rows only; dynamic redirects, other consumers, final target and visual outcomes, gameplay, Windows and devices remain open. No schema or runtime changes.
+
+### DREF2-04-MISSION-OPAQUE
+
+- Outcome: completed
+- Verified criteria: authenticated EUR mission census and getter; three direct reads identify selector-7 wildcard/equality filtering against a world-record slot in a mission-list routine. Selector 6 has no immediate call within the bounded search; its consumer remains an open criterion.
+- Evidence: `dref2-mission-opaque-discovery-rdyrzm8y`, `dref2-mission-filter-decode-_7s7sc3o`, `dref2-mission-filter-callers-bf51ylf_`, `dref2-mission-filter-context-j7dwxila`, `dref2-mission-region-tail-1xlheclk`, `dref2-mission-region-proof-wtxpw2iw`; `docs/rom_data_gameplay.md#mission-region-filter-eur`.
+- Limits: selected EUR paths only; dynamic/indirect and direct readers of selector 6, full list behavior, regional equivalence and gameplay/Windows/devices remain open. No schema or runtime changes.
+
+### DREF2-04-SCENE08-BIT2
+
+- Outcome: completed
+- Verified criteria: independently traced the EUR scene +08 bit-2 reader, selected unit/actor lookup, +ED bit-7 setter and getter, a conditional dispatcher return and 33-row source census; corrected the earlier getter omission.
+- Evidence: `docs/rom_data_gameplay.md#scene-flag-and-unit-marking-eur`; `dref2-scene04-proof-hcu_uq23` and linked protected decoder units.
+- Limits: selected paths only; other readers, actual actor continuity, observable effects, modified scenes, USA equivalence, gameplay, Windows and devices remain unverified. Claude's asset schema was not changed.
+
+### DREF2-04-SCENE07-BIT0
+
+- Outcome: completed
+- Verified criteria: traced the EUR whole-byte zero/nonzero test, global override, mode 2/3 stores, two script handlers and one battle-mode branch; authenticated 49 nonzero scene rows.
+- Evidence: `docs/rom_data_gameplay.md#scene-byte-and-script-mode-eur`; `dref2-scene07-proof-3dz_inu3` and linked protected windows.
+- Limits: selected paths only; other mode writers/readers, persistence, observed visual effects, edited scenes, USA equivalence, gameplay, Windows and devices remain unverified. Claude's asset schema was not changed.
