@@ -52,6 +52,14 @@
 !docs/save_backups.md
 !docs/rom_data.md
 !docs/rom_data_runtime.md
+!docs/modding.md
+!docs/asset_pack.md
+!docs/rom_data_scripts.md
+!docs/rom_data_text.md
+!docs/rom_data_gameplay.md
+!docs/rom_data_unit_obj.md
+!docs/rom_data_color_palettes.md
+!docs/audio_controls.md
 !scripts/windows/
 !scripts/windows/test_wine.py
 !scripts/debug_campaign.py

@@ -77,6 +77,11 @@ class Portable(unittest.TestCase):
         self.assertNotIn('cheats/catalogo.json',payloads)
         self.assertIn('docs/menu_clan_atlas.md',payloads)
         self.assertIn('docs/extended_saves.md',payloads)
+        for guide in ('modding', 'asset_pack', 'rom_data_scripts', 'rom_data_text',
+                      'rom_data_gameplay', 'rom_data_unit_obj', 'rom_data_color_palettes',
+                      'audio_controls'):
+            self.assertIn('docs/'+guide+'.md',payloads)
+        self.assertIn(b'docs/modding.md',payloads['LEGGIMI.txt'])
         self.assertNotIn('docs/development/TASK_HANDOFF.md',payloads)
         self.assertEqual(payloads['Licenses/README.md'],(self.root/'Licenses/README.md').read_bytes())
         for notice in ('Droid-NOTICE.txt','Droid-COPYRIGHT.txt'):

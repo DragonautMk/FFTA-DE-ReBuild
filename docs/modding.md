@@ -4,7 +4,8 @@ Status on December 15, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-This is an early version. It exists only in builds made from source, and field names can still change until the first public release that accepts mods. From then on they are
+This is an early version. Starting with 1.3.0, releases include the mod tools.
+Field names can still change until the first public release that accepts mods. From then on they are
 [permanent](asset_pack.md#compatibility-rules).
 
 ## What you can change

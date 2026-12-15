@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "prepare-release-1-3-0",
+  "title": "Prepare the 1.3.0 release candidate",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "Android"
+  ],
+  "changes": [
+    "Prepare release notes, advance the Android preview build identity and include the modding guide, asset reference and linked guides in desktop portable packages and both Docker build contexts."
+  ],
+  "validation": [
+    "The portable-package unit suite passes 12 tests, including private-data exclusion, package manifest verification and the mod-guide payload on Windows and Linux fixture archives. Both Docker context whitelists include the selected guides."
+  ],
+  "limitations": [
+    "Release builds, artifact verification, Android signing compatibility, native Windows, physical Steam Deck and Android device behavior remain pending; preparation does not publish the release."
+  ],
+  "files": [
+    ".dockerignore",
+    "Dockerfile.linux",
+    "Dockerfile.windows",
+    "scripts/package_ffta_portable.py",
+    "scripts/tests/test_package_ffta_portable.py",
+    "AndroidPort/android/app/build.gradle.kts",
+    "docs/modding.md",
+    "docs/releases/v1.3.0.md"
+  ],
+  "references": [
+    "docs/releases/v1.3.0.md"
+  ]
+}

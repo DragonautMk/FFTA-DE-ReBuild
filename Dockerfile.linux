@@ -22,6 +22,7 @@ COPY scripts/linux/package_ffta_linux.sh scripts/linux/
 COPY scripts/package_ffta_portable.py scripts/build_desktop.py scripts/
 COPY docs/portable.md docs/docker.md docs/fps_overlay.md docs/menu_shortcuts.md docs/save_states.md docs/save_backups.md docs/rom_data.md docs/rom_data_runtime.md docs/
 COPY docs/menu_clan_atlas.md docs/extended_saves.md docs/
+COPY docs/modding.md docs/asset_pack.md docs/rom_data_scripts.md docs/rom_data_text.md docs/rom_data_gameplay.md docs/rom_data_unit_obj.md docs/rom_data_color_palettes.md docs/audio_controls.md docs/
 COPY scripts/artifact_coordinator.py scripts/local_artifacts.py scripts/debug_artifacts.py scripts/debug_artifacts.html scripts/debug_campaign.py scripts/debug_campaign.html scripts/report_home.py scripts/report_home.html scripts/
 COPY scripts/linux/debug_artifacts.sh scripts/linux/debug_campaign.sh scripts/linux/report_home.sh scripts/linux/debug_runtime.sh scripts/linux/
 COPY scripts/windows/debug_artifacts.ps1 scripts/windows/debug_campaign.ps1 scripts/windows/report_home.ps1 scripts/windows/debug_runtime.ps1 scripts/windows/

@@ -8,6 +8,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-15 — Identify the EUR world-location event command ([record](docs/changes/2026-12-15-world-location-event-command.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene flag and its unit-state reader ([record](docs/changes/2026-12-15-scene-flag-actor-marking.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene byte that selects script modes ([record](docs/changes/2026-12-15-scene-byte-script-mode.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Prepare the 1.3.0 release candidate ([record](docs/changes/2026-12-15-prepare-release-1-3-0.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mod updates show what they bring before they are installed ([record](docs/changes/2026-12-15-mod-update-preview.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mod profiles with their own progress, and protected saves ([record](docs/changes/2026-12-15-mod-profiles-and-saves.json), [details](docs/changelog/2026-12.md))

@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # Explicit public inputs only. Never enumerate the checkout, Data or runtime-dir.
 BASE_DOCS = ('portable', 'docker', 'fps_overlay', 'menu_shortcuts', 'save_states',
              'save_backups', 'rom_data', 'rom_data_runtime', 'menu_clan_atlas',
-             'extended_saves')
+             'extended_saves', 'modding', 'asset_pack', 'rom_data_scripts',
+             'rom_data_text', 'rom_data_gameplay', 'rom_data_unit_obj',
+             'rom_data_color_palettes', 'audio_controls')
 DEBUG_DOCS = ('debug_tools', 'debug_diagnostics', 'debug_sessions', 'debug_catalog',
               'debug_recordings', 'debug_replays', 'debug_rom_audit', 'debug_captures',
               'debug_comparisons', 'debug_control', 'debug_probes', 'debug_graphics',
@@ -144,6 +146,7 @@ Save states: Game > Saves > Save states (9/99 slots, preview and undo).
 Cartridge .sav backups: Game > Saves > Save backups (the latest 2 startup copies).
 For startup errors, see play-error.log in the main folder.
 Debug guide: docs/debug_tools.md (bugs, recording, comparison, reads, cleanup).
+Mod guide: docs/modding.md; editable-asset reference: docs/asset_pack.md.
 Launchers with logs: scripts/windows/debug_runtime.ps1 or scripts/linux/debug_runtime.sh.
 Offline Python tools and PS/Bash/Docker launchers are included; they require the
 prerequisites listed in the guide. No personal cases or results are included.
