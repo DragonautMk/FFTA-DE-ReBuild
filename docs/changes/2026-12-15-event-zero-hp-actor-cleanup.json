@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "event-zero-hp-actor-cleanup",
+  "title": "Identify event cleanup for selected zero-HP actors",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document opcode 60 selection filters, effect and message sequence, unit and actor flag writes, actor cleanup and script completion; relate the unit flag to opcode 37 without changing existing event tokens."
+  ],
+  "validation": [
+    "Authenticated EUR handler, candidate filters, state machines, effect and actor-cleanup calls; confirmed 105 original physical occurrences in 53 programs; synthetic Thumb-subset models passed 49 filter, 40 flag-write, 610 timer, four wake and one complete selected-actor path."
+  ],
+  "limitations": [
+    "Getter, actor, allocator, effect, camera and UI helpers are stubs in the model; actual actor-list contents, message text, visuals, timing, event reachability, edited events, gameplay, regional equivalence, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

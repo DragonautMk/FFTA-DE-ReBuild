@@ -130,6 +130,14 @@ the common reset, different callback paths and a conditional script wait.
 Keep the existing tokens for compatibility; callback effects and edited-event
 behavior remain unverified.
 
+## Zero-HP actor cleanup event command
+
+The event format exposes opcode `60` as `command_60`. The
+[EUR trace](../rom_data_scripts.md#zero-hp-actor-cleanup-command-60-eur)
+identifies its unit filters, effect, flag write and actor cleanup sequence.
+Keep the existing token for compatibility; actual event and gameplay behavior
+remain unverified.
+
 ## Equipment list capacity
 
 At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the

@@ -31276,3 +31276,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: EUR opcode 48 setup, seven mode branches, special mode 7, out-of-table modes, conditional dispatcher wait and 198 physical operands documented. Existing event tokens stay unchanged; 21 other census gaps remain.
 - Evidence: `docs/rom_data_scripts.md#scene-setup-command-48-eur`; `docs/changes/2026-12-15-event-scene-setup-command.json`; EUR decode `e4hga40a`/`dism7fu2`, census `vd63cxt1`, synthetic proof `bdqcg8wz` PASS.
 - Limits: called helpers are modeled as stubs; live IWRAM mutation, callback effects, reachability, edited events, gameplay, link behavior, regional equivalence, Windows and devices remain open. DREF2 remains partial.
+
+### DREF2-04-SCRIPT-60
+
+- Outcome: completed
+- Verified criteria: EUR opcode 60 handler, zero-HP and flag filters, task/effect/message and actor cleanup, unit flag 0x0100 link and 105 physical instructions in 53 programs documented; event token preserved. The census retains 20 other command gaps.
+- Evidence: `docs/rom_data_scripts.md#zero-hp-actor-cleanup-command-60-eur`; `docs/changes/2026-12-15-event-zero-hp-actor-cleanup.json`; EUR decode `4b595io7`/`p0gnsh0_`, synthetic proof `3fv9q1bg` PASS.
+- Limits: getter, actor, allocator, effect, camera and UI helpers are modeled as stubs; actual actor lists, text, visuals, timing, reachability, edited events, gameplay, regional equivalence, Windows and devices remain open. DREF2 remains partial.

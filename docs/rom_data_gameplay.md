@@ -9279,7 +9279,8 @@ status's turn-duration byte.
   `+0xE7` packs the last two distinct target ids in nibbles, starting at `0xFF`.
   These two are USA leads, not yet observed on EUR.
 - **Unnamed bits.** `+0xED` bits 5–7 stay unnamed in the reference. Bit 6 excludes a
-  unit from CT charging and from targeting, but no retail code sets it.
+  unit from CT charging, targeting and the [command `60` cleanup selection](rom_data_scripts.md#zero-hp-actor-cleanup-command-60-eur),
+  but no retail code sets it.
 - **Persistent flags** (u16 `+0x28`). The EUR getters were checked at
   `080CBB98..080CBCBC` (USA + `0x3958`). Their masks are `0x0004`, `0x0008`,
   `0x0020`, `0x0040` (Yellow Card), `0x0100`, `0x1000` (also set by template types

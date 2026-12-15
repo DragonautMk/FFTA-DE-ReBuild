@@ -793,7 +793,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `5d` | `command_5d` | `value_1`, `value_2` | Not identified |
 | `5e` | `command_5e` |  | Not identified |
 | `5f` | `command_5f` | `value` | Not identified |
-| `60` | `command_60` |  | Not identified |
+| `60` | `command_60` |  | Process selected zero-HP actors with an effect, message and removal; [details](#zero-hp-actor-cleanup-command-60-eur) |
 | `61` | `command_61` |  | Not identified |
 | `62` | `command_62` | `value_1` (16 bits), `value_2` (16 bits), `value_3` (16 bits), `value_4` (16 bits) | Not identified |
 | `63` | `command_63` |  | Not identified |
@@ -905,7 +905,9 @@ call on this particular population pass. `08095B5C` first looks for an
 existing actor context through `0809CC78`; otherwise its selected creation
 path initializes one, including a sprite lookup through `080233A8`. This
 connection does not establish instant disappearance, deletion of an existing
-actor, or every effect and writer of the flag.
+actor, or every effect and writer of the flag. The separate [command `60`](#zero-hp-actor-cleanup-command-60-eur)
+also sets this bit during a selected zero-HP actor cleanup, before removing
+that actor; `command_37` does not itself call that cleanup.
 
 The authenticated EUR relative script archive has 255 physical opcode `37`
 instructions in 51 of its 207 parsed programs. Each of those programs has five
@@ -1050,6 +1052,63 @@ No guest code or gameplay ran. Callback effects, actual scene transitions,
 edited events, link behavior, regional equivalence, Windows and devices remain
 unverified.
 
+## Zero-HP actor cleanup: command 60 (EUR)
+
+The asset-format token remains `command_60`. The one-byte command calls
+`0812F930`, clears byte `+0x06` in the script context, starts a task with
+callback `0812F5A4`, and returns `0x115`. The task creates a cleanup context
+and polls it with the pressed-key halfword at `03000002`. Once the cleanup
+returns zero, the task releases its context and, after its next states, writes
+1 to the script context's `+0x06` byte. The script dispatcher accepts exactly
+1, clears it and resumes at state `0x100`; a non-null script context is
+required by the dispatcher's earlier guard.
+
+The initializer `080BFD44` gathers actor entries from the current context and
+selects an entry only when its unit pointer is non-null and all of the
+following hold:
+
+- Current HP, the unit halfword at `+0x18`, is zero.
+- Unit flags `0x8000` and `0x2000` at `+0x28` are both clear.
+- Bit `0x40` of unit byte `+0xED` is clear.
+
+The `0x8000` flag is associated with the AI-controlled side in the existing
+[unit-flag review](rom_data_gameplay.md#status-flags-and-their-accessors-eur). The
+precise meaning of `0x2000` is not established here. Bit `0x0100` is not one
+of these selection tests: an entry already carrying it can still pass the
+shown filter. The initializer takes this selection from the actor list; it
+does not establish which actors will actually be present when an event runs.
+
+For each selected entry, the cleanup state machine first requests a camera
+move to that actor and waits for it. It then uses the same effect-task
+lifecycle described for [commands `57` and `58`](#effect-task-commands-57-and-58-eur)
+to run effect ID `0x169`. After that effect finishes, it ORs `0x0100` into
+the unit halfword at `+0x28` and `0x00000005` into the actor word at `+0x30`.
+It then calls `0802689C` with message ID `0x2F` and the unit's word at `+0x00`;
+the helper stores the ID as `0x802F`. This review does not identify the text.
+
+The message-state counter starts at zero. With no skip input it advances after
+120 updates; once the incremented counter is greater than 15, a pressed A or B
+sets it to 120. It then requests message closure and waits for the relevant
+UI helper to report completion. The next step calls `0809D2C4` and then
+`0809CCD8` for the actor. The latter releases associated resources and calls
+`080071D4` to free the actor object. The loop continues with the next selected
+entry; with no selected entries the cleanup reports completion without this
+per-actor sequence. This does not by itself prove a permanent deletion of the
+unit record or the outcome of an edited event.
+
+The authenticated EUR relative script archive contains 105 physical opcode
+`60` instructions in 53 programs. This count does not establish actual
+execution and excludes other script sources.
+
+`dref2-script60-discovery-4b595io7` and `dref2-script60-support-p0gnsh0_`
+retain decoded EUR instruction windows. Independent
+`dref2-script60-proof-3fv9q1bg` pins the selected code and calls and models
+49 filter cases, 40 flag-write cases, 610 message-counter cases, four script
+wake cases and one complete selected-actor path. Actor, allocator, effect,
+camera and UI helpers are stubs in that model. No guest code or gameplay ran;
+actual actor-list contents, message text, visuals, timing, event reachability,
+edited events, regional equivalence, Windows and devices remain unverified.
+
 ## Remaining event-command gaps in the EUR archive
 
 The census below counts physical instructions in the same 207 relative-script
@@ -1060,7 +1119,6 @@ has a partial value-change description.
 
 | Opcode | Instructions | Programs |
 |---|---:|---:|
-| `60` | 105 | 53 |
 | `51` | 76 | 75 |
 | `50` | 59 | 55 |
 | `4E` | 56 | 55 |
