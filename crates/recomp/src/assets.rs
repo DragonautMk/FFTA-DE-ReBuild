@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const USAGE: &str =
-    "recomp assets export <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | inspect <pack>";
+    "recomp assets export <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | schemas <dataset> <mod folder> | inspect <pack>";
 /// "Magic Trophy", in the numbers shared by all items.
 const FIRST_MISSION_ITEM: usize = 395;
 
@@ -771,6 +771,10 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
                 return Err(format!("{} mod(s) would be skipped", result.skipped.len()));
             }
             println!("No problems found");
+        }
+        ["schemas", dataset, folder] => {
+            let place = crate::asset_schemas::write(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;
+            println!("Editors find the fields of each file in {}", place.display());
         }
         ["inspect", path] => {
             let pack = load(Path::new(path))?;

@@ -228,7 +228,7 @@ Mod handling:
 - [x] Complete `mod.toml` required, with strict IDs and versions, before the first public mods.
 - [x] Names instead of fixed numbers for new songs, samples and effects. [Use](../modding.md#new-songs-sounds-and-effects).
 - [x] `recomp mods new`.
-- [ ] Schemas for editors.
+- [x] Schemas for editors, with `recomp assets schemas`. [Use](../modding.md#make-a-mod).
 - [ ] Names for new instruments: MIDI files can only name them by number.
 - [ ] Real `curl.exe` and the mods page on Windows.
 - [ ] Comparison profiles with mods.

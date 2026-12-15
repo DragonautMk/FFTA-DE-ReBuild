@@ -290,6 +290,50 @@ impl Field {
     }
 }
 
+/// The values that a field accepts, for editors.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Choice {
+    pub flag: bool,
+    /// Lowest, highest and step.
+    pub numbers: Option<(i64, i64, i64)>,
+    /// Single numbers without an order.
+    pub codes: Vec<i64>,
+    pub words: Vec<String>,
+    /// Other words have a meaning too, such as `job_0002` or the name of a new effect.
+    pub other_words: bool,
+}
+impl Field {
+    fn choice(&self, original: &BTreeSet<u32>) -> Choice {
+        let to = |top: u32| Some((0, i64::from(top), 1));
+        let words = |codes: &[(u32, &str)]| codes.iter().map(|code| code.1.to_string()).collect();
+        let codes = || original.iter().map(|code| i64::from(*code)).collect();
+        let plain = Choice::default();
+        match self.kind {
+            Number(factor) => Choice { numbers: Some((0, i64::from(self.mask() * factor), factor.into())), ..plain },
+            UpTo(top) => Choice { numbers: to(top), other_words: self.name.starts_with("effect_"), ..plain },
+            Code => Choice { codes: codes(), ..plain },
+            QuestItem => Choice { numbers: to(375 + self.mask()), ..plain },
+            Signed => Choice { numbers: Some((-128, 127, 1)), ..plain },
+            RewardItem => {
+                let random = (1..=7).map(|n| format!("random_{n}")).chain(["random_mythril".into()]).collect();
+                Choice { numbers: to(LAST_ITEM), words: random, ..plain }
+            }
+            RewardCard => Choice { numbers: to(LAST_CARD), words: vec!["random".into()], ..plain },
+            Goods => Choice { numbers: to(LAST_ITEM), words: vec!["gil".into()], other_words: true, ..plain },
+            Speaker => Choice { words: vec!["none".into()], other_words: true, ..plain },
+            Flag => Choice { flag: true, ..plain },
+            Names(names) => Choice { words: names.iter().map(|name| name.to_string()).collect(), ..plain },
+            Codes(named) => Choice { words: words(named), ..plain },
+            Named(named) => {
+                // Numbers stay valid for the named ones too.
+                let all: BTreeSet<i64> = named.iter().map(|code| code.0.into()).chain(codes()).collect();
+                Choice { words: words(named), codes: all.into_iter().collect(), ..plain }
+            }
+            Reach(top, named) => Choice { numbers: to(top), codes: named.iter().map(|code| code.0.into()).collect(), words: words(named), ..plain },
+        }
+    }
+}
+
 /// One editable record table.
 pub struct RecordTable {
     /// File name under `data/` and key of the records inside the file.
@@ -716,6 +760,12 @@ impl RecordTable {
         }
         let high = if self.id == CHARACTERS.id || self.id == CLANS.id { 0 } else { record[1] };
         Some(usize::from(u16::from_le_bytes([record[0], high])))
+    }
+    /// Every field of an entry with the values it accepts, its label included.
+    pub fn choices(&self, source: &[u8]) -> Vec<(&'static str, Choice)> {
+        let label = (self.label(), Choice { other_words: true, ..Default::default() });
+        let field = |field: &Field| (field.name, field.choice(&source.chunks_exact(self.record_bytes).map(|r| field.get(r)).collect()));
+        [label].into_iter().chain(self.fields.iter().map(field)).collect()
     }
     /// Whether a valid number differs from the original one.
     pub fn changes(&self, source: &[u8], id: usize, key: &str, value: i64) -> bool {

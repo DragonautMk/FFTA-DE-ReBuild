@@ -237,7 +237,7 @@ fn record_name(table: &RecordTable) -> String {
 }
 
 /// Every file of an export, except the index.
-fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
+pub fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));

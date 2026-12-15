@@ -80,6 +80,17 @@ You need the `recomp` program and your own EUR ROM.
    recomp assets check <dataset> my-mod
    ```
 
+   **Help while you type.** This command adds descriptions of the files to your mod:
+
+   ```sh
+   recomp assets schemas <dataset> my-mod
+   ```
+
+   Open `my-mod` in VS Code. It then suggests fields and values, and underlines unknown fields and wrong
+   values. The files are in the hidden folder `.vscode`, which the game ignores. If you already have settings
+   there, they stay as they are, and you add the descriptions yourself from `.vscode/schemas`. The editor only advises,
+   so it can miss a mistake that `recomp assets check` finds.
+
 5. **Play with it.** Restart after each change.
 
    ```sh

@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-editor-schemas",
+ "title": "Help for mod authors while they type",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "`recomp assets schemas <dataset> <mod folder>` writes JSON schemas of all asset files into `.vscode` of a mod. VS Code then suggests fields and values and marks mistakes.",
+  "The fields are learned from the original files. For the record tables the exact limits of the build are used."
+ ],
+ "validation": [
+  "Four new `recomp` unit tests.",
+  "Linux, EUR data: the 1086 exported files and the sample mods give no false errors. The sample mod that is wrong on purpose is reported, and so are a wrong number, a misspelled field, a wrong type and a wrong event command in a second one."
+ ],
+ "limitations": [
+  "The schemas were checked with the Python `jsonschema` library, not in VS Code itself.",
+  "The command was not run on Windows or under Wine.",
+  "The editor does not know the limits of fields outside the record tables."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/asset_schemas.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/main.rs"
+ ],
+ "references": [
+  "docs/modding.md"
+ ]
+}

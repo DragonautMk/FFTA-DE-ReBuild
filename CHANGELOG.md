@@ -13,6 +13,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-15 — New songs of mods repeat ([record](docs/changes/2026-12-15-mod-new-music-repeats.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mods that need exact versions of others, and names for new content ([record](docs/changes/2026-12-15-mod-needs-and-names.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mods from links, with updates and a declared API level ([record](docs/changes/2026-12-15-mod-links-and-api.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Help for mod authors while they type ([record](docs/changes/2026-12-15-mod-editor-schemas.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mod updates are looked up in turns, within a limit for each site ([record](docs/changes/2026-12-15-mod-checks-in-turns.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Identify the EUR mission region filter ([record](docs/changes/2026-12-15-mission-region-filter-field.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Bound the search for an unknown EUR mission flag ([record](docs/changes/2026-12-15-mission-bit1-reader-search.json), [details](docs/changelog/2026-12.md))

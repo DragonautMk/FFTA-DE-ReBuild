@@ -11,6 +11,7 @@ use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSou
 
 mod asset_files;
 mod asset_images;
+mod asset_schemas;
 mod asset_sounds;
 mod assets;
 mod mods;
