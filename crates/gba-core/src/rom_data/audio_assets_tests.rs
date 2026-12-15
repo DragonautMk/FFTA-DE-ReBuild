@@ -185,6 +185,16 @@ fn other_recordings_end_and_equal_channels_become_one() {
 }
 
 #[test]
+fn new_music_repeats() {
+    let mut audio = audio();
+    audio.sequences.tracks.retain(|track| track.directory_header != 1);
+    let sound = Sound { rate: 22050, channels: vec![tone(22050, 1.0, 300.0)], repeat: None };
+    let recordings = [(1, Recording { intro: None, main: Some(sound) })].into();
+    let built = audio.build(&Edits { recordings, ..Default::default() }, &mut Extension::default()).unwrap();
+    assert!(play(&built, 1, 1000)[0].len() / FRAME >= 900);
+}
+
+#[test]
 fn new_rates_keep_low_sounds_and_drop_high_ones() {
     let level = |pitch| {
         let main = Sound { rate: 48000, channels: vec![tone(48000, 1.0, pitch)], repeat: None };

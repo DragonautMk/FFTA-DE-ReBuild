@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-new-music-repeats",
+ "title": "New songs of mods repeat",
+ "kind": "fixed",
+ "platforms": ["Linux"],
+ "changes": [
+  "A new song, with notes or with a recording, starts again when it ends. Before, it played once and left silence, because there is no original song that tells whether to repeat."
+ ],
+ "validation": [
+  "gba-core `audio_assets` tests pass, one of them new.",
+  "Linux, clan fight with the EUR data, pitch measured in the recorded sound: a new song with a name and a recording, and one with notes, a new sample and an instrument. Both repeat with the right pitch. This also confirms the `music` field of a battle, which had only been read in the code.",
+  "In the same fight, an ability with two new effects with names halves the HP and poisons."
+ ],
+ "limitations": ["Not run on Windows or under Wine."],
+ "files": ["crates/gba-core/src/rom_data/audio_assets.rs", "crates/gba-core/src/rom_data/audio_assets_tests.rs", "crates/recomp/src/mod_names.rs"],
+ "references": ["docs/asset_pack.md"]
+}

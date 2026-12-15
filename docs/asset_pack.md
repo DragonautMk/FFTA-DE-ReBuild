@@ -1137,6 +1137,8 @@ A WAV file replaces the notes. It is not part of an export, because the game has
 - **Repeating:** a song that repeats in the original plays your file again and again. To play a part only once at the
   start, put it in `0036_intro.wav`, with the same sample rate. A loop that an editor saved in the WAV
   (`smpl` chunk) works too, and then what follows the loop is not played. The part that repeats lasts at least half a second.
+- **New songs** repeat, with notes or with a recording. To make one that ends, finish it with some silence and mark that
+  silence as the part that repeats.
 - **Songs that end:** 2, 3, 4, 5, 6, 8, 10, 13, 16, 23, 32, 42, 47 and 48 play once, unless the file has an intro or a loop.
 - **Volume:** a file as loud as a normal music track is about as loud as the original songs. The game cuts what is too
   loud, so leave room for the sounds of a battle.

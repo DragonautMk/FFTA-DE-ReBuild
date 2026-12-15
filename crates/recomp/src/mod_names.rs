@@ -9,8 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 const EFFECTS_FILE: &str = "data/effects.json";
 const EFFECT_FIELDS: [&str; 4] = ["target", "action", "chance", "amount"];
 const INTRO: &str = "_intro";
-/// Songs up to here are music. The numbers after them are sounds, with other instruments.
-const MUSIC: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
@@ -41,7 +39,7 @@ impl Kind {
         match self {
             // The last two rows are empty. No ability uses the others, which hold leftovers.
             Kind::Effect => vec![209, 210, 2, 12, 16, 25, 52, 71, 84, 92, 102, 109, 141, 158, 174, 179, 184],
-            Kind::Song => (50..MUSIC).chain([1, 18, 43, 44, 46]).collect(),
+            Kind::Song => (50..audio_assets::MUSIC).chain([1, 18, 43, 44, 46]).collect(),
             Kind::Sample => (277..10_000).collect(),
         }
     }

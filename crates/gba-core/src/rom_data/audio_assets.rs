@@ -64,6 +64,9 @@ impl Sound {
     }
 }
 
+/// Songs below this number are music, the others sounds.
+pub const MUSIC: usize = 100;
+
 /// Sample number to its new sound.
 pub type Samples = BTreeMap<usize, Sound>;
 /// A recording, and what plays once before it.
@@ -160,8 +163,12 @@ impl Audio {
             repeat: (wave.flags & LOOPED != 0).then(|| (wave.loop_start as usize, wave.samples.len() - 1)),
         })
     }
-    /// True when a song repeats instead of ending.
-    fn repeats(&self, header: u16) -> bool {
+    /// True when a song repeats instead of ending. Music in a free number has no original to follow, and
+    /// repeats like nearly all music of the game.
+    fn repeats(&self, id: usize, header: u16) -> bool {
+        if id < MUSIC && !self.sequences.tracks.iter().any(|track| track.directory_header == header) {
+            return true;
+        }
         self.sequences.tracks.iter().filter(|track| track.directory_header == header).any(|track| {
             let rest = self.sequences.instructions.iter().skip(track.entry as usize);
             rest.map(|i| &i.code).find(|code| matches!(code, Code::End | Code::Jump { .. })).is_some_and(|code| *code != Code::End)
@@ -272,7 +279,7 @@ impl Audio {
         let set = sets.iter().find(|set| set.address == header.tone_bank_address).ok_or("no instruments")?;
         song.check(&set.ranges(), capacity.into())?;
         // Many editors drop the marks.
-        let whole = song.repeat.is_none() && self.repeats(place.header_id);
+        let whole = song.repeat.is_none() && self.repeats(id, place.header_id);
         let song = Song { repeat: if whole { Some(0) } else { song.repeat }, ..song.clone() };
         let address = song.add(header, extension, segments)?;
         segments.push(Segment { offset: place.source_offset, bytes: address.to_le_bytes().to_vec() });
@@ -286,7 +293,7 @@ impl Audio {
         for sound in recording.intro.iter().chain([main]) {
             sound.check()?;
         }
-        let repeats = recording.intro.is_some() || self.repeats(header.id);
+        let repeats = recording.intro.is_some() || self.repeats(id, header.id);
         let (channels, start) = mix(recording.intro.as_ref(), main, repeats)?;
         let frames = channels[0].len() / FRAME;
 
