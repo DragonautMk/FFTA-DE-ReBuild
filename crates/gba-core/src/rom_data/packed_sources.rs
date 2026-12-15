@@ -483,8 +483,19 @@ pub const CONFIGURATION_CALLBACK_SOURCES: PackedSourceSpec = PackedSourceSpec {
     after_revision: super::PRE_CONFIGURATION_CALLBACK_SOURCES_REVISION,
 };
 
+pub const AUDIO_TRACK_TAILS: PackedSourceSpec = PackedSourceSpec {
+    id: super::AUDIO_TRACK_TAILS_ID,
+    file: super::AUDIO_TRACK_TAILS_FILE,
+    format: super::AUDIO_TRACK_TAILS_FORMAT,
+    label: "M4A track tails",
+    max_file_bytes: super::MAX_AUDIO_TRACK_TAILS_FILE_BYTES,
+    sources: PackedSpans::Computed,
+    dependencies: &[AUDIO_DIRECTORY_ID, super::AUDIO_SEQUENCES_ID],
+    after_revision: super::PRE_AUDIO_TRACK_TAILS_REVISION,
+};
+
 /// All packed-source resources, in manifest order.
-pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 32] = [
+pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 33] = [
     &TILEMAP_TYPE2,
     &TILEMAP_DIRECT,
     &COMPACT_CELL_BANK,
@@ -517,6 +528,7 @@ pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 32] = [
     &INDEXED_PAIR_MEMBERSHIP_TABLES,
     &TIERED_DRAW_ROWS,
     &CONFIGURATION_CALLBACK_SOURCES,
+    &AUDIO_TRACK_TAILS,
 ];
 
 /// An empty set, for callers without packed-source files.

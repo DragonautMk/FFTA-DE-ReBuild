@@ -571,8 +571,8 @@ pub struct RuntimeResources {
     white_flowers_isolated_values: Option<Box<WhiteFlowersIsolatedValuesResources>>,
     tilemap_transfer_directory: Option<Box<TilemapTransferDirectoryResources>>,
     tilemap_type3: Option<Box<TilemapType3Resources>>,
-    /// Index of the physical tone banks in `packed_sources`, for host audio reads.
-    physical_audio_banks: Option<usize>,
+    /// Only packed audio resources participate in the host MP2K view.
+    packed_audio_indices: Vec<usize>,
     packed_sources: Vec<(&'static str, Box<PackedTilemapFile>)>,
     audio_driver: Option<Box<AudioDriverResources>>,
     palette_effect_dispatch: Option<Box<PaletteEffectDispatchResources>>,
@@ -1035,8 +1035,8 @@ impl RuntimeResources {
             let resource = manifest.resources.iter()
                 .find(|item| item.id == spec.id)
                 .ok_or_else(|| format!("Missing {}", spec.label))?;
-            if spec.id == PHYSICAL_AUDIO_BANKS_ID {
-                resources.physical_audio_banks = Some(resources.packed_sources.len());
+            if matches!(spec.id, PHYSICAL_AUDIO_BANKS_ID | AUDIO_TRACK_TAILS_ID) {
+                resources.packed_audio_indices.push(resources.packed_sources.len());
             }
             resources.packed_sources.push((spec.id, Box::new(
                 PackedTilemapFile::new(file, &resource.sources)?,
@@ -1348,7 +1348,7 @@ impl RuntimeResources {
             white_flowers_isolated_values: None,
             tilemap_transfer_directory: None,
             tilemap_type3: None,
-            physical_audio_banks: None,
+            packed_audio_indices: Vec::new(),
             packed_sources: Vec::new(),
             audio_driver: None,
             palette_effect_dispatch: None,
@@ -1805,10 +1805,9 @@ impl RuntimeResources {
         rom.get(index..index.checked_add(N)?)?;
         let prior=self.audio_directory.as_ref().and_then(|d|d.host_read(index,rom,None));
         let prior = match &self.audio_tones{Some(t)=>t.host_read(index,rom,prior),None=>prior};
-        let prior = match self.physical_audio_banks.map(|at| &self.packed_sources[at].1) {
-            Some(data) => data.host_read(index, rom, prior),
-            None => prior,
-        };
+        let prior = self.packed_audio_indices.iter().fold(prior, |prior, &at| {
+            self.packed_sources[at].1.host_read(index, rom, prior)
+        });
         let prior = match &self.audio_sequences{Some(t)=>t.host_read(index,rom,prior),None=>prior};
         let prior = match &self.audio_extended_dispatch{Some(t)=>t.host_read(index,rom,prior),None=>prior};
         match &self.audio_driver{Some(t)=>t.host_read(index,rom,prior),None=>prior}

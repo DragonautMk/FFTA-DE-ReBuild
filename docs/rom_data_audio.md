@@ -1056,3 +1056,24 @@ the Windows-published `e392-d391` one, and the same reader test returned the
 values of `7m5bxhu9`. The Linux run of the E679 source audit, physical keymap
 boundaries, ordinary and translated playback, USA and native Windows remain
 open. No performance measurements were made.
+
+## E683 European M4A track tails
+
+The [sequence graph](#producer-bounded-sequence-instructions-and-driver-tables)
+contains 401 unconditional jumps. All point backwards within the same
+track. In 56 song headers, each of these tracks has a physical suffix
+after its five-byte jump. The live graph skips those commands. The
+directory bounds 347 suffixes by the next track and 54 by the song header.
+Starting immediately after each jump, the original command grammar yields
+six optional three-byte notes, 46,523 waits and 401 first FINE commands
+(46,942 bytes). Of the 401 suffixes, 74 consist of FINE alone, 321 start
+with waits and six start with a note. Leave 85 alignment bytes and the
+second FINE at `36fd2c` outside the bank.
+
+[E683](../scripts/stage_specs/e683.py) joins the authenticated e392 directory
+and sequences to the original pointers. Wine unit `yu5pnrs4` checked 124
+driver halfwords and confirmed zero earlier owners across all 401 ranges
+with `rom-data audit-ownership`. Source result SHA-256
+`5bce8db700659597012b0cbb9c6034adb4584db18787c2d84e2fc3f54ccb742c`.
+This establishes physical layout. It does not show that normal playback
+reaches these bytes or expand the set of produced notes.

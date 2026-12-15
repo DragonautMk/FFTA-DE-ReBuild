@@ -31232,3 +31232,19 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: traced the EUR whole-byte zero/nonzero test, global override, mode 2/3 stores, two script handlers and one battle-mode branch; authenticated 49 nonzero scene rows.
 - Evidence: `docs/rom_data_gameplay.md#scene-byte-and-script-mode-eur`; `dref2-scene07-proof-3dz_inu3` and linked protected windows.
 - Limits: selected paths only; other mode writers/readers, persistence, observed visual effects, edited scenes, USA equivalence, gameplay, Windows and devices remain unverified. Claude's asset schema was not changed.
+
+### Handoff evidence moved 2026-12-15 ASSET-PIPELINE
+
+- Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
+- Last verified result: mods from links with saved origin, update check at startup, `recomp mods`, mod API level 1 and areas (7ba902fb), checks in turns with a limit per site (17e72b4b), seen in the Linux play window with a local Git server; before it status rules (16161cad), archive titles (343849b1) and battle `objective` (cab481d8).
+- Remaining work: mod links and folder button untried on Windows; AP-6 interface sheets and indexed archives not exported yet, effect palettes, notes of the sound effects; AP-7 comparison profiles with mods, schema converters; small leftovers in AP-2..AP-5.
+- Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
+- Next action: first unchecked AP-7 and AP-6 items in the checklist. Tools in `stage/assets/tools`: `run2.sh` and `multi.py` (runc montages), `actsheet.py` (actions of a sprite), `vplay.sh` and `x.sh` (play window on a virtual display), `d.py`, `fn.py`, `xr2.py`, `clan.keys` and `ev.keys` (enter battle 272 from `h1`), `commit.sh`. Sound: `RECOMP_DUMP_AUDIO=prefix RECOMP_MP2K=1 recomp frames --state`. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272). Scripts that edit sources must keep CRLF files as they are.
+- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/rom_data_scripts.md; docs/changes/2026-12-14-mod-{map-animations,interface-words,interface-sheets}.json. [Ability field review](FFTADECOMP_FIELD_REVIEW.md): `announcement` is named; legacy `ai_condition` acceptance is untested. [EUR targeting branches](../rom_data_targeting.md) are available.
+
+### E683
+
+- Outcome: completed
+- Verified criteria: all 401 EUR post-jump tails decoded and disjoint from e392. The Wine driver and ownership audit passed with ten guarded inputs and a drained server.
+- Evidence: [M4A tails](../rom_data_audio.md#e683-european-m4a-track-tails), Wine yu5pnrs4.
+- Limits: physical sources only. Jumps skip the suffixes. Runtime, ordinary use and other platforms separate.

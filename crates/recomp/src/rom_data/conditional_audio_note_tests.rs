@@ -46,7 +46,7 @@ struct Proof {
     new_ranges: Vec<SourceRange>,
 }
 
-fn host_view(machine: &Machine) -> MemView<'_> {
+pub(super) fn host_view(machine: &Machine) -> MemView<'_> {
     MemView {
         pack: None,
         rom: &machine.bus.rom,
@@ -71,6 +71,14 @@ fn views(raw: &mut Machine, managed: &mut Machine, spans: &[SourceRange]) -> u32
             "host byte {offset:#x}"
         );
     }
+    check_audio_boundaries(raw, managed, spans)
+}
+
+pub(super) fn check_audio_boundaries(
+    raw: &mut Machine,
+    managed: &mut Machine,
+    spans: &[SourceRange],
+) -> u32 {
     let mut mixed = 0;
     for span in spans {
         for boundary in [span.offset, span.offset + span.length] {

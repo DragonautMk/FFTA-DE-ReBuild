@@ -50,6 +50,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ASSET-PIPELINE
 
+[Previous handover with tools and next actions](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-15-asset-pipeline).
+
 - State: active
 - Outcome: partial
 - Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
@@ -60,11 +62,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
-- State: suspended
+- State: active
 - Outcome: partial
 - Verified: EUR extraction e392-d391: all 185 identified families served at runtime, 180 read in play (ROM_COVERAGE.md). User accepted the existing Wine validation as sufficient on 2026-12-12.
 - Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
-- Resume: only for a concrete bug or when an ASSET-PIPELINE family needs one child. Keep the E170 lease and the retained failures; do not repeat locator `l4i2lrcu`.
+- Resume: user resumed whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and the retained failures; do not repeat locator `l4i2lrcu`.
 
 ### ROMDATA-05-WINE-DBUS-PENDING-CALL
 
@@ -191,9 +193,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ASSET-PIPELINE (modern asset formats, compiled pack, then mods).
-- Last verified result: mods from links with saved origin, update check at startup, `recomp mods`, mod API level 1 and areas (7ba902fb), checks in turns with a limit per site (17e72b4b), seen in the Linux play window with a local Git server; before it status rules (16161cad), archive titles (343849b1) and battle `objective` (cab481d8).
-- Remaining work: mod links and folder button untried on Windows; AP-6 interface sheets and indexed archives not exported yet, effect palettes, notes of the sound effects; AP-7 comparison profiles with mods, schema converters; small leftovers in AP-2..AP-5.
-- Errors or blockers: none for this task; host cargo cannot build `recomp` (no ALSA headers), use the pinned Linux image.
-- Next action: first unchecked AP-7 and AP-6 items in the checklist. Tools in `stage/assets/tools`: `run2.sh` and `multi.py` (runc montages), `actsheet.py` (actions of a sprite), `vplay.sh` and `x.sh` (play window on a virtual display), `d.py`, `fn.py`, `xr2.py`, `clan.keys` and `ev.keys` (enter battle 272 from `h1`), `commit.sh`. Sound: `RECOMP_DUMP_AUDIO=prefix RECOMP_MP2K=1 recomp frames --state`. Load an in-game save after attaching assets: snapshots keep old colors in RAM. Scenes: `debug_saves/ready/EUR/loaded/IN-19-file-1.ffstate` (shop, pub), `IN-08-file-1.ffstate` (party), `stage/open2/mw/h1.ffstate` (Down, A: just before battle 272). Scripts that edit sources must keep CRLF files as they are.
-- References: docs/development/ASSET_PIPELINE_TODO.md; docs/modding.md; docs/asset_pack.md; docs/rom_data_scripts.md; docs/changes/2026-12-14-mod-{map-animations,interface-words,interface-sheets}.json. [Ability field review](FFTADECOMP_FIELD_REVIEW.md): `announcement` is named; legacy `ai_condition` acceptance is untested. [EUR targeting branches](../rom_data_targeting.md) are available.
+- Task: E684 EUR M4A track tails, publish e393-d392 and bind original guest and MP2K reads. User requested Wine only without performance or space limits.
+- Last verified result: E683 yu5pnrs4 PASS, 46,942 unowned bytes in 401 tails. Baseline e392-d391 from E680 7m5bxhu9.
+- Remaining work: keep 185 resources unchanged, verify Wine CLI create/verify/reuse, predecessor, failed attachment, original jumps and suffix reads with altered backing, host and mixed edges, exact state and clock. Ordinary, native, Linux and USA separate.
+- Errors or blockers: protect first FINE boundary and avoid changing reachable instructions. No ordinary claim.
+- Next action: derive the new packed owner from directory and sequence metadata, stop after the focused Wine proof or record the prerequisite.
+- References: docs/rom_data_audio.md, scripts/stage_specs/e683.py, scripts/stage_validation.py.

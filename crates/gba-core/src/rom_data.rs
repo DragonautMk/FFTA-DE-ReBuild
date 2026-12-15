@@ -130,6 +130,7 @@ mod background_effect_graphics;
 mod localized_obj_animation_banks;
 mod background_screen_banks;
 mod physical_audio_banks;
+mod audio_track_tails;
 mod physical_compact_obj_region;
 mod screen_update_tables;
 mod counted_effect_tables;
@@ -222,8 +223,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 392;
-pub const DECODER_REV: u32 = 391;
+pub const EXTRACTOR_REV: u32 = 393;
+pub const DECODER_REV: u32 = 392;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -314,6 +315,7 @@ const PRE_FIVE_SLOT_COMPACT_OBJ_REVISION: (u32, u32) = (388, 387);
 const PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION: (u32, u32) = (389, 388);
 const PRE_REMAINING_COMPACT_OBJ_REVISION: (u32, u32) = (390, 389);
 const PRE_CONDITIONAL_M4A_NOTE_REVISION: (u32, u32) = (391, 390);
+const PRE_AUDIO_TRACK_TAILS_REVISION: (u32, u32) = (392, 391);
 pub const METADATA16_ID: &str = "gameplay.linked-metadata16";
 pub const METADATA16_FILE: &str = "linked-metadata16.json";
 pub const METADATA16_FORMAT: &str = "linked-metadata16-v1-json";
@@ -817,6 +819,10 @@ pub const PHYSICAL_AUDIO_BANKS_ID: &str = "audio.physical-tone-banks";
 pub const PHYSICAL_AUDIO_BANKS_FILE: &str = "physical-tone-banks.bin";
 pub const PHYSICAL_AUDIO_BANKS_FORMAT: &str = "physical-tone-banks-v1-bin";
 pub const MAX_PHYSICAL_AUDIO_BANKS_FILE_BYTES: u64 = physical_audio_banks::MAX_PACKED_BYTES;
+pub const AUDIO_TRACK_TAILS_ID: &str = "audio.m4a-track-tails";
+pub const AUDIO_TRACK_TAILS_FILE: &str = "audio-track-tails.bin";
+pub const AUDIO_TRACK_TAILS_FORMAT: &str = "audio-track-tails-v1-bin";
+pub const MAX_AUDIO_TRACK_TAILS_FILE_BYTES: u64 = audio_track_tails::PACKED_BYTES;
 pub const PHYSICAL_COMPACT_OBJ_REGION_ID: &str = "graphics.physical-compact-obj-banks";
 pub const PHYSICAL_COMPACT_OBJ_REGION_FILE: &str = "physical-compact-obj-banks.bin";
 pub const PHYSICAL_COMPACT_OBJ_REGION_FORMAT: &str = "physical-compact-obj-banks-v1-bin";
@@ -1618,7 +1624,8 @@ impl Extraction {
             | PRE_FIVE_SLOT_COMPACT_OBJ_REVISION
             | PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION
             | PRE_REMAINING_COMPACT_OBJ_REVISION
-            | PRE_CONDITIONAL_M4A_NOTE_REVISION) => previous,
+            | PRE_CONDITIONAL_M4A_NOTE_REVISION
+            | PRE_AUDIO_TRACK_TAILS_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -3017,6 +3024,16 @@ impl Extraction {
             emit_packed_source(&mut result, rom, revision, &packed_sources::INDEXED_PAIR_MEMBERSHIP_TABLES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::TIERED_DRAW_ROWS);
             emit_packed_source(&mut result, rom, revision, &packed_sources::CONFIGURATION_CALLBACK_SOURCES);
+            let spec = &packed_sources::AUDIO_TRACK_TAILS;
+            if spec.present_at(revision) {
+                let ranges = audio_track_tails::source_ranges(
+                    rom,
+                    &result.audio_directory.as_ref().ok_or("Missing M4A directory")?.decoded,
+                    &result.audio_sequences.as_ref().ok_or("Missing M4A sequences")?.decoded,
+                    &result.manifest.resources,
+                )?;
+                emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
+            }
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {

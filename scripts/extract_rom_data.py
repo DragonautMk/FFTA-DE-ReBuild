@@ -36,6 +36,7 @@ DESCRIPTIONS = {
     'audio-directory.json': 'European M4A player configuration, song directory and shared headers; original sequencing retained',
     'audio-tones.json': 'European producer-bounded typed tones, keymaps and lossless signed PCM/CGB samples',
     'audio-sequences.json': 'European typed sequence instructions, canonical branch links and producer-proved driver tables',
+    'audio-track-tails.bin': 'European M4A commands after unconditional track jumps through the first FINE',
     'audio-extended-dispatch.json': 'European stored extended audio command pointers',
     'audio-driver-tables.json': 'European typed M4A pitch, sample-count, CGB noise and wave-volume tables',
     'palette-effect-dispatch.json': 'European producer-bounded palette callback slots; original live object indexing retained',
