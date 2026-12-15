@@ -56,10 +56,13 @@ work continues on matching original GBA routines and extracting ROM resources.
 
 ## 🚀 Installation
 
-The current release is **v1.2.2**, with Windows and Linux portable builds,
+The current release is **v1.3.0**, with Windows and Linux portable builds,
 Linux and Steam Deck installer archives, and an Android ARM64 preview.
 [Latest downloads](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest) ·
-[v1.2.2 release notes](docs/releases/v1.2.2.md)
+[v1.3.0 release notes](docs/releases/v1.3.0.md)
+
+The release introduces early mod support for the European ROM. See the
+[modding guide](docs/modding.md) and [asset format reference](docs/asset_pack.md).
 
 ### Quiver Launcher
 
@@ -91,7 +94,7 @@ cd FFTARecomp-portable
 ```
 
 Choose your own FFTA USA/Europe ROM on first launch. The portable archive has
-been tested on Ubuntu 26.04 x86_64. The release includes a separate Steam Deck
+passed automated Linux x86_64 checks. The release includes a separate Steam Deck
 installer archive, with testing on Deck hardware still pending.
 [Linux runtime requirements](docs/portable.md#start-on-ubuntu--linux-x86_64)
 
@@ -104,8 +107,9 @@ back up any existing `Data/saves/ffta.sav` and copy your raw `.sav` to that path
 ### Android ARM64 preview
 
 Install `FFTARecomp-android-arm64-preview.apk` and select your ROM in the app.
-The APK in the v1.2.1 release is `1.2.0-android-preview.7` (build 34). If you are
-upgrading from 1.1.2, follow the save migration steps for the separate preview app.
+The v1.3.0 APK is `1.2.0-android-preview.8` (build 35), signed with the same
+certificate as the previous preview. If you are upgrading from 1.1.2, follow
+the save migration steps for the separate preview app.
 [Android README](AndroidPort/README.md) ·
 [Save migration](AndroidPort/android/README.md#preview-migration-and-signing)
 
