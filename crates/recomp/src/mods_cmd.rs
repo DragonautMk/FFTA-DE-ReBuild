@@ -1,10 +1,10 @@
 //! `recomp mods`: the player's mods without the game window.
 use crate::mod_info::{self, MOD_API, OLDEST_MOD_API};
-use crate::{mod_links, mods};
+use crate::{mod_links, mod_plan, mods};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const USAGE: &str = "recomp mods [list | add <link> | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
+pub const USAGE: &str = "recomp mods [list | new <id> | show <link> | add <link> | needs <id> | conflicts [id] | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
     let folder = mods::home().ok_or("this system has no folder for application data; set FFTA_MODS_DIR")?;
@@ -12,19 +12,20 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
     let net = &mod_links::Curl;
     match arguments[..] {
         [] | ["list"] => list(&folder),
-        ["add", link] => {
-            let titles = mod_links::add(net, &folder, link)?;
-            for title in &titles {
-                println!("Installed: {title}");
-            }
-            if titles.len() > 1 {
-                println!("Turn on the ones you want in System > Mods");
-            }
+        ["new", id] => {
+            println!("Put the files you change in {}", mods::create(&folder, id)?.display());
             Ok(())
         }
+        ["show", link] => {
+            mod_plan::prepare(net, &folder, link).map(|plan| describe(&plan))
+        }
+        ["add", link] => install(&folder, mod_plan::prepare(net, &folder, link)?),
+        ["needs", id] => install(&folder, mod_plan::prepare_needs(net, &folder, id)?),
+        ["conflicts"] => conflicts(&folder, None),
+        ["conflicts", id] => conflicts(&folder, Some(id)),
         ["check"] => report("Update available", "No updates found", mod_links::check(net, &folder, false)?),
-        ["update"] => report("Updated", "No update is known; look for them with: recomp mods check", mod_links::update(net, &folder, None)?),
-        ["update", id] => report("Updated", "It is up to date", mod_links::update(net, &folder, Some(id))?),
+        ["update"] => report("Updated", "No update is known; look for them with: recomp mods check", mod_plan::update(net, &folder, None)?),
+        ["update", id] => report("Updated", "It is up to date", mod_plan::update(net, &folder, Some(id))?),
         ["restore", id] => {
             println!("Brought back: {}", mod_links::restore(&folder, id)?);
             Ok(())
@@ -43,6 +44,49 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
     }
 }
 
+fn describe(plan: &mod_plan::Plan) {
+    for planned in &plan.mods {
+        let before = planned.before.as_ref().map(|before| format!(" instead of {before}")).unwrap_or_default();
+        println!("{}{before}\n    {}", planned.new.title, planned.new.description);
+    }
+    plan.turned_on.iter().for_each(|label| println!("{label} is turned on"));
+    plan.missing.iter().for_each(|text| println!("Not found: {text}"));
+    plan.shared.iter().for_each(|(label, count)| println!("Sets {count} value(s) differently from {label}"));
+}
+
+fn install(folder: &Path, plan: mod_plan::Plan) -> Result<(), String> {
+    describe(&plan);
+    if plan.is_empty() {
+        println!("There is nothing to install");
+        return Ok(());
+    }
+    let several = plan.several();
+    plan.install(folder)?;
+    println!("Installed{}", if several { ". Turn on the ones you want in System > Mods" } else { "" });
+    Ok(())
+}
+
+/// Every value that active mods set differently, or all mods with the one given.
+fn conflicts(folder: &Path, only: Option<&str>) -> Result<(), String> {
+    let found = mods::installed(folder)?;
+    if let Some(id) = only.filter(|id| !found.iter().any(|found| found.id == **id)) {
+        return Err(format!("there is no mod with the id {id:?}"));
+    }
+    let mut any = false;
+    for (at, others) in overlaps(&found) {
+        for (other, values) in others.into_iter().filter(|(other, _)| *other > at) {
+            let (a, b) = (&found[at], &found[other]);
+            if only.map_or(a.enabled && b.enabled, |id| a.id == id || b.id == id) {
+                any = true;
+                println!("{} / {}", a.id, b.id);
+                values.iter().for_each(|value| println!("    {value}"));
+            }
+        }
+    }
+    println!("{}", if any { "The mod that loads later wins. They load in the order of recomp mods list, each after the ones it needs" } else { "No values set differently" });
+    Ok(())
+}
+
 fn profiles(folder: &Path) -> Result<(), String> {
     let (found, active) = mods::profiles(folder)?;
     for (at, (id, name)) in found.iter().enumerate() {
@@ -56,11 +100,14 @@ fn report(done: &str, nothing: &str, outcome: mod_links::Outcome) -> Result<(), 
     for title in &outcome.titles {
         println!("{done}: {title}");
     }
+    for held in &outcome.held {
+        println!("Held back: {held}");
+    }
     if outcome.waiting > 0 {
         println!("{} mod(s) left for later, to respect the limits of their sites", outcome.waiting);
     }
     if outcome.errors.is_empty() {
-        if outcome.titles.is_empty() && outcome.waiting == 0 {
+        if outcome.titles.is_empty() && outcome.held.is_empty() && outcome.waiting == 0 {
             println!("{nothing}");
         }
         Ok(())
@@ -69,14 +116,15 @@ fn report(done: &str, nothing: &str, outcome: mod_links::Outcome) -> Result<(), 
     }
 }
 
-/// For each mod, the others that set some of the same values, with how many.
-pub fn overlaps(found: &[mods::Installed]) -> BTreeMap<usize, Vec<(usize, usize)>> {
+/// For each mod, the others that set some of the same values, with these values: its own first.
+pub fn overlaps(found: &[mods::Installed]) -> BTreeMap<usize, Vec<(usize, Vec<mod_info::Shared>)>> {
     let usable: Vec<usize> = (0..found.len()).filter(|at| found[*at].problem.is_none()).collect();
     let folders: Vec<&Path> = usable.iter().map(|at| found[*at].folder.as_path()).collect();
-    let mut result: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
-    for ((a, b), count) in mod_info::shared_values(&folders) {
-        result.entry(usable[a]).or_default().push((usable[b], count));
-        result.entry(usable[b]).or_default().push((usable[a], count));
+    let mut result: BTreeMap<usize, Vec<_>> = BTreeMap::new();
+    for ((a, b), values) in mod_info::shared_values(&folders) {
+        let swap = |value: &mod_info::Shared| mod_info::Shared { place: value.place.clone(), values: value.values.clone().map(|(a, b)| (b, a)) };
+        result.entry(usable[b]).or_default().push((usable[a], values.iter().map(swap).collect()));
+        result.entry(usable[a]).or_default().push((usable[b], values));
     }
     result
 }
@@ -95,10 +143,15 @@ fn list(folder: &Path) -> Result<(), String> {
         if !item.description.is_empty() {
             println!("    {}", item.description);
         }
-        println!("    mod API {}", item.api.map_or("not declared".into(), |api| api.to_string()));
+        println!("    mod API {}", item.api.unwrap_or_default());
         println!("    changes: {}", item.changes().join(", "));
-        for (other, count) in overlaps.get(&at).into_iter().flatten() {
-            println!("    sets {count} value(s) differently from {}", found[*other].id);
+        if !item.requires.is_empty() {
+            let needs: Vec<_> = item.requires.iter().map(|need| format!("{} {}", need.id, need.versions()).trim().to_string()).collect();
+            let lacks = if mod_plan::lacks(item, &found) { format!("; get them with: recomp mods needs {}", item.id) } else { String::new() };
+            println!("    needs {}{lacks}", needs.join(", "));
+        }
+        for (other, values) in overlaps.get(&at).into_iter().flatten() {
+            println!("    sets {} value(s) differently from {}", values.len(), found[*other].id);
         }
         if let Some(shown) = links.get(&item.id) {
             println!("    from {}", shown.link);

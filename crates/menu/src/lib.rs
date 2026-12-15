@@ -100,6 +100,11 @@ pub enum MenuAction {
     ApplyMods,
     /// Download a mod from the link in the clipboard.
     AddMod,
+    /// Install what `AddMod` or `CompleteMod` found, or leave it.
+    InstallMod,
+    CancelMod,
+    /// Look for what a mod needs.
+    CompleteMod(u8),
     CheckModUpdates,
     UpdateMods,
     /// Look for updates at startup, or stop doing it.

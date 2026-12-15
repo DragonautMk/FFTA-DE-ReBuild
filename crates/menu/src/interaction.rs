@@ -13,6 +13,7 @@ impl Menu {
             Row::MouseMode => vec!["OFF".into(), "ON".into()],
             Row::Mod(_) => self.mod_choices(row).into_iter().map(|(text, _)| text.into()).collect(),
             Row::ModProfile => self.profile_choices().into_iter().map(|(text, _)| text).collect(),
+            Row::AddMod => self.add_choices().into_iter().map(|(text, _)| text.into()).collect(),
             Row::CatalogRegion
             | Row::CatalogStatus
             | Row::CatalogKind
@@ -71,6 +72,7 @@ impl Menu {
                 }
             }
             Row::ModProfile => self.profile_choices().get(dd.index).map(|(_, action)| *action),
+            Row::AddMod => self.add_choices().get(dd.index).map(|(_, action)| *action),
             Row::Mod(_) => self.mod_choices(dd.row).get(dd.index).map(|(_, action)| *action),
             Row::CatalogRegion
             | Row::CatalogStatus

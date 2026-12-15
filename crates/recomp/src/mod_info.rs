@@ -1,8 +1,7 @@
-//! What a mod says about itself compared with what it contains: the mod API level, versions,
+//! What a mod says about itself compared with what it contains: the mod API level
 //! and the areas of the game it changes. Rules for authors: docs/modding.md.
-use crate::asset_files;
+use crate::{asset_files, mod_names};
 use serde_json::Value;
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -66,64 +65,79 @@ pub fn check_areas(changes: &[String]) -> Result<(), String> {
     }
 }
 
-/// `1.2` or `v1.2.0`. Anything else, such as a preview, is not a version that can be compared.
-fn numbers(version: &str) -> Option<Vec<u64>> {
-    let text = version.strip_prefix('v').unwrap_or(version);
-    let mut numbers = text.split('.').map(|part| part.parse().ok()).collect::<Option<Vec<u64>>>()?;
-    while numbers.last() == Some(&0) {
-        numbers.pop();
-    }
-    Some(numbers)
-}
-
-pub fn compare(a: &str, b: &str) -> Option<Ordering> {
-    Some(numbers(a)?.cmp(&numbers(b)?))
-}
-
-/// The parts of `other-mod` or `other-mod >= 1.2`.
-pub fn requirement(text: &str) -> (&str, Option<&str>) {
-    match text.split_once(">=") {
-        Some((id, version)) => (id.trim(), Some(version.trim())),
-        None => (text.trim(), None),
-    }
-}
-
 /// Larger shared files count as one value, so that opening the menu stays quick.
 const MAX_COMPARED_BYTES: u64 = 1024 * 1024;
+/// Longer values, such as texts, are cut in a list.
+const MAX_VALUE: usize = 40;
 
-/// How many values each pair of mods sets differently, by their places in the list. The original
+/// A value that two mods set differently.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shared {
+    /// File, then the names that lead to the value.
+    pub place: String,
+    /// What each mod sets, when it can be read.
+    pub values: Option<(String, String)>,
+}
+impl std::fmt::Display for Shared {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match &self.values {
+            Some((a, b)) => write!(f, "{}: {a} / {b}", self.place),
+            None => f.write_str(&self.place),
+        }
+    }
+}
+
+/// The values that each pair of mods sets differently, by their places in the list. The original
 /// data is not looked at, so an untouched value in a whole exported file can count too.
-pub fn shared_values(folders: &[&Path]) -> BTreeMap<(usize, usize), usize> {
+pub fn shared_values(folders: &[&Path]) -> BTreeMap<(usize, usize), Vec<Shared>> {
     let names: Vec<BTreeSet<String>> = folders.iter().map(|folder| asset_files::names_in(folder).into_iter().collect()).collect();
     let mut shared = BTreeMap::new();
     for a in 0..folders.len() {
         for b in a + 1..folders.len() {
-            let count: usize = names[a].intersection(&names[b]).map(|name| differences(&folders[a].join(name), &folders[b].join(name))).sum();
-            if count > 0 {
-                shared.insert((a, b), count);
+            let mut found = Vec::new();
+            for name in names[a].intersection(&names[b]).filter(|name| !mod_names::is_own(name)) {
+                differences(name, &folders[a].join(name), &folders[b].join(name), &mut found);
+            }
+            if !found.is_empty() {
+                shared.insert((a, b), found);
             }
         }
     }
     shared
 }
 
-fn differences(a: &Path, b: &Path) -> usize {
+fn differences(name: &str, a: &Path, b: &Path, found: &mut Vec<Shared>) {
+    let whole = || Shared { place: name.into(), values: None };
     let small = |path: &Path| std::fs::metadata(path).is_ok_and(|data| data.len() <= MAX_COMPARED_BYTES);
     if !small(a) || !small(b) {
-        return 1;
+        return found.push(whole());
     }
-    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else { return 0 };
+    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else { return };
     let json = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
     match json(&a_bytes).zip(json(&b_bytes)) {
-        Some((a, b)) => different_values(&a, &b),
-        None => usize::from(a_bytes != b_bytes),
+        Some((a, b)) => different_values(name, name, &a, &b, found),
+        None if a_bytes != b_bytes => found.push(whole()),
+        None => {}
     }
 }
 
-fn different_values(a: &Value, b: &Value) -> usize {
+fn different_values(file: &str, place: &str, a: &Value, b: &Value, found: &mut Vec<Shared>) {
     match (a, b) {
-        (Value::Object(a), Value::Object(b)) => a.iter().filter_map(|(key, a)| Some(different_values(a, b.get(key)?))).sum(),
-        _ => usize::from(a != b),
+        (Value::Object(a), Value::Object(b)) => {
+            for (key, a) in a {
+                if let Some(b) = b.get(key).filter(|_| !mod_names::is_own_entry(file, place, key)) {
+                    different_values(file, &format!("{place} {key}"), a, b, found);
+                }
+            }
+        }
+        _ if a != b => {
+            let short = |value: &Value| {
+                let text = value.to_string();
+                if text.chars().count() <= MAX_VALUE { text } else { text.chars().take(MAX_VALUE).chain("...".chars()).collect() }
+            };
+            found.push(Shared { place: place.into(), values: Some((short(a), short(b))) });
+        }
+        _ => {}
     }
 }
 
@@ -140,12 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn versions_and_levels_are_compared_as_numbers() {
-        assert_eq!(compare("v1.10", "1.9.3"), Some(Ordering::Greater));
-        assert_eq!(compare("1.0", "v1"), Some(Ordering::Equal));
-        assert_eq!((compare("1.0-beta", "1.0"), compare("", "1")), (None, None));
-        assert_eq!(requirement("other >= 1.2"), ("other", Some("1.2")));
-        assert_eq!(requirement("other"), ("other", None));
+    fn another_level_is_explained() {
         assert!(api_problem(MOD_API).is_none());
         assert!(api_problem(MOD_API + 1).unwrap().contains("update the game"));
         assert!(api_problem(OLDEST_MOD_API - 1).is_some());
@@ -156,6 +165,14 @@ mod tests {
         let value = |text: &str| serde_json::from_str::<Value>(text).unwrap();
         let a = value(r#"{"schema":"x","items":{"0001":{"price":1,"attack":2},"0002":{"price":3}}}"#);
         let b = value(r#"{"schema":"x","items":{"0001":{"price":9,"defense":2},"0002":{"price":3}}}"#);
-        assert_eq!(different_values(&a, &b), 1);
+        let list = |file: &str, a: &Value, b: &Value| {
+            let mut found = Vec::new();
+            different_values(file, file, a, b, &mut found);
+            found.iter().map(Shared::to_string).collect::<Vec<_>>()
+        };
+        assert_eq!(list("data/items.json", &a, &b), ["data/items.json items 0001 price: 1 / 9"]);
+        // New effects with the same name are two effects.
+        let effects = |chance: &str| value(&format!(r#"{{"effects":{{"venom":{{"chance":"{chance}"}},"0063":{{"chance":"{chance}"}}}}}}"#));
+        assert_eq!(list("data/effects.json", &effects("hit"), &effects("always")), [r#"data/effects.json effects 0063 chance: "hit" / "always""#]);
     }
 }

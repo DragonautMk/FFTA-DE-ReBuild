@@ -539,7 +539,8 @@ use crate::debug_control::ReplayMode as ReplayKind;
 
 /// What a download or a check of the mods brought. `true` marks a check nobody asked for.
 enum ModsDone {
-    Added(Result<Vec<String>, String>),
+    /// Ready to install once the player has seen what it is.
+    Ready(Result<crate::mod_plan::Plan, String>),
     Checked(Result<crate::mod_links::Outcome, String>, bool),
     Updated(Result<crate::mod_links::Outcome, String>),
 }
@@ -578,6 +579,7 @@ struct PlayApp {
     mods_report: String,
     mods_changed: bool,
     mods_job: Option<std::sync::mpsc::Receiver<ModsDone>>,
+    mods_plan: Option<crate::mod_plan::Plan>,
     /// When to ask about the next few mods.
     mods_next_check: Instant,
     /// While the game starts with mods.
@@ -3202,6 +3204,7 @@ impl PlayApp {
 
     /// Read the folder again: the player may have added a mod since the last time.
     fn refresh_mods(&mut self) {
+        const LISTED_VALUES: usize = 20;
         let folder = self.mods_folder.clone();
         let (entries, note) = match folder.as_deref().map(|folder| (folder, crate::mods::installed(folder))) {
             Some((folder, Ok(found))) => {
@@ -3211,6 +3214,7 @@ impl PlayApp {
                 self.menu.set_mod_updates(updates, crate::mod_links::automatic(folder));
                 let (profiles, active) = crate::mods::profiles(folder).unwrap_or_default();
                 self.menu.set_mod_profiles(profiles.into_iter().map(|(_, name)| name).collect(), active);
+                let lacks: Vec<_> = found.iter().map(|one| crate::mod_plan::lacks(one, &found)).collect();
                 let labels: Vec<_> = found.iter().map(|found| found.label.clone()).collect();
                 let entry = |(at, found): (usize, crate::mods::Installed)| {
                     // After a change the report no longer says what the next start will do.
@@ -3224,16 +3228,21 @@ impl PlayApp {
                     details.extend(Some(found.description.clone()).filter(|text| !text.is_empty()));
                     if found.problem.is_none() {
                         details.push(self.menu_text("Changes: {areas}", &[("areas", found.changes().join(", "))]));
-                        for (other, count) in overlaps.get(&at).into_iter().flatten() {
-                            details.push(self.menu_text("Differs from {mod} in {count} value(s); the later mod wins", &[("mod", labels[*other].clone()), ("count", count.to_string())]));
-                        }
-                        if found.api.is_none() {
-                            details.push(self.menu_text("This mod does not declare its mod API level.", &[]));
+                        if lacks[at] {
+                            details.push(self.menu_text("Needs: {mods}", &[("mods", found.requires.iter().map(|need| need.to_string()).collect::<Vec<_>>().join(", "))]));
                         }
                     }
                     details.extend(shown.map(|shown| shown.link.clone()));
+                    // Info shows these below the rest.
+                    for (other, values) in overlaps.get(&at).into_iter().flatten() {
+                        details.push(self.menu_text("Differs from {mod} in {count} value(s); the later mod wins", &[("mod", labels[*other].clone()), ("count", values.len().to_string())]));
+                        details.extend(values.iter().take(LISTED_VALUES).map(|value| format!("  {value}")));
+                        if values.len() > LISTED_VALUES {
+                            details.push(self.menu_text("  and {count} more", &[("count", (values.len() - LISTED_VALUES).to_string())]));
+                        }
+                    }
                     let details = details.join("\n");
-                    menu::ModEntry { title: found.label, details, enabled: found.enabled, previous: crate::mod_links::has_previous(folder, &found.id) }
+                    menu::ModEntry { title: found.label, details, enabled: found.enabled, previous: crate::mod_links::has_previous(folder, &found.id), lacks: lacks[at] }
                 };
                 let note = self.menu_text("Mod API {level} · mods folder: {folder}", &[("level", crate::mod_info::MOD_API.to_string()), ("folder", folder.display().to_string())]);
                 (found.into_iter().enumerate().map(entry).collect(), note)
@@ -3275,13 +3284,17 @@ impl PlayApp {
         }
     }
 
-    /// Change the folder of mods in a way that only the next start sees.
     fn edit_mods(&mut self, action: impl FnOnce(&Path) -> Result<(), String>) {
+        self.try_edit_mods(action);
+    }
+
+    /// Change the folder of mods in a way that only the next start sees. Returns whether it did.
+    fn try_edit_mods(&mut self, action: impl FnOnce(&Path) -> Result<(), String>) -> bool {
         // A download writes in the same folder.
         if self.mods_job.is_some() {
             self.menu.session_result(self.menu_text("Wait for the current mod download.", &[]));
             self.menu_dirty = true;
-            return;
+            return false;
         }
         let mut changed = false;
         self.mods_result(|folder| action(folder).inspect(|_| changed = true));
@@ -3289,6 +3302,7 @@ impl PlayApp {
             (self.mods_changed, self.mods_confirmed) = (true, false);
             self.menu.session_result(self.menu_text("Changed. Restart with these mods to apply it.", &[]));
         }
+        changed
     }
 
     /// Do something quick with one mod of the list.
@@ -3335,7 +3349,59 @@ impl PlayApp {
             return;
         }
         let message = self.menu_text("Downloading {link}", &[("link", link.clone())]);
-        self.start_mods_job(message, move |folder| ModsDone::Added(crate::mod_links::add(&crate::mod_links::Curl, folder, &link)));
+        self.start_mods_job(message, move |folder| ModsDone::Ready(crate::mod_plan::prepare(&crate::mod_links::Curl, folder, &link)));
+    }
+
+    /// Look for the mods that one of the list needs.
+    fn complete_mod(&mut self, index: u8) {
+        let Some(id) = self.mods_folder.as_deref().and_then(|folder| Some(crate::mods::installed(folder).ok()?.get(usize::from(index))?.id.clone())) else { return };
+        let message = self.menu_text("Looking for the mods it needs", &[]);
+        self.start_mods_job(message, move |folder| ModsDone::Ready(crate::mod_plan::prepare_needs(&crate::mod_links::Curl, folder, &id)));
+    }
+
+    /// Show what an installation would do, and wait for the answer.
+    fn offer_mods(&mut self, plan: crate::mod_plan::Plan) -> String {
+        if plan.is_empty() {
+            return plan.missing.first().cloned().unwrap_or_else(|| self.menu_text("Nothing is missing.", &[]));
+        }
+        let mut details = Vec::new();
+        for planned in &plan.mods {
+            let before = planned.before.as_ref().map(|before| format!(" ({before})")).unwrap_or_default();
+            details.push(format!("{}{before}: {}", planned.new.title, planned.new.description));
+        }
+        if !plan.turned_on.is_empty() {
+            details.push(self.menu_text("Turns on: {mods}", &[("mods", plan.turned_on.join(", "))]));
+        }
+        details.extend(plan.missing.iter().cloned());
+        for (label, count) in &plan.shared {
+            details.push(self.menu_text("Differs from {mod} in {count} value(s); the later mod wins", &[("mod", label.clone()), ("count", count.to_string())]));
+        }
+        let mut titles = plan.titles();
+        titles.extend(plan.turned_on.iter().cloned());
+        // The first is the one asked for; the line has room for no more.
+        let more = if titles.len() > 1 { format!(" +{}", titles.len() - 1) } else { String::new() };
+        self.menu.set_mod_ready(Some((format!("{}{more}", titles[0]), details.join("\n"))));
+        self.mods_plan = Some(plan);
+        String::new()
+    }
+
+    fn install_mods(&mut self, yes: bool) {
+        // A check in the background: the offer stays until it ends.
+        if yes && self.mods_job.is_some() {
+            self.menu.session_result(self.menu_text("Wait for the current mod download.", &[]));
+            self.menu_dirty = true;
+            return;
+        }
+        self.menu.set_mod_ready(None);
+        self.menu_dirty = true;
+        let Some(plan) = self.mods_plan.take().filter(|_| yes) else { return };
+        let (titles, several) = (plan.titles(), plan.several());
+        if self.try_edit_mods(|folder| plan.install(folder)) && !titles.is_empty() {
+            self.menu.session_result(match several {
+                false => self.menu_text("Installed: {mods}. Restart with these mods to play it.", &[("mods", titles.join(", "))]),
+                true => self.menu_text("Installed {count} mods. Turn on the ones you want.", &[("count", titles.len().to_string())]),
+            });
+        }
     }
 
     /// Use the network away from the game. An empty message stays out of the menu.
@@ -3375,29 +3441,33 @@ impl PlayApp {
         let done = match done {
             Ok(done) => done,
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(_) => ModsDone::Added(Err("the download stopped unexpectedly".into())),
+            Err(_) => ModsDone::Ready(Err("the download stopped unexpectedly".into())),
         };
         self.mods_job = None;
+        let done = match done {
+            ModsDone::Ready(Ok(plan)) => {
+                let message = self.offer_mods(plan);
+                self.menu.session_result(message);
+                self.menu_dirty = true;
+                return;
+            }
+            other => other,
+        };
         let failed = |error: String| self.menu_text("Cannot change mods: {error}", &[("error", error)]);
         let outcome = |result: Result<crate::mod_links::Outcome, String>, key: &str, nothing: &str| match result {
-            Ok(outcome) if outcome.titles.is_empty() && outcome.errors.is_empty() && outcome.waiting == 0 => self.menu_text(nothing, &[]),
+            Ok(outcome) if outcome.titles.is_empty() && outcome.errors.is_empty() && outcome.held.is_empty() && outcome.waiting == 0 => self.menu_text(nothing, &[]),
             Ok(outcome) => {
                 let done = (!outcome.titles.is_empty()).then(|| self.menu_text(key, &[("mods", outcome.titles.join(", "))]));
                 let waiting = (outcome.waiting > 0).then(|| self.menu_text("{count} mod(s) left for later, to respect the limits of their sites.", &[("count", outcome.waiting.to_string())]));
-                done.into_iter().chain(waiting).chain(outcome.errors.into_iter().map(failed)).collect::<Vec<_>>().join(" · ")
+                let held = (!outcome.held.is_empty()).then(|| self.menu_text("Held back for other mods: {mods}", &[("mods", outcome.held.join(", "))]));
+                done.into_iter().chain(held).chain(waiting).chain(outcome.errors.into_iter().map(failed)).collect::<Vec<_>>().join(" · ")
             }
             Err(error) => failed(error),
         };
         let mut changed = false;
         let message = match done {
-            ModsDone::Added(Ok(titles)) => {
-                changed = true;
-                match &titles[..] {
-                    [title] => self.menu_text("Installed: {mods}. Restart with these mods to play it.", &[("mods", title.clone())]),
-                    _ => self.menu_text("Installed {count} mods. Turn on the ones you want.", &[("count", titles.len().to_string())]),
-                }
-            }
-            ModsDone::Added(Err(error)) => failed(error),
+            ModsDone::Ready(Ok(_)) => return,
+            ModsDone::Ready(Err(error)) => failed(error),
             // Without a connection the game should not complain.
             ModsDone::Checked(Err(error), true) => {
                 eprintln!("Mod updates were not checked: {error}");
@@ -4884,6 +4954,9 @@ impl PlayApp {
                     menu::MenuAction::ChooseAssetFolder => self.choose_asset_folder(),
                     menu::MenuAction::ToggleMod(index) => self.change_mod(index.into(), None),
                     menu::MenuAction::MoveMod(index, later) => self.change_mod(index.into(), Some(later)),
+                    menu::MenuAction::CompleteMod(index) => self.complete_mod(index),
+                    menu::MenuAction::InstallMod => self.install_mods(true),
+                    menu::MenuAction::CancelMod => self.install_mods(false),
                     menu::MenuAction::RestoreMod(index) => self.edit_mod(index, |folder, id| crate::mod_links::restore(folder, id).map(|_| ())),
                     menu::MenuAction::RemoveMod(index) => self.edit_mod(index, |folder, id| crate::mod_links::remove(folder, id).map(|_| ())),
                     menu::MenuAction::UseModProfile(index) => self.edit_mods(|folder| match crate::mods::profiles(folder)?.0.get(usize::from(index)) {
@@ -4899,7 +4972,7 @@ impl PlayApp {
                     },
                     menu::MenuAction::UpdateMods => {
                         let message = self.menu_text("Installing mod updates", &[]);
-                        self.start_mods_job(message, |folder| ModsDone::Updated(crate::mod_links::update(&crate::mod_links::Curl, folder, None)));
+                        self.start_mods_job(message, |folder| ModsDone::Updated(crate::mod_plan::update(&crate::mod_links::Curl, folder, None)));
                     },
                     menu::MenuAction::ToggleModChecks => self.mods_result(|folder| crate::mod_links::set_automatic(folder, !crate::mod_links::automatic(folder))),
                     menu::MenuAction::OpenModsFolder => self.mods_result(crate::mod_links::open_folder),
@@ -5939,6 +6012,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         mods_report,
         mods_changed: false,
         mods_job: None,
+        mods_plan: None,
         mods_next_check: Instant::now(),
         mods_start,
         mods_confirmed: false,

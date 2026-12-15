@@ -2,8 +2,9 @@
 //! service, or an archive. The link is kept, so that later versions are found without the player
 //! looking for them. Nothing here runs anything from a mod: only its data files are kept.
 use crate::mod_archive;
-use crate::mod_info;
 use crate::mod_pace::{last_answer, Failure, Host, Paced};
+use crate::mod_plan::{self, Wish};
+use crate::mod_versions;
 use crate::mods;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -95,7 +96,7 @@ impl Net for Curl {
 }
 
 /// Authors can try a link on their own computer; everything else must be encrypted.
-fn is_local(url: &str) -> bool {
+pub(crate) fn is_local(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://") else { return false };
     let host = rest.split('/').next().unwrap_or_default();
     let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
@@ -179,7 +180,7 @@ pub fn is_link(text: &str) -> bool {
 }
 
 /// Branches and tags of a repository with the commits they point to.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct References {
     head: Option<String>,
     main: Option<String>,
@@ -230,20 +231,27 @@ fn references(bytes: &[u8]) -> Result<References, String> {
 
 /// One version that can be downloaded.
 #[derive(Clone, Debug, PartialEq)]
-struct Release {
+pub(crate) struct Release {
     /// For people: a tag, or a branch with its commit.
-    label: String,
+    pub(crate) label: String,
     /// The tag, when there is one to compare.
-    tag: Option<String>,
+    pub(crate) tag: Option<String>,
     /// Commit, or the mark a server gives to a file. Another one means other content.
-    revision: String,
+    pub(crate) revision: String,
     /// Addresses to try, since services differ.
-    archives: Vec<String>,
+    pub(crate) archives: Vec<String>,
     /// Folder named by the link.
-    path: String,
+    pub(crate) path: String,
 }
 
-fn latest(net: &dyn Net, link: &Link) -> Result<Release, Failure> {
+/// What is behind a link now.
+#[derive(Clone)]
+enum Seen {
+    File(Release),
+    Repository(References),
+}
+
+fn look(net: &dyn Net, link: &Link) -> Result<Seen, Failure> {
     match link {
         Link::Archive { url } => {
             let headers = net.head(url)?;
@@ -255,23 +263,35 @@ fn latest(net: &dyn Net, link: &Link) -> Result<Release, Failure> {
             let date = value("last-modified");
             let mark = value("etag").or(date.clone()).or(value("content-length")).unwrap_or_default();
             let label = date.unwrap_or_else(|| "file".into());
-            Ok(Release { label, tag: None, revision: mark, archives: vec![url.clone()], path: String::new() })
+            Ok(Seen::File(Release { label, tag: None, revision: mark, archives: vec![url.clone()], path: String::new() }))
         }
-        Link::Repository { url, follow } => {
+        Link::Repository { url, .. } => {
             let ask = |end: &str| net.get(&format!("{url}{end}/info/refs?service=git-upload-pack"), MAX_REFERENCES_BYTES).and_then(|bytes| Ok(references(&bytes)?));
             // Some services only know one of the two names. A second question is only worth it there.
             let known = TWO_NAMES.contains(&site(url).as_str());
             let found = ask(".git").or_else(|first| if known || !first.answered || first.wait.is_some() { Err(first) } else { ask("").map_err(|_| first) });
-            let found = found.map_err(|e| e.within(|text| format!("no public repository answers at {url} ({text})")))?;
+            found.map(Seen::Repository).map_err(|e| e.within(|text| format!("no public repository answers at {url} ({text})")))
+        }
+    }
+}
+
+/// The version to use: the one that the link names, or else the highest that all `wishes` accept.
+fn choose(seen: &Seen, link: &Link, wishes: &[Wish]) -> Result<Release, Failure> {
+    match (seen, link) {
+        (Seen::File(release), _) => Ok(release.clone()),
+        (Seen::Repository(_), Link::Archive { .. }) => unreachable!("an archive is not a repository"),
+        (Seen::Repository(found), Link::Repository { url, follow }) => {
             let branch = |name: &str, commit: &String| format!("{name} {}", &commit[..8]);
             let (label, tag, revision, path) = match follow {
                 Follow::Latest => {
-                    let versions = found.tags.iter().filter(|(tag, _)| mod_info::compare(tag, tag).is_some());
-                    let highest = versions.max_by(|(a, _), (b, _)| mod_info::compare(a, b).unwrap_or(Ordering::Equal));
+                    let versions: Vec<_> = found.tags.iter().filter(|(tag, _)| mod_versions::compare(tag, tag).is_some()).collect();
+                    let fit = versions.iter().filter(|(tag, _)| wishes.iter().all(|(_, need)| need.fits(tag)));
+                    let highest = fit.max_by(|(a, _), (b, _)| mod_versions::compare(a, b).unwrap_or(Ordering::Equal));
                     match highest {
-                        Some((tag, commit)) => (tag.clone(), Some(tag.clone()), commit.clone(), String::new()),
+                        Some((tag, commit)) => (tag.to_string(), Some(tag.to_string()), commit.to_string(), String::new()),
+                        None if !versions.is_empty() => return Err(format!("no release at {url} fits: {}", mod_plan::explain(wishes)).into()),
                         None => {
-                            let commit = found.head.ok_or("the repository is empty")?;
+                            let commit = found.head.clone().ok_or("the repository is empty")?;
                             (branch(found.main.as_deref().unwrap_or("main"), &commit), None, commit, String::new())
                         }
                     }
@@ -308,35 +328,35 @@ fn latest(net: &dyn Net, link: &Link) -> Result<Release, Failure> {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-struct Origin {
+pub(crate) struct Origin {
     /// As the player gave it.
-    link: String,
+    pub(crate) link: String,
     /// Folder of the mod in the repository or archive.
     #[serde(default)]
-    path: String,
+    pub(crate) path: String,
     /// What is installed.
-    label: String,
+    pub(crate) label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    tag: Option<String>,
-    revision: String,
+    pub(crate) tag: Option<String>,
+    pub(crate) revision: String,
     /// When its site may be asked again, in seconds since 1970, is `CHECK_EVERY_SECONDS` later.
     #[serde(default)]
-    checked: u64,
+    pub(crate) checked: u64,
     /// Later version found by the last check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    available: Option<String>,
+    pub(crate) available: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-struct Links {
+pub(crate) struct Links {
     /// Look for updates when the game starts.
     #[serde(default = "yes")]
-    automatic: bool,
+    pub(crate) automatic: bool,
     #[serde(default)]
-    mods: BTreeMap<String, Origin>,
+    pub(crate) mods: BTreeMap<String, Origin>,
     /// What each site was asked lately. It is kept, so that restarts do not start from zero.
     #[serde(default)]
-    hosts: BTreeMap<String, Host>,
+    pub(crate) hosts: BTreeMap<String, Host>,
 }
 fn yes() -> bool {
     true
@@ -347,7 +367,7 @@ impl Default for Links {
     }
 }
 
-fn read_links(folder: &Path) -> Result<Links, String> {
+pub(crate) fn read_links(folder: &Path) -> Result<Links, String> {
     let path = folder.join(LINKS);
     if !path.exists() {
         return Ok(Links::default());
@@ -357,7 +377,7 @@ fn read_links(folder: &Path) -> Result<Links, String> {
 }
 
 /// Change the saved links. A check in the background and the menu can both do it.
-fn edit_links(folder: &Path, change: impl FnOnce(&mut Links)) -> Result<(), String> {
+pub(crate) fn edit_links(folder: &Path, change: impl FnOnce(&mut Links)) -> Result<(), String> {
     static WRITING: Mutex<()> = Mutex::new(());
     let _guard = WRITING.lock().unwrap_or_else(|error| error.into_inner());
     let mut links = read_links(folder)?;
@@ -443,13 +463,14 @@ pub fn check_is_due(folder: &Path) -> bool {
 }
 
 /// Download one version into a new hidden folder. Returns it with the folders of the mods in it.
-fn download(net: &dyn Net, folder: &Path, release: &Release) -> Result<(tempfile::TempDir, Vec<String>), Failure> {
-    let mut error = Failure::from("there is nothing to download");
+pub(crate) fn download(net: &dyn Net, folder: &Path, release: &Release) -> Result<(tempfile::TempDir, Vec<String>), Failure> {
+    // The first address is the usual one, so its answer tells more than those of the others.
+    let mut error = None;
     let files = release.archives.iter().find_map(|url| {
         let found = net.get(url, MAX_ARCHIVE_BYTES).and_then(|bytes| Ok(mod_archive::unpack(&bytes).map_err(|e| format!("{url}: {e}"))?));
-        found.map_err(|e| error = e).ok()
+        found.map_err(|e| error.get_or_insert(e).wait).ok()
     });
-    let files = files.ok_or(error)?;
+    let files = files.ok_or_else(|| error.unwrap_or("there is nothing to download".into()))?;
     create(folder)?;
     let place = tempfile::Builder::new().prefix(".incoming-").tempdir_in(folder).map_err(|e| format!("Cannot create a folder in {}: {e}", folder.display()))?;
     let inside = |path: &str| release.path.is_empty() || path == release.path || path.starts_with(&format!("{}/", release.path));
@@ -476,7 +497,7 @@ fn download(net: &dyn Net, folder: &Path, release: &Release) -> Result<(tempfile
 }
 
 /// Put a downloaded mod in its place. The version before is kept in a hidden folder.
-fn replace(folder: &Path, id: &str, new: &Path, target: &Path) -> Result<(), String> {
+pub(crate) fn replace(folder: &Path, id: &str, new: &Path, target: &Path) -> Result<(), String> {
     let error = |e: std::io::Error| format!("Cannot replace {}: {e}", target.display());
     let before = folder.join(PREVIOUS).join(id);
     let existed = target.exists();
@@ -500,53 +521,19 @@ fn place_of(folder: &Path, id: &str) -> Result<Option<PathBuf>, String> {
     Ok(found.map(|found| found.folder))
 }
 
-/// Add the mods behind a link and keep it. A single one is turned on; from a set, the player
-/// chooses. Returns their titles.
-pub fn add(net: &dyn Net, folder: &Path, text: &str) -> Result<Vec<String>, String> {
-    let text = text.trim();
-    let net = &Paced { net, folder, automatic: false };
-    let release = latest(net, &parse(text)?)?;
-    let (place, paths) = download(net, folder, &release)?;
-    let links = read_links(folder)?;
-    let mut ready: Vec<(String, String, String)> = Vec::new();
-    for path in &paths {
-        let (id, title) = mods::check_new(&place.path().join(path)).map_err(|e| if paths.len() > 1 { format!("{path}: {e}") } else { e }.replace(&*place.path().to_string_lossy(), ""))?;
-        if links.mods.get(&id).is_some_and(|origin| origin.link == text) && place_of(folder, &id)?.is_some() {
-            return Err(format!("{title} is already installed from this link; check for updates instead"));
-        }
-        if place_of(folder, &id)?.is_some() || folder.join(&id).exists() {
-            return Err(format!("there is already a mod with the id {id:?}; remove its folder first"));
-        }
-        if ready.iter().any(|(_, other, _)| *other == id) {
-            return Err(format!("two mods in it have the id {id:?}"));
-        }
-        ready.push((path.clone(), id, title));
-    }
-    let alone = ready.len() == 1;
-    let mut titles = Vec::new();
-    for (path, id, title) in ready {
-        replace(folder, &id, &place.path().join(&path), &folder.join(&id))?;
-        let origin = Origin { link: text.into(), path, label: release.label.clone(), tag: release.tag.clone(), revision: release.revision.clone(), checked: now(), available: None };
-        edit_links(folder, |links| {
-            links.mods.insert(id.clone(), origin);
-        })?;
-        mods::set_enabled(folder, &id, alone)?;
-        titles.push(title);
-    }
-    Ok(titles)
-}
-
 /// What a check or an update did.
 #[derive(Debug, Default, PartialEq)]
 pub struct Outcome {
     /// Titles with a later version, or that were updated.
     pub titles: Vec<String>,
     pub errors: Vec<String>,
+    /// Later versions that another mod does not accept, with the reason.
+    pub held: Vec<String>,
     /// Mods left for later, because their site was asked enough for now.
     pub waiting: usize,
 }
 impl Outcome {
-    fn failed(&mut self, label: &str, failure: Failure) {
+    pub(crate) fn failed(&mut self, label: &str, failure: Failure) {
         match failure.wait {
             Some(_) => self.waiting += 1,
             None => self.errors.push(format!("{label}: {failure}")),
@@ -556,30 +543,51 @@ impl Outcome {
 
 /// The later version, if there is one. A tag that went back is not an update.
 fn later(origin: &Origin, release: &Release) -> bool {
-    let back = origin.tag.as_ref().zip(release.tag.as_ref()).is_some_and(|(old, new)| mod_info::compare(new, old) == Some(Ordering::Less));
+    let back = origin.tag.as_ref().zip(release.tag.as_ref()).is_some_and(|(old, new)| mod_versions::compare(new, old) == Some(Ordering::Less));
     !release.revision.is_empty() && release.revision != origin.revision && !back
 }
 
-/// Ask each link once, even when several mods share it.
-struct Asked<'a> {
-    net: &'a dyn Net,
-    answers: BTreeMap<String, Result<Release, Failure>>,
+/// The later version that the other mods accept. One that they do not goes to `held`.
+pub(crate) fn later_release(asked: &mut Asked, found: &mods::Installed, origin: &Origin, wishes: &[Wish], held: &mut Vec<String>) -> Result<Option<Release>, Failure> {
+    let newest = asked.release(&origin.link, &[])?;
+    if !later(origin, &newest) {
+        return Ok(None);
+    }
+    let fit = if wishes.is_empty() { Some(newest.clone()) } else { asked.release(&origin.link, wishes).ok().filter(|release| later(origin, release)) };
+    if fit.is_none() {
+        held.push(format!("{} -> {} ({})", found.label, newest.label, mod_plan::explain(wishes)));
+    }
+    Ok(fit)
+}
+
+/// Asks each link once, even when several mods share it.
+pub(crate) struct Asked<'a> {
+    pub(crate) net: &'a dyn Net,
+    answers: BTreeMap<String, Result<(Link, Seen), Failure>>,
     /// Sites that cannot be reached now; the next link would only wait for the same.
     silent: BTreeMap<String, Failure>,
 }
-impl Asked<'_> {
-    fn release(&mut self, link: &str) -> Result<Release, Failure> {
-        if let Some(answer) = self.answers.get(link) {
-            return answer.clone();
-        }
+impl<'a> Asked<'a> {
+    pub(crate) fn new(net: &'a dyn Net) -> Self {
+        Self { net, answers: BTreeMap::new(), silent: BTreeMap::new() }
+    }
+    pub(crate) fn release(&mut self, link: &str, wishes: &[Wish]) -> Result<Release, Failure> {
+        let (parsed, seen) = match self.answers.get(link) {
+            Some(answer) => answer.clone(),
+            None => self.ask(link),
+        }?;
+        choose(&seen, &parsed, wishes)
+    }
+    fn ask(&mut self, link: &str) -> Result<(Link, Seen), Failure> {
         let name = site(link);
         if let Some(failure) = self.silent.get(&name) {
             return Err(failure.clone());
         }
-        let answer = parse(link).map_err(|e| Failure { answered: true, ..e.into() }).and_then(|link| latest(self.net, &link));
-        if let Err(failure) = answer.as_ref().map_err(Clone::clone).map(|_| ()) {
+        let parsed = parse(link).map_err(|e| Failure { answered: true, ..e.into() });
+        let answer = parsed.and_then(|link| look(self.net, &link).map(|seen| (link, seen)));
+        if let Err(failure) = &answer {
             if !failure.answered && failure.wait.is_none() {
-                self.silent.insert(name, failure);
+                self.silent.insert(name, failure.clone());
             }
         }
         self.answers.insert(link.into(), answer.clone());
@@ -594,10 +602,12 @@ impl Asked<'_> {
 pub fn check(net: &dyn Net, folder: &Path, automatic: bool) -> Result<Outcome, String> {
     let links = read_links(folder)?;
     let net = &Paced { net, folder, automatic };
-    let mut asked = Asked { net, answers: BTreeMap::new(), silent: BTreeMap::new() };
+    let mut asked = Asked::new(net);
     let mut outcome = Outcome::default();
     let chosen = automatic.then(|| batch(&links, now()));
     let mut found = mods::installed(folder)?;
+    let in_profiles = mods::in_profiles(folder)?;
+    let wishes: BTreeMap<String, Vec<Wish>> = found.iter().map(|one| (one.id.clone(), mod_plan::wishes(&found, &in_profiles, &one.id, &[]))).collect();
     if let Some(ids) = &chosen {
         // One whose folder is gone must not stay first in the queue.
         let missing: Vec<_> = ids.iter().filter(|id| !found.iter().any(|found| found.id == **id)).collect();
@@ -608,10 +618,10 @@ pub fn check(net: &dyn Net, folder: &Path, automatic: bool) -> Result<Outcome, S
     found.sort_by_key(|found| links.mods.get(&found.id).map_or(u64::MAX, |origin| origin.checked));
     for found in found {
         let (result, saved) = match (links.mods.get(&found.id), &found.source) {
-            (Some(origin), _) => (asked.release(&origin.link).map(|release| later(origin, &release).then_some(release.label)), true),
+            (Some(origin), _) => (later_release(&mut asked, &found, origin, &wishes[&found.id], &mut outcome.held).map(|release| release.map(|release| release.label)), true),
             (None, Some(source)) if !automatic && found.problem.is_none() => {
-                let newer = |tag: &String| mod_info::compare(tag, &found.version) == Some(Ordering::Greater);
-                (asked.release(source).map(|release| release.tag.filter(newer)), false)
+                let newer = |tag: &String| mod_versions::compare(tag, &found.version) == Some(Ordering::Greater);
+                (asked.release(source, &wishes[&found.id]).map(|release| release.tag.filter(newer)), false)
             }
             _ => continue,
         };
@@ -630,47 +640,6 @@ pub fn check(net: &dyn Net, folder: &Path, automatic: bool) -> Result<Outcome, S
             Ok(None) => {}
             Err(failure) => outcome.failed(&found.label, failure),
         }
-    }
-    Ok(outcome)
-}
-
-/// Install the later versions that a check found, or look at the one mod with this ID. Nothing
-/// else is asked. One that fails keeps its current version.
-pub fn update(net: &dyn Net, folder: &Path, only: Option<&str>) -> Result<Outcome, String> {
-    let links = read_links(folder)?;
-    let net = &Paced { net, folder, automatic: false };
-    let mut asked = Asked { net, answers: BTreeMap::new(), silent: BTreeMap::new() };
-    let mut outcome = Outcome::default();
-    for found in mods::installed(folder)? {
-        let Some(origin) = links.mods.get(&found.id).filter(|origin| only.map_or(origin.available.is_some(), |id| id == found.id)) else { continue };
-        let mut install = || -> Result<Option<String>, Failure> {
-            let release = asked.release(&origin.link)?;
-            if !later(origin, &release) {
-                edit_links(folder, |links| if let Some(origin) = links.mods.get_mut(&found.id) { origin.available = None })?;
-                return Ok(None);
-            }
-            let (place, _) = download(net, folder, &release)?;
-            let new = place.path().join(&origin.path);
-            let (id, title) = mods::check_new(&new).map_err(|e| e.replace(&*place.path().to_string_lossy(), ""))?;
-            if id != found.id {
-                return Err(format!("the new version has another id, {id:?}").into());
-            }
-            replace(folder, &id, &new, &found.folder)?;
-            edit_links(folder, |links| {
-                if let Some(origin) = links.mods.get_mut(&id) {
-                    (origin.label, origin.tag, origin.revision) = (release.label, release.tag, release.revision);
-                    (origin.checked, origin.available) = (now(), None);
-                }
-            })?;
-            Ok(Some(title))
-        };
-        match install() {
-            Ok(title) => outcome.titles.extend(title),
-            Err(failure) => outcome.failed(&found.label, failure),
-        }
-    }
-    if let Some(id) = only.filter(|id| !links.mods.contains_key(*id)) {
-        return Err(format!("no mod with the id {id:?} came from a link"));
     }
     Ok(outcome)
 }
@@ -704,8 +673,8 @@ pub fn has_previous(folder: &Path, id: &str) -> bool {
 pub fn restore(folder: &Path, id: &str) -> Result<String, String> {
     let before = folder.join(PREVIOUS).join(id);
     // The name comes from the command line: it must be a mod kept there, not another folder.
-    let (found, title) = mods::check_new(&before).map_err(|_| format!("there is no earlier version of {id:?}"))?;
-    if found != id {
+    let found = mods::check_new(&before).map_err(|_| format!("there is no earlier version of {id:?}"))?;
+    if found.id != id {
         return Err(format!("there is no earlier version of {id:?}"));
     }
     let target = place_of(folder, id)?.unwrap_or_else(|| folder.join(id));
@@ -715,7 +684,7 @@ pub fn restore(folder: &Path, id: &str) -> Result<String, String> {
         let _ = std::fs::rename(&aside, &before);
         return Err(error);
     }
-    Ok(title)
+    Ok(found.title)
 }
 
 /// Show the folder in the file manager of the system, after creating it if needed.
@@ -737,4 +706,4 @@ pub fn open_folder(folder: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 #[path = "mod_links_tests.rs"]
-mod tests;
+pub(crate) mod tests;

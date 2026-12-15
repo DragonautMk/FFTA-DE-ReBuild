@@ -28,6 +28,8 @@ pub struct ModEntry {
     pub enabled: bool,
     /// An earlier version can be brought back.
     pub previous: bool,
+    /// It needs other mods that are not active.
+    pub lacks: bool,
 }
 
 #[derive(Default)]
@@ -42,6 +44,8 @@ pub(super) struct Mods {
     profile: usize,
     /// What happened at startup, until the game closes.
     notice: String,
+    /// What is ready to be installed, and what the player should know about it.
+    ready: Option<(String, String)>,
 }
 
 impl Menu {
@@ -61,6 +65,19 @@ impl Menu {
     }
     pub fn set_mod_notice(&mut self, notice: String) {
         self.mods.notice = notice;
+    }
+    /// A download that waits for the player's answer, or none.
+    pub fn set_mod_ready(&mut self, ready: Option<(String, String)>) {
+        self.mods.ready = ready;
+        if self.page == Page::Mods && self.mods.ready.is_some() {
+            self.selected = self.rows().iter().position(|row| *row == Row::AddMod).unwrap_or(self.selected);
+        }
+    }
+    pub(super) fn add_choices(&self) -> Vec<(&'static str, MenuAction)> {
+        match self.mods.ready {
+            Some(_) => vec![("Install", MenuAction::InstallMod), ("Do not install", MenuAction::CancelMod)],
+            None => Vec::new(),
+        }
     }
     fn profile_name(&self, index: usize) -> String {
         self.mods.profiles.get(index).filter(|name| !name.is_empty()).cloned().unwrap_or_else(|| self.tr("Default profile").into())
@@ -91,6 +108,7 @@ impl Menu {
     pub(super) fn mod_label(&self, row: Row) -> Option<String> {
         match row {
             Row::UpdateMods => Some(self.mod_updates_label()),
+            Row::AddMod => self.mods.ready.as_ref().map(|(mods, _)| self.tr_format("Install {mods}", &[("mods", mods.clone())])),
             _ => self.mod_entry(row).map(|entry| entry.title.clone()),
         }
     }
@@ -126,6 +144,9 @@ impl Menu {
         if entry.enabled && index + 1 < active {
             choices.push(("Load later", MenuAction::MoveMod(number, true)));
         }
+        if entry.lacks {
+            choices.push(("Get what it needs", MenuAction::CompleteMod(number)));
+        }
         if entry.previous {
             choices.push(("Previous version", MenuAction::RestoreMod(number)));
         }
@@ -151,7 +172,11 @@ impl Menu {
         }
     }
     pub(super) fn mod_details(&self) -> &str {
-        let entry = self.rows().get(self.selected).and_then(|row| self.mod_entry(*row));
+        let row = self.rows().get(self.selected);
+        if let Some((_, details)) = self.mods.ready.as_ref().filter(|_| row == Some(&Row::AddMod)) {
+            return details;
+        }
+        let entry = row.and_then(|row| self.mod_entry(*row));
         entry.map(|entry| entry.details.as_str()).filter(|text| !text.is_empty()).unwrap_or(&self.mods.note)
     }
 }
@@ -166,7 +191,7 @@ mod tests {
         let (mut menu, mut av) = (Menu::new(true, true), AvConfig::default());
         menu.open(Page::Mods);
         assert_eq!(menu.rows(), ACTIONS);
-        let entry = |title: &str, details: &str, enabled| ModEntry { title: title.into(), details: details.into(), enabled, previous: title == "Second" };
+        let entry = |title: &str, details: &str, enabled| ModEntry { title: title.into(), details: details.into(), enabled, previous: title == "Second", lacks: title == "Third" };
         menu.set_mods(vec![entry("First", "", true), entry("Second", "It is broken.", false)], "Folder: x".into());
         let titles: Vec<_> = menu.rows().iter().filter_map(|row| menu.mod_entry(*row)).map(|m| m.title.as_str()).collect();
         assert_eq!((titles, menu.rows().len()), (vec!["First", "Second"], 2 + ACTIONS.len()));
@@ -205,7 +230,15 @@ mod tests {
         menu.handle(MenuInput::Down, &mut av);
         assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::MoveMod(1, false)));
         let choices = |menu: &Menu, index: usize| menu.mod_choices(menu.rows()[index]).len();
-        assert_eq!([choices(&menu, 0), choices(&menu, 1), choices(&menu, 2)], [3, 4, 2]);
+        assert_eq!([choices(&menu, 0), choices(&menu, 1), choices(&menu, 2)], [3, 4, 3]);
+        assert_eq!(menu.mod_choices(menu.rows()[2])[1].1, MenuAction::CompleteMod(2));
+        // A download waits for an answer, and the cursor goes there.
+        menu.set_mod_ready(Some(("Hats 1.0".into(), "New hats".into())));
+        assert_eq!((menu.mod_label(Row::AddMod).as_deref(), menu.mods_text().as_str()), (Some("Install Hats 1.0"), "New hats"));
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), None);
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::InstallMod));
+        menu.set_mod_ready(None);
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::AddMod));
         menu.set_mods(vec![ModEntry::default(); 100], String::new());
         assert_eq!(menu.rows().len(), LIMIT + ACTIONS.len());
         menu.selected = LIMIT + ACTIONS.len() - 1;

@@ -222,9 +222,14 @@ Mod handling:
 - [x] Install, update and the folder button under Wine, with a stand-in for `curl.exe`.
 - [x] Profiles with their own save, a copy before a save loses a mod, and a start without mods after a failed one.
 - [x] Remove a mod or bring back its previous version from the menu.
-- [ ] Show conflicts value by value in the menu, and what a mod is before it is installed.
-- [ ] `requires` with a link, to offer the missing mod.
-- [ ] `recomp mods new`, and schemas for editors.
+- [x] Show conflicts value by value in the menu, and what a mod is before it is installed.
+- [x] `requires` with exact versions and ranges, and a link to install the missing mod. Updates that another mod
+  does not accept are held back. [Rules](../modding.md#need-another-mod).
+- [x] Complete `mod.toml` required, with strict IDs and versions, before the first public mods.
+- [x] Names instead of fixed numbers for new songs, samples and effects. [Use](../modding.md#new-songs-sounds-and-effects).
+- [x] `recomp mods new`.
+- [ ] Schemas for editors.
+- [ ] Names for new instruments: MIDI files can only name them by number.
 - [ ] Real `curl.exe` and the mods page on Windows.
 - [ ] Comparison profiles with mods.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no

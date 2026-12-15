@@ -718,7 +718,7 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
                 Ok(())
             })
         } else if name.starts_with(audio_assets::SAMPLES_FOLDER) {
-            sample_number(name).ok_or("expected a four-digit sample number, like 0001.wav".into()).and_then(|id| {
+            sample_number(name).ok_or("expected a four-digit sample number, like 0001.wav, or a name for a new one, like bell.wav".into()).and_then(|id| {
                 edits.audio.samples.insert(id, asset_sounds::decode(bytes)?);
                 Ok(())
             })
@@ -727,7 +727,7 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
                 edits.audio.songs.insert(id, song);
             })
         } else if name.starts_with(audio_assets::SONGS_FOLDER) {
-            audio_assets::song_place(name).ok_or("expected a name like 0001.mid, 0001.wav or 0001_intro.wav".into()).and_then(|(id, intro)| {
+            audio_assets::song_place(name).ok_or("expected a name like 0001.mid, 0001.wav or 0001_intro.wav, or my-theme.wav for a new song".into()).and_then(|(id, intro)| {
                 let recording = edits.audio.recordings.entry(id).or_default();
                 *(if intro { &mut recording.intro } else { &mut recording.main }) = Some(asset_sounds::decode(bytes)?);
                 Ok(())

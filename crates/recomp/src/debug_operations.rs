@@ -186,7 +186,7 @@ pub(crate) fn menu_operation(action: &menu::MenuAction) -> Option<&'static str> 
         RestartRom => "runtime.restart",
         Resume => "runtime.continue",
         Changed(menu::Changed::Debug) => "saves.extended",
-        Quit | ToggleFastForward | ToggleEventConsole | ToggleUnitPanel | OpenCommandConsole | SwitchRom | ToggleMod(_) | MoveMod(..) | ApplyMods | RestoreMod(_) | RemoveMod(_) | UseModProfile(_) | NewModProfile | RemoveModProfile | AddMod | CheckModUpdates | UpdateMods | ToggleModChecks | OpenModsFolder | ChooseAssetFolder | ExtractData | Changed(_) | InputDevice(_) | ResetGamepad => return None,
+        Quit | ToggleFastForward | ToggleEventConsole | ToggleUnitPanel | OpenCommandConsole | SwitchRom | ToggleMod(_) | MoveMod(..) | ApplyMods | RestoreMod(_) | RemoveMod(_) | UseModProfile(_) | NewModProfile | RemoveModProfile | AddMod | InstallMod | CancelMod | CompleteMod(_) | CheckModUpdates | UpdateMods | ToggleModChecks | OpenModsFolder | ChooseAssetFolder | ExtractData | Changed(_) | InputDevice(_) | ResetGamepad => return None,
     })
 }
 

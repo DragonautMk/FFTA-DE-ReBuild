@@ -1,6 +1,6 @@
 # Making mods: what works today
 
-Status on December 14, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
+Status on December 15, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
@@ -16,7 +16,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
-| Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; two free places for new effects; which statuses stop or end each action and reaction |
+| Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -266,11 +266,32 @@ my-mod/
 ```
 
 The second file repeats for as long as the battle lasts. `music` in the exported `data/battles.json` tells the song of each battle. To add a
-song instead of replacing one, use a free number such as `0050.wav` or `0050.mid` and write it as the `music` of your battle.
-[All the rules](asset_pack.md#change-the-music).
+song instead of replacing one, [give it a name](#new-songs-sounds-and-effects). [All the rules](asset_pack.md#change-the-music).
 
-To make a new instrument, add its sound as `audio/samples/0300.wav` and describe it in `data/instruments.json`. Then choose its number as
+To make a new instrument, add its sound as `audio/samples/bell.wav` and describe it in `data/instruments.json`. Then choose the number of the instrument as
 the program of a channel. [Fields and example](asset_pack.md#change-an-instrument).
+
+### New songs, sounds and effects
+
+Things that the original does not have get a name instead of a number. Put `audio/songs/night-market.wav` in your mod and
+choose it by that name in `data/battles.json`:
+
+```json
+{ "schema": "ffta-battles-1", "battles": { "0004": { "music": "night-market" } } }
+```
+
+| New | Where it is | Where you choose it |
+|---|---|---|
+| Song | `audio/songs/<name>.mid` or `.wav`, with `<name>_intro.wav` for a part that plays once | `music` of a battle, `song` of `play_song` in an event |
+| Sample | `audio/samples/<name>.wav` | `sample` of an instrument |
+| Effect | `<name>` in `data/effects.json`, with all four fields | `effect_1` to `effect_4` of an ability |
+
+- A name begins with a letter and has `a-z`, `0-9`, `-` and `_`.
+- The game chooses a free number for each name when it puts the mods together, so two mods can both have a `night-market`.
+  `recomp assets check` prints the numbers.
+- A name counts only inside its own mod. Other mods cannot choose it.
+- All active mods together can have 55 new songs and 17 new effects. The mod that goes over is skipped, with the reason.
+- New instruments still have numbers, because MIDI files name them by number. Choose an uncommon one.
 
 ### Mission rewards and recruits
 
@@ -379,22 +400,46 @@ author = "You"
 description = "New portraits for the clan"
 changes = ["portraits"]
 source = "https://github.com/you/round-faces"
-requires = ["other-mod >= 1.2"]
+requires = [{ mod = "big-heads = 1.2", source = "https://github.com/someone/big-heads" }]
 after = ["cheap-shop"]
 ```
 
-`id` is how other mods name yours, so keep it forever: lowercase letters, digits, `-` and `_`. Leave out
-the lines you do not need.
+`recomp mods new round-faces` makes this folder with a `mod.toml` to fill in, and turns it on.
 
 | Field | Effect |
 |---|---|
-| `api` | The [mod API level](#mod-api-level) you wrote the mod for. With it, `name`, `version` and `description` are required too |
+| `id` | Required. How other mods name yours, so keep it forever: up to 64 lowercase letters, digits, `-` and `_`. A common word may be taken already; `yourname-faces` is safer than `faces` |
+| `api` | Required. The [mod API level](#mod-api-level) you wrote the mod for |
+| `name`, `description` | Required. What players see |
+| `version` | Required. One to four numbers with dots, such as `1.2`. Raise it with each release |
+| `author` | Shown after the name |
 | `changes` | The [areas of the game](#see-what-mods-change) it changes |
 | `source` | Where you publish it. **Check for mod updates** also looks there when a player copied the folder by hand |
-| `requires` | Those mods must be active. They load first. `>= 1.2` asks for that version or a later one |
-| `after` | Those mods load first if they are active |
-| `incompatible` | This mod is left out if one of them is active |
+| `requires` | Those mods must be active, in the [versions you ask for](#need-another-mod). They load first |
+| `after` | Those mods load first if they are active. Only IDs |
+| `incompatible` | This mod is left out if one of them is active. It can name versions too, such as `"big-heads < 2"` |
 | `game` | `"eur"`, the only choice today |
+
+A field that the game does not know is an error, so a spelling mistake does not pass in silence.
+
+### Need another mod
+
+| In `requires` | Accepts |
+|---|---|
+| `"big-heads"` | Any version |
+| `"big-heads = 1.2"` | Only that release. `1.2` and `1.2.0` are the same |
+| `"big-heads >= 1.2"` | That one or a later one |
+| `"big-heads >= 1.2, < 2"` | All conditions together: `=`, `>=`, `>`, `<=`, `<` |
+
+Add `source` to let the game download it, as in the example above. Then:
+
+- Whoever installs your mod sees what comes with it, and gets the highest version that fits. The versions are the
+  [version tags](#share-a-mod) of its repository.
+- **An exact version stays.** The game does not update a mod past what another one accepts. It says which update it
+  held back and for whom.
+- If two mods want different versions of a third, they cannot be installed together, because only one version of a mod can be in the
+  folder. So ask for an exact version only if your mod really depends on it, and for a range otherwise.
+- Without `source` the player has to find the mod. The message says which version is needed.
 
 ### Mod API level
 
@@ -409,14 +454,15 @@ It rises when the files or `mod.toml` gain something new.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
 - A mod for a lower level keeps working. If an old format ever has to be dropped, mods below that level
   are skipped with a message that asks for an update of the mod.
-- A mod without `api` still works from the folder, with a notice. Installing from a link requires it.
 
 ### Install mods
 
 Players find everything in the game menu, under **System > Mods**.
 
 **From a link.** Copy the address of the mod in the browser, then choose **Add a mod from the copied link**.
-The game downloads it, checks it and turns it on. **Restart with these mods** applies it.
+The game downloads it and checks it, but installs nothing yet. The row becomes **Install** with the name, and the line at the bottom
+tells what the mod is, which others come with it, and how many values it shares with your active mods. Press Enter to choose
+**Install** or **Do not install**. **Restart with these mods** then applies it.
 
 | Link | What is installed |
 |---|---|
@@ -458,11 +504,12 @@ Press Enter on a mod to choose what to do with it:
 |---|---|
 | **Turn on**, **Turn off** | From the next start |
 | **Load earlier**, **Load later** | Changes the order. Active mods come first in the list, in load order |
+| **Get what it needs** | Only if a mod it needs is missing, off or in another version. Finds it, and shows what would be installed |
 | **Previous version** | Brings back the version before the last update. Choose it again to undo it |
 | **Remove** | Takes the mod out of the list. Its folder goes to `.removed` in the mods folder, so you can put it back by hand |
 
 The line at the bottom tells what the selected mod is and what it changes, or why it was skipped. **F1** shows
-all of it.
+all of it, with the values that it and another mod set differently: first its own value, then the other's.
 
 ### Profiles
 
@@ -477,7 +524,11 @@ The same from a terminal:
 
 ```sh
 recomp mods                 # every mod: API level, areas, shared values, link
-recomp mods add <link>
+recomp mods new <id>        # start a mod of your own
+recomp mods show <link>     # what it is and what comes with it, without installing
+recomp mods add <link>      # installs it without asking again
+recomp mods needs <id>      # install what it needs
+recomp mods conflicts [id]  # every value that active mods set differently, or one mod and all others
 recomp mods check
 recomp mods update [id]     # the updates that a check found, or one mod
 recomp mods restore <id>    # the version before the last update
@@ -495,9 +546,9 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 `music`, `portraits`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
-many times, even before you turn them on. Then choose the order, because the later mod wins. `recomp assets check`
-names each of those values. The count in the menu does not look at the original data, so a mod
-that contains whole exported files can count too many.
+many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.
+These lists do not look at the original data, so a mod that contains whole exported files can count too many. `recomp assets check`
+compares with the original and is exact.
 
 ### Folders and rules
 
@@ -553,7 +604,9 @@ The easiest way is a public repository with `mod.toml` in its main folder. Playe
 updates:
 
 1. Change `version` in `mod.toml` and commit.
-2. Add a tag with the same version, such as `v1.1`, and push it. Tags like `v2.0-beta` are not offered.
+2. Add a tag with the same version, such as `v1.1`, and push it. Tags like `v2.0-beta` are not offered. The game refuses a
+   release whose tag and `version` differ, because other mods rely on them.
+3. Keep the old tags: another mod may need exactly that release.
 
 Without version tags players follow the main branch, and every commit is an update. Keep the `id`: an update with another
 one is refused.

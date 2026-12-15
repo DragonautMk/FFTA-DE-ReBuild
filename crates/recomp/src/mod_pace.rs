@@ -13,6 +13,8 @@ fn allowance(site: &str) -> u32 {
     match site {
         "github.com" | "gitlab.com" => 30,
         "bitbucket.org" | "codeberg.org" => 20,
+        // An author who tries a mod from their own computer.
+        _ if mod_links::is_local(&format!("http://{site}")) => 1000,
         // A small server of someone.
         _ => 15,
     }

@@ -7,6 +7,15 @@ fn folders(files: &[(&str, &str)]) -> tempfile::TempDir {
     for (path, content) in files {
         let path = folder.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
+        // The fields that every mod has, unless the test writes them.
+        let mut content = content.to_string();
+        if path.ends_with(MANIFEST) && content.starts_with("id") {
+            for (field, value) in [("api", "1"), ("name", "\"Mod\""), ("version", "\"1\""), ("description", "\"Test\"")] {
+                if !content.contains(&format!("{field} = ")) {
+                    content += &format!("\n{field} = {value}");
+                }
+            }
+        }
         fs::write(path, content).unwrap();
     }
     folder
@@ -58,11 +67,11 @@ fn unusable_mods_take_their_dependents_with_them() {
     let found = resolve(&[folder.path().into()]).unwrap();
     assert_eq!(order(&found), ["f"]);
     for expected in [
-        "b: needs the mod \"missing\"",
-        "a: needs the mod \"b\"",
+        "b (Mod 1): needs the mod \"missing\"",
+        "a (Mod 1): needs the mod \"b\"",
         "id may contain only a-z",
         "game must be \"eur\"",
-        "e: cannot be used together with \"f\"",
+        "e (Mod 1): cannot be used together with \"f\"",
         "g: another folder already has the id \"f\"",
     ] {
         assert!(reasons(&found).contains(expected), "{expected} not in:\n{}", reasons(&found));
@@ -152,7 +161,7 @@ fn the_menu_turns_mods_on_and_off() {
     assert_eq!(state(), "a+b+c+");
     let mods = installed(path).unwrap();
     let first = &mods[0];
-    assert_eq!((first.title.as_str(), first.label.as_str(), first.description.as_str(), &first.problem), ("a (First)", "First", "Does things.", &None));
+    assert_eq!((first.title.as_str(), first.label.as_str(), first.description.as_str(), &first.problem), ("a (First 1)", "First 1", "Does things.", &None));
     assert!(mods[2].problem.as_ref().unwrap().contains("mod.toml"));
     set_enabled(path, "a", false).unwrap();
     assert_eq!(state(), "b+a-c-");
@@ -303,19 +312,28 @@ fn new_samples_have_no_original_and_the_soundfont_is_left_out() {
 fn the_api_level_is_checked_before_the_other_fields() {
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\napi = 99\nfield_of_the_future = 1"),
-        ("b/mod.toml", "id = \"b\"\napi = 1\nname = \"B\"\nversion = \"1\""),
+        ("b/mod.toml", "id = \"b\"\ndescription = \" \""),
         ("c/mod.toml", "id = \"c\"\napi = 1\nname = \"C\"\nversion = \"1.2\"\ndescription = \"Fine\"\nchanges = [\"items\"]"),
         ("d/mod.toml", "id = \"d\"\nrequires = [\"c >= 1.10\"]"),
         ("e/mod.toml", "id = \"e\"\nrequires = [\"c >= 1.2.0\"]"),
         ("f/mod.toml", "id = \"f\"\nchanges = [\"everything\"]"),
+        ("g/mod.toml", "id = \"g\"\nrequires = [\"c = 1.2\"]\nincompatible = [\"c > 1.2\"]"),
+        ("h/mod.toml", "id = \"h\"\nincompatible = [\"c < 2\"]"),
+        ("i/mod.toml", "id = \"i\"\nversion = \"1.0-beta\""),
+        ("j/mod.toml", "id = \"j\"\nafter = [\"j\"]"),
+        ("k/mod.toml", "# id\nid = \"k\"\nname = \"K\""),
         (".previous/c/mod.toml", "id = \"c\""),
     ]);
     let found = resolve(&[folder.path().into()]).unwrap();
-    assert_eq!(order(&found), ["c", "e"]);
+    assert_eq!(order(&found), ["c", "e", "g"]);
     for expected in [
         "it needs mod API 99, but this game has 1; update the game",
-        "description is missing",
-        "d: needs the mod \"c\" 1.10 or later, but it is 1.2",
+        "description is empty",
+        "d (Mod 1): needs the mod \"c\" >= 1.10, but it is 1.2",
+        "h (Mod 1): cannot be used together with \"c\" < 2",
+        "\"1.0-beta\" is not a version",
+        "it names itself",
+        "does not say which mod API it uses; this game has api = 1",
         "\"everything\" is not an area",
     ] {
         assert!(reasons(&found).contains(expected), "{expected}: {}", reasons(&found));
@@ -334,7 +352,7 @@ fn authors_are_told_when_the_description_does_not_match() {
     let files = asset_files::read_folder(&layer.folder).unwrap();
     assert_eq!(files.keys().collect::<Vec<_>>(), ["data/jobs.json"]);
     let warnings = manifest_warnings(&layer, &files);
-    assert!(warnings[0].contains("api = 1") && warnings[1].contains("changes says items, but the files change jobs"), "{warnings:?}");
+    assert!(warnings.len() == 1 && warnings[0].contains("changes says items, but the files change jobs"), "{warnings:?}");
 }
 
 #[test]
@@ -371,4 +389,14 @@ fn each_profile_has_its_own_mods_and_save() {
     assert_eq!((name("ffta-mods.sav", "").as_str(), name("ffta-mods.sav", "x").as_str()), ("ffta-mods.sav", "ffta-mods-x.sav"));
     let made = |save: &str| is_save_of(Path::new(save), Path::new("ffta.sav"));
     assert_eq!([made("ffta-mods.sav"), made("ffta-mods-x.sav"), made("ffta-modsy.sav"), made("ffta.sav")], [true, true, false, false]);
+}
+
+#[test]
+fn a_new_mod_is_ready_to_fill() {
+    let folder = tempfile::tempdir().unwrap();
+    let mods = folder.path().join("mods");
+    let place = create(&mods, "round-faces").unwrap();
+    assert_eq!(check_new(&place).unwrap().title, "Round faces 0.1");
+    assert_eq!(enabled_ids(&mods).unwrap(), ["round-faces"]);
+    assert!(create(&mods, "round-faces").is_err() && create(&mods, "../x").is_err());
 }

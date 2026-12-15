@@ -24,8 +24,10 @@ until then the formats can still change.
 3. **Mods declare a level.** `api` in `mod.toml` names the mod API level it was written for. `MOD_API` in
    `crates/recomp/src/mod_info.rs` rises with every addition to the files or to `mod.toml`, and the table in
    [the guide](modding.md#mod-api-level) tells what it brought. `OLDEST_MOD_API` only rises if a format is dropped.
+   `id`, `api`, `name`, `version` and `description` are required, so that mods can name exact versions of each other.
 4. **Names are permanent.** Locale codes, table names and entry numbers do not change after
-   publication. A better title is added beside the name.
+   publication. A better title is added beside the name. New content has a name chosen by its author; the number it
+   gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only.
 
@@ -224,17 +226,19 @@ Each effect from 0002 to 0210 answers four questions:
 {
   "schema": "ffta-effects-1",
   "effects": {
-    "0209": { "target": "anyone", "action": "damage", "chance": "hit", "amount": "half_hp" },
-    "0210": { "target": "user", "action": "poison", "chance": "if_first_hit", "amount": "none" }
+    "gravity": { "target": "anyone", "action": "damage", "chance": "hit", "amount": "half_hp" },
+    "recoil": { "target": "user", "action": "poison", "chance": "if_first_hit", "amount": "none" }
   }
 }
 ```
 
-An ability with `effect_1` 209 and `effect_2` 210 takes half of the target's HP, and poisons the user if it hits.
+An ability with `"effect_1": "gravity"` and `"effect_2": "recoil"` takes half of the target's HP, and poisons the user if it hits.
 
 - **Abilities share effects.** `abilities` is a label with the first six that use one, and how many more there are. Effect 0063 is
   the plain damage of 89 abilities, so to change one ability, give it another effect.
-- **0209 and 0210 are empty**, and no ability uses the effects without a label. They are the places for new effects.
+- **New effects get a name** instead of a number, and need all four fields, as above. Only abilities
+  of the same mod can choose it. [How names work](modding.md#new-songs-sounds-and-effects).
+  They go to the 17 places that no ability uses: 0209 and 0210, which are empty, and the 15 with an empty label.
 - The animation stays that of the ability, with the words it shows. Abate with another effect still says "Stop".
 - The computer-controlled units judge an ability by its actions, so they should know how to use a new mix. We have not seen it in game.
 
@@ -1090,8 +1094,8 @@ the build stops and names them.
 [recording](#recordings) such as `0036.wav` in its place. `music` in
 [`data/battles.json`](#change-the-units-of-a-battle) tells the song of each battle.
 
-Songs 0 to 99 are music, with 1, 18, 43, 44, 46 and 50 to 99 free. Give a free number notes or a recording, and choose it as
-`music`. Two mods that change the same song are a conflict, and the later one gives all its files. One mod cannot
+A new song gets a name: `audio/songs/night-market.mid` or `.wav`, chosen with `"music": "night-market"`.
+[How names work](modding.md#new-songs-sounds-and-effects). Songs 0 to 99 are music, and names take the free numbers: 50 to 99, then 1, 18, 43, 44 and 46. Two mods that change the same song are a conflict, and the later one gives all its files. One mod cannot
 change the notes of a song and also give its recording.
 
 ### Notes of a song
@@ -1157,8 +1161,8 @@ Two channels become one.
 - A longer sample is fine. It moves to the shared space.
 
 Two mods can change different samples. 
-**New samples** take the numbers from 0277 to 9999, such as `0300.wav`. An [instrument](#change-an-instrument) must use them. They repeat only if
-the file has a loop. Two mods with the same new number are a conflict, so choose an uncommon one.
+**New samples** have a name, such as `bell.wav`, and an [instrument](#change-an-instrument) must use them with `"sample": "bell"`. They repeat only if
+the file has a loop. [How names work](modding.md#new-songs-sounds-and-effects).
 
 ## Change an instrument
 
@@ -1345,9 +1349,9 @@ and translated code use the same reads. `--assets` works with or without `--rom-
 `--assets` can be repeated and accepts a folder of mods. Code: `crates/recomp/src/mods.rs`. Rules for
 authors: [Use several mods](modding.md#use-several-mods).
 
-1. Read the `mod.toml` files and `mods.toml`. Leave out mods with a missing requirement or a declared
-   incompatibility, then order the rest.
-2. Build each mod alone, so that a mistake is reported with the name of its mod.
+1. Read the `mod.toml` files and `mods.toml`. Leave out mods with a missing requirement, also a missing version of one, or
+   a declared incompatibility. Then order the rest.
+2. Give a free number to each new song, sample and effect that has a name (`crates/recomp/src/mod_names.rs`). Build each mod alone, so that a mistake is reported with the name of its mod.
 3. Drop every value equal to the original, then merge the rest field by field. Palettes merge color by
    color, font sheets letter by letter, and other pictures as a whole. `all` in a palette replaces the single modes of earlier mods.
 4. Build the result. One pack reaches the game, as with one folder.

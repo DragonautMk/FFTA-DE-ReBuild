@@ -1,19 +1,20 @@
 use super::*;
 use crate::mod_archive::tests::tar_gz;
+use crate::mod_plan::{add, update};
 use std::cell::RefCell;
 
-const ONE: &str = "1111111111111111111111111111111111111111";
-const TWO: &str = "2222222222222222222222222222222222222222";
-const THREE: &str = "3333333333333333333333333333333333333333";
+pub(crate) const ONE: &str = "1111111111111111111111111111111111111111";
+pub(crate) const TWO: &str = "2222222222222222222222222222222222222222";
+pub(crate) const THREE: &str = "3333333333333333333333333333333333333333";
 
 /// Answers by address, and what was asked.
 #[derive(Default)]
-struct Fake(RefCell<BTreeMap<String, Vec<u8>>>, RefCell<Vec<String>>);
+pub(crate) struct Fake(RefCell<BTreeMap<String, Vec<u8>>>, RefCell<Vec<String>>);
 impl Fake {
-    fn set(&self, url: &str, bytes: Vec<u8>) {
+    pub(crate) fn set(&self, url: &str, bytes: Vec<u8>) {
         self.0.borrow_mut().insert(url.into(), bytes);
     }
-    fn repository(&self, url: &str, names: &[(&str, &str)]) {
+    pub(crate) fn repository(&self, url: &str, names: &[(&str, &str)]) {
         self.set(&format!("{url}.git/info/refs?service=git-upload-pack"), list(names));
     }
 }
@@ -48,7 +49,7 @@ fn check_later(net: &dyn Net, folder: &Path) -> Outcome {
     check(net, folder, true).unwrap()
 }
 
-fn manifest(id: &str, version: &str) -> String {
+pub(crate) fn manifest(id: &str, version: &str) -> String {
     format!("id = \"{id}\"\napi = 1\nname = \"The {id}\"\nversion = \"{version}\"\ndescription = \"Test\"\n")
 }
 
@@ -85,7 +86,7 @@ fn links_of_many_services_are_understood() {
 #[test]
 fn the_highest_version_tag_is_preferred_to_the_branch() {
     let net = Fake::default();
-    let link = |text: &str| latest(&net, &parse(text).unwrap());
+    let link = |text: &str| Asked::new(&net).release(text, &[]);
     net.repository("https://github.com/a/b", &[(ONE, "HEAD"), (ONE, "refs/heads/trunk"), (TWO, "refs/heads/trunk/new"), (TWO, "refs/heads/side")]);
     let release = link("https://github.com/a/b").unwrap();
     assert_eq!((release.label.as_str(), release.revision.as_str(), release.tag), ("trunk 11111111", ONE, None));

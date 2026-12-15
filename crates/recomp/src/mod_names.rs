@@ -1,0 +1,278 @@
+//! New songs, sounds and effects that a mod calls by a name of its own. The numbers they get are
+//! chosen when the mods are put together, so that two mods never want the same one.
+//! Rules for authors: docs/modding.md.
+use crate::asset_files::Files;
+use gba_core::rom_data::{audio_assets, event_assets};
+use serde_json::{Map, Value};
+use std::collections::{BTreeMap, BTreeSet};
+
+const EFFECTS_FILE: &str = "data/effects.json";
+const EFFECT_FIELDS: [&str; 4] = ["target", "action", "chance", "amount"];
+const INTRO: &str = "_intro";
+/// Songs up to here are music. The numbers after them are sounds, with other instruments.
+const MUSIC: usize = 100;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Effect,
+    Song,
+    Sample,
+}
+const KINDS: [Kind; 3] = [Kind::Effect, Kind::Song, Kind::Sample];
+
+impl Kind {
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Effect => "effect",
+            Kind::Song => "song",
+            Kind::Sample => "sample",
+        }
+    }
+    /// What comes before a number or a name in messages and files.
+    fn place(self) -> String {
+        match self {
+            Kind::Effect => format!("{EFFECTS_FILE} entry "),
+            Kind::Song => format!("{}/", audio_assets::SONGS_FOLDER),
+            Kind::Sample => format!("{}/", audio_assets::SAMPLES_FOLDER),
+        }
+    }
+    /// Numbers that the game does not use, the emptiest first.
+    fn free(self) -> Vec<usize> {
+        match self {
+            // The last two rows are empty. No ability uses the others, which hold leftovers.
+            Kind::Effect => vec![209, 210, 2, 12, 16, 25, 52, 71, 84, 92, 102, 109, 141, 158, 174, 179, 184],
+            Kind::Song => (50..MUSIC).chain([1, 18, 43, 44, 46]).collect(),
+            Kind::Sample => (277..10_000).collect(),
+        }
+    }
+    /// The fields that choose one, by the file they are in.
+    fn fields(file: &str) -> Option<(Kind, &'static [&'static str])> {
+        match file {
+            "data/abilities.json" => Some((Kind::Effect, &["effect_1", "effect_2", "effect_3", "effect_4"])),
+            "data/battles.json" => Some((Kind::Song, &["music"])),
+            audio_assets::INSTRUMENTS_FILE => Some((Kind::Sample, &["sample"])),
+            _ if file.starts_with(event_assets::FOLDER) => Some((Kind::Song, &["song"])),
+            _ => None,
+        }
+    }
+}
+
+/// A name cannot be taken for a number or for a file of the export.
+fn is_name(text: &str) -> bool {
+    text.len() <= 64 && text.starts_with(|c: char| c.is_ascii_lowercase()) && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+/// Kind, name or number, and the rest of a file that holds one song or sample.
+fn sound_file(file: &str) -> Option<(Kind, &str, &str)> {
+    let kind = [Kind::Song, Kind::Sample].into_iter().find(|kind| file.starts_with(&kind.place()))?;
+    let name = &file[kind.place().len()..];
+    let end = name.rfind('.')?;
+    let end = name[..end].strip_suffix(INTRO).filter(|_| kind == Kind::Song).map_or(end, str::len);
+    Some((kind, &name[..end], &name[end..]))
+}
+
+/// Whether a file belongs to its mod alone, whatever others call theirs.
+pub fn is_own(file: &str) -> bool {
+    sound_file(file).is_some_and(|(_, name, _)| is_name(name))
+}
+/// The same for an entry of a JSON file.
+pub fn is_own_entry(file: &str, place: &str, entry: &str) -> bool {
+    file == EFFECTS_FILE && place.ends_with(" effects") && is_name(entry)
+}
+
+struct Given {
+    owner: usize,
+    kind: Kind,
+    name: String,
+    number: usize,
+}
+
+/// The number of each name, by the place of its mod.
+#[derive(Default)]
+pub struct Names(Vec<Given>);
+
+impl Names {
+    fn find(&self, owner: usize, kind: Kind, name: &str) -> Option<usize> {
+        self.0.iter().find(|given| (given.owner, given.kind, given.name.as_str()) == (owner, kind, name)).map(|given| given.number)
+    }
+    /// Put the author's names back in a message about one mod.
+    pub fn explain(&self, owner: usize, text: &str) -> String {
+        let mut text = text.to_string();
+        for given in self.0.iter().filter(|given| given.owner == owner) {
+            let place = given.kind.place();
+            text = text.replace(&format!("{place}{:04}", given.number), &format!("{place}{}", given.name));
+        }
+        text
+    }
+    /// What each name became, for authors.
+    pub fn list(&self, owner: usize) -> Vec<String> {
+        let one = |given: &Given| format!("{} {:?} is number {:04}", given.kind.word(), given.name, given.number);
+        self.0.iter().filter(|given| given.owner == owner).map(one).collect()
+    }
+}
+
+fn effects(files: &Files) -> Option<Map<String, Value>> {
+    let file: Value = serde_json::from_slice(files.get(EFFECTS_FILE)?).ok()?;
+    file.get("effects")?.as_object().cloned()
+}
+
+/// Names and numbers that the files of one mod bring.
+fn brought(files: &Files) -> (BTreeSet<(Kind, String)>, BTreeSet<(Kind, usize)>) {
+    let effects = effects(files).unwrap_or_default();
+    let sounds = files.keys().filter_map(|file| sound_file(file)).map(|(kind, name, _)| (kind, name.to_string()));
+    let all = sounds.chain(effects.into_iter().map(|(name, _)| (Kind::Effect, name)));
+    let (names, others): (BTreeSet<_>, BTreeSet<_>) = all.partition(|(_, name)| is_name(name));
+    (names, others.into_iter().filter_map(|(kind, number)| Some((kind, number.parse().ok()?))).collect())
+}
+
+/// Give a number to everything that the mods call by a name, in their order. On an error, the
+/// place of the mod and what is wrong with it.
+pub fn number(mods: &mut [Files]) -> Result<Names, (usize, Vec<String>)> {
+    let found: Vec<_> = mods.iter().map(brought).collect();
+    let taken: BTreeSet<(Kind, usize)> = found.iter().flat_map(|(_, numbers)| numbers.iter().copied()).collect();
+    let mut free: BTreeMap<Kind, _> =
+        KINDS.iter().map(|kind| (*kind, kind.free().into_iter().filter(|number| !taken.contains(&(*kind, *number))).collect::<Vec<_>>().into_iter())).collect();
+    let mut names = Names::default();
+    for (owner, (wanted, _)) in found.into_iter().enumerate() {
+        for (kind, name) in wanted {
+            let Some(number) = free.get_mut(&kind).and_then(Iterator::next) else {
+                return Err((owner, vec![format!("the active mods have more than the {} new {}s that the game can hold; turn one off", kind.free().len(), kind.word())]));
+            };
+            names.0.push(Given { owner, kind, name, number });
+        }
+    }
+    for (owner, files) in mods.iter_mut().enumerate() {
+        let mut errors = Vec::new();
+        *files = std::mem::take(files).into_iter().map(|(file, bytes)| rewrite(&names, owner, file, bytes, &mut errors)).collect();
+        if !errors.is_empty() {
+            return Err((owner, errors));
+        }
+    }
+    Ok(names)
+}
+
+fn rewrite(names: &Names, owner: usize, file: String, bytes: Vec<u8>, errors: &mut Vec<String>) -> (String, Vec<u8>) {
+    if let Some((kind, name, rest)) = sound_file(&file) {
+        let number = names.find(owner, kind, name);
+        return (number.map_or(file.clone(), |number| format!("{}{number:04}{rest}", kind.place())), bytes);
+    }
+    let fields = Kind::fields(&file);
+    if fields.is_none() && file != EFFECTS_FILE {
+        return (file, bytes);
+    }
+    // One that is not JSON gets its message when it is read for real.
+    let Ok(mut content) = serde_json::from_slice::<Value>(&bytes) else { return (file, bytes) };
+    let mut changed = false;
+    if let Some((kind, fields)) = fields {
+        let mut replace = |field: &str, value: &mut Value| {
+            let Some(name) = value.as_str() else { return };
+            match names.find(owner, kind, name) {
+                Some(number) => (*value, changed) = (number.into(), true),
+                None => errors.push(format!("{file}: {field} is {name:?}, but this mod has no {} with that name", kind.word())),
+            }
+        };
+        visit(&mut content, fields, &mut replace);
+    } else if let Some(effects) = content.get_mut("effects").and_then(Value::as_object_mut) {
+        *effects = std::mem::take(effects)
+            .into_iter()
+            .map(|(key, value)| match names.find(owner, Kind::Effect, &key) {
+                Some(number) => {
+                    // Its place may hold something else, which would show through.
+                    if let Some(field) = EFFECT_FIELDS.iter().find(|field| value.get(**field).is_none()) {
+                        errors.push(format!("{file}: the new effect {key:?} has no {field}"));
+                    }
+                    changed = true;
+                    (format!("{number:04}"), value)
+                }
+                None => (key, value),
+            })
+            .collect();
+    }
+    let bytes = if changed { content.to_string().into_bytes() } else { bytes };
+    (file, bytes)
+}
+
+fn visit(value: &mut Value, fields: &[&str], act: &mut impl FnMut(&str, &mut Value)) {
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                if fields.contains(&key.as_str()) {
+                    act(key, value);
+                }
+                visit(value, fields, act);
+            }
+        }
+        Value::Array(list) => list.iter_mut().for_each(|value| visit(value, fields, act)),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn files(content: &[(&str, Value)]) -> Files {
+        content.iter().map(|(name, value)| (name.to_string(), value.to_string().into_bytes())).collect()
+    }
+    fn read(files: &Files, name: &str) -> Value {
+        serde_json::from_slice(&files[name]).unwrap()
+    }
+    fn effect() -> Value {
+        json!({"target": "user", "action": "poison", "chance": "always", "amount": "none"})
+    }
+
+    #[test]
+    fn two_mods_with_the_same_names_get_their_own_numbers() {
+        let one = || {
+            files(&[
+                ("audio/songs/theme.wav", json!(1)),
+                ("audio/songs/theme_intro.wav", json!(2)),
+                ("audio/samples/bell.wav", json!(3)),
+                ("data/effects.json", json!({"schema": "e", "effects": {"venom": effect(), "0063": {"amount": "none"}}})),
+                ("data/abilities.json", json!({"abilities": {"0005": {"effect_1": "venom", "effect_2": 1, "name": "venom"}}})),
+                ("data/battles.json", json!({"battles": {"0004": {"music": "theme"}}})),
+                ("data/events/0001.json", json!({"event": {"commands": [{"do": "play_song", "song": "theme"}]}})),
+                ("data/instruments.json", json!({"instruments": {"songs": {"0011": {"sample": "bell"}}}})),
+            ])
+        };
+        // A number that one of them uses is not given to a name.
+        let mut second = one();
+        second.insert("audio/songs/0050.mid".into(), vec![]);
+        let mut mods = [one(), second];
+        let names = number(&mut mods).unwrap();
+        for (at, song, sample, effect) in [(0, 51, 277, 209), (1, 52, 278, 210)] {
+            let files = &mods[at];
+            assert!(files.contains_key(&format!("audio/songs/00{song}.wav")) && files.contains_key(&format!("audio/songs/00{song}_intro.wav")));
+            assert!(files.contains_key(&format!("audio/samples/0{sample}.wav")) && !files.keys().any(|name| is_own(name)));
+            let effects = read(files, "data/effects.json");
+            assert_eq!((&effects["effects"][format!("0{effect}")]["action"], &effects["effects"]["0063"]["amount"]), (&json!("poison"), &json!("none")));
+            assert_eq!(read(files, "data/abilities.json")["abilities"]["0005"], json!({"effect_1": effect, "effect_2": 1, "name": "venom"}));
+            assert_eq!(read(files, "data/battles.json")["battles"]["0004"]["music"], song);
+            assert_eq!(read(files, "data/events/0001.json")["event"]["commands"][0]["song"], song);
+            assert_eq!(read(files, "data/instruments.json")["instruments"]["songs"]["0011"]["sample"], sample);
+        }
+        assert_eq!(names.list(1), ["effect \"venom\" is number 0210", "song \"theme\" is number 0052", "sample \"bell\" is number 0278"]);
+        assert_eq!(names.explain(1, "audio/songs/0052.wav: no"), "audio/songs/theme.wav: no");
+        assert_eq!(names.explain(0, "audio/songs/0052.wav: no"), "audio/songs/0052.wav: no");
+    }
+
+    #[test]
+    fn wrong_names_are_explained() {
+        let problem = |content: &[(&str, Value)]| number(&mut [Files::new(), files(content)]).map(|_| ()).unwrap_err();
+        let (owner, reasons) = problem(&[("data/battles.json", json!({"battles": {"0004": {"music": "them"}}}))]);
+        assert_eq!((owner, reasons), (1, vec!["data/battles.json: music is \"them\", but this mod has no song with that name".to_string()]));
+        let (_, reasons) = problem(&[("data/effects.json", json!({"effects": {"venom": {"target": "user"}}}))]);
+        assert!(reasons[0].contains("new effect \"venom\" has no action"));
+        let many: Map<String, Value> = (0..18).map(|i| (format!("e{i}"), effect())).collect();
+        assert!(problem(&[("data/effects.json", json!({"effects": many}))]).1[0].contains("more than the 17 new effects"));
+    }
+
+    #[test]
+    fn files_without_names_stay_as_they_are() {
+        let before = files(&[("audio/songs/0011.mid", json!(1)), ("audio/songs/My Song.wav", json!(1)), ("data/battles.json", json!({"battles": {"0004": {"music": 3}}})), ("text/en/x.json", json!("music"))]);
+        let mut mods = [before.clone()];
+        assert!(number(&mut mods).unwrap().list(0).is_empty());
+        assert_eq!(mods[0], before);
+    }
+}
