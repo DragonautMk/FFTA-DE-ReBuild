@@ -1,7 +1,9 @@
 //! Prepares what an installation would do before anything in the folder of mods changes: the mod
 //! behind a link, the mods it needs in the versions that fit, and what the player should know.
+use crate::asset_files;
 use crate::mod_info;
-use crate::mod_links::{self, download, edit_links, now, read_links, replace, Asked, Net, Origin, Outcome, Release};
+use crate::mod_links::{self, download, edit_links, fingerprint, keep_changed, now, read_links, replace, Asked, Net, Origin, Outcome, Release};
+use crate::mod_notes;
 use crate::mod_pace::{Failure, Paced};
 use crate::mod_versions::Need;
 use crate::mods::{self, Installed, New};
@@ -15,6 +17,12 @@ pub struct Planned {
     pub new: New,
     /// Version that it replaces.
     pub before: Option<String>,
+    /// What its author says about the versions since then.
+    pub notes: Vec<String>,
+    /// Areas of the game that the version before did not change.
+    pub new_areas: Vec<&'static str>,
+    /// The player changed the version that it replaces.
+    pub changed: bool,
     source: PathBuf,
     target: PathBuf,
     origin: Origin,
@@ -56,9 +64,11 @@ impl Plan {
         mods::keep_list(folder)?;
         // The needed ones first: if something fails, what is there still works.
         for planned in self.mods.iter().rev() {
+            let old = read_links(folder)?.mods.remove(&planned.new.id).unwrap_or_default();
+            keep_changed(folder, &planned.new.id, &old.previous)?;
             replace(folder, &planned.new.id, &planned.source, &planned.target)?;
             edit_links(folder, |links| {
-                links.mods.insert(planned.new.id.clone(), planned.origin.clone());
+                links.mods.insert(planned.new.id.clone(), Origin { previous: old.content, ..planned.origin.clone() });
             })?;
         }
         for id in self.turn_on.iter().rev() {
@@ -67,6 +77,30 @@ impl Plan {
             }
         }
         Ok(())
+    }
+}
+
+impl Plan {
+    /// Add what another plan does, which was made knowing this one.
+    fn join(&mut self, other: Plan) {
+        for mut planned in other.mods {
+            if let Some(at) = self.mods.iter().position(|one| one.new.id == planned.new.id) {
+                let first = self.mods.remove(at);
+                (planned.target, planned.before, planned.changed) = (first.target, first.before, first.changed);
+            }
+            self.mods.push(planned);
+        }
+        let add = |list: &mut Vec<String>, more: Vec<String>| more.into_iter().for_each(|text| if !list.contains(&text) { list.push(text) });
+        add(&mut self.turned_on, other.turned_on);
+        add(&mut self.turn_on, other.turn_on);
+        add(&mut self.missing, other.missing);
+        for (label, count) in other.shared {
+            match self.shared.iter_mut().find(|(other, _)| *other == label) {
+                Some((_, sum)) => *sum += count,
+                None => self.shared.push((label, count)),
+            }
+        }
+        self.places.extend(other.places);
     }
 }
 
@@ -99,6 +133,40 @@ impl<'a, 'n> Planner<'a, 'n> {
         Ok(Self { folder, asked, installed: mods::installed(folder)?, in_profiles: mods::in_profiles(folder)?, plan: Plan::default() })
     }
 
+    /// Go on from what the folder will hold after another plan.
+    fn after(mut self, plan: &Plan) -> Self {
+        for planned in &plan.mods {
+            let new = &planned.new;
+            let on = plan.turn_on.contains(&new.id);
+            if on {
+                self.in_profiles.push(new.id.clone());
+            }
+            let at = self.installed.iter().position(|found| found.id == new.id);
+            let enabled = on || at.is_some_and(|at| self.installed[at].enabled);
+            let found = Installed {
+                id: new.id.clone(),
+                title: new.title.clone(),
+                label: new.title.clone(),
+                description: new.description.clone(),
+                enabled,
+                problem: None,
+                folder: planned.source.clone(),
+                version: new.version.clone(),
+                api: None,
+                source: None,
+                requires: new.requires.clone(),
+            };
+            match at {
+                Some(at) => self.installed[at] = found,
+                None => self.installed.push(found),
+            }
+        }
+        for found in self.installed.iter_mut().filter(|found| plan.turn_on.contains(&found.id)) {
+            found.enabled = true;
+        }
+        self
+    }
+
     /// Download what a link holds and look at it.
     fn fetch(&mut self, link: &str, release: &Release) -> Result<Vec<(New, PathBuf, Origin)>, Failure> {
         let (place, paths) = download(self.asked.net, self.folder, release)?;
@@ -121,6 +189,8 @@ impl<'a, 'n> Planner<'a, 'n> {
                 revision: release.revision.clone(),
                 checked: now(),
                 available: None,
+                content: fingerprint(&source),
+                previous: String::new(),
             };
             found.push((new, source, origin));
         }
@@ -131,7 +201,11 @@ impl<'a, 'n> Planner<'a, 'n> {
     fn add(&mut self, (new, source, origin): (New, PathBuf, Origin)) {
         let old = self.installed.iter().find(|found| found.id == new.id && found.problem.is_none());
         let target = old.map_or_else(|| self.folder.join(&new.id), |old| old.folder.clone());
-        self.plan.mods.push(Planned { before: old.map(|old| old.version.clone()), new, source, target, origin });
+        let changed = old.is_some_and(|old| read_links(self.folder).is_ok_and(|links| links.mods.get(&new.id).is_some_and(|origin| origin.is_changed(&old.folder))));
+        let notes = old.map(|old| mod_notes::read(&source, &old.version, &new.version)).unwrap_or_default();
+        let areas = |folder: &Path| mod_info::areas(asset_files::names_in(folder).iter());
+        let new_areas = old.map(|old| areas(&source).difference(&areas(&old.folder)).copied().collect()).unwrap_or_default();
+        self.plan.mods.push(Planned { before: old.map(|old| old.version.clone()), notes, new_areas, changed, new, source, target, origin });
     }
 
     /// Everything that the planned and installed mods ask of one mod.
@@ -274,46 +348,43 @@ pub fn add(net: &dyn Net, folder: &Path, text: &str) -> Result<Vec<String>, Stri
     Ok(titles)
 }
 
-/// Install the later versions that a check found, or look at the one mod with this ID. Nothing
-/// else is asked. One that fails keeps its current version.
+/// Do at once what the player otherwise sees first.
+#[cfg(test)]
 pub fn update(net: &dyn Net, folder: &Path, only: Option<&str>) -> Result<Outcome, String> {
+    let (plan, mut outcome) = prepare_updates(net, folder, only)?;
+    outcome.titles = plan.titles();
+    plan.install(folder)?;
+    Ok(outcome)
+}
+
+/// Download the later versions that a check found, or look at the one mod with this ID. Nothing
+/// else is asked. The outcome has the ones that fail or have to wait, which keep their version.
+pub fn prepare_updates(net: &dyn Net, folder: &Path, only: Option<&str>) -> Result<(Plan, Outcome), String> {
     let links = read_links(folder)?;
     if let Some(id) = only.filter(|id| !links.mods.contains_key(*id)) {
         return Err(format!("no mod with the id {id:?} came from a link"));
     }
     let net = &Paced { net, folder, automatic: false };
-    let mut outcome = Outcome::default();
+    let (mut whole, mut outcome) = (Plan::default(), Outcome::default());
     let wanted = |found: &Installed| links.mods.get(&found.id).is_some_and(|origin| only.map_or(origin.available.is_some(), |id| id == found.id));
     let mut asked = Asked::new(net);
     for found in mods::installed(folder)?.into_iter().filter(wanted) {
-        let origin = &links.mods[&found.id];
-        let result = plan_update(folder, &mut asked, &found, origin, &mut outcome.held);
-        let result = result.and_then(|plan| match plan {
-            Some(plan) => {
-                let titles = plan.titles();
-                plan.install(folder)?;
-                Ok(titles)
-            }
-            None => {
-                edit_links(folder, |links| if let Some(origin) = links.mods.get_mut(&found.id) { origin.available = None })?;
-                Ok(Vec::new())
-            }
-        });
-        match result {
-            Ok(titles) => outcome.titles.extend(titles),
+        // Another update may bring it already.
+        if whole.mods.iter().any(|planned| planned.new.id == found.id) {
+            continue;
+        }
+        let planner = Planner::new(folder, &mut asked)?.after(&whole);
+        match plan_update(planner, &found, &links.mods[&found.id], &mut outcome.held) {
+            Ok(Some(plan)) => whole.join(plan),
+            Ok(None) => edit_links(folder, |links| if let Some(origin) = links.mods.get_mut(&found.id) { origin.available = None })?,
             Err(failure) => outcome.failed(&found.label, failure),
         }
     }
-    Ok(outcome)
+    Ok((whole, outcome))
 }
 
 /// The update of one mod with what its new version needs, or `None` without a later one.
-fn plan_update(folder: &Path, asked: &mut Asked, found: &Installed, origin: &Origin, held: &mut Vec<String>) -> Result<Option<Plan>, Failure> {
-    let mut planner = Planner::new(folder, asked)?;
-    // An update before this one may have changed it already.
-    if planner.installed.iter().any(|now| now.id == found.id && now.version != found.version) {
-        return Ok(None);
-    }
+fn plan_update(mut planner: Planner, found: &Installed, origin: &Origin, held: &mut Vec<String>) -> Result<Option<Plan>, Failure> {
     let wishes = wishes(&planner.installed, &planner.in_profiles, &found.id, &[]);
     let Some(release) = mod_links::later_release(planner.asked, found, origin, &wishes, held)? else { return Ok(None) };
     let brought = planner.fetch(&origin.link, &release)?.into_iter().find(|(.., new)| new.path == origin.path);

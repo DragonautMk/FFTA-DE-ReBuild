@@ -1,12 +1,15 @@
 //! Mods that come from a link: a repository on GitHub, GitLab, Codeberg or any other Git
 //! service, or an archive. The link is kept, so that later versions are found without the player
 //! looking for them. Nothing here runs anything from a mod: only its data files are kept.
+use crate::asset_files;
+use crate::assets::hex;
 use crate::mod_archive;
 use crate::mod_pace::{last_answer, Failure, Host, Paced};
 use crate::mod_plan::{self, Wish};
 use crate::mod_versions;
 use crate::mods;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
@@ -19,6 +22,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const LINKS: &str = "links.toml";
 const PREVIOUS: &str = ".previous";
 const REMOVED: &str = ".removed";
+/// Earlier versions with changes of the player, which nothing deletes.
+const CHANGED: &str = ".changed";
 const MAX_REFERENCES_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
 /// Between two automatic checks of one mod.
@@ -345,6 +350,34 @@ pub(crate) struct Origin {
     /// Later version found by the last check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) available: Option<String>,
+    /// Fingerprint of the files as they came, to notice changes of the player.
+    #[serde(default)]
+    pub(crate) content: String,
+    /// The same for the version before.
+    #[serde(default)]
+    pub(crate) previous: String,
+}
+impl Origin {
+    /// Whether the player changed the files since they were installed.
+    pub(crate) fn is_changed(&self, folder: &Path) -> bool {
+        !self.content.is_empty() && fingerprint(folder) != self.content
+    }
+}
+
+/// One number for everything that a mod contains, without notes and hidden files.
+pub(crate) fn fingerprint(folder: &Path) -> String {
+    let mut hash = Sha256::new();
+    let mut names = asset_files::names_in(folder);
+    names.push(mods::MANIFEST.into());
+    names.sort();
+    for name in names {
+        let bytes = std::fs::read(folder.join(&name)).unwrap_or_default();
+        for part in [name.as_bytes(), &bytes] {
+            hash.update((part.len() as u64).to_le_bytes());
+            hash.update(part);
+        }
+    }
+    hex(&hash.finalize())
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -516,6 +549,21 @@ pub(crate) fn replace(folder: &Path, id: &str, new: &Path, target: &Path) -> Res
     })
 }
 
+/// Before an update takes the place of the version before: if that has changes of the player, keep
+/// it under another name. `fingerprint` is the one it came with.
+pub(crate) fn keep_changed(folder: &Path, id: &str, came_with: &str) -> Result<(), String> {
+    let before = folder.join(PREVIOUS).join(id);
+    if came_with.is_empty() || !before.is_dir() || fingerprint(&before) == came_with {
+        return Ok(());
+    }
+    let place = folder.join(CHANGED);
+    create(&place)?;
+    let version = mods::check_new(&before).map_or_else(|_| "unknown".into(), |found| found.version);
+    let mut names = std::iter::once(format!("{id}-{version}")).chain((2..).map(|number| format!("{id}-{version}-{number}")));
+    let aside = names.find_map(|name| Some(place.join(name)).filter(|path| !path.exists())).unwrap();
+    std::fs::rename(&before, &aside).map_err(|e| format!("Cannot move {}: {e}", before.display()))
+}
+
 fn place_of(folder: &Path, id: &str) -> Result<Option<PathBuf>, String> {
     let found = mods::installed(folder)?.into_iter().find(|found| found.id == id && found.problem.is_none());
     Ok(found.map(|found| found.folder))
@@ -683,6 +731,9 @@ pub fn restore(folder: &Path, id: &str) -> Result<String, String> {
     if let Err(error) = replace(folder, id, &aside, &target) {
         let _ = std::fs::rename(&aside, &before);
         return Err(error);
+    }
+    if read_links(folder)?.mods.contains_key(id) {
+        edit_links(folder, |links| if let Some(origin) = links.mods.get_mut(id) { std::mem::swap(&mut origin.content, &mut origin.previous) })?;
     }
     Ok(found.title)
 }

@@ -18,6 +18,7 @@ mod mods;
 mod mod_info;
 mod mod_links;
 mod mod_names;
+mod mod_notes;
 mod mod_pace;
 mod mod_plan;
 mod mod_progress;

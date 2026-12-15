@@ -114,3 +114,43 @@ fn values_shared_with_active_mods_are_counted_before_installing() {
     net.set(&archive, tar_gz(&[("x/mod.toml", manifest("dear", "1").as_bytes()), ("x/data/items.json", items(90).as_bytes())]));
     assert_eq!(prepare(&net, folder.path(), "https://github.com/a/dear").unwrap().shared, [("The cheap 1".to_string(), 1)]);
 }
+
+#[test]
+fn an_update_tells_its_news_and_keeps_changes_of_the_player() {
+    let folder = tempfile::tempdir().unwrap();
+    let net = Fake::default();
+    let link = "https://github.com/a/hats";
+    let items = |price: u32| format!("{{\"schema\":\"ffta-items-1\",\"items\":{{\"0001\":{{\"buy_price\":{price}}}}}}}");
+    let release = |version: &str, commit: &str, more: &[(&str, &[u8])]| {
+        publish(&net, "hats", &[(version, commit, "")]);
+        let description = manifest("hats", version);
+        let mut files = vec![("x/mod.toml", description.as_bytes())];
+        files.extend(more);
+        net.set(&format!("{link}/archive/{commit}.tar.gz"), tar_gz(&files));
+    };
+    release("1", ONE, &[]);
+    add(&net, folder.path(), link).unwrap();
+    let notes: &[u8] = b"# 2\n- Cheap hats\n# 1\n- First";
+    release("2", TWO, &[("x/CHANGELOG.md", notes), ("x/data/items.json", items(10).as_bytes())]);
+    let (plan, _) = prepare_updates(&net, folder.path(), Some("hats")).unwrap();
+    let planned = &plan.mods[0];
+    assert_eq!((planned.notes.join("/"), planned.new_areas.clone(), planned.changed), ("2/- Cheap hats".into(), vec!["items"], false));
+    plan.install(folder.path()).unwrap();
+
+    // The player edits version 2. It can come back, and the update after that keeps it too.
+    let price = |place: &str| fs::read_to_string(folder.path().join(place).join("data/items.json")).unwrap_or_default();
+    fs::write(folder.path().join("hats/data/items.json"), items(77)).unwrap();
+    release("3", THREE, &[("x/data/items.json", items(30).as_bytes())]);
+    let (plan, _) = prepare_updates(&net, folder.path(), Some("hats")).unwrap();
+    assert!(plan.mods[0].changed);
+    plan.install(folder.path()).unwrap();
+    assert_eq!((price("hats"), price(".previous/hats")), (items(30), items(77)));
+    mod_links::restore(folder.path(), "hats").unwrap();
+    mod_links::restore(folder.path(), "hats").unwrap();
+    release("4", ONE, &[("x/data/items.json", items(40).as_bytes())]);
+    update(&net, folder.path(), Some("hats")).unwrap();
+    assert_eq!((price("hats"), price(".previous/hats"), price(".changed/hats-2")), (items(40), items(30), items(77)));
+    release("5", TWO, &[]);
+    update(&net, folder.path(), Some("hats")).unwrap();
+    assert_eq!(fs::read_dir(folder.path().join(".changed")).unwrap().count(), 1, "versions without changes are not kept");
+}

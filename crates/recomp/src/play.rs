@@ -542,7 +542,8 @@ enum ModsDone {
     /// Ready to install once the player has seen what it is.
     Ready(Result<crate::mod_plan::Plan, String>),
     Checked(Result<crate::mod_links::Outcome, String>, bool),
-    Updated(Result<crate::mod_links::Outcome, String>),
+    /// Updates ready to install, and the ones that are not.
+    Updates(Result<(crate::mod_plan::Plan, crate::mod_links::Outcome), String>),
 }
 
 struct PlayApp {
@@ -3368,6 +3369,13 @@ impl PlayApp {
         for planned in &plan.mods {
             let before = planned.before.as_ref().map(|before| format!(" ({before})")).unwrap_or_default();
             details.push(format!("{}{before}: {}", planned.new.title, planned.new.description));
+            if planned.changed {
+                details.push(self.menu_text("You changed this mod. Your copy is kept: Previous version brings it back.", &[]));
+            }
+            if !planned.new_areas.is_empty() {
+                details.push(self.menu_text("Now also changes: {areas}", &[("areas", planned.new_areas.join(", "))]));
+            }
+            details.extend(planned.notes.iter().map(|line| format!("  {line}")));
         }
         if !plan.turned_on.is_empty() {
             details.push(self.menu_text("Turns on: {mods}", &[("mods", plan.turned_on.join(", "))]));
@@ -3464,7 +3472,6 @@ impl PlayApp {
             }
             Err(error) => failed(error),
         };
-        let mut changed = false;
         let message = match done {
             ModsDone::Ready(Ok(_)) => return,
             ModsDone::Ready(Err(error)) => failed(error),
@@ -3478,13 +3485,14 @@ impl PlayApp {
                 return;
             }
             ModsDone::Checked(result, _) => outcome(result, "Updates available: {mods}", "No mod updates found."),
-            ModsDone::Updated(result) => {
-                changed = result.as_ref().is_ok_and(|outcome| !outcome.titles.is_empty());
-                outcome(result, "Updated: {mods}. Restart with these mods to apply it.", "No mod updates found.")
+            ModsDone::Updates(Err(error)) => failed(error),
+            ModsDone::Updates(Ok((plan, rest))) if plan.is_empty() => outcome(Ok(rest), "", "No mod updates found."),
+            ModsDone::Updates(Ok((plan, rest))) => {
+                let left = outcome(Ok(rest), "", "");
+                self.offer_mods(plan);
+                left
             }
         };
-        self.mods_changed |= changed;
-        self.mods_confirmed &= !changed;
         println!("{message}");
         self.menu.session_result(message);
         self.refresh_mods();
@@ -4971,8 +4979,8 @@ impl PlayApp {
                         self.start_mods_job(message, |folder| ModsDone::Checked(crate::mod_links::check(&crate::mod_links::Curl, folder, false), false));
                     },
                     menu::MenuAction::UpdateMods => {
-                        let message = self.menu_text("Installing mod updates", &[]);
-                        self.start_mods_job(message, |folder| ModsDone::Updated(crate::mod_plan::update(&crate::mod_links::Curl, folder, None)));
+                        let message = self.menu_text("Downloading mod updates", &[]);
+                        self.start_mods_job(message, |folder| ModsDone::Updates(crate::mod_plan::prepare_updates(&crate::mod_links::Curl, folder, None)));
                     },
                     menu::MenuAction::ToggleModChecks => self.mods_result(|folder| crate::mod_links::set_automatic(folder, !crate::mod_links::automatic(folder))),
                     menu::MenuAction::OpenModsFolder => self.mods_result(crate::mod_links::open_folder),

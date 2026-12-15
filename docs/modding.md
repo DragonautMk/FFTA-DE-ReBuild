@@ -485,9 +485,16 @@ tells what the mod is, which others come with it, and how many values it shares 
 GitHub, GitLab, Codeberg, Bitbucket and other public Git services work, without an account. A repository can hold one mod in
 its main folder, or several up to two folders deep. Several are installed turned off, so that you can choose.
 
-The link is kept. The game looks for later versions by itself and tells you in the menu. It never installs one by itself: choose **Install updates**. **Look for mod updates at startup**
-turns the search off. An update replaces the folder of the mod, including files you changed there. The version
-before is kept, and `recomp mods restore <id>` brings it back.
+The link is kept. The game looks for later versions by itself and tells you in the menu. It never installs one by itself. **Look for mod updates at startup** turns the search off.
+
+**Install updates** downloads the later versions and shows first what they bring: the notes of the author since your
+version, the areas of the game that the mod did not change before, and the other mods that come with them. **F1** shows all of it. Then choose
+**Install** or **Do not install**.
+
+An update replaces the folder of the mod. The version before is kept, and **Previous version** brings it back. If you
+changed files of the mod yourself, the game tells you before the update, and your copy is never deleted: later updates
+move it to `.changed` in the mods folder. To keep your changes active through updates, put them in
+[a mod of your own](#make-a-mod) that loads after this one.
 
 **Many mods are looked up in turns.** Sites limit how much they can be asked in an hour, so the game never asks about
 all mods together:
@@ -537,6 +544,7 @@ The same from a terminal:
 recomp mods                 # every mod: API level, areas, shared values, link
 recomp mods new <id>        # start a mod of your own
 recomp mods show <link>     # what it is and what comes with it, without installing
+recomp mods show <id>       # what its update would bring, without installing
 recomp mods add <link>      # installs it without asking again
 recomp mods needs <id>      # install what it needs
 recomp mods conflicts [id]  # every value that active mods set differently, or one mod and all others
@@ -618,6 +626,13 @@ updates:
 2. Add a tag with the same version, such as `v1.1`, and push it. Tags like `v2.0-beta` are not offered. The game refuses a
    release whose tag and `version` differ, because other mods rely on them.
 3. Keep the old tags: another mod may need exactly that release.
+4. Tell what is new in a `CHANGELOG.md` in the main folder of the mod. Players see the part about the versions they do not have yet.
+   Put the version in the heading:
+
+   ```markdown
+   ## 1.1
+   - Hats are cheaper
+   ```
 
 Without version tags players follow the main branch, and every commit is an update. Keep the `id`: an update with another
 one is refused.

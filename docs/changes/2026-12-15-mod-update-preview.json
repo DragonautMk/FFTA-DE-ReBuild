@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-update-preview",
+ "title": "Mod updates show what they bring before they are installed",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "**Install updates** downloads the later versions, then shows the author's notes from `CHANGELOG.md` since the installed version, the newly changed areas and the mods that come along. Nothing is installed before the player agrees. `recomp mods show <id>` shows the same.",
+  "The game notices when the player changed the files of an installed mod. It says so before an update, and later updates no longer delete that copy: it goes to `.changed` in the mods folder.",
+  "Several updates are planned together, so one that brings a mod needed by another is downloaded once."
+ ],
+ "validation": [
+  "`recomp` unit tests of the mod modules pass (54), among them two new ones for the notes and for changed copies.",
+  "Menu and input-config tests pass."
+ ],
+ "limitations": [
+  "Mods installed before this version have no fingerprint, so changes to them are noticed only after their next update.",
+  "Not yet tried in the game window, on Windows or under Wine."
+ ],
+ "files": [
+  "crates/input-config/languages/en.json",
+  "crates/input-config/languages/it.json",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_links.rs",
+  "crates/recomp/src/mod_notes.rs",
+  "crates/recomp/src/mod_plan.rs",
+  "crates/recomp/src/mod_plan_tests.rs",
+  "crates/recomp/src/mods_cmd.rs",
+  "crates/recomp/src/play.rs"
+ ],
+ "references": [
+  "docs/modding.md"
+ ]
+}

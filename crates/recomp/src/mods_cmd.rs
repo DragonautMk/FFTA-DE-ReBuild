@@ -4,7 +4,7 @@ use crate::{mod_links, mod_plan, mods};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const USAGE: &str = "recomp mods [list | new <id> | show <link> | add <link> | needs <id> | conflicts [id] | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
+pub const USAGE: &str = "recomp mods [list | new <id> | show <link or id> | add <link> | needs <id> | conflicts [id] | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
     let folder = mods::home().ok_or("this system has no folder for application data; set FFTA_MODS_DIR")?;
@@ -16,6 +16,12 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             println!("Put the files you change in {}", mods::create(&folder, id)?.display());
             Ok(())
         }
+        // Links have a slash, IDs do not.
+        ["show", id] if !id.contains('/') => {
+            let (plan, outcome) = mod_plan::prepare_updates(net, &folder, Some(id))?;
+            describe(&plan);
+            report("", if plan.is_empty() { "It is up to date" } else { "Install it with: recomp mods update" }, outcome)
+        }
         ["show", link] => {
             mod_plan::prepare(net, &folder, link).map(|plan| describe(&plan))
         }
@@ -24,8 +30,8 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
         ["conflicts"] => conflicts(&folder, None),
         ["conflicts", id] => conflicts(&folder, Some(id)),
         ["check"] => report("Update available", "No updates found", mod_links::check(net, &folder, false)?),
-        ["update"] => report("Updated", "No update is known; look for them with: recomp mods check", mod_plan::update(net, &folder, None)?),
-        ["update", id] => report("Updated", "It is up to date", mod_plan::update(net, &folder, Some(id))?),
+        ["update"] => update(net, &folder, None, "No update is known; look for them with: recomp mods check"),
+        ["update", id] => update(net, &folder, Some(id), "It is up to date"),
         ["restore", id] => {
             println!("Brought back: {}", mod_links::restore(&folder, id)?);
             Ok(())
@@ -48,10 +54,25 @@ fn describe(plan: &mod_plan::Plan) {
     for planned in &plan.mods {
         let before = planned.before.as_ref().map(|before| format!(" instead of {before}")).unwrap_or_default();
         println!("{}{before}\n    {}", planned.new.title, planned.new.description);
+        planned.notes.iter().for_each(|line| println!("      {line}"));
+        if !planned.new_areas.is_empty() {
+            println!("    now also changes: {}", planned.new_areas.join(", "));
+        }
+        if planned.changed {
+            println!("    you changed the version before; it is kept, and comes back with: recomp mods restore {}", planned.new.id);
+        }
     }
     plan.turned_on.iter().for_each(|label| println!("{label} is turned on"));
     plan.missing.iter().for_each(|text| println!("Not found: {text}"));
     plan.shared.iter().for_each(|(label, count)| println!("Sets {count} value(s) differently from {label}"));
+}
+
+fn update(net: &dyn mod_links::Net, folder: &Path, only: Option<&str>, nothing: &str) -> Result<(), String> {
+    let (plan, mut outcome) = mod_plan::prepare_updates(net, folder, only)?;
+    describe(&plan);
+    outcome.titles = plan.titles();
+    plan.install(folder)?;
+    report("Updated", nothing, outcome)
 }
 
 fn install(folder: &Path, plan: mod_plan::Plan) -> Result<(), String> {
