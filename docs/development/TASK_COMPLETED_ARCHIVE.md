@@ -31175,3 +31175,11 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated EUR search code seeds, computes and copies the queued movement cost into the byte read by the fallback helper; documented conditional provenance, eight-bit arithmetic and selected validity checks.
 - Evidence: protected static/synthetic unit `dref2-movement-cost-proof-07qtem08` PASS; `docs/changes/2026-12-14-target-fallback-movement-cost.json`; `docs/rom_data_targeting.md`.
 - Limits: the selected targeting path's actual search state and reachability, global shortest paths, other modes/writers, full callback behavior, gameplay, Windows and devices remain open. No guest execution.
+
+### DREF2-03-CANDIDATE-ORDER
+
+- Outcome: completed
+- Verified criteria: authenticated EUR instructions order mode-0 four-byte position records by the documented asymmetric key, with caller widths and non-stable ties checked; the last unknown batch meaning has a EUR path.
+- Evidence: protected static/synthetic unit `dref2-candidate-order-dispatch-proof-gsab94pg` PASS; guarded private-map unit `dref2-candidate-order-map-o63_6jlu`; `docs/changes/2026-12-15-eur-candidate-order-and-dispatch-correction.json`; `docs/rom_data_targeting.md`.
+- Correction: the earlier DREF2-04-POSITION-SCORE archive entry and proof `dref2-candidate-order-proof-mn120a85` call 080C2A2C state 2; dispatcher evidence identifies state 1. The archived bytes and old link anchor are preserved.
+- Limits: the full EUR extent, other entries, actual target acceptance, other modes, gameplay, Windows and devices remain open. No guest execution.

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "eur-candidate-order-and-dispatch-correction",
+  "title": "Explain EUR candidate ordering and correct its caller phase",
+  "kind": "docs",
+  "platforms": [],
+  "changes": [
+    "Document the EUR ordering of mode-0 position records and update the partial reference map with the last unresolved batch meaning.",
+    "Correct the earlier position-score caller label: the 080C2A2C call is in callback state 1, not state 2; retain the historical archive and its old link anchor."
+  ],
+  "validation": [
+    "Protected unit dref2-candidate-order-dispatch-proof-gsab94pg checked authenticated EUR instructions, dispatch and 1555 invented lists without guest execution; the corrected proof supersedes the earlier mislabeled proof.",
+    "Metadata-only unit dref2-candidate-order-map-o63_6jlu prepared the partial-map update, published with its checked preimage."
+  ],
+  "limitations": [
+    "Valid buffers and count are assumed; the full EUR extent, other entries, final target acceptance, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md",
+    "docs/development/FFTADECOMP_REFERENCE.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}
