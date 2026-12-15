@@ -21,7 +21,7 @@ fn binding_value(
     zout: &str,
 ) -> Option<String> {
     if let Some(value) = menu.mod_value(row) {
-        return Some(menu.tr(value).into());
+        return Some(menu.tr(&value).into());
     }
     if row == Row::FastForwardToggle {
         return Some(if menu.atlas.fast_active { menu.tr("ON") } else { menu.tr("OFF") }.into());

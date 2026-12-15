@@ -452,9 +452,26 @@ the program `curl`, which Windows 10 and later and most Linux systems have.
 **By hand.** Choose **Open the mods folder** and put the folder of the mod there. The game looks at the folder
 each time it starts and each time you open the menu.
 
-Then turn mods on and off in the same page. The line at the bottom tells what the selected mod is and what it
-changes, or why it was skipped; **F1** shows all of it. Active mods come first, in load order: press Enter on one and
-choose **Load earlier** or **Load later**.
+Press Enter on a mod to choose what to do with it:
+
+| Choice | Effect |
+|---|---|
+| **Turn on**, **Turn off** | From the next start |
+| **Load earlier**, **Load later** | Changes the order. Active mods come first in the list, in load order |
+| **Previous version** | Brings back the version before the last update. Choose it again to undo it |
+| **Remove** | Takes the mod out of the list. Its folder goes to `.removed` in the mods folder, so you can put it back by hand |
+
+The line at the bottom tells what the selected mod is and what it changes, or why it was skipped. **F1** shows
+all of it.
+
+### Profiles
+
+A profile is a set of mods with its own order and **its own progress**. Use one for each way to play, such as a
+hard mode beside a game with only new portraits. In **Mod profile** choose **New profile with these mods**, then
+change the mods and choose **Restart with these mods**. Its progress starts as a copy of your normal save.
+
+New profiles get a number. To choose the name, use `recomp mods profile new "Hard mode"`, or change `name` in `mods.toml`.
+**Remove this profile** forgets the set of mods but keeps the save.
 
 The same from a terminal:
 
@@ -464,7 +481,9 @@ recomp mods add <link>
 recomp mods check
 recomp mods update [id]     # the updates that a check found, or one mod
 recomp mods restore <id>    # the version before the last update
+recomp mods remove <id>
 recomp mods open
+recomp mods profile                 # list; also: new <name>, use <id>, remove <id>
 ```
 
 ### See what mods change
@@ -495,7 +514,7 @@ quicker. It takes the place of the player's folder:
 recomp play my-eur.gba --assets mods
 ```
 
-- `mods.toml` contains one line, `enabled = ["cheap-shop", "round-faces"]`. Without it every mod is
+- `mods.toml` contains `enabled = ["cheap-shop", "round-faces"]`, and the profiles if there are any. Without it every mod is
   active, in alphabetical order. The menu writes this file and puts a mod that you turn on last.
 - Mods combine **value by value**. One can change the price of an item and another its defense. When two
   change the same value, the one that loads later wins and the game prints it. A picture counts as one
@@ -543,8 +562,17 @@ one is refused.
 
 - **In-game saves** with mods go to their own file, such as `ffta-mods.sav` beside `ffta.sav`. It starts as a
   copy of the normal save. The game with mods never writes the normal one.
-- All sets of mods share that file. What the game already wrote stays when you turn a mod off: money
-  earned, units recruited, missions completed.
+- Each [profile](#profiles) has its own file, such as `ffta-mods-hard-mode.sav`.
+- Inside one profile, what the game already wrote stays when you turn a mod off: money earned, units recruited,
+  missions completed. A save can also hold things that only existed in that mod. So the game remembers the
+  mods of each save, in a file such as `ffta-mods.mods.toml`:
+  - **Restart with these mods** warns you when the progress was made with a mod that is now off. Choose it again to
+    go on.
+  - The save is copied to `SaveBackups/before-mod-changes` before it is used without one of its mods, or
+    with another version of one. The last ten copies are kept. To go back, close the game and put a copy in place
+    of the save.
+- **If the game stops in its first minute with mods**, the next start leaves them out once and uses the normal
+  save. The menu says so, and **Restart with these mods** tries them again.
 - **Snapshots** made with a mod load only with exactly the same mod content. Use the in-game save
   while you are still editing.
 - A snapshot made without the mod still holds the old colors in memory. Load an in-game save to

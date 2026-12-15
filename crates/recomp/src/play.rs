@@ -580,6 +580,10 @@ struct PlayApp {
     mods_job: Option<std::sync::mpsc::Receiver<ModsDone>>,
     /// When to ask about the next few mods.
     mods_next_check: Instant,
+    /// While the game starts with mods.
+    mods_start: Option<crate::mod_progress::Start>,
+    /// The player was told that the progress was made with a mod that is now off.
+    mods_confirmed: bool,
     state_slots: crate::save_state::Slots,
     save_backups: crate::save_backups::Backups,
     boot_state: Vec<u8>,
@@ -908,6 +912,7 @@ impl PlayApp {
                 write_sav(&self.sav_path,data).map_err(|e|format!("Cannot save the current game: {e}"))?;
             }
             let save=self.original_save.as_ref().map_or(self.sav_path.clone(),|path|path.to_string_lossy().into_owned());
+            self.mods_start = None;
             crate::rom_switch::launch(&path,&save)
         });
         match result {Ok(())=>true,Err(e)=>{crate::rom_switch::show_error(&e);false}}
@@ -3204,6 +3209,8 @@ impl PlayApp {
                 let overlaps = crate::mods_cmd::overlaps(&found);
                 let updates = links.iter().filter(|(id, shown)| shown.available.is_some() && found.iter().any(|found| found.id == **id)).count();
                 self.menu.set_mod_updates(updates, crate::mod_links::automatic(folder));
+                let (profiles, active) = crate::mods::profiles(folder).unwrap_or_default();
+                self.menu.set_mod_profiles(profiles.into_iter().map(|(_, name)| name).collect(), active);
                 let labels: Vec<_> = found.iter().map(|found| found.label.clone()).collect();
                 let entry = |(at, found): (usize, crate::mods::Installed)| {
                     // After a change the report no longer says what the next start will do.
@@ -3226,7 +3233,7 @@ impl PlayApp {
                     }
                     details.extend(shown.map(|shown| shown.link.clone()));
                     let details = details.join("\n");
-                    menu::ModEntry { title: found.label, details, enabled: found.enabled }
+                    menu::ModEntry { title: found.label, details, enabled: found.enabled, previous: crate::mod_links::has_previous(folder, &found.id) }
                 };
                 let note = self.menu_text("Mod API {level} · mods folder: {folder}", &[("level", crate::mod_info::MOD_API.to_string()), ("folder", folder.display().to_string())]);
                 (found.into_iter().enumerate().map(entry).collect(), note)
@@ -3257,7 +3264,7 @@ impl PlayApp {
         match result {
             Ok(found) => {
                 place = found;
-                self.mods_changed = true;
+                (self.mods_changed, self.mods_confirmed) = (true, false);
                 self.menu.session_result(self.menu_text("Changed. Restart with these mods to apply it.", &[]));
             }
             Err(error) => self.menu.session_result(self.menu_text("Cannot change mods: {error}", &[("error", error)])),
@@ -3266,6 +3273,43 @@ impl PlayApp {
         if let Some(place) = place {
             self.menu.select_mod(place);
         }
+    }
+
+    /// Change the folder of mods in a way that only the next start sees.
+    fn edit_mods(&mut self, action: impl FnOnce(&Path) -> Result<(), String>) {
+        // A download writes in the same folder.
+        if self.mods_job.is_some() {
+            self.menu.session_result(self.menu_text("Wait for the current mod download.", &[]));
+            self.menu_dirty = true;
+            return;
+        }
+        let mut changed = false;
+        self.mods_result(|folder| action(folder).inspect(|_| changed = true));
+        if changed {
+            (self.mods_changed, self.mods_confirmed) = (true, false);
+            self.menu.session_result(self.menu_text("Changed. Restart with these mods to apply it.", &[]));
+        }
+    }
+
+    /// Do something quick with one mod of the list.
+    fn edit_mod(&mut self, index: u8, action: impl FnOnce(&Path, &str) -> Result<(), String>) {
+        self.edit_mods(|folder| match crate::mods::installed(folder)?.get(usize::from(index)) {
+            Some(found) => action(folder, &found.id),
+            None => Ok(()),
+        });
+    }
+
+    /// Mods that the progress of the next start was made with, but that are off now.
+    fn mods_left_behind(&self) -> Vec<String> {
+        let Some(folder) = &self.mods_folder else { return Vec::new() };
+        let Ok(ids) = crate::mods::enabled_ids(folder) else { return Vec::new() };
+        // Without any mod the game uses the normal save, which has none.
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let original = self.original_save.as_deref().unwrap_or(Path::new(&self.sav_path));
+        let profile = crate::mods::profile(folder).unwrap_or_default();
+        crate::mod_progress::missing(&crate::mods::save_path(original, &profile), &ids)
     }
 
     /// Do something quick with the folder of mods, and tell if it fails.
@@ -3312,6 +3356,9 @@ impl PlayApp {
 
     /// Many mods are not looked up together: a few at a time, also while the game goes on.
     fn check_next_mods(&mut self) {
+        if self.mods_start.as_ref().is_some_and(|start| start.finished()) {
+            self.mods_start = None;
+        }
         const BETWEEN_CHECKS: std::time::Duration = std::time::Duration::from_secs(10 * 60);
         let now = Instant::now();
         if now < self.mods_next_check {
@@ -3367,6 +3414,7 @@ impl PlayApp {
             }
         };
         self.mods_changed |= changed;
+        self.mods_confirmed &= !changed;
         println!("{message}");
         self.menu.session_result(message);
         self.refresh_mods();
@@ -3384,10 +3432,18 @@ impl PlayApp {
             self.menu_dirty = true;
             return false;
         }
+        let left = self.mods_left_behind();
+        if !left.is_empty() && !std::mem::replace(&mut self.mods_confirmed, true) {
+            self.menu.session_result(self.menu_text("This progress was made with {mods}. A copy of it will be kept. Choose again to go on.", &[("mods", left.join(", "))]));
+            self.menu_dirty = true;
+            return false;
+        }
         let saved = match self.machine.bus.save_data() {
             Some(data) => write_sav(&self.sav_path, data).map_err(|e| format!("Cannot save the current game: {e}")),
             None => Ok(()),
         };
+        // The next game must not take this one for a start that failed.
+        self.mods_start = None;
         match saved.and_then(|_| crate::rom_switch::relaunch()) {
             Ok(()) => true,
             Err(error) => { crate::rom_switch::show_error(&error); false }
@@ -4828,6 +4884,14 @@ impl PlayApp {
                     menu::MenuAction::ChooseAssetFolder => self.choose_asset_folder(),
                     menu::MenuAction::ToggleMod(index) => self.change_mod(index.into(), None),
                     menu::MenuAction::MoveMod(index, later) => self.change_mod(index.into(), Some(later)),
+                    menu::MenuAction::RestoreMod(index) => self.edit_mod(index, |folder, id| crate::mod_links::restore(folder, id).map(|_| ())),
+                    menu::MenuAction::RemoveMod(index) => self.edit_mod(index, |folder, id| crate::mod_links::remove(folder, id).map(|_| ())),
+                    menu::MenuAction::UseModProfile(index) => self.edit_mods(|folder| match crate::mods::profiles(folder)?.0.get(usize::from(index)) {
+                        Some((id, _)) => crate::mods::use_profile(folder, id),
+                        None => Ok(()),
+                    }),
+                    menu::MenuAction::NewModProfile => self.edit_mods(|folder| crate::mods::add_profile(folder, None).map(|_| ())),
+                    menu::MenuAction::RemoveModProfile => self.edit_mods(|folder| crate::mods::remove_profile(folder, &crate::mods::profile(folder)?)),
                     menu::MenuAction::AddMod => self.add_mod(),
                     menu::MenuAction::CheckModUpdates => {
                         let message = self.menu_text("Looking for mod updates", &[]);
@@ -5590,21 +5654,32 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         && gba_core::ffta_rom::version(&machine.bus.rom) == Some(gba_core::ffta_rom::Version::Europe);
     let mods_folder = crate::mods::home().filter(|_| use_mods_folder);
     let mut mods_report = crate::assets::attach(&mut machine, &assets, prepared_resources_directory.as_deref(), status)?;
+    let mut mods_start = None;
+    let mut mods_notice = String::new();
     if let Some(folder) = mods_folder.as_ref().filter(|folder| folder.is_dir()) {
-        let folders = [folder.clone()];
+        let notice = |key: &str, args: &[(&str, String)]| menu::i18n::format(av.menu_language, key, args);
         // A mistake in someone's mod must not keep the player out of the game.
-        let attached = crate::mods::active(folder)
-            .and_then(|active| crate::assets::attach(&mut machine, if active { &folders } else { &[] }, prepared_resources_directory.as_deref(), status));
-        match attached {
-            Ok(report) => mods_report = report,
-            Err(error) => eprintln!("The game runs without mods: {error}"),
+        match crate::mods::active(folder) {
+            Ok(false) => {}
+            Ok(true) => match crate::mod_progress::Start::new(folder) {
+                Ok(start) => {
+                    mods_start = Some(start);
+                    match crate::assets::attach(&mut machine, &[folder.clone()], prepared_resources_directory.as_deref(), status) {
+                        Ok(report) => mods_report = report,
+                        Err(error) => mods_notice = notice("The game runs without mods: {error}", &[("error", error)]),
+                    }
+                }
+                Err(()) => mods_notice = notice("The last start with mods did not finish, so this one is without them. Choose Restart with these mods to try again.", &[]),
+            },
+            Err(error) => mods_notice = notice("The game runs without mods: {error}", &[("error", error)]),
         }
     }
     let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0);
     let original_save = modded.then(|| std::path::PathBuf::from(&sav_path));
     if let Some(original) = &original_save {
         // Progress with mods stays apart: it can hold things the original game does not have.
-        let path = crate::mods::save_path(original);
+        let profile = mods_folder.as_deref().map(crate::mods::profile).transpose().ok().flatten().unwrap_or_default();
+        let path = crate::mods::save_path(original, &profile);
         game_saves = crate::game_saves::GameSaves::new(&path);
         game_saves.set_automatic_backups(av.automatic_save_backups);
         debug_root = None;
@@ -5614,6 +5689,16 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
             eprintln!("save: {} starts as a copy of {}", path.display(), original.display());
         }
         sav_path = path.to_string_lossy().into_owned();
+        if let Some(folder) = &mods_folder {
+            match crate::mod_progress::begin(&path, &crate::mod_progress::in_use(folder, &mods_report)) {
+                Ok(gone) if gone.is_empty() => {}
+                Ok(gone) => mods_notice = menu::i18n::format(av.menu_language, "This progress was made with {mods}. A copy of it is in SaveBackups.", &[("mods", gone.join(", "))]),
+                Err(error) => mods_notice = error,
+            }
+        }
+    }
+    if !mods_notice.is_empty() {
+        eprintln!("{mods_notice}");
     }
     let save_backups = game_saves.prepare_backups(Path::new(&sav_path))?;
     if benchmark.is_none() {
@@ -5855,6 +5940,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         mods_changed: false,
         mods_job: None,
         mods_next_check: Instant::now(),
+        mods_start,
+        mods_confirmed: false,
         state_slots,
         save_backups,
         boot_state,
@@ -5913,7 +6000,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         sb_context: None,
         sb_surface: None,
         menu_enabled,
-        menu: {let mut menu=menu::Menu::new(true,false);menu.set_operation_references(crate::debug_operations::atlas_references());menu},
+        menu: {let mut menu=menu::Menu::new(true,false);menu.set_operation_references(crate::debug_operations::atlas_references());menu.set_mod_notice(mods_notice);menu},
         paused: false,
         frame_control: Default::default(),
         probe: None,

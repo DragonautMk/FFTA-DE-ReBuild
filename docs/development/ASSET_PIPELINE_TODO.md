@@ -219,7 +219,13 @@ Mod handling:
 - [x] Areas and shared values of each mod, shown before it is turned on.
 - [x] Install from a link, keep it, look for updates at startup, go back one version, open the folder.
   [Use](../modding.md#install-mods).
-- [ ] Try install, update and the folder button on Windows.
+- [x] Install, update and the folder button under Wine, with a stand-in for `curl.exe`.
+- [x] Profiles with their own save, a copy before a save loses a mod, and a start without mods after a failed one.
+- [x] Remove a mod or bring back its previous version from the menu.
+- [ ] Show conflicts value by value in the menu, and what a mod is before it is installed.
+- [ ] `requires` with a link, to offer the missing mod.
+- [ ] `recomp mods new`, and schemas for editors.
+- [ ] Real `curl.exe` and the mods page on Windows.
 - [ ] Comparison profiles with mods.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no
   older pack is needed.

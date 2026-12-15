@@ -17,6 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// In the folder of mods: where each one came from.
 const LINKS: &str = "links.toml";
 const PREVIOUS: &str = ".previous";
+const REMOVED: &str = ".removed";
 const MAX_REFERENCES_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
 /// Between two automatic checks of one mod.
@@ -672,6 +673,31 @@ pub fn update(net: &dyn Net, folder: &Path, only: Option<&str>) -> Result<Outcom
         return Err(format!("no mod with the id {id:?} came from a link"));
     }
     Ok(outcome)
+}
+
+/// Take a mod out of the list. Its folder is kept hidden, so that a mistake can be undone by hand.
+pub fn remove(folder: &Path, id: &str) -> Result<PathBuf, String> {
+    let found = mods::installed(folder)?.into_iter().find(|found| found.id == id).ok_or_else(|| format!("there is no mod with the id {id:?}"))?;
+    let name = found.folder.file_name().ok_or("the mod has no folder of its own")?;
+    let aside = folder.join(REMOVED).join(name);
+    let error = |e: std::io::Error| format!("Cannot remove {}: {e}", found.folder.display());
+    create(&folder.join(REMOVED))?;
+    if aside.exists() {
+        std::fs::remove_dir_all(&aside).map_err(error)?;
+    }
+    std::fs::rename(&found.folder, &aside).map_err(error)?;
+    mods::forget(folder, id)?;
+    if read_links(folder)?.mods.contains_key(id) {
+        edit_links(folder, |links| {
+            links.mods.remove(id);
+        })?;
+    }
+    Ok(aside)
+}
+
+/// Whether `restore` can bring back an earlier version.
+pub fn has_previous(folder: &Path, id: &str) -> bool {
+    folder.join(PREVIOUS).join(id).join(mods::MANIFEST).is_file()
 }
 
 /// Exchange a mod with the version before its last update. Doing it twice changes nothing.

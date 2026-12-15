@@ -12,6 +12,7 @@ impl Menu {
                 .collect(),
             Row::MouseMode => vec!["OFF".into(), "ON".into()],
             Row::Mod(_) => self.mod_choices(row).into_iter().map(|(text, _)| text.into()).collect(),
+            Row::ModProfile => self.profile_choices().into_iter().map(|(text, _)| text).collect(),
             Row::CatalogRegion
             | Row::CatalogStatus
             | Row::CatalogKind
@@ -25,6 +26,7 @@ impl Menu {
         match row {
             Row::StateSlot => self.state_slot,
             Row::GameSaveSlot => self.game_save_slot,
+            Row::ModProfile => self.mod_profile(),
             Row::MouseMode => usize::from(self.mouse_mode.get()),
             Row::FastForwardAudio => ["silent", "fast", "normal"]
                 .iter()
@@ -68,6 +70,7 @@ impl Menu {
                     None
                 }
             }
+            Row::ModProfile => self.profile_choices().get(dd.index).map(|(_, action)| *action),
             Row::Mod(_) => self.mod_choices(dd.row).get(dd.index).map(|(_, action)| *action),
             Row::CatalogRegion
             | Row::CatalogStatus

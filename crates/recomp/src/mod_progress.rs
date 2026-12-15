@@ -1,0 +1,203 @@
+//! Protects progress made with mods: remembers which mods a cartridge save was played with,
+//! copies it before it is used without one of them, and leaves the mods out once after a start
+//! that did not finish.
+use crate::mods;
+use serde::{Deserialize, Serialize};
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Beside the startup copies, which only go back two starts.
+const COPIES: &str = "before-mod-changes";
+const KEEP: usize = 10;
+/// In the folder of mods, while the game starts with them.
+const STARTING: &str = ".starting";
+/// A game that gets this far is taken as started.
+const START: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Used {
+    pub id: String,
+    #[serde(default)]
+    pub version: String,
+    /// For people.
+    #[serde(default)]
+    pub label: String,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct Record {
+    #[serde(default)]
+    mods: Vec<Used>,
+}
+
+fn record_path(save: &Path) -> PathBuf {
+    save.with_extension("mods.toml")
+}
+
+/// The mods of the last game with this save; none when nothing is known.
+fn last(save: &Path) -> Vec<Used> {
+    let text = std::fs::read_to_string(record_path(save)).unwrap_or_default();
+    toml::from_str::<Record>(&text).unwrap_or_default().mods
+}
+
+/// Mods this progress was made with that are not among `ids`.
+pub fn missing(save: &Path, ids: &[String]) -> Vec<String> {
+    if !save.is_file() {
+        return Vec::new();
+    }
+    last(save).into_iter().filter(|used| !ids.contains(&used.id)).map(|used| used.label).collect()
+}
+
+/// Called before the save is read. Copies it if one of its mods is gone or has another version,
+/// and returns the ones that are gone.
+pub fn begin(save: &Path, used: &[Used]) -> Result<Vec<String>, String> {
+    let before = last(save);
+    let changed = before.iter().any(|old| !used.iter().any(|new| (&new.id, &new.version) == (&old.id, &old.version)));
+    let ids: Vec<String> = used.iter().map(|used| used.id.clone()).collect();
+    let gone = missing(save, &ids);
+    if changed && save.is_file() {
+        copy(save, SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs()))?;
+    }
+    // Only after the copy, so that a failure is tried again.
+    if before != used {
+        let text = toml::to_string(&Record { mods: used.to_vec() }).map_err(|e| e.to_string())?;
+        crate::save_backups::atomic_write(&record_path(save), text.as_bytes(), true)?;
+    }
+    Ok(gone)
+}
+
+fn copy(save: &Path, time: u64) -> Result<(), String> {
+    let folder = save.with_file_name("SaveBackups").join(COPIES);
+    let error = |e: std::io::Error| format!("Cannot copy {} to {}: {e}", save.display(), folder.display());
+    std::fs::create_dir_all(&folder).map_err(error)?;
+    let stem = save.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let bytes = std::fs::read(save).map_err(error)?;
+    // Ten digits until the year 2286, so that names sort by time.
+    crate::save_backups::atomic_write(&folder.join(format!("{stem}.{time:010}.sav")), &bytes, true)?;
+    let mine = |name: &str| name.strip_prefix(&format!("{stem}.")).and_then(|rest| rest.strip_suffix(".sav")).is_some_and(|time| time.len() == 10 && time.bytes().all(|b| b.is_ascii_digit()));
+    let mut copies: Vec<PathBuf> = std::fs::read_dir(&folder).map_err(error)?.flatten().filter(|entry| mine(&entry.file_name().to_string_lossy())).map(|entry| entry.path()).collect();
+    copies.sort();
+    for old in copies.iter().rev().skip(KEEP) {
+        let _ = std::fs::remove_file(old);
+    }
+    Ok(())
+}
+
+/// The mods that a start really uses, from the folder and the report of their compilation.
+pub fn in_use(folder: &Path, report: &str) -> Vec<Used> {
+    let found = mods::resolve(&[folder.into()]).unwrap_or_default();
+    found.layers.iter().filter(|layer| mods::skipped(report, &layer.title()).is_none()).map(mods::Layer::used).collect()
+}
+
+/// Exists while the game starts with mods. A start that ends in order removes it.
+pub struct Start {
+    path: PathBuf,
+    /// Locked, so that a second game can tell a start in progress from one that failed.
+    file: Option<File>,
+    since: Instant,
+}
+
+impl Start {
+    /// `Err` says that the last start with mods did not finish. The next one tries them again.
+    pub fn new(folder: &Path) -> Result<Self, ()> {
+        let path = folder.join(STARTING);
+        let mut start = Self { path, file: None, since: Instant::now() };
+        if let Ok(old) = File::options().write(true).open(&start.path) {
+            return match old.try_lock() {
+                Ok(()) => {
+                    drop(old);
+                    let _ = std::fs::remove_file(&start.path);
+                    Err(())
+                }
+                // Another game is starting now, and the file is its own.
+                Err(_) => Ok(start),
+            };
+        }
+        // Without this file the game starts as usual; it only cannot tell a failure later.
+        start.file = File::create(&start.path).ok().filter(|file| file.try_lock().is_ok());
+        Ok(start)
+    }
+
+    pub fn finished(&self) -> bool {
+        self.since.elapsed() >= START
+    }
+}
+
+impl Drop for Start {
+    fn drop(&mut self) {
+        if let Some(file) = self.file.take().filter(|_| !std::thread::panicking()) {
+            drop(file);
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn used(id: &str, version: &str) -> Used {
+        Used { id: id.into(), version: version.into(), label: format!("The {id}") }
+    }
+    fn copies(folder: &Path) -> Vec<Vec<u8>> {
+        let mut paths: Vec<_> = std::fs::read_dir(folder.join("SaveBackups").join(COPIES)).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
+        paths.sort();
+        paths.iter().map(|path| std::fs::read(path).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_save_is_copied_before_it_loses_a_mod() {
+        let folder = tempfile::tempdir().unwrap();
+        let save = folder.path().join("ffta-mods.sav");
+        // The first start has no save yet, and adding a mod harms nothing.
+        assert_eq!(begin(&save, &[used("a", "1")]), Ok(vec![]));
+        std::fs::write(&save, b"one").unwrap();
+        assert_eq!(begin(&save, &[used("a", "1"), used("b", "1")]), Ok(vec![]));
+        assert!(copies(folder.path()).is_empty());
+        assert_eq!(missing(&save, &["b".into()]), ["The a"]);
+        assert_eq!(begin(&save, &[used("b", "1")]), Ok(vec!["The a".to_string()]));
+        assert_eq!(copies(folder.path()), [b"one"]);
+        // Said once; the next start has nothing new.
+        assert_eq!(begin(&save, &[used("b", "1")]), Ok(vec![]));
+        assert_eq!(copies(folder.path()).len(), 1);
+        std::fs::remove_dir_all(folder.path().join("SaveBackups")).unwrap();
+        assert_eq!(begin(&save, &[used("b", "2")]), Ok(vec![]));
+        assert_eq!(copies(folder.path()).len(), 1);
+        // A record that cannot be read must not stop the game.
+        std::fs::write(record_path(&save), "mods = 3").unwrap();
+        assert_eq!(begin(&save, &[used("b", "2")]), Ok(vec![]));
+        assert_eq!(std::fs::read(&save).unwrap(), b"one");
+    }
+
+    #[test]
+    fn only_the_latest_copies_of_one_save_are_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let (save, other) = (folder.path().join("a.sav"), folder.path().join("a.b.sav"));
+        std::fs::write(&other, b"other").unwrap();
+        copy(&other, 1).unwrap();
+        for time in 0..KEEP as u64 + 3 {
+            std::fs::write(&save, [time as u8]).unwrap();
+            copy(&save, time).unwrap();
+        }
+        let found = copies(folder.path());
+        assert_eq!((found.len(), found.contains(&b"other".to_vec()), found.contains(&vec![2]), found.contains(&vec![3])), (KEEP + 1, true, false, true));
+    }
+
+    #[test]
+    fn a_start_that_did_not_finish_is_noticed_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let marker = folder.path().join(STARTING);
+        let start = Start::new(folder.path()).unwrap_or_else(|_| panic!("nothing failed yet"));
+        assert!(marker.exists() && !start.finished());
+        // A second game at the same moment is no failure, and leaves the file alone.
+        drop(Start::new(folder.path()).unwrap_or_else(|_| panic!("the first one is still starting")));
+        assert!(marker.exists());
+        drop(start);
+        assert!(!marker.exists());
+        // What a killed program leaves: the file without its lock.
+        std::fs::write(&marker, b"").unwrap();
+        assert!(Start::new(folder.path()).is_err());
+        assert!(Start::new(folder.path()).is_ok());
+    }
+}

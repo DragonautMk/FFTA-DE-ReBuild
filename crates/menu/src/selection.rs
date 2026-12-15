@@ -19,7 +19,7 @@ impl Menu {
             let keys = if pad { &cfg.pads } else if self.page == Page::MouseKeyboard { &cfg.mouse_keys } else { &cfg.keys };
             let value = match row {
                 Row::FastForwardToggle => Some(self.atlas.fast_active.to_string()),
-                Row::Mod(_) | Row::CheckMods => self.mod_value(row).map(Into::into),
+                Row::Mod(_) | Row::CheckMods | Row::ModProfile => self.mod_value(row),
                 Row::Menu => Some(if pad { &cfg.menu_pad } else { &cfg.menu_key }.clone()),
                 Row::FfKey => Some(if pad { &cfg.ff_pad } else { &cfg.ff_key }.clone()),
                 Row::FfToggleKey => Some(if pad { &cfg.ff_toggle_pad } else { &cfg.ff_toggle_key }.clone()),

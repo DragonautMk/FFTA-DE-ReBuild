@@ -36,6 +36,9 @@ fn candidates(rom: &Path) -> Result<Vec<PathBuf>, String> {
         }
     }
     saves.sort();
+    // The save of a game with mods comes with the one it was made from, which is the one to find.
+    let all = saves.clone();
+    saves.retain(|save| !all.iter().any(|original| crate::mods::is_save_of(save, original)));
     Ok(saves)
 }
 
@@ -135,6 +138,10 @@ mod tests {
         let save = dir.join("my progress.SAV");
         std::fs::write(&save,b"test progress").unwrap();
         assert_eq!(super::candidates(&rom).unwrap(), vec![save.clone()]);
+        let with_mods = crate::mods::save_path(&save, "hard");
+        std::fs::write(&with_mods,b"mods").unwrap();
+        assert_eq!(super::candidates(&rom).unwrap(), vec![save.clone()]);
+        std::fs::remove_file(with_mods).unwrap();
         let other = dir.join("another.sav");
         std::fs::write(&other,b"other progress").unwrap();
         assert_eq!(super::candidates(&rom).unwrap().len(),2);

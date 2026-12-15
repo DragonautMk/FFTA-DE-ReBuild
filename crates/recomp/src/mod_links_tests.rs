@@ -273,3 +273,19 @@ fn a_site_that_refuses_does_not_stop_the_others() {
     let checked = read_links(folder.path()).unwrap().mods["github-com-00"].checked;
     assert!(!check_is_due(folder.path()) && now() - checked >= CHECK_EVERY_SECONDS - RETRY_SECONDS);
 }
+
+#[test]
+fn a_removed_mod_leaves_every_list_but_not_the_disk() {
+    let folder = tempfile::tempdir().unwrap();
+    let net = Fake::default();
+    many(folder.path(), &net, &[("github.com", 2)]);
+    mods::add_profile(folder.path(), None).unwrap();
+    let aside = remove(folder.path(), "github-com-00").unwrap();
+    assert!(aside.join(mods::MANIFEST).is_file());
+    assert!(!shown(folder.path()).unwrap().contains_key("github-com-00"));
+    for profile in ["profile-2", ""] {
+        mods::use_profile(folder.path(), profile).unwrap();
+        assert_eq!(mods::enabled_ids(folder.path()).unwrap(), ["github-com-01"]);
+    }
+    assert!(remove(folder.path(), "github-com-00").is_err() && !has_previous(folder.path(), "github-com-01"));
+}

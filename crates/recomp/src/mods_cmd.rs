@@ -4,7 +4,7 @@ use crate::{mod_links, mods};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const USAGE: &str = "recomp mods [list | add <link> | check | update [id] | restore <id> | open]";
+pub const USAGE: &str = "recomp mods [list | add <link> | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
     let folder = mods::home().ok_or("this system has no folder for application data; set FFTA_MODS_DIR")?;
@@ -29,9 +29,27 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             println!("Brought back: {}", mod_links::restore(&folder, id)?);
             Ok(())
         }
+        ["remove", id] => {
+            println!("Removed; its folder is now {}", mod_links::remove(&folder, id)?.display());
+            Ok(())
+        }
+        ["profile"] => profiles(&folder),
+        ["profile", "new", name] => mods::add_profile(&folder, Some(name)).and_then(|_| profiles(&folder)),
+        // The first profile has no ID of its own.
+        ["profile", "use", id] => mods::use_profile(&folder, if id == "default" { "" } else { id }).and_then(|_| profiles(&folder)),
+        ["profile", "remove", id] => mods::remove_profile(&folder, id).and_then(|_| profiles(&folder)),
         ["open"] => mod_links::open_folder(&folder),
         _ => Err(format!("usage: {USAGE}")),
     }
+}
+
+fn profiles(folder: &Path) -> Result<(), String> {
+    let (found, active) = mods::profiles(folder)?;
+    for (at, (id, name)) in found.iter().enumerate() {
+        let (id, name) = if id.is_empty() { ("default", "Default") } else { (id.as_str(), name.as_str()) };
+        println!("{} {id}  {name}", if at == active { "*" } else { " " });
+    }
+    Ok(())
 }
 
 fn report(done: &str, nothing: &str, outcome: mod_links::Outcome) -> Result<(), String> {

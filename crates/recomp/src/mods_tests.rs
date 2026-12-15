@@ -183,10 +183,10 @@ fn the_report_tells_why_a_mod_is_not_in_use() {
 
 #[test]
 fn a_game_with_mods_has_its_own_save() {
-    let save = |name: &str| save_path(Path::new(name)).to_string_lossy().into_owned();
-    assert_eq!(save("saves/ffta.sav"), "saves/ffta-mods.sav");
-    assert_eq!(save("ffta-slot-02.sav"), "ffta-slot-02-mods.sav");
-    assert_eq!(save("ffta-mods.sav"), "ffta-mods.sav");
+    let save = |name: &str| save_path(Path::new(name), "");
+    assert_eq!(save("saves/ffta.sav"), Path::new("saves/ffta-mods.sav"));
+    assert_eq!(save("ffta-slot-02.sav"), Path::new("ffta-slot-02-mods.sav"));
+    assert_eq!(save("ffta-mods.sav"), Path::new("ffta-mods.sav"));
 }
 
 #[test]
@@ -335,4 +335,40 @@ fn authors_are_told_when_the_description_does_not_match() {
     assert_eq!(files.keys().collect::<Vec<_>>(), ["data/jobs.json"]);
     let warnings = manifest_warnings(&layer, &files);
     assert!(warnings[0].contains("api = 1") && warnings[1].contains("changes says items, but the files change jobs"), "{warnings:?}");
+}
+
+#[test]
+fn each_profile_has_its_own_mods_and_save() {
+    let folder = folders(&[("a/mod.toml", "id = \"a\""), ("b/mod.toml", "id = \"b\"")]);
+    let folder = folder.path();
+    assert_eq!((profiles(folder).unwrap().1, profile(folder).unwrap()), (0, String::new()));
+    set_enabled(folder, "b", false).unwrap();
+    // A new one starts with the mods in use, then goes its own way.
+    assert_eq!(add_profile(folder, Some("Hard  Mode!")).unwrap(), "hard-mode");
+    assert_eq!(enabled_ids(folder).unwrap(), ["a"]);
+    set_enabled(folder, "b", true).unwrap();
+    set_enabled(folder, "a", false).unwrap();
+    assert_eq!(order(&resolve(&[folder.into()]).unwrap()), ["b"]);
+    assert_eq!(add_profile(folder, None).unwrap(), "profile-2");
+    use_profile(folder, "").unwrap();
+    assert_eq!(enabled_ids(folder).unwrap(), ["a"]);
+    use_profile(folder, "hard-mode").unwrap();
+    assert_eq!(enabled_ids(folder).unwrap(), ["b"]);
+    for (result, reason) in [
+        (add_profile(folder, Some("hard mode")).map(|_| ()), "already a profile"),
+        (add_profile(folder, Some("???")).map(|_| ()), "needs a name"),
+        (add_profile(folder, Some("Slot 2")).map(|_| ()), "cannot begin"),
+        (use_profile(folder, "absent"), "no profile"),
+        (remove_profile(folder, ""), "no profile"),
+    ] {
+        assert!(result.unwrap_err().contains(reason), "{reason}");
+    }
+    remove_profile(folder, "hard-mode").unwrap();
+    assert_eq!((profile(folder).unwrap(), enabled_ids(folder).unwrap()), (String::new(), vec!["a".to_string()]));
+
+    let name = |original: &str, profile: &str| save_path(Path::new(original), profile).to_string_lossy().into_owned();
+    assert_eq!((name("ffta.sav", "").as_str(), name("ffta.sav", "hard-mode").as_str()), ("ffta-mods.sav", "ffta-mods-hard-mode.sav"));
+    assert_eq!((name("ffta-mods.sav", "").as_str(), name("ffta-mods.sav", "x").as_str()), ("ffta-mods.sav", "ffta-mods-x.sav"));
+    let made = |save: &str| is_save_of(Path::new(save), Path::new("ffta.sav"));
+    assert_eq!([made("ffta-mods.sav"), made("ffta-mods-x.sav"), made("ffta-modsy.sav"), made("ffta.sav")], [true, true, false, false]);
 }

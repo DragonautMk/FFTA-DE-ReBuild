@@ -89,6 +89,13 @@ pub enum MenuAction {
     ToggleMod(u8),
     /// Load a mod one place earlier (false) or later (true).
     MoveMod(u8, bool),
+    /// Bring back the version before the last update.
+    RestoreMod(u8),
+    RemoveMod(u8),
+    /// Use another set of mods, from the next start.
+    UseModProfile(u8),
+    NewModProfile,
+    RemoveModProfile,
     /// Start the game again with the chosen mods.
     ApplyMods,
     /// Download a mod from the link in the clipboard.
@@ -272,6 +279,7 @@ enum Row {
     ExtractData,
     ModsMenu,
     Mod(u8),
+    ModProfile,
     ApplyMods,
     AddMod,
     UpdateMods,
@@ -515,6 +523,7 @@ impl Row {
             Row::ExtractData => "Extract game data",
             Row::ModsMenu => "Mods",
             Row::Mod(_) => "Mod",
+            Row::ModProfile => "Mod profile",
             Row::ApplyMods => "Restart with these mods",
             Row::AddMod => "Add a mod from the copied link",
             Row::UpdateMods => "Check for mod updates",
@@ -1747,7 +1756,7 @@ fn value_of(
         Row::AutomaticSaveBackups => if av.automatic_save_backups { "ON" } else { "OFF" }.into(),
         Row::DataSource => if av.use_extracted_data { "ROM + DATA" } else { "ROM ONLY" }.into(),
         Row::ModsMenu => ">".into(),
-        Row::ExtractData | Row::Mod(_) | Row::ApplyMods | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => return None,
+        Row::ExtractData | Row::Mod(_) | Row::ApplyMods | Row::ModProfile | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => return None,
         Row::AssetFolder => if av.debug_asset_root.is_empty() { "DEFAULT" } else { "CUSTOM" }.into(),
         Row::ScriptLibraryMenu | Row::DebugToolsMenu | Row::DebugTool(_) | Row::ToolInputsMenu | Row::ToolInput(_) | Row::ContentPicker | Row::DebugCatalog | Row::CheatCatalog | Row::CatalogRegion | Row::CatalogStatus | Row::CatalogKind | Row::CatalogCase | Row::CatalogEntry | Row::CatalogImport | Row::CatalogOpen | Row::CatalogChoose
             | Row::StartRecentEvents | Row::SaveRecentEvents | Row::StartGameplayTrace | Row::SaveGameplayReport | Row::CreateIssueReport | Row::StartCodeTrace | Row::SaveCodeReport | Row::StartAudioCapture | Row::SaveAudioReport | Row::StartUiTrace | Row::SaveUiReport | Row::ToggleEventConsole | Row::ToggleUnitPanel | Row::OpenCommandConsole | Row::CaptureGraphics | Row::InspectPC | Row::DebugStepOne | Row::DebugStepTen | Row::DebugResume | Row::CompareReplay | Row::CaptureReplay | Row::AuditReplay | Row::ReplayCase | Row::ChooseReplayProfile | Row::CancelReplay | Row::StartInputRecording | Row::StopInputRecording | Row::StartDebugSession | Row::StartInterpreterDebugSession | Row::CloseDebugSession | Row::CopyDiagnosis | Row::GameSaveSlot | Row::UseGameSave | Row::CopyGameSave | Row::ConfirmSwitchGameSave | Row::ConfirmCopyGameSave => return None,
@@ -1904,7 +1913,7 @@ fn cycle(row: Row, av: &mut AvConfig, forward: bool) -> Option<Changed> {
         },
         Row::MenuTransparency=>step_slider(&mut av.menu_transparency,forward,0,10).then_some(Changed::Overlay),
         Row::DataSource => { av.use_extracted_data = !av.use_extracted_data; Some(Changed::Overlay) },
-        Row::ExtractData | Row::ModsMenu | Row::Mod(_) | Row::ApplyMods | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => None,
+        Row::ExtractData | Row::ModsMenu | Row::Mod(_) | Row::ApplyMods | Row::ModProfile | Row::AddMod | Row::UpdateMods | Row::CheckMods | Row::ModsFolder => None,
         Row::AutomaticSaveBackups => {
             av.automatic_save_backups = !av.automatic_save_backups;
             Some(Changed::Debug)

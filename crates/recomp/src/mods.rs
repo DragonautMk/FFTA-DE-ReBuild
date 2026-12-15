@@ -8,7 +8,7 @@ use gba_core::rom_data::{audio_assets, instrument_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -46,9 +46,35 @@ struct Manifest {
     source: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct List {
+    /// The profile in use; none means the first one, which every list has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
+    /// Mods of the first profile.
+    #[serde(default)]
+    enabled: Vec<String>,
+    /// The others by ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    profiles: BTreeMap<String, Profile>,
+}
+impl List {
+    /// The mods of the profile in use.
+    fn active(&mut self) -> &mut Vec<String> {
+        match self.profile.as_ref().and_then(|id| self.profiles.get_mut(id)) {
+            Some(profile) => &mut profile.enabled,
+            None => &mut self.enabled,
+        }
+    }
+}
+
+/// A set of mods with its own progress.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    pub name: String,
+    #[serde(default)]
     enabled: Vec<String>,
 }
 
@@ -61,11 +87,14 @@ pub struct Layer {
     required: bool,
 }
 impl Layer {
-    fn title(&self) -> String {
+    pub fn title(&self) -> String {
         match self.manifest.name {
             Some(_) => format!("{} ({})", self.manifest.id, self.label()),
             None => self.label(),
         }
+    }
+    pub fn used(&self) -> crate::mod_progress::Used {
+        crate::mod_progress::Used { id: self.manifest.id.clone(), version: self.manifest.version.clone().unwrap_or_default(), label: self.label() }
     }
     /// The same without the ID, for players.
     fn label(&self) -> String {
@@ -249,8 +278,7 @@ fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
         return Ok(None);
     }
     let mut found = Resolved { layers: Vec::new(), skipped: broken };
-    if list.exists() {
-        let enabled = toml_file::<List>(&list)?.enabled;
+    if let Some(enabled) = enabled(folder)? {
         // A broken mod that the player turned off is not worth a message.
         found.skipped.retain(|(name, _)| enabled.contains(name));
         for id in enabled {
@@ -353,7 +381,12 @@ fn enabled(folder: &Path) -> Result<Option<Vec<String>>, String> {
     if !list.exists() {
         return Ok(None);
     }
-    Ok(Some(toml_file::<List>(&list)?.enabled))
+    Ok(Some(std::mem::take(toml_file::<List>(&list)?.active())))
+}
+
+/// The mods that the next start will try to use.
+pub fn enabled_ids(folder: &Path) -> Result<Vec<String>, String> {
+    Ok(installed(folder)?.into_iter().filter(|found| found.enabled).map(|found| found.id).collect())
 }
 
 /// Whether a folder of mods asks for any mod, even a broken one that needs a message.
@@ -369,6 +402,18 @@ pub fn set_enabled(folder: &Path, id: &str, on: bool) -> Result<(), String> {
         ids.push(id.into());
     }
     write_list(folder, &ids)
+}
+
+/// Take a mod out of every profile.
+pub fn forget(folder: &Path, id: &str) -> Result<(), String> {
+    if !folder.join(LIST).exists() {
+        return Ok(());
+    }
+    edit_list(folder, |list| {
+        for ids in list.profiles.values_mut().map(|profile| &mut profile.enabled).chain([&mut list.enabled]) {
+            ids.retain(|other| other != id);
+        }
+    })
 }
 
 /// Exchange an active mod with the one that loads before or after it.
@@ -394,19 +439,111 @@ fn chosen(folder: &Path) -> Result<Vec<String>, String> {
 }
 
 fn write_list(folder: &Path, ids: &[String]) -> Result<(), String> {
-    let text = format!("enabled = {}\n", serde_json::to_string(ids).map_err(|e| e.to_string())?);
-    crate::save_backups::atomic_write(&folder.join(LIST), text.as_bytes(), true)
+    edit_list(folder, |list| *list.active() = ids.to_vec())
 }
 
-/// Cartridge save of a game with mods, beside the original one, which mods never write.
-pub fn save_path(original: &Path) -> PathBuf {
-    const SUFFIX: &str = "-mods";
+fn edit_list(folder: &Path, change: impl FnOnce(&mut List)) -> Result<(), String> {
+    let path = folder.join(LIST);
+    let mut list = if path.exists() { toml_file(&path)? } else { List { enabled: chosen(folder)?, ..Default::default() } };
+    change(&mut list);
+    let text = toml::to_string(&list).map_err(|e| e.to_string())?;
+    crate::save_backups::atomic_write(&path, text.as_bytes(), true)
+}
+
+/// More would not fit a list that is read at a glance.
+const MAX_PROFILES: usize = 16;
+
+/// The profiles as ID and name, with the place of the one in use. The first has no ID.
+pub fn profiles(folder: &Path) -> Result<(Vec<(String, String)>, usize), String> {
+    let path = folder.join(LIST);
+    let list: List = if path.exists() { toml_file(&path)? } else { List::default() };
+    let mut found = vec![(String::new(), String::new())];
+    found.extend(list.profiles.into_iter().map(|(id, profile)| (id, profile.name)));
+    let active = list.profile.and_then(|id| found.iter().position(|(other, _)| *other == id)).unwrap_or(0);
+    Ok((found, active))
+}
+
+/// ID of the profile in use; empty for the first one.
+pub fn profile(folder: &Path) -> Result<String, String> {
+    let (mut found, active) = profiles(folder)?;
+    Ok(found.swap_remove(active).0)
+}
+
+pub fn use_profile(folder: &Path, id: &str) -> Result<(), String> {
+    if !profiles(folder)?.0.iter().any(|(other, _)| other == id) {
+        return Err(format!("there is no profile with the id {id:?}"));
+    }
+    edit_list(folder, |list| list.profile = Some(id.to_string()).filter(|id| !id.is_empty()))
+}
+
+/// A new profile with the mods that are active now. It becomes the one in use. Without a name it
+/// gets a number. Returns its ID, which is part of the name of its save.
+pub fn add_profile(folder: &Path, name: Option<&str>) -> Result<String, String> {
+    let (found, _) = profiles(folder)?;
+    if found.len() >= MAX_PROFILES {
+        return Err(format!("there can be {MAX_PROFILES} profiles"));
+    }
+    let free = |id: &String| !found.iter().any(|(other, _)| other == id);
+    let (id, name) = match name.map(str::trim) {
+        None => (2..).map(|number| (format!("profile-{number}"), format!("Profile {number}"))).find(|(id, _)| free(id)).unwrap(),
+        Some(name) => {
+            let words = name.to_lowercase().replace(|c: char| !c.is_ascii_alphanumeric(), " ");
+            let id = words.split_whitespace().collect::<Vec<_>>().join("-");
+            if id.is_empty() || name.chars().count() > 40 {
+                return Err("a profile needs a name of 1 to 40 characters, with letters a-z or digits".into());
+            }
+            if !free(&id) {
+                return Err(format!("there is already a profile with the id {id:?}"));
+            }
+            // The numbered saves of the debug tools end like this.
+            if id.starts_with("slot-") {
+                return Err("the name of a profile cannot begin with \"slot\"".into());
+            }
+            (id, name.to_string())
+        }
+    };
+    std::fs::create_dir_all(folder).map_err(|e| format!("Cannot create {}: {e}", folder.display()))?;
+    let enabled = chosen(folder)?;
+    edit_list(folder, |list| {
+        list.profiles.insert(id.clone(), Profile { name, enabled });
+        list.profile = Some(id.clone());
+    })?;
+    Ok(id)
+}
+
+/// Forget a profile. Its save stays, and a new profile with the same name finds it.
+pub fn remove_profile(folder: &Path, id: &str) -> Result<(), String> {
+    if id.is_empty() || !profiles(folder)?.0.iter().any(|(other, _)| other == id) {
+        return Err(format!("there is no profile with the id {id:?} to remove"));
+    }
+    edit_list(folder, |list| {
+        list.profiles.remove(id);
+        list.profile = list.profile.take().filter(|other| other != id);
+    })
+}
+
+const SAVE_SUFFIX: &str = "-mods";
+
+/// Cartridge save of a game with mods, beside the original one, which mods never write. Each
+/// profile has its own.
+pub fn save_path(original: &Path, profile: &str) -> PathBuf {
     let stem = original.file_stem().unwrap_or_default().to_string_lossy();
-    if stem.ends_with(SUFFIX) {
-        return original.into();
+    let mut stem = stem.into_owned();
+    if !stem.ends_with(SAVE_SUFFIX) {
+        stem += SAVE_SUFFIX;
+    }
+    if !profile.is_empty() {
+        stem += &format!("-{profile}");
     }
     let extension = original.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-    original.with_file_name(format!("{stem}{SUFFIX}{extension}"))
+    original.with_file_name(format!("{stem}{extension}"))
+}
+
+/// Whether a save is the one of a game with mods, made beside `original`.
+pub fn is_save_of(save: &Path, original: &Path) -> bool {
+    let stem = |path: &Path| path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let rest = stem(save).strip_prefix(&(stem(original) + SAVE_SUFFIX)).map(str::to_string);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
 }
 
 /// Find the mods behind the given folders and put them in load order.

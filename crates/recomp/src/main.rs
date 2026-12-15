@@ -17,6 +17,7 @@ mod mods;
 mod mod_info;
 mod mod_links;
 mod mod_pace;
+mod mod_progress;
 mod mod_archive;
 mod mods_cmd;
 mod mod_cache;
