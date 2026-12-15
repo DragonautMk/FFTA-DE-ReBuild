@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Explain EUR candidate ordering and correct its caller phase ([record](docs/changes/2026-12-15-eur-candidate-order-and-dispatch-correction.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — The goal of a battle ([record](docs/changes/2026-12-15-battle-objective.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Titles for the text archives ([record](docs/changes/2026-12-15-archive-titles.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace EUR candidate position membership ([record](docs/changes/2026-12-14-target-position-membership.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR map check before position scoring ([record](docs/changes/2026-12-14-target-position-map-predicate.json), [details](docs/changelog/2026-12.md))

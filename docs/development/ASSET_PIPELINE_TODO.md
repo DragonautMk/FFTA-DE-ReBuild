@@ -141,8 +141,8 @@ in game.
 - [x] **Battle units:** `data/battles.json`, job, level, equipment, abilities, name and side of the
   2,850 units in 442 battles. Seen in battle. [Format](../asset_pack.md#change-the-units-of-a-battle).
 - [x] Battles: new units, starting places, map, judge and number of player units. Seen in battle.
-- [ ] Battles: places for linked consoles (header slot 2), and header byte `0x22`, 0 to 3 and 5, which decides
-  whether some event steps run.
+- [x] Battles: `objective`, header byte `0x22`, the goal shown at the start; event command `6d` tests it. Seen in battle.
+- [ ] Battles: places for linked consoles (header slot 2).
 - [x] **Ability lists:** `data/ability_lists.json`, what each race, job and item teaches, and AP costs.
   [Format](../asset_pack.md#change-what-jobs-and-items-teach).
 - [x] Palettes of windows, messages, objectives and the target panel. Seen in battle.

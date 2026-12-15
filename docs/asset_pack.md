@@ -592,6 +592,7 @@ A battle also has fields of its own, beside `units`:
 | `judge` | `none`, `judge_1`, `judge_2`, `judgemaster` or `leslaie`, with the name they have in the game's data |
 | `judge_place` | Their cell |
 | `music` | Song number, unless an event chooses another. Most battles use 11 and 33 to 41; 0 leaves it to the event |
+| `objective` | The goal shown at the start and in the mission details: `defeat_leader`, `defeat_all`, `survive`, `destroy_targets`, or `snowball`, which only Snowball Fight has and shows like `defeat_all`. Events can test for `defeat_leader` with `if_defeat_leader`. How the battle is really won is up to its events, so change them together |
 
 - Every place must be on free ground of the map: cells marked `.` or `~`. On a new `map` all the places and units of
   the battle are checked, so move those that the build names.

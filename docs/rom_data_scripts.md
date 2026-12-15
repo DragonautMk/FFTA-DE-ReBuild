@@ -805,7 +805,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `6a` | `if_no_mission_bit_2` | `label` | Jump if bit 1 of the scene record is not set |
 | `6b` | `command_6b` |  | Does nothing |
 | `6c` | `if_unit_able` | `unit`, `label` | Jump if the unit has none of several statuses |
-| `6d` | `if_no_mission_value` | `label` | Jump if the mission has no value in a field |
+| `6d` | `if_defeat_leader` | `label` | Jump if the battle's `objective` is `defeat_leader` (header byte `0x22` is 0). Earlier name `if_no_mission_value`, still accepted |
 | `6e` | `if_answer` | `label` | Jump by the last reply or result |
 | `6f` | `if_health_above` | `unit`, `health`, `label` | Jump if health is above a number up to 9, or a percentage |
 | `70` | `if_all_out` | `label` | Jump if no common unit can fight |

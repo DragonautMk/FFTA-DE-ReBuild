@@ -104,6 +104,7 @@ fn a_scene_moves_its_places() {
         judge_place: Some("9,9".into()),
         player_facing: Some("up_right".into()),
         music: Some(33),
+        objective: Some("survive".into()),
         ..Default::default()
     };
     let segments = scene(battle).unwrap();
@@ -113,7 +114,7 @@ fn a_scene_moves_its_places() {
         let at = (segment.offset - start) as usize;
         header[at..at + segment.bytes.len()].copy_from_slice(&segment.bytes);
     }
-    assert_eq!((header[8], header[0x0c], header[0x21], header[0x26]), (2, 2, 3, 33));
+    assert_eq!((header[8], header[0x0c], header[0x21], header[0x22], header[0x26]), (2, 2, 3, 2, 33));
     let link = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap()) - 0x0800_0000;
     assert_eq!((link(0x10), link(0x1c)), (segments[0].offset, segments[1].offset));
 
@@ -129,6 +130,7 @@ fn a_scene_moves_its_places() {
         (Battle { map: Some(4), ..Default::default() }, "map 0004 has no free ground at x 15, y 0"),
         (Battle { judge: Some("judge_1".into()), ..Default::default() }, "give judge_place too"),
         (Battle { judge: Some("cid".into()), ..Default::default() }, "judge must be"),
+        (Battle { objective: Some("escape".into()), ..Default::default() }, "objective must be one of defeat_leader, defeat_all"),
         (Battle { player_units: Some(9), ..Default::default() }, "player_units must be"),
     ] {
         let error = scene(battle).unwrap_err();

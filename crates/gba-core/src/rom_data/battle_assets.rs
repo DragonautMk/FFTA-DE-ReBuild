@@ -29,6 +29,10 @@ const MAX_PLAYERS: Field = byte("player_units", 0x20, UpTo(8));
 const PLAYER_FACING: Field = byte("player_facing", 0x08, Names(DIRECTIONS));
 const JUDGE: Field = byte("judge", 0x21, Names(JUDGES));
 const MUSIC: Field = byte("music", 0x26, UpTo(255));
+/// Read at 08013EF8, which writes the goal of the battle with entries 15 to 18 of `archives/archive_12`,
+/// and by event command 6d. Only Snowball Fight has 5, which shows the words of `defeat_all`.
+const OBJECTIVES: &[(u32, &str)] = &[(0, "defeat_leader"), (1, "defeat_all"), (2, "survive"), (3, "destroy_targets"), (5, "snowball")];
+const OBJECTIVE: Field = byte("objective", 0x22, Named(OBJECTIVES));
 /// A list of places.
 struct List {
     name: &'static str,
@@ -109,6 +113,9 @@ pub struct Battle<Unit> {
     pub judge_place: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music: Option<u8>,
+    /// The goal shown at the start of the battle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
     #[serde(default = "BTreeMap::new")]
     pub units: BTreeMap<String, Unit>,
 }
@@ -244,6 +251,7 @@ impl Battles {
                 judge: text(JUDGE)?,
                 judge_place: list(judge_place),
                 music: Some(header[0x26]),
+                objective: text(OBJECTIVE)?,
                 units,
             })
         };
@@ -366,6 +374,7 @@ impl Battles {
             (PLAYER_FACING, text(&edit.player_facing)),
             (JUDGE, text(&edit.judge)),
             (MUSIC, number(&edit.music)),
+            (OBJECTIVE, text(&edit.objective)),
         ] {
             match value.map(|value| field.parse(&value, &BTreeSet::new)) {
                 Some(Ok(raw)) => field.set(&mut header, raw),

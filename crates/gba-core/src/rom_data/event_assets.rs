@@ -133,7 +133,7 @@ const COMMANDS: [(&str, &str); 115] = [
     ("if_no_mission_bit_2", "label:to"),
     ("command_6b", ""),
     ("if_unit_able", "unit label:to"),
-    ("if_no_mission_value", "label:to"),
+    ("if_defeat_leader", "label:to"),
     ("if_answer", "label:to"),
     ("if_health_above", "unit health label:to"),
     ("if_all_out", "label:to"),
@@ -204,7 +204,10 @@ pub fn field_order(command: &Map<String, Value>) -> Vec<&str> {
     let names = fields(opcode).flat_map(|field| [Some(field.name), field.high]).flatten();
     std::iter::once("do").chain(names).collect()
 }
+/// Earlier names, still accepted.
+const RENAMED: [(&str, &str); 1] = [("if_no_mission_value", "if_defeat_leader")];
 fn number(name: &str) -> Option<usize> {
+    let name = RENAMED.iter().find(|(old, _)| *old == name).map_or(name, |(_, new)| new);
     COMMANDS.iter().position(|(other, _)| *other == name)
 }
 

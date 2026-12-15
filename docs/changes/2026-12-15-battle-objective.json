@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "battle-objective",
+ "title": "The goal of a battle",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "`data/battles.json` has `objective`: `defeat_leader`, `defeat_all`, `survive`, `destroy_targets` or `snowball`. It is the goal shown at the start of the battle.",
+  "Event command `6d` is now called `if_defeat_leader`, because it jumps when the objective is `defeat_leader`. The earlier name `if_no_mission_value` still works."
+ ],
+ "validation": [
+  "gba-core `battle_assets` and `event_assets` pass with the original ROM, including the frozen event sample with the earlier name. A new export and an older one both build an empty pack.",
+  "Linux `recomp runc`, battle 272: with `survive` the start banner says \"To win: Survive!\" instead of \"Defeat all enemies!\"."
+ ],
+ "limitations": [
+  "Whether the battle then ends in another way was not tried: the events of the battle seem to decide that. Not tried on Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/battle_assets.rs",
+  "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+  "crates/gba-core/src/rom_data/event_assets.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md",
+  "docs/rom_data_scripts.md"
+ ]
+}
