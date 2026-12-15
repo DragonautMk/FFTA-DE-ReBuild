@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "event-unit-actor-population-flag",
+  "title": "Identify an event unit flag in actor population",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document opcode 37, its live unit selector, the unit +0x28 bit 0x0100 write and the bounded actor-population gate while keeping existing event tokens."
+  ],
+  "validation": [
+    "Authenticated EUR command and actor instruction windows and direct calls; inventoried 255 physical instructions in 51 programs; independent synthetic Thumb models passed 131,072 handler and 262,144 gate cases."
+  ],
+  "limitations": [
+    "The selector is stubbed in the handler model. Event reachability, actor lifecycle, all other flag readers and writers, edited events, gameplay, regional equivalence, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_gameplay.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

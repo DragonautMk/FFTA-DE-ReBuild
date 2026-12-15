@@ -31248,3 +31248,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: all 401 EUR post-jump tails decoded and disjoint from e392. The Wine driver and ownership audit passed with ten guarded inputs and a drained server.
 - Evidence: [M4A tails](../rom_data_audio.md#e683-european-m4a-track-tails), Wine yu5pnrs4.
 - Limits: physical sources only. Jumps skip the suffixes. Runtime, ordinary use and other platforms separate.
+
+### DREF2-04-SCRIPT-1E
+
+- Outcome: completed
+- Verified criteria: documented the EUR opcode's one-based live location lookup, state updates, selected inverse comparison and enemy knockout counter writers; inventoried the original archive and preserved the existing asset token.
+- Evidence: `docs/rom_data_scripts.md#world-location-command-1e-eur`; `dref2-script1e-proof-jvu3tcxy` and its guarded decoder and inventory units.
+- Limits: selected paths only; other writers, actual reachability, five-entry updater effects, edited events, regional equivalence, gameplay, Windows and devices remain unverified. Claude's asset schema and E684 were untouched.
+
+### DREF2-04-SCRIPT-37
+
+- Outcome: completed
+- Verified criteria: EUR opcode 37 unit selector, bit 0x0100 write, one actor-population gate, actor-context lookup and 255 original physical instructions in 51 programs are documented; existing asset tokens remain unchanged.
+- Evidence: `docs/rom_data_scripts.md#unit-actor-population-flag-command-37-eur`; `docs/changes/2026-12-15-event-unit-actor-population-flag.json`; static discovery `demfwgho`, inventory `vv5hwpcj`, synthetic Thumb-subset proof `uol386z2` PASS.
+- Limits: selector stubbed in the handler model; actor lifecycle, all other flag readers/writers, actual reachability, edited events, gameplay, regional equivalence, Windows and devices remain open. DREF2 and its other criteria remain partial.
+
+### DREF2-04-SCRIPT-GAPS
+
+- Outcome: completed
+- Verified criteria: census of 24 unidentified or partial EUR opcodes; 57/58 task creation, readiness, stop request and release polling traced; 331 physical pairs in 96 programs, with 22 other gaps retained in the feature document. Existing event tokens stay unchanged.
+- Evidence: `docs/rom_data_scripts.md#effect-task-commands-57-and-58-eur`; `docs/changes/2026-12-15-event-effect-task-commands.json`; census `kw39djut`, context `ooxto3wh`, EUR decode `vgw50v5n` and `xw2z8dd2`, synthetic proof `qmy3x8ki` PASS.
+- Limits: task creation/deletion are stubs in the model; scheduler timing, visuals, reachability, edited events, gameplay, regional equivalence, Windows and devices remain open. DREF2 and the other gaps remain partial.
+
+### DREF2-04-SCRIPT-48
+
+- Outcome: completed
+- Verified criteria: EUR opcode 48 setup, seven mode branches, special mode 7, out-of-table modes, conditional dispatcher wait and 198 physical operands documented. Existing event tokens stay unchanged; 21 other census gaps remain.
+- Evidence: `docs/rom_data_scripts.md#scene-setup-command-48-eur`; `docs/changes/2026-12-15-event-scene-setup-command.json`; EUR decode `e4hga40a`/`dism7fu2`, census `vd63cxt1`, synthetic proof `bdqcg8wz` PASS.
+- Limits: called helpers are modeled as stubs; live IWRAM mutation, callback effects, reachability, edited events, gameplay, link behavior, regional equivalence, Windows and devices remain open. DREF2 remains partial.

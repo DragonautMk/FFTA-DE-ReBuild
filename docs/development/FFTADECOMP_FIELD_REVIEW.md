@@ -99,6 +99,37 @@ either scene omission. The owner can document both and decide whether to expose
 fields after checking edited scenes and runtime behavior; this review changes
 no schema.
 
+## World-location event command
+
+At commit `a21d5e0a`, the event format exposes opcode `1E` as `command_1e`
+with a `value` argument. The [EUR trace](../rom_data_scripts.md#world-location-command-1e-eur)
+identifies that argument as a live world-placement slot and documents the
+additional counter reset. Keep the existing command and argument tokens for
+compatibility. Edited-event and gameplay behavior remain unverified.
+
+## Unit actor-population event command
+
+The event format exposes opcode `37` as `command_37` with a `unit` argument.
+The [EUR trace](../rom_data_scripts.md#unit-actor-population-flag-command-37-eur)
+identifies a unit flag write and one actor-population gate. Keep the existing
+command and argument tokens for compatibility. Immediate visibility, edited
+events and gameplay behavior remain unverified.
+
+## Effect-task event commands
+
+The event format exposes opcodes `57` and `58` as `command_57` and
+`command_58`. The [EUR trace](../rom_data_scripts.md#effect-task-commands-57-and-58-eur)
+connects them to the effect task's creation, readiness and release. Keep both
+tokens for compatibility; edited-event behavior and gameplay remain unverified.
+
+## Scene-setup event command
+
+The event format exposes opcode `48` as `command_48` with a `value` argument.
+The [EUR trace](../rom_data_scripts.md#scene-setup-command-48-eur) identifies
+the common reset, different callback paths and a conditional script wait.
+Keep the existing tokens for compatibility; callback effects and edited-event
+behavior remain unverified.
+
 ## Equipment list capacity
 
 At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the

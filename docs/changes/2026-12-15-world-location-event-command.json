@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "world-location-event-command",
+  "title": "Identify the EUR world-location event command",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document opcode 1E world-slot translation, selected map-state writes and the reset of a counter incremented by selected enemy knockout paths, while preserving the existing command and argument tokens."
+  ],
+  "validation": [
+    "Protected EUR instruction windows and independent proof jvu3tcxy passed; 6144 synthetic instruction-model states include out-of-range operands, and inventory xq8krqiz parsed 207 programs and found one original opcode occurrence."
+  ],
+  "limitations": [
+    "Nested five-record update was not simulated; other counter and location consumers, actual reachability, edited events, regional equivalence, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

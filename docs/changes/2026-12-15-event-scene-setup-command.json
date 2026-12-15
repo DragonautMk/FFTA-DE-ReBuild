@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "event-scene-setup-command",
+  "title": "Identify event scene setup command and mode branches",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document opcode 48 common reset, mode-specific callback slots and unit flags, special and out-of-table operands, conditional game-byte wait and original operand frequencies; keep the existing event token."
+  ],
+  "validation": [
+    "Authenticated EUR handler, setup, callback and wait instructions against retained decoder evidence; enumerated 198 original occurrences; synthetic Thumb-subset models passed 257 mode, 256 flag-byte, 512 wait and five special-field cases.",
+    "The first census preflight encountered a concurrent lease held by the completed discovery; after its PASS and lease release the sequential census passed."
+  ],
+  "limitations": [
+    "Called helpers, including the independently pinned clear, bit and slot operations, are modeled as stubs; live IWRAM mutation, callback effects, reachability, edited events, gameplay, link behavior, regional equivalence, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

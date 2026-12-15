@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-15 — Identify the EUR world-location event command ([record](docs/changes/2026-12-15-world-location-event-command.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene flag and its unit-state reader ([record](docs/changes/2026-12-15-scene-flag-actor-marking.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene byte that selects script modes ([record](docs/changes/2026-12-15-scene-byte-script-mode.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
@@ -18,6 +19,9 @@ Each line links its record and the full text in the monthly history
 - 2026-12-15 — Identify two EUR job flag paths ([record](docs/changes/2026-12-15-job-animation-target-flags.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Map targeting-helper callees across USA and EUR ([record](docs/changes/2026-12-15-fftadecomp-targeting-helper-batch.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Document EUR shape 0x40 candidate generators ([record](docs/changes/2026-12-15-fftadecomp-shape-generators.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify an event unit flag in actor population ([record](docs/changes/2026-12-15-event-unit-actor-population-flag.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify event scene setup command and mode branches ([record](docs/changes/2026-12-15-event-scene-setup-command.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Identify effect-task setup and teardown in events ([record](docs/changes/2026-12-15-event-effect-task-commands.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Explain EUR candidate ordering and correct its caller phase ([record](docs/changes/2026-12-15-eur-candidate-order-and-dispatch-correction.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — The goal of a battle ([record](docs/changes/2026-12-15-battle-objective.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Titles for the text archives ([record](docs/changes/2026-12-15-archive-titles.json), [details](docs/changelog/2026-12.md))

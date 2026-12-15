@@ -692,7 +692,8 @@ in this order. An argument is one byte unless noted; two names after each other 
 `walk_ready_path` and `place_unit` (`side`, `mode`) share one, the first in the low four bits. In `ask`, `kind` is the high bit.
 A label is a signed 16-bit distance from the end of its command.
 
-A handler that returns `0x110` lets the next command run at once. `0x114` and `0x115` wait.
+A handler that returns `0x110` lets the next command run at once. `0x114` and `0x115` wait;
+`0x116` and `0x117` wait for the [effect task](#effect-task-commands-57-and-58-eur).
 
 | Number | Name | Arguments | What it does |
 |---|---|---|---|
@@ -726,7 +727,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `1b` | `set_counter` | `counter` (16 bits), `value` | Set a byte of the save. No original event uses it |
 | `1c` | `queue_event` | `event` (16 bits) | Add an event to those that follow |
 | `1d` | `set_scene` | `scene` | Store the number of the story scene |
-| `1e` | `command_1e` | `value` | Not identified |
+| `1e` | `command_1e` | `value` | Select a world-map location through a placement slot and reset a counter; [details](#world-location-command-1e-eur) |
 | `1f` | `place_unit` | `unit`, `cell`, `facing`, `side`, `mode`, `job` | Put a character on the map. `facing` 0 to 3; `job` 0 and 1 keep its own |
 | `20` | `move_to_cell` | `unit`, `cell`, `facing`, `visible` | Put a unit that is there on a cell |
 | `21` | `place_at_start` | `unit`, `place` | Put a unit on one of the starting places of the battle |
@@ -751,7 +752,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `34` | `choose_unit` | `who`, `place` | Pick the unit 255 (253 to 255), or give a place number to a unit |
 | `35` | `keep_unit` | `place`, `unit` | Give a number from 128 to a unit |
 | `36` | `wait_unit` | `unit` | Wait for a unit |
-| `37` | `command_37` | `unit` | Not identified |
+| `37` | `command_37` | `unit` | Set a unit flag that excludes it from one actor-population pass; [details](#unit-actor-population-flag-command-37-eur) |
 | `38` | `raise_unit` | `unit`, `height` (signed, 16 bits), `by_time`, `time` (16 bits) | Move a unit up or down, by pixels |
 | `39` | `slide_unit` | `unit`, `x` (signed, 16 bits), `y` (signed, 16 bits), `by_time`, `time` (16 bits) | Move a unit, by pixels |
 | `3a` | `slide_to_cell` | `unit`, `x` (signed), `y` (signed), `by_time`, `time` (16 bits) | Move a unit to a cell; −1 keeps that coordinate |
@@ -768,7 +769,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `45` | `load_path` | `ready_path` (16 bits), `path` | Copy a ready way to a number |
 | `46` | `camera_to_unit` | `unit`, `kind`, `time` | Move the camera to a unit. `kind` 1 at once or in a time, 0 and 2 at a speed, 3 without waiting |
 | `47` | `camera_to` | `x` (signed, 16 bits), `y` (signed, 16 bits), `kind`, `time` | Move the camera to a point of the map |
-| `48` | `command_48` | `value` | Not identified |
+| `48` | `command_48` | `value` | Prepare scene state and choose callback paths; [details](#scene-setup-command-48-eur) |
 | `49` | `battle_screen` | `on` | Start or stop the screen of the battle |
 | `4a` | `command_4a` |  | Not identified |
 | `4b` | `play_song` | `song` | Play a song; 255 is the one of the battle |
@@ -783,8 +784,8 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `54` | `command_54` | `value` | Not identified |
 | `55` | `command_55` | `value_1`, `value_2`, `value_3`, `value_4` | Not identified |
 | `56` | `command_56` |  | Not identified |
-| `57` | `command_57` |  | Not identified |
-| `58` | `command_58` |  | Not identified |
+| `57` | `command_57` |  | Start an effect task and wait until it is ready; [details](#effect-task-commands-57-and-58-eur) |
+| `58` | `command_58` |  | Request effect-task closure and wait for its release; [details](#effect-task-commands-57-and-58-eur) |
 | `59` | `aim_effect` | `unit` | The target of the next effect |
 | `5a` | `start_effect` | `effect` | Show the effect of a spell |
 | `5b` | `wait_effect` |  | Wait for its end |
@@ -825,3 +826,261 @@ Where the data leads:
 - Event 178 and others after it show lines that their table does not have, so their texts were removed. Only event 179
   is named by a record, 224, of a mission called "dummy". Nothing else that starts them was found. They may be earlier
   versions of scenes or tests.
+
+## World location command 1E (EUR)
+
+The `command_1e` name remains the asset-format token. In EUR, opcode `1E`
+has a two-byte instruction and calls `08126A34`. Its operand is a one-based
+slot in the live world-location records: `080377BC` reads the byte at
+`02002CC3 + 12 * (value - 1)`. The handler stores the returned location byte
+at `02001F69`, clears `02003C2B`, and calls `08037A10` with that location.
+The handler returns `0x110` to continue the script. It does not itself draw
+or animate the world map.
+
+`08037A10` first calls `080379B8`, then writes the location's low five bits
+into byte `02002E54`, preserving its high three bits. `080379B8` searches
+five six-byte records at `02002E36` for the first low-five-bit match. When
+one exists, it makes four calls to `08037988` and can replace the matching
+record's low five bits with a nonzero result. The four calls observe earlier
+writes; the present review does not name this list or claim its full effects.
+
+The input is not a location ID directly. For example, operand 3 reads byte
+`02002CDB` from the third live record; the value stored as the location depends
+on that record. `080377BC` has no local 1–30 check: operand 0 reads
+`02002CB7`, before the 30-record array. Other out-of-range bytes likewise
+retain their original address calculation; no new restriction is implied.
+
+The existing `if_kind` command `68` converts the location at `02001F69` back
+to the first matching one-based slot through `080377DC`, then compares it to
+its operand, or to 1–6 when its operand is zero. Its special guards for
+location values 9 and 28 can return zero, as can no match. Duplicate values
+can select an earlier slot, so a `command_1e` / `if_kind` pair does not always
+round-trip its input. The related [mission region filter](rom_data_gameplay.md#mission-region-filter-eur)
+uses that same inverse lookup on selected list paths.
+
+The reset at `02003C2B` also has a separately checked connection to battle:
+`080A5A08` and `08136710` increment this byte on selected knockout paths when
+Auto-Life is clear and the knocked-out unit has enemy-side flag `0x8000`.
+The increment wraps as an eight-bit store; the adjacent per-unit `+0xF2`
+counter instead saturates at 255. This identifies two writers, not the complete
+meaning, lifetime or all readers of the global counter.
+
+The authenticated EUR archive contains 207 physical script programs and 35,048
+parsed instructions. There is one physical `1E` instruction, with operand 3,
+in a program referenced by event key 59. That inventory does not establish
+whether the instruction is reached in play or exclude other script sources.
+
+`dref2-script1e-decode-4ib5yyzb`, `dref2-script1e-context-d6h_fnqu`,
+`dref2-script1e-effects-sp6qzx3t` and `dref2-script1e-counter-loatds3n`
+retain the EUR instruction windows. `dref2-script1e-inventory-xq8krqiz`
+records the source census. Independent `dref2-script1e-proof-jvu3tcxy` pins
+the selected instructions, literals and calls and models the handler, lookup
+and low-five-bit store on 6,144 invented states. The nested five-record update
+is stubbed in that model. No guest code or gameplay ran; complete list and
+counter semantics, actual reachability, edited events, regional equivalence,
+Windows and devices remain unverified.
+
+## Unit actor-population flag: command 37 (EUR)
+
+The asset-format token remains `command_37`. In EUR the two-byte opcode `37`
+calls `08126DB4`, which resolves the `unit` operand through `0812909C`. If the
+result is non-null, the handler sets bit `0x0100` in the unit's halfword at
+`+0x28`, preserving the other bits. A null result makes no write. Both paths
+return `0x110`, so the script may continue. This handler does not itself
+create or remove an actor.
+
+The selector is live state, not an immediate sprite ID. Values `0..127` use
+`080CBD24`, which searches twelve unit records and then twenty-four by their
+`+0x04` byte; values 0 and 1 return null. Values `128..254` use the live
+registry lookup `081257C4`. Value 255 instead scans the twenty-four-record
+group at `02000080` for the first unit with `+0x28 & 0x0400` set, returning
+null when there is none. The [script selector review](rom_data_unit_obj.md#script-animation-selectors-require-live-actor-bindings)
+describes the live lookup and registry fallback in more detail.
+
+In the EUR routine `0809C9F8`, two loops visit groups of 24 and 12 unit
+records with stride `0x108`. A record reaches the call to `08095B5C` only if
+its byte `+0x04` is nonzero, its `+0x28` flag `0x0001` is set, and flags
+`0x0020` and `0x0100` are clear. Thus the bit set by `command_37` skips that
+call on this particular population pass. `08095B5C` first looks for an
+existing actor context through `0809CC78`; otherwise its selected creation
+path initializes one, including a sprite lookup through `080233A8`. This
+connection does not establish instant disappearance, deletion of an existing
+actor, or every effect and writer of the flag.
+
+The authenticated EUR relative script archive has 255 physical opcode `37`
+instructions in 51 of its 207 parsed programs. Each of those programs has five
+such instructions, with selector operands 10, 9, 4, 12 and 94 in that order
+(decimal). Physical occurrences do not prove that the instructions are reached,
+and the census does not cover other script sources or generated commands.
+
+`dref2-script37-discovery-demfwgho` retains the decoded EUR windows and
+`dref2-script37-inventory-vv5hwpcj` records the census. Independent
+`dref2-script37-proof-uol386z2` pins the selected instructions and calls and
+executes a synthetic Thumb-subset model over 131,072 handler cases and 262,144
+cases for the two population gates. The handler model stubs the selector as
+null or non-null; it does not execute the game. Actor lifecycle, actual event
+reachability, other flag readers and writers, edited events, regional
+equivalence, gameplay, Windows and devices remain unverified.
+
+## Effect-task commands 57 and 58 (EUR)
+
+The existing event-format tokens remain `command_57` and `command_58`. Both
+instructions are one byte long. Command `57` calls `080D727C`, which uses
+the task-manager pointer at `0200F430` to create a parentless task with callback
+`080D6D18` and requested payload size `0xB28`. The returned handle is stored
+at `020159C8`. The callback manages display state and a child task. The new
+task is also the parent used by selected `start_effect` (`5A`) paths. `57` returns
+`0x116` rather than continuing immediately.
+
+When the script dispatcher at `08125AC8` has a non-null script context, state
+`0x116` calls `080D7308`. That check obtains the task payload and requires
+both bits `0x0001` and `0x0002` of its halfword at payload `+0x02`. Only then
+does it put the script back in state `0x100`. On the traced callback path,
+`080D6E96` and `080D6E9A` call the setters for these two bits. This identifies
+the readiness condition without claiming all ways that the flags can change.
+
+Command `58` calls `080D72BC`, which obtains the current task's payload and
+stores zero in its first byte, then returns `0x117`. In that script state,
+`080D72D4` checks the handle. If it is non-null and the task's halfword at
+`+0x14` equals 2, the function passes the task to `08005908` for removal and
+clears the handle. It still returns zero on that call: a subsequent poll sees
+the null handle, returns one and lets the script continue in state `0x100`.
+The opening path stores its new handle without first checking for an existing
+one; the close request derives the payload from the current handle without a
+local null check. Behavior of malformed or overlapping edited scripts remains
+unverified.
+
+In the authenticated EUR relative script archive, the two commands each have
+331 physical occurrences in the same 96 programs. Within each program's linear
+parsed order they alternate `57`, `58`; all 331 resulting spans contain both
+`5A` and `5B`, and 268 also contain `59`. This is a physical layout census,
+not evidence that each span executes, completes, or runs in that order after
+jumps and concurrent tasks are considered. Other script sources are outside
+the census.
+
+`dref2-script57-discovery-vgw50v5n` and `dref2-script57-scheduler-xw2z8dd2`
+retain decoded EUR instruction windows. `dref2-script57-context-ooxto3wh`
+records the physical ordering, and `dref2-script57-proof-qmy3x8ki` pins the
+selected calls and instructions and models 65,536 readiness cases, 11 cleanup
+cases and 256 stop requests. Task creation and deletion are stubs in that
+model. No guest code or gameplay ran; scheduler timing, visuals, actual event
+reachability, edited events, regional equivalence, Windows and devices remain
+unverified.
+
+## Scene setup command 48 (EUR)
+
+The asset-format token remains `command_48`. Its two-byte instruction passes
+the operand to `08127924`, which performs different setup work according to
+the byte. Values `0..6` take a common path and then one of seven branches;
+`7` takes a separate path before that common work. Values `8..255` take the
+common path but no branch of the seven-entry table. They are not rejected by
+this handler. The meaning of each installed callback is not established by
+this trace.
+
+For every value except `7`, the common path writes zero to game byte `0x35`,
+clears bit IDs `0x244..0x24D` and `0x253` through `080CCECC`, and clears
+bytes `02002178..0200217A` and halfword `02003CA6`. It also calls the helper
+from vector `08370EB0` with destination `02002FC4` and length `0xC60`, the
+size of twelve `0x108`-byte unit records. With the original startup copy
+intact, that vector selects the zero-clear routine copied from `08D96838`, so
+the call clears the entire group. The [earlier copy proof](rom_data_runtime.md#e589-european-cached-object-copy-bank)
+and [startup mapping](rom_data_ui_palettes.md#source-and-consumer-contract)
+establish that helper; later changes to its live IWRAM body are not excluded.
+The field at `02003CA6` is also used by the [unit-selector fallback](rom_data_unit_obj.md#script-animation-selectors-require-live-actor-bindings),
+whose result depends on other live state.
+
+The branches below write game byte `0x33` through `080CCF18` and install the
+listed Thumb callbacks through `08006B40`. That helper writes a slot in the
+table referenced by `03002710` and clears its corresponding flag byte. In
+addition to the entries shown, each value `0..6` directly installs slot 2 as
+`0809A595`, slot 4 as `0802440D`, and slot 6 as `08024419`.
+
+| Operand | Direct byte `0x33` write | Slot 5 | Slot 7 |
+|---|---:|---|---|
+| 0 | 0 | `080D71C1` | zero |
+| 1 | 0 | `080D71C1` | `08024491` |
+| 2 | 1 | `08063879` or `0805F17D` | `080671A9` or `0805F301` |
+| 3 | 3 | `0805A8E1` | no direct write |
+| 4 | 2 | `0806AF25` | no direct write |
+| 5 | 4 | `080564B9` | no direct write |
+| 6 | 5 | `08052F55` | no direct write |
+
+For value 2, the first pair is selected when game bit `0x40` is set and the
+second pair otherwise. Values `2..6` also directly clear byte `02003C2B`,
+the counter linked to selected knockout paths in [command `1E`](#world-location-command-1e-eur).
+Indirect helpers can have additional effects, so the table describes these
+direct writes and calls, not a complete final-state guarantee.
+
+Value 1 additionally clears bits `0x0400` and `0x0080` in the `+0x28`
+halfword of each of the 24 records at `02000080` whose byte `+0x04` is
+nonzero. It clears bit IDs `0x220..0x226`, masks the word at `02003C24` with
+`~0x17`, clears halfwords `0200F424` and `0200F426`, writes `0xFFFF` to
+`02003C2E` and `02003C9C`, and clears bytes `02003C9E` and `02003C9F`.
+The `0x0400` bit is also tested by [selector 255](#unit-actor-population-flag-command-37-eur),
+which scans all 24 records without the same `+0x04` condition; clearing it
+on present records alone does not establish that the selector returns null.
+
+Value 7 instead calls `08127874`: among its direct operations it sets bit
+`0x0080` in halfword `0200F424`, reads game byte `0x35`, and installs the
+same five slots as value 1. It passes `02002190 != 2` to `080039E0`. It does
+not directly perform the common clears or the `0x33` write above. Values
+`8..255` run the common prelude and then leave the branch table without a
+direct callback-slot or `0x33` write in this routine.
+
+After setup, `081270D0` reads game byte 13 at `0200203D`. If its value is
+exactly 1, the handler returns `0x119`; every other byte value returns `0x110`.
+For `0x119`, the script dispatcher waits for bit 1 of `020157E6` before
+returning to state `0x100`, provided the script context is non-null. Earlier
+[game-byte evidence](rom_data_gameplay.md#job-ability-and-mission-field-names)
+connects byte 13 to a likely link-battle path, but no link session has been
+observed and the meaning of the waited bit remains open.
+
+The authenticated EUR relative archive contains 198 physical instructions in
+161 programs: operand 0 occurs 136 times, operand 1 occurs 55 times, and each
+value `2..8` occurs once. Physical order does not prove runtime reachability;
+other script sources are outside this census.
+
+`dref2-script48-discovery-e4hga40a` and `dref2-script48-support-dism7fu2`
+retain decoded EUR windows. `dref2-script48-inventory-vd63cxt1` records the
+operand census; independent `dref2-script48-proof-bdqcg8wz` pins the selected
+code and models 257 mode cases, all 256 game-byte-13 values, 512 dispatcher
+wait cases and five value-7 field cases. Called helpers, including the clear,
+bit and slot operations, are modeled as stubs from separately pinned bodies.
+No guest code or gameplay ran. Callback effects, actual scene transitions,
+edited events, link behavior, regional equivalence, Windows and devices remain
+unverified.
+
+## Remaining event-command gaps in the EUR archive
+
+The census below counts physical instructions in the same 207 relative-script
+programs. These commands still have an unidentified or only partly identified
+role in the table above. Frequency can help choose the next investigation; it
+does not establish execution or coverage of other script sources. `0B` already
+has a partial value-change description.
+
+| Opcode | Instructions | Programs |
+|---|---:|---:|
+| `60` | 105 | 53 |
+| `51` | 76 | 75 |
+| `50` | 59 | 55 |
+| `4E` | 56 | 55 |
+| `52` | 54 | 54 |
+| `62` | 50 | 2 |
+| `0B` | 38 | 9 |
+| `0A` | 33 | 9 |
+| `4F` | 23 | 18 |
+| `5D` | 9 | 7 |
+| `05` | 8 | 8 |
+| `54` | 7 | 4 |
+| `61` | 4 | 4 |
+| `5F` | 3 | 3 |
+| `55` | 2 | 1 |
+| `5E` | 2 | 2 |
+| `63` | 2 | 2 |
+| `33` | 1 | 1 |
+| `4A` | 1 | 1 |
+| `56` | 1 | 1 |
+| `5C` | 1 | 1 |
+
+The authenticated inventory and operand-frequency metadata are retained in
+`dref2-script-gaps-census-kw39djut`.

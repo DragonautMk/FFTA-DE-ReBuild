@@ -9287,7 +9287,8 @@ status's turn-duration byte.
   the same family, `080CBC4C`, tests `0x0010`; the dispatch roster skips units with
   it set ([dispatch rating](#mission-dispatch-rating-eur)). `0x0800` is the
   persistent Zombie bit. It has no getter in this family, and the Zombie test
-  `08134588` accepts it.
+  `08134588` accepts it. The [`0x0100` flag](rom_data_scripts.md#unit-actor-population-flag-command-37-eur)
+  is set by event command `37` and skips one actor-population path.
 
 ### AI ability evaluator at runtime
 

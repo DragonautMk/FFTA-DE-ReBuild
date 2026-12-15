@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "slug": "event-effect-task-commands",
+  "title": "Identify effect-task setup and teardown in events",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document event commands 57 and 58, their effect-task readiness and release waits, and the original-archive frequencies of remaining unidentified commands; preserve existing format tokens."
+  ],
+  "validation": [
+    "Authenticated EUR command, dispatcher, task lifecycle and manager instruction windows; counted 331 physical 57/58 pairs in 96 programs; synthetic Thumb-subset models passed 65,536 readiness cases, 11 cleanup cases and 256 stop requests."
+  ],
+  "limitations": [
+    "Task creation and deletion are modeled as stubs. Scheduler timing, actual effects and event reachability, edited events, regional equivalence, gameplay, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}
