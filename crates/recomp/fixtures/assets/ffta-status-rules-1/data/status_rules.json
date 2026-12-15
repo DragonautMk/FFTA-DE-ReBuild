@@ -1,0 +1,10 @@
+{
+  "schema": "ffta-status-rules-1",
+  "actions": {
+    "damage": { "stopped_by": ["knocked_out", "petrify", "protect"] },
+    "poison": { "removes": ["astra", "conceal", "regen"] }
+  },
+  "reactions": {
+    "counter": { "stopped_by": [], "removes": [] }
+  }
+}

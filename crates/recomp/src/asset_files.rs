@@ -167,6 +167,13 @@ struct ListsFile {
     edits: ListEdits,
 }
 
+#[derive(Serialize)]
+struct StatusRulesFile {
+    schema: String,
+    #[serde(flatten)]
+    rules: StatusRules,
+}
+
 /// What an edit folder asks to change.
 #[derive(Debug, Default, PartialEq)]
 pub struct FolderEdits {
@@ -315,6 +322,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let edits = dataset.ability_lists.export()?;
             let count = edits.lists.values().map(|rows| rows.len()).sum::<usize>() + edits.jobs.len() + edits.item_sets.len();
             Ok((json(&ListsFile { schema: ability_assets::SCHEMA.into(), edits })?, count))
+        }
+        STATUS_RULES_FILE => {
+            let rules = status_assets::export(&dataset.status_rules()?);
+            let count = rules.actions.len() + rules.reactions.len();
+            Ok((json(&StatusRulesFile { schema: status_assets::SCHEMA.into(), rules })?, count))
         }
         BATTLES_FILE => {
             let battles = dataset.battles.export(&dataset.ability_lists)?;

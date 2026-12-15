@@ -331,6 +331,24 @@ fn version_1_ability_list_mod_still_loads() {
     }
 }
 
+/// Frozen like the others.
+#[test]
+fn version_1_status_rules_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-status-rules-1");
+    let rules = read_edits(&folder).unwrap().status_rules;
+    assert_eq!(rules.actions["damage"].stopped_by.as_ref().unwrap()[2], "protect");
+    assert_eq!(rules.actions["poison"].removes.as_ref().unwrap().len(), 3);
+    assert_eq!(rules.reactions["counter"].stopped_by.as_deref(), Some(&[][..]));
+    for (content, expected) in [
+        (r#"{"schema":"ffta-status-rules-9"}"#, "expected \"ffta-status-rules-1\""),
+        (r#"{"schema":"ffta-status-rules-1","supports":{}}"#, "unknown field `supports`"),
+    ] {
+        let folder = folder_with(&[("data/status_rules.json", content)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 #[test]
 fn bad_item_files_are_reported() {
     for (content, expected) in [

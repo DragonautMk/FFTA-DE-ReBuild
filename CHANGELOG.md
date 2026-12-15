@@ -5,6 +5,7 @@ Unreleased development changes since 1.2.2 (2026-12-04), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace EUR candidate position membership ([record](docs/changes/2026-12-14-target-position-membership.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR map check before position scoring ([record](docs/changes/2026-12-14-target-position-map-predicate.json), [details](docs/changelog/2026-12.md))
 - 2026-12-14 — Trace the EUR saved-position fallback ([record](docs/changes/2026-12-14-target-position-fallback-use.json), [details](docs/changelog/2026-12.md))

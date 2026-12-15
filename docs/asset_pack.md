@@ -302,6 +302,37 @@ An ability with `effect_1` 209 and `effect_2` 210 takes half of the target's HP,
 Some originals have a number in place of a word. `chance` 5 does the same as `if_first_hit`, 27 and 28 the same as `always`,
 `amount` 14 the same as `fixed_999`, and `target` 1 takes everyone who stands.
 
+#### Statuses and actions
+
+`data/status_rules.json`, schema `ffta-status-rules-1`, says what each action of the
+[effects](#effects-of-an-ability) and each reaction does with the statuses of its target:
+
+```json
+{
+  "schema": "ffta-status-rules-1",
+  "actions": { "damage": { "stopped_by": ["knocked_out", "petrify", "protect"] } },
+  "reactions": { "counter": { "removes": ["conceal"] } }
+}
+```
+
+- `stopped_by`: if the target has one of these statuses, the effect does not happen. Its chance is 0, and the
+  computer-controlled units know it.
+- `removes`: these statuses end when the effect happens. Almost every action ends `conceal`, and harmful ones end `astra`.
+- A list replaces the whole original one. An absent list stays as it was.
+- Undead monsters count as `zombie`.
+- Actions have the names of the `action` table above. Reactions are `last_quicken`, `last_haste`, `last_berserk`,
+  `catch`, `reflex`, `block_arrows`, `strikeback`, `counter`, `return_fire`, `bonecrusher`, `return_magic`,
+  `dragonheart`, `damage_to_mp`, `auto_regen` and `absorb_mp`.
+- An action and its effects share one rule. To change it for one ability only, give that ability another action.
+
+The 44 statuses: `knocked_out`, `quicken`, `auto_life`, `regen`, `astra`, `reflect`, `petrify`, `berserk`, `frog`,
+`poison`, `blind`, `zombie`, `conceal`, `defend`, `boost`, `hibernate`, `advice`, `mow_down`, `morph`, `cover`,
+`doom`, `haste`, `slow`, `stop`, `shell`, `protect`, `sleep`, `silence`, `confuse`, `charm`, `immobilize`,
+`disable`, `addle`, `expert_guard`, `speed_down`, `attack_up`, `attack_down`, `magic_up`, `magic_down`,
+`defense_up`, `defense_down`, `resistance_up`, `resistance_down`, `control`.
+
+**Mind the table of Abate.** Its row stops at every status, because judges have none.
+
 **Missions**
 
 | Field | Meaning |
@@ -1342,6 +1373,9 @@ different ROM is refused.
   `fixed_30` took 30 HP, 0063 with `fixed_999` knocked him out, and 0209 with `half_hp` then 0210 with `poison` and `if_first_hit` left
   him at 270 of 540 and poisoned. With `judges` neither worked. The other words were read in the original routines, and
   no computer-controlled unit was seen with a changed effect.
+- Statuses and actions: every rule returns to the same bytes, and an unedited export builds an empty pack. In
+  `recomp runc`, Abate gave Cid Protect and then 30 damage. With `protect` in `stopped_by` of `damage`, he kept all his HP.
+  The meaning of the two lists was read in the code that checks a target (`081376D0`) and that removes statuses (`081358A0`).
 - Ability lists: an unedited export builds an empty pack. In `recomp runc`, with Firaga and Giga Flare
   in two places of the bangaa list, the White Monk's page and battle menu show them, and Firaga was cast
   with its animation and damage. New job runs, item lessons and AP costs were not tried in game; the

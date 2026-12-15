@@ -128,7 +128,8 @@ in game.
 - [x] Give names to the area, targeting and movement codes before the names are frozen.
 - [x] **Effects:** `data/effects.json`, 209 effects made of target, action, chance and amount, in words, with two free places. Seen in
   battle. [Format](../asset_pack.md#effects-of-an-ability).
-- [ ] Let mods say which statuses an action needs, stops at and removes: the matrix at `086E7484`, 93 actions by 44 statuses.
+- [x] **Statuses and actions:** `data/status_rules.json`, which statuses stop each of the 91 actions and 15 reactions and
+  which ones they end. Seen in battle. [Format](../asset_pack.md#statuses-and-actions).
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu

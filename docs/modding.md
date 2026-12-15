@@ -16,7 +16,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
-| Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; two free places for new effects |
+| Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; two free places for new effects; which statuses stop or end each action and reaction |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
