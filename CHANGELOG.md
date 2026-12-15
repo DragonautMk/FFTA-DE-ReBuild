@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-15 — Identify the EUR world-location event command ([record](docs/changes/2026-12-15-world-location-event-command.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Verify the 1.3.0 release candidate ([record](docs/changes/2026-12-15-verify-release-1-3-0.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene flag and its unit-state reader ([record](docs/changes/2026-12-15-scene-flag-actor-marking.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Trace the EUR scene byte that selects script modes ([record](docs/changes/2026-12-15-scene-byte-script-mode.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Prepare the 1.3.0 release candidate ([record](docs/changes/2026-12-15-prepare-release-1-3-0.json), [details](docs/changelog/2026-12.md))
