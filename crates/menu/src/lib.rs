@@ -48,7 +48,7 @@ pub use debug_catalog::CatalogEntry;
 pub use save_backups::BackupInfo;
 pub use save_states::StateSlot;
 pub use game_saves::GameSaveSlot;
-pub use mods::ModEntry;
+pub use mods::{ModConflict, ModEntry, ModOption};
 
 use input_config::{AvConfig, Button, Device, GamepadLayout, InputConfig, Language};
 use screen::{ResponseMode, ScreenKind};
@@ -105,6 +105,12 @@ pub enum MenuAction {
     CancelMod,
     /// Look for what a mod needs.
     CompleteMod(u8),
+    /// Choose something that a mod offers: the mod, its option, the choice.
+    ChooseModOption(u8, u8, u8),
+    /// Show the values that a mod and other active ones set differently.
+    ShowModConflicts(u8),
+    /// Which mod wins one of these values, or the load order.
+    ChooseModWinner(u8, Option<u8>),
     CheckModUpdates,
     UpdateMods,
     /// Look for updates at startup, or stop doing it.
@@ -1161,6 +1167,7 @@ impl Menu {
     fn open(&mut self, page: Page) {
         if debug_unlock::debug_page(page) && !self.debug_enabled(){return;}
         let scroll=self.scroll.get();
+        self.leave_mod_conflicts();
         self.navigation.open(page);
         if let Some(parent)=self.navigation.parents.last_mut(){parent.scroll=scroll;}
         self.scroll.set(0);
@@ -1281,6 +1288,9 @@ impl Menu {
         let row = rows[self.selected];
         if input==MenuInput::Confirm && !self.row_choices(row).is_empty() {
             self.open_dropdown(row,av);return None;
+        }
+        if self.page == Page::Mods && (input == MenuInput::Cancel || input == MenuInput::Confirm && row == Row::Back) && self.leave_mod_conflicts() {
+            return None;
         }
         if self.page == Page::DebugCatalog && input==MenuInput::Confirm {
             if let Some(result) = self.catalog.handle(row,input,self.debug_session) { return result; }

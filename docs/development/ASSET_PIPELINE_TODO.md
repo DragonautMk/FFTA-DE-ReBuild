@@ -230,8 +230,8 @@ Mod handling:
 - [x] `recomp mods new`.
 - [x] Schemas for editors, with `recomp assets schemas`. [Use](../modding.md#make-a-mod).
 - [x] Updates show the notes of the author before they are installed, and never delete changes of the player.
-- [ ] Options that a mod offers to the player.
-- [ ] Choose the winner of a single conflict, not only the load order.
+- [x] Options that a mod offers to the player. [Use](../modding.md#let-the-player-choose).
+- [x] Choose the winner of a single conflict, not only the load order. [Use](../modding.md#see-what-mods-change).
 - [ ] A catalogue of mods. It needs a decision on who keeps the list and where.
 - [ ] Names for new instruments: MIDI files can only name them by number.
 - [ ] Real `curl.exe` and the mods page on Windows.

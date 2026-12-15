@@ -4,7 +4,7 @@ use crate::{mod_links, mod_plan, mods};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const USAGE: &str = "recomp mods [list | new <id> | show <link or id> | add <link> | needs <id> | conflicts [id] | check | update [id] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
+pub const USAGE: &str = "recomp mods [list | new <id> | show <link or id> | add <link> | needs <id> | conflicts [id] | check | update [id] | option <id> [<option> <choice>] | prefer [<id or -> <value>] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
     let folder = mods::home().ok_or("this system has no folder for application data; set FFTA_MODS_DIR")?;
@@ -32,6 +32,10 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
         ["check"] => report("Update available", "No updates found", mod_links::check(net, &folder, false)?),
         ["update"] => update(net, &folder, None, "No update is known; look for them with: recomp mods check"),
         ["update", id] => update(net, &folder, Some(id), "It is up to date"),
+        ["option", id] => options(&folder, id),
+        ["option", id, option, choice] => mods::choose(&folder, id, option, choice).and_then(|_| options(&folder, id)),
+        ["prefer"] => preferred(&folder),
+        ["prefer", id, value] => mods::set_winner(&folder, value, Some(id).filter(|id| *id != "-")).and_then(|_| preferred(&folder)),
         ["restore", id] => {
             println!("Brought back: {}", mod_links::restore(&folder, id)?);
             Ok(())
@@ -93,6 +97,7 @@ fn conflicts(folder: &Path, only: Option<&str>) -> Result<(), String> {
     if let Some(id) = only.filter(|id| !found.iter().any(|found| found.id == **id)) {
         return Err(format!("there is no mod with the id {id:?}"));
     }
+    let winners = mods::winners(folder)?;
     let mut any = false;
     for (at, others) in overlaps(&found) {
         for (other, values) in others.into_iter().filter(|(other, _)| *other > at) {
@@ -100,11 +105,37 @@ fn conflicts(folder: &Path, only: Option<&str>) -> Result<(), String> {
             if only.map_or(a.enabled && b.enabled, |id| a.id == id || b.id == id) {
                 any = true;
                 println!("{} / {}", a.id, b.id);
-                values.iter().for_each(|value| println!("    {value}"));
+                for value in &values {
+                    let winner = winners.get(&value.place).filter(|id| [&a.id, &b.id].contains(id)).map(|id| format!("  -> {id}")).unwrap_or_default();
+                    println!("    {value}{winner}");
+                }
             }
         }
     }
-    println!("{}", if any { "The mod that loads later wins. They load in the order of recomp mods list, each after the ones it needs" } else { "No values set differently" });
+    println!("{}", if any { "The mod that loads later wins, except where an arrow names another. They load in the order of recomp mods list, each after the ones it needs" } else { "No values set differently" });
+    Ok(())
+}
+
+fn options(folder: &Path, id: &str) -> Result<(), String> {
+    let found = mods::installed(folder)?.into_iter().find(|found| found.id == id).ok_or_else(|| format!("there is no mod with the id {id:?}"))?;
+    if found.options.is_empty() {
+        println!("{id} has no options");
+    }
+    for option in &found.options {
+        println!("{}  {}", option.id, option.name);
+        for (at, choice) in option.choices.iter().enumerate() {
+            println!("  {} {}  {}", if at == option.place(&found.chosen) { "*" } else { " " }, choice.id, choice.name);
+        }
+    }
+    Ok(())
+}
+
+fn preferred(folder: &Path) -> Result<(), String> {
+    let winners = mods::winners(folder)?;
+    if winners.is_empty() {
+        println!("The load order decides every value. Choose a winner with: recomp mods prefer <id> \"<value>\"; recomp mods conflicts lists the values");
+    }
+    winners.iter().for_each(|(place, id)| println!("{place}: {id}"));
     Ok(())
 }
 
@@ -140,7 +171,7 @@ fn report(done: &str, nothing: &str, outcome: mod_links::Outcome) -> Result<(), 
 /// For each mod, the others that set some of the same values, with these values: its own first.
 pub fn overlaps(found: &[mods::Installed]) -> BTreeMap<usize, Vec<(usize, Vec<mod_info::Shared>)>> {
     let usable: Vec<usize> = (0..found.len()).filter(|at| found[*at].problem.is_none()).collect();
-    let folders: Vec<&Path> = usable.iter().map(|at| found[*at].folder.as_path()).collect();
+    let folders: Vec<_> = usable.iter().map(|at| found[*at].folders()).collect();
     let mut result: BTreeMap<usize, Vec<_>> = BTreeMap::new();
     for ((a, b), values) in mod_info::shared_values(&folders) {
         let swap = |value: &mod_info::Shared| mod_info::Shared { place: value.place.clone(), values: value.values.clone().map(|(a, b)| (b, a)) };
@@ -166,6 +197,9 @@ fn list(folder: &Path) -> Result<(), String> {
         }
         println!("    mod API {}", item.api.unwrap_or_default());
         println!("    changes: {}", item.changes().join(", "));
+        for option in &item.options {
+            println!("    {}: {}", option.name, option.choices[option.place(&item.chosen)].name);
+        }
         if !item.requires.is_empty() {
             let needs: Vec<_> = item.requires.iter().map(|need| format!("{} {}", need.id, need.versions()).trim().to_string()).collect();
             let lacks = if mod_plan::lacks(item, &found) { format!("; get them with: recomp mods needs {}", item.id) } else { String::new() };

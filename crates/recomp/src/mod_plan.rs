@@ -1,9 +1,9 @@
 //! Prepares what an installation would do before anything in the folder of mods changes: the mod
 //! behind a link, the mods it needs in the versions that fit, and what the player should know.
-use crate::asset_files;
 use crate::mod_info;
 use crate::mod_links::{self, download, edit_links, fingerprint, keep_changed, now, read_links, replace, Asked, Net, Origin, Outcome, Release};
 use crate::mod_notes;
+use crate::mod_options;
 use crate::mod_pace::{Failure, Paced};
 use crate::mod_versions::Need;
 use crate::mods::{self, Installed, New};
@@ -155,6 +155,8 @@ impl<'a, 'n> Planner<'a, 'n> {
                 api: None,
                 source: None,
                 requires: new.requires.clone(),
+                options: new.options.clone(),
+                chosen: at.map(|at| self.installed[at].chosen.clone()).unwrap_or_default(),
             };
             match at {
                 Some(at) => self.installed[at] = found,
@@ -203,7 +205,7 @@ impl<'a, 'n> Planner<'a, 'n> {
         let target = old.map_or_else(|| self.folder.join(&new.id), |old| old.folder.clone());
         let changed = old.is_some_and(|old| read_links(self.folder).is_ok_and(|links| links.mods.get(&new.id).is_some_and(|origin| origin.is_changed(&old.folder))));
         let notes = old.map(|old| mod_notes::read(&source, &old.version, &new.version)).unwrap_or_default();
-        let areas = |folder: &Path| mod_info::areas(asset_files::names_in(folder).iter());
+        let areas = |folder: &Path| mod_info::areas(mod_options::names(folder).iter());
         let new_areas = old.map(|old| areas(&source).difference(&areas(&old.folder)).copied().collect()).unwrap_or_default();
         self.plan.mods.push(Planned { before: old.map(|old| old.version.clone()), notes, new_areas, changed, new, source, target, origin });
     }
@@ -273,7 +275,12 @@ impl<'a, 'n> Planner<'a, 'n> {
         let staying: Vec<_> = self.installed.iter().filter(|found| found.enabled && found.problem.is_none()).collect();
         let staying: Vec<_> = staying.into_iter().filter(|found| !self.plan.mods.iter().any(|planned| planned.new.id == found.id)).collect();
         for found in staying {
-            let count = self.plan.mods.iter().map(|planned| mod_info::shared_values(&[&planned.source, &found.folder]).values().map(Vec::len).sum::<usize>()).sum();
+            let count = |planned: &Planned| {
+                let chosen = self.installed.iter().find(|found| found.id == planned.new.id).map(|found| found.chosen.clone()).unwrap_or_default();
+                let folders = mod_options::folders(&planned.source, &planned.new.options, &chosen);
+                mod_info::shared_values(&[folders, found.folders()]).values().map(Vec::len).sum::<usize>()
+            };
+            let count = self.plan.mods.iter().map(count).sum();
             if count > 0 {
                 self.plan.shared.push((found.label.clone(), count));
             }

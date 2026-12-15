@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-15 — Mod updates show what they bring before they are installed ([record](docs/changes/2026-12-15-mod-update-preview.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Which statuses stop or end each action ([record](docs/changes/2026-12-15-mod-status-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mod profiles with their own progress, and protected saves ([record](docs/changes/2026-12-15-mod-profiles-and-saves.json), [details](docs/changelog/2026-12.md))
+- 2026-12-15 — Mods offer options, and the player decides single conflicts ([record](docs/changes/2026-12-15-mod-options-and-winners.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — New songs of mods repeat ([record](docs/changes/2026-12-15-mod-new-music-repeats.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mods that need exact versions of others, and names for new content ([record](docs/changes/2026-12-15-mod-needs-and-names.json), [details](docs/changelog/2026-12.md))
 - 2026-12-15 — Mods from links, with updates and a declared API level ([record](docs/changes/2026-12-15-mod-links-and-api.json), [details](docs/changelog/2026-12.md))

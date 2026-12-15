@@ -581,6 +581,8 @@ struct PlayApp {
     mods_changed: bool,
     mods_job: Option<std::sync::mpsc::Receiver<ModsDone>>,
     mods_plan: Option<crate::mod_plan::Plan>,
+    /// The values in conflict that the menu shows, with the IDs of the mods that set them.
+    mods_conflicts: Vec<(String, Vec<String>)>,
     /// When to ask about the next few mods.
     mods_next_check: Instant,
     /// While the game starts with mods.
@@ -3211,6 +3213,9 @@ impl PlayApp {
             Some((folder, Ok(found))) => {
                 let links = crate::mod_links::shown(folder).unwrap_or_default();
                 let overlaps = crate::mods_cmd::overlaps(&found);
+                let winners = crate::mods::winners(folder).unwrap_or_default();
+                let usable: Vec<bool> = found.iter().map(|found| found.enabled && found.problem.is_none()).collect();
+                let ids: Vec<_> = found.iter().map(|found| found.id.clone()).collect();
                 let updates = links.iter().filter(|(id, shown)| shown.available.is_some() && found.iter().any(|found| found.id == **id)).count();
                 self.menu.set_mod_updates(updates, crate::mod_links::automatic(folder));
                 let (profiles, active) = crate::mods::profiles(folder).unwrap_or_default();
@@ -3233,17 +3238,25 @@ impl PlayApp {
                             details.push(self.menu_text("Needs: {mods}", &[("mods", found.requires.iter().map(|need| need.to_string()).collect::<Vec<_>>().join(", "))]));
                         }
                     }
+                    for option in &found.options {
+                        details.push(format!("{}: {}", option.name, option.choices[option.place(&found.chosen)].name));
+                    }
                     details.extend(shown.map(|shown| shown.link.clone()));
                     // Info shows these below the rest.
                     for (other, values) in overlaps.get(&at).into_iter().flatten() {
                         details.push(self.menu_text("Differs from {mod} in {count} value(s); the later mod wins", &[("mod", labels[*other].clone()), ("count", values.len().to_string())]));
-                        details.extend(values.iter().take(LISTED_VALUES).map(|value| format!("  {value}")));
+                        let winner = |value: &crate::mod_info::Shared| winners.get(&value.place).and_then(|id| ids.iter().position(|other| other == id)).filter(|winner| [at, *other].contains(winner));
+                        let line = |value: &crate::mod_info::Shared| format!("  {value}{}", winner(value).map(|winner| format!(" -> {}", labels[winner])).unwrap_or_default());
+                        details.extend(values.iter().take(LISTED_VALUES).map(line));
                         if values.len() > LISTED_VALUES {
                             details.push(self.menu_text("  and {count} more", &[("count", (values.len() - LISTED_VALUES).to_string())]));
                         }
                     }
                     let details = details.join("\n");
-                    menu::ModEntry { title: found.label, details, enabled: found.enabled, previous: crate::mod_links::has_previous(folder, &found.id), lacks: lacks[at] }
+                    let option = |option: &crate::mod_options::ModOption| menu::ModOption { name: option.name.clone(), choices: option.choices.iter().map(|choice| choice.name.clone()).collect(), chosen: option.place(&found.chosen) };
+                    let options = found.options.iter().map(option).collect();
+                    let conflicts = usable[at] && overlaps.get(&at).is_some_and(|others| others.iter().any(|(other, _)| usable[*other]));
+                    menu::ModEntry { title: found.label, details, enabled: found.enabled, previous: crate::mod_links::has_previous(folder, &found.id), lacks: lacks[at], conflicts, options }
                 };
                 let note = self.menu_text("Mod API {level} · mods folder: {folder}", &[("level", crate::mod_info::MOD_API.to_string()), ("folder", folder.display().to_string())]);
                 (found.into_iter().enumerate().map(entry).collect(), note)
@@ -3358,6 +3371,64 @@ impl PlayApp {
         let Some(id) = self.mods_folder.as_deref().and_then(|folder| Some(crate::mods::installed(folder).ok()?.get(usize::from(index))?.id.clone())) else { return };
         let message = self.menu_text("Looking for the mods it needs", &[]);
         self.start_mods_job(message, move |folder| ModsDone::Ready(crate::mod_plan::prepare_needs(&crate::mod_links::Curl, folder, &id)));
+    }
+
+    /// Choose something that a mod offers.
+    fn choose_mod_option(&mut self, index: u8, option: u8, choice: u8) {
+        self.edit_mods(|folder| {
+            let found = crate::mods::installed(folder)?;
+            let Some(found) = found.get(usize::from(index)) else { return Ok(()) };
+            let Some(option) = found.options.get(usize::from(option)) else { return Ok(()) };
+            option.choices.get(usize::from(choice)).map_or(Ok(()), |choice| crate::mods::choose(folder, &found.id, &option.id, &choice.id))
+        });
+    }
+
+    /// List the values of one mod that other active ones set differently.
+    fn show_mod_conflicts(&mut self, index: usize) {
+        self.menu_dirty = true;
+        let Some(folder) = self.mods_folder.as_deref() else { return };
+        let found = crate::mods::installed(folder).unwrap_or_default();
+        let winners = crate::mods::winners(folder).unwrap_or_default();
+        let overlaps = crate::mods_cmd::overlaps(&found);
+        // One value can be shared with several mods. Each comes with what it sets.
+        let mut values: std::collections::BTreeMap<String, std::collections::BTreeMap<usize, Option<String>>> = Default::default();
+        for (other, shared) in overlaps.get(&index).into_iter().flatten().filter(|(other, _)| found[*other].enabled) {
+            for value in shared {
+                let (own, theirs) = value.values.clone().unzip();
+                let mods = values.entry(value.place.clone()).or_default();
+                mods.insert(index, own);
+                mods.insert(*other, theirs);
+            }
+        }
+        let more = values.len().saturating_sub(menu::Menu::MOD_CONFLICTS);
+        self.mods_conflicts.clear();
+        let mut shown = Vec::new();
+        for (place, mods) in values.into_iter().take(menu::Menu::MOD_CONFLICTS) {
+            let ids: Vec<_> = mods.keys().map(|at| found[*at].id.clone()).collect();
+            let line = |(at, value): (&usize, &Option<String>)| format!("{}{}", found[*at].label, value.as_ref().map(|value| format!(": {value}")).unwrap_or_default());
+            let mut details: Vec<_> = std::iter::once(place.clone()).chain(mods.iter().map(line)).collect();
+            if more > 0 {
+                details.push(self.menu_text("{count} more values are listed by: recomp mods conflicts", &[("count", more.to_string())]));
+            }
+            shown.push(menu::ModConflict {
+                // The details name the file, and the line is short.
+                title: place.split_once(' ').map_or(place.as_str(), |(_, names)| names).to_string(),
+                details: details.join("\n"),
+                mods: mods.keys().map(|at| found[*at].label.clone()).collect(),
+                winner: winners.get(&place).and_then(|id| ids.iter().position(|other| other == id)),
+            });
+            self.mods_conflicts.push((place, ids));
+        }
+        self.menu.set_mod_conflicts(index, shown);
+    }
+
+    fn choose_mod_winner(&mut self, conflict: u8, winner: Option<u8>) {
+        let Some((place, ids)) = self.mods_conflicts.get(usize::from(conflict)).cloned() else { return };
+        let id = winner.and_then(|at| ids.get(usize::from(at)));
+        self.edit_mods(|folder| crate::mods::set_winner(folder, &place, id.map(String::as_str)));
+        if let Some(index) = self.menu.mod_in_conflict() {
+            self.show_mod_conflicts(index);
+        }
     }
 
     /// Show what an installation would do, and wait for the answer.
@@ -4963,6 +5034,12 @@ impl PlayApp {
                     menu::MenuAction::ToggleMod(index) => self.change_mod(index.into(), None),
                     menu::MenuAction::MoveMod(index, later) => self.change_mod(index.into(), Some(later)),
                     menu::MenuAction::CompleteMod(index) => self.complete_mod(index),
+                    menu::MenuAction::ChooseModOption(index, option, choice) => self.choose_mod_option(index, option, choice),
+                    menu::MenuAction::ShowModConflicts(index) => {
+                        self.menu.session_result(String::new());
+                        self.show_mod_conflicts(index.into());
+                    },
+                    menu::MenuAction::ChooseModWinner(conflict, winner) => self.choose_mod_winner(conflict, winner),
                     menu::MenuAction::InstallMod => self.install_mods(true),
                     menu::MenuAction::CancelMod => self.install_mods(false),
                     menu::MenuAction::RestoreMod(index) => self.edit_mod(index, |folder, id| crate::mod_links::restore(folder, id).map(|_| ())),
@@ -6021,6 +6098,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         mods_changed: false,
         mods_job: None,
         mods_plan: None,
+        mods_conflicts: Vec::new(),
         mods_next_check: Instant::now(),
         mods_start,
         mods_confirmed: false,

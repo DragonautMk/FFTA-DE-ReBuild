@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-options-and-winners",
+ "title": "Mods offer options, and the player decides single conflicts",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "A mod can offer choices with `[[options]]` in `mod.toml` and a folder of files for each choice. Players choose in **System > Mods** or with `recomp mods option`. `recomp assets check` tries every choice.",
+  "For a value that two active mods set differently, the player can pick the mod that wins: **Choose who wins** on the mods page, or `recomp mods prefer`. Elsewhere the load order still decides.",
+  "Both are kept in `mods.toml` for each profile. The compiled pack is made again when they change."
+ ],
+ "validation": [
+  "All 580 active `recomp` unit tests pass, and the menu and input-config tests.",
+  "Linux, EUR data: two mods with the same two values of one item. The built pack has the price of the chosen choice of the chosen winner, and the defense of the later mod. An error in a choice that is not in use is reported by `assets check`.",
+  "Linux, game window on a virtual display: choosing an option, choosing a winner and the restart that applies them.",
+  "Wine: the same choices with `recomp.exe mods` and the Windows unit tests of the mod modules, unit `mod-options-n8ecd13b`."
+ ],
+ "limitations": [
+  "`assets check` tries each choice alone, not every combination.",
+  "A picture is decided whole.",
+  "The mods page lists the first 64 values in conflict of one mod; the terminal lists all.",
+  "The mods page was not tried on Windows."
+ ],
+ "files": [
+  "crates/input-config/languages/en.json",
+  "crates/input-config/languages/it.json",
+  "crates/menu/src/interaction.rs",
+  "crates/menu/src/lib.rs",
+  "crates/menu/src/mods.rs",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/debug_operations.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_cache.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mod_links.rs",
+  "crates/recomp/src/mod_names.rs",
+  "crates/recomp/src/mod_options.rs",
+  "crates/recomp/src/mod_plan.rs",
+  "crates/recomp/src/mod_winners.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_cmd.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "crates/recomp/src/play.rs"
+ ],
+ "references": [
+  "docs/modding.md"
+ ]
+}

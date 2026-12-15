@@ -11,7 +11,7 @@ impl Menu {
                 .map(|i| i.to_string())
                 .collect(),
             Row::MouseMode => vec!["OFF".into(), "ON".into()],
-            Row::Mod(_) => self.mod_choices(row).into_iter().map(|(text, _)| text.into()).collect(),
+            Row::Mod(_) => self.mod_choices(row).into_iter().map(|(text, _)| text).collect(),
             Row::ModProfile => self.profile_choices().into_iter().map(|(text, _)| text).collect(),
             Row::AddMod => self.add_choices().into_iter().map(|(text, _)| text.into()).collect(),
             Row::CatalogRegion
@@ -28,6 +28,7 @@ impl Menu {
             Row::StateSlot => self.state_slot,
             Row::GameSaveSlot => self.game_save_slot,
             Row::ModProfile => self.mod_profile(),
+            Row::Mod(_) => self.mod_choice_index(row),
             Row::MouseMode => usize::from(self.mouse_mode.get()),
             Row::FastForwardAudio => ["silent", "fast", "normal"]
                 .iter()

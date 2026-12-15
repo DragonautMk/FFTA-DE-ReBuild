@@ -351,7 +351,7 @@ fn authors_are_told_when_the_description_does_not_match() {
     let layer = layer(&folder.path().join("a"), true).unwrap();
     let files = asset_files::read_folder(&layer.folder).unwrap();
     assert_eq!(files.keys().collect::<Vec<_>>(), ["data/jobs.json"]);
-    let warnings = manifest_warnings(&layer, &files);
+    let warnings = manifest_warnings(&layer);
     assert!(warnings.len() == 1 && warnings[0].contains("changes says items, but the files change jobs"), "{warnings:?}");
 }
 
@@ -399,4 +399,44 @@ fn a_new_mod_is_ready_to_fill() {
     assert_eq!(check_new(&place).unwrap().title, "Round faces 0.1");
     assert_eq!(enabled_ids(&mods).unwrap(), ["round-faces"]);
     assert!(create(&mods, "round-faces").is_err() && create(&mods, "../x").is_err());
+}
+
+#[test]
+fn choices_and_winners_belong_to_the_profile() {
+    let level = mod_options::tests::LEVEL;
+    let hats = format!("id = \"hats\"\napi = 1\nname = \"Mod\"\nversion = \"1\"\ndescription = \"Test\"{level}");
+    let folder = folders(&[
+        ("hats/mod.toml", &hats),
+        ("hats/options/level/hard/data/items.json", r#"{"schema":"ffta-items-1","items":{"0001":{"buy_price":5}}}"#),
+        ("heads/mod.toml", "id = \"heads\""),
+        ("heads/data/items.json", r#"{"schema":"ffta-items-1","items":{"0001":{"buy_price":7}}}"#),
+    ]);
+    let folder = folder.path();
+    let now = || installed(folder).unwrap().into_iter().find(|found| found.id == "hats").unwrap();
+    assert_eq!((now().options[0].place(&now().chosen), now().folders().len(), now().changes()), (0, 1, vec!["items"]));
+    assert!(choose(folder, "hats", "level", "gone").unwrap_err().contains("there are easy, hard"));
+    choose(folder, "hats", "level", "hard").unwrap();
+    assert_eq!((now().options[0].place(&now().chosen), now().folders().len()), (1, 2));
+    // The choice also counts for what the mods share.
+    let found = installed(folder).unwrap();
+    let shared = mod_info::shared_values(&[found[0].folders(), found[1].folders()]);
+    let place = shared[&(0, 1)][0].place.clone();
+    assert_eq!(place, "data/items.json items 0001 buy_price");
+    set_winner(folder, &place, Some("hats")).unwrap();
+    assert!(set_winner(folder, &place, Some("gone")).is_err());
+    // A new profile starts with the same, then each has its own.
+    add_profile(folder, None).unwrap();
+    assert_eq!(winners(folder).unwrap()[&place], "hats");
+    set_winner(folder, &place, None).unwrap();
+    choose(folder, "hats", "level", "easy").unwrap();
+    use_profile(folder, "").unwrap();
+    let found = resolve(&[folder.into()]).unwrap();
+    assert_eq!((found.winners.len(), found.layers[0].read().unwrap().len()), (1, 1));
+    forget(folder, "hats").unwrap();
+    assert!(winners(folder).unwrap().is_empty());
+    // Every choice is looked at before a mod is installed.
+    check_new(&folder.join("hats")).unwrap();
+    fs::write(folder.join("hats/options/level/hard/data/items.json"), "{").unwrap();
+    let error = check_new(&folder.join("hats")).err().unwrap();
+    assert!(error.contains("with level = hard: data/items.json"), "{error}");
 }

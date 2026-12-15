@@ -770,6 +770,11 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             if !result.skipped.is_empty() {
                 return Err(format!("{} mod(s) would be skipped", result.skipped.len()));
             }
+            let folders: Vec<PathBuf> = folders.iter().map(PathBuf::from).collect();
+            let problems = mods::check_options(&Dataset::open(Path::new(dataset))?, &mods::resolve(&folders)?);
+            if !problems.is_empty() {
+                return Err(format!("{} problem(s) with other choices of the player:\n  {}", problems.len(), problems.join("\n  ")));
+            }
             println!("No problems found");
         }
         ["schemas", dataset, folder] => {

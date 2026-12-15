@@ -69,6 +69,11 @@ fn sound_file(file: &str) -> Option<(Kind, &str, &str)> {
     Some((kind, &name[..end], &name[end..]))
 }
 
+/// Number or name of the song that a file is part of.
+pub fn song(file: &str) -> Option<&str> {
+    sound_file(file).filter(|(kind, ..)| *kind == Kind::Song).map(|(_, name, _)| name)
+}
+
 /// Whether a file belongs to its mod alone, whatever others call theirs.
 pub fn is_own(file: &str) -> bool {
     sound_file(file).is_some_and(|(_, name, _)| is_name(name))

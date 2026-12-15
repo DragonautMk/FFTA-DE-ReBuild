@@ -5,7 +5,9 @@ use crate::asset_images;
 use crate::assets::{self, Dataset};
 use crate::mod_info;
 use crate::mod_names;
+use crate::mod_options::{self, Chosen, ModOption};
 use crate::mod_versions::{self, Need};
+use crate::mod_winners::{self, Winners};
 use gba_core::rom_data::{audio_assets, instrument_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
@@ -46,6 +48,9 @@ struct Manifest {
     changes: Vec<String>,
     /// Where it is published, to look for updates of a copy that was not installed from a link.
     source: Option<String>,
+    /// What the player can choose.
+    #[serde(default)]
+    options: Vec<ModOption>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -57,17 +62,26 @@ struct List {
     /// Mods of the first profile.
     #[serde(default)]
     enabled: Vec<String>,
+    /// What the player chose in each mod, by its ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    options: BTreeMap<String, Chosen>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    winners: Winners,
     /// The others by ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     profiles: BTreeMap<String, Profile>,
 }
 impl List {
-    /// The mods of the profile in use.
-    fn active(&mut self) -> &mut Vec<String> {
-        match self.profile.as_ref().and_then(|id| self.profiles.get_mut(id)) {
-            Some(profile) => &mut profile.enabled,
-            None => &mut self.enabled,
+    /// Read or change the profile in use.
+    fn active<T>(&mut self, action: impl FnOnce(&mut Profile) -> T) -> T {
+        if let Some(profile) = self.profile.as_ref().and_then(|id| self.profiles.get_mut(id)) {
+            return action(profile);
         }
+        use std::mem::take;
+        let mut first = Profile { name: String::new(), enabled: take(&mut self.enabled), options: take(&mut self.options), winners: take(&mut self.winners) };
+        let result = action(&mut first);
+        (self.enabled, self.options, self.winners) = (first.enabled, first.options, first.winners);
+        result
     }
 }
 
@@ -78,6 +92,10 @@ pub struct Profile {
     pub name: String,
     #[serde(default)]
     enabled: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    options: BTreeMap<String, Chosen>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    winners: Winners,
 }
 
 /// One folder of asset files in the load order.
@@ -87,8 +105,13 @@ pub struct Layer {
     pub folder: PathBuf,
     /// A folder named on its own must work; one mod of a collection can be left out.
     required: bool,
+    chosen: Chosen,
 }
 impl Layer {
+    /// Its files with the player's choices.
+    pub fn read(&self) -> Result<Files, Vec<String>> {
+        mod_options::read(&self.folder, &self.manifest.options, &self.chosen)
+    }
     pub fn title(&self) -> String {
         match self.manifest.name.is_empty() {
             false => format!("{} ({})", self.manifest.id, self.label()),
@@ -113,6 +136,7 @@ pub struct Resolved {
     pub layers: Vec<Layer>,
     /// Title of each mod left out, and why.
     pub skipped: Vec<(String, Vec<String>)>,
+    winners: Winners,
 }
 
 #[derive(Debug, Default)]
@@ -188,7 +212,7 @@ fn layer(folder: &Path, required: bool) -> Result<Layer, String> {
     } else {
         Manifest { id: folder_name(folder), ..Default::default() }
     };
-    Ok(Layer { manifest, folder: folder.to_path_buf(), required })
+    Ok(Layer { manifest, folder: folder.to_path_buf(), required, chosen: Chosen::new() })
 }
 
 fn check_manifest(manifest: &Manifest) -> Result<(), String> {
@@ -208,6 +232,7 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
     if let Some(link) = manifest.source.as_ref().filter(|link| !crate::mod_links::is_link(link)) {
         return Err(format!("source: {link:?} is not a link to a mod"));
     }
+    mod_options::check(&manifest.options)?;
     mod_info::check_areas(&manifest.changes)
 }
 
@@ -218,20 +243,42 @@ pub struct New {
     pub version: String,
     pub description: String,
     pub requires: Vec<Need>,
+    pub options: Vec<ModOption>,
 }
 
 /// Look at a folder about to be installed. Its files must be understood. The values are checked with the game data at the next start.
 pub fn check_new(folder: &Path) -> Result<New, String> {
     let layer = layer(folder, true)?;
-    let check = |files: Files| {
-        let mut files = [files];
-        let names = mod_names::number(&mut files).map_err(|(_, reasons)| reasons)?;
-        asset_files::parse(&files[0]).map_err(|reasons| reasons.iter().map(|reason| names.explain(0, reason)).collect::<Vec<_>>())
-    };
-    asset_files::read_folder(folder).and_then(check).map_err(|reasons| reasons.join("\n  "))?;
+    for chosen in mod_options::variants(&layer.manifest.options) {
+        check_choices(&layer, &chosen, |_| Ok(())).map_err(|reasons| reasons.join("\n  "))?;
+    }
     let title = layer.label();
-    let Manifest { id, version, description, requires, .. } = layer.manifest;
-    Ok(New { id, title, version, description, requires })
+    let Manifest { id, version, description, requires, options, .. } = layer.manifest;
+    Ok(New { id, title, version, description, requires, options })
+}
+
+/// Understand the files of one mod with some choices, then do `more` with them.
+fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files::FolderEdits) -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
+    let read = || {
+        let mut files = [mod_options::read(&layer.folder, &layer.manifest.options, chosen)?];
+        let names = mod_names::number(&mut files).map_err(|(_, reasons)| reasons)?;
+        let result = asset_files::parse(&files[0]).and_then(|edits| more(&edits));
+        result.map_err(|reasons| reasons.iter().map(|reason| names.explain(0, reason)).collect::<Vec<_>>())
+    };
+    let about = |reason: String| if chosen.is_empty() { reason } else { format!("with {}: {reason}", mod_options::explain(chosen)) };
+    read().map_err(|reasons| reasons.into_iter().map(about).collect())
+}
+
+/// What is wrong with the choices that are not in use, for authors. The others are compiled anyway.
+pub fn check_options(dataset: &Dataset, mods: &Resolved) -> Vec<String> {
+    let mut problems = Vec::new();
+    for layer in &mods.layers {
+        for chosen in &mod_options::variants(&layer.manifest.options)[1..] {
+            let result = check_choices(layer, chosen, |edits| assets::build(dataset, edits).map(|_| ()));
+            problems.extend(result.err().into_iter().flatten().map(|reason| format!("{}: {reason}", layer.title())));
+        }
+    }
+    problems
 }
 
 /// Start a mod: a folder with its description, turned on. Returns the folder.
@@ -265,13 +312,13 @@ description = "Say here what the mod changes"
 }
 
 /// What an author should correct in the description of a mod.
-fn manifest_warnings(layer: &Layer, files: &Files) -> Vec<String> {
+fn manifest_warnings(layer: &Layer) -> Vec<String> {
     if !layer.folder.join(MANIFEST).exists() {
         return Vec::new();
     }
     let manifest = &layer.manifest;
     let mut warnings = Vec::new();
-    let found = mod_info::areas(files.keys());
+    let found = mod_info::areas(mod_options::names(&layer.folder).iter());
     if !manifest.changes.is_empty() && found != manifest.changes.iter().map(String::as_str).collect() {
         let found: Vec<_> = found.into_iter().collect();
         warnings.push(format!("{MANIFEST}: changes says {}, but the files change {}", manifest.changes.join(", "), found.join(", ")));
@@ -323,8 +370,13 @@ fn collection(folder: &Path) -> Result<Option<Resolved>, String> {
     if layers.is_empty() && broken.is_empty() && !list.exists() {
         return Ok(None);
     }
-    let mut found = Resolved { layers: Vec::new(), skipped: broken };
-    if let Some(enabled) = enabled(folder)? {
+    let set = profile_in_use(folder)?;
+    for (id, layer) in &mut layers {
+        layer.chosen = set.as_ref().and_then(|set| set.options.get(id)).cloned().unwrap_or_default();
+    }
+    let winners = set.as_ref().map(|set| set.winners.clone()).unwrap_or_default();
+    let mut found = Resolved { layers: Vec::new(), skipped: broken, winners };
+    if let Some(enabled) = set.map(|set| set.enabled) {
         // A broken mod that the player turned off is not worth a message.
         found.skipped.retain(|(name, _)| enabled.contains(name));
         for id in enabled {
@@ -365,11 +417,17 @@ pub struct Installed {
     /// The link in its own description.
     pub source: Option<String>,
     pub requires: Vec<Need>,
+    pub options: Vec<ModOption>,
+    pub chosen: Chosen,
 }
 impl Installed {
+    /// Where its files are, with those of the player's choices.
+    pub fn folders(&self) -> Vec<PathBuf> {
+        mod_options::folders(&self.folder, &self.options, &self.chosen)
+    }
     /// Areas of the game that its files change.
     pub fn changes(&self) -> Vec<&'static str> {
-        mod_info::areas(asset_files::names_in(&self.folder).iter()).into_iter().collect()
+        mod_info::areas(mod_options::names(&self.folder).iter()).into_iter().collect()
     }
 }
 
@@ -386,8 +444,10 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         return Ok(Vec::new());
     }
     let found = find(folder)?;
-    let list = enabled(folder)?;
-    let enabled = |id: &String| list.as_ref().is_none_or(|ids| ids.contains(id));
+    let set = profile_in_use(folder)?;
+    let chosen = |id: &String| set.as_ref().and_then(|set| set.options.get(id)).cloned().unwrap_or_default();
+    let list = set.as_ref().map(|set| &set.enabled);
+    let enabled = |id: &String| list.is_none_or(|ids| ids.contains(id));
     let problem = |id: String, reasons: Vec<String>| Installed {
         enabled: enabled(&id),
         title: id.clone(),
@@ -400,12 +460,15 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         api: None,
         source: None,
         requires: Vec::new(),
+        options: Vec::new(),
+        chosen: Chosen::new(),
     };
     let mut mods: Vec<_> = found
         .layers
         .into_values()
         .map(|layer| Installed {
             enabled: enabled(&layer.manifest.id),
+            chosen: chosen(&layer.manifest.id),
             title: layer.title(),
             label: layer.label(),
             description: layer.manifest.description,
@@ -416,21 +479,57 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
             api: Some(layer.manifest.api),
             source: layer.manifest.source,
             requires: layer.manifest.requires,
+            options: layer.manifest.options,
         })
         .chain(found.broken.into_iter().map(|(name, reasons)| problem(name, reasons)))
         .collect();
-    let place = |id: &String| list.iter().flatten().position(|other| other == id);
+    let place = |id: &String| list.into_iter().flatten().position(|other| other == id);
     mods.sort_by_cached_key(|found| (!found.enabled, place(&found.id), found.id.clone()));
     Ok(mods)
 }
 
-/// Content of the list, or `None` without one: then every mod is active.
-fn enabled(folder: &Path) -> Result<Option<Vec<String>>, String> {
+/// The profile in use, or `None` without a list: then every mod is active.
+fn profile_in_use(folder: &Path) -> Result<Option<Profile>, String> {
     let list = folder.join(LIST);
     if !list.exists() {
         return Ok(None);
     }
-    Ok(Some(std::mem::take(toml_file::<List>(&list)?.active())))
+    Ok(Some(toml_file::<List>(&list)?.active(std::mem::take)))
+}
+
+fn enabled(folder: &Path) -> Result<Option<Vec<String>>, String> {
+    Ok(profile_in_use(folder)?.map(|set| set.enabled))
+}
+
+/// Choose one of the things that a mod offers, for the profile in use.
+pub fn choose(folder: &Path, id: &str, option: &str, choice: &str) -> Result<(), String> {
+    let found = installed(folder)?.into_iter().find(|found| found.id == id).ok_or_else(|| format!("there is no mod with the id {id:?}"))?;
+    let known = found.options.iter().find(|one| one.id == option).ok_or_else(|| format!("{id} has no option {option:?}"))?;
+    if !known.choices.iter().any(|one| one.id == choice) {
+        let choices: Vec<_> = known.choices.iter().map(|one| one.id.as_str()).collect();
+        return Err(format!("{option} has no choice {choice:?}; there are {}", choices.join(", ")));
+    }
+    edit_list(folder, |list| {
+        list.active(|set| set.options.entry(id.into()).or_default().insert(option.into(), choice.into()));
+    })
+}
+
+/// The values for which the player chose the mod that wins.
+pub fn winners(folder: &Path) -> Result<Winners, String> {
+    Ok(profile_in_use(folder)?.map(|set| set.winners).unwrap_or_default())
+}
+
+/// Let one mod win a value whatever the order, or `None` to go back to the order.
+pub fn set_winner(folder: &Path, place: &str, id: Option<&str>) -> Result<(), String> {
+    if let Some(id) = id.filter(|id| !installed(folder).is_ok_and(|found| found.iter().any(|found| found.id == *id))) {
+        return Err(format!("there is no mod with the id {id:?}"));
+    }
+    edit_list(folder, |list| {
+        list.active(|set| match id {
+            Some(id) => set.winners.insert(place.into(), id.into()),
+            None => set.winners.remove(place),
+        });
+    })
 }
 
 /// The mods that the next start will try to use.
@@ -488,6 +587,9 @@ pub fn forget(folder: &Path, id: &str) -> Result<(), String> {
         for ids in list.profiles.values_mut().map(|profile| &mut profile.enabled).chain([&mut list.enabled]) {
             ids.retain(|other| other != id);
         }
+        for winners in list.profiles.values_mut().map(|profile| &mut profile.winners).chain([&mut list.winners]) {
+            winners.retain(|_, winner| winner != id);
+        }
     })
 }
 
@@ -514,7 +616,7 @@ fn chosen(folder: &Path) -> Result<Vec<String>, String> {
 }
 
 fn write_list(folder: &Path, ids: &[String]) -> Result<(), String> {
-    edit_list(folder, |list| *list.active() = ids.to_vec())
+    edit_list(folder, |list| list.active(|set| set.enabled = ids.to_vec()))
 }
 
 fn edit_list(folder: &Path, change: impl FnOnce(&mut List)) -> Result<(), String> {
@@ -578,9 +680,9 @@ pub fn add_profile(folder: &Path, name: Option<&str>) -> Result<String, String> 
         }
     };
     std::fs::create_dir_all(folder).map_err(|e| format!("Cannot create {}: {e}", folder.display()))?;
-    let enabled = chosen(folder)?;
     edit_list(folder, |list| {
-        list.profiles.insert(id.clone(), Profile { name, enabled });
+        let set = list.active(|set| set.clone());
+        list.profiles.insert(id.clone(), Profile { name, ..set });
         list.profile = Some(id.clone());
     })?;
     Ok(id)
@@ -630,6 +732,7 @@ pub fn resolve(folders: &[PathBuf]) -> Result<Resolved, String> {
         }
         match collection(folder)? {
             Some(more) => {
+                found.winners.extend(more.winners);
                 found.layers.extend(more.layers);
                 found.skipped.extend(more.skipped);
             }
@@ -702,7 +805,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut contents = Vec::new();
         let mut broken = None;
         for (at, layer) in mods.layers.iter().enumerate() {
-            match asset_files::read_folder(&layer.folder) {
+            match layer.read() {
                 Ok(files) => contents.push(files),
                 Err(reasons) => {
                     broken = Some((at, reasons));
@@ -724,7 +827,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             let check = || {
                 let edits = asset_files::parse(&contents[at])?;
                 assets::build(dataset, &edits)?;
-                let mut found = manifest_warnings(layer, &contents[at]);
+                let mut found = manifest_warnings(layer);
                 found.extend(assets::warnings(dataset, &edits));
                 Ok(found)
             };
@@ -754,6 +857,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         names: mods.layers.iter().enumerate().flat_map(|(at, layer)| names.list(at).into_iter().map(|line| format!("{}: {line}", layer.manifest.id))).collect(),
         ..Default::default()
     };
+    mod_winners::settle(&mut files, &mods.winners);
     let files = if files.len() == 1 {
         files.remove(0).1
     } else {

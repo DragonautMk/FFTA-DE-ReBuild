@@ -595,12 +595,12 @@ pub fn export(dataset: &Dataset, folder: &Path) -> Result<usize, String> {
 }
 
 /// Whether a file of a mod is not part of what it changes: its description, notes, the author's
-/// own folders, and hidden files such as those of Git.
+/// own folders, the choices for the player, which `mod_options` adds, and hidden files.
 pub fn not_content(name: &str) -> bool {
     let first = name.split('/').next().unwrap_or(name);
     let in_main_folder = first == name;
     name.split('/').any(|part| part.starts_with('.'))
-        || !in_main_folder && AUTHOR_FOLDERS.contains(&first)
+        || !in_main_folder && (AUTHOR_FOLDERS.contains(&first) || first == crate::mod_options::FOLDER)
         || in_main_folder && (name == INDEX_FILE || name == crate::mods::MANIFEST || NOTES.contains(&name) || name.ends_with(".md"))
 }
 
@@ -610,6 +610,11 @@ pub fn names_in(folder: &Path) -> Vec<String> {
     let _ = list_files(folder, &mut paths);
     let name = |path: &PathBuf| path.strip_prefix(folder).unwrap_or(path).iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
     paths.iter().map(name).filter(|name| !not_content(name)).collect()
+}
+
+/// Names of the files in a folder inside a mod, with the folder before them.
+pub fn names_below(folder: &Path, inside: &str) -> Vec<String> {
+    names_in(&folder.join(inside)).into_iter().map(|name| format!("{inside}/{name}")).collect()
 }
 
 /// Content of an asset folder. The index, the mod description and notes are left out.

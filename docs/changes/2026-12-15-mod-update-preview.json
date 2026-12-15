@@ -15,11 +15,14 @@
  ],
  "validation": [
   "`recomp` unit tests of the mod modules pass (54), among them two new ones for the notes and for changed copies.",
-  "Menu and input-config tests pass."
+  "Menu and input-config tests pass.",
+  "Linux, game window on a virtual display: an update of a changed mod shows the notes, the new area and the warning, installs after the answer and keeps the changed copy.",
+  "Wine: `recomp.exe mods show`, `update` and `restore` with a changed mod, unit `mod-options-n8ecd13b`."
  ],
  "limitations": [
   "Mods installed before this version have no fingerprint, so changes to them are noticed only after their next update.",
-  "Not yet tried in the game window, on Windows or under Wine."
+  "The downloads came from a local server, and on Wine through a replacement for `curl.exe`.",
+  "The mods page was not tried on Windows."
  ],
  "files": [
   "crates/input-config/languages/en.json",

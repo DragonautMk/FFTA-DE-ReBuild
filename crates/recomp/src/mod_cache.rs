@@ -1,5 +1,4 @@
 //! Compiled mods kept between starts, so the extracted data is only read when something changed.
-use crate::asset_files;
 use crate::assets::{hex, write};
 use crate::mods::Resolved;
 use gba_core::asset_pack::AssetPack;
@@ -30,7 +29,7 @@ impl Entry {
         // Order, descriptions and the mods already left out.
         add(format!("{mods:?}").as_bytes());
         for layer in &mods.layers {
-            for (name, bytes) in asset_files::read_folder(&layer.folder).ok()? {
+            for (name, bytes) in layer.read().ok()? {
                 add(name.as_bytes());
                 add(&bytes);
             }

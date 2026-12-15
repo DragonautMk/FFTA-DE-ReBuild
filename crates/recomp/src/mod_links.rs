@@ -368,6 +368,7 @@ impl Origin {
 pub(crate) fn fingerprint(folder: &Path) -> String {
     let mut hash = Sha256::new();
     let mut names = asset_files::names_in(folder);
+    names.extend(asset_files::names_below(folder, crate::mod_options::FOLDER));
     names.push(mods::MANIFEST.into());
     names.sort();
     for name in names {

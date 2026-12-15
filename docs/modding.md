@@ -430,6 +430,7 @@ after = ["cheap-shop"]
 | `after` | Those mods load first if they are active. Only IDs |
 | `incompatible` | This mod is left out if one of them is active. It can name versions too, such as `"big-heads < 2"` |
 | `game` | `"eur"`, the only choice today |
+| `[[options]]` | What the [player can choose](#let-the-player-choose) |
 
 A field that the game does not know is an error, so a spelling mistake does not pass in silence.
 
@@ -451,6 +452,40 @@ Add `source` to let the game download it, as in the example above. Then:
 - If two mods want different versions of a third, they cannot be installed together, because only one version of a mod can be in the
   folder. So ask for an exact version only if your mod really depends on it, and for a range otherwise.
 - Without `source` the player has to find the mod. The message says which version is needed.
+
+### Let the player choose
+
+A mod can offer choices, such as a difficulty or two sets of portraits. Describe them at the end of `mod.toml`:
+
+```toml
+[[options]]
+id = "prices"
+name = "Prices"
+choices = [
+  { id = "low", name = "Low" },
+  { id = "lower", name = "Very low" },
+]
+```
+
+Then put the files of each choice in a folder with its ID:
+
+```text
+my-mod/
+  mod.toml
+  data/items.json                        always
+  options/prices/lower/data/items.json   only with "Very low"
+```
+
+- **The first choice is the one in use** until the player picks another one. A choice without a folder, like `low` here, changes nothing.
+- The files of a choice go on top of the others of the mod, value by value. Pictures and sounds are replaced whole, and a
+  song comes whole from one place, notes or recording.
+- There can be 16 options, each with 2 to 16 choices. Names have up to 40 characters. The IDs follow the rules of the mod's `id`.
+- With several options, the later ones in `mod.toml` go on top.
+- `recomp assets check` tries every choice, each with the other options at their first choice. It does not try all the combinations.
+- Keep the IDs in later versions, because the game remembers the choice with them. A choice that is gone counts as the first.
+
+Players choose in **System > Mods**: they press Enter on the mod, and pick for example **Prices: Very low**. In a terminal it is
+`recomp mods option <id> prices lower`. The choice belongs to the profile and applies from the next start.
 
 ### Mod API level
 
@@ -521,6 +556,8 @@ Press Enter on a mod to choose what to do with it:
 | Choice | Effect |
 |---|---|
 | **Turn on**, **Turn off** | From the next start |
+| The options of the mod, such as **Prices: Very low** | Changes the choice. The line at the bottom shows the one in use |
+| **Choose who wins** | Only if other active mods set some of the same values. [Decides them one by one](#see-what-mods-change) |
 | **Load earlier**, **Load later** | Changes the order. Active mods come first in the list, in load order |
 | **Get what it needs** | Only if a mod it needs is missing, off or in another version. Finds it, and shows what would be installed |
 | **Previous version** | Brings back the version before the last update. Choose it again to undo it |
@@ -546,6 +583,8 @@ recomp mods new <id>        # start a mod of your own
 recomp mods show <link>     # what it is and what comes with it, without installing
 recomp mods show <id>       # what its update would bring, without installing
 recomp mods add <link>      # installs it without asking again
+recomp mods option <id>     # what it lets you choose; add an option and a choice to change it
+recomp mods prefer          # the values with a chosen winner
 recomp mods needs <id>      # install what it needs
 recomp mods conflicts [id]  # every value that active mods set differently, or one mod and all others
 recomp mods check
@@ -566,6 +605,18 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
 many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.
+
+To decide a single value against the order, press Enter on an active mod and pick **Choose who wins**. The page lists the values that
+it and other active mods set differently. Press Enter on one and pick a mod, or **Load order** to undo it. In a terminal, copy the value from `recomp mods conflicts`:
+
+```sh
+recomp mods prefer my-mod "data/items.json items 0265 buy_price"
+recomp mods prefer - "data/items.json items 0265 buy_price"   # back to the load order
+```
+
+The choice is kept in the profile. It has no effect while the chosen mod is off or does not set that value. A picture is chosen whole: the squares, frames
+or letters that only the other mod changes are lost too.
+
 These lists do not look at the original data, so a mod that contains whole exported files can count too many. `recomp assets check`
 compares with the original and is exact.
 

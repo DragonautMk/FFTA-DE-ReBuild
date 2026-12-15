@@ -1,9 +1,9 @@
 //! What a mod says about itself compared with what it contains: the mod API level
 //! and the areas of the game it changes. Rules for authors: docs/modding.md.
-use crate::{asset_files, mod_names};
+use crate::{asset_files, mod_names, mod_options};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
@@ -87,16 +87,29 @@ impl std::fmt::Display for Shared {
     }
 }
 
-/// The values that each pair of mods sets differently, by their places in the list. The original
-/// data is not looked at, so an untouched value in a whole exported file can count too.
-pub fn shared_values(folders: &[&Path]) -> BTreeMap<(usize, usize), Vec<Shared>> {
-    let names: Vec<BTreeSet<String>> = folders.iter().map(|folder| asset_files::names_in(folder).into_iter().collect()).collect();
+/// The values that each pair of mods sets differently, by their places in the list. Each mod is
+/// its folder and those of the player's choices, the later on top. The original data is not looked
+/// at, so an untouched value in a whole exported file can count too.
+pub fn shared_values(mods: &[Vec<PathBuf>]) -> BTreeMap<(usize, usize), Vec<Shared>> {
+    let files = |folders: &Vec<PathBuf>| {
+        let mut files: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+        for folder in folders {
+            for name in asset_files::names_in(folder) {
+                let path = folder.join(&name);
+                files.entry(name).or_default().push(path);
+            }
+        }
+        files
+    };
+    let files: Vec<_> = mods.iter().map(files).collect();
     let mut shared = BTreeMap::new();
-    for a in 0..folders.len() {
-        for b in a + 1..folders.len() {
+    for a in 0..mods.len() {
+        for b in a + 1..mods.len() {
             let mut found = Vec::new();
-            for name in names[a].intersection(&names[b]).filter(|name| !mod_names::is_own(name)) {
-                differences(name, &folders[a].join(name), &folders[b].join(name), &mut found);
+            for (name, first) in files[a].iter().filter(|(name, _)| !mod_names::is_own(name)) {
+                if let Some(second) = files[b].get(name) {
+                    differences(name, first, second, &mut found);
+                }
             }
             if !found.is_empty() {
                 shared.insert((a, b), found);
@@ -106,15 +119,23 @@ pub fn shared_values(folders: &[&Path]) -> BTreeMap<(usize, usize), Vec<Shared>>
     shared
 }
 
-fn differences(name: &str, a: &Path, b: &Path, found: &mut Vec<Shared>) {
+fn differences(name: &str, a: &[PathBuf], b: &[PathBuf], found: &mut Vec<Shared>) {
     let whole = || Shared { place: name.into(), values: None };
-    let small = |path: &Path| std::fs::metadata(path).is_ok_and(|data| data.len() <= MAX_COMPARED_BYTES);
-    if !small(a) || !small(b) {
+    let small = |path: &PathBuf| std::fs::metadata(path).is_ok_and(|data| data.len() <= MAX_COMPARED_BYTES);
+    if !a.iter().chain(b).all(small) {
         return found.push(whole());
     }
-    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else { return };
-    let json = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
-    match json(&a_bytes).zip(json(&b_bytes)) {
+    let last = |paths: &[PathBuf]| paths.last().and_then(|path| std::fs::read(path).ok());
+    let (Some(a_bytes), Some(b_bytes)) = (last(a), last(b)) else { return };
+    let json = |paths: &[PathBuf]| {
+        let mut values = paths.iter().map(|path| serde_json::from_slice::<Value>(&std::fs::read(path).ok()?).ok());
+        let mut value = values.next()??;
+        for above in values {
+            mod_options::overlay(&mut value, above?);
+        }
+        Some(value)
+    };
+    match json(a).zip(json(b)) {
         Some((a, b)) => different_values(name, name, &a, &b, found),
         None if a_bytes != b_bytes => found.push(whole()),
         None => {}

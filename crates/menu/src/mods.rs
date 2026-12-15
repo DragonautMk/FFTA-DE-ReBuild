@@ -17,6 +17,16 @@ const ROWS: [Row; LIMIT + ACTIONS.len()] = {
     }
     rows
 };
+/// The values that mods set differently take the place of the list.
+const CONFLICT_ROWS: [Row; LIMIT + 1] = {
+    let mut rows = [Row::Back; LIMIT + 1];
+    let mut i = 0;
+    while i < LIMIT {
+        rows[i] = ROWS[i];
+        i += 1;
+    }
+    rows
+};
 /// Below the list, also when it is empty.
 pub(super) const ACTIONS: [Row; 7] = [Row::ModProfile, Row::ApplyMods, Row::AddMod, Row::UpdateMods, Row::CheckMods, Row::ModsFolder, Row::Back];
 
@@ -30,6 +40,28 @@ pub struct ModEntry {
     pub previous: bool,
     /// It needs other mods that are not active.
     pub lacks: bool,
+    /// It sets some values differently from other active mods.
+    pub conflicts: bool,
+    pub options: Vec<ModOption>,
+}
+
+/// Something that a mod lets the player choose.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModOption {
+    pub name: String,
+    pub choices: Vec<String>,
+    pub chosen: usize,
+}
+
+/// A value that several mods set, and who wins.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModConflict {
+    pub title: String,
+    /// What each mod sets, one for each line.
+    pub details: String,
+    pub mods: Vec<String>,
+    /// The mod that the player chose, or the load order.
+    pub winner: Option<usize>,
 }
 
 #[derive(Default)]
@@ -46,6 +78,8 @@ pub(super) struct Mods {
     notice: String,
     /// What is ready to be installed, and what the player should know about it.
     ready: Option<(String, String)>,
+    /// What the player decides now, and the place of the mod it is about.
+    conflicts: Option<(usize, Vec<ModConflict>)>,
 }
 
 impl Menu {
@@ -66,9 +100,40 @@ impl Menu {
     pub fn set_mod_notice(&mut self, notice: String) {
         self.mods.notice = notice;
     }
+    /// The most values that fit the page.
+    pub const MOD_CONFLICTS: usize = LIMIT;
+    /// Show the values of one mod that others set too, in place of the list.
+    pub fn set_mod_conflicts(&mut self, index: usize, mut conflicts: Vec<ModConflict>) {
+        conflicts.truncate(LIMIT);
+        if self.mods.conflicts.is_none() {
+            self.selected = 0;
+        }
+        self.mods.conflicts = Some((index, conflicts)).filter(|(_, conflicts)| !conflicts.is_empty());
+        self.selected = self.selected.min(self.mod_rows().len() - 1);
+    }
+    /// The mod whose values are shown.
+    pub fn mod_in_conflict(&self) -> Option<usize> {
+        self.mods.conflicts.as_ref().map(|(index, _)| *index)
+    }
+    /// Back to the list, if the page shows something else.
+    pub(super) fn leave_mod_conflicts(&mut self) -> bool {
+        let Some((index, _)) = self.mods.conflicts.take() else { return false };
+        self.select_mod(index);
+        true
+    }
+    fn mod_conflict(&self, row: Row) -> Option<(usize, &ModConflict)> {
+        let Row::Mod(from_end) = row else { return None };
+        let (_, conflicts) = self.mods.conflicts.as_ref()?;
+        let index = conflicts.len().checked_sub(usize::from(from_end) + 1)?;
+        Some((index, &conflicts[index]))
+    }
+    pub(super) fn mod_choice_index(&self, row: Row) -> usize {
+        self.mod_conflict(row).and_then(|(_, conflict)| conflict.winner).map_or(0, |winner| winner + 1)
+    }
     /// A download that waits for the player's answer, or none.
     pub fn set_mod_ready(&mut self, ready: Option<(String, String)>) {
         self.mods.ready = ready;
+        self.leave_mod_conflicts();
         if self.page == Page::Mods && self.mods.ready.is_some() {
             self.selected = self.rows().iter().position(|row| *row == Row::AddMod).unwrap_or(self.selected);
         }
@@ -109,6 +174,7 @@ impl Menu {
         match row {
             Row::UpdateMods => Some(self.mod_updates_label()),
             Row::AddMod => self.mods.ready.as_ref().map(|(mods, _)| self.tr_format("Install {mods}", &[("mods", mods.clone())])),
+            _ if self.mods.conflicts.is_some() => self.mod_conflict(row).map(|(_, conflict)| conflict.title.clone()),
             _ => self.mod_entry(row).map(|entry| entry.title.clone()),
         }
     }
@@ -117,11 +183,18 @@ impl Menu {
         match row {
             Row::ModProfile => Some(self.profile_name(self.mods.profile)),
             Row::CheckMods => Some(switch(self.mods.automatic)),
+            _ if self.mods.conflicts.is_some() => {
+                let winner = |(_, conflict): (usize, &ModConflict)| conflict.winner.and_then(|at| conflict.mods.get(at).cloned()).unwrap_or_else(|| self.tr("Load order").into());
+                self.mod_conflict(row).map(winner)
+            }
             _ => self.mod_entry(row).map(|entry| switch(entry.enabled)),
         }
     }
     pub(super) fn mod_rows(&self) -> &'static [Row] {
-        &ROWS[LIMIT - self.mods.entries.len()..]
+        match &self.mods.conflicts {
+            Some((_, conflicts)) => &CONFLICT_ROWS[LIMIT - conflicts.len()..],
+            None => &ROWS[LIMIT - self.mods.entries.len()..],
+        }
     }
     /// Position in the frontend's list.
     pub(super) fn mod_index(&self, row: Row) -> Option<usize> {
@@ -133,9 +206,26 @@ impl Menu {
     }
     /// What can be done with a mod. The active
     /// mods come first in the list, in load order.
-    pub(super) fn mod_choices(&self, row: Row) -> Vec<(&'static str, MenuAction)> {
+    pub(super) fn mod_choices(&self, row: Row) -> Vec<(String, MenuAction)> {
+        if self.mods.conflicts.is_some() {
+            let Some((index, conflict)) = self.mod_conflict(row) else { return Vec::new() };
+            let names = std::iter::once(self.tr("Load order").to_string()).chain(conflict.mods.iter().cloned());
+            return names.enumerate().map(|(at, name)| (name, MenuAction::ChooseModWinner(index as u8, at.checked_sub(1).map(|at| at as u8)))).collect();
+        }
         let Some((index, entry)) = self.mod_index(row).zip(self.mod_entry(row)) else { return Vec::new() };
         let active = self.mods.entries.iter().filter(|entry| entry.enabled).count();
+        let number = index as u8;
+        let mut choices: Vec<_> = self.mod_actions(index, entry, active).into_iter().map(|(text, action)| (self.tr(text).to_string(), action)).collect();
+        // Turning it on or off stays first.
+        let mut options = Vec::new();
+        for (option, known) in entry.options.iter().enumerate() {
+            let others = known.choices.iter().enumerate().filter(|(at, _)| *at != known.chosen);
+            options.extend(others.map(|(at, choice)| (format!("{}: {choice}", known.name), MenuAction::ChooseModOption(number, option as u8, at as u8))));
+        }
+        choices.splice(1..1, options);
+        choices
+    }
+    fn mod_actions(&self, index: usize, entry: &ModEntry, active: usize) -> Vec<(&'static str, MenuAction)> {
         let number = index as u8;
         let mut choices = vec![(if entry.enabled { "Turn off" } else { "Turn on" }, MenuAction::ToggleMod(number))];
         if entry.enabled && index > 0 {
@@ -143,6 +233,9 @@ impl Menu {
         }
         if entry.enabled && index + 1 < active {
             choices.push(("Load later", MenuAction::MoveMod(number, true)));
+        }
+        if entry.conflicts {
+            choices.push(("Choose who wins", MenuAction::ShowModConflicts(number)));
         }
         if entry.lacks {
             choices.push(("Get what it needs", MenuAction::CompleteMod(number)));
@@ -176,6 +269,9 @@ impl Menu {
         if let Some((_, details)) = self.mods.ready.as_ref().filter(|_| row == Some(&Row::AddMod)) {
             return details;
         }
+        if self.mods.conflicts.is_some() {
+            return row.and_then(|row| self.mod_conflict(*row)).map_or("", |(_, conflict)| conflict.details.as_str());
+        }
         let entry = row.and_then(|row| self.mod_entry(*row));
         entry.map(|entry| entry.details.as_str()).filter(|text| !text.is_empty()).unwrap_or(&self.mods.note)
     }
@@ -191,7 +287,7 @@ mod tests {
         let (mut menu, mut av) = (Menu::new(true, true), AvConfig::default());
         menu.open(Page::Mods);
         assert_eq!(menu.rows(), ACTIONS);
-        let entry = |title: &str, details: &str, enabled| ModEntry { title: title.into(), details: details.into(), enabled, previous: title == "Second", lacks: title == "Third" };
+        let entry = |title: &str, details: &str, enabled| ModEntry { title: title.into(), details: details.into(), enabled, previous: title == "Second", lacks: title == "Third", ..Default::default() };
         menu.set_mods(vec![entry("First", "", true), entry("Second", "It is broken.", false)], "Folder: x".into());
         let titles: Vec<_> = menu.rows().iter().filter_map(|row| menu.mod_entry(*row)).map(|m| m.title.as_str()).collect();
         assert_eq!((titles, menu.rows().len()), (vec!["First", "Second"], 2 + ACTIONS.len()));
@@ -239,6 +335,20 @@ mod tests {
         assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::InstallMod));
         menu.set_mod_ready(None);
         assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::AddMod));
+        // An option offers the other choices. The values in conflict take the place of the list.
+        let options = vec![ModOption { name: "Level".into(), choices: vec!["Easy".into(), "Hard".into()], chosen: 1 }];
+        menu.set_mods(vec![ModEntry::default(), ModEntry { enabled: true, conflicts: true, options, ..Default::default() }], String::new());
+        let choices = menu.mod_choices(menu.rows()[1]);
+        assert_eq!(choices[1], ("Level: Easy".to_string(), MenuAction::ChooseModOption(1, 0, 0)));
+        assert!(choices.iter().any(|(_, action)| *action == MenuAction::ShowModConflicts(1)));
+        let conflict = ModConflict { title: "price".into(), details: "A: 1".into(), mods: vec!["A".into(), "B".into()], winner: Some(1) };
+        menu.set_mod_conflicts(1, vec![conflict.clone(), conflict]);
+        assert_eq!((menu.rows().len(), menu.mods_text().as_str(), menu.mod_value(menu.rows()[0]).as_deref()), (3, "A: 1", Some("B")));
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), None);
+        menu.handle(MenuInput::Up, &mut av);
+        assert_eq!(menu.handle(MenuInput::Confirm, &mut av), Some(MenuAction::ChooseModWinner(0, Some(0))));
+        assert_eq!(menu.handle(MenuInput::Cancel, &mut av), None);
+        assert_eq!((menu.page, menu.rows().len(), menu.selected), (Page::Mods, 2 + ACTIONS.len(), 1));
         menu.set_mods(vec![ModEntry::default(); 100], String::new());
         assert_eq!(menu.rows().len(), LIMIT + ACTIONS.len());
         menu.selected = LIMIT + ACTIONS.len() - 1;
