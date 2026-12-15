@@ -58,7 +58,7 @@ Rules that hold for every step:
 
 - [x] Name the commands after confirming each one in the original reader, for example
   page break, wait and end of message. Accept the raw form too. [Names](../asset_pack.md#markup).
-- [ ] Give the 29 archives descriptive titles next to their stable numbers.
+- [x] Give the 29 archives descriptive titles next to their stable numbers: `title` in each file, [list](../asset_pack.md#text-tables).
 
 ## AP-3. Text: check and build
 

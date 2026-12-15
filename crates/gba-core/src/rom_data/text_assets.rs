@@ -52,10 +52,52 @@ impl Table {
             Self::Dialogue(id) => format!("dialogue/bank_{id:02}"),
         }
     }
+    /// What an archive holds, as a label beside its stable number.
+    pub fn title(self) -> Option<&'static str> {
+        match self {
+            Self::Archive(id) => ARCHIVE_TITLES.get(id).copied(),
+            _ => None,
+        }
+    }
     pub fn from_name(name: &str) -> Option<Self> {
         Self::all().find(|table| table.name() == name)
     }
 }
+
+/// Titles of the archives, from what their English entries say.
+pub const ARCHIVE_TITLES: [&str; 29] = [
+    "Tutorial and new commands",
+    "Questions and notices of the menus",
+    "Clan meetings: you cannot pay",
+    "Clan meetings: you pay",
+    "Clan meetings: your answers",
+    "Clan meetings: what the clan asks",
+    "Shops",
+    "Clans",
+    "Notices on the map and in battle",
+    "Reports of dispatched members",
+    "Farewells of members who leave",
+    "Mission sheet",
+    "Mission goals and dispatch days",
+    "News and rumors of the pub",
+    "Shop and trade talk",
+    "Mission texts, first part",
+    "Mission texts, second part",
+    "Notices of abilities in battle",
+    "Help of the options",
+    "Help of the menus",
+    "Abilities",
+    "Commands",
+    "Places",
+    "Combos",
+    "Items",
+    "Monsters and jobs",
+    "Laws",
+    "Mission items",
+    "Goods not yet appraised",
+];
+
+const _: () = assert!(ARCHIVE_TITLES.len() == ARCHIVE_READERS.len());
 
 /// More characters of the font than `glyph_char` names, each checked on its shape.
 const MORE_LETTERS: [(u16, char); 50] = [

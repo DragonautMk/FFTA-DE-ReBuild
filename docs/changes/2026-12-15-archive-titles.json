@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "archive-titles",
+ "title": "Titles for the text archives",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "Each of the 29 `text/<locale>/archives/archive_NN.json` files now has a `title`, such as \"Abilities\" or \"Clan meetings: your answers\", so a modder can find the right one. It is only a label; files without it still load."
+ ],
+ "validation": [
+  "gba-core `text_assets` and recomp `asset` 28 pass. A new export and one made before this change both build an empty pack, and an edited archive with a different title builds its change."
+ ],
+ "limitations": [
+  "The titles come from the English entries; a few archives mix several kinds of text."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/recomp/src/asset_files.rs"
+ ],
+ "references": [
+  "docs/asset_pack.md"
+ ]
+}

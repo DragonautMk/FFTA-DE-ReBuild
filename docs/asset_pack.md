@@ -1215,6 +1215,41 @@ A dialogue table can have new lines for [your events](#change-an-event): use a n
 239, or up to 15 in `bank_50`. Other languages show the same text unless you translate it. If two mods may use
 one table, leave some free numbers between their lines.
 
+Each archive file has a `title` that says what it holds. It is only a label: the number is the identity, and files
+without a title still work. The titles come from what the English entries say.
+
+| Archive | Title |
+|---|---|
+| 00 | Tutorial and new commands |
+| 01 | Questions and notices of the menus |
+| 02 | Clan meetings: you cannot pay |
+| 03 | Clan meetings: you pay |
+| 04 | Clan meetings: your answers |
+| 05 | Clan meetings: what the clan asks |
+| 06 | Shops |
+| 07 | Clans |
+| 08 | Notices on the map and in battle |
+| 09 | Reports of dispatched members |
+| 10 | Farewells of members who leave |
+| 11 | Mission sheet |
+| 12 | Mission goals and dispatch days |
+| 13 | News and rumors of the pub |
+| 14 | Shop and trade talk |
+| 15 | Mission texts, first part |
+| 16 | Mission texts, second part |
+| 17 | Notices of abilities in battle |
+| 18 | Help of the options |
+| 19 | Help of the menus |
+| 20 | Abilities |
+| 21 | Commands |
+| 22 | Places |
+| 23 | Combos |
+| 24 | Items |
+| 25 | Monsters and jobs |
+| 26 | Laws |
+| 27 | Mission items |
+| 28 | Goods not yet appraised |
+
 ## Markup
 
 Ordinary characters are the letters, digits, accents and punctuation of the game font

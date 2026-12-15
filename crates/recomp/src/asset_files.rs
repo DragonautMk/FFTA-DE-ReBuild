@@ -57,6 +57,9 @@ struct TextFile {
     schema: String,
     locale: String,
     table: String,
+    /// Label of an archive; the build does not read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
     /// Four-digit entry number to markup.
     entries: BTreeMap<String, String>,
 }
@@ -383,7 +386,7 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
                 .collect::<Result<BTreeMap<_, _>, String>>()?;
             let (schema, locale) = (TEXT_SCHEMA.into(), LOCALES[language].into());
             let count = entries.len();
-            Ok((json(&TextFile { schema, locale, table: table.name(), entries })?, count))
+            Ok((json(&TextFile { schema, locale, table: table.name(), title: table.title().map(Into::into), entries })?, count))
         }
     }
 }
