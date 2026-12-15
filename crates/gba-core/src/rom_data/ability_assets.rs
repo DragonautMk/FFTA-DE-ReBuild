@@ -18,7 +18,7 @@ const FIRST_ROW: usize = 0x2e;
 const LAST_ROW: usize = 0x2f;
 const MOST_LESSONS: usize = 9;
 /// Lists from race 1, named after one of their jobs when the race has no name.
-const RACES: [&str; 23] = [
+pub(super) const RACES: [&str; 23] = [
     "human", "bangaa", "nu_mou", "viera", "moogle", "goblin", "jelly", "bomb", "drake", "lamia", "antlion",
     "toughskin", "tonberry", "panther", "malboro", "floateye", "undead", "fairy", "biskmatar", "runeseeker",
     "totema", "li_grim", "judge",

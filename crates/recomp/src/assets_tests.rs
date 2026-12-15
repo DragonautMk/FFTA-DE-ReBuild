@@ -331,6 +331,24 @@ fn version_1_ability_list_mod_still_loads() {
     }
 }
 
+/// Frozen like the others: every field once, and each kind of value.
+#[test]
+fn version_1_law_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-laws-1");
+    let laws = read_edits(&folder).unwrap().laws;
+    assert_eq!(laws.laws["0020"].what.as_ref().unwrap(), &["item", "steal"]);
+    assert_eq!((laws.laws["0056"].amount, laws.laws["0083"].forbids.as_deref()), (Some(150), Some("nothing")));
+    assert_eq!(laws.calendar["1"]["01"], 37);
+    for (content, expected) in [
+        (r#"{"schema":"ffta-laws-9"}"#, "expected \"ffta-laws-1\""),
+        (r#"{"schema":"ffta-laws-1","laws":{"0001":{"kind":1}}}"#, "unknown field `kind`"),
+    ] {
+        let folder = folder_with(&[("data/laws.json", content)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others.
 #[test]
 fn version_1_status_rules_mod_still_loads() {

@@ -130,6 +130,8 @@ in game.
   battle. [Format](../asset_pack.md#effects-of-an-ability).
 - [x] **Statuses and actions:** `data/status_rules.json`, which statuses stop each of the 91 actions and 15 reactions and
   which ones they end. Seen in battle. [Format](../asset_pack.md#statuses-and-actions).
+- [x] **Laws:** `data/laws.json`, what each of the 85 laws forbids, its cards, and the calendar of 140 days. Seen in battle.
+  [Format](../asset_pack.md#change-a-law). First mod: [No Laws](https://github.com/DragonautMk/ffta-no-laws).
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu

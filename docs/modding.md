@@ -17,6 +17,7 @@ This is an early version. It exists only in builds made from source, and field n
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
+| Laws | 85 laws, 140 days | What each law forbids or that it forbids nothing, when a red card comes, its law cards, which laws each day has |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -303,6 +304,24 @@ choose it by that name in `data/battles.json`:
 - A name counts only inside its own mod. Other mods cannot choose it.
 - All active mods together can have 55 new songs and 17 new effects. The mod that goes over is skipped, with the reason.
 - New instruments still have numbers, because MIDI files name them by number. Choose an uncommon one.
+
+### Laws
+
+The law "Items" also forbids stealing, "Fire" forbids nothing, and the first day of the story has the law "Swords", in `data/laws.json`:
+
+```json
+{
+  "schema": "ffta-laws-1",
+  "laws": {
+    "0020": { "what": ["item", "steal"] },
+    "0021": { "forbids": "nothing" }
+  },
+  "calendar": { "1": { "01": 37 } }
+}
+```
+
+A law keeps its name until you edit it in `strings/names`. [No Laws](https://github.com/DragonautMk/ffta-no-laws) is a complete mod that
+switches every law off. All the words are in the [format reference](asset_pack.md#change-a-law).
 
 ### Mission rewards and recruits
 
@@ -600,7 +619,7 @@ recomp mods profile                 # list; also: new <name>, use <id>, remove <
 The game finds the areas of each mod from its files and shows them. `changes` lets you declare them, and
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
-`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `maps`, `missions`,
+`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`,
 `music`, `portraits`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
@@ -712,7 +731,7 @@ one is refused.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day |
 | Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 

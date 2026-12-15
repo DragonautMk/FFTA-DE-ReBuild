@@ -491,6 +491,8 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
 | Clans | Byte `01` bits 2 to 4 | How the clan walks on the world map. The single values are not settled |
 | Clans | Byte `0d` bits 0 to 3 | Two codes, purpose not settled |
+| Laws | Byte `0d`, 1 to 8 | Kind of crime kept with the record of the unit. Its use is not settled |
+| Laws | Byte `02` bits 1 to 5 | No known code reads them |
 | Clans | Byte `14`, kind of change; byte `1a`, number of the record | No known code reads them |
 
 ## Change what jobs and items teach
@@ -532,6 +534,52 @@ item teaches single rows to single jobs. `data/ability_lists.json` has all three
   nothing. Feather Boots, Galmia Shoes and Fairy Shoes use three of them. A mod can fill them.
 - A list cannot get longer. Rows have two digits or more, as in the export.
 - `"Goblin #72"` is row 72 of the same list, for the few names that appear twice.
+
+## Change a law
+
+`data/laws.json`, schema `ffta-laws-1`, has the 85 laws and the calendar that gives each day its laws:
+
+```json
+{
+  "schema": "ffta-laws-1",
+  "laws": {
+    "0020": { "forbids": "commands", "what": ["item", "steal"], "red_card": "knock_out" },
+    "0056": { "forbids": "damage_above", "amount": 150 },
+    "0021": { "forbids": "nothing" }
+  },
+  "calendar": { "1": { "01": 37 } }
+}
+```
+
+| `forbids` | Also needs | An action breaks the law if |
+|---|---|---|
+| `nothing` | | Never |
+| `commands` | `what`: commands | It belongs to one of these commands |
+| `other_commands` | `what`: commands | It belongs to none of them |
+| `elements` | `what`: `fire`, `wind`, `earth`, `water`, `ice`, `lightning`, `holy`, `dark` | It has one of these elements |
+| `weapons` | `what`: weapon types of `data/items.json` | It strikes with one of these weapons |
+| `statuses` | `what`: [statuses](#statuses-and-actions) | It gives one of them to somebody else |
+| `any_status` | | It gives a bad status |
+| `damage_to_races` | `what`: the races of `data/ability_lists.json` | It damages one of these races |
+| `damage_above`, `damage_below` | `amount` | It does more, or less, damage |
+| `healing_above`, `healing_below` | `amount` | It restores more, or less, HP |
+| `ganging_up`, `copycat`, `fight`, `target_area`, `target_all` | | As the original law of that name says |
+
+- `what` has up to seven words, and replaces the whole original list. An empty list forbids nothing.
+- Commands have their English names, such as `white_magic` or `steal`. A wrong word gets the whole list as an answer.
+- When you change `forbids`, also give its `what` or `amount`. With `nothing` they do not matter.
+- `red_card`: the judge shows the red card at once, without a yellow one first, `never`, after a `knock_out`, or after a
+  `knock_out_or_steal`.
+- `recommends`: the law whose name the battle menu shows as a recommendation; 0 for none. It is only a hint: no code gives points for it.
+- `rank` is from 0 to 7 and `category` from 0 to 9. The exchange of law cards uses them.
+- `law_card` and `antilaw_card`: the game can give these cards of the law as a random reward.
+- `name` is a label. Names are entries 626 to 710 of `strings/names`: the number of the law plus 625.
+- `calendar` has seven lists of 20 days. The story moves from one list to the next. A battle has the law of the day, and
+  later in the story also those of the next one or two days.
+- Law 82 is special: the game looks at its place in memory. `damage_to_monsters` exists only there.
+- Laws 31 and 32, `hp_at_least`, stop the game forever when a battle has them. The calendar refuses them until they forbid something else.
+- Laws 26 to 29, `unused`, look for marks that no ability has.
+- Some battles have fixed laws: 83, 83 and 84, 83 and 36, or 20.
 
 ## Change the units of a battle
 
@@ -1490,6 +1538,13 @@ different ROM is refused.
 
 Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM` and run
 `cargo test -p gba-core text_assets -- --include-ignored`.
+
+**Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
+the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow
+card, and the judge points fell from 1 to 0; with `other_commands` on `steal` the same; with `nothing` the turn went on and the
+points stayed. With `nothing` the enemies then moved, attacked and earned a judge point for a knockout. A calendar with
+other laws showed them in the battle menu. The red card comes from `+0x0C`, at `081388FA` and `08138B14`, after a check that the target has no HP or that the
+effect is `steal`; this was only read. In another battle, against a clan, Cid's Abate got no card under `other_commands`: not settled.
 
 ## Not covered yet
 

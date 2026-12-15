@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "date": "2026-12-15",
+ "slug": "mod-laws",
+ "title": "Mods change the laws",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "New file `data/laws.json`: what each of the 85 laws forbids or that it forbids nothing, when the judge shows a red card at once, the recommendation next to it, its cards, and the laws of the 140 days. The mod area is called `laws`.",
+  "The parameters of a law are words: commands, elements, weapons, statuses and races. Commands follow the list at `086E6DBC`.",
+  "First mod made with it, in its own repository: https://github.com/DragonautMk/ffta-no-laws, beta 0.9."
+ ],
+ "validation": [
+  "All 581 active `recomp` tests and the `law_assets` tests of `gba-core` pass. On the EUR ROM an unedited export changes nothing, and the words of the command laws match their names.",
+  "Linux, saved battle DS-20: the same Potion gives a yellow card with every law on `item` or on `other_commands`, and nothing with the mod. With the mod the enemies then took their turns, and a knockout still gave a judge point.",
+  "Linux, battle against a clan: a changed calendar shows the chosen laws in the battle menu.",
+  "The mod was installed from its GitHub link with the real `curl` on Linux. Wine builds the same pack as Linux, id `7c8558e0`, unit `laws-mod-n10-ixiev_5b`."
+ ],
+ "limitations": [
+  "The red card rule was read in the code, not tried.",
+  "Cid's Abate got no card under `other_commands` in the clan battle; the reason was not found.",
+  "The mod was not played through the story, nor in the battles with a fixed law, nor in a Windows game window.",
+  "Byte `0d` and bits 1 to 5 of byte `02` are not exported."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/ability_assets.rs",
+  "crates/gba-core/src/rom_data/law_assets.rs",
+  "crates/gba-core/src/rom_data/law_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-laws-1/data/laws.json",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mod_info.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-09-judge-yellow-card.json"
+ ]
+}

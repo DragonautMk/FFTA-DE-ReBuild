@@ -23,7 +23,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 18] = [
+const AREAS: [(&str, &[&str]); 19] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json"]),
@@ -33,6 +33,7 @@ const AREAS: [(&str, &[&str]); 18] = [
     ("interface", &["data/interface_icons.json", "graphics/"]),
     ("items", &["data/items.json", "data/item_icons.json", "graphics/item_icons/"]),
     ("jobs", &["data/jobs.json", "graphics/job_labels/"]),
+    ("laws", &["data/laws.json"]),
     ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
     ("missions", &["data/missions.json"]),
     ("music", &["audio/songs/"]),

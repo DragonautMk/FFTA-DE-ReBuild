@@ -21,7 +21,10 @@ use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::parameter_records27::ParameterRecords27;
 use gba_core::rom_data::records4::Records4;
 use gba_core::rom_data::metadata12::Metadata12;
+use gba_core::rom_data::indexed_records16::IndexedRecords16;
+use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::status_assets::{self, StatusRules};
+use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
 use gba_core::rom_data::items::Items;
@@ -116,6 +119,23 @@ impl Dataset {
         let rules: Metadata12 = self.manifest.load(&self.directory, "gameplay.linked-metadata12")?;
         rules.validate()?;
         Ok(rules)
+    }
+    /// What the laws forbid, and the laws of each day.
+    fn laws(&self) -> Result<law_assets::Tables, String> {
+        let laws: IndexedRecords16 = self.manifest.load(&self.directory, "gameplay.indexed-records16")?;
+        let first: WhiteFlowersIsolatedValues = self.manifest.load(&self.directory, "engine.white-flowers-isolated-values")?;
+        first.validate()?;
+        let mut calendar: Vec<u8> = first.row.iter().flat_map(|law| law.to_le_bytes()).collect();
+        let rest = self.manifest.spans(&self.directory, "gameplay.grouped-selection-tables")?;
+        let rest = rest.iter().find(|(at, _)| *at == law_assets::CALENDAR_REST);
+        calendar.extend(&rest.ok_or("The dataset has no calendar of laws; extract the European ROM again")?.1);
+        law_assets::Tables::new(laws.source_bytes()?, calendar)
+    }
+    fn law_name(&self, entry: usize) -> Result<String, String> {
+        self.sources().markup(Table::from_name(law_assets::NAMES_TABLE).unwrap(), 0, entry)
+    }
+    pub fn export_laws(&self) -> Result<Laws, String> {
+        self.laws()?.export(|entry| self.law_name(entry))
     }
     pub fn maps(&self) -> Result<&Maps, String> {
         if self.maps.get().is_none() {
@@ -620,6 +640,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     });
     if edits.status_rules != StatusRules::default() {
         parts.push(dataset.status_rules().map_err(|e| vec![e]).and_then(|rules| status_assets::build(&rules, &edits.status_rules)));
+    }
+    if edits.laws != Laws::default() {
+        parts.push(dataset.laws().map_err(|e| vec![e]).and_then(|laws| laws.build(&edits.laws, |entry| dataset.law_name(entry))));
     }
     let original = &dataset.ability_lists;
     let edited = match original.build(&edits.ability_lists, &costs.collect()) {

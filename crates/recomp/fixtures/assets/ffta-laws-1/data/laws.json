@@ -1,0 +1,12 @@
+{
+  "schema": "ffta-laws-1",
+  "laws": {
+    "0020": {
+      "name": "Items", "forbids": "commands", "what": ["item", "steal"], "red_card": "knock_out_or_steal",
+      "recommends": 51, "rank": 2, "category": 1, "law_card": true, "antilaw_card": false
+    },
+    "0056": { "forbids": "damage_above", "amount": 150 },
+    "0083": { "forbids": "nothing" }
+  },
+  "calendar": { "1": { "01": 37, "20": 20 } }
+}
