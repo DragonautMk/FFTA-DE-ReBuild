@@ -16,7 +16,7 @@ pub(super) const PACKED_BYTES: u64 = 46_942;
 /// Decode one optional note with explicit key and velocity, then waits and
 /// the first FINE. The following opcode delimits the optional note operands.
 fn tail(bytes: &[u8], last: bool) -> Result<(usize, &'static str), String> {
-    let note = matches!(bytes, [0xcf..=0xff, 0..=127, 0..=127, 0x80.., ..]);
+    let note = matches!(bytes, [0xcf..=0xff, 0..=127, 0..=127, 0x80..=0xff, ..]);
     let mut at = if note { 3 } else { 0 };
     while matches!(bytes.get(at), Some(0x80..=0xb0)) {
         at += 1;
