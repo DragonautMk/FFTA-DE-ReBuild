@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "date": "2026-12-16",
+ "slug": "mod-field-names-guarded",
+ "title": "The test of published names covers every file of a mod",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "The list of published names also has the fields of the files that are not record tables, such as laws, items, events and instruments, and those of `mod.toml`: 1,248 names in all."
+ ],
+ "validation": [
+  "`gba-core` and `recomp` unit tests.",
+  "Linux, saved battle DS-20 with its laws replaced in memory: with the original laws 83 and 84, and with law 20, a Potion gives a yellow card. With the published No Laws mod it does not."
+ ],
+ "limitations": [
+  "The list does not hold the limits of numbers.",
+  "The battles that fix their laws were not played; only their laws were tried, in another battle."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/published_names.rs",
+  "crates/recomp/fixtures/assets/published_names.txt",
+  "crates/recomp/src/mods_tests.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-16-mod-names-published.json"
+ ]
+}

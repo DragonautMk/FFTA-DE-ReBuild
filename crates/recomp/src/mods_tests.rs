@@ -458,3 +458,15 @@ fn published_names_reach_the_current_level() {
     let levels: Vec<i64> = levels.map(|line| line.split(',').next().unwrap().parse().unwrap()).collect();
     assert_eq!(levels, (1..=mod_info::MOD_API).collect::<Vec<_>>());
 }
+
+/// Lines in brackets of the published names are the fields of `mod.toml`.
+#[test]
+fn published_fields_of_the_description_stay() {
+    fn fields<T: serde::de::DeserializeOwned>(group: &str) -> Vec<String> {
+        let error = toml::from_str::<T>("unknown = 0").err().expect("no such field").message().to_string();
+        error.split('`').skip(3).step_by(2).map(|name| format!("[{group}] {name}")).collect()
+    }
+    let current = [fields::<Manifest>("mod.toml"), fields::<ModOption>("option"), fields::<mod_options::Choice>("choice")].concat();
+    let published = include_str!("../fixtures/assets/published_names.txt").lines().filter(|line| line.starts_with('['));
+    assert_eq!(current, published.collect::<Vec<_>>(), "see the rules in docs/asset_pack.md");
+}

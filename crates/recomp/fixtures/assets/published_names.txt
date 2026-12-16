@@ -2,6 +2,138 @@
 # New names go under a new level at the end, and MOD_API rises to it.
 
 # Mod API 1, release 1.3.0
+[mod.toml] id
+[mod.toml] api
+[mod.toml] name
+[mod.toml] version
+[mod.toml] author
+[mod.toml] description
+[mod.toml] game
+[mod.toml] requires
+[mod.toml] after
+[mod.toml] incompatible
+[mod.toml] changes
+[mod.toml] source
+[mod.toml] options
+[option] id
+[option] name
+[option] choices
+[choice] id
+[choice] name
+item: name
+item: type
+item: buy_price
+item: sell_price
+item: attack
+item: defense
+item: magic_power
+item: magic_resistance
+item: speed
+item: evade
+item: move
+item: jump
+item: element
+item: range
+item: place
+item: flags
+item: effects
+item: ability_set
+item: random_category
+item: attack_sprite
+item: attack_palette
+laws file: laws
+laws file: calendar
+law: name
+law: forbids
+law: what
+law: amount
+law: red_card
+law: recommends
+law: rank
+law: category
+law: law_card
+law: antilaw_card
+status rules file: actions
+status rules file: reactions
+status rule: stopped_by
+status rule: removes
+ability lists file: lists
+ability lists file: jobs
+ability lists file: item_sets
+ability row: ability
+ability row: kind
+ability row: ap_cost
+ability job: name
+ability job: race
+ability job: first
+ability job: last
+ability set: items
+ability set: teaches
+ability lesson: job
+ability lesson: ability
+event file: missions
+event file: texts
+event file: same_as
+event file: commands
+battle: missions
+battle: map
+battle: player_units
+battle: player_places
+battle: player_facing
+battle: clan_places
+battle: judge
+battle: judge_place
+battle: music
+battle: objective
+battle: units
+map: battles
+map: heights
+map: ground
+map: front
+map animation step: picture
+map animation step: time
+palette: all
+palette: lcd_a
+palette: lcd_b
+palette: tv
+portraits file: portraits
+portraits file: palettes
+portrait: used_by
+portrait: palettes
+icon: name
+icon: palette
+letter: text
+letter: width
+sprites file: sprites
+sprite: used_by
+sprite: same_as
+sprite: palette
+sprite: frames
+sprite: frame_size
+sprite: origin
+sprite: squares
+sprite: shared_frames
+sprite: borrows
+instrument: sample
+instrument: fixed_pitch
+instrument: square
+instrument: generator
+instrument: wave
+instrument: noise
+instrument: notes
+instrument: attack
+instrument: decay
+instrument: sustain
+instrument: release
+instrument zone: from
+instrument zone: to
+instrument zone: instrument
+square wave: 12.5%
+square wave: 25%
+square wave: 50%
+square wave: 75%
+noise: hiss
+noise: buzz
 races human = 0
 races bangaa = 1
 races nu_mou = 2

@@ -203,7 +203,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,116 published names](../asset_pack.md#compatibility-rules).
+  [1,248 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

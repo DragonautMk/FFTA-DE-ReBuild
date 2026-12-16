@@ -30,10 +30,9 @@ Everything it exports and reads is mod API 1.
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,116 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,248 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
-   To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide. The fields
-   of the files that are not record tables, such as `data/laws.json`, are only in the samples.
+   To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
 
 | What changes | Effect on a mod |
 |---|---|
@@ -1546,7 +1545,7 @@ Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM
 **Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
 the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow
 card, and the judge points fell from 1 to 0; with `other_commands` on `steal` the same; with `nothing` the turn went on and the
-points stayed. With `nothing` the enemies then moved, attacked and earned a judge point for a knockout. A calendar with
+points stayed. With the original laws 83 and 84, and with law 20, the Potion gives the card, and not with the No Laws mod. With `nothing` the enemies then moved, attacked and earned a judge point for a knockout. A calendar with
 other laws showed them in the battle menu. The red card comes from `+0x0C`, at `081388FA` and `08138B14`, after a check that the target has no HP or that the
 effect is `steal`; this was only read. In another battle, against a clan, Cid's Abate got no card under `other_commands`: not settled.
 
