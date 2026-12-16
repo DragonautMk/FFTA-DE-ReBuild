@@ -8244,8 +8244,9 @@ little-endian words at `3959a4..395a1c` (120 bytes). Original readers including
 lookup, apply a four-byte stride and load a byte. An independent original
 reader at `0803e8de` roots the distinct structure at `395a1c`; the physical
 projection does not impose a limit on guest indices. Reads outside it continue
-through existing owners or raw ROM. The value meanings and full guest index
-domain remain unknown. Exact EUR source and reader fingerprints, including the
+through existing owners or raw ROM. The [event 170 check](#how-battles-select-event-170-eur)
+uses low byte 8 for a location-dependent override. Other value meanings and
+the full guest index domain remain open. Exact EUR source and reader fingerprints, including the
 independent successor, are required, and the new span is disjoint from prior
 owners.
 
@@ -8378,8 +8379,9 @@ Read on 2026-12-12 in the EUR code, for the 2,850 [encounter templates](#europea
   (`08135C4C`, effect 17, only Draw Weapon) equips the chosen item in the first free place, and replaces
   `+0x105` with `+0x107` if that was the one taken. `080C4C60` lets the AI choose the hidden weapon in
   31 draws of 101. Routine 34 (`08136134`, effect 83, Sensor and Mog Peek) hands `+0x105` to the display.
-- **Flags `+0x2A`.** `0x8000` enemy side, `0x2000` guest, `0x4000` leader: the result check at
-  `0800A36C` looks for enemies with that bit that still stand. Named bosses have it.
+- **Flags `+0x2A`.** `0x8000` enemy side, `0x2000` guest, `0x4000` leader.
+  Named bosses have the leader bit. The [auxiliary selector check](#two-leader-checks-eur)
+  at `0800A36C` reads the live unit's flags at `+0x28`.
 - **Abilities.** All 88,388 set bits, 496 reactions and 431 supports fall inside the list of the unit's
   race, with rows of kind 2 for reactions and 3 for supports. Bit *n* is row *n* + 1.
 - **Names.** `+0x2C` is an entry of `story_names`, `+0x2D` one of `names`, shown as the job.
@@ -10592,24 +10594,241 @@ The selected mode has these independently checked consumers:
 
 - Event command `06` (`fade`) uses handler `0812670C`. When the current
   halfword at `0200F426` is 3, it returns `0x110` without calling the fade
-  helper. For other values it calls `0812A638` and returns `0x115`.
+  helper. For other values it calls `0812A638` and returns `0x115`. Command
+  `07` at `08126738` calls that helper and returns `0x115` even in mode 3.
 - Event command `18` (`change_state`) with argument 9 uses the branch at
   `0812602E`. It first stores the argument in its command state. Mode 3 then
   returns `0x110` without calling the transition helper `0812DBBC`. With
   another mode, story flag `0x40` and another helper can also prevent that
   call; reaching mode 2 alone does not guarantee a transition.
-- A separate battle-flow path reads the low byte of `0200F426` via
-  `0809E018`. At `08098810`, value 2 reaches `08094F04` and advances the
-  local state to 109; value 3 reaches `08095480` and advances it to 107.
-  This is a distinction between the checked branches, not a complete name
-  for either mode or a claim that the earlier value remains unchanged.
+- Battle state 106 reads only the low byte via `0809E018`. The
+  [script and battle callbacks](#script-and-battle-callbacks-eur) coordinate
+  the two paths with a separate request bit.
+- The [exit routine](#event-170-exits-and-restart-request-eur) compares the
+  whole halfword with 3. Reaching that comparison depends on the event exit.
 
 `dref2-scene07-discovery-hju1vpl3` retains the source census, command-directory
 join and EUR windows; `dref2-scene07-battle-e3eunpdt` and
 `dref2-scene07-transitions-rw_4_emu` retain the other decoded windows.
 `dref2-scene07-proof-3dz_inu3` independently checks opcode, literal, call and
 branch pins and models the selected instructions on 3,072 invented memory
-states, including all 256 possible byte values. The game was not run. Other
-mode writers and consumers, persistence between these paths, actual visual
-behavior, edited-scene gameplay, USA equivalence, Windows and devices remain
-unverified.
+states, including all 256 possible byte values. The following sections extend
+that static evidence through selected callbacks and event exits.
+
+## How battles select event 170 (EUR)
+
+**Event 170 is the only program in the EUR relative archive that uses
+`change_state(7)`.** This command selects the mode from scene byte `+0x07`
+and the override at `02003C24 & 0x04`. No scene names 170 as its
+`first_event`. Looking only at that field misses the battle code that
+queues the event.
+
+Battle state 126 at `0809869C` queues 170 directly. On another path, state 6
+calls `0800A6B4` at `08096544`. For selectors 3, 5 and 6, `0800A158` passes
+the preceding auxiliary script result, reduced to 0 or 1, to `08009F88`.
+This routine selects the secondary [battle header](rom_data_maps.md#battle-header-fields)
+when `02002172` is nonzero and the primary at `02002170` otherwise.
+The first successful diversion below queues event 170 and returns 1.
+
+| Test in order | Condition | Effect on override bit `0x04` |
+|---|---|---|
+| `08009D80` | First roster unit at `02000080` has at least one bit from each of `0x0081` and `0x0120` in halfword `+0x28` | Set |
+| `08009EBC`, byte `02002190` equals 8 | Unit ID 10 has any bit in `+0x28 & 0x0120`. The lookup searches the 12 battle slots before the 24 roster slots | Set |
+| `08009EBC`, other byte values | Scene 49 or 57 and the first battle slot at `02002FC4` meets one of the conditions below | Preserve |
+| `08009FD6` | Header byte `+0x24` is zero and the player count is zero | Set if `080D2790(0)` succeeds, otherwise preserve |
+
+Game byte 13 equal to 1 skips both early helpers. Story flag `0x40` blocks
+both branches of `08009EBC`. For scenes 49 and 57 the first battle slot
+qualifies if unit ID `+0x04` is zero, HP is zero with `+0xE8 & 4` clear,
+`+0xE8 & 0x40` is set, or either bit in `+0x28 & 0x0120` is set. Both
+scenes have a zero mode byte. A previously set override can still select 3.
+
+`080D2790` returns zero if story flag `0x40` is set. Otherwise its low-byte
+argument chooses the test.
+
+- Zero converts location `02001F69` to a [one-based world slot](rom_data_scripts.md#world-location-command-1e-eur)
+  with `080377DC`. The reader at `0803A5D4` takes the low byte at
+  `083959A4 + 4 × (slot − 1)`. Only slots **27, 28 and 29** have value 8
+  in the 30 physical [E219 words](#e219-european-indexed-word-lookup).
+  Slot zero reads the preceding word, whose low byte differs from 8.
+- Nonzero tests whether the **primary** header's judge byte `+0x21` is zero.
+  The zero-player branch passes zero, so a missing judge alone cannot
+  explain this override.
+
+`08009BE8` replaces the queue with one entry at `02002194`. For event 170
+it writes 60 to `02002191`. Activation at `0800A0BC` copies the event number
+to `02002192` and sets flag `0x21F`. The manager at `08125460` resolves that
+key through `08125E8C` and requests a task with callback `08125AC8`.
+
+## Battle objective checks (EUR)
+
+Byte `+0x24` is zero in all 442 EUR battle headers. A nonzero value would
+skip the player count at `08009FE4` and go to the objective switch.
+The player count uses list `+0x14` of the object returned by `0809A498`.
+The objective checks use list `+0x18`. For a valid unit pointer in the
+actor's first word, callback `0809C2C8` counts the actor when all apply.
+
+- HP at `+0x18` is nonzero or unit byte `+0xE8` has bit `0x04`.
+- Neither `+0xE8` nor `+0xED` has bit `0x40`.
+- Filter bit 0, when set, excludes units with `+0x28 & 0x2000`. Filter
+  bit 1, when set, requires unit ID `+0x04` in 30–31, 57–70 or 82–84
+  (`080CBE18`). The player count at `0809DED0` sets only bit 0.
+
+If execution reaches the switch at `0800A020`, a positive count keeps
+the incoming result. The table gives the other cases. A return of 2
+requests auxiliary selector 7 at `0800A192`. The event script still
+determines what follows.
+
+| Header `+0x22` | Reader and filter | Result with no qualifying actor |
+|---|---|---|
+| 0, `defeat_leader` | `0809DFE0`, [leader check](#two-leader-checks-eur) | 1 on late diversion, otherwise **incoming result** |
+| 1, `defeat_all` | `0809DE94`, filter 0 | 1 on late diversion, otherwise 2 |
+| 2, `survive` | `0809DE94`, filter 0 | 2 |
+| 3, `destroy_targets` | `0809DF60`, filter 2 | 1 on late diversion, otherwise 2 |
+| 5, `snowball` | Default branch, no count here | Incoming result |
+
+The late check `08009DCC` requires `080D2790(0)`. It queues 170, sets
+the override and returns 1 when the first roster unit has any `0x0081`
+bit and either zero HP or bit `0x0100` in `+0x28`. It also sets flag
+`0x256` for zero HP with `+0xE8 & 0x40` and `+0x28 & 0x0120` clear.
+If that unit does not divert execution, the helper looks up ID 8. With
+any `0x0081` bit, zero HP, `+0xE8 & 0x40` clear and `+0x28 & 0x0100`
+clear, it sets flag `0x257` and returns **zero**.
+
+### Two leader checks (EUR)
+
+The list check at `0809DFE0` visits units with `+0x28 & 0x4000` through
+`0809E460`. It clears the count byte and leaves its adjacent filter byte
+untouched. On the checked path from the successful player count, the filter
+comes from the preceding stack frame.
+
+1. Let `S` be the caller's stack pointer at `08009FE4`. The player counter
+   uses 24 bytes. At `0809DEF4` it stores callback pointer `0809C2C9` at
+   `S − 16`.
+2. The leader counter at `0800A042` uses 16 bytes. Its byte store at
+   `0809DFE8` clears `S − 16` only. In the checked sequence the last write
+   covering `S − 15` still comes from the callback pointer.
+3. The little-endian second byte is `0xC2`. Its low two bits select the
+   restricted ID set above. With otherwise identical synthetic leaders,
+   ID 30 passed and ID 1 did not. This depends on the call sequence and
+   stack contents. The evidence does not establish intent.
+
+Separately, **auxiliary** opcode `06` at `0800A330` resolves a single
+unit. For selector 128 it skips the jump when the lookup fails or
+`+0x28 & 0x0120` is nonzero. Otherwise it jumps for a unit missing either
+the enemy or leader bit. An enemy leader takes the jump only with nonzero
+HP and `+0xE8 & 0x40` clear. This branch uses no inherited ID filter.
+The [relative archive's opcode `06`](rom_data_scripts.md#commands-by-name)
+belongs to a different directory and controls a fade.
+
+## Script and battle callbacks (EUR)
+
+The [relative event command](rom_data_scripts.md#commands-by-name) `18`
+enters `08125FC8`. For the arguments below the handler returns `0x11C`.
+The task dispatcher calls `08125C70` using the state byte at script context
+`+6`. The table distinguishes that byte from the mode at `0200F426`.
+
+| Argument | Physical uses | Context states | Mode write | Bit to wait for in `0200F424` |
+|---|---:|---|---|---|
+| 3 | 52 | 1 → 2 | 0 at `08128F4A`, after [conditional unit marking](#scene-flag-and-unit-marking-eur) | `0x02` |
+| 6 | 52 | 3 → 4 | 1 at `08125D0A` | `0x08` |
+| 7 | 1 | 5 → 6 | [2 or 3](#scene-byte-and-script-mode-eur) at `08125DAE` | `0x08` |
+
+Argument 3 clears byte `0200F391`, clears bit 0 of `0200F424` and sets
+`0x02`. After the bit clears (one site is `08096652`), state 2 calls
+`081293D0` and resumes at `0x100`.
+
+Arguments 6 and 7 clear mask `0x81` and set `0x08` in `0200F424`. If
+halfword `02003C28` is zero they also set `0x10`. A nonzero value leaves
+that bit unchanged. With flag `0x21F` active, battle state 7 sees the
+request and advances to 106. The low byte read at `0809E01C` selects
+the following paths.
+
+| Mode | Work in battle state 106 | Condition for releasing the script |
+|---|---|---|
+| 1 or 2 | Set bit 0 in `02003C24` for 1, clear it for 2. Call `08094F04` with 0 or 1 respectively, adding 128 if `0x10` is set in `0200F424` | State 109 waits for a zero low byte from `08094FD8`, calls `08094EA0` and clears `0x08` at `0809897E` |
+| 3 | Call the [localized animation constructor](rom_data_obj.md#e607-european-localized-indexed-obj-animation-banks) at `08095480` | States 107 and 108 check the animation and clear `0x08` at `08098942` |
+
+State 107 requires a nonzero low byte from `08095564` and a successful
+`080959C0` comparison. The signed halfword at object `+0x0E` must reach
+the unsigned halfword pointed to by `+0x18`. Then `080959E0` writes 3 to
+`+0x64`. State 108 waits for a zero low byte from `08095564`, calls
+`080959A4` and passes 24 roster slots to `0809E068`.
+
+Both paths reach battle state 110. When the request bit clears, script
+state 4 or 6 sets bit 0 in `0200F424` and resumes at `0x100`. The mode
+survives that sequence in the model. Independently, [scene setup `48(1)`](rom_data_scripts.md#scene-setup-command-48-eur)
+clears the mode at `08127A52`. The initialization call at `08025230`
+also covers both mode bytes when vector `08370EB0` still selects the
+original clear routine. Its 152-byte range starts at `0200F390`.
+
+## Event 170 exits and restart request (EUR)
+
+**Mode 3 alone does not establish a restart.** Flag `0x244` selects the
+exit before the outer controller tests the mode. Command numbers here
+are zero-based indices in the 41-instruction program.
+
+- At entry, [branch `6E`](rom_data_scripts.md#question-results-and-branches-6e-and-71-eur)
+  tests game byte 13. When it equals 1, the program sets `0x244`, clears
+  `0x41` and runs [command `61`](rom_data_scripts.md#link-state-and-delay-61),
+  which clears byte 13. Other values skip these writes. Command 10
+  tests the byte again, so its value can differ from the entry value.
+- If that second test fails and flag `0x40` is clear, the program clears
+  `0x24D` and tests world slots 27, 28 and 29 with `if_kind`. A match sets
+  `0x24D` and checks `0x256` for an extra presentation branch. The other
+  paths that skip the entire slot check preserve the incoming `0x24D`.
+- Command 23 at byte offset 79 is `change_state(7)`. After the battle
+  callback releases it, `0x24D` selects [zero-HP cleanup](rom_data_scripts.md#zero-hp-actor-cleanup-command-60-eur).
+  Then `change_state(9)` runs, command 28 clears `0x24D` and the script
+  requests a [roster reset](rom_data_scripts.md#roster-reset-52). The
+  [mode checks](#scene-byte-and-script-mode-eur) affect both argument 9
+  and the later fade.
+
+Command 35 tests `0x244`. The `leave` handler at `08126960` writes its
+operand to manager byte `+0x0C`. The manager dispatches it at `08125558`.
+
+| Flag `0x244` | Exit | Consequence |
+|---|---|---|
+| Clear | Command 36, `leave(7)` | Copies `02002190` to `02002191` and writes 18 to outer state byte `0200F390` |
+| Set | Commands 37–40, `leave(12)` | Clears `0x244`, requests `battle_screen(1)` and waits before leaving. The manager queues and activates event 162 and sets `0x0100` in `0200F424`. This branch has no direct state-18 write |
+
+Another route bypasses the scene test. In battle state 121, result 3
+from `080C0BE4` reaches `080242B8` via `0809875A`. This writes mode 3 at
+`080242C0` and outer state 17.
+
+With the dispatcher enabled and its waits satisfied, `080253C8` advances
+17 → 16 → 12 or 18 → 12. Both paths set byte `0200F39E` to 1 and continue
+through 13 to 8. State 8 returns 254 to the controller at `08025114`.
+On the next update `0802531C` tests the mode at `08025340`.
+
+- A value other than 3 reaches the clear at `080253B2`. The controller
+  advances to 255.
+- For 3, `080243E4` writes marker `0x5DA3` at `03000ED0` and loops on
+  the display wait at `080033FC`. This path bypasses the ordinary mode
+  clear. A separate call at `08000518` reaches `080021A4`. Given the
+  marker, that routine clears it, resets display and interrupt registers
+  and branches through `08145C08` to `08000000`. The model entered the
+  marker consumer separately. Scheduling it during the wait and observing
+  the restart on hardware remain unverified.
+
+### Evidence and limits
+
+Local validation units below share the prefix `dref2-scene07-`. Their
+receipts, scripts and decoded windows are under
+`stage/dref2-validation/target/validation/units/`. The models follow selected
+EUR Thumb instructions against synthetic memory. They supply external
+services, task signals and readiness results where indicated in the receipts.
+
+| Evidence | Scope |
+|---|---|
+| `modeptr-lpvvrxxe`, `lookup1`–`lookup24` | 1,379 candidate Thumb literal loads below `08150000`, bases `0200F200..0200F428`, up to 80 instructions with call clobbers. Six distinct direct stores and four loads overlap the mode |
+| `modeorder-z1xkdy6q`, `modeflow-ylm6xkq5`, `mode170-_8wilyxh`, `modeflags-bvyn3ld5`, `modehead-tha5zdmq` | 226 event keys resolve to 207 programs. Five other nonzero keys point to bank headers and two to padding. Physical order alone cannot prove execution |
+| `modeheaders-zzvzkmsq`, `modeinputs-yptlckw1`, `modecriteria-qthqvflx` | 442 headers, 248 location and judge cases, 2,816 actor counts, 1,024 leader filter variations and 80 objective cases with primary and secondary headers |
+| `modelate-vst1euke`, `modeaux-kcwaosbu` | 2,140 early, late and objective cases, 512 auxiliary selector-128 cases and 32 selector-10 searches |
+| `modeentry-mqlii7tb`, `modeprefix-q_t275ns` | Queue and task lookup, ten argument-3 cases and 1,488 event prefixes. 1,452 reached the mode request. The other 36 stopped at opcode `46` on the extra branch |
+| `modesync-3qc96k78` | 512 stack traces and 512 callback sequences across all 256 scene rows with the override clear and set. Mode 2 survived 207, mode 3 survived 305. Six additional cases varied the presentation arguments |
+| `modetail2-wvmvmqnt`, `modeexit-bzo5vm7i` | 32 event tails, ten fade cases, both outer routes, readiness waits, mode and marker comparisons and the modeled bulk clear |
+
+The checks cover separate paths. Indirect writes, intervening tasks, actual
+actor identity, edited events and scenes, visual effects, battle results,
+restart timing, other regions, Windows and devices remain open. No gameplay ran.

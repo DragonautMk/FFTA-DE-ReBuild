@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "auxiliary-script-commands",
+  "title": "Document all 17 auxiliary commands and how events save battle slots",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Add an auxiliary command reference with physical use counts, turn and HP tests, the conditional event 79 path and the shared battle-slot reader. Clarify the selector boundary at 253 and saved-zero behavior for choose_unit and keep_unit. Distinguish slot references from distinct interior targets."
+  ],
+  "validation": [
+    "EUR inventory w5skg2kz covers 913 instructions and 489 branch targets. Synthetic models passed 7,892 dispatcher cases, 1,716 saved-slot and roster cases and 40 bank 4 cases. Guide audit 52cjdc95 matched all 17 rows to their widths and callbacks, preserved 115 event names and argument lists, and checked 60 links across the field and command updates."
+  ],
+  "limitations": [
+    "Selected instruction paths and synthetic memory only. The source of battle field +0xA6, the meaning of 320, live selection of slot 26, other writers, invalid pointers, edited scripts, gameplay, other regions, Windows and devices remain open."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

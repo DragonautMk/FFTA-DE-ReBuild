@@ -92,12 +92,24 @@ At commit `a21d5e0a`, `ffta-scenes-1` omits `+0x07` bit 0 and `+0x08`
 bit 2. The [EUR scene trace](../rom_data_gameplay.md#scene-flag-and-unit-marking-eur)
 connects the latter to a conditional unit-state write and a later dispatcher
 branch. The [byte-07 trace](../rom_data_gameplay.md#scene-byte-and-script-mode-eur)
-connects the former to script and battle-mode branches; the original checks the
-whole byte for nonzero, not only bit 0. Neither trace establishes the complete
-gameplay effect. The asset guide's "Not exported" table does not currently list
-either scene omission. The owner can document both and decide whether to expose
-fields after checking edited scenes and runtime behavior; this review changes
-no schema.
+connects the former to script and battle-mode branches. The code tests the
+whole byte for nonzero. The [event 170 exits](../rom_data_gameplay.md#event-170-exits-and-restart-request-eur)
+show why a field called `restart` would be misleading. A separate override
+can select mode 3, and the script can queue event 162 instead of reaching
+the restart check. Both omissions are listed in the [asset guide](../asset_pack.md#not-exported).
+Before exposing either field, test edited scenes with both override values
+and both exits, then check which actor receives and retains the mark.
+The existing schema is unchanged.
+
+## Battle objectives
+
+The [EUR objective checks](../rom_data_gameplay.md#battle-objective-checks-eur)
+give `objective` a second role beyond the displayed goal. Preserve the
+primary and secondary header choice. When testing `defeat_leader`, compare
+the auxiliary script's selected unit with the list callback's actual input
+and filter byte. A changed objective banner alone cannot verify the result.
+Leave header byte `+0x24` out of the editor pending evidence for nonzero
+values in play.
 
 ## World-location event command
 

@@ -7,6 +7,11 @@ ROM Thumb entries. Their low bit is preserved for the original BX trampoline;
 they differ from the even MOV-PC dispatch words in the
 [effect/event directory](rom_data_events.md).
 
+Use the [115 relative event commands](#commands-by-name) for editable story
+events and the [17 auxiliary commands](#auxiliary-command-reference-eur)
+for the separate battle and event-selection scripts. Check the directory
+before interpreting an opcode.
+
 ## Boundaries and original consumers
 
 The original interpreter at `081265cc` reads a signed 16-bit stream cursor,
@@ -482,15 +487,17 @@ It loads an unsigned byte action and slot from its context, reads a relative
 the cursor at context+2 and calls `0800a240`. This is a separate archive from
 the primary `B946EC` archive; its index width and dispatch table differ.
 
-The declared storage projection has eight banks and 442 slots:
-63/63/1/63/63/63/63/63. The first top offset16 and all explicit bank targets,
-inner minimum-offset fences and the original constant action7 corroborate the
-layout. There are 126 distinct slot targets, including30 interior instruction
-entries, in133 physical zero-terminated programs. Linear root walks alone omit
-69 physical instructions; the complete physical parse retains them. The913
-instructions comprise913 opcode bytes and2275 parameter bytes.900 index bytes
-and five internal FF alignment spans/10bytes complete the4098-byte archive
-projection `D69BC4..D6ABC6`. Stored sizes are no new guest domain guards.
+The eight banks have 442 slots, with 63 in each bank except bank 2,
+which has one. The first bank starts at offset 16. The minimum target offset
+in each bank bounds its slot table. The first slot need not point to the
+first program. Of the 442 slots, **30 refer to 15 distinct interior
+instructions**. The other 412 refer to 111 distinct program starts.
+
+The archive has 133 physical zero-terminated programs. A linear walk from
+each indexed entry misses 69 instructions. The complete physical parse
+includes 913 opcode bytes, 2,275 parameter bytes, 900 index bytes and ten
+`FF` alignment bytes in five gaps. These account for all 4,098 bytes in
+`D69BC4..D6ABC6`. The storage boundaries impose no new limits on guest indices.
 
 `D6ABC6` is the end after the last linked zero terminator. The following two
 FF bytes remain outside this projection. The independently consumed graphics
@@ -498,30 +505,26 @@ base `D6B4C8` (literal `12fad4`, load `12fa5a`) is only an upper ceiling:
 including everything up to that base would incorrectly claim2306 further
 bytes. No independently rooted successor at `D6ABC8` has been established.
 
-Interpreter `0800a240` uses a separate directory at `370F94`, named by literal
-`a288`. The canonical17 six-byte rows contain `u16` advance and a Thumb callback
-pointer:102 bytes through `370FFA`. The next independently consumed table is
-`370FFC` (literal `131b0`, load `13142`); the two intervening zero bytes remain
-unowned. All17 callbacks are distinct original functions. Zero opcode returns
-before dispatch/advance; its stored directory row is still preserved. Nonzero
-opcodes reconstruct the pointer bytewise and use original BX dispatch, then
-add the advance to the live `u16` cursor. Reads use a signed `i16` cursor.
-The archive depends on this directory; no primary-script dependency is inferred.
+Interpreter `0800A240` uses a separate directory at `370F94`, named by literal
+`A288`. Each of its 17 six-byte rows contains a `u16` advance and a distinct
+Thumb callback pointer. The 102 bytes end at `370FFA`, exclusive. The next
+independently consumed table is `370FFC` (literal `131B0`, load `13142`).
+The two intervening zero bytes remain unowned. The auxiliary archive depends
+on its own command directory.
 
-The original relative branch callbacks add their operand to the cursor before
-the directory advance. All489 canonical relative targets land on instruction
-boundaries in the same bank; opcode13 delegates to opcode12's callback helper.
-A structural graph with both predicate outcomes covers908 of913 instructions;
-the other five remain preserved. This graph does not prove actual reachability
-or predicate semantics. Parameters and all original RAM predicates remain guest
-work; no host interpreter or branch replacement is introduced.
+All 489 relative targets land on instruction boundaries in the same bank.
+Following both outcomes of conditional branches from indexed entries covers
+908 of 913 instructions. The five outside this graph are one `01`, one
+`05` and three `08` instructions. All remain preserved. The graph describes
+possible edges. The game still evaluates the conditions in live memory.
 
-Wrapper `0800a1a4` truncates action and selection flag to their low bytes. A
-nonzero flag selects the live byte at `02002191`; zero chooses slot0. The outer
-`0800a158` compares the full action against2 before calling that wrapper and can
-select action7; `0800a6d8` explicitly supplies action2/slot0. These producers do
-not establish global live maxima action7, slot62 or opcode16. Raw aliases and
-out-of-projection reads must retain original guest arithmetic and ROM fallback.
+Wrapper `0800A1A4` uses the low bytes of the action and selection flag. A
+nonzero flag selects the live byte at `02002191`. Zero chooses slot 0. The
+outer routine `0800A158` compares the full action against 2 before calling
+that wrapper and can select action 7. The caller at `0800A6D8` explicitly
+supplies action 2 and slot 0. These producers do not establish global live
+maxima for any index. Raw aliases and out-of-projection reads must retain
+the original guest arithmetic and ROM fallback.
 
 Static verification independently reassembles all4200 bytes exactly once from
 typed indices, commands, callbacks, physical instructions and exact gaps. It
@@ -683,6 +686,128 @@ No performance/space measurement is made. Terminal evidence under
 `windows-snow-auxiliary-full-state-audio.log`. CLI and positive ordinary children
 are closed; remaining map/terrain, other assets/GUI/archive/mod work stays open.
 
+## Auxiliary command reference (EUR)
+
+The [auxiliary archive](#european-auxiliary-script-archive-source-contract)
+uses hexadecimal opcodes `00` through `10`. The table gives the physical
+instruction count, including terminators and instructions outside the
+indexed graph. Operand names describe the reads in order. Each operand
+occupies one byte unless marked `16`. These descriptions add no editor keys.
+
+**Jump rule.** A jump adds the little-endian 16-bit displacement to the
+cursor at context `+2`. The dispatcher then adds the instruction length.
+Thus the target is relative to the end of the instruction. Arithmetic
+wraps at 16 bits and the next fetch treats the cursor as signed. The table
+abbreviates the final two-byte displacement as `jump`.
+
+| Op | Handler | Bytes | Uses | Operands | Effect or condition for taking the jump |
+|---|---|---:|---:|---|---|
+| `00` | `0800A294` | 1 | 133 | — | End the program. The interpreter returns 1 without calling the stored handler or advancing |
+| `01` | `0800A298` | 3 | 161 | `jump` | Always jump |
+| `02` | `0800A2A8` | 4 | 146 | `flag16`, `value` | Clear the flag for zero, set it for any other value |
+| `03` | `0800A2BC` | 4 | 0 | `index16`, `value` | Write one byte at `02002030 + index`. No physical use in this archive |
+| `04` | `0800A2D0` | 5 | 187 | `flag16`, `jump` | The flag is set |
+| `05` | `0800A2FC` | 3 | 145 | `event16` | Append an event using the old queue count |
+| `06` | `0800A330` | 4 | 28 | `selector`, `jump` | The selected unit passes the [unit checks](#auxiliary-unit-and-turn-checks) |
+| `07` | `0800A3DC` | 5 | 14 | `selector`, `turns`, `jump` | The selected unit belongs to the current actor and has taken exactly this many turns |
+| `08` | `0800A41C` | 5 | 15 | `index16`, `jump` | The [active index](rom_data_maps.md#active-index-producer-and-event-record-links) at `0200219E` is nonzero and equals the operand |
+| `09` | `0800A458` | 5 | 32 | `selector`, `threshold`, `jump` | The unit meets the [HP threshold](#auxiliary-unit-and-turn-checks) |
+| `0A` | `0800A4D0` | 4 | 7 | `unit_id`, `jump` | ID lookup succeeds and both guest and enemy bits (`0xA000`) are clear |
+| `0B` | `0800A50C` | 4 | 4 | `turns`, `jump` | The sum of turn counts for the included actors equals the operand |
+| `0C` | `0800A57C` | 4 | 20 | `slot`, `jump` | The [world slot](#world-location-command-1e-eur) matches. Operand 0 accepts any slot from 1 through 6 |
+| `0D` | `0800A5D8` | 4 | 14 | `slot`, `jump` | Calls the same handler as `0C` |
+| `0E` | `0800A5E4` | 3 | 4 | `jump` | A valid [saved battle slot](#saved-battle-slots-and-commands-34-and-35) is empty, lacks the leader bit or has either exclusion bit |
+| `0F` | `0800A650` | 3 | 1 | `jump` | ID 13 is present and halfword `02003C9C` equals 320. See [event 79](#auxiliary-bank-4-and-event-79) |
+| `10` | `0800A68C` | 3 | 2 | `jump` | The [objective count](rom_data_gameplay.md#battle-objective-checks-eur) from `0809DE94` is zero |
+
+Opcode `05` increments the byte at `0200219C` and writes the event number
+to `02002194 + 2 × old_count`. No local capacity check precedes the write.
+With a synthetic old count of 4 the halfword destination overlaps the
+count byte itself. This example does not establish that the game reaches
+that count.
+
+### Auxiliary unit and turn checks
+
+Opcodes `06`, `07` and `09` resolve a [live selector](#unit-actor-population-flag-command-37-eur)
+through `0812909C`. A failed lookup skips the jump. Opcodes `0A` and
+`0F` call the ID lookup `080CBD24` directly. All masks below use the live
+unit's halfword at `+0x28` unless a byte is specified.
+
+- **`06`** skips the jump for either bit in `0x0120`. Selector 128 then
+  uses the [enemy leader test](rom_data_gameplay.md#two-leader-checks-eur).
+  Other selectors require positive HP, `+0xE8 & 0x40` clear and
+  `+0xE9 & 0x19` clear. See the [status flags](rom_data_gameplay.md#status-flags-and-their-accessors-eur).
+- **`07`** compares the unit pointer with the first word of the actor
+  returned by `0809A4A4`. Its operand tests unit byte `+0x101`, previously
+  [observed to count turns taken](rom_data_gameplay.md#which-jobs-inflict-each-status).
+  All 14 physical uses test for 1. This path assumes a valid actor pointer.
+- **`09`** also requires a nonzero unit ID and both bits in `0x0120` clear.
+  For thresholds 0–9 it jumps if current HP is at least the operand.
+  For 10–255 it requires at least `floor(max_HP × threshold / 100)`.
+  The original archive uses 1 thirty times and 50 twice. With 79 maximum
+  HP and threshold 50, 39 HP passes and 38 fails.
+- **`0B`** gets the actors from object list `+0x10` via `0809D3F4`.
+  It sums `+0x101` for units with bit `0x1000` clear. The comparison
+  uses the full sum, so 255 plus 1 does not match operand 0.
+
+### Saved battle slots and commands 34 and 35
+
+Auxiliary `0E` reads byte `02002178`. Values outside 1–12 skip the jump.
+For a valid slot it reads `02002FC4 + (slot − 1) × 0x108` and jumps if
+unit ID `+0x04` is zero, leader bit `0x4000` is clear or either bit in
+`0x0120` is set. This test does not inspect HP.
+
+The [relative commands](#commands-by-name) below share that slot with
+the auxiliary handler. [Scene setup](#scene-setup-command-48-eur) can
+clear all three saved bytes.
+
+- **`34` (`choose_unit`)** at `0812611C` takes the registry path for
+  `who` through **253 inclusive**. If the resolved pointer matches one of
+  twelve battle records, `place` 0, 1 or 2 saves its one-based slot to
+  `02002178`, `02002179` or `0200217A` respectively. Place 0 also copies
+  the value to halfword `02003CA6`.
+- **254 and 255** instead choose a roster record for bit `0x0400`,
+  used by [selector 255](#unit-actor-population-flag-command-37-eur).
+  If the ID-2 lookup has a matching actor, the first roster record gets
+  the bit. Otherwise the search takes the first actor with mask `0xB000`
+  clear. For 254 it also skips IDs 94, 10, 9, 4 and 12. The chosen pointer
+  must match a roster record for that write. This path leaves the three
+  slot bytes unchanged.
+- **`35` (`keep_unit`)** at `08126D44` uses the saved byte for places
+  0–2, subtracts 1 modulo 256 and stores the corresponding battle-record
+  pointer in the requested registry entry. A saved zero produces index
+  **255**. Other place operands leave the index at its initial zero.
+  The handler assumes a valid registry entry. In the 14 physical uses,
+  the place and registry number pairs are (0, 128), (1, 129) and (2, 130).
+
+### Auxiliary bank 4 and event 79
+
+Only bank 4, slot 26 has a structural path to opcode `0F`. Flag
+`0x221` already set skips the check. Otherwise, when unit ID 13 is present
+and `02003C9C` equals 320, the program sets `0x221` and queues event 79.
+
+Battle state 49 at `08098B1A` supplies one source of this halfword.
+On the checked path with result 1 from `080BB690`, the code saves a pointer
+to battle context `+0xA6` at `08098B50`. At `08098C50` it copies the
+halfword to `02003C9C`, selects action 4 and enters state 6. With slot
+26, the readiness check satisfied and an initially empty queue, the model
+entered state 7 and activated event 79 on a match. Otherwise it resumed
+at state 89. The upstream meaning of 320 and live selection of slot 26
+remain open.
+
+### Auxiliary evidence and limits
+
+Local `dref2-auxdir-` validation units use the authenticated EUR directory
+and archive. `rows-w5skg2kz`, `selectors-bs2mr8du`, `slot-pf72q83v` and
+`relative-y9xe_nkk` verify physical counts and structural links.
+`dispatch-ouq80ats`, `hp-pikc9xoi` and `actors-fall0csb` check all 17
+dispatcher cases on synthetic memory. `placebridge-6ipejcn4` checks the
+two relative commands and auxiliary slot reader. `bank4-w2eecoyf` checks
+40 cases through battle states 49 and 6 with supplied inputs and stubbed
+presentation and readiness services. These are selected instruction models.
+Live scheduling, oversized lists, invalid pointer effects, edited scripts,
+other regions, Windows, devices and gameplay remain unverified.
+
 ## Commands by name
 
 The [editable events](asset_pack.md#change-an-event) name each command of the story scripts. The names and
@@ -703,8 +828,8 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `03` | `wait_task` | `task` | Wait for a task |
 | `04` | `wait_tasks` |  | Wait for all tasks |
 | `05` | `command_05` |  | [Stop numbered tasks](#stop-numbered-tasks-05) and clear all 16 slots |
-| `06` | `fade` | `kind`, `time`, `light` | Change the light of the screen: `light` 0 is black and 100 normal. Originals use `kind` 49 to darken and 19 to lighten |
-| `07` | `fade_again` |  | Like `fade`, with values of its own |
+| `06` | `fade` | `kind`, `time`, `light` | Change brightness. `light` 0 is black and 100 is normal. Originals use `kind` 49 to darken and 19 to lighten. [Mode 3](rom_data_gameplay.md#scene-byte-and-script-mode-eur) skips this fade |
+| `07` | `fade_again` |  | Request a fade with its own parameters, including in mode 3 |
 | `08` | `blend_on` |  | Set up color blending |
 | `09` | `blend_off` |  | Remove color blending |
 | `0a` | `command_0a` | `unit`, `value` | [Set sprite mode](#sprite-mode-and-alpha-commands-0a-and-0b-eur). Originals use 1 for semitransparent and 0 for normal. |
@@ -720,8 +845,8 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `14` | `command_14` | `value` | Does nothing |
 | `15` | `wait` | `time` | Wait, in sixtieths of a second |
 | `16` | `wait_long` | `time` (16 bits) | The same, above 255 |
-| `17` | `leave` | `how` | Leave the event; the value says what follows (4 and 8 are special in the code) |
-| `18` | `change_state` | `state` | Give way to another part of the game. 3 opens a battle, with its conditions |
+| `17` | `leave` | `how` | End the event. Values 4 and 8 have special handlers. [Event 170](rom_data_gameplay.md#event-170-exits-and-restart-request-eur) uses 7 to enter the exit sequence or 12 to queue event 162 |
+| `18` | `change_state` | `state` | 3 opens a battle and resets the mode. [Arguments 6 and 7](rom_data_gameplay.md#script-and-battle-callbacks-eur) request a battle callback. Mode 3 skips the transition requested by 9 |
 | `19` | `jump` | `label` | Go on from a label |
 | `1a` | `set_flag` | `flag` (16 bits), `value` | Set a bit of the save; flags are the ones of mission conditions |
 | `1b` | `set_counter` | `counter` (16 bits), `value` | Set a byte of the save. No original event uses it |
@@ -749,8 +874,8 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `31` | `start_action` | `unit`, `action` (16 bits), `value` | Play an action without waiting |
 | `32` | `restore_palette` | `unit` | Give back the colors of a unit |
 | `33` | `command_33` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5`, `value_6`, `value_7`, `value_8` | [Place a unit](#choose-a-cell-and-facing-33) using three candidate cells and a unit to face |
-| `34` | `choose_unit` | `who`, `place` | Pick the unit 255 (253 to 255), or give a place number to a unit |
-| `35` | `keep_unit` | `place`, `unit` | Give a number from 128 to a unit |
+| `34` | `choose_unit` | `who`, `place` | [Save a battle slot](#saved-battle-slots-and-commands-34-and-35) for selectors through 253. Values 254 and 255 choose a roster unit for selector 255 |
+| `35` | `keep_unit` | `place`, `unit` | [Restore a saved slot](#saved-battle-slots-and-commands-34-and-35) to the unit registry. A saved zero wraps to index 255 |
 | `36` | `wait_unit` | `unit` | Wait for a unit |
 | `37` | `command_37` | `unit` | Set a unit flag that excludes it from one actor-population pass; [details](#unit-actor-population-flag-command-37-eur) |
 | `38` | `raise_unit` | `unit`, `height` (signed, 16 bits), `by_time`, `time` (16 bits) | Move a unit up or down, by pixels |
@@ -801,7 +926,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `65` | `if_flag` | `flag` (16 bits), `label` | Jump if the flag is set |
 | `66` | `if_unit_flag` | `unit`, `value`, `label` | Jump by a bit of the unit |
 | `67` | `if_more_than` | `value`, `label` | Jump if a counter of the scene is above the value |
-| `68` | `if_kind` | `kind`, `label` | Jump by the kind of the place; 0 is any of 1 to 6 |
+| `68` | `if_kind` | `kind`, `label` | Jump on a matching [world slot](#world-location-command-1e-eur). Operand 0 matches slots 1 through 6 |
 | `69` | `if_mission_bit_1` | `label` | Jump by bit 0 of the scene record |
 | `6a` | `if_no_mission_bit_2` | `label` | Jump if bit 1 of the scene record is not set |
 | `6b` | `command_6b` |  | Does nothing |

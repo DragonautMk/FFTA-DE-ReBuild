@@ -282,7 +282,7 @@ Read on 2026-12-14 in the EUR code and checked with edits in `recomp runc`. Head
 | `+1C` | Default judge cell. [Event flag `0x253`](rom_data_scripts.md#judge-placement-and-entrance-5d-and-5e) selects the scripted cell instead. | `080CBE6C`, `080CBEA8` |
 | `+20` | Most units the player can bring | `080BCA7C`, `0802CD68` |
 | `+21` | Judge: 0 none, or unit 1 to 4 of battle 29 | `0812F6E0`, `080D27BA` |
-| `+22` | Battle objective shown at the start. Only 0 takes the `if_defeat_leader` jump. | `08013EFA`, `081277CA` |
+| `+22` | Objective shown at the start and [actor count to check](rom_data_gameplay.md#battle-objective-checks-eur). Only 0 takes the `if_defeat_leader` jump. | `08013EFA`, `081277CA`, `0800A024` |
 | `+26` | Song, when the event gives `FF` | `081271DA` |
 
 Unit templates have the cell at `+05`, `+06` and the direction at `+07`, copied to unit `+F6..+F8`: 0 down-left, 1
@@ -312,6 +312,12 @@ battle still depends on the event script.
 
 The EUR model in `dref2-script51-actorproof-q_aaktti` checked both branches
 against every header. It did not run the battles.
+
+A separate static review found byte `+24` zero in all 442 headers.
+At `08009FDA` zero enables the player count before the objective switch.
+An empty count can [queue event 170](rom_data_gameplay.md#how-battles-select-event-170-eur).
+The [two leader checks](rom_data_gameplay.md#two-leader-checks-eur) use
+different filters. Changing the objective text alone cannot predict a win.
 
 ## Scope and remaining sources
 

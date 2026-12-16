@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "scene-mode-and-battle-exits",
+  "title": "Trace scene modes, battle objectives and both exits of event 170",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document how scene byte +0x07, the location override and script flags affect battle callbacks and restart requests. Explain the player-count gate at battle header +0x24 and distinguish the two leader checks. Update the asset guide and command table while preserving the published names."
+  ],
+  "validation": [
+    "Authenticated EUR windows and synthetic instruction models passed. Checked all 442 battle headers, 256 scenes, 512 stack traces, 512 callback sequences, 1,488 event prefixes and 32 exit cases. Audit 15wmqcht confirmed 36 documentation links and unchanged tokens and arguments for all 115 event commands."
+  ],
+  "limitations": [
+    "Selected paths use synthetic memory, task signals and stubbed services. The extra presentation branch stops at opcode 46. Other writers, actor continuity, stack contents in play, real battle results, restart timing, edited assets, other regions, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/rom_data_maps.md",
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

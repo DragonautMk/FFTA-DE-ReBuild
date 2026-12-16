@@ -563,13 +563,17 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 |---|---|---|
 | Jobs | Name entry | It belongs to the text format |
 | Jobs | Race, unit kind, action set, redirect marker | Other tables depend on them |
-| Jobs | Bytes `02`, `2c`, and two bits of `31` | Purpose not settled |
+| Jobs | Byte `02` | Purpose unknown |
+| Jobs | Byte `2c` | [Initial ability](rom_data_gameplay.md#job-provided-initial-ability-eur) on one path. The row depends on the race list |
+| Jobs | Byte `31`, bits 1 and 2 | [Animation and targeting](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur) depend on other fields. Edited jobs remain untested |
 | Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
 | Abilities | Animation, name and description entries | As above |
 | Missions | Mission number | Identity of the record |
-| Missions | Three-bit number across bytes `03` and `04` | 21 missions use it, no known code does |
-| Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. No known code reads it |
+| Missions | Three-bit number across bytes `03` and `04` | 21 missions use this [location filter](rom_data_gameplay.md#mission-region-filter-eur). Changes to world placement remain untested |
+| Missions | Byte `41` bit 1 | On 325 regular missions, off on encounters, "Help" defences and messages. A [getter](rom_data_gameplay.md#mission-bit-1-reader-search-eur) reads it. Its effect remains unknown |
 | Missions | Byte `42` bit 3 | On story messages only: skips the usual arrival on the world map |
+| Scenes | Byte `07` bit 0 | The game tests the [whole byte](rom_data_gameplay.md#scene-byte-and-script-mode-eur). A battle override and the event exit also affect whether a restart is requested |
+| Scenes | Byte `08` bit 2 | [Marks a unit](rom_data_gameplay.md#scene-flag-and-unit-marking-eur) when the lookup succeeds. The effect in play remains unverified |
 | Clans | Byte `01` bits 2 to 4 | How the clan walks on the world map. The single values are not settled |
 | Clans | Byte `0d` bits 0 to 3 | Two codes, purpose not settled |
 | Laws | Byte `0d`, 1 to 8 | Kind of crime kept with the record of the unit. Its use is not settled |
@@ -774,7 +778,7 @@ A battle also has fields of its own, beside `units`:
 | `judge` | `none`, `judge_1`, `judge_2`, `judgemaster` or `leslaie`, with the name they have in the game's data |
 | `judge_place` | Their cell |
 | `music` | Song number, unless an event chooses another. Most battles use 11 and 33 to 41; 0 leaves it to the event |
-| `objective` | The goal shown at the start of the battle: `defeat_leader`, `defeat_all`, `survive`, `destroy_targets`, or `snowball`, which only Snowball Fight has and shows like `defeat_all`. Events can test for `defeat_leader` with `if_defeat_leader`. How the battle is really won is up to its events, so change them together |
+| `objective` | The goal shown at the start also affects [which actors the game counts](rom_data_gameplay.md#battle-objective-checks-eur). Values are `defeat_leader`, `defeat_all`, `survive`, `destroy_targets` and `snowball`. Only Snowball Fight uses `snowball`, with the same text as `defeat_all`. Events can test for `defeat_leader` with `if_defeat_leader`. Change the events together with the objective |
 
 - Every place must be on free ground of the map: cells marked `.` or `~`. On a new `map` all the places and units of
   the battle are checked, so move those that the build names.
@@ -1209,10 +1213,15 @@ waits for all of them.
 | `if_unit`, `if_unit_able`, `if_health_above`, `if_all_out` | Ask about the units |
 | `end`, `leave` | End these commands, leave the event |
 
-A `unit` is a number of `data/characters.json` when that character is there. From 128 on, it is a place that
-the event fills itself, with `place_unit` or `choose_unit`; 255 is the unit that `choose_unit` picked.
-[All 115 commands](rom_data_scripts.md#commands-by-name) are listed with what we know. Names such as `command_48`
-stand for what we have not understood: keep them where they are.
+For commands that use the [unit selector](rom_data_scripts.md#unit-actor-population-flag-command-37-eur),
+numbers 2–127 look up a character by ID. Numbers 128–254 use the event's unit registry.
+Selector 255 finds the first marked roster unit. [`choose_unit` and `keep_unit`](rom_data_scripts.md#saved-battle-slots-and-commands-34-and-35)
+have different jobs. The first can save a battle slot or mark a roster unit. The second restores
+a saved slot to the registry. Use it only after saving a valid slot.
+
+The [115 event commands](rom_data_scripts.md#commands-by-name) include names kept for compatibility,
+such as [`command_48`](rom_data_scripts.md#scene-setup-command-48-eur). Keep those names in your mod.
+The [auxiliary scripts](rom_data_scripts.md#auxiliary-command-reference-eur) use a separate command table.
 
 | Rule | Reason |
 |---|---|

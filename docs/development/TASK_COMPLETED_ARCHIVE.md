@@ -31332,3 +31332,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: documented the last 11 command roles (39 physical uses) including task removal, cell selection, primary battle loading, particle modes, shake, animation hold, judge placement, actor effect and delayed link reset. Verified the full 115-entry guide against the EUR widths and asset names. The 21 entries clarified since d75ebda1 cover 431 of 35,048 instructions.
 - Evidence: `docs/rom_data_scripts.md#event-command-coverage-and-open-questions`, `docs/changes/2026-12-16-event-tasks-placement-effects.json`. Local dref2-scripttail census q0vf_6uy, models lyvs65bl/yr3q7bd5/xomiv2om/0x5bx6i5 and final audit p6uj_g1b PASS. Use xomiv2om for one-based header counts. Audit attempts wlmtwyky and madpspsz retained, superseded by comparing the live guide to the previous table including partial wording for 0B.
 - Limits: selected EUR paths and synthetic memory with external services stubbed. Physical order, visual identities, live actors, slot exhaustion, edited-event safety, link sessions, devices and gameplay remain unverified. DREF2 is partial.
+
+### DREF2-04-SCENE07-MODE
+
+- Outcome: completed
+- Verified criteria: documented six direct mode stores, four reads, the selected callback sequence, event 170 queue and exits, objective counts, conditional leader filter and auxiliary selector 128. Linked the field review and public guide without changing asset names or code.
+- Evidence: `docs/rom_data_gameplay.md#how-battles-select-event-170-eur`, `docs/changes/2026-12-16-scene-mode-and-battle-exits.json`. Local dref2-scene07 modeptr lpvvrxxe, modeorder z1xkdy6q, criteria qthqvflx, sync 3qc96k78, entry mqlii7tb, prefix q_t275ns, late vst1euke, auxiliary kcwaosbu, tail wvmvmqnt, exit bzo5vm7i and final audit 15wmqcht PASS. Retained probes aokr0xp2 (header and padding keys), mpld1dxi (inherited filter), p9yxtxr8 (objective 0 fallback), s9hzxi6l (missing model target) and f8tlfe_o (event 162 sets game byte 8) are superseded.
+- Limits: bounded EUR literal scan, separate synthetic paths and stubbed services. Extra presentation stops at opcode 46. Other writers, actor continuity, real stack, results, timing, edited assets and devices remain open. No gameplay or API work. DREF2 remains partial.
+
+### DREF2-04-AUX
+
+- Outcome: completed
+- Verified criteria: documented all 17 EUR auxiliary command rows, 913 physical instructions, 489 branch destinations, saved battle slots in relative commands 34/35 and a conditional path to event 79. Distinguished 30 interior slot references from 15 distinct instruction addresses. Published asset keys unchanged.
+- Evidence: `docs/rom_data_scripts.md#auxiliary-command-reference-eur`, `docs/changes/2026-12-16-auxiliary-script-commands.json`. Local dref2-auxdir rows w5skg2kz, selectors bs2mr8du, relative y9xe_nkk, models ouq80ats/pikc9xoi/fall0csb/w2eecoyf/6ipejcn4 and guide 52cjdc95 PASS. Retained probes sfp6otf7/sycrgd5r assumed first-slot minima and unique interior counts, dbxq27e1/v7d6o9nh/rzq_a6fe had a trampoline pin, limited STM model and stale call history respectively. All superseded. Guide check n9yb0iyq exposed a missing heading, restored and checked by 52cjdc95.
+- Limits: synthetic memory and selected branch conditions. No live activity or edited scripts tested. The meaning of 320 in battle field +0xA6 and actual selection of bank 4 slot 26 remain open. DREF2 is partial.
