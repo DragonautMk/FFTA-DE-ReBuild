@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
+use super::{conditional_records8, event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -50,6 +50,8 @@ pub(super) enum Kind {
     /// Who speaks: a job, or a story character.
     Speaker,
     Flag,
+    /// On or off; on is stored as the row of the record, counted from 1.
+    Row,
     Names(&'static [&'static str]),
     /// Names for a few codes that do not follow each other.
     Codes(&'static [(u32, &'static str)]),
@@ -170,7 +172,7 @@ impl Field {
             Speaker if raw < FIRST_CHARACTER => Value::Text(format!("job_{raw:04}")),
             Speaker => Value::Text(format!("character_{:04}", raw - FIRST_CHARACTER)),
             RewardItem | RewardCard | Goods => Value::Number(raw.into()),
-            Flag => Value::Flag(raw != 0),
+            Flag | Row => Value::Flag(raw != 0),
             Codes(codes) => Value::Text(
                 codes.iter().find(|c| c.0 == raw).ok_or_else(|| format!("{}: unknown code {raw}", self.name))?.1.into(),
             ),
@@ -193,6 +195,7 @@ impl Field {
             Goods => "goods".into(),
             Speaker => "speaker".into(),
             Flag => "flag".into(),
+            Row => "row or off".into(),
             Names(_) | Codes(_) => "word".into(),
             Named(_) | Reach(..) => "number or word".into(),
         };
@@ -276,7 +279,7 @@ impl Field {
                 }
                 .ok_or_else(|| "must be none, a job like job_0002 or a character like character_0002".into())
             }
-            Flag => match value {
+            Flag | Row => match value {
                 Value::Flag(on) => Ok(u32::from(*on)),
                 _ => Err("must be true or false".into()),
             },
@@ -345,7 +348,7 @@ impl Field {
             RewardCard => Choice { numbers: to(LAST_CARD), words: vec!["random".into()], ..plain },
             Goods => Choice { numbers: to(LAST_ITEM), words: vec!["gil".into()], other_words: true, ..plain },
             Speaker => Choice { words: vec!["none".into()], other_words: true, ..plain },
-            Flag => Choice { flag: true, ..plain },
+            Flag | Row => Choice { flag: true, ..plain },
             Names(names) => Choice { words: names.iter().map(|name| name.to_string()).collect(), ..plain },
             Codes(named) => Choice { words: words(named), ..plain },
             Named(named) => {
@@ -723,6 +726,39 @@ pub const CLANS: RecordTable = RecordTable {
         (0x1a, 0xff, "its own number, that no known code reads"),
     ],
 };
+/// What people say in the pubs, as 080D56A0 chooses it. The text has the number of the record.
+pub const RUMORS: RecordTable = RecordTable {
+    id: "rumors",
+    schema: "ffta-rumors-1",
+    source: conditional_records8::SOURCE,
+    record_bytes: conditional_records8::RECORD_BYTES,
+    // The rows after these have no text.
+    count: 91,
+    names: "strings/misc_labels",
+    fields: &[
+        byte("told", 0x00, Row),
+        byte("town", 0x01, Codes(RUMOR_TOWNS)),
+        bits("told_from", 0x02, 0, 16, UpTo(LAST_EVENT)),
+        byte("told_from_value", 0x04, Number(1)),
+        bits("told_until", 0x05, 0, 16, UpTo(LAST_EVENT)),
+        byte("told_until_value", 0x07, Number(1)),
+    ],
+    omitted: &[],
+};
+/// Regions of the towns.
+const RUMOR_TOWNS: &[(u32, &str)] = &[(0, "any"), (2, "cyril"), (3, "sprohm"), (4, "muscadet"), (5, "cadoan"), (6, "baguba_port")];
+/// Events come before the counters and are only on or off.
+const FIRST_COUNTER: u16 = 0x600;
+/// Why the game would never tell a rumor, or never stop.
+fn rumor_problem(record: &[u8]) -> Option<&'static str> {
+    let condition = |at: usize| (u16::from_le_bytes([record[at], record[at + 1]]), record[at + 2]);
+    match (condition(2), condition(5)) {
+        ((0, 1..), _) => Some("told_from_value must be 0 when told_from is 0"),
+        ((1..FIRST_COUNTER, 2..), _) => Some("told_from_value must be 0 or 1, because told_from is an event"),
+        (_, (1..FIRST_COUNTER, 2..)) => Some("told_until_value must be 0 or 1, because told_until is an event"),
+        _ => None,
+    }
+}
 /// What the effects of abilities are made of. Several abilities share one.
 pub const EFFECTS: RecordTable = RecordTable {
     id: "effects",
@@ -752,7 +788,7 @@ const LAST_CARD: u32 = 177;
 const FIRST_CHARACTER: u32 = 128;
 const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
 
-pub const TABLES: [&RecordTable; 7] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS];
+pub const TABLES: [&RecordTable; 8] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS, &RUMORS];
 
 impl RecordTable {
     #[cfg(test)]
@@ -772,6 +808,10 @@ impl RecordTable {
     }
     /// Entry of the record's name in the `names` table; 0 where there is no such table.
     pub fn name_entry(&self, source: &[u8], id: usize) -> Option<usize> {
+        // The titles come after one that is empty.
+        if self.id == RUMORS.id {
+            return (id < self.count).then_some(id + 1);
+        }
         let first = match self.id {
             "characters" => usize::from(metadata14::FIRST_ID),
             // The places that an ability does not use hold effect 1, which does nothing.
@@ -864,9 +904,13 @@ impl RecordTable {
                 };
                 let used = || source.chunks_exact(self.record_bytes).map(|r| field.get(r)).collect();
                 match field.parse(value, &used) {
+                    Ok(1) if matches!(field.kind, Row) => field.set(&mut record, id as u32 + 1),
                     Ok(raw) => field.set(&mut record, raw),
                     Err(error) => errors.push(format!("{place}: {key} {error}")),
                 }
+            }
+            if let Some(problem) = (self.id == RUMORS.id).then(|| rumor_problem(&record)).flatten() {
+                errors.push(format!("{place}: {problem}"));
             }
             segments.extend(changed_runs(self.source + (id * self.record_bytes) as u32, original, &record));
         }

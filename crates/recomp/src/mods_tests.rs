@@ -455,7 +455,7 @@ fn version_1_description_still_loads() {
 fn version_2_description_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/mods/api-2");
     let manifest = layer(&folder, true).unwrap().manifest;
-    assert_eq!((manifest.api, manifest.changes), (2, vec!["progress".to_string()]));
+    assert_eq!((manifest.api, manifest.changes), (2, vec!["progress".to_string(), "rumors".to_string()]));
 }
 
 /// An older game would only say that it does not know the file.

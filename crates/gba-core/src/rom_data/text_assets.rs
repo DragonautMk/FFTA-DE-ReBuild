@@ -275,6 +275,11 @@ fn expanded_length(units: &[ProgramUnit]) -> usize {
 fn is_label(table: Table) -> bool {
     matches!(table, Table::Strings(id) if matches!(STRING_TABLES[id], "menu_labels" | "misc_labels"))
 }
+/// Titles of the rumors in `strings/misc_labels`, which the pub shows in one list.
+const RUMOR_TITLES: std::ops::Range<usize> = 1..92;
+fn is_rumor(table: Table, entry: usize) -> bool {
+    matches!(table, Table::Strings(id) if STRING_TABLES[id] == "misc_labels") && RUMOR_TITLES.contains(&entry)
+}
 
 pub struct TextSources<'a> {
     pub catalogs: &'a TextCatalogs,
@@ -352,14 +357,18 @@ impl TextSources<'_> {
     }
 
     /// Size of the original texts that share the place of an entry on the screen: all languages
-    /// of a label, the whole table for the others, all dialogue tables together.
+    /// of a label, all titles of rumors, the whole table for the others, all dialogue tables together.
     fn original_size(&self, table: Table, entry: usize, width: &dyn Fn(u16) -> usize) -> Size {
         let dialogue = matches!(table, Table::Dialogue(_));
         Table::all()
             .filter(|&t| t == table || dialogue && matches!(t, Table::Dialogue(_)))
             .flat_map(|t| (0..LOCALES.len()).map(move |l| (t, l)))
             .flat_map(|(t, l)| {
-                let entries = if is_label(t) { entry..entry + 1 } else { 0..self.entry_count(t, l) };
+                let entries = match is_label(t) {
+                    true if is_rumor(t, entry) => RUMOR_TITLES,
+                    true => entry..entry + 1,
+                    false => 0..self.entry_count(t, l),
+                };
                 entries.filter_map(move |e| self.units(t, l, e).ok())
             })
             .fold(Size::default(), |size, units| size.max(text_commands::size(&units, width)))
@@ -379,12 +388,13 @@ impl TextSources<'_> {
                 let mut warn = |text| warnings.push(format!("{}/{} entry {entry:04}: {text}", LOCALES[language], table.name()));
                 let key = match table {
                     Table::Dialogue(_) => (Table::Dialogue(0), 0),
+                    _ if is_rumor(table, entry) => (table, RUMOR_TITLES.start),
                     _ if is_label(table) => (table, entry),
                     _ => (table, 0),
                 };
                 let known = *sizes.entry(key).or_insert_with(|| self.original_size(table, entry, width));
                 let size = text_commands::size(&units, width);
-                let same = if is_label(table) { "this label in any language" } else { "the original texts of this kind" };
+                let same = if is_label(table) && !is_rumor(table, entry) { "this label in any language" } else { "the original texts of this kind" };
                 if size.width > known.width {
                     warn(format!("a line is {} pixels wide; {same} reach {}, so its end may be cut", size.width, known.width));
                 }

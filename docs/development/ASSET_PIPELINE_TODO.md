@@ -135,7 +135,8 @@ in game.
 - [x] **Growth of the clan:** `data/progress.json`, the first addition of mod API 2: clan levels, gifts of the skills, titles, goods and fees
   of the towns, foods of monsters, chances of units sent alone. Levels, gifts, titles and towns seen in game.
   [Format](../asset_pack.md#change-the-growth-of-the-clan).
-- [ ] Rumors of the pubs: the 127 rows at `08713744` say when each one is told.
+- [x] **Rumors of the pubs:** `data/rumors.json`, when and where each of the 91 is told, with 15 free places for new ones. Seen in game.
+  [Format](../asset_pack.md#rumors-of-the-pubs).
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu
@@ -207,7 +208,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,297 published names](../asset_pack.md#compatibility-rules).
+  [1,309 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

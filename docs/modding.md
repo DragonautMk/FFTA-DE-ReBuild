@@ -347,6 +347,24 @@ Estreledge from five free regions on, in `data/progress.json`:
 This file needs `api = 2` in `mod.toml`, so a game that does not have it tells the player to update.
 [All the parts and their rules](asset_pack.md#change-the-growth-of-the-clan).
 
+### Rumors of the pubs
+
+A new rumor in Cyril after mission 3, with a second one that comes after reading it, in `data/rumors.json`:
+
+```json
+{
+  "schema": "ffta-rumors-1",
+  "rumors": {
+    "0010": { "told": true, "town": "cyril", "told_from": 770, "told_from_value": 1 },
+    "0014": { "told": true, "told_from": 1291, "told_from_value": 1 }
+  }
+}
+```
+
+Write the texts in entries `0010` and `0014` of `text/en/archives/archive_13.json`, and the titles in the entries with **one more**, `0011` and
+`0015`, of `text/en/strings/misc_labels.json`. The file needs `api = 2`. There are 15 free places:
+[list and rules](asset_pack.md#rumors-of-the-pubs).
+
 ### Mission rewards and recruits
 
 In `data/missions.json`:
@@ -538,7 +556,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
@@ -645,7 +663,7 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
 `abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
-`music`, `portraits`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
+`music`, `portraits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
 many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.

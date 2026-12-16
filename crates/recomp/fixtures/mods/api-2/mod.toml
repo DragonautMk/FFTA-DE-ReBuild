@@ -4,5 +4,5 @@ api = 2
 name = "Quick clan"
 version = "1.0.0"
 author = "Somebody"
-description = "Sample with the area that level 2 brought"
-changes = ["progress"]
+description = "Sample with the areas that level 2 brought"
+changes = ["progress", "rumors"]

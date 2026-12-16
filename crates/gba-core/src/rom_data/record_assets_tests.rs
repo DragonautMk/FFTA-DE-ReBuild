@@ -155,3 +155,29 @@ fn original_tables_round_trip() {
         }
     }
 }
+
+#[test]
+fn rumors_are_told_with_conditions_that_can_be_true() {
+    let source = vec![0; RUMORS.count * RUMORS.record_bytes];
+    let build = |id, fields: &[(&str, Value)]| {
+        let edit = fields.iter().map(|(key, value)| (key.to_string(), value.clone())).collect();
+        RUMORS.build(&source, &RecordEdits::from([(id, edit)]), name)
+    };
+    let (on, number) = (Value::Flag(true), Value::Number);
+    // On is the number of the row, so it differs for each one.
+    let segments = build(10, &[("told", on.clone()), ("town", Value::Text("baguba_port".into()))]).unwrap();
+    assert_eq!(segments, [Segment { offset: RUMORS.source + 80, bytes: vec![11, 6] }]);
+    assert_eq!(RUMORS.name_entry(&source, 90), Some(91));
+    assert_eq!(RUMORS.name_entry(&source, 91), None);
+    for (fields, expected) in [
+        (vec![("told_from_value", number(1))], "told_from_value must be 0 when"),
+        (vec![("told_from", number(769)), ("told_from_value", number(2))], "told_from_value must be 0 or 1"),
+        (vec![("told_until", number(769)), ("told_until_value", number(2))], "told_until_value must be 0 or 1"),
+        (vec![("told", number(5))], "true or false"),
+        (vec![("town", Value::Text("giza".into()))], "any, cyril"),
+    ] {
+        let errors = build(10, &fields).unwrap_err().join("\n");
+        assert!(errors.contains(expected), "{expected} not in:\n{errors}");
+    }
+    assert!(build(10, &[("told", on), ("told_until", number(1536)), ("told_until_value", number(5))]).is_ok());
+}

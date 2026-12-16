@@ -411,6 +411,7 @@ fn version_1_record_mods_still_load() {
         (TABLES[3], 14, 2, "portrait", 0),
         (TABLES[4], 9, 2, "battle", 177),
         (TABLES[6], 5, 209, "chance", 5),
+        (TABLES[7], 7, 10, "told_from", 772),
     ] {
         let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
         let edits = &edits[table.id];

@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "date": "2026-12-16",
+ "slug": "mod-rumors",
+ "title": "Mods can change the rumors of the pubs and add new ones",
+ "kind": "added",
+ "platforms": ["Linux", "Windows"],
+ "changes": [
+  "New file `data/rumors.json`, part of mod API 2 with the new area `rumors`: whether each of the 91 rumors is told, in which town, and the conditions that start and end it. There are 15 free places for new rumors, and one can wait until another is read.",
+  "`recomp assets check` compares the title of a rumor with all the original titles, instead of with the one it replaces."
+ ],
+ "validation": [
+  "`recomp` and `gba-core` unit tests on Linux.",
+  "An unedited export builds an empty pack.",
+  "Linux, saved EUR games, each next to the original: a new rumor, one that waits for another, one that ends, one for a single town and one switched off."
+ ],
+ "limitations": [
+  "Conditions on counters were read in the code and not tried with an edit.",
+  "Not tried on real Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets_tests.rs",
+  "crates/gba-core/src/rom_data/text_assets.rs",
+  "crates/recomp/fixtures/assets/ffta-rumors-1/data/rumors.json",
+  "crates/recomp/fixtures/assets/published_names.txt",
+  "crates/recomp/fixtures/mods/api-2/mod.toml",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": ["docs/changes/2026-12-16-mod-clan-growth.json"]
+}

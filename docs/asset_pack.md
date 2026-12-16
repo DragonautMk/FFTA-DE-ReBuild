@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,297 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,309 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
 
@@ -432,6 +432,35 @@ A mission is offered when its three conditions are true. `condition_1` is a numb
 
 `on_success_1`, `on_success_2`, `on_failure_1` and `on_failure_2` use the same numbers. The `_change`
 field is `set`, or for counters also `add` and `subtract`; `none` does nothing.
+
+### Rumors of the pubs
+
+`data/rumors.json`, schema `ffta-rumors-1`, came with mod API 2. It says when each of the 91 rumors, `0000` to `0090`, is told.
+Entry N has its text in entry N of `archives/archive_13` and its title in entry **N + 1** of `strings/misc_labels`:
+
+```json
+{
+  "schema": "ffta-rumors-1",
+  "rumors": { "0010": { "told": true, "town": "cyril", "told_from": 770, "told_from_value": 1 } }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Label: the original title |
+| `told` | Whether the rumor exists. With `false` no pub has it |
+| `town` | `any`, or the only town that tells it: `cyril`, `sprohm`, `muscadet`, `cadoan`, `baguba_port` |
+| `told_from`, `told_from_value` | Condition that starts it. 0 and 0: told from the beginning |
+| `told_until`, `told_until_value` | Condition that ends it. 0: never ends |
+
+- The conditions have the numbers of [missions](#mission-conditions-and-results): 1 to 1535 are events, on or off, with value 0 or 1; from 1536
+  they are counters, true when they reach the value.
+- **Reading a rumor** turns on event 1281 + N, so a rumor can wait for another: 1291 is the one of entry `0010`. Missions and events can use the
+  same number.
+- **Free places** for new rumors: `0010`, `0014`, `0015`, `0021`, `0023`, `0050`, `0069`, `0073`, `0075`, `0077`, `0079`, `0081`, `0083`, `0087` and
+  `0089`. Their original text is only "dummy". Entries `0000` to `0005` have no text either, but the game can tell them.
+- A pub lists them by number, 64 at most; those after are not shown. A rumor not read yet has the sign NEW.
+- End the text with `{wait}{clear}`, and each earlier page with `{more}{clear}`.
 
 ### Recruits
 
@@ -1594,6 +1623,11 @@ and `086E79C6` (dispatch). Seen in saved EUR games on Linux, each next to the or
 skill, got 2 Estreledge instead of 10 Hi-Potions, and became Master instead of Counselor. In Baguba Port with 24 free regions,
 fees of 280 and 2,800 became 40 and 400, a Short Sword cost 180 instead of 210, and an Elixir numbered `01` was for sale while one more item
 numbered `25` was not. Foods and dispatch chances were read in the code (`080CFDA8`, `080D483A`) and not tried with an edit.
+
+**Rumors.** Table at `08713744`, 127 rows; the last 36 have no text and are not exported. `080D56A0` chooses them for the pub, and
+`080635A4` turns on the event of the one that was read. Seen in saved EUR games on Linux, each next to the original: a new rumor in place
+`0010` with its title, text and NEW; a second one that came only after reading it, while another one ended; one for Sprohm that was there
+and not in Baguba Port; one switched off. Conditions on counters were only read in the code.
 
 **Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
 the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow

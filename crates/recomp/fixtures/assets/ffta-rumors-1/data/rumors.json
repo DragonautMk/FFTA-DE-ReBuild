@@ -1,0 +1,17 @@
+{
+  "schema": "ffta-rumors-1",
+  "rumors": {
+    "0005": {
+      "name": "Sample",
+      "told": true,
+      "town": "baguba_port",
+      "told_from": 769,
+      "told_from_value": 1,
+      "told_until": 1536,
+      "told_until_value": 5
+    },
+    "0010": {
+      "told_from": 772
+    }
+  }
+}
