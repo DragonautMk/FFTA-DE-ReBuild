@@ -2,7 +2,7 @@
 //! chosen when the mods are put together, so that two mods never want the same one.
 //! Rules for authors: docs/modding.md.
 use crate::asset_files::Files;
-use gba_core::rom_data::{audio_assets, event_assets};
+use gba_core::rom_data::{audio_assets, event_assets, instrument_assets, song_assets};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -80,7 +80,8 @@ pub fn is_own(file: &str) -> bool {
 }
 /// The same for an entry of a JSON file.
 pub fn is_own_entry(file: &str, place: &str, entry: &str) -> bool {
-    file == EFFECTS_FILE && place.ends_with(" effects") && is_name(entry)
+    let instrument = file == audio_assets::INSTRUMENTS_FILE && place.ends_with(" instruments songs");
+    file == EFFECTS_FILE && place.ends_with(" effects") && is_name(entry) || instrument && new_instrument(entry).is_some()
 }
 
 struct Given {
@@ -195,6 +196,76 @@ fn rewrite(names: &Names, owner: usize, file: String, bytes: Vec<u8>, errors: &m
     (file, bytes)
 }
 
+/// Number of an instrument for songs that the game does not have.
+fn new_instrument(key: &str) -> Option<u8> {
+    key.parse().ok().filter(|number| instrument_assets::FREE_IN_SONGS.contains(number) && format!("{number:04}") == key)
+}
+
+/// New instruments for songs that one mod brings.
+fn new_instruments(files: &Files) -> BTreeMap<u8, Value> {
+    let file = files.get(audio_assets::INSTRUMENTS_FILE).and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
+    let set = file.as_ref().and_then(|file| file["instruments"]["songs"].as_object());
+    set.into_iter().flatten().filter_map(|(key, value)| Some((new_instrument(key)?, value.clone()))).collect()
+}
+
+/// MIDI files can only name an instrument by its number. Where two mods chose the same new one,
+/// the later mod gets another, in its songs too. One that loads `after` the other by its own
+/// choice replaces it instead. Without free numbers the later one wins, as with any value.
+/// Returns what changed for each mod.
+pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> bool) -> Vec<(usize, String)> {
+    let found: Vec<_> = mods.iter().map(new_instruments).collect();
+    let mut taken: BTreeSet<u8> = found.iter().flat_map(|new| new.keys().copied()).collect();
+    let mut moved: Vec<BTreeMap<u8, u8>> = Vec::new();
+    for (at, new) in found.iter().enumerate() {
+        let mut numbers = BTreeMap::new();
+        for (number, value) in new {
+            let others = || (0..at).filter(|other| found[*other].contains_key(number));
+            let followed = others().filter(|other| after(at, *other)).last();
+            // An instrument made of others can sound different with the same text.
+            let clash = |other: usize| !moved[other].contains_key(number) && (found[other][number] != *value || value.get("notes").is_some());
+            let other = match followed {
+                Some(followed) => moved[followed].get(number).copied(),
+                None if others().any(clash) => instrument_assets::FREE_IN_SONGS.into_iter().rev().find(|free| !taken.contains(free)),
+                None => None,
+            };
+            if let Some(other) = other {
+                taken.insert(other);
+                numbers.insert(*number, other);
+            }
+        }
+        moved.push(numbers);
+    }
+    for (files, numbers) in mods.iter_mut().zip(&moved).filter(|(_, numbers)| !numbers.is_empty()) {
+        for (name, bytes) in files.iter_mut() {
+            // The sounds play other sets.
+            let plays = |song: &str| song.parse().is_ok_and(|song: usize| song < audio_assets::MUSIC);
+            if name == audio_assets::INSTRUMENTS_FILE {
+                *bytes = move_instruments(bytes, numbers);
+            } else if name.ends_with(".mid") && song(name).is_some_and(plays) {
+                *bytes = song_assets::change_programs(bytes, numbers);
+            }
+        }
+    }
+    let line = |(old, new): (&u8, &u8)| format!("instrument {old:04} is number {new:04}, because another mod has {old:04}");
+    moved.iter().enumerate().flat_map(|(at, numbers)| numbers.iter().map(move |pair| (at, line(pair)))).collect()
+}
+
+fn move_instruments(bytes: &[u8], numbers: &BTreeMap<u8, u8>) -> Vec<u8> {
+    let Ok(mut file) = serde_json::from_slice::<Value>(bytes) else { return bytes.to_vec() };
+    if let Some(set) = file["instruments"]["songs"].as_object_mut() {
+        let place = |key: String| new_instrument(&key).and_then(|number| numbers.get(&number)).map_or(key, |number| format!("{number:04}"));
+        *set = std::mem::take(set).into_iter().map(|(key, value)| (place(key), value)).collect();
+        for value in set.values_mut() {
+            visit(value, &["instrument"], &mut |_, value| {
+                if let Some(number) = value.as_u64().and_then(|number| numbers.get(&u8::try_from(number).ok()?)) {
+                    *value = (*number).into();
+                }
+            });
+        }
+    }
+    file.to_string().into_bytes()
+}
+
 fn visit(value: &mut Value, fields: &[&str], act: &mut impl FnMut(&str, &mut Value)) {
     match value {
         Value::Object(object) => {
@@ -258,6 +329,33 @@ mod tests {
         assert_eq!(names.list(1), ["effect \"venom\" is number 0210", "song \"theme\" is number 0052", "sample \"bell\" is number 0278"]);
         assert_eq!(names.explain(1, "audio/songs/0052.wav: no"), "audio/songs/theme.wav: no");
         assert_eq!(names.explain(0, "audio/songs/0052.wav: no"), "audio/songs/0052.wav: no");
+    }
+
+    #[test]
+    fn the_same_new_instrument_number_is_moved_in_the_later_mod() {
+        let midi = |program: u8| [&b"MThd\0\0\0\x06\0\0\0\x01\0\x18MTrk\0\0\0\x07\0\xc0"[..], &[program, 0, 0xff, 0x2f, 0]].concat();
+        let one = |sample: u32| {
+            let set = json!({"0005": {"attack": 1}, "0080": {"sample": sample}, "0081": {"notes": [{"from": 0, "to": 59, "instrument": 80}, {"from": 60, "to": 127, "instrument": 5}]}});
+            let mut files = files(&[("data/instruments.json", json!({"instruments": {"songs": set, "sounds_1": {"0080": {"sample": sample}}}}))]);
+            files.extend([("audio/songs/0050.mid".to_string(), midi(80)), ("audio/songs/0100.mid".to_string(), midi(80))]);
+            files
+        };
+        // The third is the same as the first where it can be, and the fourth replaces what the second has.
+        let mut mods = [one(1), one(2), one(1), one(3)];
+        let lines = separate_instruments(&mut mods, |at, other| (at, other) == (3, 1));
+        assert_eq!(mods[0], one(1));
+        let set = |at: usize| read(&mods[at], "data/instruments.json")["instruments"]["songs"].clone();
+        for (at, sample) in [(1, 2), (3, 3)] {
+            assert_eq!((&set(at)["0116"]["sample"], &set(at)["0111"]["notes"][0]["instrument"], &set(at)["0111"]["notes"][1]["instrument"]), (&json!(sample), &json!(116), &json!(5)));
+            assert_eq!((&mods[at]["audio/songs/0050.mid"], &mods[at]["audio/songs/0100.mid"]), (&midi(116), &midi(80)));
+            assert_eq!(read(&mods[at], "data/instruments.json")["instruments"]["sounds_1"]["0080"]["sample"], sample);
+            assert!(set(at).get("0080").is_none() && set(at)["0005"]["attack"] == 1);
+        }
+        assert_eq!((&set(2)["0080"]["sample"], &set(2)["0110"]["notes"][0]["instrument"], &mods[2]["audio/songs/0050.mid"]), (&json!(1), &json!(80), &midi(80)));
+        assert_eq!((lines.len(), lines[0].1.as_str()), (5, "instrument 0080 is number 0116, because another mod has 0080"));
+        // Only new ones of the songs belong to their mod.
+        let own = |set: &str, entry| is_own_entry("data/instruments.json", &format!("data/instruments.json instruments {set}"), entry);
+        assert!(own("songs", "0080") && !own("songs", "0005") && !own("songs", "0000") && !own("sounds_1", "0080"));
     }
 
     #[test]

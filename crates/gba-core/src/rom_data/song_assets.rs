@@ -146,7 +146,7 @@ impl Song {
             let data = file.take(size)?;
             // Other chunks are notes of an editor.
             if kind == b"MTrk" {
-                read_track(data, &mut events)?;
+                read_track(data, &mut events, &mut Vec::new())?;
                 tracks += 1;
             }
         }
@@ -478,7 +478,26 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn read_track(data: &[u8], events: &mut Vec<(u64, Event)>) -> Result<(), String> {
+/// The same MIDI file with other instruments. One that cannot be read stays as it is.
+pub fn change_programs(bytes: &[u8], numbers: &BTreeMap<u8, u8>) -> Vec<u8> {
+    let mut changed = bytes.to_vec();
+    let mut file = Reader(bytes);
+    let mut chunk = || Ok::<_, String>((file.take(4)?, file.number(4)?)).and_then(|(kind, size)| Ok((kind, bytes.len() - file.0.len(), file.take(size)?)));
+    while let Ok((kind, start, data)) = chunk() {
+        let mut places = Vec::new();
+        if kind == b"MTrk" && read_track(data, &mut Vec::new(), &mut places).is_ok() {
+            for place in places {
+                let program = &mut changed[start + place];
+                *program = numbers.get(program).copied().unwrap_or(*program);
+            }
+        }
+    }
+    changed
+}
+
+/// Add the events of a track, and the places of its program numbers.
+fn read_track(data: &[u8], events: &mut Vec<(u64, Event)>, programs: &mut Vec<usize>) -> Result<(), String> {
+    let size = data.len();
     let mut data = Reader(data);
     let (mut at, mut running) = (0, 0);
     while !data.0.is_empty() {
@@ -512,6 +531,9 @@ fn read_track(data: &[u8], events: &mut Vec<(u64, Event)>) -> Result<(), String>
             0x80..=0xef => {
                 running = status;
                 let a = data.byte()?;
+                if status & 0xf0 == 0xc0 {
+                    programs.push(size - data.0.len() - 1);
+                }
                 let b = if matches!(status & 0xf0, 0xc0 | 0xd0) { 0 } else { data.byte()? };
                 if a | b > 127 {
                     return Err("a note or a controller is damaged".into());

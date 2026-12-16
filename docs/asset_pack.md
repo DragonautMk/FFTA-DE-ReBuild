@@ -1259,6 +1259,7 @@ The volume of a note follows four fields.
 - **Fixed pitch:** `"fixed_pitch": true` plays a sample at 15,768 a second for every note.
 - **New instruments:** the numbers that the file does not have are free, up to 116 in `songs`, 127 in `sounds_1` and 126 in the other two.
   Without the four fields, a new instrument starts at once, stays loud and stops at once.
+  In `songs`, [two mods can use the same new number](modding.md#new-songs-sounds-and-effects): the game moves one of them, unless it is 0. In the other sets the later mod wins.
 - **One at a time:** each generator, the wave and the noise play one note at once. The last note wins if it is as important as the one before.
 - Two mods can change different fields of one instrument. If they choose different kinds, the later one wins.
 

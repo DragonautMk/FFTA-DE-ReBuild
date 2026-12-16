@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "date": "2026-12-16",
+ "slug": "mod-instrument-numbers",
+ "title": "Two mods can use the same number for a new instrument",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "When two mods bring different new instruments with one number in the set `songs`, the later mod's instrument gets a free number, in its MIDI files and note ranges too. Before, both mods played the later one.",
+  "A mod that names the other in `requires` or `after` still replaces its instrument. `recomp assets check` prints the numbers that changed.",
+  "`recomp mods conflicts` no longer lists new instruments for songs, as they belong to their mod."
+ ],
+ "validation": [
+  "585 active `recomp` unit tests on Linux and the `gba-core` song tests, with the list of free numbers compared to the EUR ROM.",
+  "Linux: two mods that both bring instrument 80 and a song that plays it build the same pack, byte for byte, as with numbers 80 and 116 chosen by hand. With `after`, the later instrument replaces the first."
+ ],
+ "limitations": [
+  "The sets of the sounds keep the old rule: the later mod wins. So does number 0 of the songs.",
+  "When no number is free, the later mod wins as before.",
+  "Not listened to in the game, because the pack is the same as one with numbers chosen by hand."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data/instrument_assets.rs",
+  "crates/gba-core/src/rom_data/song_assets.rs",
+  "crates/gba-core/src/rom_data/song_assets_tests.rs",
+  "crates/recomp/src/mod_names.rs",
+  "crates/recomp/src/mods.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-16-mod-names-published.json"
+ ]
+}

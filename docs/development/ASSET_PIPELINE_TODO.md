@@ -236,7 +236,8 @@ Mod handling:
 - [x] Options that a mod offers to the player. [Use](../modding.md#let-the-player-choose).
 - [x] Choose the winner of a single conflict, not only the load order. [Use](../modding.md#see-what-mods-change).
 - [ ] A catalogue of mods. It needs a decision on who keeps the list and where.
-- [ ] Names for new instruments: MIDI files can only name them by number.
+- [x] Two mods with the same number for a new instrument: the later one is moved, in its MIDI files too, because these cannot hold names.
+  The sets of the sounds keep the old rule. [Use](../modding.md#new-songs-sounds-and-effects).
 - [ ] Real `curl.exe` and the mods page on Windows.
 - [ ] Comparison profiles with mods.
 - [x] Bad mods: skip the whole mod and those that need it, and say why. The others still load, so no

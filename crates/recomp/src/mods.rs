@@ -850,11 +850,19 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         // Others may have needed it.
         mods = sort(mods)?;
     };
+    let follows = |at: usize, other: usize| {
+        let (Manifest { requires, after, .. }, id) = (&mods.layers[at].manifest, &mods.layers[other].manifest.id);
+        requires.iter().map(|need| &need.id).chain(after).any(|other| other == id)
+    };
+    let mut contents: Vec<_> = files.iter_mut().map(|(_, files)| std::mem::take(files)).collect();
+    let moved = mod_names::separate_instruments(&mut contents, follows);
+    files.iter_mut().zip(contents).for_each(|((_, files), content)| *files = content);
+    let numbers = |at: usize| names.list(at).into_iter().chain(moved.iter().filter(move |(owner, _)| *owner == at).map(|(_, line)| line.clone()));
     let mut result = Compiled {
         used: mods.layers.iter().map(Layer::title).collect(),
         skipped: mods.skipped,
         warnings,
-        names: mods.layers.iter().enumerate().flat_map(|(at, layer)| names.list(at).into_iter().map(|line| format!("{}: {line}", layer.manifest.id))).collect(),
+        names: mods.layers.iter().enumerate().flat_map(|(at, layer)| numbers(at).map(move |line| format!("{}: {line}", layer.manifest.id))).collect(),
         ..Default::default()
     };
     mod_winners::settle(&mut files, &mods.winners);

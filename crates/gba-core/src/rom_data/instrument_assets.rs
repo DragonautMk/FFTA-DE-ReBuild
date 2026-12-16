@@ -7,6 +7,11 @@ use std::collections::BTreeMap;
 pub const SCHEMA: &str = "ffta-instruments-1";
 const ROM: u32 = 0x0800_0000;
 const BYTES: u32 = 12;
+/// Numbers of the set `songs` that the game does not have, without 0: a channel that names no instrument plays it.
+pub const FREE_IN_SONGS: [u8; 42] = [
+    1, 11, 18, 19, 28, 29, 37, 38, 39, 42, 47, 56, 57, 58, 59, 62, 68, 69, 75, 76, 77, 78, 79, 80, 81, 88, 89, 90, 91, 98, 99, 100, 101, 103, 104, 106,
+    107, 108, 109, 110, 111, 116,
+];
 /// What the game plays when an instrument is not a sample at its own pitch.
 const FIXED: u8 = 8;
 const SPLIT: u8 = 0x40;

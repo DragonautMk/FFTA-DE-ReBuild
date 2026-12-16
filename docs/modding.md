@@ -303,7 +303,9 @@ choose it by that name in `data/battles.json`:
   `recomp assets check` prints the numbers.
 - A name counts only inside its own mod. Other mods cannot choose it.
 - All active mods together can have 55 new songs and 17 new effects. The mod that goes over is skipped, with the reason.
-- New instruments still have numbers, because MIDI files name them by number. Choose an uncommon one.
+- New instruments have numbers instead, because MIDI files name them by number. If two mods bring different instruments with the same new number in
+  `songs`, the later mod gets another free number by itself, in its songs too. It replaces the instrument instead if its `mod.toml` names the other mod in
+  `requires` or `after`. Do not use 0 for a new instrument: it never moves.
 
 ### Laws
 

@@ -96,6 +96,14 @@ fn file(events: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+fn programs_change_in_place() {
+    // Two with a running status, one after a long message with the same byte, and a note with the same number.
+    let events = |a, b, c| file(&[0, 0xc0, a, 5, b, 0, 0x90, 80, 80, 48, 80, 0, 0, 0xf0, 2, 0xc0, 80, 0, 0xc1, c]);
+    assert_eq!(change_programs(&events(80, 3, 81), &BTreeMap::from([(80, 81), (81, 11)])), events(81, 3, 11));
+    assert_eq!(change_programs(b"RIFF", &BTreeMap::from([(80, 81)])), b"RIFF");
+}
+
+#[test]
 fn files_of_other_editors_are_read() {
     // Running status, a note that ends with no speed, two volumes that multiply, and unknown controllers.
     let song = Song::from_midi(&file(&[
@@ -145,4 +153,6 @@ fn every_eur_song_plays_the_same_from_its_midi_file() {
         }
     }
     assert_eq!(songs, 45);
+    let free: Vec<u8> = (1..sets[0].size).filter(|number| !sets[0].instruments.contains_key(number)).collect();
+    assert_eq!(free, super::super::instrument_assets::FREE_IN_SONGS);
 }
