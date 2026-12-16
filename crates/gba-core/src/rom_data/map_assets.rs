@@ -24,7 +24,7 @@ const ALWAYS: (u16, &str) = (0x7fff, "always");
 /// A piece behind every unit.
 const NEVER: (u16, &str) = (0, "never");
 /// Character of each kind of cell, and its flags in the game.
-const KINDS: [(char, u8); 7] = [('.', 0), ('#', 1), ('~', 2), ('%', 3), ('^', 4), ('o', 8), ('O', 9)];
+pub(super) const KINDS: [(char, u8); 7] = [('.', 0), ('#', 1), ('~', 2), ('%', 3), ('^', 4), ('o', 8), ('O', 9)];
 /// No cell: no height and no flags.
 const NOTHING: char = '-';
 

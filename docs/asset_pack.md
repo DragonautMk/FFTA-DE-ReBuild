@@ -12,8 +12,8 @@ verified dataset  ->  asset files (JSON, PNG, WAV)  ->  pack  ->  game
 
 ## Compatibility rules
 
-User decision, December 12, 2026. They bind from the first public release that accepts mods;
-until then the formats can still change.
+User decision, December 12, 2026. They bind since release 1.3.0 of December 15, 2026, the first public one that accepts mods.
+Everything it exports and reads is mod API 1.
 
 1. **Mods ship as asset files, never as packs.** A pack fits one game version, so the game
    builds it from the files. `--assets` accepts the folder directly for this reason.
@@ -29,7 +29,11 @@ until then the formats can still change.
    publication. A better title is added beside the name. New content has a name chosen by its author; the number it
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
-   keep loading. The samples contain original text only.
+   keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,116 fields and words with
+   what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
+   To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide. The fields
+   of the files that are not record tables, such as `data/laws.json`, are only in the samples.
 
 | What changes | Effect on a mod |
 |---|---|

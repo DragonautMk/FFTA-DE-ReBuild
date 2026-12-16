@@ -11,7 +11,7 @@ const BYTES: u32 = 12;
 const FIXED: u8 = 8;
 const SPLIT: u8 = 0x40;
 /// Names of the sets in the order of the cartridge.
-const SETS: [&str; 4] = ["songs", "sounds_1", "sounds_2", "sounds_3"];
+pub(super) const SETS: [&str; 4] = ["songs", "sounds_1", "sounds_2", "sounds_3"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Square {

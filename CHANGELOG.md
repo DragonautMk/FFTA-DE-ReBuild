@@ -5,4 +5,4 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
-No unreleased changes.
+- 2026-12-16 — The names that mods use are permanent ([record](docs/changes/2026-12-16-mod-names-published.json), [details](docs/changelog/2026-12.md))

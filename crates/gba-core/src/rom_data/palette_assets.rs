@@ -107,6 +107,12 @@ const ROWS: &[Row] = &[
     battle("interface/objective", 12),
 ];
 
+/// The palettes with their rows, for the test of published names.
+#[cfg(test)]
+pub(super) fn names() -> impl Iterator<Item = (u32, &'static str)> {
+    ROWS.iter().enumerate().map(|(i, row)| (i as u32, row.name))
+}
+
 fn words(source: &ColorModePalettes, offset: u32) -> Result<[u16; COLORS], String> {
     let mut words = [0; COLORS];
     for (i, word) in words.iter_mut().enumerate() {

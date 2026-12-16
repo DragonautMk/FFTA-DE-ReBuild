@@ -179,6 +179,30 @@ impl Field {
             ),
         })
     }
+    /// Where the value is, and its words with their numbers, for the test of published names.
+    #[cfg(test)]
+    pub(super) fn published(&self) -> (String, Vec<(u32, &'static str)>) {
+        let kind = match self.kind {
+            Number(factor) => format!("number x{factor}"),
+            UpTo(_) => "number".into(),
+            Code => "code".into(),
+            QuestItem => "quest item".into(),
+            Signed => "signed".into(),
+            RewardItem => "reward item".into(),
+            RewardCard => "reward card".into(),
+            Goods => "goods".into(),
+            Speaker => "speaker".into(),
+            Flag => "flag".into(),
+            Names(_) | Codes(_) => "word".into(),
+            Named(_) | Reach(..) => "number or word".into(),
+        };
+        let words = match self.kind {
+            Names(words) => words.iter().enumerate().map(|(code, word)| (code as u32, *word)).collect(),
+            Codes(words) | Named(words) | Reach(_, words) => words.to_vec(),
+            _ => Vec::new(),
+        };
+        (format!("{kind} at {:02x}:{} width {}", self.byte, self.shift, self.width), words)
+    }
     /// Raw field value for an edit, or the reason it cannot be stored.
     pub(super) fn parse(&self, value: &Value, original: &dyn Fn() -> BTreeSet<u32>) -> Result<u32, String> {
         let number = |top: u32| match value {
@@ -731,6 +755,10 @@ const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
 pub const TABLES: [&RecordTable; 7] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS];
 
 impl RecordTable {
+    #[cfg(test)]
+    pub(super) fn fields(&self) -> &'static [Field] {
+        self.fields
+    }
     fn record<'a>(&self, source: &'a [u8], id: usize) -> Option<&'a [u8]> {
         source.chunks_exact(self.record_bytes).nth(id)
     }

@@ -25,14 +25,14 @@ const ANYWHERE: usize = 147;
 const MOST_UNITS: usize = 12;
 const UNITS_LINK: usize = 0x04;
 const MAP: usize = 0x02;
-const MAX_PLAYERS: Field = byte("player_units", 0x20, UpTo(8));
-const PLAYER_FACING: Field = byte("player_facing", 0x08, Names(DIRECTIONS));
-const JUDGE: Field = byte("judge", 0x21, Names(JUDGES));
-const MUSIC: Field = byte("music", 0x26, UpTo(255));
+pub(super) const MAX_PLAYERS: Field = byte("player_units", 0x20, UpTo(8));
+pub(super) const PLAYER_FACING: Field = byte("player_facing", 0x08, Names(DIRECTIONS));
+pub(super) const JUDGE: Field = byte("judge", 0x21, Names(JUDGES));
+pub(super) const MUSIC: Field = byte("music", 0x26, UpTo(255));
 /// Read at 08013EF8, which writes the goal of the battle with entries 15 to 18 of `archives/archive_12`,
 /// and by event command 6d. Only Snowball Fight has 5, which shows the words of `defeat_all`.
 const OBJECTIVES: &[(u32, &str)] = &[(0, "defeat_leader"), (1, "defeat_all"), (2, "survive"), (3, "destroy_targets"), (5, "snowball")];
-const OBJECTIVE: Field = byte("objective", 0x22, Named(OBJECTIVES));
+pub(super) const OBJECTIVE: Field = byte("objective", 0x22, Named(OBJECTIVES));
 /// A list of places.
 struct List {
     name: &'static str,
@@ -51,7 +51,7 @@ const CLAN_PLACES: List =
 const JUDGE_PLACE: List =
     List { name: "judge_place", slot: 3, link: 0x1c, count: None, allowed: 1..=1, example: "one place such as \"3,12\"" };
 
-const FIELDS: &[Field] = &[
+pub(super) const FIELDS: &[Field] = &[
     byte("character", 0x00, UpTo(94)),
     byte("job", 0x01, UpTo(LAST_JOB)),
     byte("second_job", 0x02, UpTo(LAST_JOB)),

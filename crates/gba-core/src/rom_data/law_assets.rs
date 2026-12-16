@@ -22,7 +22,7 @@ const DAYS: usize = 20;
 pub const CALENDAR_REST: u32 = CALENDAR + 2 * DAYS as u32;
 
 /// Commands of the battle menu, from 1, in the order of the list at 086E6DBC. A law names them.
-const COMMANDS: [&str; 73] = [
+pub(super) const COMMANDS: [&str; 73] = [
     "item", "battle_tech", "chivalry", "fighter_tech", "dragon_tech", "sacred_tech", "lunge_tech",
     "spellblade_tech", "white_magic", "black_magic", "blue_magic", "red_magic", "time_magic", "summon_magic",
     "spirit_magic", "ninja_skill", "phantasm_skill", "sagacity_skill", "alchemy_skill", "hunt", "defend",
@@ -90,7 +90,7 @@ const PARAMETERS: std::ops::Range<usize> = 0x05..0x0c;
 const RED_CARD: usize = 0x0c;
 const CATEGORY: usize = 0x0e;
 /// When the judge shows the red card at once. 2 does the same as 3.
-const RED_CARDS: [(u8, &str); 3] = [(0, "never"), (1, "knock_out"), (3, "knock_out_or_steal")];
+pub(super) const RED_CARDS: [(u8, &str); 3] = [(0, "never"), (1, "knock_out"), (3, "knock_out_or_steal")];
 const LAST_RANK: u8 = 7;
 const LAST_CATEGORY: u8 = 9;
 
@@ -146,6 +146,11 @@ fn word(parameters: Parameters, code: u8) -> Option<&'static str> {
         Statuses => STATUSES.get(usize::from(code)).copied(),
         None | Amount => Option::None,
     }
+}
+/// The words of `forbids` with their numbers, for the test of published names.
+#[cfg(test)]
+pub(super) fn check_words() -> impl Iterator<Item = (u32, &'static str)> {
+    CHECKS.iter().map(|check| (check.0.into(), check.1)).chain([(RACES_CHECK.into(), MONSTERS)])
 }
 fn known(parameters: Parameters) -> &'static [&'static str] {
     match parameters {

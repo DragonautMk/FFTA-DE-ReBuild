@@ -440,3 +440,21 @@ fn choices_and_winners_belong_to_the_profile() {
     let error = check_new(&folder.join("hats")).err().unwrap();
     assert!(error.contains("with level = hard: data/items.json"), "{error}");
 }
+
+/// Frozen with release 1.3.0. A later level gets its own sample, and this one keeps loading.
+#[test]
+fn version_1_description_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/mods/api-1");
+    let manifest = layer(&folder, true).unwrap().manifest;
+    assert_eq!((manifest.api, manifest.requires.len(), manifest.incompatible.len()), (1, 3, 2));
+    assert_eq!((manifest.changes.len(), manifest.options[0].choices.len()), (19, 2));
+    assert_eq!(manifest.requires[2].source.as_deref(), Some("https://example.com/someone/red-shoes"));
+}
+
+/// `published_names.txt` has one part for each level, so new names cannot come without a new level.
+#[test]
+fn published_names_reach_the_current_level() {
+    let levels = include_str!("../fixtures/assets/published_names.txt").lines().filter_map(|line| line.strip_prefix("# Mod API "));
+    let levels: Vec<i64> = levels.map(|line| line.split(',').next().unwrap().parse().unwrap()).collect();
+    assert_eq!(levels, (1..=mod_info::MOD_API).collect::<Vec<_>>());
+}

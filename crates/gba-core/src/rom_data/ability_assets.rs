@@ -23,7 +23,7 @@ pub(super) const RACES: [&str; 23] = [
     "toughskin", "tonberry", "panther", "malboro", "floateye", "undead", "fairy", "biskmatar", "runeseeker",
     "totema", "li_grim", "judge",
 ];
-const KINDS: [&str; 6] = ["unused", "action", "reaction", "support", "monster_action", "combo"];
+pub(super) const KINDS: [&str; 6] = ["unused", "action", "reaction", "support", "monster_action", "combo"];
 pub const REACTION: u8 = 2;
 pub const SUPPORT: u8 = 3;
 

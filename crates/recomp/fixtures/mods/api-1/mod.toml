@@ -1,0 +1,21 @@
+# Frozen: every field of mod API 1, as published with release 1.3.0.
+id = "every-field"
+api = 1
+name = "Every field"
+version = "1.2.3"
+author = "Somebody"
+description = "Sample with every field"
+game = "eur"
+requires = ["big-heads", "small-hats >= 1.1, < 2", { mod = "red-shoes = 1.2", source = "https://example.com/someone/red-shoes" }]
+after = ["blue-sky"]
+incompatible = ["no-heads", "old-hats < 2"]
+changes = [
+  "abilities", "battles", "characters", "clans", "events", "font", "interface", "items", "jobs", "laws", "maps",
+  "missions", "music", "portraits", "sounds", "sprites", "status", "texts", "unit_colors",
+]
+source = "https://example.com/somebody/every-field"
+
+[[options]]
+id = "prices"
+name = "Prices"
+choices = [{ id = "low", name = "Low" }, { id = "lower", name = "Very low" }]

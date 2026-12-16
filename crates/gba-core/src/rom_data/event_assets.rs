@@ -23,7 +23,7 @@ const LAST: [u8; 4] = [0x02, 0x17, 0x18, 0x19];
 /// Name and arguments of each command, by its number. An argument is a byte unless its kind says
 /// otherwise: `s` signed byte, `h` 16 bits, `i` signed 16 bits, `to` label, `cell` map cell,
 /// `text` line, `place` of a window, `a/b` two values in one byte, the low one first.
-const COMMANDS: [(&str, &str); 115] = [
+pub(super) const COMMANDS: [(&str, &str); 115] = [
     ("start", "task label:to"),
     ("run", "label:to"),
     ("end", ""),
@@ -142,7 +142,7 @@ const COMMANDS: [(&str, &str); 115] = [
 ];
 
 /// Where the window of a line stands, as the commands write it.
-const PLACES: [(u8, &str); 5] = [(0x80, "top_left"), (0x82, "top_right"), (0x90, "bottom_left"), (0x92, "bottom_right"), (0xa4, "auto")];
+pub(super) const PLACES: [(u8, &str); 5] = [(0x80, "top_left"), (0x82, "top_right"), (0x90, "bottom_left"), (0x92, "bottom_right"), (0xa4, "auto")];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {

@@ -1,12 +1,11 @@
 # Making mods: what works today
 
-Status on December 15, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
+Status on December 16, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-This is an early version. Starting with 1.3.0, releases include the mod tools.
-Field names can still change until the first public release that accepts mods. From then on they are
-[permanent](asset_pack.md#compatibility-rules).
+You need release 1.3.0 or later. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+that release: a mod that loads today keeps loading in later versions.
 
 ## What you can change
 
@@ -48,7 +47,7 @@ Every field is in the [format reference](asset_pack.md).
 
 ## Make a mod
 
-You need the `recomp` program and your own EUR ROM.
+You need the `recomp` program, which is in the folder of the game, and your own EUR ROM.
 
 1. **Prepare the game data** (once). The command prints where it put the dataset, a folder that
    contains `manifest.toml`.
@@ -514,7 +513,7 @@ It rises when the files or `mod.toml` gain something new.
 
 | Level | What it brought |
 |---|---|
-| 1 | Everything in this guide |
+| 1, from release 1.3.0 | Everything in this guide |
 
 - Write `api` with the level of the game you test with.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

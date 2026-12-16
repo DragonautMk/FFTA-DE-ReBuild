@@ -20,7 +20,7 @@ it there; do not copy reports. Contract: [asset pack and text format](../asset_p
 Rules that hold for every step:
 
 - A mod depends on layer 2 only. Layers 1 and 3 can change without breaking it.
-- Layer 2 follows the four [compatibility rules](../asset_pack.md#compatibility-rules).
+- Layer 2 follows the [compatibility rules](../asset_pack.md#compatibility-rules).
 - An unedited export must build a pack that serves the original bytes.
 - Original game code still reads GBA-format bytes. The pack serves them until a native
   routine replaces that code, so new capabilities arrive system by system (AP-8).
@@ -202,7 +202,8 @@ Compatibility, required before mods are public:
 - [x] Keep one frozen sample mod per published schema and load it in a test.
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
-- [ ] Freeze names and entry numbers, then announce version 1 as public.
+- [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
+  [1,116 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

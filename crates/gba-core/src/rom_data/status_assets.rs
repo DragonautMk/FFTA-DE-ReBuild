@@ -20,7 +20,7 @@ pub const STATUSES: [&str; 44] = [
 /// Rows after the actions: the code of the last action reads the first row of the reactions' table,
 /// and no reaction has number 0.
 const FIRST_REACTION: usize = 93;
-const REACTIONS: [&str; 15] = [
+pub(super) const REACTIONS: [&str; 15] = [
     "last_quicken", "last_haste", "last_berserk", "catch", "reflex", "block_arrows", "strikeback", "counter",
     "return_fire", "bonecrusher", "return_magic", "dragonheart", "damage_to_mp", "auto_regen", "absorb_mp",
 ];
