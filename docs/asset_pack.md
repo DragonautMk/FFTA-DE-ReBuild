@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,309 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,318 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
 
@@ -478,6 +478,55 @@ After the mission the game draws one candidate from a list. The clan needs a fre
 
 The percentages are for an ordinary mission. Some mission items add 5 to 20 points to every
 candidate. The "Wanted" and "Help?" missions, 123 to 127 and 360 to 364, double every weight.
+
+`data/recruits.json`, schema `ffta-recruits-1`, came with mod API 2. It changes the candidates of the first five rows of this table.
+Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels above the clan and with two abilities:
+
+```json
+{
+  "schema": "ffta-recruits-1",
+  "lists": {
+    "human": { "04": { "chance": 40, "level": 5, "abilities": ["First Aid", "Nurse"] } }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Label: the original job or character |
+| `chance` | Out of 100 in an ordinary mission. What the list leaves below 100 is the chance that nobody comes; above 100 is an error |
+| `character` | `none`, or a name of the third and fourth row of the table, such as `eldena` or `ritz` |
+| `job` | Job number, 2 to 43. It also decides the race |
+| `level` | Added to the average level of the clan, from -3 to 99 |
+| `abilities` | Two at most, already mastered, by their English names. They must belong to the race of the job |
+
+- The export shows how many candidates each list has, from 1 to 26. Their number cannot change: use chance 0 for those you do not want.
+- A new job of another race needs its `abilities` too, even if empty.
+- `ezel`, `babus`, `ritz`, `shara` and `cid` have their own job and abilities, so leave out both fields.
+- A mission chooses its list with [`recruit`](#change-a-job-ability-or-mission).
+
+### A new game
+
+`data/new_game.json`, schema `ffta-new-game-1`, came with mod API 2. It holds what the clan owns when a new game starts:
+
+```json
+{
+  "schema": "ffta-new-game-1",
+  "gil": 20000,
+  "items": { "0001": 1, "0362": 20, "0373": 0 }
+}
+```
+
+| Field | Meaning | Original |
+|---|---|---|
+| `gil` | 0 to 99,999,999 | 5,000 |
+| `items` | Copies of each item, by item number, 0 to 99 | `0362` 10, `0367` 4, `0373` 4, `0375` 2 |
+
+- Items that you do not write keep the original number; 0 takes one away.
+- The bag counts also what the units wear, so a weapon of a starting unit shows more copies than this number.
+- The **units of a new game** are those of battle `0028` in [`data/battles.json`](#change-the-units-of-a-battle): change them or add more,
+  on free ground.
+- Saved games do not change.
 
 ### Story characters
 
@@ -1628,6 +1677,15 @@ numbered `25` was not. Foods and dispatch chances were read in the code (`080CFD
 `080635A4` turns on the event of the one that was read. Seen in saved EUR games on Linux, each next to the original: a new rumor in place
 `0010` with its title, text and NEW; a second one that came only after reading it, while another one ended; one for Sprohm that was there
 and not in Baguba Port; one switched off. Conditions on counters were only read in the code.
+
+**Recruits.** Table at `086E92DC`, 160 rows of 12 bytes, drawn by `080D5F3C`. In a saved EUR game, Linux, every mission had the list
+`human` and its only candidate was place `11`, changed from Soldier to Paladin with level 5 and two abilities. After White Flowers a level 9
+Paladin asked to join a clan of average level 4, and joined with both abilities mastered.
+Other lists and characters were not tried with an edit.
+
+**New game.** The gil is a constant read at `080098F8`. The game gives its four items in code, so a pack with edited `items` adds a
+small routine that `080097F0` calls and that gives the new list. Seen from the start of a new EUR game on Linux, with translated code and with
+the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
 
 **Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
 the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow

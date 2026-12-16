@@ -1,0 +1,22 @@
+{
+  "schema": "ffta-recruits-1",
+  "lists": {
+    "human": {
+      "01": {
+        "name": "Soldier",
+        "chance": 20,
+        "character": "none",
+        "job": 3,
+        "level": -1,
+        "abilities": [
+          "First Aid"
+        ]
+      }
+    },
+    "advanced_jobs": {
+      "26": {
+        "character": "ritz"
+      }
+    }
+  }
+}

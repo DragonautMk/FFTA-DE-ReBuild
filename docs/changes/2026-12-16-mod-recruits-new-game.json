@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "date": "2026-12-16",
+ "slug": "mod-recruits-new-game",
+ "title": "Mods can change who may ask to join and what a new game starts with",
+ "kind": "added",
+ "platforms": ["Linux", "Windows"],
+ "changes": [
+  "New file `data/recruits.json`, part of mod API 2 with the new area `recruits`: chance, character, job, level and abilities of the 136 candidates in the 21 lists that missions use.",
+  "New file `data/new_game.json`, part of mod API 2 in the area `progress`: the gil and the items of a new game. The starting units were already editable as battle `0028`.",
+  "In packages with translated code, the code that a mod pack adds to the cartridge runs in the interpreter instead of stopping the game.",
+  "Developers: `RECOMP_DUMP_PPU` also saves the main memory of the game."
+ ],
+ "validation": [
+  "`recomp` and `gba-core` unit tests on Linux.",
+  "An unedited export builds an empty pack. The examples of the guide build.",
+  "Linux, saved EUR game: an edited recruit asked to join after a mission, with the edited job, level and abilities.",
+  "Linux, new EUR game from the start, with translated code and with the interpreter: edited gil, items and starting units, next to the original."
+ ],
+ "limitations": [
+  "Recruits were tried in game with the list `human` only.",
+  "Not tried on real Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/new_game_assets.rs",
+  "crates/gba-core/src/rom_data/new_game_assets_tests.rs",
+  "crates/gba-core/src/rom_data/published_names.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/recruit_assets.rs",
+  "crates/gba-core/src/rom_data/recruit_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-new-game-1/data/new_game.json",
+  "crates/recomp/fixtures/assets/ffta-recruits-1/data/recruits.json",
+  "crates/recomp/fixtures/assets/published_names.txt",
+  "crates/recomp/fixtures/mods/api-2/mod.toml",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/main.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": ["docs/changes/2026-12-16-mod-rumors.json"]
+}

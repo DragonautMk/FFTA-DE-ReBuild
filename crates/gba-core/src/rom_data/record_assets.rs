@@ -388,7 +388,7 @@ const UNIT_PALETTES: &[&str] = &["blue", "red", "green"];
 const CHANGES: &[&str] = &["none", "add", "subtract", "set"];
 /// First row of a list of candidates at 086E92DC, drawn by weight after the mission. The last row
 /// of a list offers nobody. `from_items` leaves the choice to the mission items used.
-const RECRUITS: &[(u32, &str)] = &[
+pub(super) const RECRUITS: &[(u32, &str)] = &[
     (0, "from_items"),
     (1, "default"),
     (3, "human"),

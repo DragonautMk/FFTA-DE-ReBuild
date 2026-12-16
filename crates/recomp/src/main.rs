@@ -766,7 +766,7 @@ fn dump_memory(m: &Machine) -> Result<(), String> {
     if let Some(prefix) = std::env::var_os("RECOMP_DUMP_PPU") {
         let prefix = prefix.to_string_lossy();
         for (kind, memory) in
-            [("oam", &m.bus.oam[..]), ("vram", &m.bus.vram[..]), ("pal", &m.bus.palette[..]), ("io", &m.bus.io[..])]
+            [("ewram", &m.bus.ewram[..]), ("oam", &m.bus.oam[..]), ("vram", &m.bus.vram[..]), ("pal", &m.bus.palette[..]), ("io", &m.bus.io[..])]
         {
             std::fs::write(format!("{prefix}.{kind}"), memory).map_err(|e| e.to_string())?;
         }
@@ -3079,7 +3079,9 @@ fn run_frame_native_traced(
                 NativeDispatch::Native
             }
             None => {
-                if NO_INTERP.load(std::sync::atomic::Ordering::Relaxed) {
+                // Code past the cartridge comes from a mod, so no translation can have it.
+                let of_mod = key >> 24 == 9;
+                if !of_mod && NO_INTERP.load(std::sync::atomic::Ordering::Relaxed) {
                     eprintln!(
                         "DEFECT: full recomp missing native code at {:08x} ({}) — this \
 code path is not covered by the package's translation. Report this address to the \

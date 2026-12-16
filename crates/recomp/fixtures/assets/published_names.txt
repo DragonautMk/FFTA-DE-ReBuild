@@ -1313,3 +1313,12 @@ rumors.told_from = number at 02:0 width 16
 rumors.told_from_value = number x1 at 04:0 width 8
 rumors.told_until = number at 05:0 width 16
 rumors.told_until_value = number x1 at 07:0 width 8
+new game file: gil
+new game file: items
+recruits file: lists
+recruit: name
+recruit: chance
+recruit: character
+recruit: job
+recruit: level
+recruit: abilities

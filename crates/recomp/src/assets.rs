@@ -24,7 +24,9 @@ use gba_core::rom_data::records4::Records4;
 use gba_core::rom_data::metadata12::Metadata12;
 use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::law_assets::{self, Laws};
+use gba_core::rom_data::new_game_assets::{self, NewGame};
 use gba_core::rom_data::progress_assets::{self, Progress};
+use gba_core::rom_data::recruit_assets::{self, Recruits};
 use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
@@ -155,6 +157,15 @@ impl Dataset {
     }
     pub fn export_progress(&self) -> Result<Progress, String> {
         self.progress()?.export(|entry| self.clan_title(entry))
+    }
+    /// Who can join after a mission.
+    fn recruits(&self) -> Result<recruit_assets::Table, String> {
+        let tables = self.manifest.spans(&self.directory, "gameplay.grouped-selection-tables")?;
+        let rows = tables.iter().find(|(at, _)| *at == recruit_assets::SOURCE);
+        recruit_assets::Table::new(rows.map_or(&[], |rows| &rows.1))
+    }
+    pub fn export_recruits(&self) -> Result<Recruits, String> {
+        self.recruits()?.export(&self.ability_lists)
     }
     pub fn maps(&self) -> Result<&Maps, String> {
         if self.maps.get().is_none() {
@@ -680,6 +691,13 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             None
         }
     };
+    if edits.new_game != NewGame::default() {
+        parts.push(new_game_assets::build(&edits.new_game, &mut extension));
+    }
+    if edits.recruits != Recruits::default() {
+        let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
+        parts.push(dataset.recruits().map_err(|e| vec![e]).and_then(|table| table.build(&names, &edits.recruits)));
+    }
     if !edits.audio.is_empty() {
         let audio = dataset.audio().map_err(|e| vec![e])?;
         parts.push(audio.build(&edits.audio, &mut extension));

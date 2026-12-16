@@ -19,6 +19,8 @@ that release: a mod that loads today keeps loading in later versions.
 | Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
 | Laws | 85 laws, 140 days | What each law forbids or that it forbids nothing, when a red card comes, its law cards, which laws each day has |
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
+| Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
+| New game | Gil, items and units | What the clan has at the start |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -387,6 +389,37 @@ In `data/missions.json`:
 - `recruit` chooses the list of units who may ask to join. It is a chance, not a promise: the
   `human` list offers someone about half of the time. The clan also needs a free place.
 
+### Who may ask to join
+
+Make the Paladin of the `human` list more likely, stronger and already trained, in `data/recruits.json`:
+
+```json
+{
+  "schema": "ffta-recruits-1",
+  "lists": {
+    "human": { "04": { "chance": 40, "level": 5, "abilities": ["First Aid", "Nurse"] } }
+  }
+}
+```
+
+`level` is added to the average of the clan. The chances of a list make 100 at most, and what is missing is the chance that nobody
+comes. The file needs `api = 2`. [Lists and rules](asset_pack.md#recruits).
+
+### The start of a new game
+
+More gil and 20 Potions, in `data/new_game.json`:
+
+```json
+{
+  "schema": "ffta-new-game-1",
+  "gil": 20000,
+  "items": { "0362": 20 }
+}
+```
+
+The file needs `api = 2` and changes only new games. The starting units are in battle `0028` of
+[`data/battles.json`](asset_pack.md#change-the-units-of-a-battle). [Details](asset_pack.md#a-new-game).
+
 ### A chain of missions
 
 Finishing mission *N* turns on story event 767 + *N*. To offer mission 260 only after
@@ -556,7 +589,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
@@ -663,7 +696,7 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
 `abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
-`music`, `portraits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
+`music`, `portraits`, `recruits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
 many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.

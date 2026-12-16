@@ -331,6 +331,18 @@ fn version_1_ability_list_mod_still_loads() {
     }
 }
 
+#[test]
+fn version_1_recruit_and_new_game_mods_still_load() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
+    let start = read_edits(&fixtures.join("ffta-new-game-1")).unwrap().new_game;
+    assert_eq!((start.gil, start.items["0001"]), (Some(800), 3));
+    let recruits = read_edits(&fixtures.join("ffta-recruits-1")).unwrap().recruits;
+    let first = &recruits.lists["human"]["01"];
+    assert_eq!((first.chance, first.level, first.job, first.character.as_deref()), (Some(20), Some(-1), Some(3), Some("none")));
+    assert_eq!((first.name.as_deref(), first.abilities.as_deref()), (Some("Soldier"), Some(&["First Aid".to_string()][..])));
+    assert_eq!(recruits.lists["advanced_jobs"]["26"].character.as_deref(), Some("ritz"));
+}
+
 /// Frozen like the others: every field and every table.
 #[test]
 fn version_1_progress_mod_still_loads() {

@@ -2,7 +2,7 @@
 //! name and its meaning. The list is `crates/recomp/fixtures/assets/published_names.txt`.
 use super::{ability_assets, battle_assets, event_assets, instrument_assets, item_assets, law_assets, map_assets, palette_assets};
 use super::{font_assets, icon_assets, map_motion_assets, portrait_assets, sprite_assets};
-use super::{progress_assets, record_assets, status_assets, text_assets};
+use super::{new_game_assets, progress_assets, record_assets, recruit_assets, status_assets, text_assets};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 
@@ -30,6 +30,9 @@ fn structures() -> Vec<String> {
         fields::<progress_assets::Title>("clan title"),
         fields::<progress_assets::Town>("town"),
         fields::<progress_assets::Food>("monster food"),
+        fields::<new_game_assets::NewGame>("new game file"),
+        fields::<recruit_assets::Recruits>("recruits file"),
+        fields::<recruit_assets::Candidate>("recruit"),
         fields::<status_assets::StatusRules>("status rules file"),
         fields::<status_assets::Rule>("status rule"),
         fields::<ability_assets::ListEdits>("ability lists file"),
