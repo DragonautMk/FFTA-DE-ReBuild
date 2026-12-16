@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "event-choice-result",
+  "title": "Distinguish the question result from the if_answer branch",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Correct the ask and if_answer descriptions, document the previously omitted command 71 and reconcile the event table with the full EUR archive. Preserve existing event tokens."
+  ],
+  "validation": [
+    "Checked all 115 command names, arguments and widths, 35,048 instructions and the sole physical 71 target. The corrected synthetic model passed 256 launches, 360 input cases, 1,792 cases for each branch and three callback scenarios."
+  ],
+  "limitations": [
+    "Two preliminary model attempts mishandled the link register across separate callback invocations. The corrected model stubs allocation, UI refresh and sound. Default choices, full dialogue flow, other writers, gameplay, other regions and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

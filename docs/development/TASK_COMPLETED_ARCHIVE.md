@@ -31283,3 +31283,52 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: EUR opcode 60 handler, zero-HP and flag filters, task/effect/message and actor cleanup, unit flag 0x0100 link and 105 physical instructions in 53 programs documented; event token preserved. The census retains 20 other command gaps.
 - Evidence: `docs/rom_data_scripts.md#zero-hp-actor-cleanup-command-60-eur`; `docs/changes/2026-12-15-event-zero-hp-actor-cleanup.json`; EUR decode `4b595io7`/`p0gnsh0_`, synthetic proof `3fv9q1bg` PASS.
 - Limits: getter, actor, allocator, effect, camera and UI helpers are modeled as stubs; actual actor lists, text, visuals, timing, reachability, edited events, gameplay, regional equivalence, Windows and devices remain open. DREF2 remains partial.
+
+### RELEASE-130
+
+- Outcome: completed
+- Verified criteria: v1.3.0 published as latest; tag resolves to `b82fcc0d`. Notes and all 19 public asset sizes and SHA-256 digests match; public checksum manifest matches. Main advanced to `90ef8836` with release metadata.
+- Evidence: `docs/changes/2026-12-15-{verify-release-1-3-0,publish-release-1-3-0}.json`, `stage/release-1.3.0/release-assets`, GitHub release v1.3.0.
+- Limits: native Windows, physical Steam Deck and Android device gameplay/keyboard remain unverified; some automatic tests were ignored. APK signer matches the previous preview.
+
+### CLEANUP-20261215
+
+- Outcome: completed
+- Verified criteria: removed the clean v1.3.0 worktree (72,736,768 bytes on tmpfs) and nine superseded copies from seven PASS units (212,623,360 allocated bytes on internal storage, 69,632 bytes of cleanup receipts). All 19 staged v1.3.0 and 18 v1.2.2 assets match the public SHA-256 digests and sizes after retirement. Save-titles catalog compact found zero candidates.
+- Evidence: `stage/release-1.3.0/{worktree-cleanup,cleanup-duplicates-review,cleanup-duplicates-result}.json` and per-unit `retired-release-artifacts.json`. Both release checksum manifests pass. Leases and host checks found no visible consumers.
+- Limits: unreadable processes remain unknown. Excluded Windows v1.2.2 antivirus review, offline target/out, other worktrees, private data, active and retained diagnostics, hot datasets, toolchains and shared caches.
+
+### DREF2-04-SCRIPT-4E-52
+
+- Outcome: completed
+- Verified criteria: documented EUR battle event handlers 4E–52, operands, waits, actor filters, name choice, map-height targets, roster writes and objective text/jump selectors. Preserved published tokens. 268 physical commands in 131 programs and all 442 encounter objectives checked.
+- Evidence: `docs/rom_data_scripts.md#battle-event-commands-4e-through-52-eur`, `docs/rom_data_maps.md#battle-header-fields`, `docs/changes/2026-12-16-event-battle-commands.json`; local `dref2-script51-*` context z341wd_y and models q_aaktti/kzlohg_9/lg24ff2t PASS.
+- Limits: selected helpers stubbed. Full lists, actual actors, exact visuals, timing, complete external writes, edited events, gameplay, other regions, Windows and devices remain open. DREF2 remains partial.
+
+### DREF2-04-SCRIPT-71
+
+- Outcome: completed
+- Verified criteria: all 115 event command names, arguments and widths, all physical counts and the omitted 71 target checked. Documented game bytes 19 and 13, ask input and distinct zero-choice and if_answer jumps. Preserved published tokens. Fifteen gaps remain.
+- Evidence: `docs/rom_data_scripts.md#question-results-and-branches-6e-and-71-eur`, `docs/changes/2026-12-16-event-choice-result.json`. Local dref2-script71 audit qz0mue6p, order 021y62o4, choiceproof bg4z0z9s PASS. Prior model failures 85lggv9m and j_r9oy4u retained, resolved by modeling the final nested BL and fresh callback return.
+- Limits: selected callback states and inputs, stubbed allocation, sound and UI refresh. Initial choice, other writers, real UI and event flow, edited events, gameplay, other regions and devices remain open. DREF2 is partial.
+
+### DREF2-04-SCRIPT-62-63
+
+- Outcome: completed
+- Verified criteria: linked EUR script command 62 to all 25 E605 descriptors and identified six fields, the image-24 input gate, completion flag and command 63 setup and countdown. Both physical programs checked. Preserved published tokens and four packed values.
+- Evidence: `docs/rom_data_scripts.md#background-images-62-and-63-eur`, `docs/rom_data_graphics.md#e605-european-background-effect-graphics-bank`, `docs/changes/2026-12-16-event-background-images.json`. Local dref2-script62 joins t6klwzir and model 4ou1x9rv PASS.
+- Limits: synthetic inputs, external services stubbed, only valid descriptors consumed. Live producers and selector domain, ordinary and generated transfers, visuals, edited events, gameplay, other regions and devices remain open. DREF2 is partial.
+
+### DREF2-04-SCRIPT-0A-0B
+
+- Outcome: completed
+- Verified criteria: both EUR event handlers, copied OBJ setter, mode write, alpha targets, interpolation and completion documented. Existing asset keys retained. All 71 physical uses located in the same nine programs.
+- Evidence: `docs/rom_data_scripts.md#sprite-mode-and-alpha-commands-0a-and-0b-eur`, `docs/changes/2026-12-16-event-sprite-alpha.json`; local dref2-script0a context aisphyic and model 090lo__3 PASS.
+- Limits: separate render stages, original copied source, synthetic objects and stubbed lookup and task services. Actual UI, other paths, mutable code, invalid actors, edits, gameplay, other regions and devices remain open. DREF2 is partial.
+
+### DREF2-04-SCRIPT-TAIL
+
+- Outcome: completed
+- Verified criteria: documented the last 11 command roles (39 physical uses) including task removal, cell selection, primary battle loading, particle modes, shake, animation hold, judge placement, actor effect and delayed link reset. Verified the full 115-entry guide against the EUR widths and asset names. The 21 entries clarified since d75ebda1 cover 431 of 35,048 instructions.
+- Evidence: `docs/rom_data_scripts.md#event-command-coverage-and-open-questions`, `docs/changes/2026-12-16-event-tasks-placement-effects.json`. Local dref2-scripttail census q0vf_6uy, models lyvs65bl/yr3q7bd5/xomiv2om/0x5bx6i5 and final audit p6uj_g1b PASS. Use xomiv2om for one-based header counts. Audit attempts wlmtwyky and madpspsz retained, superseded by comparing the live guide to the previous table including partial wording for 0B.
+- Limits: selected EUR paths and synthetic memory with external services stubbed. Physical order, visual identities, live actors, slot exhaustion, edited-event safety, link sessions, devices and gameplay remain unverified. DREF2 is partial.

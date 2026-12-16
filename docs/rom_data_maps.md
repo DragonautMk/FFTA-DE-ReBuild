@@ -279,17 +279,39 @@ Read on 2026-12-14 in the EUR code and checked with edits in `recomp runc`. Head
 | `+10`, `+0C` | Places of the player's units and their number; the first free one is taken | `080BD026` |
 | `+14`, `+0D` | Random places for a clan met on the world map; a 16-bit mask avoids repeats | `0812874C` |
 | `+18`, `+0E` | As `+10`, for the second console (variable 13 set and bit 3 of `030028A0`) | `080BCFE4` |
-| `+1C` | Place of the judge | `080CBE6C`, `080CBEA8` |
+| `+1C` | Default judge cell. [Event flag `0x253`](rom_data_scripts.md#judge-placement-and-entrance-5d-and-5e) selects the scripted cell instead. | `080CBE6C`, `080CBEA8` |
 | `+20` | Most units the player can bring | `080BCA7C`, `0802CD68` |
 | `+21` | Judge: 0 none, or unit 1 to 4 of battle 29 | `0812F6E0`, `080D27BA` |
-| `+22` | Not settled; nonzero skips some event steps | `08013EFA`, `081277CA` |
+| `+22` | Battle objective shown at the start. Only 0 takes the `if_defeat_leader` jump. | `08013EFA`, `081277CA` |
 | `+26` | Song, when the event gives `FF` | `081271DA` |
 
 Unit templates have the cell at `+05`, `+06` and the direction at `+07`, copied to unit `+F6..+F8`: 0 down-left, 1
 up-left, 2 up-right, 3 down-right on the screen. 2,843 of the 2,850 units stand on plain cells of their map.
 
-`02002170` holds two battle numbers. With the second one set, as in clan fights, units and song come from it and
-everything else from the first. `080CE18C` fills at most 12 units from `02002FC4`.
+`02002170` and `02002172` hold the primary and secondary battle numbers.
+When the secondary number is nonzero, [command 4E](rom_data_scripts.md#load-battle-units-4e)
+takes unit templates from the secondary header and placement pairs from the
+primary. The song and objective readers also use the secondary header when
+present. [Command 4A](rom_data_scripts.md#primary-battle-units-4a)
+uses the primary header even with a secondary battle. The battle list
+at `02002FC4` has 12 slots.
+
+The [event command](rom_data_scripts.md#commands-by-name) and objective
+text paths both call `0800A110` to select the header. The table gives the
+values in the 442 EUR headers and the text indices on the objective branch
+at `08013EE4`. Other event branches can select other messages. Winning the
+battle still depends on the event script.
+
+| `+22` | Published `objective` | Text index | Headers |
+|---|---|---:|---:|
+| 0 | `defeat_leader` | 15 | 239 |
+| 1 | `defeat_all` | 16 | 196 |
+| 2 | `survive` | 17 | 1 |
+| 3 | `destroy_targets` | 18 | 5 |
+| 5 | `snowball` | 16 | 1 |
+
+The EUR model in `dref2-script51-actorproof-q_aaktti` checked both branches
+against every header. It did not run the battles.
 
 ## Scope and remaining sources
 

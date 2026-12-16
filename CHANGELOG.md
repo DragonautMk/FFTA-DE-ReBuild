@@ -9,3 +9,8 @@ Each line links its record and the full text in the monthly history
 - 2026-12-16 — Two mods can use the same number for a new instrument ([record](docs/changes/2026-12-16-mod-instrument-numbers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — The test of published names covers every file of a mod ([record](docs/changes/2026-12-16-mod-field-names-guarded.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Mods can change how the clan grows and what towns offer ([record](docs/changes/2026-12-16-mod-clan-growth.json), [details](docs/changelog/2026-12.md))
+- 2026-12-16 — Document task removal, unit placement, judge entry and scene effects ([record](docs/changes/2026-12-16-event-tasks-placement-effects.json), [details](docs/changelog/2026-12.md))
+- 2026-12-16 — Explain sprite modes and both alpha targets in event scripts ([record](docs/changes/2026-12-16-event-sprite-alpha.json), [details](docs/changelog/2026-12.md))
+- 2026-12-16 — Distinguish the question result from the if_answer branch ([record](docs/changes/2026-12-16-event-choice-result.json), [details](docs/changelog/2026-12.md))
+- 2026-12-16 — Explain battle event commands 4E through 52 and objective selection ([record](docs/changes/2026-12-16-event-battle-commands.json), [details](docs/changelog/2026-12.md))
+- 2026-12-16 — Connect event commands 62 and 63 to the background image bank ([record](docs/changes/2026-12-16-event-background-images.json), [details](docs/changelog/2026-12.md))

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "event-sprite-alpha",
+  "title": "Explain sprite modes and both alpha targets in event scripts",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Connect command 0A to the copied sprite setter and OBJ mode writes. Explain the two independent alpha targets and completion signal of mosaic while keeping the existing field names."
+  ],
+  "validation": [
+    "Checked all 71 physical uses across nine programs. Synthetic Thumb models passed 512 actor cases, 2,048 attribute writes, two setup commands and 72 interpolation cases with 3,222 updates."
+  ],
+  "limitations": [
+    "Selected draw stages use unmodified copied code, synthetic objects and stubbed lookup and task services. Alternate paths, null actors, modified IWRAM, actual rendering, gameplay, other regions and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "event-background-images",
+  "title": "Connect event commands 62 and 63 to the background image bank",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Explain six fields in four published arguments, the separate script and A-button waits, fade timing and background setup. Link event byte 4 to the existing graphics directory."
+  ],
+  "validation": [
+    "Joined 50 image uses in two physical programs to all 25 graphics descriptors. Synthetic Thumb models passed 2,048 operand cases, 25 descriptor flows, 80 fade boundaries, 40 completion cases and seven setup and countdown cases."
+  ],
+  "limitations": [
+    "Only in-range descriptors were consumed. Allocation, palette and display copying, CpuSet and transfers are stubs. Ordinary and generated runtime coverage, edited events, gameplay, other regions and physical devices remain open."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_graphics.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_graphics.md"
+  ]
+}

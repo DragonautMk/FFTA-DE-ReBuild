@@ -448,7 +448,9 @@ those runs leaves the largest physical lead at `d6abc6..d96838`
 `6cd966..6df2dc` (72,054). Classification of the three ranges
 depends on their original consumers.
 
-At `0812f9dc` the original task reads a message byte at offset 4.
+The [event command 62 trace](rom_data_scripts.md#background-images-62-and-63-eur)
+connects the original task to the event instruction. At `0812F9DC` it
+reads the image index at instruction offset 4, the high byte of `value_2`.
 It stores the corresponding 12-byte row from `3ad318` at task offset
 4. The independently read successor table starts at `3ad444`, so
 the physical directory contains 25 rows. Each row contains a relative

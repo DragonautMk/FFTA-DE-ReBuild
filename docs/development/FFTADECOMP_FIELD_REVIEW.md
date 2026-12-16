@@ -138,6 +138,51 @@ identifies its unit filters, effect, flag write and actor cleanup sequence.
 Keep the existing token for compatibility; actual event and gameplay behavior
 remain unverified.
 
+## Battle event operands
+
+The [EUR command review](../rom_data_scripts.md#battle-event-commands-4e-through-52-eur)
+maps `command_4e` through `command_52` without changing the published tokens.
+Keep `value` and `on` compatible. In `4F`, zero and nonzero `on` filter actors
+differently. In `50`, `value` chooses between mission and clan names. For
+edited events, check available unit slots and distinct placement indices
+before assuming a second encounter is safe to load. Real edits remain untested.
+
+## Choice result and published branch name
+
+The [EUR branch review](../rom_data_scripts.md#question-results-and-branches-6e-and-71-eur)
+shows why the published `if_answer` token cannot be used to infer a dialogue
+reply. Keep it bound to opcode `6E`. The zero-choice branch is `command_71`.
+Swapping the names would change existing event files.
+
+## Packed background image parameters
+
+The [EUR background image trace](../rom_data_scripts.md#background-images-62-and-63-eur)
+connects the four published `command_62` values to six fields. Preserve their
+layout. Changing only a fade duration requires keeping the high byte of
+`value_2` (image index) or `value_4` (script wait). An index above 24
+selects an address outside the known descriptor directory. Check editor
+guidance and validation with the asset owner before changing any schema.
+
+## Sprite mode and alpha argument names
+
+The [EUR alpha trace](../rom_data_scripts.md#sprite-mode-and-alpha-commands-0a-and-0b-eur)
+shows that `mosaic` interpolates two alpha coefficients. Existing files use
+`from` for the first target and `to` for the second. Preserve both fields
+and their order. A tool can label the controls “First alpha target” and
+“Second alpha target” without changing the saved event.
+
+## Event command coverage
+
+The [EUR command guide](../rom_data_scripts.md#event-command-coverage-and-open-questions)
+now describes all 115 entries. Future editor work can use the field
+descriptions while preserving the published names. Two conditions matter
+for placement edits. [Command 33](../rom_data_scripts.md#choose-a-cell-and-facing-33)
+falls back to (0, 0) when every candidate has a matching actor.
+[Command 5D](../rom_data_scripts.md#judge-placement-and-entrance-5d-and-5e)
+stores the judge's cell independently of the flag that enables it.
+Visual identification of particle modes and the held sprite animation,
+actor lifetimes and behavior with exhausted slots still need verification.
+
 ## Equipment list capacity
 
 At commit `f19f0980`, `data/items.json` exposes `type` and `place`; the

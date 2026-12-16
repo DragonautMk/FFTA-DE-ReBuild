@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "event-tasks-placement-effects",
+  "title": "Document task removal, unit placement, judge entry and scene effects",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Explain the remaining eleven event command roles, including the judge coordinate flag, particle modes, shake parameters, sprite hold counter and delayed link reset. Keep all existing event names and argument layouts."
+  ],
+  "validation": [
+    "Matched all 115 entries to command names, arguments and EUR widths, checked 38 links and counted 35,048 instructions across 207 programs. The 21 newly explained or clarified entries account for 431 instructions. Synthetic checks covered all 442 primary headers, 322 default cell pairs, 415 judge creation paths, 256 shake selectors and a 176-update animation state."
+  ],
+  "limitations": [
+    "Selected Thumb paths use synthetic memory and stubbed services. Physical order does not prove execution. The visible effects, missing actors, exhausted slots, live link behavior, edited events, gameplay, other regions and devices still need verification."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_maps.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_maps.md"
+  ]
+}

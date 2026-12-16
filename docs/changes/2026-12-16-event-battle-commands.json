@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "slug": "event-battle-commands",
+  "title": "Explain battle event commands 4E through 52 and objective selection",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document battle unit loading, actor filters, mission and clan name selection, the map-height display and roster reset. Link the objective field to the existing event jump and text selection. Preserve published names and byte layouts."
+  ],
+  "validation": [
+    "Authenticated 268 physical commands in 131 programs and checked all 442 objective fields. Synthetic Thumb models passed 512 battle selections, 256 polls, 7,288 actor cases, 768 name selections, 1,536 presentation cases, completion guards, 6,912 display targets, two endpoints and 50 roster cases."
+  ],
+  "limitations": [
+    "Selected helpers use synthetic inputs or stubs. Live actor lists, exact visual effects, timing, complete external writes, edited-event safety, gameplay, other regions, Windows and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_maps.md",
+    "docs/development/FFTADECOMP_FIELD_REVIEW.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_maps.md"
+  ]
+}

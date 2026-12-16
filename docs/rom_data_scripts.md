@@ -686,7 +686,7 @@ are closed; remaining map/terrain, other assets/GUI/archive/mod work stays open.
 ## Commands by name
 
 The [editable events](asset_pack.md#change-an-event) name each command of the story scripts. The names and
-meanings come from reading the 115 handlers at `3acebc` in the European ROM, on 2026-12-14. Those marked as tried in the
+meanings come from reading the 115 handlers at `3acebc` in the European ROM, reviewed through 2026-12-16. Those marked as tried in the
 [evidence](asset_pack.md#evidence) were also seen in a changed event. A command is its number, then its arguments
 in this order. An argument is one byte unless noted; two names after each other in `walk`, `walk_paths`, `join_paths`,
 `walk_ready_path` and `place_unit` (`side`, `mode`) share one, the first in the low four bits. In `ask`, `kind` is the high bit.
@@ -702,20 +702,20 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `02` | `end` |  | End this task, or the event |
 | `03` | `wait_task` | `task` | Wait for a task |
 | `04` | `wait_tasks` |  | Wait for all tasks |
-| `05` | `command_05` |  | Not identified |
+| `05` | `command_05` |  | [Stop numbered tasks](#stop-numbered-tasks-05) and clear all 16 slots |
 | `06` | `fade` | `kind`, `time`, `light` | Change the light of the screen: `light` 0 is black and 100 normal. Originals use `kind` 49 to darken and 19 to lighten |
 | `07` | `fade_again` |  | Like `fade`, with values of its own |
 | `08` | `blend_on` |  | Set up color blending |
 | `09` | `blend_off` |  | Remove color blending |
-| `0a` | `command_0a` | `unit`, `value` | Not identified |
-| `0b` | `mosaic` | `from`, `to`, `time` | Change a value from one number to another; not identified further |
+| `0a` | `command_0a` | `unit`, `value` | [Set sprite mode](#sprite-mode-and-alpha-commands-0a-and-0b-eur). Originals use 1 for semitransparent and 0 for normal. |
+| `0b` | `mosaic` | `from`, `to`, `time` | [Move both alpha coefficients](#sprite-mode-and-alpha-commands-0a-and-0b-eur) to their targets over `time` updates and wait. |
 | `0c` | `load_scene` | `scene` | Load a map. 0 is the one of the mission |
 | `0d` | `finish_scene` |  | Close the scene |
 | `0e` | `text_layers` | `on` | Make room for text over the map, or remove it |
 | `0f` | `say` | `text`, `unit`, `place` | Show a line with a portrait |
 | `10` | `set_text_time` | `time` (16 bits) | Store a time used by texts; not tried |
 | `11` | `show_text` | `text` | Show a text in the middle |
-| `12` | `ask` | `text`, `kind` | Show a question; `if_answer` reads the reply |
+| `12` | `ask` | `text`, `kind` | Show a question and wait. [Command 71](#question-results-and-branches-6e-and-71-eur) tests the stored choice. |
 | `13` | `command_13` |  | Closes a text |
 | `14` | `command_14` | `value` | Does nothing |
 | `15` | `wait` | `time` | Wait, in sixtieths of a second |
@@ -748,7 +748,7 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `30` | `unit_depth` | `unit`, `kind`, `value` | What stands in front, and whether the unit is visible |
 | `31` | `start_action` | `unit`, `action` (16 bits), `value` | Play an action without waiting |
 | `32` | `restore_palette` | `unit` | Give back the colors of a unit |
-| `33` | `command_33` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5`, `value_6`, `value_7`, `value_8` | Not identified |
+| `33` | `command_33` | `value_1`, `value_2`, `value_3`, `value_4`, `value_5`, `value_6`, `value_7`, `value_8` | [Place a unit](#choose-a-cell-and-facing-33) using three candidate cells and a unit to face |
 | `34` | `choose_unit` | `who`, `place` | Pick the unit 255 (253 to 255), or give a place number to a unit |
 | `35` | `keep_unit` | `place`, `unit` | Give a number from 128 to a unit |
 | `36` | `wait_unit` | `unit` | Wait for a unit |
@@ -771,32 +771,32 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `47` | `camera_to` | `x` (signed, 16 bits), `y` (signed, 16 bits), `kind`, `time` | Move the camera to a point of the map |
 | `48` | `command_48` | `value` | Prepare scene state and choose callback paths; [details](#scene-setup-command-48-eur) |
 | `49` | `battle_screen` | `on` | Start or stop the screen of the battle |
-| `4a` | `command_4a` |  | Not identified |
+| `4a` | `command_4a` |  | [Load primary battle units](#primary-battle-units-4a) and copy their starting cells |
 | `4b` | `play_song` | `song` | Play a song; 255 is the one of the battle |
 | `4c` | `play_sound` | `sound` (16 bits), `player` | Play an effect; `player` 255 is the usual one |
 | `4d` | `fade_song` | `volume`, `time` (16 bits), `players` | Bring the volume to 0–100 in a time. `players` is a set of bits, 1 is the music |
-| `4e` | `command_4e` |  | Not identified |
-| `4f` | `command_4f` | `value`, `on` | Not identified |
-| `50` | `command_50` | `value` | Not identified |
-| `51` | `command_51` |  | Not identified |
-| `52` | `command_52` |  | Not identified |
+| `4e` | `command_4e` |  | [Load battle units](#load-battle-units-4e) from the active encounter or a second encounter |
+| `4f` | `command_4f` | `value`, `on` | [Change selected actors](#select-actors-4f) using different filters for the two actions |
+| `50` | `command_50` | `value` | [Show a mission or clan name](#mission-or-clan-name-50) and wait for the display task |
+| `51` | `command_51` |  | [Move the map-height display off screen](#map-height-display-51) and set a context flag |
+| `52` | `command_52` |  | [Reset battle state](#roster-reset-52) and refill HP and MP in 24 roster slots |
 | `53` | `start_scene` | `event` (16 bits) | Start the story scene that begins with an event |
-| `54` | `command_54` | `value` | Not identified |
-| `55` | `command_55` | `value_1`, `value_2`, `value_3`, `value_4` | Not identified |
-| `56` | `command_56` |  | Not identified |
+| `54` | `command_54` | `value` | [Request a particle effect](#particle-modes-54) or let the current particles finish |
+| `55` | `command_55` | `value_1`, `value_2`, `value_3`, `value_4` | [Start screen shake](#screen-shake-55-and-56) with axes, amplitude, interval and random variation |
+| `56` | `command_56` |  | [Stop screen shake](#screen-shake-55-and-56) on both axes |
 | `57` | `command_57` |  | Start an effect task and wait until it is ready; [details](#effect-task-commands-57-and-58-eur) |
 | `58` | `command_58` |  | Request effect-task closure and wait for its release; [details](#effect-task-commands-57-and-58-eur) |
 | `59` | `aim_effect` | `unit` | The target of the next effect |
 | `5a` | `start_effect` | `effect` | Show the effect of a spell |
 | `5b` | `wait_effect` |  | Wait for its end |
-| `5c` | `command_5c` | `value` (16 bits) | Not identified |
-| `5d` | `command_5d` | `value_1`, `value_2` | Not identified |
-| `5e` | `command_5e` |  | Not identified |
-| `5f` | `command_5f` | `value` | Not identified |
+| `5c` | `command_5c` | `value` (16 bits) | [Start a sprite animation](#sprite-animation-and-hold-time-5c) with a hold count at the final index |
+| `5d` | `command_5d` | `value_1`, `value_2` | [Store the judge's cell](#judge-placement-and-entrance-5d-and-5e) as x and y. Flag `0x253` selects it. |
+| `5e` | `command_5e` |  | [Animate the judge's entrance](#judge-placement-and-entrance-5d-and-5e), creating an actor if needed, and wait |
+| `5f` | `command_5f` | `value` | [Play effect `0x15B` on a selected actor](#actor-effect-5f) and wait |
 | `60` | `command_60` |  | Process selected zero-HP actors with an effect, message and removal; [details](#zero-hp-actor-cleanup-command-60-eur) |
-| `61` | `command_61` |  | Not identified |
-| `62` | `command_62` | `value_1` (16 bits), `value_2` (16 bits), `value_3` (16 bits), `value_4` (16 bits) | Not identified |
-| `63` | `command_63` |  | Not identified |
+| `61` | `command_61` |  | [Clear link state](#link-state-and-delay-61) and delay serial shutdown when game byte 13 equals 1 |
+| `62` | `command_62` | `value_1` (16 bits), `value_2` (16 bits), `value_3` (16 bits), `value_4` (16 bits) | [Fade a background image in and out](#background-images-62-and-63-eur), optionally waiting for completion |
+| `63` | `command_63` |  | [Prepare the background](#background-images-62-and-63-eur) and enter the script countdown |
 | `64` | `if_unit` | `unit`, `label` | Jump if the unit is there |
 | `65` | `if_flag` | `flag` (16 bits), `label` | Jump if the flag is set |
 | `66` | `if_unit_flag` | `unit`, `value`, `label` | Jump by a bit of the unit |
@@ -807,10 +807,10 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `6b` | `command_6b` |  | Does nothing |
 | `6c` | `if_unit_able` | `unit`, `label` | Jump if the unit has none of several statuses |
 | `6d` | `if_defeat_leader` | `label` | Jump if the battle's `objective` is `defeat_leader` (header byte `0x22` is 0). Earlier name `if_no_mission_value`, still accepted |
-| `6e` | `if_answer` | `label` | Jump by the last reply or result |
+| `6e` | `if_answer` | `label` | Jump when game byte 13 equals 1. [The published name can mislead](#question-results-and-branches-6e-and-71-eur). |
 | `6f` | `if_health_above` | `unit`, `health`, `label` | Jump if health is above a number up to 9, or a percentage |
 | `70` | `if_all_out` | `label` | Jump if no common unit can fight |
-| `71` | `command_71` | `label` | Not identified |
+| `71` | `command_71` | `label` | [Jump on choice zero](#question-results-and-branches-6e-and-71-eur) in game byte 19. Cancel falls through. |
 | `72` | `if_language` | `language`, `label` | Jump by the language of the game |
 
 Where the data leads:
@@ -1109,24 +1109,482 @@ camera and UI helpers are stubs in that model. No guest code or gameplay ran;
 actual actor-list contents, message text, visuals, timing, event reachability,
 edited events, regional equivalence, Windows and devices remain unverified.
 
-## Remaining event-command gaps in the EUR archive
+## Battle event commands 4E through 52 (EUR)
 
-The census below counts physical instructions in the same 207 relative-script
-programs. These commands still have an unidentified or only partly identified
-role in the table above. Frequency can help choose the next investigation; it
-does not establish execution or coverage of other script sources. `0B` already
-has a partial value-change description.
+The five commands keep their published names and byte layouts. The script
+loop at `081265CC` adds the instruction length to the offset after the handler
+returns. It reads another command immediately on `0x110`. A wait therefore
+resumes **after** the command that requested it.
+
+### Load battle units (4E)
+
+`081272C0` reads two [battle numbers](rom_data_maps.md#battle-header-fields).
+With zero at `02002172`, `081291F8` walks the primary header's 48-byte unit
+templates. With a nonzero second number, `081286D8` takes the count and
+templates from the **second** header and the placement data from the
+**first** (`02002170`). It draws indices from the first header's `+0x0D`
+count, records them in a 16-bit mask and retries a previously used index.
+The pairs at the pointer in `+0x14` supply unit bytes `+0xF6/+0xF7`. In
+this path a second encounter requiring more positions than the available
+indices can exhaust the choices. No failure exit appears in the retry loop.
+
+Both paths search the 12 slots at `02002FC4` with stride `0x108`. A full
+list advances the destination to the address just past slot 12 before
+`080CCF9C` is called. The search alone offers no capacity guarantee for
+edited events. No overflow or hang has been observed in play.
+
+When game byte 13 (`0200203D`) equals 1, the loader passes the list and 12
+to `080CA1A0` and stores its result through `08125918`. The handler checks
+the byte again and returns `0x11A` for 1. In that state, with a script context,
+the dispatcher keeps waiting while the low byte from `080CAE0C` is nonzero.
+On zero it calls `080CAEA0` with the saved handle, calls `0812880C` to
+populate actors and resumes at `0x100`. The ordinary loader calls `0812880C`
+directly and the handler returns `0x110` when the byte is still different from 1.
+
+### Select actors (4F)
+
+The handler at `08127304` gathers the current actor list. The first operand
+selects actors by the halfword at unit `+0x28`. These tests can overlap.
+
+| `value` | Selection on a valid unit |
+|---|---|
+| 0 | All three bits `0x8000`, `0x2000` and `0x1000` clear |
+| 1 | Bit `0x8000` set |
+| 2 | Bit `0x2000` set |
+| 3–255 | No group filter in either branch |
+
+With any nonzero `on`, `081282D8` calls `0809BA84(actor, 10, signed byte at actor +0x1F, 0)`
+for each match. With zero, `08128374` calls `0809DC88(actor, 2, 0)` only
+when the group matches **and** all of the following hold.
+
+- Current HP exceeds `floor(max HP / 10)`. Equality fails.
+- Unit masks `+0xE8 & 0x40`, `+0xEA & 0x80`, `+0xE9 & 0x80` and `+0xEB & 4` are clear.
+- Byte `+0x07` is outside 49, 50 and 69–71. Byte `+0x04` is outside 30 and 57–63.
+
+Both branches return `0x110`. The zero path can skip actors selected by the
+nonzero path, so toggling `on` does not guarantee restoration. The precise
+visual action of each helper remains open.
+
+### Mission or clan name (50)
+
+`08127324` starts the display task at `0812BBCC` through `0812C280`. The
+task copies the operand to its byte `+0x06` and to `02002182`. It selects a
+name through `080D2588` and passes it to `08015200`. The mode also selects
+the presentation through `080D262C`.
+
+| `value` | Name source | Physical uses |
+|---|---|---:|
+| 0 | Mission when halfword `02003C28` is nonzero, otherwise clan | 36 |
+| 1 | Mission, including index zero | 18 |
+| 2 | Clan regardless of the mission index | 5 |
+| 3–255 | Same name-selection branch as 2 | 0 |
+
+The mission path passes the halfword to `08016768`. The clan path uses the
+scene index at `02003C2A`, follows scene byte 6 into the 27-byte parameter
+table and passes its first byte to `08016828`. See the [localized name
+tables](rom_data_text.md#usa-reference-text-tables-and-eur-selectors).
+The clan path uses presentation index 6. The mission path uses the low byte
+of field 2 plus 15, wrapped to a byte, unless field 1 equals 1, which selects
+6. Both fields come from `080D1F30`.
+
+The launcher clears script byte `+0x06` and returns `0x115`. With bit
+`0x0400` of halfword `0200F424` clear, callback state `0x10C` writes 1 to
+that script byte and sets the task state to 3. With the bit set, the callback
+takes an earlier cleanup path. The dispatcher checks for exactly 1 with a
+live context, clears the byte and resumes at `0x100`.
+
+### Map-height display (51)
+
+`08127338` calls `0809D978` with the current context and zero, setting
+bit 0 of the word at context `+0x24`. It then calls `080ACDD0`. The display
+object at `0200FFC8` is the same one that `080ACD5C` updates via `080AC8A4`
+using the [cell height](rom_data_maps.md#live-terrain-and-display-state).
+
+If bit 0 of display byte `+0x10` is clear, the display is left alone. Otherwise
+the helper saves the old target pair at `+0x0C/+0x0E` and sets a new target
+at `+0x08/+0x0A`. It chooses `(192, −32)` for a signed current Y of 4 or
+less and `(192, 160)` above 4. It writes 5 to `+0x10`. When the update finds
+the object at either target in that mode, it clears the display byte. The
+command returns `0x110` immediately. The separate context bit's other
+consumers remain open.
+
+### Roster reset (52)
+
+`08127350` clears byte `02002184`, runs `0802EBFC` and `0802EAEC` in order,
+then calls `080D6A3C` and `0809E068`. It returns `0x110`.
+
+- The first two routines process occupied entries in the 24-slot roster
+  and the 12-slot battle list. The first runs only if game bit ID `0x40`
+  is set. It clears flags including `0x0020` and `0x0040` at unit `+0x28`.
+  The second has a branch requiring `0x0020` and `0x0008` on a roster entry.
+  That branch calls `080CEF08` and sets game bit `0x5AC`. The earlier
+  pass can therefore prevent this call.
+- `080D6A3C` counts nonzero unit type bytes at `+0x04` in the 24 slots and
+  sets bit ID `0x5A7` for five or fewer, clearing it for six or more.
+- `0809E068` processes **all 24 slots**, including empty ones, starting at
+  `02000080` with stride `0x108`. It copies max HP and MP (`+0x1A/+0x1E`)
+  to current HP and MP (`+0x18/+0x1C`), zeros halfwords `+0xD0/+0xD4`,
+  then calls the IWRAM routine via `08370EB0` on `+0xE8` with 8 and
+  `+0xD8` with 16. The final pass does not refill the 12-slot battle list.
+
+### Evidence for commands 4E through 52
+
+The EUR archive contains 268 physical instructions across 131 programs.
+`4E` and `50` each occur in 55 programs, 53 in common. All 54 programs
+containing `52` have a preceding `51` in physical order, never immediately
+adjacent. Jumps and multiple tasks can change execution order.
+
+Local `dref2-script51-*` units retain the decoded EUR windows and their
+hashes. The context census is `z341wd_y`. Synthetic Thumb models
+`q_aaktti`, `kzlohg_9` and `lg24ff2t` check the selections, waits,
+display targets and roster writes. The models substitute inputs or stubs
+for actor lists, battle construction, polling services, allocation, name
+lookup endpoints, mission fields, rendering, equipment and the IWRAM call.
+Live actors, actual UI and timing, edited events, gameplay, other regions,
+Windows and devices remain unverified.
+
+## Question results and branches 6E and 71 (EUR)
+
+Use `command_71` to jump when the stored choice is zero. The published
+name `if_answer` belongs to a different condition. Both command names and
+their `label` arguments stay unchanged.
+
+| Opcode | EUR handler | Condition for the jump |
+|---|---|---|
+| `6E` (`if_answer`) | `081277EC` | Game byte 13 at `0200203D` equals 1. [Command 4E](#load-battle-units-4e) also tests this byte. |
+| `71` (`command_71`) | `08127818` | Game byte 19 at `02002043` equals 0. The value comes through `080134D8`. |
+
+Each handler adds the little-endian displacement to the script offset
+only when its condition holds, then returns `0x110`. The interpreter adds
+three for the instruction itself, so the label is relative to the end of
+the instruction. The additions wrap at 16 bits.
+
+`ask` (`12`, handler `081268F8`) passes the low seven bits as the text
+number. A set high bit selects mode 1 and a clear high bit selects mode 2.
+`08129F6C` starts callback `08129B38` and the script waits in `0x115`.
+Callback state `0x101` polls the dialogue routine `0801194C`. In dialogue
+state 9, once the delay has expired, the input path at `08011B50` works
+as follows.
+
+- A stores the selection byte at dialogue offset `+0x41` in game byte 19.
+  A takes precedence if A and B are pressed together.
+- B stores `0xFF` in both places. That makes `71` fall through.
+- Otherwise a directional repeat toggles the low bit of the local choice.
+  Byte `+0x42` selects the axis, zero for horizontal and nonzero for vertical.
+  Changing the local selection alone leaves the stored result unchanged.
+
+Callback state `0x103` signals the waiting script via context byte `+0x06`.
+The result byte is separate. Neither branch checks which dialogue wrote
+it, and zero alone does not establish a particular answer such as “yes”.
+
+In the EUR archive, the only `71` is instruction 110 (zero-based) in bank
+1, slot 5. It follows `ask` directly. A zero result jumps forward 29 bytes
+to instruction 122, while a nonzero result continues at 111. Both destinations
+begin with `wait`. None of the 12 physical `ask` instructions is immediately
+followed by any of the 53 occurrences of `6E`.
+
+Local `dref2-script71-*` evidence includes the order check `021y62o4` and
+Thumb model `bg4z0z9s`. The model checks separate callback states and uses
+stubs for allocation, sound and UI refresh. The initial selection, other
+possible writers, actual dialogue flow and the visible results of edited
+events remain unverified.
+
+## Background images 62 and 63 (EUR)
+
+`command_62` takes four little-endian 16-bit values in an event file.
+The task reads **six fields** from the eight argument bytes. Offsets below
+include the opcode at offset zero. Times are counts of task updates.
+
+| Published argument | Byte offsets | Meaning | Values in the EUR archive |
+|---|---|---|---|
+| `value_1` | 1–2 | Delay before fading in, minimum 2 | 0, 60, 70, 90, 100 |
+| `value_2` low byte | 3 | Fade-in steps | 60, 70 |
+| `value_2` high byte | 4 | Background image index | 0–24 |
+| `value_3` | 5–6 | Hold time before fading out, minimum 2 | 200, 210, 220, 230, 250 |
+| `value_4` low byte | 7 | Fade-out steps | 60, 80 |
+| `value_4` high byte | 8 | Nonzero makes the script wait for this task | 1 |
+
+For example, index 3 with a 60-step fade-in gives `value_2 = 3 × 256 + 60 = 828`.
+A 60-step fade-out with a wait gives `value_4 = 256 + 60 = 316`. Changing
+that argument to 60 also turns off the wait. Keep the index within 0–24.
+The callback computes `083AD318 + 12 × index` without checking the end of
+the [25-row graphics directory](rom_data_graphics.md#e605-european-background-effect-graphics-bank).
+
+The handler at `08127550` calls `08130108`, which passes the instruction
+pointer and script context to task `0812F970`. For a nonzero wait byte the
+launcher clears context byte `+0x06` and the handler returns `0x115`.
+Otherwise the task still starts and the script continues immediately via
+`0x110`. All 50 physical uses in this archive request a wait.
+
+1. State `0x100` queues four tile transfers. State `0x101` decrements the
+   first delay, queues the tilemap at 1 and starts the fade at 0.
+2. State `0x102` steps the blend from 0 to 16. The two coefficients at
+   `0300098C` and `0300098D` receive the current value and 16 minus it.
+   State `0x103` counts down the hold time and prepares the reverse fade.
+3. **Image 24 waits for a new A press** in state `0x105` before entering
+   the reverse fade at `0x104`. Other images enter `0x104` directly.
+   This input check depends on the image index, independently of whether
+   the event script waits. A zero step count initializes the interpolator
+   at its endpoint and skips the coefficient-writing loop for that fade.
+4. State `0x106` requests a zero fill of 640 halfwords, restores the saved
+   display halfword and four blend bytes, and writes 1 to script byte
+   `+0x06` only if a wait was requested. The task then enters state 3.
+
+`command_63` calls `0812945C`. It zeroes the halfwords pointed to by
+`03000E84` and `03000E88` and the halfword at `03003922`. It requests a
+16-halfword fill with `0x1111` at the base from `03000E90` plus `0x7FE0`
+and queues a 1,024-halfword fill with `0x63FF` at the destination from
+`03000E94`. Its return code `0x114` uses the existing script halfword at
+`+0x04`. The command does not set a duration. With a live script context,
+the next poll resumes on zero or after decrementing 1 to zero. Larger
+counts need further polls.
+
+In bank 34 slot 3 and bank 53 slot 1, `63` occurs five instruction positions
+before the first `62`. Each program contains all 25 image indices once in
+ascending physical order. These are stored instructions. Whether a scene
+reaches every image and how the changes appear on screen remain open.
+
+Local `dref2-script62-*` units retain the handler and callback traces,
+the physical directory join (`t6klwzir`) and synthetic state checks
+(`4ou1x9rv`). The model stubs allocation, palette and display copying,
+CpuSet and transfer services. It follows only in-range graphic descriptors.
+No gameplay, edited events or other regions were tested.
+
+## Sprite mode and alpha commands 0A and 0B (EUR)
+
+The published name `mosaic` can mislead. The two arguments `from` and
+`to` are **both targets**. They control the first and second alpha
+coefficients respectively. The task reads the starting values from the
+[display shadow](rom_data_graphics.md#blend-program-producer-inventory).
+For example, after `blend_on` sets the pair to (16, 0), this instruction
+moves it to (0, 16) over 30 updates.
+
+```json
+{"do":"mosaic","from":0,"to":16,"time":30}
+```
+
+### Actor selection and sprite mode
+
+`081267B8` passes the `unit` byte to `081290EC`. Selectors 0–127 use the
+unit lookup, 128–254 use the script registry path, and 255 searches the
+24 roster slots for the first unit with flag `0x0400`. The resulting
+unit pointer goes to the actor lookup at `0809CC78`. The handler assumes
+a valid actor and first instance. It calls the setter for the instance
+at actor `+0x54`, then also for `+0x58` if that pointer is nonzero.
+
+The [OBJ callback](rom_data_obj.md#e217-european-battle-obj-support-fields)
+at `08397F98` points to Thumb code at `03006B54`. Its ROM source at
+`08D97514` stores the entire `value` byte at instance `+0x17` and zeros
+bytes `+0x18..+0x1A` and halfword `+0x1C` for these calls.
+On the direct render path with a list at `+0x154` and zero at `+0x150`,
+`08092436` forwards `+0x17` to the draw routine via `08397F90`. Its
+original code at `08D97132` inserts the low two bits into OBJ attribute
+0 bits 10–11. The adjacent writes clear bits 12 and 13 with the supplied
+zeroes. These are separate fields for mosaic and color depth. The handler
+returns `0x110` without waiting. The visible result also depends on the
+active layers, object and blend settings.
+
+### Two alpha targets
+
+The `0B` handler at `08126814` starts callback `0812A574` via `0812A6FC`
+and returns `0x115`. State 0 creates two interpolators using the bytes
+at `0300098C` and `0300098D` as starting values and the first and second
+operands as independent endpoints. Both use the third byte as the step
+count. State `0x100` advances both and writes their low bytes back to
+the shadow of `BLDALPHA`. For zero steps, initialization selects the
+endpoints and the first update writes them. Once both are done the task
+enters `0x102`, writes 1 to script byte `+0x06` on that callback and
+sets its own state to 3. The launcher does not itself clear that byte.
+
+All nine physical programs containing `0A` also contain `0B`, `blend_on`
+and `blend_off`. The 33 sprite calls use mode 1 28 times and mode 0 five
+times. The 38 alpha commands target (0, 16) or (16, 0). The hardware
+coefficients remain independent even though these pairs sum to 16.
+
+Local `dref2-script0a-*` evidence includes the census `aisphyic` and
+model `090lo__3`. The model uses the original copied-code source, separate
+draw stages, synthetic objects and stubbed lookup and task services.
+Mutated IWRAM, alternate render paths, missing actors, on-screen output,
+edited events and gameplay remain unverified.
+
+## Task control and placement (EUR)
+
+### Stop numbered tasks (05)
+
+Use `wait_tasks` (`04`) to wait for completion. Use `command_05` to
+request removal. Handler `081266FC` calls `081293A8`, which visits slots
+0–15 at `[020159D4] + 0x14 + 4 × slot`. For each nonzero handle it calls
+`081256C8`, passing the manager and handle to `08005908`, then zeros the
+slot via `08125830`. The handler returns `0x110`. This loop only covers the
+numbered slots. Removal of an arbitrary unnumbered task is unproved.
+
+### Choose a cell and facing (33)
+
+The eight bytes divide into two selectors and three ordered pairs.
+
+| Published fields | Reader at `08128F68` |
+|---|---|
+| `value_1` | Unit to place |
+| `value_2` | Unit to face, using the [actor selector rules](#actor-selection-and-sprite-mode) |
+| `value_3`, `value_4` | First candidate x, y |
+| `value_5`, `value_6` | Second candidate x, y |
+| `value_7`, `value_8` | Third candidate x, y |
+
+Handler `08126D34` probes the cells in order. `0809CD5C` uses callback
+`0809E2C8` to compare signed input bytes with the unit's cell at
+`+0xF6/+0xF7`. The first probe without a matching actor wins. Three
+matches leave the initialized pair **(0, 0)**. This test alone gives no
+terrain or map-boundary guarantee.
+
+If the reference actor exists, `081285F0` derives facing from the selected
+cell and the reference cell. Otherwise the direction is zero. `08127DC4`
+receives the unit selector, raw cell bytes, direction and extra arguments
+`0, 0, 2`. The caller sets bit 0 in the returned actor word at `+0x30`
+and continues immediately.
+
+### Primary battle units (4A)
+
+`08127160` uses the primary battle number at `02002170` even with a
+nonzero secondary number. `0809A534` passes the corresponding
+[battle header](rom_data_maps.md#battle-header-fields), destination
+`02002FC4` and limit 12 to `080CE18C`. The source uses its own 48-byte
+templates. [Command 4E](#load-battle-units-4e) has a separate path that
+can mix two encounters.
+
+The limit caps the number of templates processed. The inner scan at
+`080CE1BC` advances by `0x108` while slot byte `+4` is nonzero, without
+a separate end check. With twelve occupied slots and a synthetic empty
+slot just beyond them, the first copy would target `02003C24`. The model
+stopped at that call. Check free capacity before introducing a load.
+
+After loading, the caller visits all twelve slots, including previously
+occupied ones. For each occupied slot it calls `08095B5C` and copies the
+associated unit's x and y from `+0xF6/+0xF7` to `+0xF9/+0xFA`. It
+returns `0x110`. The sole original instruction follows scene setup `48`.
+
+## Scene effects and link state (EUR)
+
+### Particle modes (54)
+
+`081273F0` writes `value` to game byte `0x35` at `02002065` and to
+the requested mode at `[020101F0] + 0x1CA`. It returns immediately.
+The current mode is a separate byte at `+0x1C8`. `080C0680` accepts
+requests 1 and 2 when idle. Request 0 lets the effect end.
+
+| Mode | Motion of an active particle in the update routine |
+|---|---|
+| 1 | `080C03B4` adds velocity to position, then subtracts 12 from horizontal velocity and adds 23 to vertical velocity. |
+| 2 | `080C04F8` changes horizontal velocity by ±12, reversing the increment near ±512, and adds 2 to vertical velocity before moving. |
+
+The values are in internal units. The draw loop at `080C0954` shifts both
+coordinates right by eight. When the request changes, the old mode stops
+adding particles. Once every entry in the list at `+0x1C0` has zero at
+`+0x11`, the routine clears the 536-byte object and restores the requested
+byte. A later update can start the new mode. The visible motifs of the two
+effects still need confirmation.
+
+### Screen shake (55 and 56)
+
+The four bytes passed by `0812740C` to `0801EF24` have independent roles.
+
+| Field | Role |
+|---|---|
+| `value_1` | 1 horizontal, 2 vertical, 3 both. Other values select neither axis. |
+| `value_2` | Amplitude. Zero disables the selected axis in the update loop. |
+| `value_3` | Updates before each sign change. An initial zero wraps to 255 on the first decrement. |
+| `value_4` | Random variation. Zero skips the random draw. |
+
+`0801EFF8` counts down each enabled axis separately. On expiry it starts
+with negative amplitude, alternates sign on successive expiries and
+reloads the interval. For nonzero variation `r`, the offset also includes
+the remainder of the random draw divided by `2r + 1`, minus `r`.
+The original random helper at `08002868` returns bits 16–30 of its
+updated seed. The offsets at `02008164/66` feed the scroll writes
+through `0800356C` and `080035BC` at `0801AE54/60`.
+
+Both original starts affect both axes, with amplitude/interval pairs
+1/6 and 2/10 and variation 1. `08127428` calls `0801EF90(3)` to disable
+both, clear bit `0x400` and set `0x200` at `02007F6C`. Both commands
+return `0x110`.
+
+### Sprite animation and hold time (5C)
+
+`081274B4` launches a 176-byte task through `0812F3F4` and returns
+`0x110`. The little-endian operand becomes the hold counter at task
+payload `+6`. Callback `0812F21C` selects a palette using the low two
+bits of `02002FC2`, queues four transfers starting at `06013C00` and
+initializes animation 0 with tables `084166C4` and `0841154C`.
+
+In state `0x103`, the counter decreases **only when the updated animation
+index equals the entry count minus one**. The original eight-entry
+sequence reaches its final index on update 77. That update already
+counts toward the hold. With the sole original operand, 100, update 176
+selects state `0x104`. The next callback ends the task. Zero wraps to
+65,535 on the first qualifying decrement. These counts describe updates
+within one state. Scheduler timing and the picture shown remain unverified.
+
+### Judge placement and entrance (5D and 5E)
+
+`081274CC` stores `value_1` and `value_2` as x and y at `02002176/77`
+and returns immediately. **Writing this pair leaves flag `0x253`
+unchanged.** All nine original uses have `set_flag` (`1A`) for `0x253`
+with value 1 immediately before them in physical order. The common
+[scene setup](#scene-setup-command-48-eur) clears that flag.
+
+The judge coordinate readers `080CBE4C` and `080CBE88` use the stored
+bytes when the flag is set. Otherwise they use the pair pointed to by
+primary header `+0x1C`. Of the 442 one-based headers, 322 supply that
+pointer. Among the 120 with no pointer, 49 have a nonzero judge selector.
+These counts alone cannot show whether a particular scene needs an override.
+
+`081274E8` launches callback `0812F62C` and waits in `0x115`.
+
+1. The callback keeps the last actor whose unit has bit `0x1000` at
+   `+0x28`. Reusing an actor skips the coordinate lookup.
+2. With no match, it takes primary header byte `+0x21` as a one-based
+   index into the four 48-byte templates of battle 29. It initializes
+   a free slot, sets the judge bit, clears facing and writes the selected
+   cell at `+0xF6/+0xF7` before creating the actor.
+3. The entrance changes blending and sprite mode, offsets actor halfword
+   `+0x0A` by 80 and moves it back toward the saved value. State `0x105`
+   sets script byte `+6` to 1 and ends the task.
+
+The creation path assumes a valid template, coordinates and free slot.
+It subtracts one even for selector zero. When all twelve slots are occupied,
+`080CBCFC` returns zero and the code reaches `080CCF9C` with that destination.
+Real reachability of these conditions is unverified.
+
+### Actor effect (5F)
+
+`081274F8` takes one [actor selector](#actor-selection-and-sprite-mode)
+and starts callback `0812F414` via `0812F908`. The three original selectors
+are 128, 13 and 91. The callback resolves the actor via `081290EC`, opens
+effect `0x15B` and waits for readiness. In state `0x102` it toggles bit 0
+of actor word `+0x30` for 32 updates. At indices 0, 10 and 20 it passes
+the actor's three coordinates and values 6, 5 and 4 respectively to
+`080E6710`. It leaves bit 0 set, waits for the effect, releases it and
+signals completion through script byte `+6`. Both `5E` and `5F` clear
+this byte at launch and return `0x115`. The update assumes a valid
+actor. The visible result and later actor state are unverified.
+
+### Link state and delay (61)
+
+`0812751C` reads [game byte 13](rom_data_gameplay.md#job-ability-and-mission-field-names),
+also used by [branch 6E](#question-results-and-branches-6e-and-71-eur).
+Values other than 1 return `0x110` immediately. For 1 it clears the byte,
+writes 16 to script halfword `+4`, sets bit `0x40` at `020157E6` via
+`080CACC0` and returns `0x11B`. The dispatcher at `08125C4E` counts
+down to zero, calls the serial reset routine at `08004CA4` on the 16th
+update and resumes at `0x100`. A live link session remains untested.
+
+## Event command coverage and open questions
+
+The [command table](#commands-by-name) gives a role or an observed no-op
+for every opcode from `00` through `72`. These eleven entries account
+for 39 physical instructions in the EUR relative archive.
 
 | Opcode | Instructions | Programs |
 |---|---:|---:|
-| `51` | 76 | 75 |
-| `50` | 59 | 55 |
-| `4E` | 56 | 55 |
-| `52` | 54 | 54 |
-| `62` | 50 | 2 |
-| `0B` | 38 | 9 |
-| `0A` | 33 | 9 |
-| `4F` | 23 | 18 |
 | `5D` | 9 | 7 |
 | `05` | 8 | 8 |
 | `54` | 7 | 4 |
@@ -1134,11 +1592,26 @@ has a partial value-change description.
 | `5F` | 3 | 3 |
 | `55` | 2 | 1 |
 | `5E` | 2 | 2 |
-| `63` | 2 | 2 |
 | `33` | 1 | 1 |
 | `4A` | 1 | 1 |
 | `56` | 1 | 1 |
 | `5C` | 1 | 1 |
 
-The authenticated inventory and operand-frequency metadata are retained in
-`dref2-script-gaps-census-kw39djut`.
+The original inventory `dref2-script-gaps-census-kw39djut` used a fixed
+list that omitted `71`. The follow-up `dref2-script71-audit-qz0mue6p`
+checked all 115 command names and argument lists in this guide against
+`event_assets.rs`, compared their widths with the EUR directory, and
+counted all 35,048 instructions. Five opcodes have no physical occurrence
+in these 207 programs (`14`, `1B`, `3B`, `3C`, `6B`). Physical order
+does not establish execution across branches or tasks.
+
+Local `dref2-scripttail-*` evidence includes the physical census
+`q0vf_6uy`, the flag neighbors in `p8erzeiq` and the one-based header
+review in `xomiv2om`. Use the latter for header totals. The exploratory
+scan included index zero and omitted 442. Models `lyvs65bl`, `yr3q7bd5`,
+`xomiv2om` and `0x5bx6i5` check selected EUR Thumb paths with synthetic
+memory. They substitute external services including task scheduling,
+actor lookup and creation, template copies, random draws, rendering and
+serial reset. Timing uses the original animation initializer and update
+routine. Live display, edited events, gameplay, other regions and devices
+remain unverified.
