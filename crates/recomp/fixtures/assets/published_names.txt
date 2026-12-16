@@ -1250,3 +1250,54 @@ battle_units.leader = flag at 2b:6 width 1
 battle_units.guest = flag at 2b:5 width 1
 battle_units.name_entry = number at 2c:0 width 8
 battle_units.title_entry = number x1 at 2d:0 width 8
+
+# Mod API 2, next release
+progress file: clan_levels
+progress file: skill_gifts
+progress file: titles
+progress file: towns
+progress file: monster_foods
+progress file: dispatch_chances
+clan level: skills
+clan level: shop_discount
+skill gift: item
+skill gift: count
+skill gift: skills
+clan title: name
+clan title: clan_level
+clan title: battles
+clan title: missions
+clan title: skills
+town: cheaper
+town: more_items
+town: fee_increase
+town: fee_discounts
+monster food: likes
+monster food: up_to
+clan_skills combat = 0
+clan_skills magic = 1
+clan_skills smithing = 2
+clan_skills craft = 3
+clan_skills appraise = 4
+clan_skills gather = 5
+clan_skills negotiate = 6
+clan_skills track = 7
+towns cyril = 0
+towns sprohm = 1
+towns muscadet = 2
+towns cadoan = 3
+towns baguba_port = 4
+monsters goblins = 0
+monsters flans = 1
+monsters bombs = 2
+monsters dragons = 3
+monsters lamias = 4
+monsters antlions = 5
+monsters panthers = 6
+monsters malboros = 7
+monsters floateyes = 8
+mission_fits best = 0
+mission_fits good = 1
+mission_fits fair = 2
+mission_fits poor = 3
+mission_fits worst = 4

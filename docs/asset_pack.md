@@ -13,7 +13,7 @@ verified dataset  ->  asset files (JSON, PNG, WAV)  ->  pack  ->  game
 ## Compatibility rules
 
 User decision, December 12, 2026. They bind since release 1.3.0 of December 15, 2026, the first public one that accepts mods.
-Everything it exports and reads is mod API 1.
+Everything it exports and reads is mod API 1. The development version has level 2.
 
 1. **Mods ship as asset files, never as packs.** A pack fits one game version, so the game
    builds it from the files. `--assets` accepts the folder directly for this reason.
@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1.
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,248 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,297 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
 
@@ -497,6 +497,9 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Laws | Byte `0d`, 1 to 8 | Kind of crime kept with the record of the unit. Its use is not settled |
 | Laws | Byte `02` bits 1 to 5 | No known code reads them |
 | Clans | Byte `14`, kind of change; byte `1a`, number of the record | No known code reads them |
+| Progress | The event that titles 1 to 4 need | Its other uses are not settled |
+| Progress | Number of a title, number of a gift | Identity of the record |
+| Progress | Three bytes after each dispatch chance | No known code reads them |
 
 ## Change what jobs and items teach
 
@@ -583,6 +586,49 @@ item teaches single rows to single jobs. `data/ability_lists.json` has all three
 - Laws 31 and 32, `hp_at_least`, stop the game forever when a battle has them. The calendar refuses them until they forbid something else.
 - Laws 26 to 29, `unused`, look for marks that no ability has.
 - Some battles have fixed laws: 83, 83 and 84, 83 and 36, or 20.
+
+## Change the growth of the clan
+
+`data/progress.json`, schema `ffta-progress-1`, came with mod API 2. It has what the clan gains, what the towns offer, what
+monsters eat, and missions done by one unit:
+
+```json
+{
+  "schema": "ffta-progress-1",
+  "clan_levels": { "05": { "skills": { "combat": 2, "track": 1 }, "shop_discount": 10 } },
+  "skill_gifts": { "62": { "item": 375, "count": 3, "skills": { "appraise": 2 } } },
+  "titles": { "07": { "battles": 100 } },
+  "towns": {
+    "cyril": { "cheaper": ["sword", "bow"], "more_items": { "05": 73 }, "fee_increase": 0, "fee_discounts": { "05": 25 } }
+  },
+  "monster_foods": { "0362": { "likes": { "goblins": 3 }, "up_to": 50 } },
+  "dispatch_chances": { "fair": 200 }
+}
+```
+
+The eight `skills` are `combat`, `magic`, `smithing`, `craft`, `appraise`, `gather`, `negotiate` and `track`. The export leaves out
+those with 0. To take one away, write 0.
+
+| Part | Entries | Fields |
+|---|---|---|
+| `clan_levels` | Levels `01` to `99` | `skills`: points added when the clan reaches the level, 0 to 99. `shop_discount`: percentage off while it has this level, 0 to 90, for items with the flag `discount` |
+| `skill_gifts` | 64, `00` to `63` | `item`, 0 to 375, and `count`, 1 to 99, given once when all the `skills` are high enough. `63` is empty in the original |
+| `titles` | 51, `01` to `51` | `clan_level` 0 to 100, `battles`, `missions`, and `skills`, of which one is enough |
+| `towns` | `cyril`, `sprohm`, `muscadet`, `cadoan`, `baguba_port` | `cheaper`: item types with another 10% off. `more_items`: items that the shop adds. `fee_increase` and `fee_discounts`: percentages on the fee of missions, 0 to 255 and 0 to 100 |
+| `monster_foods` | Items `0362` to `0375` | `likes`, 0 to 31: how much the value of a monster in the Monster Bank rises for each one it eats. `up_to`, 0 to 100: no effect past this value |
+| `dispatch_chances` | `best`, `good`, `fair`, `poor`, `worst` | Times out of 256 that a unit sent alone completes its mission, 0 to 255 |
+
+- **Gifts:** the game takes the first in the list that is due, one for each result screen. A save remembers which ones were given, so
+  a gift that a mod changes later does not come again. With `item` 0 there is nothing.
+- **Titles:** the clan has the first title in the list whose conditions are all met. The game looks again after a mission, not at once.
+  A title without conditions would hide those after it, so it is refused. With `clan_level` 100 a title never comes.
+  `name` is a label: titles are entries 1 to 51 of `strings/clan_adjectives`.
+- **Titles 1 to 4** also need an event of the game, which is not editable, so they stay rare whatever you write.
+- **`more_items` and `fee_discounts`** are numbered by the free regions, from `01` to `30`, shown as Freed Areas in the clan menu. The
+  shop has all the items up to the present number. The fee has the discount of that number alone, so fill all of them.
+- **Fees:** a town asks `fee_increase` more while its own region is not free, and gives the discount afterwards.
+- **`monsters`** are `goblins`, `flans`, `bombs`, `dragons`, `lamias`, `antlions`, `panthers`, `malboros` and `floateyes`.
+- `best` means that the unit is above the `dispatch_threshold` of the mission. The others are up to 9, 29 and 49 points below it, or more.
 
 ## Change the units of a battle
 
@@ -1542,6 +1588,12 @@ different ROM is refused.
 
 Both tests that cover every entry need the private ROM: set `FFTA_STATE_TEST_ROM` and run
 `cargo test -p gba-core text_assets -- --include-ignored`.
+
+**Growth of the clan.** Tables at `086E79DA` (levels), `086E7DCE` (gifts), `086E80DE` (titles), `086E85BC` (towns), `086E879C` (foods)
+and `086E79C6` (dispatch). Seen in saved EUR games on Linux, each next to the original: a clan that reached level 5 gained 10 in every
+skill, got 2 Estreledge instead of 10 Hi-Potions, and became Master instead of Counselor. In Baguba Port with 24 free regions,
+fees of 280 and 2,800 became 40 and 400, a Short Sword cost 180 instead of 210, and an Elixir numbered `01` was for sale while one more item
+numbered `25` was not. Foods and dispatch chances were read in the code (`080CFDA8`, `080D483A`) and not tried with an edit.
 
 **Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
 the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow

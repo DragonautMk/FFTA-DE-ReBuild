@@ -1,0 +1,8 @@
+# Frozen: what level 2 of the mod API added to the description.
+id = "quick-clan"
+api = 2
+name = "Quick clan"
+version = "1.0.0"
+author = "Somebody"
+description = "Sample with the area that level 2 brought"
+changes = ["progress"]

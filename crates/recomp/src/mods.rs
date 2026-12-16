@@ -318,7 +318,11 @@ fn manifest_warnings(layer: &Layer) -> Vec<String> {
     }
     let manifest = &layer.manifest;
     let mut warnings = Vec::new();
-    let found = mod_info::areas(mod_options::names(&layer.folder).iter());
+    let names = mod_options::names(&layer.folder);
+    if let Some((file, level)) = mod_info::later_file(manifest.api, names.iter()) {
+        warnings.push(format!("{MANIFEST}: {file} needs api = {level}; an older game would not say that it must be updated"));
+    }
+    let found = mod_info::areas(names.iter());
     if !manifest.changes.is_empty() && found != manifest.changes.iter().map(String::as_str).collect() {
         let found: Vec<_> = found.into_iter().collect();
         warnings.push(format!("{MANIFEST}: changes says {}, but the files change {}", manifest.changes.join(", "), found.join(", ")));

@@ -2,7 +2,7 @@
 //! name and its meaning. The list is `crates/recomp/fixtures/assets/published_names.txt`.
 use super::{ability_assets, battle_assets, event_assets, instrument_assets, item_assets, law_assets, map_assets, palette_assets};
 use super::{font_assets, icon_assets, map_motion_assets, portrait_assets, sprite_assets};
-use super::{record_assets, status_assets, text_assets};
+use super::{progress_assets, record_assets, status_assets, text_assets};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 
@@ -24,6 +24,12 @@ fn structures() -> Vec<String> {
         fields::<item_assets::Item>("item"),
         fields::<law_assets::Laws>("laws file"),
         fields::<law_assets::Law>("law"),
+        fields::<progress_assets::Progress>("progress file"),
+        fields::<progress_assets::Level>("clan level"),
+        fields::<progress_assets::Gift>("skill gift"),
+        fields::<progress_assets::Title>("clan title"),
+        fields::<progress_assets::Town>("town"),
+        fields::<progress_assets::Food>("monster food"),
         fields::<status_assets::StatusRules>("status rules file"),
         fields::<status_assets::Rule>("status rule"),
         fields::<ability_assets::ListEdits>("ability lists file"),
@@ -71,6 +77,10 @@ fn current() -> Vec<String> {
         ("item_effects", &item_assets::EFFECTS),
         ("item_attack_palettes", &item_assets::ATTACK_PALETTES),
         ("law_commands", &law_assets::COMMANDS),
+        ("clan_skills", &progress_assets::SKILLS),
+        ("towns", &progress_assets::TOWNS),
+        ("monsters", &progress_assets::MONSTERS),
+        ("mission_fits", &progress_assets::FITS),
         ("statuses", &status_assets::STATUSES),
         ("reactions", &status_assets::REACTIONS),
         ("text_locales", &text_assets::LOCALES),

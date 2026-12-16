@@ -327,13 +327,13 @@ fn the_api_level_is_checked_before_the_other_fields() {
     let found = resolve(&[folder.path().into()]).unwrap();
     assert_eq!(order(&found), ["c", "e", "g"]);
     for expected in [
-        "it needs mod API 99, but this game has 1; update the game",
+        &format!("it needs mod API 99, but this game has {}; update the game", mod_info::MOD_API),
         "description is empty",
         "d (Mod 1): needs the mod \"c\" >= 1.10, but it is 1.2",
         "h (Mod 1): cannot be used together with \"c\" < 2",
         "\"1.0-beta\" is not a version",
         "it names itself",
-        "does not say which mod API it uses; this game has api = 1",
+        &format!("does not say which mod API it uses; this game has api = {}", mod_info::MOD_API),
         "\"everything\" is not an area",
     ] {
         assert!(reasons(&found).contains(expected), "{expected}: {}", reasons(&found));
@@ -449,6 +449,21 @@ fn version_1_description_still_loads() {
     assert_eq!((manifest.api, manifest.requires.len(), manifest.incompatible.len()), (1, 3, 2));
     assert_eq!((manifest.changes.len(), manifest.options[0].choices.len()), (19, 2));
     assert_eq!(manifest.requires[2].source.as_deref(), Some("https://example.com/someone/red-shoes"));
+}
+
+#[test]
+fn version_2_description_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/mods/api-2");
+    let manifest = layer(&folder, true).unwrap().manifest;
+    assert_eq!((manifest.api, manifest.changes), (2, vec!["progress".to_string()]));
+}
+
+/// An older game would only say that it does not know the file.
+#[test]
+fn a_file_of_a_later_level_needs_that_level() {
+    let names = ["data/items.json".to_string(), "data/progress.json".to_string()];
+    assert_eq!(mod_info::later_file(1, names.iter()), Some(("data/progress.json", 2)));
+    assert_eq!((mod_info::later_file(2, names.iter()), mod_info::later_file(1, names[..1].iter())), (None, None));
 }
 
 /// `published_names.txt` has one part for each level, so new names cannot come without a new level.

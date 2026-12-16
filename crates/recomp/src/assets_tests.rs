@@ -331,6 +331,25 @@ fn version_1_ability_list_mod_still_loads() {
     }
 }
 
+/// Frozen like the others: every field and every table.
+#[test]
+fn version_1_progress_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-progress-1");
+    let progress = read_edits(&folder).unwrap().progress;
+    assert_eq!((progress.clan_levels["02"].shop_discount, progress.clan_levels["99"].skills["track"]), (Some(5), 2));
+    assert_eq!((progress.skill_gifts["62"].item, progress.titles["07"].battles, progress.monster_foods["0362"].up_to), (Some(375), Some(40), Some(40)));
+    assert_eq!((progress.towns["cyril"].more_items["01"], progress.towns["baguba_port"].cheaper.as_deref()), (73, Some(&[][..])));
+    assert_eq!(progress.dispatch_chances["worst"], 60);
+    for (content, expected) in [
+        (r#"{"schema":"ffta-progress-9"}"#, "expected \"ffta-progress-1\""),
+        (r#"{"schema":"ffta-progress-1","towns":{"cyril":{"price":1}}}"#, "unknown field `price`"),
+    ] {
+        let folder = folder_with(&[("data/progress.json", content)]);
+        let error = read_edits(folder.path()).unwrap_err().remove(0);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
 /// Frozen like the others: every field once, and each kind of value.
 #[test]
 fn version_1_law_mod_still_loads() {

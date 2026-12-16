@@ -7,9 +7,18 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = 1;
+pub const MOD_API: i64 = 2;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
+
+/// Files that came after level 1, with the level that brought them.
+const LATER_FILES: [(&str, i64); 1] = [("data/progress.json", 2)];
+
+/// A file that needs a higher level than the mod declares, for its author.
+pub fn later_file<'a>(api: i64, mut files: impl Iterator<Item = &'a String>) -> Option<(&'static str, i64)> {
+    let needs = |name: &String| LATER_FILES.into_iter().find(|(file, level)| file == name && *level > api);
+    files.find_map(needs)
+}
 
 /// Why a mod written for this level cannot be used here.
 pub fn api_problem(api: i64) -> Option<String> {
@@ -23,7 +32,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 19] = [
+const AREAS: [(&str, &[&str]); 20] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json"]),
@@ -38,6 +47,7 @@ const AREAS: [(&str, &[&str]); 19] = [
     ("missions", &["data/missions.json"]),
     ("music", &["audio/songs/"]),
     ("portraits", &["data/portraits.json", "graphics/portraits/"]),
+    ("progress", &["data/progress.json"]),
     ("sounds", &["audio/samples/", "data/instruments.json"]),
     ("sprites", &["data/sprites.json", "data/animations/", "graphics/sprites/", "graphics/menu_units/"]),
     ("status", &["data/status_rules.json", "graphics/status_signs/"]),

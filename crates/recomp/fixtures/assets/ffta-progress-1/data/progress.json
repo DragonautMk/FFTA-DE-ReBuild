@@ -1,0 +1,15 @@
+{
+  "schema": "ffta-progress-1",
+  "clan_levels": {
+    "02": { "skills": { "combat": 1, "magic": 1, "smithing": 1, "craft": 1 }, "shop_discount": 5 },
+    "99": { "skills": { "appraise": 2, "gather": 2, "negotiate": 2, "track": 2 } }
+  },
+  "skill_gifts": { "62": { "item": 375, "count": 3, "skills": { "appraise": 2 } } },
+  "titles": { "07": { "clan_level": 10, "battles": 40, "missions": 30, "skills": { "combat": 12 } } },
+  "towns": {
+    "cyril": { "cheaper": ["sword", "bow"], "more_items": { "01": 73 }, "fee_increase": 0, "fee_discounts": { "30": 75 } },
+    "baguba_port": { "cheaper": [] }
+  },
+  "monster_foods": { "0362": { "likes": { "goblins": 3 }, "up_to": 40 } },
+  "dispatch_chances": { "best": 255, "good": 240, "fair": 180, "poor": 120, "worst": 60 }
+}

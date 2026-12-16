@@ -23,6 +23,7 @@ use gba_core::rom_data::records4::Records4;
 use gba_core::rom_data::metadata12::Metadata12;
 use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::law_assets::{self, Laws};
+use gba_core::rom_data::progress_assets::{self, Progress};
 use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
@@ -136,6 +137,23 @@ impl Dataset {
     }
     pub fn export_laws(&self) -> Result<Laws, String> {
         self.laws()?.export(|entry| self.law_name(entry))
+    }
+    /// How the clan grows, what the towns offer and what monsters eat.
+    fn progress(&self) -> Result<progress_assets::Tables, String> {
+        progress_assets::Tables::new(
+            &self.manifest.load(&self.directory, "gameplay.progression-rewards")?,
+            &self.manifest.load(&self.directory, "gameplay.progression-gates")?,
+            &self.manifest.load(&self.directory, "gameplay.progression-selection-gates")?,
+            &self.manifest.load(&self.directory, "gameplay.trade-parameters")?,
+            &self.manifest.load(&self.directory, "gameplay.item-effect-parameters")?,
+            &self.manifest.load(&self.directory, "gameplay.evaluation-parameters")?,
+        )
+    }
+    fn clan_title(&self, entry: usize) -> Result<String, String> {
+        self.sources().markup(Table::from_name(progress_assets::TITLES_TABLE).unwrap(), 0, entry)
+    }
+    pub fn export_progress(&self) -> Result<Progress, String> {
+        self.progress()?.export(|entry| self.clan_title(entry))
     }
     pub fn maps(&self) -> Result<&Maps, String> {
         if self.maps.get().is_none() {
@@ -643,6 +661,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     }
     if edits.laws != Laws::default() {
         parts.push(dataset.laws().map_err(|e| vec![e]).and_then(|laws| laws.build(&edits.laws, |entry| dataset.law_name(entry))));
+    }
+    if edits.progress != Progress::default() {
+        parts.push(dataset.progress().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.progress, |entry| dataset.clan_title(entry))));
     }
     let original = &dataset.ability_lists;
     let edited = match original.build(&edits.ability_lists, &costs.collect()) {

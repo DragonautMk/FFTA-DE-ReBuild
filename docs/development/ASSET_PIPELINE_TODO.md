@@ -132,6 +132,10 @@ in game.
   which ones they end. Seen in battle. [Format](../asset_pack.md#statuses-and-actions).
 - [x] **Laws:** `data/laws.json`, what each of the 85 laws forbids, its cards, and the calendar of 140 days. Seen in battle.
   [Format](../asset_pack.md#change-a-law). First mod: [No Laws](https://github.com/DragonautMk/ffta-no-laws).
+- [x] **Growth of the clan:** `data/progress.json`, the first addition of mod API 2: clan levels, gifts of the skills, titles, goods and fees
+  of the towns, foods of monsters, chances of units sent alone. Levels, gifts, titles and towns seen in game.
+  [Format](../asset_pack.md#change-the-growth-of-the-clan).
+- [ ] Rumors of the pubs: the 127 rows at `08713744` say when each one is told.
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu
@@ -203,7 +207,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,248 published names](../asset_pack.md#compatibility-rules).
+  [1,297 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

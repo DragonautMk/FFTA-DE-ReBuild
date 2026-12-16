@@ -3,6 +3,7 @@ use crate::{asset_images, asset_sounds};
 use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
 use gba_core::rom_data::law_assets::{self, Laws};
+use gba_core::rom_data::progress_assets::{self, Progress};
 use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::audio_assets::{self, INSTRUMENTS_FILE, SOUNDFONT_FILE};
 use gba_core::rom_data::instrument_assets::{self, Instruments};
@@ -33,6 +34,7 @@ const ITEMS_FILE: &str = "data/items.json";
 const LISTS_FILE: &str = "data/ability_lists.json";
 const STATUS_RULES_FILE: &str = "data/status_rules.json";
 const LAWS_FILE: &str = "data/laws.json";
+const PROGRESS_FILE: &str = "data/progress.json";
 const BATTLES_FILE: &str = "data/battles.json";
 const MAPS_FILE: &str = "data/maps.json";
 const MAP_PALETTES_FILE: &str = "data/map_palettes.json";
@@ -188,6 +190,13 @@ struct LawsFile {
     laws: Laws,
 }
 
+#[derive(Serialize)]
+struct ProgressFile {
+    schema: String,
+    #[serde(flatten)]
+    progress: Progress,
+}
+
 /// What an edit folder asks to change.
 #[derive(Debug, Default, PartialEq)]
 pub struct FolderEdits {
@@ -196,6 +205,7 @@ pub struct FolderEdits {
     pub ability_lists: ListEdits,
     pub status_rules: StatusRules,
     pub laws: Laws,
+    pub progress: Progress,
     pub battles: BattleEdits,
     pub maps: MapEdits,
     pub map_layers: Layers,
@@ -248,7 +258,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 pub fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -347,6 +357,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let laws = dataset.export_laws()?;
             let count = laws.laws.len() + laws.calendar.len();
             Ok((json(&LawsFile { schema: law_assets::SCHEMA.into(), laws })?, count))
+        }
+        PROGRESS_FILE => {
+            let progress = dataset.export_progress()?;
+            let count = progress.clan_levels.len() + progress.skill_gifts.len() + progress.titles.len() + progress.towns.len() + progress.monster_foods.len();
+            Ok((json(&ProgressFile { schema: progress_assets::SCHEMA.into(), progress })?, count))
         }
         BATTLES_FILE => {
             let battles = dataset.battles.export(&dataset.ability_lists)?;
@@ -671,6 +686,8 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_sections(bytes, ability_assets::SCHEMA).map(|lists| edits.ability_lists = lists)
         } else if name == LAWS_FILE {
             read_sections(bytes, law_assets::SCHEMA).map(|laws| edits.laws = laws)
+        } else if name == PROGRESS_FILE {
+            read_sections(bytes, progress_assets::SCHEMA).map(|progress| edits.progress = progress)
         } else if name == STATUS_RULES_FILE {
             read_sections(bytes, status_assets::SCHEMA).map(|rules| edits.status_rules = rules)
         } else if name == BATTLES_FILE {

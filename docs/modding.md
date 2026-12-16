@@ -4,7 +4,7 @@ Status on December 16, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-You need release 1.3.0 or later. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+You need release 1.3.0 or later, and for what [level 2](#mod-api-level) brought, the release after it. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
 that release: a mod that loads today keeps loading in later versions.
 
 ## What you can change
@@ -18,6 +18,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
 | Laws | 85 laws, 140 days | What each law forbids or that it forbids nothing, when a red card comes, its law cards, which laws each day has |
+| Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -325,6 +326,27 @@ The law "Items" also forbids stealing, "Fire" forbids nothing, and the first day
 A law keeps its name until you edit it in `strings/names`. [No Laws](https://github.com/DragonautMk/ffta-no-laws) is a complete mod that
 switches every law off. All the words are in the [format reference](asset_pack.md#change-a-law).
 
+### Growth of the clan
+
+Each clan level from 2 to 4 also brings two points of Combat, the first gift for Appraise is three Phoenix Tails, and Cyril sells the
+Estreledge from five free regions on, in `data/progress.json`:
+
+```json
+{
+  "schema": "ffta-progress-1",
+  "clan_levels": {
+    "02": { "skills": { "combat": 2 } },
+    "03": { "skills": { "combat": 2 } },
+    "04": { "skills": { "combat": 2 } }
+  },
+  "skill_gifts": { "62": { "item": 375, "count": 3 } },
+  "towns": { "cyril": { "more_items": { "05": 73 } } }
+}
+```
+
+This file needs `api = 2` in `mod.toml`, so a game that does not have it tells the player to update.
+[All the parts and their rules](asset_pack.md#change-the-growth-of-the-clan).
+
 ### Mission rewards and recruits
 
 In `data/missions.json`:
@@ -510,14 +532,15 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. The game has one level, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This version has level 2, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 | Level | What it brought |
 |---|---|
-| 1, from release 1.3.0 | Everything in this guide |
+| 1, from release 1.3.0 | Everything in this guide except what follows |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress` |
 
-- Write `api` with the level of the game you test with.
+- Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
 - A mod for a lower level keeps working. If an old format ever has to be dropped, mods below that level
   are skipped with a message that asks for an update of the mod.
@@ -621,7 +644,7 @@ recomp mods profile                 # list; also: new <name>, use <id>, remove <
 The game finds the areas of each mod from its files and shows them. `changes` lets you declare them, and
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
-`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`,
+`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
 `music`, `portraits`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
@@ -733,8 +756,8 @@ one is refused.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day |
-| Read in the original code, not tried with an edit | Worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day. What a clan gains at a level, its gift and its title; fees, prices and more items of a town |
+| Read in the original code, not tried with an edit | Foods of monsters, chances of a unit sent alone, worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
 Edits were tried on Linux with the test commands. In the normal window, also on Linux, we tried the mod

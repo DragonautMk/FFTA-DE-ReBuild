@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "date": "2026-12-16",
+ "slug": "mod-clan-growth",
+ "title": "Mods can change how the clan grows and what towns offer",
+ "kind": "added",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "New file `data/progress.json`: what each clan level gives, the items that clan skills bring, the conditions of the 51 titles, the cheaper types, added items and mission fees of the five towns, what monsters of the Monster Bank like to eat, and how often a unit sent alone succeeds.",
+  "Mod API 2, with the new area `progress`. Mods for level 1 keep working.",
+  "`recomp assets check` warns when a mod uses a file of a higher level than it declares."
+ ],
+ "validation": [
+  "`recomp` and `gba-core` unit tests on Linux.",
+  "An unedited export builds an empty pack.",
+  "Linux, saved EUR games, each next to the original: skills gained at a clan level, gift, title, mission fees, cheaper types and an added item in a shop."
+ ],
+ "limitations": [
+  "Foods of monsters and chances of units sent alone were read in the code and not tried with an edit.",
+  "Titles 1 to 4 also need an event of the game that cannot be edited.",
+  "Not tried on real Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/progress_assets.rs",
+  "crates/gba-core/src/rom_data/progress_assets_tests.rs",
+  "crates/gba-core/src/rom_data/published_names.rs",
+  "crates/recomp/fixtures/assets/ffta-progress-1/data/progress.json",
+  "crates/recomp/fixtures/assets/published_names.txt",
+  "crates/recomp/fixtures/mods/api-2/mod.toml",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mods.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": [
+  "docs/changes/2026-12-16-mod-names-published.json"
+ ]
+}
