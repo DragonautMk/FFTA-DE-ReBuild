@@ -60,6 +60,11 @@ impl Startup {
         &self.prepared.directory
     }
 
+    /// Whether the files on disk were already right.
+    pub fn reused(&self) -> bool {
+        self.prepared.action == "reused"
+    }
+
     pub fn attach(self, machine: &mut gba_core::Machine) -> Result<PathBuf, String> {
         attach_extracted(machine, &self.source, &self.prepared.dataset)?;
         // Coverage builds count every read at its resource family.
@@ -109,7 +114,11 @@ pub fn storage_root() -> Result<PathBuf, String> {
 }
 
 fn revision_directory(root: &Path, source: &Extraction) -> Result<PathBuf, String> {
-    let hash = &source.manifest.source_rom_sha256;
+    let manifest = &source.manifest;
+    revision_path(root, &manifest.source_rom_sha256, manifest.schema, manifest.extractor_revision, manifest.decoder_revision)
+}
+
+fn revision_path(root: &Path, hash: &str, schema: u32, extractor: u32, decoder: u32) -> Result<PathBuf, String> {
     if hash.len() != 64
         || !hash
             .bytes()
@@ -119,11 +128,8 @@ fn revision_directory(root: &Path, source: &Extraction) -> Result<PathBuf, Strin
     }
     Ok(root
         .join(hash)
-        .join(format!("v{}", source.manifest.schema))
-        .join(format!(
-            "e{}-d{}",
-            source.manifest.extractor_revision, source.manifest.decoder_revision
-        )))
+        .join(format!("v{schema}"))
+        .join(format!("e{extractor}-d{decoder}")))
 }
 
 fn ensure_directory(path: &Path) -> Result<(), String> {
@@ -146,7 +152,14 @@ fn ensure_directory(path: &Path) -> Result<(), String> {
     }
 }
 
-fn active_dataset(revision: &Path, source: &Extraction) -> Result<Prepared, String> {
+/// The dataset published for this cartridge by the current program, without checking its
+/// files against the cartridge again. The reader must check each file against the manifest.
+pub fn published_directory(rom: &[u8]) -> Result<PathBuf, String> {
+    let hash = gba_core::ffta_rom::digest(rom);
+    active_directory(&revision_path(&storage_root()?, &hash, gba_core::rom_data::SCHEMA, gba_core::rom_data::EXTRACTOR_REV, gba_core::rom_data::DECODER_REV)?)
+}
+
+fn active_directory(revision: &Path) -> Result<PathBuf, String> {
     let bytes = read_bounded(&revision.join(ACTIVE), 80)?;
     if bytes.len() > 80 {
         return Err("Game data generation name is too long".into());
@@ -162,7 +175,11 @@ fn active_dataset(revision: &Path, source: &Extraction) -> Result<Prepared, Stri
     {
         return Err("Invalid game data generation name".into());
     }
-    let directory = revision.join(name);
+    Ok(revision.join(name))
+}
+
+fn active_dataset(revision: &Path, source: &Extraction) -> Result<Prepared, String> {
+    let directory = active_directory(revision)?;
     let dataset = verify_dataset(&directory, source)?;
     Ok(Prepared {
         directory,

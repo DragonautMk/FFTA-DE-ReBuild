@@ -41,7 +41,15 @@ pub enum StepEvent {
 
 impl Machine {
     /// Instruction observations only: CPU, memory and emulated time remain untouched.
+    #[inline]
     pub fn ffta_log_instruction(&mut self, pc: u32, native: bool) {
+        if self.bus.ffta_diagnostics.is_some() || crate::ffta_log::enabled() {
+            self.ffta_log_instruction_details(pc, native);
+        }
+    }
+    #[cold]
+    #[inline(never)]
+    fn ffta_log_instruction_details(&mut self, pc: u32, native: bool) {
         if pc == 0x030068a4 && crate::ffta_sprites::trace_enabled(self.bus.frames) {
             println!("FFTA_OTHER_PRODUCER frame={} pc={pc:08x} lr={:08x} regs={:08x?}",self.bus.frames,self.cpu.regs[14],self.cpu.regs);
         }
@@ -57,12 +65,18 @@ impl Machine {
         }
     }
     /// Read-only diagnostics at known FFTA sprite routine entries.
+    #[inline]
     pub fn ffta_log_sprite_entry(&self, key: u32) {
         // Most dispatches cannot produce this diagnostic. Reject them before
         // touching the shared logging configuration.
         if !matches!(key, 0x0800_14c9 | 0x0800_16d5 | 0x0800_12bd) {
             return;
         }
+        self.ffta_log_sprite_entry_details(key);
+    }
+    #[cold]
+    #[inline(never)]
+    fn ffta_log_sprite_entry_details(&self, key: u32) {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         if !*ENABLED.get_or_init(|| std::env::var("FFTA_OAM_LOG").as_deref() == Ok("1"))
             || self.bus.frames % 30 != 0

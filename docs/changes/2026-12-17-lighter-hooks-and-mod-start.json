@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "date": "2026-12-17",
+ "slug": "lighter-hooks-and-mod-start",
+ "title": "The game uses less CPU and starts faster after a change of mods",
+ "kind": "changed",
+ "platforms": [
+  "Linux",
+  "Windows"
+ ],
+ "changes": [
+  "The first start after a change of mods compiles them from the extracted data already on disk. Each file read is checked against the dataset manifest. The check of the whole dataset against the cartridge runs only if a file is missing or damaged, or a mod has mistakes.",
+  "The searches for open menus in EWRAM pass over blocks without a match.",
+  "Mouse, sprite and log checks made for every interpreted instruction leave at once when they have nothing to do."
+ ],
+ "validation": [
+  "`runc` and `frames`, four saved EUR states, 1,500 frames with the same input: last frame and printed machine hashes identical before and after.",
+  "Same runs on a Ryzen 7 PRO 7840U with Linux, whole process: translated code 8% to 12% faster (for example 3.60 s to 3.19 s), interpreter 11% to 22% faster (for example 5.78 s to 4.61 s).",
+  "First start with No Laws: 4.87 s and 1.25 GB before, 1.35 s and 0.40 GB after, with the same pack. Mythril Clans: 4.56 s to 1.26 s.",
+  "On a copy of the data: a damaged file is repaired, missing data is created, and a mod with a mistake gives the same message.",
+  "`recomp` unit tests and the `ffta_` tests of `gba-core` on Linux."
+ ],
+ "limitations": [
+  "Not measured on Windows or in the game window.",
+  "A start that finds a mod with mistakes still takes about 5 s, as before.",
+  "Starts with ROM + DATA still take about 4.5 s and 1.2 GB."
+ ],
+ "files": [
+  "crates/gba-core/src/ffta_battle_mouse.rs",
+  "crates/gba-core/src/ffta_rom.rs",
+  "crates/gba-core/src/ffta_sprites.rs",
+  "crates/gba-core/src/machine.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/rom_data.rs",
+  "crates/recomp/src/rom_data/preparation.rs",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/development/ENGINE_REBUILD_TODO.md"
+ ],
+ "references": [
+  "docs/development/PERFORMANCE_TODO.md"
+ ]
+}

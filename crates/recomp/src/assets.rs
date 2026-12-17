@@ -777,6 +777,29 @@ pub fn warnings(dataset: &Dataset, edits: &FolderEdits) -> Vec<String> {
     dataset.sources().warnings(&edits.text, &letters, &|glyph| widths.get(&glyph).copied().unwrap_or(0))
 }
 
+/// Compile for a cartridge whose data the game itself does not need. Checking the whole
+/// dataset against the cartridge takes several times longer than compiling, and `Dataset`
+/// checks each file it uses against the manifest, so that waits until something is wrong:
+/// missing or damaged data is prepared again, and only then is a mod to blame.
+fn compile_for(rom: &[u8], mods: mods::Resolved, paths: &[PathBuf], status: bool) -> Result<mods::Compiled, String> {
+    let published = rom_data::published_directory(rom);
+    let first = published.as_ref().map_err(String::clone).and_then(|directory| {
+        let dataset = Dataset::open(directory)?;
+        if hex(&dataset.rom_sha256) != gba_core::ffta_rom::digest(rom) {
+            return Err("The extracted data is from another game version".into());
+        }
+        mods::compile(&dataset, mods)
+    });
+    if first.as_ref().is_ok_and(|result| result.skipped.is_empty()) {
+        return first;
+    }
+    let prepared = rom_data::prepare_startup(rom, status)?;
+    if prepared.reused() && published.is_ok_and(|directory| directory == prepared.directory()) {
+        return first;
+    }
+    mods::compile(&Dataset::open(prepared.directory())?, mods::resolve(paths)?)
+}
+
 /// Attach what `--assets` names: one built pack, or folders of editable files. Folders are the
 /// form to distribute; a pack only fits one game version. They are compiled from the extracted
 /// data when something changed, and otherwise taken from the previous start. Returns what to
@@ -799,15 +822,10 @@ pub fn attach(
         let (pack, report) = match entry.as_ref().and_then(|entry| entry.load()) {
             Some(found) => found,
             None => {
-                let prepared;
-                let directory = match dataset {
-                    Some(directory) => directory,
-                    None => {
-                        prepared = rom_data::prepare_startup(&machine.bus.rom, status)?;
-                        prepared.directory()
-                    }
+                let result = match dataset {
+                    Some(directory) => mods::compile(&Dataset::open(directory)?, mods)?,
+                    None => compile_for(&machine.bus.rom, mods, paths, status)?,
                 };
-                let result = mods::compile(&Dataset::open(directory)?, mods)?;
                 let mut report = result.report();
                 let warnings: usize = result.warnings.iter().map(|(_, warnings)| warnings.len()).sum();
                 if warnings > 0 {

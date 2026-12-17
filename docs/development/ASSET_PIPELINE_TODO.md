@@ -104,7 +104,11 @@ startup extracted the ROM and read the files twice. It now takes 4.5 s.
 - [x] Reuse the verified extraction and dataset when attaching them to the machine.
 - [x] Serve ROM reads from a flat copy filled on first use, instead of asking every family at
   each read. [Times and limits](../changes/2026-12-12-rom-data-startup.json).
-- [ ] Reduce peak memory (about 1.2 GB), starting with the file bytes kept after checking.
+- [x] Compile changed mods without checking the whole dataset against the cartridge: 1.3 s and
+  0.4 GB instead of 4.9 s and 1.25 GB. The complete check still runs when a file is missing or
+  damaged, or when a mod has mistakes. [Measurements](../changes/2026-12-17-lighter-hooks-and-mod-start.json).
+- [ ] Reduce peak memory (about 1.2 GB) of a start with `--rom-data` or ROM + DATA, starting
+  with the file bytes kept after checking.
 - [ ] Only if startup or memory is still a problem: build a full text pack so the game does not
   parse the two text files (280 MB of JSON for about 3.8 MB of source), then compare every
   source byte with the existing owners.

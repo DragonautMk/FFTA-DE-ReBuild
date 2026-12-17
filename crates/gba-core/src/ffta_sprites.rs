@@ -345,6 +345,13 @@ pub fn tutorial_metric(bus: &crate::mem::MemMap) -> String {
     )
 }
 
+/// The only pages with hooked sprite routines, in both regions. These checks run for
+/// every interpreted instruction and native dispatch, so anything else leaves at once.
+#[inline]
+pub(crate) fn hooked_page(pc: u32) -> bool {
+    matches!(pc >> 12, 0x0300_6 | 0x0800_1)
+}
+
 pub fn trace_enabled(frame: u64) -> bool {
     static FROM: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     crate::ffta_log::enabled()
@@ -793,13 +800,20 @@ fn decode_battle(mem: &crate::mem::MemMap, regs: &[u32; 16]) -> Option<(u32, Vec
     Some((buffer, objects))
 }
 impl crate::machine::Machine {
+    #[inline]
     pub fn ffta_observe_native_producer(&mut self, pc: u32) {
+        if trace_enabled(self.bus.frames) {
+            self.ffta_observe_native_producer_details(pc);
+        }
+    }
+    #[cold]
+    #[inline(never)]
+    fn ffta_observe_native_producer_details(&mut self, pc: u32) {
         let Some(profile) = self.bus.ffta_sprites.profile else {
             return;
         };
         if self.bus.ffta_sprites.enabled
             || !self.bus.ffta_sprites.rom_valid
-            || !trace_enabled(self.bus.frames)
             || (pc != profile.draw_a && pc != profile.draw_b && pc != profile.ram_start)
         {
             return;
@@ -824,7 +838,13 @@ impl crate::machine::Machine {
             pending.extend(objects);
         }
     }
+    #[inline]
     pub fn ffta_visibility_entry(&mut self) {
+        if hooked_page(self.cpu.regs[15]) {
+            self.ffta_visibility_hook();
+        }
+    }
+    fn ffta_visibility_hook(&mut self) {
         if !self.bus.ffta_sprites.enabled
             || !self.bus.ffta_sprites.vis_enabled
             || (crate::mem::extra() == 0 && zoom_sprite_extra_y() == 0)
@@ -875,7 +895,11 @@ impl crate::machine::Machine {
         }
     }
     /// Native blocks use the same interpreter, memory and instruction timing as step().
+    #[inline]
     pub fn ffta_sprite_interpret(&mut self, pc: u32) -> bool {
+        hooked_page(pc) && self.ffta_sprite_hook(pc)
+    }
+    fn ffta_sprite_hook(&mut self, pc: u32) -> bool {
         if !self.bus.ffta_sprites.enabled || !self.cpu.thumb() {
             return false;
         }
@@ -907,11 +931,15 @@ impl crate::machine::Machine {
         }
         crate::ffta_rom::sprite_pc(pc)
     }
+    #[inline]
     pub fn ffta_sprite_entry(&mut self) {
         if !self.bus.ffta_sprites.enabled {
             self.ffta_observe_native_producer(self.cpu.regs[15]);
-            return;
+        } else if hooked_page(self.cpu.regs[15]) {
+            self.ffta_sprite_producer();
         }
+    }
+    fn ffta_sprite_producer(&mut self) {
         let Some(profile) = self.bus.ffta_sprites.profile else {
             return;
         };

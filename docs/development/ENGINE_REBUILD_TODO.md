@@ -172,6 +172,11 @@ provenance map so authors can use names across revisions.
   copying frames or audio across the Godot boundary. Profile the stage that misses its budget.
   [Current pacing](../../crates/recomp/src/play.rs) ·
   [Existing performance methodology](PERFORMANCE_TODO.md)
+- Interim decision, December 17, 2026: do not move to Godot for speed. On a Ryzen 7 PRO 7840U
+  with Linux, translated code and the software PPU take 1.8 to 2.5 ms of the 16.7 ms available
+  for a frame at original size. The window, widescreen and the GPU are outside this figure.
+  Easier editing remains a valid reason for the trial.
+  [Measurements](../changes/2026-12-17-lighter-hooks-and-mod-start.json)
 - [ ] Record the adoption decision with measured values. Adopt Godot for the tested scope if
   the exported battle meets parity and platform budgets and an author can load an edit without
   the Godot editor. If a gate fails, keep the working frontend and identify the failing

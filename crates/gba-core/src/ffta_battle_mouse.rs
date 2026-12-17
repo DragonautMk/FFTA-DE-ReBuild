@@ -125,8 +125,9 @@ impl MenuScene {
         // Its original handler toggles cursor+0x11 and moves to base+0x80/88.
         let binary_pc = if p.cursor==0x08017e81 {0x29350}else{0x2a58c};
         if mem.rom.get(binary_pc..binary_pc+8)==Some(&[0xf0,0xb5,4,0x1c,0x26,0x1c,0x58,0x36]) {
-            for base in (0..mem.ewram.len().saturating_sub(0x90)).step_by(4) {
-                if mem.ewram[base+8]!=10 || w(&mem.ewram,base+0x58)!=Some(p.cursor)
+            for at in find_words(&mem.ewram,[p.cursor;2]) {
+                let Some(base)=at.checked_sub(0x58).filter(|base|base+0x90<mem.ewram.len())else{continue;};
+                if mem.ewram[base+8]!=10
                     || w(&mem.ewram,base+0x5c)!=Some(0) || mem.ewram[base+0x68]&4==0 {continue;}
                 let selected=mem.ewram[base+0x69];
                 if selected>1 {continue;}
@@ -165,11 +166,7 @@ impl MenuScene {
         if let Some(scene) = s.menu_cache.load(std::sync::atomic::Ordering::Relaxed).checked_sub(1).and_then(read) {
             if w(&mem.ewram,scene.base+4) != Some(0) { return Some(scene); }
         }
-        for base in (0..mem.ewram.len().saturating_sub(0x70)).step_by(4) {
-            if w(&mem.ewram,base+0x58) == Some(p.cursor) {
-                if let Some(scene) = read(base) { candidates.push(scene); }
-            }
-        }
+        candidates.extend(find_words(&mem.ewram,[p.cursor;2]).filter_map(|at|read(at.checked_sub(0x58).filter(|base|base+0x70<mem.ewram.len())?)));
         candidates.sort_by_key(|v| w(&mem.ewram,v.base+4) != Some(0));
         let Some(result) = candidates.pop()else{return shared();};
         if candidates.last().is_some_and(|v| w(&mem.ewram,v.base+4) != Some(0)) { return None; }
@@ -226,8 +223,8 @@ impl MenuScene {
                 .is_some_and(|op|op&0xff00==0xb500)
         };
         let mut result=None;
-        for cursor in (0x58..mem.ewram.len()-0x18).step_by(4) {
-            if w(&mem.ewram,cursor)!=Some(p.cursor) {continue;}
+        for cursor in find_words(&mem.ewram,[p.cursor;2]) {
+            if !(0x58..mem.ewram.len()-0x18).contains(&cursor) {continue;}
             let base=cursor-0x58;
             if w(&mem.ewram,cursor+4)!=Some(0x02000000+base as u32+0x38)
                 || !function(w(&mem.ewram,base)?) || !function(w(&mem.ewram,base+4)?)
@@ -251,12 +248,12 @@ impl MenuScene {
         let (handler,updater,stack)=if p.cursor==0x08018fc5 {(0x5aee4,0x5e7b4,0x85)}else{(0x58d40,0x5c594,0x83)};
         if mem.rom.get(handler..handler+12)!=Some(&[0xf0,0xb5,stack,0xb0,0x0e,0x1c,0,6,5,0x0e,0x31,0x78])
             || mem.rom.get(updater..updater+12)!=Some(&[0xf0,0xb5,0x57,0x46,0x4e,0x46,0x45,0x46,0xe0,0xb4,0x8e,0xb0]) {return None;}
+        // Measured EUR empty-list message switches handler while retaining
+        // the same window. Keep its frame and text on the same UI canvas.
+        let list_pc=if p.cursor==0x08018fc5 {0x5b624}else{0x59454};
         let read=|base:usize|->Option<Self> {
             let callback=w(&mem.ewram,base)?;
             let root=callback==0x08000001+handler as u32;
-            // Measured EUR empty-list message switches handler while retaining
-            // the same window. Keep its frame and text on the same UI canvas.
-            let list_pc=if p.cursor==0x08018fc5 {0x5b624}else{0x59454};
             let list_sig=if p.cursor==0x08018fc5 {[0xf0,0xb5,0x57,0x46,0x4e,0x46,0x45,0x46,0xe0,0xb4,0x86,0xb0]}
                 else{[0xf0,0xb5,0x4f,0x46,0x46,0x46,0xc0,0xb4,0x84,0xb0,0x0f,0x1c]};
             let list=!active_only && callback==0x08000001+list_pc as u32
@@ -277,7 +274,8 @@ impl MenuScene {
         let cache=&mem.ffta_battle_mouse.menu_cache;
         if let Some(menu)=cache.load(std::sync::atomic::Ordering::Relaxed).checked_sub(1).and_then(read) {return Some(menu);}
         let mut found=None;
-        for base in (0..mem.ewram.len().saturating_sub(0x70)).step_by(4) {
+        for base in find_words(&mem.ewram,[0x08000001+handler as u32,0x08000001+list_pc as u32]) {
+            if base+0x70>=mem.ewram.len() {break;}
             if let Some(menu)=read(base) {if found.is_some(){return None;}found=Some(menu);}
         }
         if let Some(menu)=found {cache.store(menu.base+1,std::sync::atomic::Ordering::Relaxed);}
@@ -290,10 +288,10 @@ impl MenuScene {
             || h(&mem.io,0)?&0x4f07!=0x0f00 || h(&mem.io,8)?!=0x4c03 || h(&mem.io,10)?!=0x4e02
             || h(&mem.io,12)?!=0x0b08 || h(&mem.io,14)?!=0x0a08 {return None;}
         let mut found=None;
-        for cursor in (0x20..mem.ewram.len()-0x20).step_by(4) {
+        for cursor in find_words(&mem.ewram,[0x08000001+pc as u32;2]) {
+            if !(0x20..mem.ewram.len()-0x20).contains(&cursor) {continue;}
             let list=cursor-0x20;
-            if w(&mem.ewram,cursor)!=Some(0x08000001+pc as u32)
-                || w(&mem.ewram,cursor+4)!=Some(0x02000000+list as u32)
+            if w(&mem.ewram,cursor+4)!=Some(0x02000000+list as u32)
                 || mem.ewram[cursor+16]&1==0 {continue;}
             let count=h(&mem.ewram,list+0x18)?;
             let visible=mem.ewram[list+0x16] as u16;
@@ -314,9 +312,9 @@ impl MenuScene {
     }
     fn text_list(mem:&MemMap,callback:u32,visible_cursor:Option<[i32;2]>)->Option<Self> {
         let mut result=None;
-        for cursor in (0x20..mem.ewram.len().saturating_sub(0x20)).step_by(4) {
-            if w(&mem.ewram,cursor)!=Some(callback)
-                || w(&mem.ewram,cursor+4)!=Some(0x02000000+cursor as u32-0x20)
+        for cursor in find_words(&mem.ewram,[callback;2]) {
+            if !(0x20..mem.ewram.len().saturating_sub(0x20)).contains(&cursor) {continue;}
+            if w(&mem.ewram,cursor+4)!=Some(0x02000000+cursor as u32-0x20)
                 || mem.ewram[cursor+0x10]&0x0f==0 {continue;}
             let list=cursor-0x20;
             let count=mem.ewram[list+0x16];let selected=mem.ewram[cursor+0x11];
@@ -443,6 +441,20 @@ pub struct Scene {
     pub selected: (u8, u8),
     pub cells: Vec<Cell>,
     base: usize,
+}
+/// Where the aligned words holding one of `wanted` are, in order. These searches cover
+/// all of EWRAM several times per frame, so blocks without a match are passed over whole.
+fn find_words(data: &[u8], wanted: [u32; 2]) -> impl Iterator<Item = usize> + '_ {
+    let hit = move |bytes: &[u8]| {
+        let word = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        (word == wanted[0]) | (word == wanted[1])
+    };
+    data.chunks(64)
+        .enumerate()
+        .filter(move |(_, block)| block.chunks_exact(4).fold(false, |found, word| found | hit(word)))
+        .flat_map(move |(block, words)| {
+            words.chunks_exact(4).enumerate().filter(move |(_, word)| hit(word)).map(move |(i, _)| block * 64 + i * 4)
+        })
 }
 fn h(data: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_le_bytes(data.get(o..o + 2)?.try_into().ok()?))
@@ -984,7 +996,15 @@ impl Machine {
         self.cpu.regs[0]=if pc==p.commit{r.x as u32}else{(r.y as u32+scroll as u32).clamp(22,330)};
         if pc==p.end-8 && r.committed.is_none() {self.bus.ffta_battle_mouse.world_request.as_mut().unwrap().committed=Some(self.bus.frames);}
     }
+    /// Called for every interpreted instruction: each entry below only answers a request.
+    #[inline]
     pub fn ffta_battle_mouse_entry(&mut self) {
+        let s = &self.bus.ffta_battle_mouse;
+        if s.enabled && (s.request.is_some() || s.menu_request.is_some() || s.world_request.is_some() || s.shop.pending()) {
+            self.ffta_battle_mouse_request();
+        }
+    }
+    fn ffta_battle_mouse_request(&mut self) {
         if !self.cpu.thumb() {
             return;
         }
@@ -1065,6 +1085,13 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn word_search_finds_aligned_words_in_order() {
+        let mut data=vec![0;200];
+        for (at,word) in [(0,7u32),(60,9),(64,7),(130,7),(196,9)] {data[at..at+4].copy_from_slice(&word.to_le_bytes());}
+        assert_eq!(find_words(&data,[7,9]).collect::<Vec<_>>(),[0,60,64,196]);
+        assert_eq!(find_words(&data[..198],[9;2]).collect::<Vec<_>>(),[60]);
+    }
     fn fixture() -> Machine {
         let mut m = Machine::new(vec![0; 192]);
         m.bus.ffta_battle_mouse = State {

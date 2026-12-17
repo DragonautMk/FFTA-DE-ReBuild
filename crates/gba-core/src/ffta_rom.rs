@@ -313,6 +313,18 @@ pub fn sprite_pc(pc: u32) -> bool {
 #[cfg(test)]
 mod profile_tests {
     use super::*;
+    /// The sprite hooks leave early for any address outside these pages.
+    #[test]
+    fn every_sprite_hook_is_in_a_hooked_page() {
+        for p in [USA_PROFILE, EUROPE_PROFILE] {
+            for (start, end) in [(p.draw_a, p.draw_b_end), (p.ram_start, p.ram_end), (p.vis_start, p.vis_end), (p.vis_return, p.vis_return + 2)] {
+                assert!((start..end).step_by(2).all(crate::ffta_sprites::hooked_page));
+            }
+        }
+        for pc in (0x0800_0000..0x0801_0000).chain(0x0300_0000..0x0300_8000).step_by(2) {
+            assert!(!sprite_pc(pc) || crate::ffta_sprites::hooked_page(pc), "{pc:08x}");
+        }
+    }
     #[test]
     fn remembered_digest_is_scoped_to_the_borrowed_slice() {
         let (data, other) = (vec![1u8; 64], vec![2u8; 64]);
