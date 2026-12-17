@@ -210,6 +210,22 @@ Lava did no damage in the one run that tested it (2026-12-08). Marsh, left on la
 (seven turn-struct copy-backs). His HP fell once, 71 → 38, from an enemy Goblin Punch
 shown on screen (store `080A59B0`), and no other write changed it.
 
+**Move range** (2026-12-17). `0814C524` fills the movement grid at `02021A1C` (7 bytes a cell, 16 cells a row:
+height, terrain cost, climbed height, steps at `+4`, the cell before). Its rules on EUR:
+
+- Each step costs 1. A unit may go up as many levels as its jump and down one more: `080CDD30` writes the jump to
+  `+0xFE` and its complement, −(jump + 1), to `+0xFF`, with the jump of the worn items added. `0809D5B8` replaces both
+  with ±34 for `+0xFC` 2 or 3 and for `+0xFD` 5.
+- A unit may leap over one cell in a straight line, for 2 steps, when neither that cell nor the landing is higher than
+  its own. It leaps over a blocked cell (water or lava that it cannot enter) and over a ditch deeper than the landing.
+  Nothing passes a cell stored as absent: outside the field, bit 0, bit 3 or a unit that stops it.
+- Units of the other side stop a walking unit. So does everyone with move 0, like Mr. Leslaie (`0809AEB4`).
+- Among ways with the same steps, the one with less climbing and descending wins.
+
+The optional Godot version follows these rules ([field.rs](../godot/engine/src/field.rs)). Its ranges equal the
+original grid in 30 of 33 saved battles with a range on screen. The other three are judges whose grid was only partly
+filled, because the computer was still searching.
+
 So lava blocks walking units, and the floating monsters with movement style 4
 cross it and may stop on it. Damage from standing on lava was not seen: a unit
 placed on lava by the forced map kept full HP over its first turn.

@@ -2,6 +2,11 @@
 
 # Assessment and TODO — Godot 4 frontend
 
+> **December 17, 2026:** the user asked to start the Godot version as an optional one. It takes the other way: not a
+> window around this runtime, but a rebuild that plays the exported data. See the
+> [Godot version](../../godot/README.md) and the [engine rebuild TODO](ENGINE_REBUILD_TODO.md). The plan below, a
+> Godot window around the existing runtime, stays deferred.
+
 Updated October 26, 2026. **Planning only; development deferred.** The priority
 remains completing ROM extraction and consumption of the resulting data in the
 runtime. This document does not authorize builds, installations, refactoring or

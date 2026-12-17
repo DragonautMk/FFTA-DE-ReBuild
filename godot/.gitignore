@@ -1,0 +1,5 @@
+/target/
+/project/.godot/
+/project/bin/
+*.uid
+*.import

@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-17 — A page to find mods and add your own ([record](docs/changes/2026-12-17-mod-index.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — Mods can choose what the clans of the world map leave ([record](docs/changes/2026-12-17-mod-clan-loot.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — The game uses less CPU and starts faster after a change of mods ([record](docs/changes/2026-12-17-lighter-hooks-and-mod-start.json), [details](docs/changelog/2026-12.md))
+- 2026-12-17 — An optional Godot version begins: it reads the normal save and shows the clan and the battle maps ([record](docs/changes/2026-12-17-godot-version-start.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — Faster start with extracted data, and where the time of a frame goes ([record](docs/changes/2026-12-17-faster-start-with-extracted-data.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Trace scene modes, battle objectives and both exits of event 170 ([record](docs/changes/2026-12-16-scene-mode-and-battle-exits.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Mods can change the rumors of the pubs and add new ones ([record](docs/changes/2026-12-16-mod-rumors.json), [details](docs/changelog/2026-12.md))

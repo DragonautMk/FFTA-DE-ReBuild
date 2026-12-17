@@ -116,6 +116,12 @@ the save migration steps for the separate preview app.
 [Android README](AndroidPort/README.md) ·
 [Save migration](AndroidPort/android/README.md#preview-migration-and-signing)
 
+### Optional Godot version (early start)
+
+A rebuild of the game in Godot that uses the assets exported from your ROM. It reads your normal save and shows the
+clan and the battle maps. It is not playable yet and is not part of the releases.
+[Godot version](godot/README.md)
+
 ## 🎮 Features
 
 - 🖥️ **Widescreen:** Auto, 16:10, 16:9 (default), 20:9, 21:9 and 32:9.

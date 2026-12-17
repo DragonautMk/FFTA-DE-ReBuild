@@ -130,6 +130,11 @@ provenance map so authors can use names across revisions.
   Count raw ROM reads and guest-code execution by subsystem. Run the encounter again with
   guest fallback disabled for the migrated systems and the base assets loaded from the pack.
 
+- Started December 17, 2026 as an optional version in [godot/](../../godot/README.md), at the user's request: Godot 4.8
+  and godot-rust 0.5.6 are pinned, the battle maps show their units, and the Move range follows the
+  [rules of the original](../rom_data_maps.md). Deployment, facing, turns, attacks and the clock are still missing, so
+  the boxes above stay open.
+
 ## RB-06. Save progress and resume the same turn
 
 - [ ] Define a versioned game save with stable content IDs, campaign and battle state, RNG,
@@ -141,6 +146,10 @@ provenance map so authors can use names across revisions.
   next turn and compare to uninterrupted play. Verify a failed import leaves prior saves
   intact, a modded save identifies its required content, and a supported save transfers
   between the first two desktop targets.
+
+- Started December 17, 2026: the [cartridge save](../cartridge_save.md) of both regions is read and converted into the
+  format `ffta-godot-save-1`, with a backup and the original content kept inside. It holds the progress of the clan.
+  Battle state, RNG and the mods in use are still missing.
 
 ## RB-07. Give mod authors a complete edit–play–restore workflow
 

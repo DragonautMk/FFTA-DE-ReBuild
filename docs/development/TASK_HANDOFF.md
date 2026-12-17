@@ -55,10 +55,19 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selected: 2026-12-12, user wants modern formats before mods, then execution of the checklist.
-- Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. Portraits as PNG, `data/characters.json`, several mods with order, merge and conflicts, `data/battles.json` (2,850 units), `data/ability_lists.json` (races, jobs, items, AP): each with an edit seen in game. AP-5 read speed with `--rom-data`, quick start after a change of mods. Records `docs/changes/2026-12-12-*.json`.
+- Verified: AP-1..AP-4 and the data files of AP-6, each with an edit seen in game on Linux; `--rom-data` speed and quick start after a change of mods. [Details](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-17-asset-pipeline), records `docs/changes/2026-12-12-*.json`.
 - Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save; mod API level, links with paced updates, profiles, protected saves, exact versions of needed mods, names for new content, new instruments with one number (c638c709), editor schemas, update preview, options and chosen winners (Linux window; Wine `n8ecd13b` PASS); laws (`data/laws.json`), with the beta mod `DragonautMk/ffta-no-laws` (clone beside this repository); mod API 2 (`data/{progress,rumors,recruits,new_game,world_map,mission_items,random_items}.json`). Names are permanent since release 1.3.0: a test guards them, new ones need a higher `MOD_API`. Next for mods: open items under "Mod handling" in the checklist; mod index `DragonautMk/ffta-mods` and mod `ffta-mythril-clans` live, clones beside this repository. Records `docs/changes/2026-12-1{2,4,6,7}-*.json`.
 - Missing: Windows run, about 1.2 GB peak memory with ROM + DATA (AP-5), effect palettes, remaining interface art (AP-6), comparison profiles with mods and schema converters (AP-7).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
+
+### ENGINE-GODOT
+
+- State: active
+- Outcome: partial
+- Selected: 2026-12-17, user asked to start the Godot version, optional for now, reading the normal save and converting it to its own format.
+- Verified: `godot/` with saves, clan, items, battle maps and Move range equal to the original. Record `docs/changes/2026-12-17-godot-version-start.json`.
+- Missing: RB-05 and RB-06: turns, facing, attack, enemy turn, result, battle saves; Windows extension. The normal game must not depend on it.
+- Resume: [guide](../../godot/README.md), [engine TODO](ENGINE_REBUILD_TODO.md). Scratch `stage/godot`, assets `stage/godot-assets`.
 
 ### ROM-DATA-FULL-EUR
 
@@ -190,7 +199,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - Preserve unit owners and locks.
 - [History](TASK_COMPLETED_ARCHIVE.md#legacy-handoff-snapshot), TASK_HANDOFF_MIGRATION.json.
-- Godot assessment closed, implementation deferred. AndroidPort is separate. Keep ROM/BIOS, catalogs, saves and recordings private.
+- AndroidPort is separate. Keep ROM/BIOS, catalogs, saves and recordings private.
 
 ## Final handover
 

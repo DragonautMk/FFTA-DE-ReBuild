@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "date": "2026-12-17",
+ "slug": "godot-version-start",
+ "title": "An optional Godot version begins: it reads the normal save and shows the clan and the battle maps",
+ "kind": "added",
+ "platforms": [
+  "Linux"
+ ],
+ "changes": [
+  "New folder `godot/`, a separate workspace that the normal game never builds or needs: rules and saves in Rust (`engine`), a Godot extension (`bridge`) and a Godot 4.8 project. `godot/run.sh` fetches the pinned Godot, builds and starts it.",
+  "It reads the 64 KiB cartridge save of the USA and European games and converts it into readable JSON, `ffta-godot-save-1`. The original content is kept inside and the previous file as `.bak`. The cartridge save is never changed.",
+  "Screens for saves, clan, items and the battle maps of the missions. Units walk in the range of the original: height, water, worn items, leaps and units in the way.",
+  "New guide to the cartridge save format, and the rules of the original Move range in `docs/rom_data_maps.md`."
+ ],
+ "validation": [
+  "15 tests of `ffta-engine`.",
+  "All 62 records of 33 real saves: checksum and content read, and the names of units and abilities found in the exported data. Gil and day equal those shown by the game for one save.",
+  "Move range compared with the grid in the memory of the EUR game: 30 of 33 saved battles equal, also beyond the move of the unit. The other three are judges whose grid the game was still filling.",
+  "Walk through all the screens on Linux, without a window and on a virtual display: import, store, read again, move a unit, 175 battle maps opened."
+ ],
+ "limitations": [
+  "Not playable: no turns, attacks, computer moves, laws, world map, shops, scenes or sound.",
+  "Linux x86-64 only. The extension for Windows is not built.",
+  "A converted save cannot become a `.sav` again.",
+  "Feather Boots, Galmia Shoes, Fairy Shoes and flying units follow the rules read in the code and were not compared in a battle."
+ ],
+ "files": [
+  "README.md",
+  "docs/cartridge_save.md",
+  "docs/development/ENGINE_REBUILD_TODO.md",
+  "docs/development/GODOT_FRONTEND_TODO.md",
+  "docs/rom_data_maps.md",
+  "godot/.gitignore",
+  "godot/Cargo.lock",
+  "godot/Cargo.toml",
+  "godot/README.md",
+  "godot/bridge/Cargo.toml",
+  "godot/bridge/src/lib.rs",
+  "godot/engine/Cargo.toml",
+  "godot/engine/src/bin/ffta-range.rs",
+  "godot/engine/src/bin/ffta-save.rs",
+  "godot/engine/src/cartridge.rs",
+  "godot/engine/src/content.rs",
+  "godot/engine/src/field.rs",
+  "godot/engine/src/lib.rs",
+  "godot/engine/src/save.rs",
+  "godot/engine/src/text.rs",
+  "godot/project/ffta.gdextension",
+  "godot/project/main.tscn",
+  "godot/project/project.godot",
+  "godot/project/scripts/assets.gd",
+  "godot/project/scripts/clan_screen.gd",
+  "godot/project/scripts/field_screen.gd",
+  "godot/project/scripts/look.gd",
+  "godot/project/scripts/main.gd",
+  "godot/project/scripts/title_screen.gd",
+  "godot/project/scripts/unit_sprite.gd",
+  "godot/project/tests/walk_through.gd",
+  "godot/run.sh",
+  "godot/tools/compare_range.py",
+  "godot/tools/versions.env"
+ ],
+ "references": [
+  "docs/changes/2026-12-17-faster-start-with-extracted-data.json"
+ ]
+}
