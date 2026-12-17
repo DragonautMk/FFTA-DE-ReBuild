@@ -2,7 +2,7 @@
 //! name and its meaning. The list is `crates/recomp/fixtures/assets/published_names.txt`.
 use super::{ability_assets, battle_assets, event_assets, instrument_assets, item_assets, law_assets, map_assets, palette_assets};
 use super::{font_assets, icon_assets, map_motion_assets, portrait_assets, sprite_assets};
-use super::{new_game_assets, progress_assets, record_assets, recruit_assets, status_assets, text_assets};
+use super::{new_game_assets, progress_assets, random_item_assets, record_assets, recruit_assets, status_assets, text_assets, world_map_assets};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 
@@ -33,6 +33,9 @@ fn structures() -> Vec<String> {
         fields::<new_game_assets::NewGame>("new game file"),
         fields::<recruit_assets::Recruits>("recruits file"),
         fields::<recruit_assets::Candidate>("recruit"),
+        fields::<random_item_assets::RandomItems>("random items file"),
+        fields::<world_map_assets::WorldMap>("world map file"),
+        fields::<world_map_assets::Region>("region"),
         fields::<status_assets::StatusRules>("status rules file"),
         fields::<status_assets::Rule>("status rule"),
         fields::<ability_assets::ListEdits>("ability lists file"),
@@ -84,6 +87,7 @@ fn current() -> Vec<String> {
         ("towns", &progress_assets::TOWNS),
         ("monsters", &progress_assets::MONSTERS),
         ("mission_fits", &progress_assets::FITS),
+        ("region_kinds", &world_map_assets::KINDS),
         ("statuses", &status_assets::STATUSES),
         ("reactions", &status_assets::REACTIONS),
         ("text_locales", &text_assets::LOCALES),

@@ -1,0 +1,28 @@
+{
+  "schema": "ffta-world-map-1",
+  "regions": {
+    "02": {
+      "name": "Sample",
+      "kind": "jagd",
+      "clan_weight": 0
+    }
+  },
+  "clan_chances": {
+    "0": 100
+  },
+  "four_alike": {
+    "town": 1
+  },
+  "three_alike": {
+    "town": 2
+  },
+  "two_alike": {
+    "town": 3
+  },
+  "two_and_two": {
+    "town_forest": 376
+  },
+  "other_treasures": {
+    "21": 5
+  }
+}

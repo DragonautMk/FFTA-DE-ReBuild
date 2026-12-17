@@ -140,6 +140,10 @@ in game.
 - [x] **Recruits:** `data/recruits.json`, the 136 candidates of 21 lists: chance, character, job, level and abilities. Seen in game.
   [Format](../asset_pack.md#recruits).
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
+- [x] **World map:** `data/world_map.json`: kinds of the regions, treasures, weights and chances of clans. Kinds and treasures seen in game.
+  [Format](../asset_pack.md#the-world-map).
+- [x] **Mission items and random rewards:** `data/mission_items.json` and `data/random_items.json`. Read in the code, not tried with an edit.
+  [Format](../asset_pack.md#mission-items).
 - [ ] Find a use for the bits still [not exported](../asset_pack.md#not-exported) when related
   code is read.
 - [x] **Unit palettes:** `data/palettes.json`, 14 palettes in three color modes, with their menu
@@ -211,7 +215,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,318 published names](../asset_pack.md#compatibility-rules).
+  [1,373 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

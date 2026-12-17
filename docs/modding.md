@@ -1,6 +1,6 @@
 # Making mods: what works today
 
-Status on December 16, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
+Status on December 17, 2026, for the EUR ROM. A mod is a folder of small JSON files, PNG pictures and WAV sounds. You write
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
@@ -21,6 +21,9 @@ that release: a mod that loads today keeps loading in later versions.
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
+| World map | 30 regions, 68 treasures | The kind of each region, what the clan finds when it places one, where and how often clans appear |
+| Mission items | 127 | What they add in battle, which elements they help, who they attract |
+| Random rewards | 8 lists of 20 items | What a mission with a random item can give |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -42,7 +45,7 @@ Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The pictures of spells and of the world map.
+- The pictures of spells and of the world map, its roads and the places of the regions.
 - The notes of the sound effects. You can replace a sound with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
@@ -420,6 +423,53 @@ More gil and 20 Potions, in `data/new_game.json`:
 The file needs `api = 2` and changes only new games. The starting units are in battle `0028` of
 [`data/battles.json`](asset_pack.md#change-the-units-of-a-battle). [Details](asset_pack.md#a-new-game).
 
+### The world map and its treasures
+
+Placing a region can leave a treasure in the towns and places around it. In `data/world_map.json`, Lutia Pass becomes a forest, and a place
+beside two forests holds an Icebrand:
+
+```json
+{
+  "schema": "ffta-world-map-1",
+  "regions": { "12": { "kind": "forest" } },
+  "two_alike": { "forest": 20 }
+}
+```
+
+The file needs `api = 2`. It works in saves too, for the treasures not yet taken. It also says where and how often clans appear.
+[All treasures and rules](asset_pack.md#the-world-map).
+
+To give a region after a mission, set counter 1664 to its number, in `data/missions.json`. `on_success_2` of mission 58 is free:
+
+```json
+{
+  "schema": "ffta-missions-1",
+  "missions": { "0058": { "on_success_2": 1664, "on_success_2_change": "set", "on_success_2_value": 19 } }
+}
+```
+
+### Mission items and random rewards
+
+Vermillion helps fire attacks, in `data/mission_items.json`:
+
+```json
+{
+  "schema": "ffta-mission-items-1",
+  "mission_items": { "0124": { "boosts_fire": true, "attack": 10 } }
+}
+```
+
+The first two places of the early random rewards become an Icebrand, in `data/random_items.json`:
+
+```json
+{
+  "schema": "ffta-random-items-1",
+  "lists": { "random_1": { "01": 20, "02": 20 } }
+}
+```
+
+Both files need `api = 2`. Details: [mission items](asset_pack.md#mission-items), [random items](asset_pack.md#random-items).
+
 ### A chain of missions
 
 Finishing mission *N* turns on story event 767 + *N*. To offer mission 260 only after
@@ -589,7 +639,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
@@ -696,7 +746,7 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
 `abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
-`music`, `portraits`, `recruits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`
+`music`, `portraits`, `recruits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`, `world_map`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
 many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.
@@ -807,8 +857,8 @@ one is refused.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day. What a clan gains at a level, its gift and its title; fees, prices and more items of a town |
-| Read in the original code, not tried with an edit | Foods of monsters, chances of a unit sent alone, worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day. What a clan gains at a level, its gift and its title; fees, prices and more items of a town. The kind of a region, a treasure, and a region given by a mission |
+| Read in the original code, not tried with an edit | Bonuses of mission items, random reward lists, where clans appear, foods of monsters, chances of a unit sent alone, worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 
 Edits were tried on Linux with the test commands. In the normal window, also on Linux, we tried the mod

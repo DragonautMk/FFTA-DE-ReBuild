@@ -12,8 +12,15 @@ pub const MOD_API: i64 = 2;
 pub const OLDEST_MOD_API: i64 = 1;
 
 /// Files that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 4] =
-    [("data/new_game.json", 2), ("data/progress.json", 2), ("data/recruits.json", 2), ("data/rumors.json", 2)];
+const LATER_FILES: [(&str, i64); 7] = [
+    ("data/mission_items.json", 2),
+    ("data/new_game.json", 2),
+    ("data/progress.json", 2),
+    ("data/random_items.json", 2),
+    ("data/recruits.json", 2),
+    ("data/rumors.json", 2),
+    ("data/world_map.json", 2),
+];
 
 /// A file that needs a higher level than the mod declares, for its author.
 pub fn later_file<'a>(api: i64, mut files: impl Iterator<Item = &'a String>) -> Option<(&'static str, i64)> {
@@ -33,7 +40,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 22] = [
+const AREAS: [(&str, &[&str]); 23] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json"]),
@@ -41,7 +48,7 @@ const AREAS: [(&str, &[&str]); 22] = [
     ("events", &["data/events/", "data/scenes.json"]),
     ("font", &["data/font.json", "graphics/font/"]),
     ("interface", &["data/interface_icons.json", "graphics/"]),
-    ("items", &["data/items.json", "data/item_icons.json", "graphics/item_icons/"]),
+    ("items", &["data/items.json", "data/mission_items.json", "data/random_items.json", "data/item_icons.json", "graphics/item_icons/"]),
     ("jobs", &["data/jobs.json", "graphics/job_labels/"]),
     ("laws", &["data/laws.json"]),
     ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
@@ -56,6 +63,7 @@ const AREAS: [(&str, &[&str]); 22] = [
     ("status", &["data/status_rules.json", "graphics/status_signs/"]),
     ("texts", &["text/"]),
     ("unit_colors", &["data/palettes.json"]),
+    ("world_map", &["data/world_map.json"]),
 ];
 
 fn area(name: &str) -> Option<&'static str> {

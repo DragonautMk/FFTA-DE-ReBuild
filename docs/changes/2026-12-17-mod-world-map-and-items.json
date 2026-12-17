@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "date": "2026-12-17",
+ "slug": "mod-world-map-and-items",
+ "title": "Mods can change the world map treasures, the mission items and the random rewards",
+ "kind": "added",
+ "platforms": ["Linux", "Windows"],
+ "changes": [
+  "New file `data/world_map.json`, part of mod API 2 with the new area `world_map`: kind of the 30 regions, the 68 treasures found when a region is placed, and where and how often clans appear.",
+  "New file `data/mission_items.json`, part of mod API 2 in the area `items`: battle bonuses, helped elements and recruits of the 127 mission items.",
+  "New file `data/random_items.json`, part of mod API 2 in the area `items`: the eight lists of 20 items behind random mission rewards.",
+  "The guide tells how a mission can give a region to place on the map, with counter 1664."
+ ],
+ "validation": [
+  "`recomp` and `gba-core` unit tests on Linux.",
+  "An unedited export builds an empty pack. The examples of the guide build.",
+  "Linux, saved EUR game: the same region placed beside the same town gave the original treasure, another one with an edited list, and another one after the kind of a neighbour changed, with its new picture on the map."
+ ],
+ "limitations": [
+  "Mission items, random lists, and the weights and chances of clans were read in the code and not tried with an edit.",
+  "Ten rows of items for computer-controlled units after the random lists are not exported: when they are used is not settled.",
+  "Not tried on real Windows."
+ ],
+ "files": [
+  "crates/gba-core/src/rom_data.rs",
+  "crates/gba-core/src/rom_data/published_names.rs",
+  "crates/gba-core/src/rom_data/random_item_assets.rs",
+  "crates/gba-core/src/rom_data/record_assets.rs",
+  "crates/gba-core/src/rom_data/world_map_assets.rs",
+  "crates/gba-core/src/rom_data/world_map_assets_tests.rs",
+  "crates/recomp/fixtures/assets/ffta-mission-items-1/data/mission_items.json",
+  "crates/recomp/fixtures/assets/ffta-random-items-1/data/random_items.json",
+  "crates/recomp/fixtures/assets/ffta-world-map-1/data/world_map.json",
+  "crates/recomp/fixtures/assets/published_names.txt",
+  "crates/recomp/fixtures/mods/api-2/mod.toml",
+  "crates/recomp/src/asset_files.rs",
+  "crates/recomp/src/assets.rs",
+  "crates/recomp/src/assets_tests.rs",
+  "crates/recomp/src/mod_info.rs",
+  "crates/recomp/src/mods_tests.rs",
+  "docs/asset_pack.md",
+  "docs/development/ASSET_PIPELINE_TODO.md",
+  "docs/modding.md"
+ ],
+ "references": ["docs/changes/2026-12-16-mod-recruits-new-game.json"]
+}

@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,318 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,373 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
 
@@ -433,6 +433,8 @@ A mission is offered when its three conditions are true. `condition_1` is a numb
 `on_success_1`, `on_success_2`, `on_failure_1` and `on_failure_2` use the same numbers. The `_change`
 field is `set`, or for counters also `add` and `subtract`; `none` does nothing.
 
+Counter **1664** with `set` and a number from 1 to 30 gives the clan that [region](#the-world-map) to place on the map.
+
 ### Rumors of the pubs
 
 `data/rumors.json`, schema `ffta-rumors-1`, came with mod API 2. It says when each of the 91 rumors, `0000` to `0090`, is told.
@@ -477,7 +479,7 @@ After the mission the game draws one candidate from a list. The clan needs a fre
 | `default` | As `from_items`, otherwise `basic_jobs` |
 
 The percentages are for an ordinary mission. Some mission items add 5 to 20 points to every
-candidate. The "Wanted" and "Help?" missions, 123 to 127 and 360 to 364, double every weight.
+candidate, as [their file](#mission-items) says. The "Wanted" and "Help?" missions, 123 to 127 and 360 to 364, double every weight.
 
 `data/recruits.json`, schema `ffta-recruits-1`, came with mod API 2. It changes the candidates of the first five rows of this table.
 Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels above the clan and with two abilities:
@@ -527,6 +529,83 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 - The **units of a new game** are those of battle `0028` in [`data/battles.json`](#change-the-units-of-a-battle): change them or add more,
   on free ground.
 - Saved games do not change.
+
+### The world map
+
+`data/world_map.json`, schema `ffta-world-map-1`, came with mod API 2. It holds the kind of the 30 regions, how often clans appear in them
+and the treasures that the clan finds when it places one:
+
+```json
+{
+  "schema": "ffta-world-map-1",
+  "regions": { "12": { "kind": "forest", "clan_weight": 6 } },
+  "clan_chances": { "0": 80 },
+  "two_alike": { "forest": 499 },
+  "other_treasures": { "11": 20 }
+}
+```
+
+| Part | Meaning |
+|---|---|
+| `regions` | `01` to `30`. `name` is a label |
+| `kind` | `plains`, `forest`, `desert`, `water`, `mountain`, `cave`, `town` or `jagd`. It decides the treasures and the picture on the map |
+| `clan_weight` | 0 to 100: how often a new clan chooses this region, compared with the others on the map. 0 is never |
+| `clan_chances` | Percentage for a new clan to appear, by how many are already on the map, `0` to `3` |
+| `four_alike`, `three_alike`, `two_alike`, `two_and_two`, `other_treasures` | Item of each treasure |
+
+**Treasures.** When the clan places a region, the game looks at it, at its neighbours and at theirs. For each one it counts the kinds of the
+regions **linked to it by a road and already on the map**. The kind of the region itself does not count.
+
+| Neighbours | Treasure |
+|---|---|
+| 4 | `two_and_two` if they are two pairs, such as two towns and two forests: `town_forest`. Otherwise `four_alike`, `three_alike` or `two_alike` |
+| 3 | `three_alike` or `two_alike` |
+| 2 | `two_alike` |
+| 2 to 4, without a group | One of the 21 `other_treasures`, at random |
+| 1 | Nothing |
+
+- The symbol of the region then shakes, and its menu has "Treasure Hunt".
+- Treasures are item numbers: 1 to 375, or 376 to 502 for [mission items](#mission-items) 1 to 127. `four_alike` of `plains` is 0 in the original game.
+- A kind that a part does not list cannot have that treasure. The export shows all the keys.
+- Saves remember the place in the list, not the item, so a mod also changes the treasures that wait in an old save. Those already taken stay taken.
+
+### Mission items
+
+`data/mission_items.json`, schema `ffta-mission-items-1`, came with mod API 2. It says what the 127 mission items do when the clan takes them
+on a mission. Entry N is item N + 375, with its name in entry N + 498 of `strings/names`:
+
+```json
+{
+  "schema": "ffta-mission-items-1",
+  "mission_items": {
+    "0124": { "attack": 20, "boosts_fire": true, "recruit": "viera", "recruit_chance": 10 }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `attack`, `defense`, `magic_power`, `magic_resistance` | Percentage added to the units of the clan in battle, 0 to 100 |
+| `boosts_fire`, `boosts_wind`, `boosts_earth`, `boosts_water`, `boosts_ice`, `boosts_lightning`, `boosts_holy`, `boosts_dark` | Attacks of the clan with this element find the target one step weaker to it |
+| `recruit` | The [list](#recruits) of who may ask to join, for missions with `recruit` `from_items` or `default`. `nobody` for none |
+| `recruit_chance` | Points added to each candidate of the list, 0 to 100 |
+
+- The percentages of the two items of a mission add up. They do not count in link battles.
+
+### Random items
+
+`data/random_items.json`, schema `ffta-random-items-1`, came with mod API 2. It holds the lists behind the rewards `random_1` to `random_7` and
+`random_mythril` of `data/missions.json`, with 20 items each:
+
+```json
+{
+  "schema": "ffta-random-items-1",
+  "lists": { "random_1": { "01": 20, "02": 20 } }
+}
+```
+
+- The values are item numbers, 1 to 375. The 20 places are equally likely, so writing an item twice makes it come twice as often.
+- The item is drawn when the mission is offered. Missions already offered in a save keep theirs.
 
 ### Story characters
 
@@ -582,6 +661,9 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Progress | The event that titles 1 to 4 need | Its other uses are not settled |
 | Progress | Number of a title, number of a gift | Identity of the record |
 | Progress | Three bytes after each dispatch chance | No known code reads them |
+| Mission items | Byte `08`, on three items; byte `0f`, on two items | No known code reads them |
+| Mission items | Item number and name entry | Identity of the record; text format |
+| Random items | 10 more rows of 20 items at `086E914C` | Chosen by level for computer-controlled units, by `080D6A88`. When this happens is not settled |
 
 ## Change what jobs and items teach
 
@@ -1695,6 +1777,15 @@ Other lists and characters were not tried with an edit.
 **New game.** The gil is a constant read at `080098F8`. The game gives its four items in code, so a pack with edited `items` adds a
 small routine that `080097F0` calls and that gives the new list. Seen from the start of a new EUR game on Linux, with translated code and with
 the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
+
+**World map.** Kinds at `083959A4`, treasures from `083958BC` to `08395978`, weights and chances of clans at `0871C740` and `0871C73C`.
+`0803C428` chooses the treasures, `0803BB54` gives the item and `080D3228` adds clans. In a saved EUR game on Linux, White Flowers with
+counter 1664 gave Salikawood, placed beside Cyril. Cyril then had `other_treasures` `11`: a Magic Ring in the original, an Icebrand with the
+example list. With Lutia Pass as `forest`, its picture became a forest and Cyril gave `two_alike` `forest`, the mission item Vermillion.
+The other groups were read in the code, and so were the weights and chances of clans.
+
+**Mission items and random items.** Tables at `086E4C64` and `086E900C`. `080D6704` adds the percentages, `080D67D4` finds the elements
+and `080D3704` draws the rewards. Read in the code, not tried with an edit.
 
 **Laws.** The check is at `08138040` (table of 20 cases, byte `+0x04` of the record), the calendar at `086E8994`. In a saved battle of
 the EUR game, Linux, one unit drank a Potion three times from the same point: with every law on `item` the judge came and gave a yellow

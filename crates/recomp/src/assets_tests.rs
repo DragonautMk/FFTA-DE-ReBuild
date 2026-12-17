@@ -424,6 +424,7 @@ fn version_1_record_mods_still_load() {
         (TABLES[4], 9, 2, "battle", 177),
         (TABLES[6], 5, 209, "chance", 5),
         (TABLES[7], 7, 10, "told_from", 772),
+        (TABLES[8], 15, 2, "attack", 12),
     ] {
         let edits = read_edits(&fixtures.join(table.schema)).unwrap().records;
         let edits = &edits[table.id];
@@ -437,6 +438,18 @@ fn version_1_record_mods_still_load() {
         let errors = table.build(&source, edits, |_| Ok("Sample".into())).err().unwrap_or_default();
         assert!(errors.iter().all(|e| e.contains("must be one of")), "{errors:?}");
     }
+}
+
+#[test]
+fn version_1_random_item_and_world_map_mods_still_load() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
+    let items = read_edits(&fixtures.join("ffta-random-items-1")).unwrap().random_items;
+    assert_eq!((items.lists["random_1"]["01"], items.lists["random_mythril"]["20"]), (4, 375));
+    let map = read_edits(&fixtures.join("ffta-world-map-1")).unwrap().world_map;
+    let region = &map.regions["02"];
+    assert_eq!((region.name.as_deref(), region.kind.as_deref(), region.clan_weight), (Some("Sample"), Some("jagd"), Some(0)));
+    assert_eq!((map.clan_chances["0"], map.four_alike["town"], map.three_alike["town"]), (100, 1, 2));
+    assert_eq!((map.two_alike["town"], map.two_and_two["town_forest"], map.other_treasures["21"]), (3, 376, 5));
 }
 
 #[test]

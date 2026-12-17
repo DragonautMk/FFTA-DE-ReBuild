@@ -35,10 +35,12 @@ pub mod map_picture_assets;
 pub mod law_assets;
 pub mod new_game_assets;
 pub mod progress_assets;
+pub mod random_item_assets;
 pub mod recruit_assets;
 #[cfg(test)]
 mod published_names;
 pub mod record_assets;
+pub mod world_map_assets;
 pub mod ability_assets;
 pub mod battle_assets;
 pub mod palette_assets;

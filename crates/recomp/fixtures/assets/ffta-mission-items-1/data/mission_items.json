@@ -1,0 +1,25 @@
+{
+  "schema": "ffta-mission-items-1",
+  "mission_items": {
+    "0002": {
+      "attack": 12
+    },
+    "0005": {
+      "name": "Sample",
+      "attack": 5,
+      "defense": 100,
+      "magic_power": 0,
+      "magic_resistance": 15,
+      "boosts_fire": true,
+      "boosts_wind": false,
+      "boosts_earth": true,
+      "boosts_water": false,
+      "boosts_ice": true,
+      "boosts_lightning": false,
+      "boosts_holy": true,
+      "boosts_dark": false,
+      "recruit": "human",
+      "recruit_chance": 20
+    }
+  }
+}

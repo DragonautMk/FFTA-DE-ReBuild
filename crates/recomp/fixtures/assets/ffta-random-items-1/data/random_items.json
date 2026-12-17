@@ -1,0 +1,11 @@
+{
+  "schema": "ffta-random-items-1",
+  "lists": {
+    "random_1": {
+      "01": 4
+    },
+    "random_mythril": {
+      "20": 375
+    }
+  }
+}

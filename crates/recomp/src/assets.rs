@@ -26,7 +26,9 @@ use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
 use gba_core::rom_data::progress_assets::{self, Progress};
+use gba_core::rom_data::random_item_assets::{self, RandomItems};
 use gba_core::rom_data::recruit_assets::{self, Recruits};
+use gba_core::rom_data::world_map_assets::{self, WorldMap};
 use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
@@ -36,6 +38,8 @@ use gba_core::rom_data::map_assets::Maps;
 use gba_core::rom_data::map_picture_assets::Pictures;
 use gba_core::rom_data::metadata14::Metadata14;
 use gba_core::rom_data::metadata28::Metadata28;
+use gba_core::rom_data::indexed_words_3959::IndexedWords3959;
+use gba_core::rom_data::metadata16::Metadata16;
 use gba_core::rom_data::metadata52::Metadata52;
 use gba_core::rom_data::mission_records70::Records70;
 use gba_core::rom_data::obj_graphics::Graphics;
@@ -103,7 +107,7 @@ pub struct Dataset {
     pub ability_lists: AbilityLists,
     pub battles: Battles,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
-    pub records: [Vec<u8>; 8],
+    pub records: [Vec<u8>; 9],
     directory: PathBuf,
     manifest: Manifest,
     /// Read on first use: most mods change no sprite, and their data is large.
@@ -163,6 +167,27 @@ impl Dataset {
         let tables = self.manifest.spans(&self.directory, "gameplay.grouped-selection-tables")?;
         let rows = tables.iter().find(|(at, _)| *at == recruit_assets::SOURCE);
         recruit_assets::Table::new(rows.map_or(&[], |rows| &rows.1))
+    }
+    /// The bytes from here on, or none.
+    fn span(&self, id: &str, source: u32) -> Result<Vec<u8>, String> {
+        let spans = self.manifest.spans(&self.directory, id)?;
+        Ok(spans.into_iter().find(|(at, _)| *at == source).map(|span| span.1).unwrap_or_default())
+    }
+    /// What `random_1` and the others give.
+    pub fn random_items(&self) -> Result<random_item_assets::Table, String> {
+        random_item_assets::Table::new(&self.span("gameplay.grouped-selection-tables", random_item_assets::SOURCE)?)
+    }
+    /// Regions, their treasures and the clans that appear there.
+    fn world_map(&self) -> Result<world_map_assets::Tables, String> {
+        let kinds: IndexedWords3959 = self.manifest.load(&self.directory, "gameplay.indexed-words-3959a4")?;
+        let banks = self.span("gameplay.menu-selection-banks", world_map_assets::BANKS_SOURCE)?;
+        world_map_assets::Tables::new(kinds.source_bytes()?, &banks, &self.manifest.load(&self.directory, "gameplay.selection-byte-tables")?)
+    }
+    fn region_name(&self, entry: usize) -> Result<String, String> {
+        self.sources().markup(Table::from_name("strings/names").unwrap(), 0, entry)
+    }
+    pub fn export_world_map(&self) -> Result<WorldMap, String> {
+        self.world_map()?.export(|entry| self.region_name(entry))
     }
     pub fn export_recruits(&self) -> Result<Recruits, String> {
         self.recruits()?.export(&self.ability_lists)
@@ -418,8 +443,10 @@ impl Dataset {
         let rumors: Records8 = manifest.load(directory, "gameplay.conditional-records8")?;
         rumors.validate()?;
         let rumors = rumors.records.iter().take(RUMORS.count).flat_map(|record| record.source_bytes()).collect();
+        let mission_items: Metadata16 = manifest.load(directory, "gameplay.linked-metadata16")?;
+        mission_items.validate()?;
         let mut dataset = Self {
-            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes, clans, effects, rumors],
+            records: [jobs.source_bytes(), abilities.source_bytes(), missions.source_bytes(), people, scenes, clans, effects, rumors, mission_items.source_bytes()],
             rom_sha256: unhex(&manifest.source_rom_sha256)?,
             sha256: Sha256::digest(&bytes).into(),
             catalogs,
@@ -693,6 +720,12 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     };
     if edits.new_game != NewGame::default() {
         parts.push(new_game_assets::build(&edits.new_game, &mut extension));
+    }
+    if edits.random_items != RandomItems::default() {
+        parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items)));
+    }
+    if edits.world_map != WorldMap::default() {
+        parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry))));
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };

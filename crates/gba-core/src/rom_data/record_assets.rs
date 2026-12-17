@@ -1,7 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
-use super::{conditional_records8, event_records12, metadata14, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
+use super::{conditional_records8, event_records12, metadata14, metadata16, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
@@ -759,6 +759,51 @@ fn rumor_problem(record: &[u8]) -> Option<&'static str> {
         _ => None,
     }
 }
+/// What the items that a mission takes along do meanwhile. Entry 1 is item 376. 080D6704 adds the two
+/// items of the mission, and 080D67D4 makes the target one step weaker to an element of the clan.
+pub const MISSION_ITEMS: RecordTable = RecordTable {
+    id: "mission_items",
+    schema: "ffta-mission-items-1",
+    source: metadata16::SOURCE_OFFSET,
+    record_bytes: metadata16::RECORD_BYTES,
+    count: metadata16::RECORD_COUNT,
+    names: "strings/names",
+    fields: &[
+        byte("attack", 0x09, UpTo(100)),
+        byte("defense", 0x0a, UpTo(100)),
+        byte("magic_power", 0x0b, UpTo(100)),
+        byte("magic_resistance", 0x0c, UpTo(100)),
+        flag("boosts_fire", 0x07, 0),
+        flag("boosts_wind", 0x07, 1),
+        flag("boosts_earth", 0x07, 2),
+        flag("boosts_water", 0x07, 3),
+        flag("boosts_ice", 0x07, 4),
+        flag("boosts_lightning", 0x07, 5),
+        flag("boosts_holy", 0x07, 6),
+        flag("boosts_dark", 0x07, 7),
+        byte("recruit", 0x0e, Codes(&ITEM_RECRUITS)),
+        byte("recruit_chance", 0x0d, UpTo(100)),
+    ],
+    omitted: &[
+        (0x00, 0xff, "item number"),
+        (0x01, 0xff, "item number"),
+        (0x02, 0xff, "name entry"),
+        (0x08, 0xff, "set on three items; no known code reads it"),
+        (0x0f, 0xff, "set on two items; no known code reads it"),
+    ],
+};
+/// Entry of the name before the first mission item.
+const MISSION_ITEM_NAMES: usize = 498;
+/// The lists of a mission, without the two that look at the items.
+const ITEM_RECRUITS: [(u32, &str); RECRUITS.len() - 1] = {
+    let mut lists = [(0, "nobody"); RECRUITS.len() - 1];
+    let mut at = 2;
+    while at < RECRUITS.len() {
+        lists[at - 1] = RECRUITS[at];
+        at += 1;
+    }
+    lists
+};
 /// What the effects of abilities are made of. Several abilities share one.
 pub const EFFECTS: RecordTable = RecordTable {
     id: "effects",
@@ -788,7 +833,7 @@ const LAST_CARD: u32 = 177;
 const FIRST_CHARACTER: u32 = 128;
 const LAST_BATTLE: u32 = super::encounter_headers::HEADER_COUNT as u32;
 
-pub const TABLES: [&RecordTable; 8] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS, &RUMORS];
+pub const TABLES: [&RecordTable; 9] = [&JOBS, &ABILITIES, &MISSIONS, &CHARACTERS, &SCENES, &CLANS, &EFFECTS, &RUMORS, &MISSION_ITEMS];
 
 impl RecordTable {
     #[cfg(test)]
@@ -811,6 +856,9 @@ impl RecordTable {
         // The titles come after one that is empty.
         if self.id == RUMORS.id {
             return (id < self.count).then_some(id + 1);
+        }
+        if self.id == MISSION_ITEMS.id {
+            return (1..self.count).contains(&id).then_some(MISSION_ITEM_NAMES + id);
         }
         let first = match self.id {
             "characters" => usize::from(metadata14::FIRST_ID),

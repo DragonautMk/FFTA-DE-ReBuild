@@ -1322,3 +1322,58 @@ recruit: character
 recruit: job
 recruit: level
 recruit: abilities
+mission_items.attack = number at 09:0 width 8
+mission_items.boosts_dark = flag at 07:7 width 1
+mission_items.boosts_earth = flag at 07:2 width 1
+mission_items.boosts_fire = flag at 07:0 width 1
+mission_items.boosts_holy = flag at 07:6 width 1
+mission_items.boosts_ice = flag at 07:4 width 1
+mission_items.boosts_lightning = flag at 07:5 width 1
+mission_items.boosts_water = flag at 07:3 width 1
+mission_items.boosts_wind = flag at 07:1 width 1
+mission_items.defense = number at 0a:0 width 8
+mission_items.magic_power = number at 0b:0 width 8
+mission_items.magic_resistance = number at 0c:0 width 8
+mission_items.recruit = word at 0e:0 width 8
+mission_items.recruit advanced_jobs = 111
+mission_items.recruit babus = 152
+mission_items.recruit bangaa = 15
+mission_items.recruit basic_jobs = 94
+mission_items.recruit cheney = 142
+mission_items.recruit cid = 158
+mission_items.recruit eldena = 138
+mission_items.recruit ezel = 150
+mission_items.recruit fighters = 50
+mission_items.recruit human = 3
+mission_items.recruit lini = 148
+mission_items.recruit littlevili = 140
+mission_items.recruit mages = 64
+mission_items.recruit moogle = 41
+mission_items.recruit nobody = 0
+mission_items.recruit nu_mou = 23
+mission_items.recruit pallanza = 144
+mission_items.recruit quin = 146
+mission_items.recruit ritz = 154
+mission_items.recruit shara = 156
+mission_items.recruit skirmishers = 80
+mission_items.recruit viera = 32
+mission_items.recruit_chance = number at 0d:0 width 8
+random items file: lists
+region: clan_weight
+region: kind
+region: name
+region_kinds cave = 5
+region_kinds desert = 2
+region_kinds forest = 1
+region_kinds jagd = 7
+region_kinds mountain = 4
+region_kinds plains = 0
+region_kinds town = 6
+region_kinds water = 3
+world map file: clan_chances
+world map file: four_alike
+world map file: other_treasures
+world map file: regions
+world map file: three_alike
+world map file: two_alike
+world map file: two_and_two

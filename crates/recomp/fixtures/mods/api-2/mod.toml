@@ -5,4 +5,4 @@ name = "Quick clan"
 version = "1.0.0"
 author = "Somebody"
 description = "Sample with the areas that level 2 brought"
-changes = ["progress", "recruits", "rumors"]
+changes = ["progress", "recruits", "rumors", "world_map"]
