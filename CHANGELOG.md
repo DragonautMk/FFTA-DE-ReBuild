@@ -5,6 +5,9 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-17 — Trace effect amounts and Llednar’s scene check ([record](docs/changes/2026-12-17-trace-effect-classes-and-llednar.json), [details](docs/changelog/2026-12.md))
+- 2026-12-17 — Trace the selected battle ability to the event 79 check ([record](docs/changes/2026-12-17-trace-battle-ability-selection.json), [details](docs/changelog/2026-12.md))
+- 2026-12-17 — Distinguish the story scene from the active auxiliary slot ([record](docs/changes/2026-12-17-trace-auxiliary-slot-selection.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — Mods can change the world map treasures, the mission items and the random rewards ([record](docs/changes/2026-12-17-mod-world-map-and-items.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — A page to find mods and add your own ([record](docs/changes/2026-12-17-mod-index.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — Mods can choose what the clans of the world map leave ([record](docs/changes/2026-12-17-mod-clan-loot.json), [details](docs/changelog/2026-12.md))

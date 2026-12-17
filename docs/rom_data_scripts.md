@@ -165,11 +165,14 @@ readers: the localized-text fallback at`08009b04` names`BB064C`, and the coordin
 index reader at`08128922` names`D68FD4`. Neither extent is guessed from byte values.
 The ranges are disjoint from all44published e50resource owners.
 
-`08009aa0` returns`D68C2C + (u16(id)*4)`. Each key contains a script bank byte,
-script index byte, text-bank selector byte and one preserved raw byte. The script
-producer at`08125e98..08125eae` selects top-level bank`(bank-1)*4`, adds its u32
-relative offset to`B946EC`, then adds a second u32 relative offset to that bank's
-base. Key0is a null source record; this does not create a guest ID0guard. Raw IDs
+`08009AA0` returns `08D68C2C + 4 × u16(id)`. Each key contains a script bank
+byte, script index byte, text-bank selector byte and one preserved raw byte.
+The [scene loader](#story-scene-and-active-auxiliary-slot-eur) also uses
+the first byte as an auxiliary slot. The script producer at
+`08125E98..08125EAE` selects the top-level entry at `4 × (bank − 1)`,
+adds its 32-bit relative offset to `08B946EC`, then adds a second 32-bit
+relative offset to that bank's base. Key 0 is a null source record.
+This does not imply a guest check for ID 0. Raw IDs
 234/239/65535 and all original truncation/address behavior remain outside the
 projection contract.
 
@@ -519,7 +522,8 @@ Following both outcomes of conditional branches from indexed entries covers
 possible edges. The game still evaluates the conditions in live memory.
 
 Wrapper `0800A1A4` uses the low bytes of the action and selection flag. A
-nonzero flag selects the live byte at `02002191`. Zero chooses slot 0. The
+nonzero flag selects the [active slot](#story-scene-and-active-auxiliary-slot-eur)
+at `02002191`. Zero chooses slot 0. The
 outer routine `0800A158` compares the full action against 2 before calling
 that wrapper and can select action 7. The caller at `0800A6D8` explicitly
 supplies action 2 and slot 0. These producers do not establish global live
@@ -780,6 +784,61 @@ clear all three saved bytes.
   The handler assumes a valid registry entry. In the 14 physical uses,
   the place and registry number pairs are (0, 128), (1, 129) and (2, 130).
 
+### Story scene and active auxiliary slot (EUR)
+
+The story scene at `02002190` and the active auxiliary slot at
+`02002191` can differ. The action selects the auxiliary bank. For
+example, action 4 with active slot 26 selects **bank 4, slot 26**.
+
+| Producer | Story scene | Active slot |
+|---|---|---|
+| Initialization at `08009A50` | 1 | 1 |
+| Relative `1D` (`set_scene`) at `08126A08` | Operand byte | Same operand |
+| Scene loader `08009D04`, nonzero event | Unchanged | Event key byte 0, subject to the queue overrides below |
+| Relative `1C` (`queue_event`) at `081269D0` | Unchanged | Unchanged |
+| Exit manager processing `leave(7)` at `08125610` | Unchanged | Restored from the story scene |
+
+The loader takes the event from scene byte `+1`. For value 74 it
+reads the halfword at `02002194 + 2 × count`, where `count` is the
+byte at `0200219C`. A resolved zero skips the key read and leaves
+the slot unchanged. For nonzero events the load at `08009D62`
+uses the **script bank**. Events 115–116, 117–118 and 121–122
+distinguish the two selectors. Their script banks are 40, 41 and 43
+respectively, while all six use text bank 61.
+
+`08009BE8` replaces the queue for a nonzero event. Events 162–165,
+170 and 171 select slot 60. Event 166 also selects 60 unless flag
+`0x265` is clear and both `0x371` and `0x33A` are set. In that case
+the routine queues 150, selects 55 and sets `0x265` and `0x48C`.
+In contrast, `queue_event` appends a little-endian event number
+using the old count, with the same unchecked address calculation
+as auxiliary `05`. On exit, manager state 4 clears the activation
+flag, removes the first entry at `08125A48`, activates the next
+entry if present, then handles the exit code at `08125558`.
+
+### How slot 26 is selected (EUR)
+
+Events 77–81 share script bank 26 and use indices 0–4. Two paths
+can supply the active slot for the [event 79 check](#auxiliary-bank-4-and-event-79).
+
+- **Story script.** Event 76 contains the only `set_scene(26)` in
+  the 207 physical programs. Its last four commands at `08BA29A6`
+  are `set_scene(26)`, `finish_scene`, `queue_event(77)` and
+  `leave(2)`. With 76 initially alone in the queue, removing it
+  activates 77. Event 77 ends with `leave(4)`. Both bytes remain
+  26 across these modeled exits. Event 81 later has a separate
+  `set_scene(27)` at `08BA319A` before `leave(5)`.
+- **Scene record.** Row 218 at `0871C760 + 12 × 218` has first event
+  77 and primary battle header 54. Passing that row to `08009D04`
+  selects 26 while preserving the previous story scene. None of the
+  512 physical mission records points to 218 through byte `+0x45`.
+  This establishes what the loader does with that row. Its live
+  caller remains unresolved.
+
+The distinction matters on exit. Only event 170 contains `leave(7)`.
+If the story scene was 26 before the temporary switch to 60, this
+exit restores 26. A prior active slot of 26 alone is insufficient.
+
 ### Auxiliary bank 4 and event 79
 
 Only bank 4, slot 26 has a structural path to opcode `0F`. Flag
@@ -792,8 +851,81 @@ to battle context `+0xA6` at `08098B50`. At `08098C50` it copies the
 halfword to `02003C9C`, selects action 4 and enters state 6. With slot
 26, the readiness check satisfied and an initially empty queue, the model
 entered state 7 and activated event 79 on a match. Otherwise it resumed
-at state 89. The upstream meaning of 320 and live selection of slot 26
-remain open.
+at state 89.
+
+The EUR names are **Llednar** (unit 13) and **Omega** (ability 320).
+Character record `086E7006` starts with name index 13, which resolves
+through the English story table at `08725C40` to `08725858`. Ability
+record `08713104` starts with index 511, which resolves through the
+English menu table at `08720D40` to `087200D2`. Both names use compact
+glyphs. The two conditions test presence and selection independently.
+They do not identify the caster or establish that the ability took effect.
+The [Llednar effect check](rom_data_gameplay.md#llednar-and-the-effect-check-eur)
+tests the target ID and the story scene separately from this event.
+
+Event 79 starts at `08BA2D86`. Its seven commands move the map-height
+display off screen, set unit 13's cell from its position, move the camera
+to that unit, turn it toward unit 2, request line 43 with unit 13 and
+place 164, wait 30 ticks and issue `leave(8)`. No relative `1C`
+instruction directly queues 79.
+
+Local `dref2-slot26-` units `inventory-ls55r32q` and `paths3-dlk2n378`
+check the original commands, key differences, slot selection and
+restoration. `manager-zsmy6ysp` follows the manager through the tails
+of 76 and 77, then enters battle state 75 with supplied command data.
+Two cases resolved 79 and processed its exit. The other 22 missed
+the gate. The model skips intervening scene execution, substitutes
+external services and does not establish live scheduling.
+
+### Selected ability in battle context (EUR)
+
+The halfword at battle context `+0xA6` holds the **primary ability ID**
+on these paths. Zero is also written explicitly. The four direct stores
+below use the state numbers from the table at `080960F0`.
+
+| State and condition | Store | Value |
+|---|---|---|
+| 28, nonzero result from `08095C10`, choice 3 from `080C4D1C` | `080970C2` | `080C4DAC` reads the selected halfword at `020156B6`. The next halfword goes to `+0xA8` |
+| 37, byte `+0xC8` nonzero, command 16 | `08097760` | `080D0FD8` maps the acting unit's byte `+0x06` to an ability in 312–316 |
+| 37, same byte nonzero, command 17 | `0809780A` | Zero |
+| 75, byte `0200F392` zero, index `+0xAE` zero after reset check | `08097A18` | Low halfword of the result from `080266B4` |
+
+For state 28, the accepted [targeting result](rom_data_targeting.md#how-the-saved-fallback-is-used)
+at `020101F8 + 0x5290` supplies halfword `+8` at `080C4432`.
+This is the value after evaluation. The evaluator may change it.
+The dispatcher reads the choice list at outer `+0x54E4` with count
+`+0x54E8` and signed index from battle `+0x1AC`.
+
+For command 16, values 1 and 23 select Mateus (313), 2 selects
+Adrammelech (312), 3 and 20 select Ultima (314), 4 selects Exodus
+(315) and all other bytes select Famfrit (316). Command 16 sets mask
+`0x20` at `02003C24`. State 28 sets or clears that same mask using
+`08132E34`, which accepts exactly IDs 312–316. Command 17 sets mask
+`0x02`. Neither command supplies Omega.
+
+For state 75, the object pointed to by `0200F438` has a mode byte at
+`+4`. Modes 2, 6, 7, 8, 13 and 14 return its word at `+0x14`. Mode
+15 also returns this word unless `0200F424 & 0x20` forces 33. A clear
+`0x40` in the same flags resets `+0xAE`. A preserved nonzero index
+directs the store at `08097A04` to `+0xAA + 2 × index`, leaving
+`+0xA6` intact. For nonzero IDs other than 33, the call at `08097A64`
+uses selector 27 of `080D07A4`. This reads the throw flag at byte
+`+0x12`, bit 0 of ability record `08710E04 + 28 × ID`.
+
+On the checked routes from states 28 and 75, state 33 enters 34.
+When the low byte from `0802CB20` is 3 or 19, state 34 pops state
+48. Once ready, state 48 passes the actor, primary ID and `+0xA8`
+to `080BB6A4` and enters 49. **Doublecast** (33) keeps 33 at
+`+0xA6` and passes the indexed halfword at `+0xAA + 2 × index`
+instead. State 28 fills both entries via `080C5310`. The Doublecast
+proof stops on entry to 49.
+
+Local unit `dref2-fielda6-writers2-nmdxf530` checked eight names,
+selector 27 across 347 records, both state 37 commands across all 256
+byte values, 56 mode and index cases, eight Doublecast cases and 40
+cases through the event gate. The instruction model supplies slot 26,
+selection inputs, readiness and helper results. Live slot selection,
+other writers and actual battle timing remain open.
 
 ### Auxiliary evidence and limits
 
@@ -850,8 +982,8 @@ A handler that returns `0x110` lets the next command run at once. `0x114` and `0
 | `19` | `jump` | `label` | Go on from a label |
 | `1a` | `set_flag` | `flag` (16 bits), `value` | Set a bit of the save; flags are the ones of mission conditions |
 | `1b` | `set_counter` | `counter` (16 bits), `value` | Set a byte of the save. No original event uses it |
-| `1c` | `queue_event` | `event` (16 bits) | Add an event to those that follow |
-| `1d` | `set_scene` | `scene` | Store the number of the story scene |
+| `1c` | `queue_event` | `event` (16 bits) | Append an event, preserving the [active slot](#story-scene-and-active-auxiliary-slot-eur) |
+| `1d` | `set_scene` | `scene` | Set both the story scene and the active auxiliary slot. See [slot 26](#how-slot-26-is-selected-eur) |
 | `1e` | `command_1e` | `value` | Select a world-map location through a placement slot and reset a counter; [details](#world-location-command-1e-eur) |
 | `1f` | `place_unit` | `unit`, `cell`, `facing`, `side`, `mode`, `job` | Put a character on the map. `facing` 0 to 3; `job` 0 and 1 keep its own |
 | `20` | `move_to_cell` | `unit`, `cell`, `facing`, `visible` | Put a unit that is there on a cell |

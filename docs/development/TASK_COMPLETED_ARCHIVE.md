@@ -31350,3 +31350,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 ## Handoff evidence moved 2026-12-17: ASSET-PIPELINE
 
 - Verified: text family AP-1..AP-4 on Linux: export, build, inspect, `--assets` with a pack or folder in `runc`/`frames`/`play`, snapshots tied to the pack, frozen sample mod, edited Italian menu, dialogue and help text in game. Items (AP-6): `data/items.json`, edited price and defense seen and paid in the shop. Jobs, abilities, missions: `data/{jobs,abilities,missions}.json`, edits seen on screen; mission rewards, recruits, conditions and repeat rules named from EUR code; author guide `docs/modding.md`. Unit palettes: `data/palettes.json`, job palette choice, seen on map, menus and battle. Portraits as PNG, `data/characters.json`, several mods with order, merge and conflicts, `data/battles.json` (2,850 units), `data/ability_lists.json` (races, jobs, items, AP): each with an edit seen in game. AP-5 read speed with `--rom-data`, quick start after a change of mods. Records `docs/changes/2026-12-12-*.json`.
+
+### DREF2-04-A6
+
+- Outcome: completed
+- Verified criteria: Four selected EUR battle +0xA6 stores, ability selector and names, two synthetic paths to the event 79 gate, Doublecast through entry to state 49.
+- Evidence: docs/rom_data_scripts.md, docs/changes/2026-12-17-trace-battle-ability-selection.json, dref2-fielda6-writers2-nmdxf530 PASS. Retain nhvo3vj4 for the missing model exit.
+- Limits: Supplied slot 26 and helper results. Other writers, live scheduling, gameplay and devices remain open.
+
+### DREF2-04-SLOT26
+
+- Outcome: completed
+- Verified criteria: EUR story and active slots, queue overrides and restoration, event 76 command tail, conditional row 218 source, manager transitions through the event 79 gate.
+- Evidence: docs/rom_data_scripts.md, docs/changes/2026-12-17-trace-auxiliary-slot-selection.json. dref2-slot26-inventory-ls55r32q, paths3-dlk2n378 and manager-zsmy6ysp PASS. Retain du80bhu5 and psf05x2i for corrected model limitations.
+- Limits: Supplied battle entry, command and readiness. No live row 218 caller, ordinary scheduling, gameplay or device claim.
+
+### DREF2-04-LL
+
+- Outcome: completed
+- Verified criteria: EUR story and roster checks through selected hit and amount consumers. All 93 action rows, 211 descriptors, case 59 overrides, controlled HP, MP and JP writes and Omega callback.
+- Evidence: docs/rom_data_gameplay.md, docs/changes/2026-12-17-trace-effect-classes-and-llednar.json. Local dref2-ll- units okngk8l_, c_t6fill, lt48hpvb and 354vkse2 PASS.
+- Limits: Supplied raw amounts, eligibility, split randomness and entry state. No live scheduling, redirection, other callers or link session claim.

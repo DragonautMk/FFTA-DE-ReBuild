@@ -8172,7 +8172,9 @@ measurements were made.
 
 EUR E193-d192 extends `gameplay.linked-records4` with 93 original 12-byte
 records at `3ad7e4..3adc40`. Each record retains a Thumb callback and two
-original 32-bit words without assigning the latter invented semantics. The
+original 32-bit words. The [amount calculation](#effect-amounts-and-unit-writes-eur)
+reads the low bytes of those words as an effect class and a signed multiplier.
+The stored words remain lossless. The
 next independently rooted data begins at `3adc40`. The bounded physical
 partition does not impose a guest index limit: the original reader, selection
 and callback execution remain guest code, with reads outside the partition
@@ -9543,9 +9545,11 @@ evaluator. The profile tool itself patches USA ROMs and is outside this port.
 
 Each ability record carries four raw effect ids (bytes `+0x0C..+0x0F`). The raw id
 indexes a table of 4-byte descriptors that starts right after the ability table, at
-EUR `087133F8`. Descriptor byte `+0x01` is an **internal case id** from 1 to 92: the
-same space the evaluator switch at `080C6EBC` dispatches on. The raw ids and the case
-ids are two different numberings. Several raw ids share one case, for example
+EUR `087133F8`. Descriptor byte `+0x01` is an **internal case ID**. The
+evaluator switch at `080C6EBC` covers cases 1–92. Of the 211 physical
+descriptors, 194 distinct IDs occur in the four effect slots of the 347
+physical ability records. Three of these IDs (0, 1 and 194) have case 0.
+Several raw IDs share one case, for example
 Poison 125 and Poison Claw 124 → case 61, or Blind 87 and Blindshot 85 → case 35.
 
 The other three descriptor bytes select original routines (2026-12-08). Each one
@@ -9554,11 +9558,11 @@ replay (`--watch-reads` on the descriptor table):
 
 | byte | table | entries | read at | role |
 |---|---|---:|---|---|
-| `+0x00` | `083AD638` | 29 (max used 26) | `08134C56`, `08134C9C` | effect handler; value `0x1C` takes a separate path |
-| `+0x02` | `083AD6AC` | 32 (max used 31) | `081350D4`, `0813510C` | hit chance: the routine returns a byte, forced to 100 when `080D10EC(target)` holds |
-| `+0x03` | `083AD72C` | ≥ 45 (max used 44) | `081357B4` | amount: the result is scaled, adjusted by five cases, and `08135768` clamps it to −999…999 |
+| `+0x00` | `083AD638` | 29 | `08134C56`, `08134C9C` | Effect handler. The largest stored value, `0x1C`, takes a separate path |
+| `+0x02` | `083AD6AC` | 32 (max used 31) | `081350D4`, `0813510C` | Hit chance. A nonzero callback byte becomes 100 if target `+0xEA & 2` is set |
+| `+0x03` | `083AD72C` | 46 (max used 44) | `081357B4` | [Amount callback](#effect-amounts-and-unit-writes-eur). The clamp at `08135768` is specific to slot 45, unused by these descriptors |
 
-On the 194 descriptors, `+0x03` is 0 on status-only effects (Poison 125, Blind 87,
+Among the 194 referenced descriptors, `+0x03` is 0 on status-only effects (Poison 125, Blind 87,
 Esuna 38, Quicken 29) and non-zero where an amount exists: damage 63 uses 30,
 Ether 36 uses 34, Elixir 162 uses 22, Gil Toss 26 uses 2. Poison 125 and Poison
 Claw 124 share case 61 but use hit routines `0x15` and `0x18`. The individual
@@ -9695,8 +9699,96 @@ ids. Names with text placeholders are omitted, and longer lists are truncated.
   (86) and Morphed (87) have abilities, but their cases test no status bit. Expert
   Guard (55) does test `EC.1`.
 
-The descriptor's other bytes (`+0x00`, mostly 8, and `+0x02`, mostly 21–24) are
-not interpreted here.
+The [descriptor table](#effect-cases-and-status-bits) identifies the
+handler and hit-chance indices. Individual callback formulas remain
+partly understood.
+
+#### Effect amounts and unit writes (EUR)
+
+The effect context at `0200F3F0` holds the source and target pointers
+at `+0` and `+4`. Reader `08132FB0` selects a raw effect ID from the
+list at `+0x2C` and puts the descriptor pointer at `+0x30`. With both
+units present, `08135798` calls the descriptor's amount routine, then
+uses the case ID to index [12-byte action records](#e193-action-callback-records)
+at `083AD7E4`. Two fields have distinct roles.
+
+- **`+0x08` is a signed multiplier.** `08137600` sign-extends the
+  byte before multiplication at `081357C8`. There are 58 values of
+  +1 and 35 of −1. A negative multiplier reverses the sign of the
+  callback result. The upper three bytes of both stored words are
+  zero across all 93 records.
+- **`+0x04` is the default amount class.** `081375E8` reads this
+  byte. `08132FE0` overrides it for case 59 when the amount routine
+  index is 6, 9 or 17. These select classes 4, 6 and 7 respectively
+  for raw effects 114, 115 and 116. The other six case-59 descriptors
+  keep class 0.
+
+The following counts distinguish all physical descriptors from those
+referenced by ability records. The last column follows the switch at
+`080A6850` with redirection disabled. It describes local writes before
+later effect processing.
+
+| Class | Physical | Referenced | Effect at this switch |
+|---|---:|---:|---|
+| 0 | 135 | 122 | Skip the indexed branches |
+| 1 | 60 | 57 | Subtract the signed amount from HP (`+0x18`) through `080A5928`, bounded by zero and max HP |
+| 2 | 5 | 4 | Subtract from MP (`+0x1C`), bounded by zero and max MP |
+| 3 | 1 | 1 | Split the amount between HP and MP. A zero amount leaves both portions zero |
+| 4 | 4 | 4 | Subtract from judge points (`+0xD6`) with a floor of zero |
+| 5 | 0 | 0 | Continue at `080A6B3E` |
+| 6 | 4 | 4 | A nonzero amount sets result mask 8 and stores the halfword at result `+0x24`. Zero jumps to `080A6E20` |
+| 7 | 1 | 1 | Continue at `080A6B3E` |
+| 8 | 1 | 1 | Exchange HP and MP, respecting their respective maxima |
+
+#### Llednar and the effect check (EUR)
+
+For **Llednar as the target**, the check at `08133054` succeeds when
+the [story scene](rom_data_scripts.md#story-scene-and-active-auxiliary-slot-eur)
+is 22 or 26, target ID `+0x04` is 13 and game byte 13 at `0200203D`
+differs from 1. It reads `02002190` even when the active slot at
+`02002191` is 60. The [event 79 check](rom_data_scripts.md#auxiliary-bank-4-and-event-79)
+separately tests presence and ability selection.
+
+`081344FC` returns 1 immediately on that match. Otherwise it can
+still return 1 if **all** the following conditions hold.
+
+- Game byte 13 is nonzero, both target bits in `+0x28 & 0xC000`
+  are set, flag 65 is set and source bit `+0x28 & 0x8000` is clear.
+- With flag 66 clear, the source pointer matches one of the 24
+  roster starts at `02000080 + 0x108 × index`. With flag 66 set,
+  the pointer must miss all 24. `0813783C` calls `08135830` for
+  this exact address comparison.
+
+The two game-byte tests differ for values above 1. Synthetic tests
+covered that distinction without assuming those values occur in play.
+
+**Amount.** For classes 1–5, a positive check forces the amount to
+zero, including a negative scaled result. Otherwise class 3 raises
+results below 2 to 2. Other classes bypass this check in `08135798`.
+For example, Omega (320) selects raw effect 197, case 21, class 1.
+Its slot-31 callback at `0813554C` doubles the base result from
+`08135514` and clamps it to −999…999. The class check follows.
+With a supplied base of 11 and 60 initial HP, the modeled write at
+`080A59B0` left Llednar at 60 HP in scene 26 with game byte 13
+clear. The same setup in scene 25 left 38 HP.
+
+**Hit chance.** The check has different consequences at different
+call sites. The prefilter at `08132F54` first requires a nonzero game
+byte 13 and both target bits in `0xC000` before testing `081344FC`.
+On a match it rejects default classes 0, 6–8 and cases 39, 68 and 74.
+The hit callback at `08134FD8` (slot 31, raw effects 32, 57 and 58)
+also returns zero on a match. At `081350EA` the wrapper calls
+`080D14B8` only for a nonzero callback byte. Target `+0xEA` bit 1
+then forces 100. Bit 7 alone does not force 100 at this step.
+Individual callbacks can apply their own conditions.
+
+Local `dref2-ll-` evidence includes `predicate-okngk8l_`,
+`amount-c_t6fill`, `writes-lt48hpvb` and `controls-354vkse2`.
+The models use authenticated EUR instructions and synthetic RAM,
+with supplied base amounts, hit eligibility, raw chances and split
+randomness. They align the selected target with the unit receiving
+the write. Other callers, redirection, later changes, actual battles
+and link sessions remain unverified.
 
 #### Other candidate-record fields
 

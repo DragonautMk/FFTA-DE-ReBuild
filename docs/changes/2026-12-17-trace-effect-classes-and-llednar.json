@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "trace-effect-classes-and-llednar",
+  "title": "Trace effect amounts and Llednar’s scene check",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Identify the amount class and signed multiplier in the 93 action rows. Follow selected Llednar, roster and flag checks into amount and hit handling. Correct the hit override and callback-specific clamp."
+  ],
+  "validation": [
+    "dref2-ll-predicate-okngk8l_, amount-c_t6fill, writes-lt48hpvb and controls-354vkse2 PASS. Verified 211 physical descriptors and the 194 distinct IDs in ability records, controlled HP, MP and JP writes and the Omega amount callback."
+  ],
+  "limitations": [
+    "Selected instructions use synthetic targets, controlled hit and base amount results and supplied split randomness. Redirection, later effects, other callers, gameplay and link sessions remain open."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md",
+    "docs/rom_data_scripts.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

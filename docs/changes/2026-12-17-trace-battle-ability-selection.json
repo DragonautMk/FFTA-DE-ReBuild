@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "trace-battle-ability-selection",
+  "title": "Trace the selected battle ability to the event 79 check",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document four stores to battle +0xA6, the Doublecast exception and independent character and ability name lookups."
+  ],
+  "validation": [
+    "dref2-fielda6-writers2-nmdxf530 PASS. Six verified instruction listings, 347 ability records, 8 names, 512 command cases, 56 mode cases, 8 Doublecast cases and 40 event paths. Retained nhvo3vj4 stopped at an unmodeled dispatcher exit, followed in the passing model."
+  ],
+  "limitations": [
+    "Selected synthetic paths with supplied slot 26 and stubbed services. Live reachability, other writers, gameplay and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md",
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

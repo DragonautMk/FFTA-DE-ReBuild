@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "trace-auxiliary-slot-selection",
+  "title": "Distinguish the story scene from the active auxiliary slot",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Trace slot 26 through event 76, scene row 218 and the event 170 exit. Explain queue overrides and the event 79 sequence."
+  ],
+  "validation": [
+    "dref2-slot26-inventory-ls55r32q, paths3-dlk2n378 and manager-zsmy6ysp PASS. Checked 207 programs, 512 mission rows, 256 scene rows, 256 restoration values and 24 manager cases. Retained du80bhu5 and psf05x2i for corrected synthetic command reads and queue clearing."
+  ],
+  "limitations": [
+    "Selected original handlers with synthetic scheduling, stubbed services and supplied battle command data. The live caller for row 218, gameplay and devices remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

@@ -411,6 +411,9 @@ outcomes remain to be verified.
 
 ### How the saved fallback is used
 
+For the ability stored alongside the position data, see
+[the selected ability in battle context](rom_data_scripts.md#selected-ability-in-battle-context-eur).
+
 The EUR dispatcher at `080C3CF4` passes its embedded context at outer offset
 `+0x5290` to selector `080C3A68`, saves the returned callback and calls it in
 phase `4`. A nonzero low byte from the callback ends that dispatch; a zero
