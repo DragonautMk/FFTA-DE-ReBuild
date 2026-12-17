@@ -49,7 +49,8 @@ pub struct Prepared {
 }
 
 /// A prepared dataset together with the extraction that verified it, so that
-/// attaching neither reads the files nor decodes the cartridge again.
+/// attaching neither reads the files nor decodes the cartridge again. The fields are
+/// private and only set after that check, so attaching does not repeat it.
 pub struct Startup {
     prepared: Prepared,
     source: Extraction,
@@ -71,7 +72,10 @@ impl Startup {
         if !cfg!(feature = "rom-data-read-audit") {
             machine.bus.cache_rom_reads();
         }
-        Ok(self.prepared.directory)
+        let Prepared { directory, dataset, .. } = self.prepared;
+        // Freeing millions of small values takes half a second the game need not wait for.
+        std::thread::spawn(move || drop((dataset, self.source)));
+        Ok(directory)
     }
 }
 
@@ -317,12 +321,38 @@ fn prepare_with_writer(
     })
 }
 
+/// The same conditions as `prepare` for using a dataset that is already there.
+fn is_current(root: &Path, directory: &Path, source: &Extraction, dataset: &Dataset) -> bool {
+    let Ok(revision) = revision_directory(root, source) else { return false };
+    let regular = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_dir());
+    directory.parent() == Some(&revision)
+        && revision.ancestors().take(4).all(regular)
+        && source.validate_files(dataset.files()).is_ok()
+}
+
 /// The caller opts in until the direct-consumer/equivalence gates are complete.
 /// This runs after source verification and before any cartridge save writes.
 pub fn prepare_startup(rom: &[u8], status: bool) -> Result<Startup, String> {
-    let mut source = Extraction::from_rom(rom)?;
     let root = storage_root()?;
-    let prepared = prepare(&root, &mut source, &mut console_progress(status))?;
+    let mut notify = console_progress(status);
+    notify(Stage::Checking)?;
+    // Both take seconds and neither needs the other until the final comparison.
+    let (source, published) = std::thread::scope(|scope| {
+        let published = scope.spawn(|| {
+            let directory = published_directory(rom)?;
+            Ok::<_, String>((read_dataset(&directory)?, directory))
+        });
+        (Extraction::from_rom(rom), published.join())
+    });
+    let mut source = source?;
+    let prepared = match published {
+        Ok(Ok((dataset, directory))) if is_current(&root, &directory, &source, &dataset) => {
+            notify(Stage::Ready)?;
+            Prepared { directory, dimensions: dataset.dimensions.clone(), dataset, action: "reused" }
+        }
+        // Missing, damaged or being replaced: the locked path decides what to do.
+        _ => prepare(&root, &mut source, &mut notify)?,
+    };
     eprintln!(
         "resources: {} {} from {} ({} dimensions, {} background descriptors, {} base palettes, {} alternate palettes, {} packet programs verified)",
         prepared.action,

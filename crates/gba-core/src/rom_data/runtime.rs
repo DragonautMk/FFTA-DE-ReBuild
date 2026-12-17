@@ -670,6 +670,17 @@ impl RuntimeResources {
         source: &Extraction,
         files: BaseFiles<'_>,
     ) -> Result<Arc<Self>, String> {
+        source.validate_files(files)?;
+        Self::from_validated_files(rom, source, files)
+    }
+
+    /// For a caller that has kept `files` unchanged since `source.validate_files`
+    /// accepted them, which takes as long as the rest of this function.
+    pub fn from_validated_files(
+        rom: &[u8],
+        source: &Extraction,
+        files: BaseFiles<'_>,
+    ) -> Result<Arc<Self>, String> {
         ffta_rom::with_digest(rom, || Self::from_verified_files(rom, source, files))
     }
 
@@ -681,7 +692,6 @@ impl RuntimeResources {
         if ffta_rom::digest(rom) != source.manifest.source_rom_sha256 {
             return Err("Extraction belongs to a different cartridge".into());
         }
-        source.validate_files(files)?;
         let manifest = files.manifest;
         let dimensions = files.dimensions.0.clone();
         let background = files.background;

@@ -3656,16 +3656,18 @@ pub fn attach_from_directory(machine: &mut gba_core::Machine, path: &Path) -> Re
 
 fn attach_dataset(machine: &mut gba_core::Machine, dataset: &Dataset) -> Result<(), String> {
     let source = Extraction::from_rom_for_manifest(&machine.bus.rom, &dataset.manifest)?;
+    source.validate_files(dataset.files())?;
     attach_extracted(machine, &source, dataset)
 }
 
+/// `source` must have accepted these same files with `validate_files`.
 fn attach_extracted(
     machine: &mut gba_core::Machine,
     source: &Extraction,
     dataset: &Dataset,
 ) -> Result<(), String> {
     let resources =
-        gba_core::rom_data::RuntimeResources::from_extraction(&machine.bus.rom, source, dataset.files())?;
+        gba_core::rom_data::RuntimeResources::from_validated_files(&machine.bus.rom, source, dataset.files())?;
     let obj_resident = resources.obj_resident_bytes() + 2 * std::mem::size_of::<usize>();
     let bg_resident = resources.background_resident_bytes();
     let palette_resident = resources.palette_resident_bytes();
