@@ -33,6 +33,7 @@ Everything it exports and reads is mod API 1. The development version has level 
 6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,373 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
+   Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
 
 | What changes | Effect on a mod |
 |---|---|

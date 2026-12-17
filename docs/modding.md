@@ -648,6 +648,8 @@ It rises when the files or `mod.toml` gain something new.
 
 ### Install mods
 
+**Find mods in the [index](https://dragonautmk.github.io/ffta-mods/)**: choose **Copy link** on one.
+
 Players find everything in the game menu, under **System > Mods**.
 
 **From a link.** Copy the address of the mod in the browser, then choose **Add a mod from the copied link**.
@@ -829,6 +831,9 @@ updates:
    ## 1.1
    - Hats are cheaper
    ```
+
+**Put it in the [index of mods](https://dragonautmk.github.io/ffta-mods/#add)** so that players find it: paste its link there, or send a `.zip` if you have no repository.
+It is checked and listed by itself, and new versions too.
 
 Without version tags players follow the main branch, and every commit is an update. Keep the `id`: an update with another
 one is refused.

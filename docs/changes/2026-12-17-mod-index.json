@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "date": "2026-12-17",
+ "slug": "mod-index",
+ "title": "A page to find mods and add your own",
+ "kind": "added",
+ "platforms": ["Linux", "Windows"],
+ "changes": [
+  "New page https://dragonautmk.github.io/ffta-mods/ with the mods that authors added. It copies the link that System > Mods installs.",
+  "Authors add a mod with one form: the link of its repository, or a .zip that the index keeps. It is checked and listed without a person.",
+  "The guide for authors and players links the page. The program did not change."
+ ],
+ "validation": [
+  "On GitHub: a wrong link was refused with the reason, the corrected one was listed, and the daily check ran.",
+  "Linux, `recomp mods`: No Laws installed from its link. A test mod sent as a .zip installed and updated from 1.0 to 1.1, then was removed."
+ ],
+ "limitations": [
+  "The drop of a .zip in the form was simulated: only a browser can do it."
+ ],
+ "files": ["docs/asset_pack.md", "docs/development/ASSET_PIPELINE_TODO.md", "docs/modding.md"],
+ "references": ["docs/changes/2026-12-17-mod-world-map-and-items.json"]
+}

@@ -247,7 +247,8 @@ Mod handling:
 - [x] Updates show the notes of the author before they are installed, and never delete changes of the player.
 - [x] Options that a mod offers to the player. [Use](../modding.md#let-the-player-choose).
 - [x] Choose the winner of a single conflict, not only the load order. [Use](../modding.md#see-what-mods-change).
-- [ ] A catalogue of mods. It needs a decision on who keeps the list and where.
+- [x] A catalogue of mods: [page](https://dragonautmk.github.io/ffta-mods/) and [repository](https://github.com/DragonautMk/ffta-mods). Authors add a link or a `.zip`
+  with one form. Not tried yet: a `.zip` dropped in the form by a person.
 - [x] Two mods with the same number for a new instrument: the later one is moved, in its MIDI files too, because these cannot hold names.
   The sets of the sounds keep the old rule. [Use](../modding.md#new-songs-sounds-and-effects).
 - [ ] Real `curl.exe` and the mods page on Windows.
