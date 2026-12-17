@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,373 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,374 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
    Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
@@ -607,6 +607,20 @@ on a mission. Entry N is item N + 375, with its name in entry N + 498 of `string
 
 - The values are item numbers, 1 to 375. The 20 places are equally likely, so writing an item twice makes it come twice as often.
 - The item is drawn when the mission is offered. Missions already offered in a save keep theirs.
+
+`clan_battles` says what the clans that walk on the world map leave when you beat them. These battles have no mission:
+
+```json
+{
+  "schema": "ffta-random-items-1",
+  "clan_battles": [9, 27, 37]
+}
+```
+
+- It is a list of item numbers, 1 to 375, each as likely. An empty list leaves nothing. The gil, the AP and the law card stay random.
+- Without it the game draws any item with the flag `random_any_stage` or the `shop_stage_*` of the moment: 66 items at first, 159 at the end.
+  The export does not show it. Use it instead of those flags, which would also change the shops.
+- The item is drawn when the battle is won, so a mod works at once in old saves. Of two mods that set the list, the later wins.
 
 ### Story characters
 
@@ -1784,6 +1798,10 @@ the interpreter: 123,456 gil, two more kinds of items, one taken away, one chang
 counter 1664 gave Salikawood, placed beside Cyril. Cyril then had `other_treasures` `11`: a Magic Ring in the original, an Icebrand with the
 example list. With Lutia Pass as `forest`, its picture became a forest and Cyril gave `two_alike` `forest`, the mission item Vermillion.
 The other groups were read in the code, and so were the weights and chances of clans.
+
+**Clan battles.** `080D5C34` draws the item, called by the results of a battle without a mission at `080499FE`. It reads the address of the
+item records at `080D5C78` and `080D5CC0`; the pack gives it records of its own, so shops do not change. In a saved EUR game on Linux, the same
+victory at Lutia Pass left a Round Shield in the original and a Mythril Spear with a list of the 17 Mythril weapons.
 
 **Mission items and random items.** Tables at `086E4C64` and `086E900C`. `080D6704` adds the percentages, `080D67D4` finds the elements
 and `080D3704` draws the rewards. Read in the code, not tried with an edit.

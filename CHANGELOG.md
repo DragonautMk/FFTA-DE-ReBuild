@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-17 — Mods can change the world map treasures, the mission items and the random rewards ([record](docs/changes/2026-12-17-mod-world-map-and-items.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — A page to find mods and add your own ([record](docs/changes/2026-12-17-mod-index.json), [details](docs/changelog/2026-12.md))
+- 2026-12-17 — Mods can choose what the clans of the world map leave ([record](docs/changes/2026-12-17-mod-clan-loot.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Trace scene modes, battle objectives and both exits of event 170 ([record](docs/changes/2026-12-16-scene-mode-and-battle-exits.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Mods can change the rumors of the pubs and add new ones ([record](docs/changes/2026-12-16-mod-rumors.json), [details](docs/changelog/2026-12.md))
 - 2026-12-16 — Mods can change who may ask to join and what a new game starts with ([record](docs/changes/2026-12-16-mod-recruits-new-game.json), [details](docs/changelog/2026-12.md))

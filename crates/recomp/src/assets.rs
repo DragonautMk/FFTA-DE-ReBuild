@@ -722,7 +722,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         parts.push(new_game_assets::build(&edits.new_game, &mut extension));
     }
     if edits.random_items != RandomItems::default() {
-        parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items)));
+        parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items, &mut extension)));
     }
     if edits.world_map != WorldMap::default() {
         parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry))));

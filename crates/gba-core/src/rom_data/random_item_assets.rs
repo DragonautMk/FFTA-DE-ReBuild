@@ -1,7 +1,7 @@
 //! Editable lists of the random items that missions give: `random_1` to `random_7` and
-//! `random_mythril` of `data/missions.json`. Format: docs/asset_pack.md.
+//! `random_mythril` of `data/missions.json`, and what clans on the map leave. Format: docs/asset_pack.md.
 use super::record_assets::changed_runs;
-use crate::asset_pack::Segment;
+use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -12,11 +12,25 @@ const LISTS: [&str; 8] = ["random_1", "random_2", "random_3", "random_4", "rando
 const PLACES: usize = 20;
 const LAST_ITEM: u16 = 375;
 
+/// 080D5C34 draws the item of a battle without a mission: any item whose record has one of the
+/// marks of the moment, the same that shops use. It reads the address of the records here.
+const RECORD_WORDS: [u32; 2] = [0xd_5c78, 0xd_5cc0];
+#[cfg(test)]
+const RECORDS: u32 = 0x086e_0bd0;
+const RECORD_BYTES: usize = 32;
+const MARKS: usize = 12;
+/// The mark that counts at every moment.
+const ALWAYS: u8 = 0x80;
+const GUEST_ROM: u32 = 0x0800_0000;
+
 /// Content of the file: the item in each place, from `01`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct RandomItems {
     pub lists: BTreeMap<String, BTreeMap<String, u16>>,
+    /// What a battle with a clan of the map can leave, each as likely. Absent: what shops could sell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clan_battles: Option<Vec<u16>>,
 }
 
 /// Original places of all the lists.
@@ -33,9 +47,9 @@ impl Table {
             let items = places.chunks(2).enumerate();
             (name.to_string(), items.map(|(at, item)| (format!("{:02}", at + 1), u16::from_le_bytes([item[0], item[1]]))).collect())
         };
-        RandomItems { lists: LISTS.iter().zip(self.0.chunks(PLACES * 2)).map(list).collect() }
+        RandomItems { lists: LISTS.iter().zip(self.0.chunks(PLACES * 2)).map(list).collect(), clan_battles: None }
     }
-    pub fn build(&self, edits: &RandomItems) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(&self, edits: &RandomItems, out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
         let mut new = self.0.clone();
         let mut errors = Vec::new();
         for (name, places) in &edits.lists {
@@ -54,8 +68,28 @@ impl Table {
                 }
             }
         }
-        if errors.is_empty() { Ok(changed_runs(SOURCE, &self.0, &new)) } else { Err(errors) }
+        let mut segments = changed_runs(SOURCE, &self.0, &new);
+        if let Some(items) = &edits.clan_battles {
+            if let Err(error) = clan_battles(items, &mut segments, out) {
+                errors.push(format!("data/random_items.json clan_battles: {error}"));
+            }
+        }
+        if errors.is_empty() { Ok(segments) } else { Err(errors) }
     }
+}
+
+/// Give the draw records of its own, so that shops keep theirs. Only the marks in them are read.
+fn clan_battles(items: &[u16], segments: &mut Vec<Segment>, out: &mut Extension) -> Result<(), String> {
+    let mut records = vec![0; (usize::from(LAST_ITEM) + 1) * RECORD_BYTES];
+    for item in items {
+        if !(1..=LAST_ITEM).contains(item) {
+            return Err(format!("{item} must be an item from 1 to {LAST_ITEM}"));
+        }
+        records[usize::from(*item) * RECORD_BYTES + MARKS] = ALWAYS;
+    }
+    let start = GUEST_ROM + out.add(segments, records)?;
+    segments.extend(RECORD_WORDS.map(|offset| Segment { offset, bytes: start.to_le_bytes().to_vec() }));
+    Ok(())
 }
 
 #[cfg(test)]
@@ -67,14 +101,14 @@ mod tests {
         Table::new(&[7, 0].repeat(360)).unwrap()
     }
     fn build(lists: serde_json::Value) -> Result<Vec<Segment>, String> {
-        table().build(&serde_json::from_value(json!({ "lists": lists })).unwrap()).map_err(|errors| errors.join("\n"))
+        table().build(&serde_json::from_value(json!({ "lists": lists })).unwrap(), &mut Extension::default()).map_err(|errors| errors.join("\n"))
     }
 
     #[test]
     fn a_place_holds_an_item() {
         let export = table().export();
         assert_eq!((export.lists.len(), export.lists["random_mythril"].len()), (8, 20));
-        assert_eq!(table().build(&export).unwrap(), []);
+        assert_eq!(table().build(&export, &mut Extension::default()).unwrap(), []);
         let segments = build(json!({"random_1": {"20": 8}, "random_mythril": {"01": 375}})).unwrap();
         assert_eq!(segments, [
             Segment { offset: SOURCE + 38, bytes: vec![8] },
@@ -92,5 +126,24 @@ mod tests {
             let error = build(edit).unwrap_err();
             assert!(error.contains(expected), "{expected} not in:\n{error}");
         }
+    }
+    #[test]
+    fn clans_leave_only_the_items_of_their_list() {
+        let build = |items: &[u16]| table().build(&RandomItems { clan_battles: Some(items.to_vec()), ..Default::default() }, &mut Extension::default());
+        let segments = build(&[9, 375]).unwrap();
+        let [records, first, second] = &segments[..] else { panic!("{segments:?}") };
+        let marked: Vec<_> = records.bytes.chunks(RECORD_BYTES).enumerate().filter(|(_, record)| record[MARKS] != 0).map(|(item, _)| item).collect();
+        assert_eq!(marked, [9, 375]);
+        assert_eq!((first.offset, second.offset), (RECORD_WORDS[0], RECORD_WORDS[1]));
+        assert_eq!((&first.bytes, &second.bytes), (&0x0900_0000u32.to_le_bytes().to_vec(), &first.bytes));
+        assert!(build(&[0]).is_err() && build(&[376]).is_err());
+    }
+    #[test]
+    #[ignore = "requires FFTA_STATE_TEST_ROM"]
+    fn the_original_draw_reads_the_item_records() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let words = [RECORD_WORDS[0], RECORD_WORDS[1], 0xd_5c7c, 0xd_5cc4];
+        let words = words.map(|at| u32::from_le_bytes(rom[at as usize..at as usize + 4].try_into().unwrap()));
+        assert_eq!(words, [RECORDS, RECORDS, LAST_ITEM.into(), LAST_ITEM.into()]);
     }
 }

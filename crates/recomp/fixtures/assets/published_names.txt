@@ -1358,6 +1358,7 @@ mission_items.recruit shara = 156
 mission_items.recruit skirmishers = 80
 mission_items.recruit viera = 32
 mission_items.recruit_chance = number at 0d:0 width 8
+random items file: clan_battles
 random items file: lists
 region: clan_weight
 region: kind

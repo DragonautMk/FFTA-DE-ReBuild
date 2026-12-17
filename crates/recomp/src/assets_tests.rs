@@ -445,6 +445,7 @@ fn version_1_random_item_and_world_map_mods_still_load() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     let items = read_edits(&fixtures.join("ffta-random-items-1")).unwrap().random_items;
     assert_eq!((items.lists["random_1"]["01"], items.lists["random_mythril"]["20"]), (4, 375));
+    assert_eq!(items.clan_battles, Some(vec![9, 375]));
     let map = read_edits(&fixtures.join("ffta-world-map-1")).unwrap().world_map;
     let region = &map.regions["02"];
     assert_eq!((region.name.as_deref(), region.kind.as_deref(), region.clan_weight), (Some("Sample"), Some("jagd"), Some(0)));

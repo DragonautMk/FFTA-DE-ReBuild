@@ -64,6 +64,9 @@ Linux and Steam Deck installer archives, and an Android ARM64 preview.
 The release introduces early mod support for the European ROM. See the
 [modding guide](docs/modding.md) and [asset format reference](docs/asset_pack.md).
 
+**🧩 Find mods, or add yours:** [mod index](https://dragonautmk.github.io/ffta-mods/)
+([repository](https://github.com/DragonautMk/ffta-mods)).
+
 ### Quiver Launcher
 
 Quiver puts the desktop build in your library so you can install it, launch it
