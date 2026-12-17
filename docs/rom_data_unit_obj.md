@@ -2923,6 +2923,8 @@ Groups: 12 for no weapon, knuckles and soul; 20 for sword, blade, saber, knights
 broadsword, knife and katana; 23 for rapier and spear; 26 for bow and greatbow; 28 for gun at every height; 29 for
 staff, rod, mace and instrument. The sprite of the weapon uses action 0, 1 or 2 for the height.
 
-**Still unknown:** which statuses choose 32 (three bits: `E9` `0x20` and `0x40`, `EC` `0x02`) and 35
-(`EA` `0x04`); when the other actions appear, such as 4, 6, 8 to 11, 33, 34, 36 and 39 to 58.
+The statuses that choose 32 are Defend, Boost and Expert Guard (`E9` `0x20` and `0x40`, `EC` `0x02`). Morph
+(`EA` `0x04`) chooses 35.
+
+**Still unknown:** when the other actions appear, such as 4, 6, 8 to 11, 33, 34, 36 and 39 to 58.
 Marche alone has 44 to 58, with a snow-covered one, so they probably belong to story scenes.

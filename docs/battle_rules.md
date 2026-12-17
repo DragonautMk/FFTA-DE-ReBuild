@@ -1,0 +1,172 @@
+# Battle rules
+
+What the European game does in a battle: the units, the clock, the Fight command and who wins. It was read in the code
+and compared with the running original, so the numbers, the order of the steps and the number of random numbers are
+meant to be exact. The optional [Godot version](../godot/README.md) follows this page.
+
+| Part | Code | Compared with the original |
+|---|---|---|
+| Units of a battle | [roster.rs](../godot/engine/src/roster.rs) | All 2,850 units of all battles equal |
+| Clock and what ends with it | [turns.rs](../godot/engine/src/turns.rs) | 8,000 and more random turns equal |
+| Fight | [battle.rs](../godot/engine/src/battle.rs), [rules.rs](../godot/engine/src/rules.rs), [flight.rs](../godot/engine/src/flight.rs) | 20,000 and more random fights equal |
+| Move | [field.rs](../godot/engine/src/field.rs) | 30 of 33 saved battles, see [maps](rom_data_maps.md) |
+
+Read in the code only, without a comparison: what a turn starts with, who gains experience for several targets, the
+order of Auto-Life and level up, and who wins.
+
+## Random numbers
+
+`08002868`, state at `030034B0`: `s = s * 0x41C64E6D + 0x3039`, and bits 16 to 30 are the number. "1 in 100" below is
+this number modulo 101, compared with the chance (`08132E64`).
+
+## Units
+
+`080CCF9C(unit, template, level)` creates a unit of a battle from its [template](asset_pack.md#change-the-units-of-a-battle).
+
+1. Somebody in particular (character above 1) takes the base job from the table at `086E6F50`. The job and second job
+   come from there too, unless the template has a job.
+2. Each starting value of the job becomes `b + b/20 - r`, where `r` is `(r1 + r2 - r3 - r4) / 2` and each of the four is
+   a random number from 0 to `2 * (b/20)` (`0800289C`). So values stay within a tenth, mostly near the middle. Order: HP,
+   MP, attack, defense, magic power, magic resistance, speed. HP or MP of 0 become 10.
+3. The level is that of the template. When it is 0, it is the average of the clan (`080CDAD8`) and -1, 0 or +1. Then a
+   random number from 0 to `level_variance` is added.
+4. The unit starts at level 1 and gains the levels one by one (`080CD4D8`). A growth of 84 gives 8 points and, 4 times in
+   10, one more. 999 and level 50 are the limits.
+
+Characters 20 to 23, the judges, have level 10 and the plain values of their job. Jobs 68 and 69 are undead
+(`080CDC74`). The judge of a battle is one of the four units of battle `0029`.
+
+`0809C338` numbers the units when the battle starts: by x and then y, the highest cell first. The units of the clan look
+to the enemy leader, or to the first enemy (`08128122`).
+
+## The clock
+
+`080A2F68` finds who is next.
+
+- **Tick** (`080A1694`): every unit adds its speed and its carry to its charge. When the highest passes 1000, all go
+  back by the excess, at most 500, and what each one lost becomes its carry.
+- **Speed** (`08131FF0`): with worn items, halved by Speed Down or Mow Down, doubled by Haste, halved by Slow.
+- **Who** (`080A1774`): whoever has Quicken, otherwise the highest charge from 1000 up. Between equals the one with the
+  higher number goes first.
+- Petrified units, those that left and those with speed 0 do not count. Judges do.
+
+When the turn comes (`080A18F8`), in this order:
+
+1. Control ends. Stop counts down. With Stop still on, nothing else happens except Quicken, which is used up.
+2. Hibernate ends, with Frog and nearly all the others: the original uses the list of Petrify here.
+3. Doom counts down. The unit falls at 0; Auto-Life stays.
+4. Quicken, Defend, Expert Guard, Mow Down and Cover end. At 0 HP, Regen and Poison too.
+5. Shell, Protect, Silence, Immobilize, Disable, Addle, Sleep, Confuse and Charm count down. Then Haste, or Slow.
+6. A fallen undead counts down and rises after three turns.
+
+Who is stopped, or asleep without Regen and Poison, goes back to charge 0 unless something ended just now.
+
+**The turn starts** (`08096718`) with 5 MP. An undead that rises has half of its HP. Doom, Regen and Poison act, then
+Auto-Life. Who cannot act (`08132130`) ends the turn at once.
+
+- Regen: `(max MP + magic resistance) / 16 - 5 + 0..10`, at least 1 (`08134084`).
+- Poison: `max HP / 8 - 5 + 0..10`, at least 1 (`08134034`).
+
+**The turn ends** (`080A3004`): the charge loses 500, 200 more after a move and 300 more after an action.
+
+## Fight
+
+`080AB940` starts the command, `080A7A5C` follows the blows, `080A5AD0` does one of them.
+
+### Whom it strikes
+
+- **By hand** (`080BB51C`, `080BB650`): 1 cell, from 3 lower to 2 higher. A spear also reaches 2 cells in a line and
+  strikes both; how high depends on the cell between them. Bows, greatbows and guns have their range at every height.
+  The jobs of Snowball Fight throw at up to 4 cells.
+- **An arrow** (`080A4A14`) flies to the last cell within range in that direction. `080A3F6C` gives two arcs, low and
+  high, as cubic curves. It strikes the first unit within 12 of the middle of its cell (a cell is 32 wide) and from its
+  feet to `0x30` above. The game takes the arc that strikes the target, then one that strikes the side of the target,
+  otherwise it leaves it to chance. The second of two bows always strikes whom the first did.
+- **A bullet** (`080A3CDC`) goes straight, in steps of a quarter of a cell, and strikes the first unit in the way.
+- **Cover** (`080A7994`): before the first blow, whoever covers a target changes places with it, and the targets are
+  looked for again.
+
+The fallen are never targets, nor are judges.
+
+### Whether it hits
+
+`08132C1C`: `100 - evade`, where evade is that of the job and the items.
+
+1. 100 for a target that fell, is petrified, hibernates, is stopped, asleep or under Expert Guard.
+2. 0 with Strikeback or Reflex ready, and for an arrow with Block Arrows.
+3. 100 under Mow Down.
+4. Evade counts half from the side and a quarter from behind. Blind target -20, confused target -10, blind attacker +50,
+   Concentrate -50. It then stays between 5 and 95.
+
+The player's units get 10 more when they strike (`080A5F5E`). The game does not show it: the chance on the screen is
+without it.
+
+### Damage
+
+`08133AC0`, all divisions toward zero, factors in 256ths rounded down.
+
+1. Attack of the unit, with the bonus of dispatched items for the clan. Weapon Atk+ and Doublehand `0x133`, Berserk
+   `0x133`, Frog 25, Boost `0x180`, Attack Up `0x119`, Attack Down `0xE6`.
+2. Defense of the target: Weapon Def+ `0x166`, Protect `0x166`, Petrify `0x1CC`, Frog 25, Defend `0x166`, Defense Up
+   `0x166`, Defense Down `0xB3`. Then that of the items, up to 999.
+3. `(attack - defense / 2) * attack of the items / 100`, at least 1. A second weapon does not count. Without a weapon
+   it is the `unarmed_attack` of the base job.
+4. Element: weak `0x180`, resist half, nullify 0, absorb heals. Worn items of the target decide in place of its own
+   affinity. Items that boost the element, and Geomancy, make the affinity one step worse.
+5. A critical blow `0x180`; its chance is a tenth of the evade of the job, and 30 more with Advice (`08131D84`).
+6. Expert Guard: 0. Then up to a tenth more or less.
+7. Bonecrusher `0x180`. It heals with `heal_target`, and with `drain_hp` against an undead. 999 is the limit.
+8. Nothing hurts Llednar in missions 22 and 26 (`081344FC`, `08133054`): damage above 0 becomes 0. In the data these are
+   battle `0058` and, as the only other one of that moment of the story with him, `0054`. The same function has a second
+   rule with event flags `0x41` and `0x42` for a leader in a link battle, which we did not study.
+
+A critical blow pushes the target one cell, unless it is occupied, higher, or the target covers somebody or cannot move
+(`0809C594`). A fall of more than jump + 1 takes an eighth of the maximum HP for each level beyond it. With two weapons
+only the last pushes.
+
+Damage ends the statuses that `damage` removes in `data/status_rules.json`, like Sleep.
+
+### Reactions
+
+| Reaction | When |
+|---|---|
+| Strikeback | In place of the blow, when its weapon reaches the attacker |
+| Return Fire | Catches an arrow and sends it back along the same arc. Others can be in its way |
+| Damage > MP | MP in place of HP, while there are any |
+| Counter | After the blows, if its weapon reaches. Also after a miss |
+| Bonecrusher | The same, only after a hit |
+| Last Haste, Last Quicken, Last Berserk | After damage, with a quarter of the HP or less |
+| Dragonheart, Auto-Regen | After damage, when the status is not there yet |
+
+No reaction works against the blow of a reaction, nor with the statuses that `status_rules.json` lists for it.
+
+### Oddities of the original
+
+They are part of the rules, and the rebuild keeps them.
+
+- One random number is used at the start of each Fight only to choose how the blow looks.
+- Auto-Regen gives Regen to the nearest unit that can have it, friend or enemy: an undead gives it to somebody else.
+- The second blow of Bonecrusher is an ordinary one.
+- Boosts for fire, wind and earth count once. Those for the other elements add up.
+- A bullet looks for a unit where its picture is, which differs from its cell just after Cover or a push.
+
+### Experience
+
+`080D10FC`: `10 + 2 * (level of the target - own level)`, from 1 to 100, for a blow that hits. With several targets the
+best counts. Whoever strikes back learns too. 100 gives a level and starts from 0 again, whatever was left over. Jobs
+above 82 learn nothing. The sum stops at 99 on level 50.
+
+## Who wins
+
+The clan loses when none of its units stands; guests do not help. It wins when no enemy of the
+[objective](rom_data_gameplay.md#battle-objective-checks-eur) stands. Auto-Life still counts as standing, petrified does
+not. The defeat is looked for first.
+
+## Not rebuilt yet
+
+- The decisions of the computer, about `080C6000` to `080C8012`, and those under Berserk, Charm and Confuse.
+- The moves of the judge, laws and cards.
+- Abilities, items, combos and everything that is not Fight.
+- Four items whose strength grows with the story: `0x33`, `0x94`, `0x11E` and `0x12E`, by the bytes `02002031` to
+  `02002034`.
+- Chance and damage shown before a blow were not compared as a whole, only the functions they use.

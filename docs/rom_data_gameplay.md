@@ -10421,6 +10421,10 @@ the effective 52-byte job record. This byte is currently omitted from
 following EUR paths establish additional uses of two of its bits; they do not
 establish a complete name or meaning for the byte.
 
+**Both bits are fields of `ffta-jobs-1` since 2026-12-17.** Bit `0x04` is `throws_snowballs`: `080BB650` gives a Fight of
+these jobs, the seven of Snowball Fight, 4 cells of range whatever the unit holds. Bit `0x02` is `never_turns`: context
+`+0x20` is the facing that the unit had when its figure was made (`0809A888`), so the sprite keeps showing that side.
+
 In `0809ACF8`, the incoming offset byte is saved at animation context `+0x1F`.
 When bit `0x02` is set in the unit's effective job byte, the code instead uses
 the signed byte at context `+0x20` as the offset added to the animation value

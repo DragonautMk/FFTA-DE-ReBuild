@@ -1,13 +1,16 @@
 //! What Godot can ask to `ffta-engine`. Saves cross as JSON text, so scripts read them with Godot's own parser.
 
 use ffta_engine::{
+    battle::{Battle, Event},
     cartridge,
     content::Content,
-    field::{Cell, Field, Mover, Reached},
+    roster::{Cast, Person},
+    rules::Tables,
     save::Save,
+    turns::Done,
 };
 use godot::prelude::*;
-use std::collections::BTreeMap;
+use serde_json::{json, Map, Value};
 use std::path::Path;
 
 struct Bridge;
@@ -15,8 +18,8 @@ struct Bridge;
 #[gdextension]
 unsafe impl ExtensionLibrary for Bridge {}
 
-fn answer(result: Result<serde_json::Value, String>) -> GString {
-    let value = result.unwrap_or_else(|error| serde_json::json!({ "error": error }));
+fn answer(result: Result<Value, String>) -> GString {
+    let value = result.unwrap_or_else(|error| json!({ "error": error }));
     GString::from(&value.to_string())
 }
 
@@ -37,7 +40,7 @@ impl FftaSaves {
             let name = Path::new(&file).file_name().unwrap_or_default().to_string_lossy().into_owned();
             let saves: Vec<_> =
                 cartridge::read(&bytes)?.iter().map(|r| Save::import(r, &name, &content)).collect();
-            Ok(serde_json::json!({ "saves": saves }))
+            Ok(json!({ "saves": saves }))
         })())
     }
 
@@ -47,85 +50,138 @@ impl FftaSaves {
         answer(
             Save::from_json(json.to_string().as_bytes())
                 .and_then(|save| save.store(Path::new(&file.to_string())))
-                .map(|()| serde_json::json!({})),
+                .map(|()| json!({})),
         )
     }
 
     /// `{"save": {...}}`
     #[func]
     fn load(file: GString) -> GString {
-        answer(Save::load(Path::new(&file.to_string())).map(|save| serde_json::json!({ "save": save })))
+        answer(Save::load(Path::new(&file.to_string())).map(|save| json!({ "save": save })))
     }
 }
 
+/// A battle from its start to its end. Every answer is a JSON object, as with `FftaSaves`. Those that change something
+/// also have `events`, what happened in order, and `state`, what is true after them.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct FftaField {
-    field: Field,
-    reached: BTreeMap<Cell, Reached>,
+struct FftaBattle {
+    battle: Battle,
+    people: Vec<Person>,
+    /// Whose turn it is, and what it did.
+    turn: Option<usize>,
+    done: Done,
 }
 
-fn cells(array: &PackedVector2Array) -> Vec<Cell> {
-    array.as_slice().iter().map(|v| (v.x as i32, v.y as i32)).collect()
-}
+impl FftaBattle {
+    fn state(&self, events: &[Event]) -> Value {
+        let units = self.battle.units.iter().zip(&self.people).map(|(u, who)| {
+            json!({
+                "name": who.name, "character": who.character, "clan": who.clan, "job": u.job, "level": u.level,
+                "experience": u.experience, "hp": u.hp, "max_hp": u.max_hp, "mp": u.mp, "max_mp": u.max_mp,
+                "cell": u.cell, "facing": u.facing, "enemy": u.enemy, "guest": u.guest, "neutral": u.neutral,
+                "leader": u.leader, "goal": u.goal, "statuses": u.statuses.names(), "charge": u.charge,
+                "weapons": u.weapons(&self.battle.tables), "condition": u.condition(),
+            })
+        });
+        json!({ "events": events, "state": {
+            "units": units.collect::<Vec<_>>(), "turn": self.turn, "moved": self.done.moved, "acted": self.done.acted,
+            "won": self.battle.winner(),
+        }})
+    }
 
-fn points(cells: impl IntoIterator<Item = Cell>) -> PackedVector2Array {
-    cells.into_iter().map(|(x, y)| Vector2::new(x as f32, y as f32)).collect()
-}
-
-fn mover_items(given: &VarDictionary) -> Vec<VarDictionary> {
-    let items = given.get("items").and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
-    items.iter_shared().filter_map(|item| item.try_to().ok()).collect()
+    /// The unit whose turn it is, when it may still do this.
+    fn active(&self, done: bool) -> Result<usize, String> {
+        match self.turn {
+            Some(unit) if !done && self.battle.winner().is_none() => Ok(unit),
+            Some(_) => Err("The unit already did this in its turn.".into()),
+            None => Err("No unit has a turn.".into()),
+        }
+    }
 }
 
 #[godot_api]
-impl FftaField {
-    /// One map of `data/maps.json`. Returns an error, or nothing.
+impl FftaBattle {
+    /// Sets up an entry of `data/battles.json` with a save. `chosen` are the places in the clan of the units that take
+    /// part, in the order of the starting cells.
     #[func]
-    fn read_map(&mut self, json: GString) -> GString {
-        match Field::from_json(&json.to_string()) {
-            Ok(field) => {
-                self.field = field;
-                self.reached.clear();
-                GString::new()
+    fn start(&mut self, assets: GString, entry: GString, save: GString, chosen: PackedInt32Array, seed: i64) -> GString {
+        answer((|| {
+            let folder = assets.to_string();
+            let folder = Path::new(&folder);
+            let save = Save::from_json(save.to_string().as_bytes())?;
+            let chosen: Vec<usize> = chosen.as_slice().iter().map(|&place| place.max(0) as usize).collect();
+            let tables = Tables::read(folder)?;
+            let (battle, people) = Cast::read(folder)?.start(&entry.to_string(), tables, &save, &chosen, seed as u32)?;
+            (self.battle, self.people, self.turn, self.done) = (battle, people, None, Done::default());
+            Ok(self.state(&[]))
+        })())
+    }
+
+    /// Ends the turn of the active unit, which then looks to `facing`, and goes on to the next one. Judges only stand
+    /// there: how they move is not known to the rules yet.
+    #[func]
+    fn next_turn(&mut self, facing: i32) -> GString {
+        if let Some(unit) = self.turn.take() {
+            self.battle.units[unit].facing = facing.clamp(0, 3) as u8;
+            self.battle.end_turn(unit, self.done);
+        }
+        self.done = Done::default();
+        let mut events = Vec::new();
+        while self.battle.winner().is_none() {
+            let (turn, now) = self.battle.next_turn();
+            events.extend(now);
+            let Some(unit) = turn else { break };
+            if !self.battle.units[unit].neutral {
+                self.turn = turn;
+                break;
             }
-            Err(error) => GString::from(&error),
+            self.battle.end_turn(unit, Done::default());
         }
+        answer(Ok(self.state(&events)))
     }
 
-    /// Cells where the unit can end its move. `given` has `move`, `jump`, `mode`, `class` and `items`, the worn
-    /// records of `data/items.json`.
+    /// `{"moves": {"x,y": [[x, y], ...]}, "aims": [{"cell", "target", "chance", "damage"}]}`: where the active unit can
+    /// go, with the way there, and whom it can fight from where it is.
     #[func]
-    fn reachable(
-        &mut self,
-        start: Vector2i,
-        given: VarDictionary,
-        friends: PackedVector2Array,
-        enemies: PackedVector2Array,
-    ) -> PackedVector2Array {
-        let number = |key: &str| given.get(key).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
-        let word = |key: &str| given.get(key).map(|v| v.to_string()).unwrap_or_default();
-        let mut mover = Mover {
-            moves: number("move").max(0) as u32,
-            jump: number("jump") as i32,
-            mode: word("mode"),
-            class: word("class"),
-        };
-        for item in mover_items(&given) {
-            let value = |key: &str| item.get(key).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
-            mover.wear(value("move") as i32, value("jump") as i32, value("ability_set") as u32);
-        }
-        let start = (start.x, start.y);
-        let (friends, enemies) = (cells(&friends), cells(&enemies));
-        self.reached = self.field.reachable(start, &mover, &enemies);
-        points(
-            self.reached.keys().copied().filter(|&c| self.field.can_stop(c, start, &mover, &[&friends, &enemies])),
-        )
+    fn choices(&self) -> GString {
+        answer(Ok(match self.turn {
+            Some(unit) if self.battle.winner().is_none() => {
+                let moves = if self.done.moved { Vec::new() } else { self.battle.moves(unit) };
+                let moves: Map<_, _> = moves.into_iter().map(|((x, y), way)| (format!("{x},{y}"), json!(way))).collect();
+                let aims = if self.done.acted { Vec::new() } else { self.battle.aims(unit) };
+                let aims = aims.into_iter().filter_map(|cell| {
+                    let known = self.battle.forecast(unit, cell)?;
+                    Some(json!({ "cell": cell, "target": known.target, "chance": known.chance, "damage": known.damage }))
+                });
+                json!({ "moves": moves, "aims": aims.collect::<Vec<_>>() })
+            }
+            _ => json!({ "moves": {}, "aims": [] }),
+        }))
     }
 
-    /// The way to a cell found by the last `reachable`, without the start.
     #[func]
-    fn way(&self, to: Vector2i) -> PackedVector2Array {
-        points(Field::way(&self.reached, (to.x, to.y)))
+    fn go(&mut self, to: Vector2i) -> GString {
+        answer(self.active(self.done.moved).and_then(|unit| {
+            if self.battle.go(unit, (to.x, to.y)).is_empty() {
+                return Err("The unit cannot go there.".into());
+            }
+            self.done.moved = true;
+            Ok(self.state(&[]))
+        }))
+    }
+
+    #[func]
+    fn fight(&mut self, to: Vector2i) -> GString {
+        answer(self.active(self.done.acted).and_then(|unit| {
+            let to = (to.x, to.y);
+            if !self.battle.aims(unit).contains(&to) {
+                return Err("The weapon does not reach anybody there.".into());
+            }
+            let mut events = self.battle.fight(unit, to);
+            events.extend(self.battle.settle(&events));
+            self.done.acted = true;
+            Ok(self.state(&events))
+        }))
     }
 }

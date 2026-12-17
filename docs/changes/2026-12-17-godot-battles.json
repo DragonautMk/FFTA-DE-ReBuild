@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "godot-battles",
+  "title": "The Godot version plays battles with the rules of the original",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "A battle of any mission can be played to its end with units of the save: choose who takes part, move, Fight, wait and choose the facing. The computer does not play yet, so the enemies are moved by the player too.",
+    "New rules in `ffta-engine`: units of a battle from their templates or from the save, the clock with the statuses that end, start and end of a turn, Fight with hand weapons, spears, bows and guns, cover, critical blows, reactions, experience, levels and the winner.",
+    "New page `docs/battle_rules.md` with all of it, the addresses, the oddities of the original and what is missing.",
+    "Two more fields in `data/jobs.json`: `throws_snowballs` and `never_turns`. Their meaning was open until now.",
+    "Animations 32 and 35 belong to Defend, Boost, Expert Guard and Morph. Llednar cannot be hurt in two battles.",
+    "`ffta_call`, an example of gba-core, calls original functions on a saved battle. The `compare_*.py` tools use it."
+  ],
+  "validation": [
+    "Original EUR code and `ffta-engine` on the same random cases, none different: 2,850 units of all battles twice, 11,000 turns, 32,000 fights on two maps, and 15 single rules on 9,500 cases.",
+    "18 tests of `ffta-engine` and the asset tests of `gba-core`.",
+    "Exported assets before and after: only `jobs.json` differs, with the two fields on seven and five jobs.",
+    "Walk through all screens, without a window and on a virtual display: a battle played to its end, its pictures looked at, 175 battles opened."
+  ],
+  "limitations": [
+    "No computer decisions, abilities, items, combos, laws or judge's moves. Berserk, Charm and Confuse do not take the control away.",
+    "Start of a turn, experience for several targets, the order of Auto-Life and the winner were read in the code and not compared.",
+    "Four items whose strength grows with the story keep their first strength.",
+    "A battle changes nothing in the save."
+  ],
+  "files": [
+    "README.md",
+    "crates/gba-core/examples/ffta_call.rs",
+    "crates/gba-core/src/rom_data/record_assets.rs",
+    "docs/asset_pack.md",
+    "docs/battle_rules.md",
+    "docs/development/ENGINE_REBUILD_TODO.md",
+    "docs/development/TASK_HANDOFF.md",
+    "docs/rom_data_gameplay.md",
+    "docs/rom_data_unit_obj.md",
+    "godot/README.md",
+    "godot/bridge/src/lib.rs",
+    "godot/engine/src/battle.rs",
+    "godot/engine/src/bin/ffta-fight.rs",
+    "godot/engine/src/bin/ffta-roster.rs",
+    "godot/engine/src/bin/ffta-rules.rs",
+    "godot/engine/src/commands.rs",
+    "godot/engine/src/field.rs",
+    "godot/engine/src/flight.rs",
+    "godot/engine/src/lib.rs",
+    "godot/engine/src/roster.rs",
+    "godot/engine/src/rules.rs",
+    "godot/engine/src/turns.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/scripts/unit_sprite.gd",
+    "godot/project/tests/walk_through.gd",
+    "godot/tools/compare_fight.py",
+    "godot/tools/compare_roster.py",
+    "godot/tools/compare_rules.py",
+    "godot/tools/compare_turns.py",
+    "godot/tools/original.py"
+  ],
+  "references": [
+    "docs/battle_rules.md",
+    "docs/changes/2026-12-17-godot-version-start.json"
+  ]
+}

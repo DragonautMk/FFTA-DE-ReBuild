@@ -1,16 +1,20 @@
 # Godot version (optional, early start)
 
 A rebuild of the game in [Godot](https://godotengine.org) 4.8 with rules written in Rust. It is separate from the
-normal game: nothing here is built, packaged or needed by it. **It is not playable yet.**
+normal game: nothing here is built, packaged or needed by it. **It is not a whole game yet.**
 
 ## What it does
 
 - Reads the save of the normal game, USA or Europe, and converts it into its own format.
 - Shows the clan: portraits, status, equipment, abilities with their AP, and items.
-- Opens the battle maps of the missions with their units and, at the starting places, yours. Units can walk, with the
-  range of the original game: height, water, items, leaps and units in the way.
+- Plays the battle of any mission with units of the save: choose who takes part, then move, Fight and wait until one
+  side wins. Units, turn order, ranges, chances, damage, reactions, statuses and experience follow the
+  [rules of the original](../docs/battle_rules.md), which were compared with it on thousands of random cases.
 
-Missing: turns, attacks, the computer's moves, laws, world map, shops, scenes, music and sound.
+**The computer does not play yet: you also move the enemies.** A battle changes nothing in the save.
+
+Missing: abilities, items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
+music and sound.
 
 ## Start it
 
@@ -46,9 +50,9 @@ The [cartridge format](../docs/cartridge_save.md) is documented apart.
 | Folder | Content |
 |---|---|
 | `engine` | Saves and rules in Rust. It does not know Godot and can be tested without it |
-| `bridge` | What Godot calls: `FftaSaves` and `FftaField` |
+| `bridge` | What Godot calls: `FftaSaves` and `FftaBattle` |
 | `project` | Screens, drawing and input, in GDScript |
-| `tools` | `compare_range.py` compares a move range with the one in the memory of the original game |
+| `tools` | Comparisons with the original game. Each `compare_*.py` says what it needs |
 
 Tests:
 
@@ -56,7 +60,16 @@ Tests:
 cargo test --manifest-path godot/Cargo.toml -p ffta-engine
 ```
 
-`project/tests/walk_through.gd` goes through all the screens. It needs exported assets in `FFTA_ASSETS` and a save in
+The comparisons of units, turns and fights run the original code of a ROM and a saved battle through an example of the
+main workspace, then the same cases in `ffta-engine`:
+
+```sh
+cargo build --release -p gba-core --example ffta_call
+python3 godot/tools/compare_fight.py target/release/examples/ffta_call stage/godot/target/release/ffta-fight \
+  EXPORTED-ASSETS ROM STATE 2000
+```
+
+`project/tests/walk_through.gd` goes through all the screens. It also plays a battle to its end. It needs exported assets in `FFTA_ASSETS` and a save in
 `FFTA_TEST_SAVE`:
 
 ```sh

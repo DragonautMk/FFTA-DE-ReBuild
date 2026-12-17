@@ -25,7 +25,7 @@ pub struct Field {
 }
 
 /// `mode` and `class` are `movement_mode` and `movement_class` of `data/jobs.json`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Mover {
     pub moves: u32,
     pub jump: i32,
@@ -121,6 +121,16 @@ impl Field {
     pub fn standing(&self, cell: Cell, mover: &Mover) -> Option<i32> {
         let &(height, ground) = self.cells.get(&cell)?;
         enter(height, ground, &mover.class)
+    }
+
+    /// Height of the ground itself, in and out of water.
+    pub fn height(&self, cell: Cell) -> Option<i32> {
+        self.cells.get(&cell).map(|c| c.0)
+    }
+
+    /// Whether the cell is not solid, so a blow can arrive there.
+    pub fn open(&self, cell: Cell) -> bool {
+        self.cells.get(&cell).is_some_and(|c| !matches!(c.1, Ground::Blocked | Ground::BlockedWater))
     }
 
     /// `None` where nobody gets past: outside, solid ground and, for who walks, `enemies`.

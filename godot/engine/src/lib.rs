@@ -1,8 +1,14 @@
 //! Saves and rules of the optional Godot version. Nothing here knows about Godot, so everything can be
 //! tested and replayed without a window.
 
+pub mod battle;
 pub mod cartridge;
+pub mod commands;
 pub mod content;
 pub mod field;
+pub mod flight;
+pub mod roster;
+pub mod rules;
 pub mod save;
 pub mod text;
+pub mod turns;

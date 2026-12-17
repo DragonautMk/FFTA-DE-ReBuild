@@ -27,6 +27,19 @@ func _shot(name: String) -> void:
 		root.get_texture().get_image().save_png(folder[0].path_join(name + ".png"))
 
 
+func _nearest(field: Control) -> Vector2i:
+	var own: Dictionary = field._units[field.turn()]
+	var best: Vector2i = own["cell"]
+	var far := 10000
+	for other: Dictionary in field._units:
+		var info: Dictionary = other["info"]
+		var away: int = (other["cell"] - own["cell"]).length_squared()
+		if info["enemy"] != own["info"]["enemy"] and not info["neutral"] and not other["fallen"] and away < far:
+			far = away
+			best = other["cell"]
+	return best
+
+
 func _run() -> void:
 	var main: Control = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -59,20 +72,58 @@ func _run() -> void:
 	await process_frame
 	var field: Control = main.get_child(-1)
 	_check(field._units.size() > 2, "units stand on the map")
-	var walker: int = field._units.find_custom(func(unit: Dictionary) -> bool: return not unit["enemy"])
-	var start: Vector2i = field._units[walker]["cell"]
-	field.click(start)
-	_check(field._range.size() > 1, "the unit can move")
+	await _shot("units")
+	# One battle to its end: everybody goes to the nearest of the others and strikes.
+	field.pace = 0.0
+	seed(1)
+	field.deploy()
+	await field.begin()
+	_check(field.turn() >= 0, "somebody has the first turn")
+	field._set_mode("move")
+	_check(field._range.size() > 1, "and can move")
 	await _shot("range")
-	var far: Vector2i = start
-	for cell: Vector2i in field._range:
-		if (cell - start).length_squared() > (far - start).length_squared():
-			far = cell
-	field.click(far)
-	_check(field._units[walker]["cell"] == far and field._units[walker]["way"].size() > 1, "and walks there")
-	for i in 30:
-		await process_frame
-	await _shot("walk")
+	field._set_mode("wait")
+	await _shot("wait")
+	# A list, because a lambda has its own copy of a number.
+	var blows := [0]
+	for i in 2000:
+		if field.turn() < 0:
+			break
+		var target := _nearest(field)
+		var strikes := func() -> bool:
+			for aim: Dictionary in field._choices["aims"]:
+				if field._units[int(aim["target"])]["info"]["enemy"] != field._units[field.turn()]["info"]["enemy"]:
+					field._set_mode("fight")
+					if blows[0] == 0:
+						await _shot("fight")
+					blows[0] += 1
+					await field.click(field._cell(aim["cell"]))
+					return true
+			return false
+		if not await strikes.call():
+			var best: Vector2i = field._units[field.turn()]["cell"]
+			for cell: String in field._choices["moves"]:
+				var at: Vector2i = field._cell(cell.split(","))
+				if (at - target).length_squared() < (best - target).length_squared():
+					best = at
+			if best != field._units[field.turn()]["cell"]:
+				await field.move_to(best)
+				await strikes.call()
+		if field.turn() >= 0:
+			field._set_mode("wait")
+			await field.click(field._units[field.turn()]["cell"] + Vector2i(0, 1))
+	_check(field._state.get("won") != null, "the battle ends after %d blows, won: %s" % [blows[0], field._state.get("won")])
+	await _shot("end")
+	# The same battle at its real pace, for one blow.
+	field.pace = 1.0
+	field.deploy()
+	field._show_strike({"event": "strike", "unit": field._units.size() - 1, "target": 0, "weapon": 1, "reason": "fight",
+		"outcome": "hit", "damage": 12, "to_mp": false, "critical": true, "pushed": null, "fall": 0, "drained": 0})
+	field._people.hide()
+	for i in 8:
+		await create_timer(0.12).timeout
+		await _shot("blow_%d" % i)
+	await create_timer(1.0).timeout
 	var maps := 0
 	for mission: String in field.missions():
 		field.load_mission(mission)

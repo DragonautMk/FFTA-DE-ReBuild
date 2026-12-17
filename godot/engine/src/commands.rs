@@ -1,0 +1,68 @@
+//! What a unit can do in its turn, for the screen that asks: where it can go and whom it can fight.
+
+use crate::battle::Battle;
+use crate::field::{Cell, Field};
+use crate::rules::{self, towards, Blow};
+use serde::Serialize;
+
+/// What the original shows before a blow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Forecast {
+    pub target: usize,
+    pub chance: i32,
+    /// Negative when it heals.
+    pub damage: i32,
+}
+
+impl Battle {
+    /// Cells where a unit can end its move, each with the way to it.
+    pub fn moves(&self, unit: usize) -> Vec<(Cell, Vec<Cell>)> {
+        let own = &self.units[unit];
+        let mover = own.mover(&self.tables);
+        let others = || self.units.iter().enumerate().filter(|(i, _)| *i != unit).map(|(_, u)| u);
+        // A judge lets nobody of the other side through either: it counts as one of the player's side.
+        let stops = |u: &&rules::Unit| {
+            !u.fallen() && (u.mover(&self.tables).moves == 0 || !own.neutral && u.enemy != own.enemy)
+        };
+        let walls: Vec<Cell> = others().filter(stops).map(|u| u.cell).collect();
+        let taken: Vec<Cell> = others().map(|u| u.cell).collect();
+        let reached = self.field.reachable(own.cell, &mover, &walls);
+        let free = reached.keys().copied().filter(|&c| self.field.can_stop(c, own.cell, &mover, &[&taken]));
+        free.map(|cell| (cell, Field::way(&reached, cell))).collect()
+    }
+
+    /// Walks to one of `moves` and looks where the last step went. Answers the way, empty when it cannot.
+    pub fn go(&mut self, unit: usize, to: Cell) -> Vec<Cell> {
+        let found = self.moves(unit).into_iter().find(|m| m.0 == to);
+        let way = found.map(|m| m.1).unwrap_or_default();
+        let from = if way.len() > 1 { way[way.len() - 2] } else { self.units[unit].cell };
+        if let Some(&last) = way.last() {
+            self.units[unit].facing = towards(from, last);
+            self.units[unit].cell = last;
+        }
+        way
+    }
+
+    /// Cells with somebody whom the weapon of a unit reaches.
+    pub fn aims(&self, unit: usize) -> Vec<Cell> {
+        let weapon = self.units[unit].weapons(&self.tables).first().copied().unwrap_or(0);
+        let others = self.units.iter().enumerate().filter(|(i, u)| *i != unit && !u.neutral && !u.fallen());
+        others.map(|(_, u)| u.cell).filter(|&cell| self.reaches(unit, weapon, cell)).collect()
+    }
+
+    /// Chance and damage of a Fight against whoever stands on a cell. Like the original, it does not say that somebody
+    /// in between may be struck instead, nor that the player's units hit 10 in 100 more often.
+    pub fn forecast(&self, unit: usize, to: Cell) -> Option<Forecast> {
+        let target = self.unit_at(to)?;
+        let weapon = self.units[unit].weapons(&self.tables).first().and_then(|id| self.tables.items.get(id));
+        let mut own = self.units[unit].clone();
+        own.facing = towards(own.cell, to);
+        let other = &self.units[target];
+        let chance = rules::fight_chance(&own, other, &self.tables, weapon, true);
+        let mut random = self.random;
+        let damage =
+            rules::fight_damage(&own, other, &self.tables, weapon, &self.bonus, false, Blow::Average, &mut random);
+        Some(Forecast { target, chance, damage })
+    }
+
+}

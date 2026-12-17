@@ -65,8 +65,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selected: 2026-12-17, user asked to start the Godot version, optional for now, reading the normal save and converting it to its own format.
-- Verified: `godot/` with saves, clan, items, battle maps and Move range equal to the original. Record `docs/changes/2026-12-17-godot-version-start.json`.
-- Missing: RB-05 and RB-06: turns, facing, attack, enemy turn, result, battle saves; Windows extension. The normal game must not depend on it.
+- Verified: saves, clan, Move and whole battles with Fight, equal to the original. Records `2026-12-17-godot-*.json`.
+- Missing: RB-05, RB-06: the computer's turns (080C6000–080C8012), abilities, laws, judge, battle saves; Windows. Optional.
 - Resume: [guide](../../godot/README.md), [engine TODO](ENGINE_REBUILD_TODO.md). Scratch `stage/godot`, assets `stage/godot-assets`.
 
 ### ROM-DATA-FULL-EUR

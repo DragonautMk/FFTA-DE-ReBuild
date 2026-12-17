@@ -132,8 +132,11 @@ provenance map so authors can use names across revisions.
 
 - Started December 17, 2026 as an optional version in [godot/](../../godot/README.md), at the user's request: Godot 4.8
   and godot-rust 0.5.6 are pinned, the battle maps show their units, and the Move range follows the
-  [rules of the original](../rom_data_maps.md). Deployment, facing, turns, attacks and the clock are still missing, so
-  the boxes above stay open.
+  [rules of the original](../rom_data_maps.md).
+- Same day: deployment, facing, the clock, Fight with reactions, experience and the result follow the
+  [battle rules](../battle_rules.md), compared with the original code on random cases. A battle can be played to its
+  end when somebody also moves the enemies. The computer's decisions, abilities, laws and the judge are still missing,
+  and no recorded encounter was replayed, so the boxes above stay open.
 
 ## RB-06. Save progress and resume the same turn
 

@@ -162,6 +162,8 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `innate_element` | One of the item elements |
 | `affinity_*` | Reaction to each element: `weak`, `normal`, `nullify`, `absorb`, `resist` |
 | `unarmed_attack`, `ai_priority` | Attack without a weapon; hint for computer-controlled units |
+| `throws_snowballs` | Fight is a throw at up to 4 cells, whatever the unit holds. On the seven jobs of Snowball Fight |
+| `never_turns` | The sprite always shows the same side. On two totemas, Box, Statue and Sphere |
 | `movement_mode`, `movement_class` | [How the unit crosses the map](#movement) |
 | `clan_palette`, `enemy_palette` | `blue`, `red` or `green`: the [palette](#change-a-unit-palette) of the job's sprite on each side |
 | `equipment_set`, `job_requirement` | Rows of other tables |
@@ -659,7 +661,6 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Jobs | Race, unit kind, action set, redirect marker | Other tables depend on them |
 | Jobs | Byte `02` | Purpose unknown |
 | Jobs | Byte `2c` | [Initial ability](rom_data_gameplay.md#job-provided-initial-ability-eur) on one path. The row depends on the race list |
-| Jobs | Byte `31`, bits 1 and 2 | [Animation and targeting](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur) depend on other fields. Edited jobs remain untested |
 | Jobs | Byte `27` | Copy of `growth_magic_resistance` that no known code reads |
 | Abilities | Animation, name and description entries | As above |
 | Missions | Mission number | Identity of the record |
@@ -1254,9 +1255,9 @@ Standing and walking repeat. Most other actions stop at their last step.
 | 23, 24, 25 | Rapier, spear |
 | 26, 27, 28 | Bow, greatbow. A gun always uses 28 |
 | 29, 30, 31 | Staff, rod, mace, instrument |
+| 32, 35 | Standing with Defend, Boost or Expert Guard; standing with Morph |
 
-Weapons have actions 00, 01 and 02, for the same three heights. Actions 32 and 35 belong to statuses that we
-have not identified. The others are in story scenes or not identified.
+Weapons have actions 00, 01 and 02, for the same three heights. The others are in story scenes or not identified.
 
 ## Change an event
 

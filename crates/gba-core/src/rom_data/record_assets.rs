@@ -458,6 +458,8 @@ pub const JOBS: RecordTable = RecordTable {
         byte("job_requirement", 0x30, UpTo(19)),
         byte("unarmed_attack", 0x33, Number(1)),
         byte("ai_priority", 0x32, UpTo(100)),
+        flag("throws_snowballs", 0x31, 2),
+        flag("never_turns", 0x31, 1),
         bits("movement_mode", 0x2b, 0, 4, Named(MOVEMENT_MODES)),
         bits("movement_class", 0x2b, 4, 4, Named(MOVEMENT_CLASSES)),
         bits("clan_palette", 0x0b, 0, 4, Names(UNIT_PALETTES)),
@@ -479,7 +481,7 @@ pub const JOBS: RecordTable = RecordTable {
         (0x2c, 0xff, "used by two rows, not settled"),
         (0x2e, 0xff, "first row of the ability list"),
         (0x2f, 0xff, "last row of the ability list"),
-        (0x31, 0xff, "monster families for Morph; two bits are not settled"),
+        (0x31, 0xf9, "monster families for Morph"),
     ],
 };
 
