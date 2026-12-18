@@ -832,8 +832,36 @@ can supply the active slot for the [event 79 check](#auxiliary-bank-4-and-event-
   77 and primary battle header 54. Passing that row to `08009D04`
   selects 26 while preserving the previous story scene. None of the
   512 physical mission records points to 218 through byte `+0x45`.
-  This establishes what the loader does with that row. Its live
-  caller remains unresolved.
+  A separate live-selector route can supply the row under the conditions
+  below. Its ordinary occurrence remains unresolved.
+
+#### Live-selector route to scene row 218
+
+The EUR helper `080D5290` first examines five six-byte live records at
+`02002E34`. It selects the first record whose byte 0 has a nonzero low
+three-bit value, whose byte 1 has bit `0x80` clear, and whose byte 2
+low five bits equal the supplied selector. It returns kind 3 and the
+eight-bit value
+`((record[3] & 0x7F) << 1) | (record[2] >> 7)`.
+For example, row 218 is represented by byte 3 low seven bits 109 and
+byte 2 bit 7 clear. Byte 2 low five bits must still match the selector.
+An earlier matching record takes precedence.
+
+At `08046960`, a kind-3 result of 218 is stored at the current view's
+`+0xA4`, with kind 3 at `+0xA9`. On the separate path beginning
+`0803589C`, the game reads the view through `03002810`, clears the
+mission halfword at `02003C28`, stores the selector's low byte at
+`02003C2A`, and passes row `0871C760 + 12 × view[+0xA4]` to
+`0800A12C`. That wrapper calls the scene loader `08009D04`. For row
+218, the loader queues event 77 and selects auxiliary slot 26 without
+changing the story-scene byte.
+
+Local unit `dref2-row218-viewchain2-ku4ygwk9` checked 480 synthetic
+record-to-loader paths and 512 first-match controls using EUR instruction
+fragments. The helper called at `0800A138` was supplied a controlled
+return. The chain assumes the same view and selector survive between the
+two fragments. The source of a real record encoding 218, the intervening
+navigation and ordinary gameplay reachability are not established.
 
 The distinction matters on exit. Only event 170 contains `leave(7)`.
 If the story scene was 26 before the temporary switch to 60, this

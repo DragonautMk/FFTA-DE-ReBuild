@@ -64,11 +64,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-BATTLE-SAVE, user resumed Godot.
-- Verified: saves, clan, Fight battles and checkpoint round trip in two synthetic processes (as1nvw9o). Records `2026-12-17-godot-*.json`.
-- Missing: RB-05/06, enemy decisions, abilities, laws, judge, battle saves, Windows.
-- Resume: GODOT-BATTLE-SAVE partial. UI save/load after a move verified synthetically; write recovery, real gameplay and Windows unverified. [Guide](../../godot/README.md).
-
+- Selection: GODOT-BATTLE-SAVE partial.
+- Verified: saves, clan, movement, abilities, computer turns and synthetic checkpoint (as1nvw9o); Godot branch integration.
+- Missing: RB-05/06, items, laws, judge, battle-save write recovery, real play and Windows.
+- Resume: GODOT-BATTLE-SAVE; write recovery, real gameplay and Windows unverified. [Guide](../../godot/README.md).
 
 ### ROM-DATA-FULL-EUR
 
@@ -99,8 +98,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - DREF2-04-PAIR partial: _df4ox7c/f6h1c6xd; aliasing and consumer open. [Trace](../rom_data_targeting.md#where-both-fallback-coordinate-pairs-come-from).
 - DREF2-04-NULL partial: _qtkhz1v models BIOS lanes; actual latch and occurrence unknown. [Trace](../rom_data_targeting.md#missing-ability-record-and-bios-protected-reads).
 - DREF2-04-GRID partial: 7ds7aajt/y6po3i_d setup and scheduling. Callback timing open. [Trace](../rom_data_targeting.md#origin-and-preparation-of-the-movement-search).
-- Selection: DREF2-04-ROW218. User wants gaps; trace scene row 218 caller using EUR code and synthetic checks. Live play open.
-- Resume: locate loader callers.
+- Selection: DREF2-04-ROW218 partial; conditional selector route PASS (ku4ygwk9).
+- Resume: trace live record origin and navigation; real reachability remains open.
 
 ### ANDROID-KEYBOARD-REMAP
 

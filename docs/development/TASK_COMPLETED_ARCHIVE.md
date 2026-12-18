@@ -31420,3 +31420,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: template flag 0x2000 flows to the live-unit getter and is tested by objective and cleanup paths; authenticated 442-header census.
 - Evidence: dref2-guest-proof-v8z_89t7 PASS, 431 synthetic cases and 2,850 occurrences; docs/changes/2026-12-18-trace-guest-flag-consumers.json.
 - Limits: actor presence, other writers and live gameplay open.
+
+### GODOT-BRANCH-MERGE
+- Outcome: completed
+- Verified criteria: both committed Godot branches and the decomp baseline are ancestors of the integration; 27 engine tests and the synthetic checkpoint round trip pass.
+- Evidence: docs/changes/2026-12-18-godot-branch-integration.json; godot-branch-integration-6njdom_o.
+- Limits: uncommitted changes in other worktrees, real gameplay and Windows were not tested or included.

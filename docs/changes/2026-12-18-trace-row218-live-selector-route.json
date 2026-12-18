@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-row218-live-selector-route",
+  "title": "Trace a live-selector route to scene row 218",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the packed live-record selector and conditional view-to-scene-loader route for row 218."
+  ],
+  "validation": [
+    "dref2-row218-viewchain2-ku4ygwk9 passed 992 synthetic EUR instruction-model cases, including all 32 selectors and first-match controls."
+  ],
+  "limitations": [
+    "Live record population, navigation between fragments and ordinary reachability remain unverified. One loader helper used a controlled return."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}
