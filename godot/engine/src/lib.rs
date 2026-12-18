@@ -10,6 +10,7 @@ pub mod commands;
 pub mod content;
 pub mod field;
 pub mod flight;
+pub mod mind;
 pub mod roster;
 pub mod rules;
 pub mod save;

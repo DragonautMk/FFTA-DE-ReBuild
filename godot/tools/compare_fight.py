@@ -8,7 +8,7 @@ items, statuses, reactions and places on its map; one then strikes the other in 
 the cases whose attacker has none of these weapons, as `spear,bow`.
 """
 import json, random, struct, subprocess, sys
-from original import SEED, Original
+from original import SEED, Original, missed
 
 call, fight, assets, rom, state = sys.argv[1:6]
 count = int(sys.argv[6]) if len(sys.argv) > 6 else 300
@@ -106,11 +106,11 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
     for u in places:
         r = bytes.fromhex(next(out))
         units.append([*struct.unpack_from('<H', r, 0x18), *struct.unpack_from('<H', r, 0x1c), *r[0xf6:0xf9],
-                      int.from_bytes(r[0xe8:0xf0], 'little') & (1 << 44) - 1, list(r[0xd8:0xe6]), r[0xf1]])
+                      int.from_bytes(r[0xe8:0xf0], 'little') & (1 << 44) - 1, list(r[0xd8:0xe6]), r[0xf1], missed(r)])
     theirs = original(sequence, pointer - 0x02015900 if pointer else None)
     mine = json.loads(line)
-    # HP, MP, place, statuses, turns and how many the unit defeated.
-    mine['units'] = [u[:7] + [u[9]] for u in mine['units']]
+    # HP, MP, place, statuses, turns, how many the unit defeated and whom it missed.
+    mine['units'] = [u[:7] + [u[9], u[-1]] for u in mine['units']]
     ours = [('reaction', e['unit'], e['target'], 0, 'hit', 0, False, False, 0) if e['event'] == 'reaction' else
             (e['reason'], e['unit'], e['target'], e['weapon'], e['outcome'], e['damage'], e['to_mp'], e['critical'], e['fall'])
             for e in mine['events'] if e['event'] in ('strike', 'reaction')]

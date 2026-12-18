@@ -124,14 +124,14 @@ fn gives(action: &str) -> Option<(Status, u8)> {
 }
 
 /// The actions that Astra takes upon itself.
-const TAKEN_BY_ASTRA: [&str; 22] = [
+pub(crate) const TAKEN_BY_ASTRA: [&str; 22] = [
     "frog", "stop", "disable", "immobilize", "berserk", "hastebreak", "aim_vitals", "acid", "blind", "confuse", "doom",
     "bad_breath", "sleep", "petrify", "kill", "slow", "silence", "poison", "zombie", "addle", "charm", "bind",
 ];
 
 /// What Aim: Vitals and Acid pick from, with the weight of each in 100.
-const VITALS: [(&str, i32); 4] = [("berserk", 10), ("disable", 25), ("blind", 35), ("immobilize", 25)];
-const ACID: [(&str, i32); 4] = [("stop", 15), ("disable", 25), ("slow", 35), ("immobilize", 25)];
+pub(crate) const VITALS: [(&str, i32); 4] = [("berserk", 10), ("disable", 25), ("blind", 35), ("immobilize", 25)];
+pub(crate) const ACID: [(&str, i32); 4] = [("stop", 15), ("disable", 25), ("slow", 35), ("immobilize", 25)];
 const BAD_BREATH: [&str; 7] = ["slow", "blind", "confuse", "silence", "frog", "poison", "sleep"];
 
 fn pick(of: &[(&'static str, i32)], random: &mut Random) -> Option<&'static str> {
@@ -538,6 +538,7 @@ impl Battle {
                 if back {
                     all.push(landed);
                     if landed.reflected {
+                        self.remember(unit, target);
                         event.outcome = Outcome::Reflected;
                         fight.events.push(Event::Affect(Box::new(event)));
                     }
@@ -658,6 +659,8 @@ impl Battle {
             }
             if landed.hit {
                 event.outcome = Outcome::Hit;
+            } else {
+                self.remember(unit, target);
             }
             landed.hp = event.hp;
             let other = &self.units[target];

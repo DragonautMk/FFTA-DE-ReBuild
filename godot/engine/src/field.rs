@@ -4,10 +4,13 @@
 //! original (its "Move range" section), written anew. `tools/compare_range.py` compares the two.
 
 use serde::Deserialize;
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, VecDeque};
 
 pub type Cell = (i32, i32);
+
+/// The four ways of a step, in the order of the search (`08B946D8`).
+const WAYS: [Cell; 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Ground {
@@ -162,44 +165,76 @@ impl Field {
         Some(enter(height, ground, &mover.class).map_or(Cover::Gap(height), Cover::Open))
     }
 
-    /// Where the unit can pass. `enemies` stop whoever walks. Friends let through; see [`Self::can_stop`].
+    /// Where the unit can pass (`0814C524`). `enemies` stop whoever walks. Friends let through; see [`Self::can_stop`].
     ///
-    /// Among ways with the same number of steps, the one with less climbing and descending wins.
+    /// Among ways with the same number of steps, the one with less climbing and descending wins. Among those that are
+    /// still equal it is the first that is found: each cell looks straight on, then to the two sides.
     pub fn reachable(&self, start: Cell, mover: &Mover, enemies: &[Cell]) -> BTreeMap<Cell, Reached> {
-        let mut reached = BTreeMap::new();
-        let ground = |cell| self.cover(cell, mover, enemies);
-        let Some(&(height, _)) = self.cells.get(&start) else { return reached };
-        let height = self.standing(start, mover).unwrap_or(height);
-        let mut queue = BinaryHeap::from([Reverse((0, 0, start, start, height))]);
-        while let Some(Reverse((steps, climbed, cell, from, here))) = queue.pop() {
-            if reached.contains_key(&cell) {
-                continue;
-            }
-            reached.insert(cell, Reached { from, steps });
-            let mut go = |next: Cell, steps: u32, there: i32| {
-                if steps <= mover.moves && mover.manages(there - here) {
-                    queue.push(Reverse((steps, climbed + (there - here).abs(), next, cell, there)));
-                }
-            };
-            for (x, y) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
-                let next = (cell.0 + x, cell.1 + y);
-                let Some(cover) = ground(next) else { continue };
-                let (middle, gap) = match cover {
-                    Cover::Open(there) => {
-                        go(next, steps + 1, there);
-                        (there, false)
+        struct Found {
+            cell: Cell,
+            way: Option<usize>,
+            steps: u32,
+            climbed: i32,
+            leap: i32,
+        }
+        let mut reached: BTreeMap<Cell, Found> = BTreeMap::new();
+        if !self.cells.contains_key(&start) {
+            return BTreeMap::new();
+        }
+        let height = |cover: Cover| match cover {
+            Cover::Open(height) | Cover::Gap(height) => height,
+        };
+        let mut queue = VecDeque::from([Found { cell: start, way: None, steps: 0, climbed: 0, leap: 0 }]);
+        // Whether a way is better than one that is known, by its steps, what it climbs and whether it leaps.
+        let better = |known: &Found, steps: u32, climbed: i32, leap: i32| {
+            (steps, climbed).cmp(&(known.steps, known.climbed)).then(if leap == 0 && known.leap != 0 {
+                Ordering::Less
+            } else {
+                Ordering::Equal
+            }) == Ordering::Less
+        };
+        while let Some(now) = queue.pop_front() {
+            let (cell, way, steps, climbed) = (now.cell, now.way, now.steps, now.climbed);
+            let here = self.cover(cell, mover, &[]).map(height).or_else(|| self.height(cell)).unwrap_or_default();
+            reached.insert(cell, now);
+            let ways = way.map_or(vec![0, 1, 2, 3], |way| vec![way, (way + 3) % 4, (way + 1) % 4]);
+            for way in ways {
+                let (x, y) = WAYS[way];
+                // What the leap goes over: its difference in height, and whether it can only be leapt over.
+                let mut over: Option<(i32, bool)> = None;
+                for leap in 0..2 {
+                    let next = (cell.0 + (x << leap), cell.1 + (y << leap));
+                    let Some(cover) = self.cover(next, mover, enemies) else { break };
+                    let gap = matches!(cover, Cover::Gap(_));
+                    let rise = height(cover) - here;
+                    // Over a cell that could be entered it only leaps when that one lies deeper.
+                    if over.is_some_and(|(before, gap)| !gap && before.abs() <= rise.abs()) {
+                        break;
                     }
-                    Cover::Gap(there) => (there, true),
-                };
-                // A leap over one cell: neither it nor the landing is higher than the unit.
-                let landing = (next.0 + x, next.1 + y);
-                let Some(Cover::Open(there)) = ground(landing) else { continue };
-                if middle <= here && there <= here && (gap || middle < there) {
-                    go(landing, steps + 2, there);
+                    let higher = over.is_some_and(|(before, _)| before > 0 || rise > 0);
+                    over = Some((rise, gap));
+                    let steps = steps + 1 + leap as u32;
+                    if gap || higher || steps > mover.moves || !mover.manages(rise) {
+                        continue;
+                    }
+                    let climbed = (climbed + rise.abs()).min(0xff);
+                    if reached.get(&next).is_some_and(|known| !better(known, steps, climbed, leap)) {
+                        continue;
+                    }
+                    let found = Found { cell: next, way: Some(way), steps, climbed, leap };
+                    match queue.iter_mut().find(|waits| waits.cell == next) {
+                        Some(waits) if better(waits, steps, climbed, leap) => *waits = found,
+                        Some(_) => {}
+                        None => queue.push_back(found),
+                    }
                 }
             }
         }
-        reached
+        let before = |found: &Found| {
+            let (x, y) = found.way.map_or((0, 0), |way| WAYS[way]);
+            (found.cell.0 - (x << found.leap), found.cell.1 - (y << found.leap))
+        };
+        reached.iter().map(|(&cell, found)| (cell, Reached { from: before(found), steps: found.steps })).collect()
     }
 
     /// Whether the unit can end its move there.

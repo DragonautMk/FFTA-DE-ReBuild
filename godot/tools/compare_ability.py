@@ -8,7 +8,7 @@ items, statuses, reactions and places near each other; one then uses an ability 
 cases to some ids, as `17,91`.
 """
 import collections, json, random, struct, subprocess, sys
-from original import SEED, Original
+from original import SEED, Original, missed
 
 call, fight, assets, rom, state = sys.argv[1:6]
 count = int(sys.argv[6]) if len(sys.argv) > 6 else 300
@@ -164,7 +164,7 @@ def draws(start, end):
 
 
 FIELDS = ['hp', 'mp', 'x', 'y', 'facing', 'statuses', 'turns', 'jp', 'experience', 'defeated', 'parleyed', 'items',
-          'affinities', 'gone', 'charge', 'carry', 'bound_to']
+          'affinities', 'gone', 'charge', 'carry', 'bound_to', 'missed']
 wrong, by = 0, collections.Counter()
 for case, line in zip(cases, done.stdout.splitlines(), strict=True):
     for _ in range(6):
@@ -177,7 +177,7 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
         half = lambda at: struct.unpack_from('<h', r, at)[0]
         units.append([half(0x18), half(0x1c), *r[0xf6:0xf9], int.from_bytes(r[0xe8:0xf0], 'little') & (1 << 44) - 1,
                       list(r[0xd8:0xe6]), half(0xd6), r[0xa], r[0xf1], r[0xf4], list(struct.unpack_from('<5H', r, 0x2a)),
-                      list(r[0xd:0x15]), bool(r[0xed] & 0x40), half(0xd0), half(0xd4), r[0xe6]])
+                      list(r[0xd:0x15]), bool(r[0xed] & 0x40), half(0xd0), half(0xd4), r[0xe6], missed(r)])
     mine = json.loads(line)
     results = original(sequence, pointer - 0x02015900 if pointer else None)
     # The original takes who leaves off the map only when the player has seen it.

@@ -119,8 +119,8 @@ the save migration steps for the separate preview app.
 ### Optional Godot version (early start)
 
 A rebuild of the game in Godot that uses the assets exported from your ROM. It reads your normal save, shows the
-clan and plays the battles of the missions with move, Fight and wait. You also move the enemies: the computer does not
-play yet. It is not part of the releases.
+clan and plays the battles of the missions with move, Fight, abilities and wait, against the decisions of the original computer
+player. It is not part of the releases.
 [Godot version](godot/README.md)
 
 ## 🎮 Features

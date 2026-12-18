@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-computer-player",
+  "title": "The computer plays its units in the Godot version",
+  "kind": "added",
+  "platforms": ["Linux"],
+  "changes": [
+    "The engine decides for enemies, guests and whoever is confused, charmed or berserk with the rules of the original: choice of ability and target, place, aim and facing, with the same random numbers.",
+    "The battle screen plays these units by itself. An enemy under Control still obeys the player.",
+    "The search of reachable cells goes in the order of the original, so equal ways are chosen alike. Units remember against whom their blows went wrong.",
+    "A frog with Fairy Shoes teleports, Astra is judged and the condition for friends works as in the original.",
+    "docs/original_bugs.md lists the mistakes of the original that the engine repeats on purpose."
+  ],
+  "validation": [
+    "compare_mind.py: ten runs of up to 400 random cases with different seeds, 0 differ after the fixes. Three of the runs came before the last two fixes.",
+    "compare_fight.py 800, compare_ability.py 797, compare_turns.py 300, compare_rules.py 300, compare_roster.py 2,850 units and compare_walk.py 200 moves: 0 differ.",
+    "27 engine tests and the synthetic checkpoint test pass.",
+    "walk_through.gd passes headless on two saves, with five battles that the computer plays against itself."
+  ],
+  "limitations": [
+    "The computer does not use Doublecast, throw or draw items, or fear the laws. The comparison leaves these out.",
+    "Who the computer decides for was read in the code, not compared.",
+    "What the original reads from unwritten memory or from the BIOS is replaced as docs/original_bugs.md says.",
+    "compare_range.py was not run again; the comparison of the decisions covers reachable cells.",
+    "Only Linux was tested."
+  ],
+  "files": [
+    "README.md",
+    "crates/gba-core/examples/ffta_call.rs",
+    "docs/battle_rules.md",
+    "docs/original_bugs.md",
+    "godot/README.md",
+    "godot/bridge/src/lib.rs",
+    "godot/engine/src/ability.rs",
+    "godot/engine/src/battle.rs",
+    "godot/engine/src/bin/ffta-fight.rs",
+    "godot/engine/src/cast.rs",
+    "godot/engine/src/commands.rs",
+    "godot/engine/src/field.rs",
+    "godot/engine/src/lib.rs",
+    "godot/engine/src/mind.rs",
+    "godot/engine/src/rules.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/walk_through.gd",
+    "godot/tools/compare_ability.py",
+    "godot/tools/compare_fight.py",
+    "godot/tools/compare_mind.py",
+    "godot/tools/original.py"
+  ],
+  "references": ["docs/battle_rules.md", "docs/original_bugs.md"]
+}

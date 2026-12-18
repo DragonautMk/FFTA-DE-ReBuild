@@ -5,6 +5,7 @@ use ffta_engine::{
     battle_checkpoint::{content_identity, BattleCheckpoint},
     cartridge,
     content::Content,
+    mind::{Plan, FIGHT},
     roster::{Cast, Person},
     rules::Tables,
     save::Save,
@@ -72,6 +73,8 @@ struct FftaBattle {
     /// Whose turn it is, and what it did.
     turn: Option<usize>,
     done: Done,
+    /// What the computer decided, until it is carried out.
+    plan: Option<Plan>,
     assets: String,
     entry: String,
     content: String,
@@ -91,7 +94,7 @@ impl FftaBattle {
         });
         json!({ "events": events, "state": {
             "units": units.collect::<Vec<_>>(), "turn": self.turn, "moved": self.done.moved, "acted": self.done.acted,
-            "won": self.battle.winner(),
+            "won": self.battle.winner(), "computer": self.turn.is_some_and(|unit| self.battle.decides_for(unit)),
         }})
     }
 
@@ -136,7 +139,7 @@ impl FftaBattle {
             if content_identity(folder, &entry)? != content {
                 return Err("Battle content changed while loading.".into());
             }
-            (self.battle, self.people, self.turn, self.done) = (battle, people, None, Done::default());
+            (self.battle, self.people, self.turn, self.done, self.plan) = (battle, people, None, Done::default(), None);
             (self.assets, self.entry, self.content) = (folder.to_string_lossy().into_owned(), entry, content);
             Ok(self.state(&[]))
         })())
@@ -171,7 +174,7 @@ impl FftaBattle {
                 return Err("Battle checkpoint has an invalid roster.".into());
             }
             let (turn, done) = state.restore(&mut self.battle, &current)?;
-            (self.people, self.turn, self.done) = (people, turn, done);
+            (self.people, self.turn, self.done, self.plan) = (people, turn, done, None);
             Ok(self.state(&[]))
         })())
     }
@@ -184,7 +187,7 @@ impl FftaBattle {
             self.battle.units[unit].facing = facing.clamp(0, 3) as u8;
             self.battle.end_turn(unit, self.done);
         }
-        self.done = Done::default();
+        (self.done, self.plan) = (Done::default(), None);
         let mut events = Vec::new();
         while self.battle.winner().is_none() {
             let (turn, now) = self.battle.next_turn();
@@ -245,6 +248,29 @@ impl FftaBattle {
             let mut state = self.state(&[]);
             state["walk"] = json!(walk);
             Ok(state)
+        }))
+    }
+
+    /// Decides for the active unit, whoever it is: `{"ability", "aim", "to", "facing", "again"}`. First it goes to `to`
+    /// with `go`, then `carry_out` uses the ability. With `again` it does that where it is and thinks once more.
+    #[func]
+    fn think(&mut self) -> GString {
+        answer(self.active(self.done.moved && self.done.acted).map(|unit| {
+            let plan = self.battle.think(unit, self.done);
+            self.plan = Some(plan);
+            json!(plan)
+        }))
+    }
+
+    /// Uses the ability, or the Fight command, of what `think` decided.
+    #[func]
+    fn carry_out(&mut self) -> GString {
+        answer(self.active(self.done.acted).and_then(|unit| {
+            let (id, to) = self.plan.take().and_then(|plan| Some((plan.ability?, plan.aim))).ok_or("Nothing was decided.")?;
+            let mut events = if id == FIGHT { self.battle.fight(unit, to) } else { self.battle.cast(unit, id, 0, to) };
+            events.extend(self.battle.settle(&events));
+            self.done.acted = true;
+            Ok(self.state(&events))
         }))
     }
 

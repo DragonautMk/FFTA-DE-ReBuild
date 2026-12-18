@@ -145,7 +145,8 @@ No reaction works against the blow of a reaction, nor with the statuses that `st
 
 ### Oddities of the original
 
-They are part of the rules, and the rebuild keeps them.
+They are part of the rules, and the rebuild keeps them. Those that look like mistakes are explained in [bugs of the original
+game](original_bugs.md).
 
 - One random number is used at the start of each Fight only to choose how the blow looks.
 - Auto-Regen gives Regen to the nearest unit that can have it, friend or enemy: an undead gives it to somebody else.
@@ -211,6 +212,8 @@ A row shows when it is mastered or when something worn teaches it. Both are the 
 Who is only added to the targets is not covered.
 
 ### Oddities
+
+See also the [bugs of the original game](original_bugs.md).
 
 - The third effect of an ability always ends statuses, also when it does no damage: the original reads another amount.
 - Auto-Regen still draws its random number for abilities that allow no reaction.
@@ -291,9 +294,35 @@ The clan loses when none of its units stands; guests do not help. It wins when n
 [objective](rom_data_gameplay.md#battle-objective-checks-eur) stands. Auto-Life still counts as standing, petrified does
 not. The defeat is looked for first.
 
+## What the computer does
+
+`080C3CF4` decides for one unit ([mind.rs](../godot/engine/src/mind.rs)). `08095C10` says for whom: enemies, guests, and everybody who is
+confused, charmed or berserk. An enemy under Control obeys the player while its master can act.
+
+1. **Who is there** (`080C574C`). Charm swaps friends and enemies, Confuse tosses a coin for them. Concealed enemies are left out
+   unless the unit has the support ability Reveal.
+2. **What it can do.** Each ability has a `behavior` and a `priority` in the data. Those of behavior 3 only count at a quarter of the HP or
+   less. Abilities that only change statuses stay with a chance equal to their priority. The list is shuffled, and Fight goes to a random place.
+3. **How good each ability is against each unit** (`080C5BAC`): the average amount plus the chance, negative when it helps. For each target the list is sorted
+   by priority and cut to 10.
+4. **Whom first.** To harm: by HP, Defense, Resistance, MP, good statuses or turn meter, whichever its abilities are good
+   for, mostly the lowest first (`080C61D8`). To help: those at a third of their HP or less first, and itself before all others.
+5. **Whether it wants to** (`080C6B58`). Help comes before harm. The priority is the chance of each ability. The unit does not
+   heal above a third of the HP or give a status that is there. Against someone whose reaction spoiled an earlier
+   blow (it remembers two units, in byte `+0xE7`), it avoids what that reaction answers.
+6. **Where from** (`080C3A68`): as many of the right units in the area as possible, none of the wrong ones. Blows come from behind if possible, then
+   from the sides. Bows and guns shoot from as far away as possible. It does not stop in water that it wades through.
+7. **If nothing is in reach**, it walks to a place for a later turn. Without one it goes near the middle of its friends, on the side away
+   from the enemies (`080C8984`).
+8. **At the end** it looks at the nearest enemy (`080C2288`).
+
+When it acts without having moved, it thinks again afterwards and may still walk. Its [mistakes](original_bugs.md#decisions-of-the-computer)
+are repeated. `godot/tools/compare_mind.py` lets units think in both versions. It clears the laws and leaves out units with
+Doublecast.
+
 ## Not rebuilt yet
 
-- The decisions of the computer, about `080C6000` to `080C8012`, and those under Berserk, Charm and Confuse.
+- For the computer: Doublecast, throwing and drawing items, and its fear of the laws.
 - The moves of the judge, laws and cards.
 - Items, combos, and what is thrown or drawn: the items of the clan are not in the battle.
 - The actions that capture, turn into a monster, steal an ability, change laws or give cards. Abilities with them cannot be chosen.

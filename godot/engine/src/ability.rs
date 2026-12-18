@@ -118,6 +118,11 @@ pub struct Ability {
     pub throw: bool,
     pub absorb_mp_trigger: bool,
     pub physical: bool,
+    /// When the computer uses it: 1 always, 2 against those with half of their HP or more, 3 when it is in danger
+    /// itself, 0 never.
+    pub behavior: i32,
+    /// Percent with which the computer considers it.
+    pub priority: i32,
     /// Mog Shield, the only one that is twice as strong against monsters.
     pub twice_for_monsters: bool,
 }
@@ -173,6 +178,8 @@ impl Ability {
                 throw: flag("throw"),
                 absorb_mp_trigger: flag("absorb_mp_trigger"),
                 physical: flag("physical"),
+                behavior: number(&v, "ai_behavior"),
+                priority: number(&v, "ai_priority"),
                 twice_for_monsters: id == self::id::MOG_SHIELD,
             };
             all.insert(id, ability);
@@ -383,7 +390,8 @@ impl Battle {
         if own.gone || own.neutral != (effect.target == "judges") {
             return false;
         }
-        if effect.target == "judges" {
+        // Friend does not ask whether its target stands.
+        if matches!(effect.target.as_str(), "judges" | "not_judges") {
             return true;
         }
         if effect.target == "fallen_not_undead" {
@@ -401,7 +409,7 @@ impl Battle {
             "tossed_side" => tossed,
             "tossed_side_not_undead" => tossed && !own.zombie(),
             "user" => aim.user == aim.target,
-            "anyone" | "not_judges" => true,
+            "anyone" => true,
             "level_digit_of_user_not_undead" => digit(own.level) == digit(user.level) && !own.zombie(),
             "level_digit_of_user_undead" => digit(own.level) == digit(user.level) && own.zombie(),
             "level_multiple_of_3" => own.level % 3 == 0,
@@ -505,8 +513,12 @@ impl Battle {
         }
         let status = || {
             let chance = self.status_chance(aim.user, aim.target, action);
-            // Astra takes the status in the place of the target.
-            if chance != 0 && own.has(Status::astra) { 100 } else { chance }
+            // Astra takes the status in the place of the target. Whoever only thinks about it expects nothing.
+            match (own.has(Status::astra), aim.plain) {
+                (true, true) => 0,
+                (true, false) if chance != 0 => 100,
+                _ => chance,
+            }
         };
         let sure = |yes: bool| if yes { 100 } else { 0 };
         let maintained = own.support == Some(Support::Maintenance);

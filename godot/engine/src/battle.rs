@@ -170,6 +170,29 @@ impl Battle {
         rules::reaches(unit, &self.tables, self.item(weapon), to, there - from, height(middle).map(|h| h - from))
     }
 
+    /// Whether a unit strikes from afar: with a bow, a gun or snowballs.
+    pub(crate) fn shoots(&self, unit: usize, weapon: u16) -> bool {
+        let kind = self.item(weapon).map(|w| w.kind);
+        self.units[unit].throws_snow(&self.tables) || matches!(kind, Some(Kind::Bow | Kind::Greatbow | Kind::Gun))
+    }
+
+    /// How many cells away a blow may arrive.
+    pub(crate) fn weapon_range(&self, unit: usize, weapon: u16) -> i32 {
+        if self.units[unit].throws_snow(&self.tables) { 4 } else { self.item(weapon).map_or(1, |w| w.range) }
+    }
+
+    /// Remembers against whom a blow of a unit went wrong (`08137DE8`).
+    pub(crate) fn remember(&mut self, unit: usize, target: usize) {
+        if unit == target {
+            return;
+        }
+        let slot = self.units[target].slot;
+        let missed = &mut self.units[unit].missed;
+        missed.retain(|known| *known != slot);
+        missed.insert(0, slot);
+        missed.truncate(2);
+    }
+
     /// Who a blow at a cell strikes: a spear may find two, a shot whoever is in its way.
     fn targets(&mut self, unit: usize, weapon: u16, to: Cell, always: Option<usize>) -> Vec<usize> {
         let from = self.units[unit].cell;
@@ -208,24 +231,30 @@ impl Battle {
         })
     }
 
-    fn bullet_hits(&self, unit: usize, to: Cell) -> Option<usize> {
+    pub(crate) fn bullet_hits(&self, unit: usize, to: Cell) -> Option<usize> {
         let from = self.units[unit].cell;
         let height = |cell| self.field.height(cell).unwrap_or(0);
         let ground = flight::Ground { height: &height, unit: &|cell| self.in_the_way(unit, cell) };
         flight::bullet((from, self.foot(unit, from)), (to, height(to)), &ground)
     }
 
-    /// Who an arrow at a cell strikes. Of the two ways that an arrow may take, the original looks for one that strikes
-    /// the target, then for one that strikes the side of the target, and then leaves it to chance.
-    fn arrow_hits(&mut self, unit: usize, weapon: u16, to: Cell, back: bool) -> Option<usize> {
-        let target = self.unit_at(to)?;
+    /// Who each of the one or two ways of an arrow at a cell strikes, the lower one first.
+    pub(crate) fn arrow_ways(&self, unit: usize, weapon: u16, to: Cell, back: bool) -> Vec<Option<usize>> {
+        let Some(target) = self.unit_at(to) else { return Vec::new() };
         let from = self.units[unit].cell;
-        let range = if self.units[unit].throws_snow(&self.tables) { 4 } else { self.item(weapon).map_or(1, |w| w.range) };
+        let range = self.weapon_range(unit, weapon);
         let end = flight::farthest(from, to, range);
         let arcs = flight::arcs((from, self.foot(unit, from)), (end, self.foot(target, end)), range, 0x400, back);
         let height = |cell| self.field.height(cell).unwrap_or(0);
         let ground = flight::Ground { height: &height, unit: &|cell| self.in_the_way(unit, cell) };
-        let hits: Vec<_> = arcs.iter().map(|arc| arc.fly(&ground).0).collect();
+        arcs.iter().map(|arc| arc.fly(&ground).0).collect()
+    }
+
+    /// Who an arrow at a cell strikes. Of the two ways that an arrow may take, the original looks for one that strikes
+    /// the target, then for one that strikes the side of the target, and then leaves it to chance.
+    pub(crate) fn arrow_hits(&mut self, unit: usize, weapon: u16, to: Cell, back: bool) -> Option<usize> {
+        let target = self.unit_at(to)?;
+        let hits = self.arrow_ways(unit, weapon, to, back);
         let side = |other: usize| self.units[other].enemy == self.units[target].enemy;
         let second = match hits[..] {
             [Some(a), Some(b)] if a != b && a != target => {
@@ -526,6 +555,7 @@ impl Battle {
                 struck.outcome = Outcome::Caught;
             }
             if struck.outcome != Outcome::Hit {
+                self.remember(unit, target);
                 fight.events.push(event.finish(&struck));
                 all.push(struck);
                 continue;
@@ -539,6 +569,7 @@ impl Battle {
             }
             if !self.random.happens(chance) && push != Push::Sure {
                 struck.outcome = Outcome::Miss;
+                self.remember(unit, target);
                 fight.events.push(event.finish(&struck));
                 all.push(struck);
                 continue;

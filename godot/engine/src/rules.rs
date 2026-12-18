@@ -240,6 +240,8 @@ pub struct Job {
     pub protected: bool,
     pub unarmed_attack: i32,
     pub throws_snow: bool,
+    /// Percent with which the computer considers a Fight.
+    pub priority: i32,
     pub affinities: [Affinity; 8],
     /// HP, MP, speed, attack, defense, magic power, magic resistance
     pub base: [i32; 7],
@@ -346,6 +348,7 @@ impl Tables {
                 protected: number(&v, "status_defense") & PROTECTED != 0,
                 unarmed_attack: number(&v, "unarmed_attack"),
                 throws_snow: v["throws_snowballs"].as_bool().unwrap_or(false),
+                priority: number(&v, "ai_priority"),
                 affinities: ELEMENTS.map(affinity),
                 base: VALUES.map(|n| number(&v, &format!("base_{n}"))),
                 growth: VALUES.map(|n| number(&v, &format!("growth_{n}"))),
@@ -459,6 +462,9 @@ pub struct Unit {
     /// How often Parley made this unit leave a battle. An enemy's Parley succeeds more often with it.
     #[serde(default)]
     pub parleyed: i32,
+    /// The last two units, by their number, whom its blows did not hit. The computer is more careful with them.
+    #[serde(default)]
+    pub missed: Vec<u8>,
 }
 
 /// The statuses that end after a number of turns. That of `zombie` counts until a fallen one rises again.
@@ -547,6 +553,7 @@ impl Unit {
             jp: half(0xd6),
             defeated: r[0xf1].into(),
             parleyed: r[0xf4].into(),
+            missed: [r[0xe7] & 15, r[0xe7] >> 4].into_iter().filter(|slot| *slot != 15).collect(),
             abilities: Default::default(),
         })
     }
@@ -605,11 +612,12 @@ impl Unit {
     /// How the unit moves: its job and what it wears.
     pub fn mover(&self, tables: &Tables) -> Mover {
         let mut mover = self.values(tables).map(|j| j.mover.clone()).unwrap_or_default();
-        for item in self.worn(tables) {
-            mover.wear(item.moves, item.jump, item.ability_set);
-        }
+        // Before the shoes: a frog in Fairy Shoes still teleports.
         if self.has(Status::frog) {
             mover.mode = "walk".into();
+        }
+        for item in self.worn(tables) {
+            mover.wear(item.moves, item.jump, item.ability_set);
         }
         mover
     }

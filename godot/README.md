@@ -12,7 +12,9 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
   abilities and wait until one side wins. Units, turn order, ranges, chances, damage, reactions, statuses and experience follow the
   [rules of the original](../docs/battle_rules.md), which were compared with it on thousands of random cases.
 
-**The computer does not play yet: you also move the enemies.** A battle changes nothing in the save.
+The computer plays the enemies, the guests and whoever is confused, charmed or berserk, with the
+[decisions of the original](../docs/battle_rules.md#what-the-computer-does). The [mistakes of the original](../docs/original_bugs.md) are repeated on purpose.
+A battle changes nothing in the save.
 
 During a battle, **Save battle** writes a separate checkpoint after the current
 animation finishes. **Load battle** restores it after starting the same mission.
@@ -29,7 +31,7 @@ not yet been verified.
 An ability shows its name and what it did, without its animation. Abilities that throw or draw an item, capture, change a unit into a
 monster, steal abilities or touch the laws cannot be chosen yet.
 
-Missing: items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
+Missing: items and combos, laws and the judge's moves, world map, shops, scenes,
 music and sound.
 
 The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. The light of a

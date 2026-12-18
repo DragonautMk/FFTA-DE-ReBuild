@@ -1,9 +1,10 @@
 //! What a unit can do in its turn, for the screen that asks: where it can go and whom it can fight.
 
 use crate::battle::Battle;
-use crate::field::{Cell, Field};
+use crate::field::{Cell, Field, Mover, Reached};
 use crate::rules::{self, towards, Blow, Status};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 /// What the original shows before a blow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -22,6 +23,15 @@ impl Battle {
             return Vec::new();
         }
         let mover = own.mover(&self.tables);
+        let (reached, taken) = self.ways(unit, mover.moves);
+        let free = reached.keys().copied().filter(|&c| self.field.can_stop(c, own.cell, &mover, &[&taken]));
+        free.map(|cell| (cell, Field::way(&reached, cell))).collect()
+    }
+
+    /// The cells that a unit can pass with so many steps, and those where somebody else is.
+    pub(crate) fn ways(&self, unit: usize, steps: u32) -> (BTreeMap<Cell, Reached>, Vec<Cell>) {
+        let own = &self.units[unit];
+        let mover = Mover { moves: steps, ..own.mover(&self.tables) };
         let others = || self.units.iter().enumerate().filter(|(i, u)| *i != unit && !u.gone).map(|(_, u)| u);
         // A judge lets nobody of the other side through either: it counts as one of the player's side.
         let stops = |u: &&rules::Unit| {
@@ -29,9 +39,7 @@ impl Battle {
         };
         let walls: Vec<Cell> = others().filter(stops).map(|u| u.cell).collect();
         let taken: Vec<Cell> = others().map(|u| u.cell).collect();
-        let reached = self.field.reachable(own.cell, &mover, &walls);
-        let free = reached.keys().copied().filter(|&c| self.field.can_stop(c, own.cell, &mover, &[&taken]));
-        free.map(|cell| (cell, Field::way(&reached, cell))).collect()
+        (self.field.reachable(own.cell, &mover, &walls), taken)
     }
 
     /// Walks to one of `moves` and looks where the last step went, except for who teleports. Answers the way, empty when it cannot.

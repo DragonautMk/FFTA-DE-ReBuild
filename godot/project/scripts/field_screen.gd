@@ -1,10 +1,12 @@
 extends Control
 ## A battle of a mission with units of the save. The rules are in `FftaBattle`; this shows them and asks what to do.
 ##
-## The computer does not play yet, so whoever sits here also moves the enemies.
+## The computer plays the enemies, the guests and whoever is not itself: see `_state["computer"]`.
 
 const Look := preload("res://scripts/look.gd")
 const NOTE_TIME := 0.9
+## How long one sees who is next before the computer moves it.
+const THINK_TIME := 0.4
 ## Pixels from the feet of a unit to what is written above it.
 const NOTE_HEIGHT := 38
 const NOWHERE := Vector2i(-1, -1)
@@ -46,6 +48,8 @@ var path := ""
 var mission := "0058"
 ## 0 shows the result of everything at once, for tests.
 var pace := 1.0
+## For whom the computer decides: `others`, as in the game, `everybody` or `nobody`.
+var computer := "others"
 
 var _battle: FftaBattle
 var _state := {}
@@ -116,7 +120,7 @@ func _ready() -> void:
 	_commands = HBoxContainer.new()
 	_commands.mouse_filter = MOUSE_FILTER_IGNORE
 	foot.add_child(_commands)
-	foot.add_child(Look.label("The computer does not play yet: you move the enemies too. Drag to move the view, wheel to zoom.", 9, Look.DIM))
+	foot.add_child(Look.label("Drag to move the view, wheel to zoom.", 9, Look.DIM))
 	load_mission(mission)
 
 
@@ -140,7 +144,7 @@ func _battle_entry(record: Dictionary) -> int:
 
 
 func change_mission(step: int) -> void:
-	if _busy:
+	if _busy or _by_computer():
 		return
 	var all := missions()
 	load_mission(all[posmod(all.find(mission) + step, all.size())])
@@ -259,7 +263,43 @@ func begin() -> void:
 	if _people:
 		_people.queue_free()
 		_people = null
-	await _do(_battle.next_turn(0))
+	await next_turn(0)
+
+
+## Ends the turn, and plays those of the computer until somebody asks for a command.
+func next_turn(facing: int) -> void:
+	await _do(_battle.next_turn(facing))
+	while _by_computer():
+		await _do(_battle.next_turn(await _play()))
+
+
+func _by_computer() -> bool:
+	if turn() < 0 or _state.get("won") != null:
+		return false
+	return computer == "everybody" or computer == "others" and _state["computer"]
+
+
+## What the computer does with the active unit. Answers where the unit looks at the end.
+func _play() -> int:
+	var unit := turn()
+	var facing := FACINGS.find(_units[unit]["sprite"].facing)
+	await _pause(THINK_TIME)
+	# It thinks a second time when it did something without moving.
+	for thought in 2:
+		if _units[unit]["fallen"] or _state.get("won") != null:
+			break
+		var plan := _read(_battle.think())
+		if plan.is_empty():
+			break
+		facing = int(plan["facing"])
+		var to := _cell(plan["to"])
+		if to != _units[unit]["cell"]:
+			await move_to(to)
+		if plan["ability"] != null:
+			await _do(_battle.carry_out())
+		if not plan["again"]:
+			break
+	return facing
 
 
 ## The answer of the rules. An error goes on the screen and leaves nothing.
@@ -287,7 +327,7 @@ func _do(json: String) -> void:
 
 ## Save only when events and animations have finished.
 func save_battle() -> void:
-	if _busy or _people or turn() < 0:
+	if _busy or _people or turn() < 0 or _by_computer():
 		return
 	var result := _read(_battle.checkpoint())
 	if result.is_empty():
@@ -316,7 +356,7 @@ func save_battle() -> void:
 
 ## The selected mission must match the one in the saved battle.
 func load_battle() -> void:
-	if _busy or _people:
+	if _busy or _people or _by_computer():
 		return
 	var file := FileAccess.open(BATTLE_SAVE, FileAccess.READ)
 	if not file:
@@ -336,6 +376,8 @@ func load_battle() -> void:
 	_apply(answer)
 	_set_mode("")
 	_facts.text = "Battle restored."
+	if _by_computer():
+		await next_turn(await _play())
 
 
 func _apply(answer: Dictionary) -> void:
@@ -389,6 +431,9 @@ func _set_mode(mode: String) -> void:
 		_commands.add_child(Look.button("Clan", _open_clan))
 		return
 	if turn() < 0 or _busy:
+		return
+	if _by_computer():
+		_facts.text = _describe(_units[turn()]["info"])
 		return
 	var moves: Dictionary = _choices.get("moves", {})
 	if mode == "move":
@@ -649,7 +694,7 @@ func _walk(unit: int, pictures: Array) -> float:
 ## The active unit walks to a blue cell.
 func move_to(to: Vector2i) -> void:
 	var unit := turn()
-	if _choices["moves"]["%d,%d" % [to.x, to.y]].is_empty():
+	if _choices["moves"].get("%d,%d" % [to.x, to.y], []).is_empty():
 		return
 	var answer := _read(_battle.go(to, _units[unit]["sprite"].step_now(_time)))
 	if answer.is_empty():
@@ -665,7 +710,7 @@ func move_to(to: Vector2i) -> void:
 
 
 func click(cell: Vector2i) -> void:
-	if _busy or _people:
+	if _busy or _people or _by_computer():
 		return
 	if not _range.has(cell):
 		_set_mode("")
@@ -674,7 +719,7 @@ func click(cell: Vector2i) -> void:
 		"move":
 			await move_to(cell)
 		"wait":
-			await _do(_battle.next_turn(FACINGS.find(cell - _units[turn()]["cell"])))
+			await next_turn(FACINGS.find(cell - _units[turn()]["cell"]))
 		"cast":
 			await _click_ability(cell)
 		"fight":
