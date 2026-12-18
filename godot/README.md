@@ -65,8 +65,14 @@ Choose **Import a cartridge save…** and your `.sav`. The file is only read, ne
 
 Use the arrow keys or a gamepad's D-pad or left stick to move between menu choices and, after selecting a battle
 command, move the map cursor along the isometric grid. Enter or Space and the gamepad's bottom face button (A) confirm;
-Escape and the right face button (B) cancel targeting or return from the ability list. Hold a direction to repeat it.
-A target with a preview needs a second confirmation. The unit selection screen keeps focus on the chosen unit.
+Escape and the right face button (B) cancel the current preview, target or ability list one step at a time. Hold a
+direction to repeat it. A target with a preview needs a second confirmation. The unit selection screen keeps focus on
+the chosen unit.
+
+After moving, use Escape, B, right click or **Undo move** in the command menu to return the unit immediately to its
+previous cell and facing. An action performed before moving stays in effect. Once the unit performs an action after
+moving, the movement is committed and cannot be undone. New battle checkpoints preserve an available undo; older
+checkpoints still load without it.
 
 The mouse still works: drag the map to pan and use the wheel to zoom. Manual camera controls on the keyboard or
 gamepad and configurable bindings are not implemented yet. The operating system's file chooser handles its own input.
@@ -113,8 +119,9 @@ python3 scripts/validation_unit.py --root stage/godot-validation \
   python3 "$PWD/godot/tools/test_battle_checkpoint.py" "$PWD"
 ```
 
-Add `--env FFTA_TEST_CONTROLS=1` before `--` to test keyboard and gamepad events with the same synthetic battle.
-These simulated events do not establish compatibility with a physical controller.
+Add `--env FFTA_TEST_CONTROLS=1` before `--` to test keyboard and gamepad events, or
+`--env FFTA_TEST_CANCEL=1` to test movement cancellation with the same synthetic battle. These simulated events do not
+establish compatibility with a physical controller.
 
 The comparisons of units, turns and fights run the original code of a ROM and a saved battle through an example of the
 main workspace, then the same cases in `ffta-engine`:

@@ -31438,3 +31438,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: keyboard and simulated gamepad navigation, menu focus, map movement, facing, confirmation, cancellation and repeated input; mouse movement and checkpoint regression pass.
 - Evidence: [change record](../changes/2026-12-18-godot-keyboard-gamepad-controls.json).
 - Limits: Linux synthetic inputs only; physical controllers, real saves, Windows, camera controls and binding configuration remain unverified or unfinished.
+
+### GODOT-MOVE-UNDO
+- Outcome: completed
+- Verified criteria: layered cancel and movement undo preserve prior actions and facing; later actions commit movement; new checkpoints retain undo and old checkpoints load. Rust invariant and Linux synthetic Godot tests pass.
+- Evidence: [change record](../changes/2026-12-18-godot-cancel-battle-movement.json).
+- Limits: return has no animation; physical input, real saves, full gameplay and Windows remain unverified.

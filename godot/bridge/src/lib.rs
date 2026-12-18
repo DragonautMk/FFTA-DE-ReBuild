@@ -12,6 +12,7 @@ use ffta_engine::{
     turns::Done,
 };
 use godot::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -63,6 +64,24 @@ impl FftaSaves {
     }
 }
 
+/// Only the moving unit changes when it walks. Preserve its previous cell and facing until a later action or turn.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MoveUndo {
+    unit: usize,
+    from: (i32, i32),
+    facing: u8,
+    acted: bool,
+}
+
+impl MoveUndo {
+    fn valid(self, battle: &Battle, turn: Option<usize>, done: Done) -> bool {
+        let Some(unit) = battle.units.get(self.unit) else { return false };
+        turn == Some(self.unit) && done.moved && done.acted == self.acted && !unit.gone && self.facing <= 3
+            && unit.cell != self.from && battle.field.height(self.from).is_some() && battle.unit_at(self.from).is_none()
+    }
+}
+
 /// A battle from its start to its end. Every answer is a JSON object, as with `FftaSaves`. Those that change something
 /// also have `events`, what happened in order, and `state`, what is true after them.
 #[derive(GodotClass)]
@@ -73,6 +92,8 @@ struct FftaBattle {
     /// Whose turn it is, and what it did.
     turn: Option<usize>,
     done: Done,
+    /// A move can be undone until something else changes the battle or the turn ends.
+    move_undo: Option<MoveUndo>,
     /// What the computer decided, until it is carried out.
     plan: Option<Plan>,
     assets: String,
@@ -94,6 +115,7 @@ impl FftaBattle {
         });
         json!({ "events": events, "state": {
             "units": units.collect::<Vec<_>>(), "turn": self.turn, "moved": self.done.moved, "acted": self.done.acted,
+            "can_undo_move": self.move_undo.is_some_and(|saved| saved.valid(&self.battle, self.turn, self.done)),
             "won": self.battle.winner(), "computer": self.turn.is_some_and(|unit| self.battle.decides_for(unit)),
         }})
     }
@@ -139,7 +161,8 @@ impl FftaBattle {
             if content_identity(folder, &entry)? != content {
                 return Err("Battle content changed while loading.".into());
             }
-            (self.battle, self.people, self.turn, self.done, self.plan) = (battle, people, None, Done::default(), None);
+            (self.battle, self.people, self.turn, self.done, self.plan, self.move_undo) =
+                (battle, people, None, Done::default(), None, None);
             (self.assets, self.entry, self.content) = (folder.to_string_lossy().into_owned(), entry, content);
             Ok(self.state(&[]))
         })())
@@ -154,7 +177,7 @@ impl FftaBattle {
                 return Err("Battle content changed since the battle started.".into());
             }
             let state = BattleCheckpoint::capture(&self.battle, self.turn, self.done, &current)?;
-            Ok(json!({ "checkpoint": state, "people": self.people }))
+            Ok(json!({ "checkpoint": state, "people": self.people, "move_undo": self.move_undo }))
         })())
     }
 
@@ -173,8 +196,15 @@ impl FftaBattle {
             if people.len() != state.unit_count() {
                 return Err("Battle checkpoint has an invalid roster.".into());
             }
-            let (turn, done) = state.restore(&mut self.battle, &current)?;
-            (self.people, self.turn, self.done, self.plan) = (people, turn, done, None);
+            let move_undo: Option<MoveUndo> = serde_json::from_value(value.get("move_undo").cloned().unwrap_or(Value::Null))
+                .map_err(|error| format!("Invalid movement undo: {error}"))?;
+            let mut battle = self.battle.clone();
+            let (turn, done) = state.restore(&mut battle, &current)?;
+            if move_undo.is_some_and(|saved| !saved.valid(&battle, turn, done)) {
+                return Err("Battle checkpoint has invalid movement undo.".into());
+            }
+            (self.battle, self.people, self.turn, self.done, self.plan, self.move_undo) =
+                (battle, people, turn, done, None, move_undo);
             Ok(self.state(&[]))
         })())
     }
@@ -187,7 +217,7 @@ impl FftaBattle {
             self.battle.units[unit].facing = facing.clamp(0, 3) as u8;
             self.battle.end_turn(unit, self.done);
         }
-        (self.done, self.plan) = (Done::default(), None);
+        (self.done, self.plan, self.move_undo) = (Done::default(), None, None);
         let mut events = Vec::new();
         while self.battle.winner().is_none() {
             let (turn, now) = self.battle.next_turn();
@@ -243,12 +273,30 @@ impl FftaBattle {
                 return Err("The unit cannot go there.".into());
             }
             let walk = self.battle.walk(unit, self.people[unit].character, &way, step.clamp(0, 255) as u8);
+            let moving = &self.battle.units[unit];
+            let previous = MoveUndo { unit, from: moving.cell, facing: moving.facing, acted: self.done.acted };
             self.battle.go(unit, to);
             self.done.moved = true;
+            self.move_undo = Some(previous);
             let mut state = self.state(&[]);
             state["walk"] = json!(walk);
             Ok(state)
         }))
+    }
+
+    /// Cancels the most recent movement without reverting any earlier action or advancing the random generator.
+    #[func]
+    fn cancel_move(&mut self) -> GString {
+        answer((|| {
+            let saved = self.move_undo.filter(|saved| saved.valid(&self.battle, self.turn, self.done))
+                .ok_or("There is no movement to cancel.")?;
+            self.battle.units[saved.unit].cell = saved.from;
+            self.battle.units[saved.unit].facing = saved.facing;
+            self.done.moved = false;
+            self.plan = None;
+            self.move_undo = None;
+            Ok(self.state(&[]))
+        })())
     }
 
     /// Decides for the active unit, whoever it is: `{"ability", "aim", "to", "facing", "again"}`. First it goes to `to`
@@ -270,6 +318,7 @@ impl FftaBattle {
             let mut events = if id == FIGHT { self.battle.fight(unit, to) } else { self.battle.cast(unit, id, 0, to) };
             events.extend(self.battle.settle(&events));
             self.done.acted = true;
+            self.move_undo = None;
             Ok(self.state(&events))
         }))
     }
@@ -296,6 +345,7 @@ impl FftaBattle {
             let mut events = self.battle.fight(unit, to);
             events.extend(self.battle.settle(&events));
             self.done.acted = true;
+            self.move_undo = None;
             Ok(self.state(&events))
         }))
     }
@@ -317,7 +367,31 @@ impl FftaBattle {
             let mut events = self.battle.cast(unit, id, 0, to);
             events.extend(self.battle.settle(&events));
             self.done.acted = true;
+            self.move_undo = None;
             Ok(self.state(&events))
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ffta_engine::{field::Field, rules::{Tables, Unit}};
+
+    #[test]
+    fn movement_undo_requires_the_same_turn_and_action_state_and_an_empty_origin() {
+        let field = Field::from_json(r#"{"heights":{"00":"0 0 0"},"ground":{"00":"..."}}"#).unwrap();
+        let mut battle = Battle::new(field, Tables::default());
+        battle.units.push(Unit { cell: (1, 0), hp: 10, ..Unit::default() });
+        let undo = MoveUndo { unit: 0, from: (0, 0), facing: 2, acted: true };
+        let done = Done { moved: true, acted: true };
+        assert!(undo.valid(&battle, Some(0), done));
+        assert!(!undo.valid(&battle, None, done));
+        assert!(!undo.valid(&battle, Some(0), Done { moved: true, acted: false }));
+        assert!(!undo.valid(&battle, Some(0), Done { moved: false, acted: true }));
+        assert!(!MoveUndo { from: (9, 0), ..undo }.valid(&battle, Some(0), done));
+        assert!(!MoveUndo { facing: 4, ..undo }.valid(&battle, Some(0), done));
+        battle.units.push(Unit { cell: (0, 0), hp: 10, ..Unit::default() });
+        assert!(!undo.valid(&battle, Some(0), done));
     }
 }

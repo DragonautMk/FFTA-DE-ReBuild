@@ -65,7 +65,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selection: GODOT-BATTLE-SAVE and GODOT-INPUT partial.
-- Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge fix, synthetic input.
+- Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge fix, synthetic input and undo.
 - Missing: physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
 - Resume: input camera/remapping and physical checks; checkpoint write recovery. [Guide](../../godot/README.md).
 

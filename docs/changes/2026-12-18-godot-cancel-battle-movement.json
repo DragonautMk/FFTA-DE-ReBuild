@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-cancel-battle-movement",
+  "title": "Cancel a Godot battle move and return to the previous cell",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Cancel attack previews and targeting one step at a time; undo a movement by keyboard, gamepad or mouse while preserving earlier actions, position rules and facing.",
+    "Preserve an available movement undo in battle checkpoints, reject inconsistent undo data transactionally and continue accepting older checkpoints."
+  ],
+  "validation": [
+    "A release bridge build and Rust invariant test passed; Godot 4.8 synthetic tests covered layered cancellation, both action orders, keyboard, gamepad, mouse and fresh-process checkpoint restoration.",
+    "Prior keyboard and gamepad controls and stale-extension detection still pass."
+  ],
+  "limitations": [
+    "Undo returns the unit immediately without a return animation. Physical controllers, real saves, interactive gameplay and Windows were not tested."
+  ],
+  "files": [
+    "godot/Cargo.lock",
+    "godot/bridge/Cargo.toml",
+    "godot/bridge/src/lib.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/battle_checkpoint.gd",
+    "godot/project/tests/cancel_controls.gd",
+    "godot/tools/test_battle_checkpoint.py",
+    "godot/README.md"
+  ],
+  "references": []
+}

@@ -222,7 +222,7 @@ func deploy(focus_place := -1) -> void:
 	_notes.clear()
 	_units.clear()
 	# A project opened directly in the editor can still have an extension from an older checkout.
-	if not _battle.has_method("think") or not _battle.has_method("preview") or not _battle.has_method("restore_checkpoint"):
+	if not _battle.has_method("think") or not _battle.has_method("preview") or not _battle.has_method("restore_checkpoint") or not _battle.has_method("cancel_move"):
 		_outdated_bridge()
 		return
 	var places := PackedInt32Array(_chosen)
@@ -232,7 +232,7 @@ func deploy(focus_place := -1) -> void:
 		return
 	var state: Dictionary = answer.get("state", {})
 	var units: Array = state.get("units", [])
-	if not state.has("computer") or not units.all(func(unit: Dictionary) -> bool: return unit.has("gone")):
+	if not state.has("computer") or not state.has("can_undo_move") or not units.all(func(unit: Dictionary) -> bool: return unit.has("gone")):
 		_outdated_bridge()
 		return
 	for unit: Dictionary in units:
@@ -504,6 +504,8 @@ func _set_mode(mode: String) -> void:
 		button.toggle_mode = true
 		button.button_pressed = mode == command[1] or mode == "cast" and command[1] == "abilities"
 		_commands.add_child(button)
+	if _state.get("can_undo_move", false):
+		_commands.add_child(Look.button("Undo move", undo_move))
 	_commands.add_child(Look.button("Save battle", save_battle))
 	_commands.add_child(Look.button("Load battle", load_battle))
 	if mode == "abilities":
@@ -762,6 +764,19 @@ func move_to(to: Vector2i) -> void:
 	_set_mode("")
 
 
+## Return to the cell and facing from before the move, keeping any earlier action.
+func undo_move() -> void:
+	if _busy or _people or turn() < 0 or _by_computer() or not _state.get("can_undo_move", false):
+		return
+	var answer := _read(_battle.cancel_move())
+	if answer.is_empty():
+		return
+	_apply(answer)
+	_hover = _units[turn()]["cell"]
+	_set_mode("")
+	_follow_cursor()
+
+
 func click(cell: Vector2i) -> void:
 	if _busy or _people or _by_computer():
 		return
@@ -816,12 +831,35 @@ func _targeting() -> bool:
 	return _mode in ["move", "fight", "cast", "wait"] and not _busy and not _people and turn() >= 0 and not _by_computer()
 
 
+## Cancel one layer at a time: preview, target or list, then an uncommitted move.
+func _cancel() -> bool:
+	if _busy or _people or turn() < 0 or _by_computer():
+		return false
+	if _targeting() or _mode == "abilities":
+		if _mode in ["fight", "cast"] and (_aim != NOWHERE or not _area.is_empty()):
+			var previous_hover := _hover
+			_set_mode(_mode)
+			_hover = previous_hover
+			_follow_cursor()
+		else:
+			_set_mode("abilities" if _mode == "cast" else "")
+		return true
+	if _state.get("can_undo_move", false):
+		undo_move()
+		return true
+	return false
+
+
 func _input(event: InputEvent) -> void:
 	if _busy or _people or turn() < 0 or _by_computer():
 		return
-	if (_targeting() or _mode == "abilities") and event.is_action_pressed("ui_cancel") and not event.is_echo():
-		get_viewport().set_input_as_handled()
-		_set_mode("abilities" if _mode == "cast" else "")
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		if _cancel():
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		if _cancel():
+			get_viewport().set_input_as_handled()
 		return
 	if not _targeting():
 		return
