@@ -51,11 +51,11 @@ class Original:
             sys.exit(done.stderr)
         return done.stdout.split()
 
-    def shuffled(self, record):
+    def shuffled(self, record, race=None):
         """The record with random values, items, statuses and abilities, and the ids of its reaction and support."""
         u = bytearray(record)
         put = lambda a, *v: struct.pack_into('<%dH' % len(v), u, a, *v)
-        race = random.randint(1, 5)
+        race = race or random.randint(1, 5)
         u[5], u[7], u[6], u[9], u[0xa] = random.choice(self.jobs + 4 * [80, 81, 82, 85]), random.choice(self.jobs), race, random.randint(1, 50), random.randint(0, 99)
         hp, mp = random.randint(1, 999), random.randint(1, 999)
         put(0x18, random.choice([0, 1, hp // 4, hp // 2, hp, hp, hp]), hp, random.randint(0, mp), mp)
@@ -71,7 +71,7 @@ class Original:
         # Four items have a power that grows with the story. The comparison leaves them out.
         put(0x2a, *([i if i not in (0x33, 0x94, 0x11e, 0x12e) else 0 for i in worn] + [0] * 5)[:5])
         put(0x38, 0)
-        reaction, support = random.choice(self.rows[race][2]), random.choice(self.rows[race][3])
+        reaction, support = (random.choice(self.rows.get(race, {}).get(kind) or [(0, 0)]) for kind in (2, 3))
         u[0x3a], u[0x3b] = reaction[0], support[0]
         put(0xd0, 0, random.randint(0, 250), 0)
         put(0xe8, 0, 0, 0)
@@ -79,3 +79,8 @@ class Original:
             bit = random.randrange(1, STATUSES)
             u[0xe8 + bit // 8] |= 1 << bit % 8
         return u, reaction[1], support[1]
+
+
+def missed(record):
+    """The slots of the last two units against whom a blow went wrong, the newest first."""
+    return [slot for slot in (record[0xe7] & 15, record[0xe7] >> 4) if slot != 15]

@@ -4,6 +4,7 @@
 //! them with their addresses. The order of the steps and the rounding after each of them are part of the rules.
 //! `tools/compare_rules.py` compares this file with the original functions.
 
+use crate::ability::{Ability, Effects, Style};
 use crate::field::{Cell, Mover};
 use crate::walk::Effect;
 use serde::{Deserialize, Serialize};
@@ -169,6 +170,19 @@ impl Affinity {
 
 pub const ELEMENTS: [&str; 8] = ["fire", "wind", "earth", "water", "ice", "lightning", "holy", "dark"];
 
+/// The types of items. A thief takes the first type of this list that the target wears.
+pub const TYPES: [&str; 30] = [
+    "sword", "blade", "saber", "knightsword", "greatsword", "broadsword", "knife", "rapier", "katana", "staff", "rod",
+    "mace", "bow", "greatbow", "spear", "instrument", "knuckles", "soul", "gun", "shield", "helm", "ribbon", "hat",
+    "armor", "clothing", "robe", "shoes", "armlets", "accessory", "consumable",
+];
+/// The races, numbered from 1 as in the record of a unit.
+pub const RACES: [&str; 23] = [
+    "human", "bangaa", "nu_mou", "viera", "moogle", "goblin", "jelly", "bomb", "drake", "lamia", "antlion", "toughskin",
+    "tonberry", "panther", "malboro", "floateye", "undead", "fairy", "biskmatar", "runeseeker", "totema", "li_grim",
+    "judge",
+];
+
 /// The item types that the rules treat in their own way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
@@ -185,6 +199,8 @@ pub enum Kind {
 pub struct Item {
     pub name: String,
     pub kind: Kind,
+    /// One of `TYPES`.
+    pub sort: String,
     pub one_hand: bool,
     pub weapon: bool,
     /// Index in `ELEMENTS`.
@@ -204,7 +220,10 @@ pub struct Item {
 }
 
 impl Item {
-    fn has(&self, effect: &str) -> bool {
+    pub(crate) fn effects(&self) -> &[String] {
+        &self.effects
+    }
+    pub(crate) fn has(&self, effect: &str) -> bool {
         self.effects.iter().any(|e| e == effect)
     }
 }
@@ -213,8 +232,16 @@ impl Item {
 pub struct Job {
     pub name: String,
     pub evade: i32,
+    /// Index in `RACES`, from 1. 0 when the export does not say it.
+    pub race: u8,
+    /// Percent that a status has to overcome.
+    pub status_defense: i32,
+    /// Great enemies, whom the worst statuses never reach.
+    pub protected: bool,
     pub unarmed_attack: i32,
     pub throws_snow: bool,
+    /// Percent with which the computer considers a Fight.
+    pub priority: i32,
     pub affinities: [Affinity; 8],
     /// HP, MP, speed, attack, defense, magic power, magic resistance
     pub base: [i32; 7],
@@ -223,6 +250,9 @@ pub struct Job {
 }
 
 const VALUES: [&str; 7] = ["hp", "mp", "speed", "attack", "defense", "magic_power", "magic_resistance"];
+
+/// `status_defense` of the jobs holds this besides the percentage.
+const PROTECTED: i32 = 0x80;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StatusRule {
@@ -241,6 +271,8 @@ impl StatusRule {
 pub struct Tables {
     pub items: BTreeMap<u16, Item>,
     pub jobs: BTreeMap<u16, Job>,
+    pub abilities: BTreeMap<u16, Ability>,
+    pub effects: Effects,
     /// What each action does with statuses, by its name in `data/status_rules.json`.
     actions: BTreeMap<String, StatusRule>,
     reactions: [StatusRule; 16],
@@ -248,6 +280,7 @@ pub struct Tables {
     pub teleport: Option<Effect>,
 }
 
+/// One table of the export, or an error that names the file.
 pub(crate) fn part(folder: &Path, file: &str, key: &str) -> Result<serde_json::Map<String, Value>, String> {
     let path = folder.join("data").join(file);
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
@@ -259,7 +292,7 @@ pub(crate) fn part(folder: &Path, file: &str, key: &str) -> Result<serde_json::M
     }
 }
 
-fn number(value: &Value, key: &str) -> i32 {
+pub(crate) fn number(value: &Value, key: &str) -> i32 {
     value[key].as_i64().unwrap_or(0) as i32
 }
 
@@ -280,6 +313,7 @@ impl Tables {
             let item = Item {
                 name: v["name"].as_str().unwrap_or_default().into(),
                 kind,
+                sort: v["type"].as_str().unwrap_or_default().into(),
                 one_hand: place == "one_hand",
                 weapon: matches!(place, "one_hand" | "two_hands") && kind != Kind::Shield,
                 element: v["element"].as_str().and_then(|e| ELEMENTS.iter().position(|n| *n == e)),
@@ -302,13 +336,19 @@ impl Tables {
             };
             tables.items.insert(id.parse().map_err(|_| format!("items.json: {id}"))?, item);
         }
+        let races = part(folder, "ability_lists.json", "jobs")?;
         for (id, v) in part(folder, "jobs.json", "jobs")? {
+            let race = races.get(&id).and_then(|job| RACES.iter().position(|r| job["race"] == *r));
             let affinity = |e: &str| Affinity::named(v[format!("affinity_{e}")].as_str().unwrap_or_default());
             let job = Job {
                 name: v["name"].as_str().unwrap_or_default().into(),
                 evade: number(&v, "evade"),
+                race: race.map_or(0, |at| at as u8 + 1),
+                status_defense: number(&v, "status_defense") & !PROTECTED,
+                protected: number(&v, "status_defense") & PROTECTED != 0,
                 unarmed_attack: number(&v, "unarmed_attack"),
                 throws_snow: v["throws_snowballs"].as_bool().unwrap_or(false),
+                priority: number(&v, "ai_priority"),
                 affinities: ELEMENTS.map(affinity),
                 base: VALUES.map(|n| number(&v, &format!("base_{n}"))),
                 growth: VALUES.map(|n| number(&v, &format!("growth_{n}"))),
@@ -329,6 +369,8 @@ impl Tables {
             let rule = reactions.get(name).ok_or_else(|| format!("status_rules.json: no \"{name}\""))?;
             tables.reactions[reaction as usize] = StatusRule::read(rule);
         }
+        tables.abilities = Ability::read(folder)?;
+        tables.effects = Effects::read(folder)?;
         if folder.join("data/visual_effects.json").exists() {
             let teleport = part(folder, "visual_effects.json", "effects")?.remove("teleport");
             let read = teleport.map(serde_json::from_value).transpose();
@@ -362,6 +404,9 @@ pub struct Unit {
     /// people of the story who can change job, and a job with its own values for the others.
     pub base_job: u16,
     pub job: u16,
+    /// Index in `RACES`, from 1.
+    #[serde(default)]
+    pub race: u8,
     pub level: i32,
     pub experience: i32,
     /// On the side against the player.
@@ -405,6 +450,21 @@ pub struct Unit {
     /// Charge and what the last normalization took from it.
     pub charge: i32,
     pub carry: i32,
+    /// Judge points, up to 10.
+    #[serde(default)]
+    pub jp: i32,
+    /// How many fell by this unit in this battle.
+    #[serde(default)]
+    pub defeated: i32,
+    /// The abilities that it can use, of its own job and of its second one.
+    #[serde(default)]
+    pub abilities: [Vec<u16>; 2],
+    /// How often Parley made this unit leave a battle. An enemy's Parley succeeds more often with it.
+    #[serde(default)]
+    pub parleyed: i32,
+    /// The last two units, by their number, whom its blows did not hit. The computer is more careful with them.
+    #[serde(default)]
+    pub missed: Vec<u8>,
 }
 
 /// The statuses that end after a number of turns. That of `zombie` counts until a fallen one rises again.
@@ -457,6 +517,7 @@ impl Unit {
         Some(Self {
             base_job: r[5].into(),
             job: r[7].into(),
+            race: r[6],
             level: r[9].into(),
             experience: r[0xa].into(),
             enemy: flags & 0x8000 != 0,
@@ -489,6 +550,11 @@ impl Unit {
             facing: r[0xf8],
             charge: half(0xd0),
             carry: half(0xd4),
+            jp: half(0xd6),
+            defeated: r[0xf1].into(),
+            parleyed: r[0xf4].into(),
+            missed: [r[0xe7] & 15, r[0xe7] >> 4].into_iter().filter(|slot| *slot != 15).collect(),
+            abilities: Default::default(),
         })
     }
 
@@ -511,6 +577,16 @@ impl Unit {
             statuses.add(Status::knocked_out);
         }
         statuses
+    }
+    /// One of the player's own units, who share their gil.
+    pub fn in_clan(&self) -> bool {
+        !self.enemy && !self.guest && !self.neutral
+    }
+    pub fn monster(&self) -> bool {
+        self.race().is_some_and(|race| RACES.iter().position(|r| *r == race).is_some_and(|at| (5..18).contains(&at)))
+    }
+    pub fn race(&self) -> Option<&'static str> {
+        RACES.get(usize::from(self.race).wrapping_sub(1)).copied()
     }
     /// Fallen, petrified, stopped or asleep.
     pub fn helpless(&self) -> bool {
@@ -536,11 +612,12 @@ impl Unit {
     /// How the unit moves: its job and what it wears.
     pub fn mover(&self, tables: &Tables) -> Mover {
         let mut mover = self.values(tables).map(|j| j.mover.clone()).unwrap_or_default();
-        for item in self.worn(tables) {
-            mover.wear(item.moves, item.jump, item.ability_set);
-        }
+        // Before the shoes: a frog in Fairy Shoes still teleports.
         if self.has(Status::frog) {
             mover.mode = "walk".into();
+        }
+        for item in self.worn(tables) {
+            mover.wear(item.moves, item.jump, item.ability_set);
         }
         mover
     }
@@ -574,7 +651,7 @@ impl Unit {
             }
         }
     }
-    fn worn<'a>(&'a self, tables: &'a Tables) -> impl Iterator<Item = &'a Item> {
+    pub(crate) fn worn<'a>(&'a self, tables: &'a Tables) -> impl Iterator<Item = &'a Item> {
         self.items.iter().filter_map(|id| tables.items.get(id))
     }
     fn worn_sum(&self, tables: &Tables, value: fn(&Item) -> i32) -> i32 {
@@ -669,20 +746,19 @@ pub fn side(attacker: Cell, target: Cell, facing: u8) -> usize {
         .unwrap_or(0)
 }
 
-/// Chance that a Fight blow hits, before what `battle` adds for the player's side.
-pub fn fight_chance(attacker: &Unit, target: &Unit, tables: &Tables, weapon: Option<&Item>, reactions: bool) -> i32 {
+/// Chance that a Fight blow hits, before what `battle` adds for the player's side. `reaction` is that of the target
+/// when it may react now.
+pub fn fight_chance(attacker: &Unit, target: &Unit, tables: &Tables, weapon: Option<&Item>, reaction: Option<Reaction>) -> i32 {
     use Status::*;
     if target.fallen() || [petrify, hibernate, stop, sleep, expert_guard].into_iter().any(|s| target.has(s)) {
         return 100;
     }
-    if reactions {
-        let arrow = weapon.is_some_and(|w| matches!(w.kind, Kind::Bow | Kind::Greatbow));
-        match target.ready_reaction(tables) {
-            // These come before everything else, Mow Down too.
-            Some(Reaction::Strikeback | Reaction::Reflex) => return 0,
-            Some(Reaction::BlockArrows) if arrow => return 0,
-            _ => {}
-        }
+    let arrow = weapon.is_some_and(|w| matches!(w.kind, Kind::Bow | Kind::Greatbow));
+    match reaction {
+        // These come before everything else, Mow Down too.
+        Some(Reaction::Strikeback | Reaction::Reflex) => return 0,
+        Some(Reaction::BlockArrows) if arrow => return 0,
+        _ => {}
     }
     if target.has(mow_down) {
         return 100;
@@ -725,6 +801,11 @@ fn weapon_attack(unit: &Unit, tables: &Tables, weapon: Option<&Item>) -> i32 {
     weapon.map_or_else(|| tables.jobs.get(&unit.base_job).map_or(STORY_UNARMED, |j| j.unarmed_attack), |w| w.attack)
 }
 
+/// Magic power of everything worn.
+fn magic_of_items(unit: &Unit, tables: &Tables) -> i32 {
+    if unit.has(Status::frog) { 0 } else { unit.worn_sum(tables, |i| i.magic_power) }
+}
+
 /// The weapon that strikes and whatever else is worn, but not a second weapon.
 fn attack_of_items(unit: &Unit, tables: &Tables, weapon: Option<&Item>) -> i32 {
     if unit.has(Status::frog) {
@@ -757,6 +838,49 @@ fn affinity(attacker: &Unit, target: &Unit, tables: &Tables, element: usize) -> 
     (0..boosts).fold(affinity, |a, _| a.worse())
 }
 
+/// What does the damage.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Force<'a> {
+    pub weapon: Option<&'a Item>,
+    /// Nothing for a Fight blow.
+    pub ability: Option<&'a Ability>,
+    pub style: Style,
+    /// Bonecrusher strikes harder.
+    pub half_more: bool,
+}
+
+/// Attack or magic power of a unit for an ability, without what it wears.
+pub(crate) fn power_of(unit: &Unit, force: Force, bonus: &ClanBonus) -> i32 {
+    use Status::*;
+    let physical = force.ability.is_none_or(|a| a.physical);
+    let mut power = if physical { unit.attack } else { unit.magic_power };
+    if !unit.enemy {
+        power += power * if physical { bonus.attack } else { bonus.magic_power } / 100;
+    }
+    match unit.support {
+        Some(Support::WeaponAttack) if physical => power = scale(power, 0x133),
+        Some(Support::MagicPower) if !physical => power = scale(power, 0x133),
+        Some(Support::TurboMp) if force.ability.is_some_and(|a| a.mp_cost != 0) => power = scale(power, 0x14c),
+        Some(Support::Doublehand) if force.ability.is_none() && force.weapon.is_some_and(|w| w.one_hand) => {
+            power = scale(power, 0x133)
+        }
+        _ => {}
+    }
+    let of_attack = [(berserk, 0x133), (frog, 25), (boost, 0x180), (attack_up, 0x119), (attack_down, 0xe6)];
+    let of_magic = [(frog, 25), (magic_up, 0x119), (magic_down, 0xe6)];
+    for &(status, factor) in if physical { &of_attack[..] } else { &of_magic[..] } {
+        if unit.has(status) {
+            power = scale(power, factor);
+        }
+    }
+    power
+}
+
+/// Magic resistance of a unit, without what it wears and without its statuses.
+pub(crate) fn resistance_of(unit: &Unit, bonus: &ClanBonus) -> i32 {
+    unit.magic_resistance + if unit.enemy { 0 } else { unit.magic_resistance * bonus.magic_resistance / 100 }
+}
+
 /// Damage of a Fight blow. Negative when it heals.
 pub fn fight_damage(
     attacker: &Unit,
@@ -768,45 +892,69 @@ pub fn fight_damage(
     blow: Blow,
     random: &mut Random,
 ) -> i32 {
-    use Status::*;
-    let mut attack = attacker.attack;
-    if !attacker.enemy {
-        attack += attack * bonus.attack / 100;
-    }
-    match attacker.support {
-        Some(Support::WeaponAttack) => attack = scale(attack, 0x133),
-        Some(Support::Doublehand) if weapon.is_some_and(|w| w.one_hand) => attack = scale(attack, 0x133),
-        _ => {}
-    }
-    for (status, factor) in [(berserk, 0x133), (frog, 25), (boost, 0x180), (attack_up, 0x119), (attack_down, 0xe6)] {
-        if attacker.has(status) {
-            attack = scale(attack, factor);
-        }
-    }
-    attack = (attack + attack_of_items(attacker, tables, weapon)).min(999);
+    damage(attacker, target, tables, Force { weapon, half_more, ..Force::default() }, bonus, blow, random)
+}
 
-    let mut defense = target.defense;
-    if !target.enemy {
-        defense += defense * bonus.defense / 100;
+/// Damage of a blow or of an ability (`08133AC0`). Negative when it heals.
+pub fn damage(
+    attacker: &Unit,
+    target: &Unit,
+    tables: &Tables,
+    force: Force,
+    bonus: &ClanBonus,
+    blow: Blow,
+    random: &mut Random,
+) -> i32 {
+    use Status::*;
+    let Force { weapon, ability, .. } = force;
+    let physical = ability.is_none_or(|a| a.physical);
+    let with_weapon = ability.is_none_or(Ability::with_weapon);
+    let mut attack = power_of(attacker, force, bonus);
+    if ability.is_some_and(|a| a.twice_for_monsters) && target.monster() {
+        attack *= 2;
     }
-    if target.support == Some(Support::WeaponDefense) {
+    attack += if physical { attack_of_items(attacker, tables, weapon) } else { magic_of_items(attacker, tables) };
+    attack = attack.min(999);
+
+    let mut defense = if physical {
+        target.defense + if target.enemy { 0 } else { target.defense * bonus.defense / 100 }
+    } else {
+        resistance_of(target, bonus)
+    };
+    if physical && target.support == Some(Support::WeaponDefense) {
         defense = scale(defense, 0x166);
     }
-    let factors =
-        [(protect, 0x166), (petrify, 0x1cc), (frog, 25), (defend, 0x166), (defense_up, 0x166), (defense_down, 0xb3)];
-    for (status, factor) in factors {
+    let shield = if physical {
+        [(protect, 0x166), (defense_up, 0x166), (defense_down, 0xb3)]
+    } else {
+        [(shell, 0x166), (resistance_up, 0x166), (resistance_down, 0xb3)]
+    };
+    for (status, factor) in [shield[0], (petrify, 0x1cc), (frog, 25), (defend, 0x166), shield[1], shield[2]] {
         if target.has(status) {
             defense = scale(defense, factor);
         }
     }
     if !target.has(frog) {
-        defense += target.worn_sum(tables, |i| i.defense);
+        defense += target.worn_sum(tables, if physical { |i| i.defense } else { |i| i.magic_resistance });
     }
     defense = defense.min(999);
 
     let mut damage = (attack - (defense >> 1)).max(1);
-    damage = (damage * attack_of_items(attacker, tables, weapon) / 100).max(1);
-    if let Some(element) = weapon.and_then(|w| w.element) {
+    damage *= match (force.style, ability) {
+        (Style::Thrown, _) => scale(weapon_attack(attacker, tables, weapon), 0x180),
+        (Style::Hurled, _) => {
+            let attack = weapon_attack(attacker, tables, weapon);
+            if blow == Blow::Average { attack } else { scale(attack, 0x100 + random.next() % 0x101) }
+        }
+        (_, Some(ability)) if !with_weapon => ability.power,
+        _ => attack_of_items(attacker, tables, weapon),
+    };
+    damage = (damage / 100).max(1);
+    let element = match ability {
+        Some(ability) => ability.element.or(weapon.filter(|_| with_weapon).and_then(|w| w.element)),
+        None => weapon.and_then(|w| w.element),
+    };
+    if let Some(element) = element {
         damage = match affinity(attacker, target, tables, element) {
             Affinity::Weak => scale(damage, 0x180),
             Affinity::Normal => damage,
@@ -825,16 +973,16 @@ pub fn fight_damage(
         let tenth = damage / 10;
         damage += random.next() % (2 * tenth + 1) - tenth;
     }
-    if half_more {
+    if force.half_more {
         damage = scale(damage, 0x180);
     }
-    if weapon.is_some_and(|w| w.has("drain_hp")) && target.zombie() {
+    if with_weapon && drains(weapon) && target.zombie() {
         damage = -damage;
     }
-    if weapon.is_some_and(|w| w.has("heal_target")) {
+    if with_weapon && weapon.is_some_and(|w| w.has("heal_target")) {
         damage = -damage;
     }
-    if target.unhurt {
+    if ability.is_none() && target.unhurt {
         damage = damage.min(0);
     }
     damage.clamp(-999, 999)

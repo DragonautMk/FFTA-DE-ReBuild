@@ -2,9 +2,10 @@
 //!
 //! Compared with the original by `tools/compare_roster.py`.
 
+use crate::ability::named;
 use crate::battle::Battle;
 use crate::field::{Cell, Field};
-use crate::rules::{part, towards, Random, Reaction, Support, Tables, Unit};
+use crate::rules::{part, towards, Random, Reaction, Support, Tables, Unit, RACES};
 use crate::save::{self, Save};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -43,6 +44,8 @@ pub struct Cast {
     maps: Map<String, Value>,
     /// Abilities of each race, by row.
     lists: Map<String, Value>,
+    /// The race of each job and which rows of the list it teaches.
+    lessons: Map<String, Value>,
 }
 
 fn number(value: &Value, key: &str) -> u64 {
@@ -76,11 +79,33 @@ impl Cast {
             battles: part(folder, "battles.json", "battles")?,
             maps: part(folder, "maps.json", "maps")?,
             lists: part(folder, "ability_lists.json", "lists")?,
+            lessons: part(folder, "ability_lists.json", "jobs")?,
         })
     }
 
     pub fn battle(&self, battle: &str) -> Option<&Value> {
         self.battles.get(battle)
+    }
+
+    /// The abilities that a unit can use of those that a job teaches, in the order of the list (`080D08B4`).
+    fn usable(&self, job: u16, tables: &Tables, knows: impl Fn(usize, &str) -> bool) -> Vec<u16> {
+        let lesson = &self.lessons.get(&format!("{job:04}")).unwrap_or(&Value::Null);
+        let rows = number(lesson, "first") as usize..=number(lesson, "last") as usize;
+        let list = lesson["race"].as_str().and_then(|race| self.lists.get(race));
+        let Some(list) = list.filter(|_| *rows.start() > 0) else { return Vec::new() };
+        rows.filter_map(|row| {
+            let entry = &list[format!("{row:02}")];
+            let name = entry["ability"].as_str()?;
+            let acts = matches!(entry["kind"].as_str(), Some("action" | "monster_action"));
+            (acts && knows(row, name)).then(|| named(&tables.abilities, name))?
+        })
+        .collect()
+    }
+
+    /// Those of its job and of its second job, unless it is the same.
+    fn commands(&self, jobs: [u16; 2], tables: &Tables, knows: impl Fn(usize, &str) -> bool) -> [Vec<u16>; 2] {
+        let second = if jobs[0] == jobs[1] { 0 } else { jobs[1] };
+        [jobs[0], second].map(|job| self.usable(job, tables, &knows))
     }
 
     /// A unit of a battle as it starts. Every value of its job differs a little from one unit to the next, and the
@@ -96,6 +121,7 @@ impl Cast {
                 unit.job = number(who, "job") as u16;
             }
         }
+        unit.race = unit.values(tables).map_or(0, |job| job.race);
         unit.neutral = NEUTRAL.contains(&id);
         let flag = |key: &str| given[key].as_bool().unwrap_or(false);
         (unit.enemy, unit.leader, unit.guest) = (flag("enemy"), flag("leader"), flag("guest"));
@@ -135,6 +161,9 @@ impl Cast {
         };
         while unit.level < level && unit.level_up(tables, random) {}
         (unit.hp, unit.mp) = (unit.max_hp, unit.max_mp);
+        let known: Vec<&str> = given["abilities"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let jobs = [unit.job, number(given, "second_job") as u16];
+        unit.abilities = self.commands(jobs, tables, |_, name| known.contains(&name));
         unit
     }
 
@@ -195,6 +224,8 @@ impl Cast {
             people.push(Person { name: own.name.clone(), character: own.character.into(), clan: Some(*place) });
         }
         battle.random = random;
+        battle.gil = save.clan.gil.min(i32::MAX as u32) as i32;
+        battle.day = save.calendar.day;
         battle.number_units();
         Ok((battle, people))
     }
@@ -208,6 +239,7 @@ impl Cast {
         let mut unit = Unit {
             base_job: own.base_job.id,
             job: own.job.id,
+            race: RACES.iter().position(|race| *race == own.race).map_or(0, |at| at as u8 + 1),
             level: own.level.into(),
             experience: own.experience.into(),
             undead: UNDEAD.contains(&own.job.id),
@@ -229,6 +261,10 @@ impl Cast {
         for (slot, item) in unit.items.iter_mut().zip(&own.equipment) {
             *slot = item.id;
         }
+        // Mastered, or taught by something that the unit wears.
+        let knows = |row: usize, _: &str| own.abilities.iter().any(|a| usize::from(a.row) == row && a.mastered);
+        unit.abilities = self.commands([own.job.id, own.second_job.id], tables, knows);
+        (unit.jp, unit.defeated) = (own.judge_points.into(), own.defeated.into());
         unit
     }
 }

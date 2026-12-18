@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-branch-integration",
+  "title": "Unite the Godot combat and teleport branches",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Join the committed Godot abilities and computer-player work with the teleport history on the decomp baseline."
+  ],
+  "validation": [
+    "Both Godot branch heads and the decomp baseline are ancestors of the isolated integration.",
+    "Offline ffta-engine tests: 27 passed; Godot bridge built and the synthetic fresh-process battle checkpoint round trip passed in godot-branch-integration-6njdom_o."
+  ],
+  "limitations": [
+    "Uncommitted work in the other worktrees was not included. Real gameplay and Windows were not tested."
+  ],
+  "files": [
+    "godot/engine/src/ability.rs",
+    "godot/engine/src/mind.rs",
+    "godot/engine/src/walk.rs",
+    "godot/project/scripts/field_screen.gd"
+  ],
+  "references": [
+    "godot/README.md"
+  ]
+}
