@@ -443,6 +443,48 @@ The byte alone does not prove that the cell is reachable or that the value is
 the globally shortest path. Other search modes, writers and actual movement
 outcomes remain to be verified.
 
+### Origin and preparation of the movement search
+
+The EUR battle-owner initialization allocates a `0x98A`-byte search slot,
+registers a pool of one slot with `0814CB10`, and stores the result of
+`0814CD84` at owner `+0x1C`. When `0809A888` creates an actor, the
+assignment at `0809A8D2` copies that pointer into actor `+0x3C`.
+This explains the origin of the pointer read by `080C190C`, provided that
+the actors belong to that initialized owner and their pointers have not
+subsequently changed.
+
+The actor routine `0809D5B8` prepares this same slot through `0814CBF4`.
+After `080CDD30` updates movement properties, it supplies the signed
+unit bytes `+0xFE/+0xFF` as the upward and downward limits, `0xFF`
+as the cost limit, and unit coordinates `+0xF6/+0xF7` as the origin.
+Movement mode `+0xFC` equal to 2 or 3, or movement class `+0xFD` equal
+to 5, substitutes `+34/-34` for the height limits.
+
+In state 3 of `080C1164`, the routine saves the selected actor's
+halfword `+0x38`, sets it to 48, calls `0809D5B8` and then
+`0809D618`. The latter clears the search slot's low seven state bits
+and its bytes `+0x984/+0x985`, preserving the high bit. State 4 calls
+`0809DCF8` and waits until `0814CD2C` sees low state 4, then restores
+the actor halfword and continues. The `0809DCF8` call loads the owner's
+`+0x1C` pointer and passes it to `0814C224` with budget 255, callback
+`0809AF2C` and the selected actor as callback context. Registration is
+skipped if the slot already reports state 4 or the scheduler has 16 tasks.
+The scheduler at
+`0814C3A6` takes the search pointer, callback and actor from the resulting
+task record and passes them to `0814C524`. Its callback dispatch at
+`0814C642` passes the search pointer and actor onward with each cell.
+
+Local unit `dref2-grid-provenance2-7ds7aajt` exercised allocation,
+pointer copying and these setup checks on 144 synthetic combinations.
+`080CDD30` and `0809DCF8` were controlled stubs there. A second unit,
+`dref2-grid-scheduling-y6po3i_d`, ran the registration and one scheduler
+call in five synthetic states with an initially empty scheduler and a stub
+for `0814C524`. It verified the task's search pointer, callback and actor.
+The relationship holds for an actor whose copied pointer still equals its
+owner's pointer. Ordering between this search and the particular targeting
+callback is still unproved. The tests do not show that a given fallback
+reads a completed or unmodified grid in play.
+
 ### How the saved fallback is used
 
 For the ability stored alongside the position data, see

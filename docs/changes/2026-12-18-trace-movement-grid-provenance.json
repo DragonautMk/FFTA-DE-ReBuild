@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-movement-grid-provenance",
+  "title": "Trace movement grid pointer and search setup",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the owner search slot, actor pointer copy, movement search parameters and state-based readiness check.",
+    "Trace search registration from the owner through the scheduler task to the actor callback."
+  ],
+  "validation": [
+    "dref2-grid-provenance2-7ds7aajt passed 144 synthetic EUR instruction-model setups; direct-call searches and decoded windows retained.",
+    "dref2-grid-scheduling-y6po3i_d passed five synthetic scheduling states with an empty scheduler and stubbed worker."
+  ],
+  "limitations": [
+    "Movement-stat and actor tick helpers were stubbed. Callback ordering, actual grid contents, other scheduler states and gameplay remain open."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}
