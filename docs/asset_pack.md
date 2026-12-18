@@ -1153,6 +1153,7 @@ They must keep their palette: the game gives them the one of the unit, set in `d
 | `languages.png` | Flags and names at the first start |
 | `world_map_objects.png` | Places of the world map |
 | `speech_box.png` | Corners and sides of speech boxes |
+| `field_marks.png` | On the battle map: half of the small and of the large shadow of who jumps, half of the ring around the active unit, CARD, the gem above the active unit, small balls, drops, crests |
 
 - Keep the size of the sheet, and draw only on the pieces. The screens decide where each square of 8x8 goes, so a word cannot
   become longer than its piece.
@@ -1742,7 +1743,7 @@ different ROM is refused.
 - Words of the interface: an unedited export builds an empty pack. In `recomp runc`, mirrored MENU, ACTION and NOTICE, mirrored
   objectives, HP, MP, TO and digits show in a battle and on the status screen, with new colors for windows, messages and the
   objective. Other languages were only exported, and looked at.
-- Interface sheets: an unedited export of the 68 sheets builds an empty pack. In `recomp runc`, with every square of the English sheets upside
+- Interface sheets: an unedited export of the 69 sheets builds an empty pack. In `recomp runc`, with every square of the English sheets upside
   down: title menu, languages, placement, panels in battle, status screen, TO WIN, item list and world map show it. Pieces of
   `party_menu`, `clan_menu`, `trade` and `speech_box` were not seen changed, nor were other languages.
 - Animations: an unedited export of the 245 files, 3,070 actions, builds an empty pack. In `recomp runc`, in a clan

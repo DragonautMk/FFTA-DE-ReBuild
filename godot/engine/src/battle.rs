@@ -171,7 +171,7 @@ impl Battle {
     }
 
     /// How high a unit would stand in a cell.
-    fn foot(&self, unit: usize, cell: Cell) -> i32 {
+    pub(crate) fn foot(&self, unit: usize, cell: Cell) -> i32 {
         let standing = self.field.standing(cell, &self.units[unit].mover(&self.tables));
         standing.or(self.field.height(cell)).unwrap_or(0)
     }

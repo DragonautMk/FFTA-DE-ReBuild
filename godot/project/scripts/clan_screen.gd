@@ -27,7 +27,7 @@ class Figure:
 		queue_redraw()
 
 	func _draw() -> void:
-		unit.draw(self, Vector2(16, 30), _time)
+		unit.draw(get_canvas_item(), Vector2(16, 30), _time)
 
 
 func _ready() -> void:

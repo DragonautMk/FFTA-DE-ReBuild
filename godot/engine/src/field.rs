@@ -55,8 +55,12 @@ impl Mover {
 
     /// Going down is allowed one step deeper than going up.
     fn manages(&self, difference: i32) -> bool {
-        let free = self.over_everything() || self.class == "climb";
-        free || (-self.jump - 1..=self.jump).contains(&difference)
+        self.over_everything() || self.class == "climb" || self.climbs(difference)
+    }
+
+    /// Whether the jump of the unit is enough for this step up or down.
+    pub fn climbs(&self, difference: i32) -> bool {
+        (-self.jump - 1..=self.jump).contains(&difference)
     }
 }
 
@@ -126,6 +130,10 @@ impl Field {
     /// Height of the ground itself, in and out of water.
     pub fn height(&self, cell: Cell) -> Option<i32> {
         self.cells.get(&cell).map(|c| c.0)
+    }
+
+    pub fn wet(&self, cell: Cell) -> bool {
+        self.cells.get(&cell).is_some_and(|c| matches!(c.1, Ground::Water | Ground::BlockedWater))
     }
 
     /// Whether the cell is not solid, so a blow can arrive there.

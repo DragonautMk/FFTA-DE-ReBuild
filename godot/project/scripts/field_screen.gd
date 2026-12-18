@@ -4,12 +4,40 @@ extends Control
 ## The computer does not play yet, so whoever sits here also moves the enemies.
 
 const Look := preload("res://scripts/look.gd")
-const STEP_TIME := 0.22
 const NOTE_TIME := 0.9
+## Pixels from the feet of a unit to what is written above it.
+const NOTE_HEIGHT := 38
 const NOWHERE := Vector2i(-1, -1)
 const HEAL := Color("#7be08a")
 ## The numbers of the rules for where a unit looks.
 const FACINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
+## The space of the original, see "Space" in docs/battle_rules.md: the width of a cell and the height of a step.
+const CELL := 32
+const LEVEL := 16
+## Where its origin falls on the picture of a map: 32 squares of 8 pixels from both edges (`0801BAF0`).
+const ORIGIN := Vector2i(32, 32) * 8
+## Actions whose pictures already have a shadow, and characters without one (`0809B61C`).
+const OWN_SHADOW := [UnitSprite.STANDING, UnitSprite.WEAK, "04", UnitSprite.GUARDING]
+const NO_SHADOW := [31, 64, 65, 66, 67, 68, 69, 70]
+## Who has the small shadow (`0809D80C`): people, by race, and these characters.
+const PEOPLE := ["human", "bangaa", "nu_mou", "viera", "moogle", "runeseeker", "biskmatar", "judge"]
+const SMALL := [6, 14, 18, 23, 30, 57, 58, 59, 60, 61, 62, 63, 75]
+## Left halves in `graphics/interface/field_marks.png`: two shadows and the ring of the active unit.
+const SMALL_SHADOW := Rect2(0, 0, 8, 8)
+const LARGE_SHADOW := Rect2(8, 0, 16, 8)
+const RING := Rect2(32, 0, 16, 16)
+## The gem above the active unit (`08026490`): how far it is, for two pictures each (`08394E0C`).
+const GEM := Rect2(104, 0, 8, 16)
+const GEM_SIDE := 5
+## A quarter of a colored cell in `graphics/interface/en/unit_panel.png`, the same in all languages (`0801E080`).
+const BLUE_CELL := Rect2(0, 0, 16, 8)
+const RED_CELL := Rect2(64, 0, 16, 8)
+## Their colors as the GBA writes them, from the second: at `0840F718` in another order. Every 8 pictures the blue
+## ones go one place back and the red ones one place on.
+const BLUES := [0x7DC1, 0x7E42, 0x7EC3, 0x7DC1, 0x7860, 0x78C0, 0x7941]
+const REDS := [0x3A3F, 0x001F, 0x0C9F, 0x1D1F, 0x29BF, 0x3A3F, 0x4ABF]
+const COLOR_TIME := 8
+const GEM_RISE := [40, 40, 40, 40, 40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 44, 45, 45, 46, 46, 46, 43]
 
 var main: Node
 var save: Dictionary
@@ -30,17 +58,22 @@ var _given := {}
 var _entry := ""
 var _chosen: Array[int] = []
 var _heights := {}
-var _wet := {}
 var _units: Array[Dictionary] = []
 var _range := {}
 var _hover := NOWHERE
 var _time := 0.0
 var _canvas: Node2D
+## What draws on it, one after the other: they change where the material does.
+var _pens: Array[RID] = []
+var _pens_used := 0
+var _pen_material: Material
+var _marks := ShaderMaterial.new()
+## The same, only where the front layer of the map is.
+var _front_marks := ShaderMaterial.new()
 var _back: Texture2D
 var _front: Texture2D
-## The same shape in white.
-var _front_shape: Texture2D
 var _pieces: Array[Dictionary] = []
+var _piece_at := {}
 var _dragging := false
 var _title: Label
 var _commands: HBoxContainer
@@ -49,6 +82,9 @@ var _people: PanelContainer
 
 
 func _ready() -> void:
+	for material: ShaderMaterial in [_marks, _front_marks]:
+		material.shader = preload("res://scripts/marks.gdshader")
+	_front_marks.set_shader_parameter("masked", true)
 	_canvas = Node2D.new()
 	_canvas.draw.connect(_draw_field)
 	add_child(_canvas)
@@ -114,22 +150,14 @@ func load_mission(key: String) -> void:
 	var number := int(battle.get("map", 0))
 	var map := Assets.entry("data/maps.json", "maps", number)
 	_heights.clear()
-	_wet.clear()
 	for row: String in map["heights"]:
 		var cells: PackedStringArray = map["heights"][row].split(" ", false)
 		for x in cells.size():
 			if cells[x] != "-":
 				_heights[Vector2i(x, int(row))] = int(cells[x])
-				_wet[Vector2i(x, int(row))] = map["ground"][row][x] in ["~", "%"]
 	_back = Assets.texture("maps/%04d_back.png" % number)
 	_front = Assets.texture("maps/%04d_front.png" % number)
-	_front_shape = null
-	if _front:
-		var shape := _front.get_image()
-		for y in shape.get_height():
-			for x in shape.get_width():
-				shape.set_pixel(x, y, Color(1, 1, 1, shape.get_pixel(x, y).a))
-		_front_shape = ImageTexture.create_from_image(shape)
+	_front_marks.set_shader_parameter("mask", _front)
 	_read_pieces(map.get("front", {}))
 	var ready: Array = _clan().map(func(unit: Dictionary) -> int: return int(unit["place"]))
 	_chosen.assign(ready.slice(0, _room()))
@@ -141,21 +169,23 @@ func load_mission(key: String) -> void:
 	_canvas.position = (Vector2(320, 190) - middle / maxi(_heights.size(), 1) * _canvas.scale).round()
 
 
-## Pieces of the front layer: each can hide the units behind its cell.
+## Pieces of the front layer: each can hide the units behind its cell. See `_hides`.
 func _read_pieces(front: Dictionary) -> void:
 	_pieces.clear()
+	_piece_at.clear()
 	for corner: String in front:
 		var at := corner.split(",")
 		var value: String = front[corner]
 		if value == "never":
 			continue
-		var piece := {"rect": Rect2(int(at[0]), int(at[1]), 16, 8), "depth": 1000, "height": 1000}
+		# Farther and higher than any cell.
+		var piece := {"rect": Rect2(int(at[0]), int(at[1]), 16, 8), "cell": Vector2i(31, 31), "height": 31}
 		if value != "always":
 			var parts := value.split(",")
-			var cell := Vector2i(int(parts[0]), int(parts[1]))
-			piece["depth"] = cell.x + cell.y
-			piece["height"] = int(parts[2]) if parts.size() > 2 else _heights.get(cell, 0)
+			piece["cell"] = Vector2i(int(parts[0]), int(parts[1]))
+			piece["height"] = int(parts[2]) if parts.size() > 2 else _heights.get(piece["cell"], 0)
 		_pieces.append(piece)
+		_piece_at[piece["rect"].position] = piece
 
 
 ## The units of the save that can take part.
@@ -255,8 +285,9 @@ func _apply(answer: Dictionary) -> void:
 		unit["info"] = units[i]
 		unit["cell"] = Vector2i(int(units[i]["cell"][0]), int(units[i]["cell"][1]))
 		unit["fallen"] = units[i]["hp"] <= 0
-		if unit["way"].is_empty():
-			unit["sprite"].look(FACINGS[int(units[i]["facing"])])
+		unit["walk"] = []
+		unit["spot"] = units[i]["spot"]
+		unit["sprite"].look(FACINGS[int(units[i]["facing"])])
 	_choices = _read(_battle.choices())
 
 
@@ -267,7 +298,7 @@ func _add_unit(info: Dictionary) -> void:
 	sprite.sprite = look["sprite"]
 	sprite.facing = FACINGS[int(info["facing"])]
 	sprite.never_turns = Assets.entry("data/jobs.json", "jobs", int(info["job"])).get("never_turns", false)
-	_units.append({"info": info, "cell": NOWHERE, "look": look, "sprite": sprite, "way": [], "moved": 0.0, "fallen": false, "busy": false, "held": null})
+	_units.append({"info": info, "cell": NOWHERE, "look": look, "sprite": sprite, "spot": info["spot"], "walk": [], "since": 0.0, "fallen": false, "busy": false, "held": null})
 
 
 ## The unit whose turn it is, or -1.
@@ -390,7 +421,8 @@ func _show_strike(event: Dictionary) -> void:
 	if way != Vector2i.ZERO:
 		sprite.look(Vector2i(signi(way.x), 0) if absi(way.x) >= absi(way.y) else Vector2i(0, signi(way.y)))
 	var weapon: Dictionary = Assets.entry("data/items.json", "items", int(event["weapon"])) if event["weapon"] > 0 else {}
-	var action := sprite.attack(weapon.get("type", ""), _level(to) - _level(from))
+	var rise := _level(target) - _level(unit)
+	var action := sprite.attack(weapon.get("type", ""), rise)
 	if event["reason"] != "fight":
 		_note(unit, event["reason"].capitalize(), Look.GOLD)
 	_act(unit, action)
@@ -399,20 +431,25 @@ func _show_strike(event: Dictionary) -> void:
 		held.sprite = int(weapon["attack_sprite"])
 		held.palette = weapon.get("attack_palette", "blue")
 		held.facing = sprite.facing
-		held.play("%02d" % (1 - signi(_level(to) - _level(from))), _time)
+		held.play("%02d" % (1 - signi(rise)), _time)
 		_units[unit]["held"] = held
 	var blow := sprite.moment(action, UnitSprite.BLOW)
 	await _pause(blow)
+	var left := maxf(sprite.moment(action) - blow, NOTE_TIME * 0.7)
 	if event["outcome"] == "hit":
 		var damage := int(event["damage"])
 		_act(target, UnitSprite.HIT)
 		var text := str(absi(damage)) + (" MP" if event["to_mp"] else "") + ("!" if event["critical"] else "")
 		_note(target, text, HEAL if damage < 0 else Color.WHITE)
 		if event["pushed"] != null:
-			_units[target]["cell"] = _cell(event["pushed"])
+			var there := _cell(event["pushed"])
+			var facing := FACINGS.find(_units[target]["sprite"].facing)
+			var way_there := _read(_battle.pushed(target, to, there, facing, event["fall"] > 0))
+			_units[target]["cell"] = there
+			left = maxf(left, _walk(target, way_there.get("walk", [])))
 	else:
 		_note(target, event["outcome"].capitalize(), Look.DIM)
-	await _pause(maxf(sprite.moment(action) - blow, NOTE_TIME * 0.7))
+	await _pause(left)
 	_rest(unit)
 	_rest(target)
 
@@ -424,32 +461,42 @@ func _unit_at(cell: Vector2i) -> int:
 	return -1
 
 
-func _level(cell: Vector2i) -> int:
-	return _heights.get(cell, 0) - (1 if _wet.get(cell, false) else 0)
+## How high a unit stands.
+func _level(unit: int) -> int:
+	return int(_units[unit]["spot"]["at"][1]) / LEVEL
 
 
-## Where a unit on this cell is drawn: the top corner of the cell's rhombus.
+## Where a place of the original's space is on the picture of the map (`0801DA88`).
+func _project(x: int, y: int, z: int) -> Vector2:
+	return Vector2(ORIGIN + Vector2i((x - z) >> 1, ((x + z) >> 2) - (y >> 1)))
+
+
+## The middle of a cell.
 func _place(cell: Vector2i) -> Vector2:
-	return Vector2(256 + 16 * (cell.x - cell.y), 256 - 8 * _level(cell) + 8 * (cell.x + cell.y))
+	return _project(cell.x * CELL + CELL / 2, _heights.get(cell, 0) * LEVEL, cell.y * CELL + CELL / 2)
+
+
+## Starts to show the pictures of a move or a push. Answers how many seconds it takes.
+func _walk(unit: int, pictures: Array) -> float:
+	if pace > 0.0:
+		_units[unit]["walk"] = pictures
+		_units[unit]["since"] = _time
+	return pictures.size() / UnitSprite.RATE
 
 
 ## The active unit walks to a blue cell.
 func move_to(to: Vector2i) -> void:
-	var unit := _units[turn()]
-	var way: Array = _choices["moves"]["%d,%d" % [to.x, to.y]]
-	if way.is_empty():
+	var unit := turn()
+	if _choices["moves"]["%d,%d" % [to.x, to.y]].is_empty():
 		return
-	var start: Vector2i = unit["cell"]
-	var answer := _read(_battle.go(to))
+	var answer := _read(_battle.go(to, _units[unit]["sprite"].step_now(_time)))
 	if answer.is_empty():
 		return
 	_busy = true
 	_set_mode("")
-	if pace > 0.0:
-		unit["way"] = [start] + way.map(func(cell: Array) -> Vector2i: return _cell(cell))
-		unit["moved"] = 0.0
-		await _pause(STEP_TIME * way.size())
-		unit["way"] = []
+	_units[unit]["cell"] = to
+	await _pause(_walk(unit, answer["walk"]))
+	_show_walk(_units[unit], true)
 	_apply(answer)
 	_busy = false
 	_set_mode("")
@@ -482,8 +529,7 @@ func click(cell: Vector2i) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	for unit in _units:
-		if unit["way"].size() > 1:
-			unit["moved"] += delta / STEP_TIME / maxf(pace, 0.01)
+		_show_walk(unit)
 	_notes = _notes.filter(func(note: Dictionary) -> bool: return _time - note["since"] < NOTE_TIME)
 	_canvas.queue_redraw()
 
@@ -491,8 +537,8 @@ func _process(delta: float) -> void:
 func _cell_at(point: Vector2) -> Vector2i:
 	var best := NOWHERE
 	for cell: Vector2i in _heights:
-		var off := (point - _place(cell) - Vector2(0, 8)).abs()
-		if off.x / 16.0 + off.y / 8.0 <= 1.0 and (best == NOWHERE or cell.x + cell.y > best.x + best.y):
+		var nearer := best == NOWHERE or cell.x + cell.y > best.x + best.y
+		if nearer and Geometry2D.is_point_in_polygon(point, _rhombus(cell)):
 			best = cell
 	return best
 
@@ -519,101 +565,226 @@ func _gui_input(event: InputEvent) -> void:
 				click(_cell_at(_canvas.transform.affine_inverse() * event.position))
 
 
+## The four corners of a cell on its ground, above any water.
 func _rhombus(cell: Vector2i) -> PackedVector2Array:
-	var top := _place(cell)
-	return [top, top + Vector2(16, 8), top + Vector2(0, 16), top + Vector2(-16, 8)]
+	var y: int = _heights.get(cell, 0) * LEVEL
+	var shape := PackedVector2Array()
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+		shape.append(_project((cell.x + corner.x) * CELL, y, (cell.y + corner.y) * CELL))
+	return shape
 
 
-## Colors a cell, all of it or the part inside a piece of the map that was drawn again.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for pen in _pens:
+			RenderingServer.free_rid(pen)
+
+
+## The canvas item for what comes next, over all that was drawn before.
+func _pen(material: Material = null) -> RID:
+	if _pens_used == 0 or material != _pen_material:
+		if _pens_used == _pens.size():
+			_pens.append(RenderingServer.canvas_item_create())
+			RenderingServer.canvas_item_set_parent(_pens[-1], _canvas.get_canvas_item())
+			RenderingServer.canvas_item_set_draw_index(_pens[-1], _pens_used)
+		_pens_used += 1
+		_pen_material = material
+		RenderingServer.canvas_item_set_material(_pens[_pens_used - 1], material.get_rid() if material else RID())
+	return _pens[_pens_used - 1]
+
+
+func _turn_colors() -> void:
+	var turned := int(_time * UnitSprite.RATE / COLOR_TIME)
+	var colors := PackedVector3Array()
+	colors.resize(16)
+	for i in BLUES.size():
+		colors[2 + i] = _color(BLUES[(i + turned) % BLUES.size()])
+		colors[9 + i] = _color(REDS[posmod(i - turned, REDS.size())])
+	_marks.set_shader_parameter("colors", colors)
+	_front_marks.set_shader_parameter("colors", colors)
+
+
+func _color(gba: int) -> Vector3:
+	return Vector3(gba & 31, gba >> 5 & 31, gba >> 10 & 31) / 31.0
+
+
+## Colors the quarters of a cell that go under the front layer of the map, or those over it. With `part`, only what is
+## in that piece of the map, which was drawn again: it is as large as a quarter and lies on the same grid.
+func _fill(cell: Vector2i, quarter: Rect2, under: bool, part := Rect2()) -> void:
+	var sheet := Assets.texture("interface/en/unit_panel.png")
+	if not sheet or not _heights.has(cell):
+		return
+	var shape := _rhombus(cell)
+	var order := _order([cell.x * CELL + CELL / 2, 0, cell.y * CELL + CELL / 2])
+	for side: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var at := Rect2(Vector2(shape[3].x if side.x > 0 else shape[0].x, shape[0].y if side.y > 0 else shape[1].y), quarter.size)
+		if part.has_area() and at != part:
+			continue
+		# `0801E7A0`: a piece hides a cell that is not nearer and is lower.
+		var piece: Dictionary = _piece_at.get(at.position, {})
+		var hidden: bool = piece and _piece_order(piece) >= order and piece["height"] > _heights[cell]
+		if hidden == under:
+			# A negative size mirrors the picture.
+			RenderingServer.canvas_item_add_texture_rect_region(_pen(_front_marks if part.has_area() else _marks),
+				Rect2(at.position, at.size * side), sheet.get_rid(), quarter)
+
+
+## Draws the edge of a cell, or the part of it inside a piece of the map that was drawn again.
 func _mark(mark: Dictionary, part := Rect2()) -> void:
+	if mark.has("quarter"):
+		_fill(mark["cell"], mark["quarter"], false, part)
+		return
 	var shape := _rhombus(mark["cell"])
-	var edge := shape.duplicate()
-	edge.append(edge[0])
-	var shapes: Array[PackedVector2Array] = [shape]
-	var edges: Array[PackedVector2Array] = [edge]
+	shape.append(shape[0])
+	var edges: Array[PackedVector2Array] = [shape]
 	if part.has_area():
-		if not part.intersects(Rect2(shape[0] - Vector2(16, 0), Vector2(32, 16))):
-			return
 		var box := PackedVector2Array([part.position, Vector2(part.end.x, part.position.y), part.end, Vector2(part.position.x, part.end.y)])
-		shapes = Geometry2D.intersect_polygons(shape, box)
-		edges = Geometry2D.intersect_polyline_with_polygon(edge, box)
-	if mark.has("fill"):
-		for one in shapes:
-			if part.has_area():
-				# Only where the piece hides what is below it: the rest still has its color.
-				var at := PackedVector2Array()
-				for point in one:
-					at.append(point / _front_shape.get_size())
-				_canvas.draw_polygon(one, [mark["fill"]], at, _front_shape)
-			else:
-				_canvas.draw_colored_polygon(one, mark["fill"])
+		edges = Geometry2D.intersect_polyline_with_polygon(shape, box)
 	for one in edges:
-		_canvas.draw_polyline(one, mark["edge"], 1.0)
+		RenderingServer.canvas_item_add_polyline(_pen(), one, [mark["edge"]], 1.0)
 
 
 func _draw_field() -> void:
+	for pen in _pens:
+		RenderingServer.canvas_item_clear(pen)
+	_pens_used = 0
 	if not _back:
 		return
-	_canvas.draw_texture(_back, Vector2.ZERO)
-	if _front:
-		_canvas.draw_texture(_front, Vector2.ZERO)
-	var color := Color(1.0, 0.25, 0.2) if _mode == "fight" else Color(0.15, 0.45, 1.0)
-	var edge := Color(color.lerp(Color.WHITE, 0.6), 0.9)
+	_turn_colors()
 	var marks: Array[Dictionary] = []
 	for cell: Vector2i in _range:
-		marks.append({"cell": cell, "fill": Color(color, 0.55), "edge": edge})
-	if turn() >= 0 and not _busy:
-		marks.append({"cell": _units[turn()]["cell"], "edge": Color.WHITE})
+		marks.append({"cell": cell, "quarter": RED_CELL if _mode == "fight" else BLUE_CELL})
+	RenderingServer.canvas_item_add_texture_rect(_pen(), Rect2(Vector2.ZERO, _back.get_size()), _back.get_rid())
+	for mark in marks:
+		_fill(mark["cell"], mark["quarter"], true)
+	if _front:
+		RenderingServer.canvas_item_add_texture_rect(_pen(), Rect2(Vector2.ZERO, _front.get_size()), _front.get_rid())
 	if _heights.has(_hover):
 		marks.append({"cell": _hover, "edge": Look.GOLD})
 	for mark in marks:
 		_mark(mark)
-	var shown: Array[Dictionary] = []
-	for unit in _units:
-		shown.append(_where(unit))
-	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
-	for one in shown:
-		var sprite: UnitSprite = one["unit"]["sprite"]
-		sprite.sprite = one["unit"]["look"]["wet_sprite" if one["wet"] else "sprite"]
-		sprite.draw(_canvas, one["place"], _time, one["unit"]["held"])
-		if not _front:
-			continue
-		var body := Rect2(one["place"] + Vector2(-16, -32), Vector2(32, 48))
-		for piece in _pieces:
-			if piece["depth"] >= one["depth"] and piece["height"] > one["height"] and body.intersects(piece["rect"]):
-				_canvas.draw_texture_rect_region(_front, piece["rect"], piece["rect"])
-				for mark in marks:
-					_mark(mark, piece["rect"])
+	var active: Array = _units[turn()]["spot"]["at"] if turn() >= 0 and not _busy else []
+	if active:
+		_draw_mirrored(RING, active, marks)
+	var shown := _units.duplicate()
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _order(a["spot"]["at"]) < _order(b["spot"]["at"]))
+	for unit: Dictionary in shown:
+		var spot: Dictionary = unit["spot"]
+		var sprite: UnitSprite = unit["sprite"]
+		sprite.sprite = unit["look"]["wet_sprite" if spot["wet"] else "sprite"]
+		if _has_shadow(unit):
+			_draw_shadow(unit, marks)
+		var at: Array = spot["at"]
+		var taken := sprite.draw(_pen(), _project(int(at[0]), int(at[1]), int(at[2])), _time, unit["held"])
+		_cover(taken, at, marks)
+	if active:
+		var place := _project(int(active[0]), int(active[1]), int(active[2]))
+		var rise: int = GEM_RISE[int(_time * UnitSprite.RATE / 2.0) % GEM_RISE.size()]
+		_draw_mark(Rect2(place - Vector2(GEM_SIDE, rise), GEM.size), GEM)
 	var font := ThemeDB.fallback_font
 	for note in _notes:
 		var age: float = (_time - note["since"]) / NOTE_TIME
 		var width := font.get_string_size(note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		var at: Vector2 = _where(_units[note["unit"]])["place"] + Vector2(-width / 2.0, -30.0 - 10.0 * age)
-		_canvas.draw_string_outline(font, at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0.05, 0.08, 0.14))
-		_canvas.draw_string(font, at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, note["color"])
+		var at: Vector2 = _note_place(_units[note["unit"]]) + Vector2(-width / 2.0, -10.0 * age)
+		font.draw_string_outline(_pen(), at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0.05, 0.08, 0.14))
+		font.draw_string(_pen(), at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, note["color"])
 
 
-## Place, depth and height of a unit now, also between two cells.
-func _where(unit: Dictionary) -> Dictionary:
-	var cell: Vector2i = unit["cell"]
-	var way: Array = unit["way"]
-	if way.size() < 2:
+func _note_place(unit: Dictionary) -> Vector2:
+	var at: Array = unit["spot"]["at"]
+	return _project(int(at[0]), int(at[1]), int(at[2])) - Vector2(0, NOTE_HEIGHT)
+
+
+## What is nearer is drawn later (`0801DA88`).
+func _order(at: Array) -> int:
+	return int(at[0]) + int(at[2])
+
+
+func _piece_order(piece: Dictionary) -> int:
+	return (piece["cell"].x + piece["cell"].y) * CELL + CELL
+
+
+func _has_shadow(unit: Dictionary) -> bool:
+	return unit["sprite"].action not in OWN_SHADOW and int(unit["info"]["character"]) not in NO_SHADOW
+
+
+func _draw_shadow(unit: Dictionary, marks: Array[Dictionary]) -> void:
+	var info: Dictionary = unit["info"]
+	var race: String = Assets.entry("data/ability_lists.json", "jobs", int(info["job"])).get("race", "")
+	var half := SMALL_SHADOW if race in PEOPLE or int(info["character"]) in SMALL else LARGE_SHADOW
+	var at: Array = unit["spot"]["at"]
+	_draw_mirrored(half, [at[0], unit["spot"]["ground"], at[2]], marks)
+
+
+func _draw_mark(place: Rect2, part: Rect2) -> void:
+	var sheet := Assets.texture("interface/field_marks.png")
+	if sheet:
+		RenderingServer.canvas_item_add_texture_rect_region(_pen(), place, sheet.get_rid(), part)
+
+
+## Draws a left half and its mirror around a place of the map.
+func _draw_mirrored(half: Rect2, at: Array, marks: Array[Dictionary]) -> void:
+	var place := _project(int(at[0]), int(at[1]), int(at[2]))
+	var left := Rect2(place - Vector2(half.size.x, half.size.y / 2.0), half.size)
+	_draw_mark(left, half)
+	# A negative width mirrors the picture.
+	_draw_mark(Rect2(Vector2(place.x, left.position.y), half.size * Vector2(-1, 1)), half)
+	_cover(Rect2(left.position, half.size * Vector2(2, 1)), at, marks)
+
+
+## Draws again the pieces of the map that hide what stands at `at` and took this part of the canvas.
+func _cover(taken: Rect2, at: Array, marks: Array[Dictionary]) -> void:
+	if not _front:
+		return
+	for piece in _pieces:
+		if taken.intersects(piece["rect"]) and _hides(piece, at):
+			RenderingServer.canvas_item_add_texture_rect_region(_pen(), piece["rect"], _front.get_rid(), piece["rect"])
+			for mark in marks:
+				_mark(mark, piece["rect"])
+
+
+## Whether a piece of the front layer is before a unit (`0801FAC4`, `0801F880`). The original decides for each part of
+## a sprite with the first piece that it meets, here each piece decides for itself.
+func _hides(piece: Dictionary, at: Array) -> bool:
+	var of: Vector2i = piece["cell"]
+	var order := _piece_order(piece)
+	if order < _order(at) or int(at[1]) / LEVEL >= piece["height"]:
+		return false
+	var cell := Vector2i(int(at[0]) / CELL, int(at[2]) / CELL)
+	var ground: int = _heights.get(cell, 0)
+	var behind := [cell - Vector2i(1, 0), cell - Vector2i(0, 1)].filter(func(near: Vector2i) -> bool: return _heights.has(near))
+	if order == _order(at) and of != cell:
+		for near: Vector2i in behind:
+			if absi(near.x - of.x) + absi(near.y - of.y) <= 1 and _heights[near] >= ground:
+				return false
+	# The original also looks at the cell after both, but takes the height of the second again.
+	for near: Vector2i in [cell + Vector2i(1, 0), cell + Vector2i(0, 1)]:
+		if _heights.get(near, 0) > ground:
+			return true
+	return not (of in behind and _heights[of] > ground)
+
+
+## Goes on with the pictures of a move. The last one stays.
+func _show_walk(unit: Dictionary, ended := false) -> void:
+	var walk: Array = unit["walk"]
+	var sprite: UnitSprite = unit["sprite"]
+	if walk.is_empty():
 		if not unit["busy"]:
-			unit["sprite"].play(_rest_action(unit), -1.0)
-		return {"unit": unit, "place": _place(cell), "depth": float(cell.x + cell.y), "height": _level(cell), "wet": _wet.get(cell, false)}
-	var step := mini(int(unit["moved"]), way.size() - 2)
-	var part: float = clampf(unit["moved"] - step, 0.0, 1.0)
-	var from: Vector2i = way[step]
-	var to: Vector2i = way[step + 1]
-	# A leap goes on two cells at once.
-	unit["sprite"].look((to - from).sign())
-	unit["sprite"].play(UnitSprite.WALKING, -1.0)
-	var place := _place(from).lerp(_place(to), part)
-	if _level(from) != _level(to) or (to - from).length_squared() > 1:
-		place.y -= sin(part * PI) * 8.0
-	var now := to if part > 0.5 else from
-	return {"unit": unit, "place": place, "depth": lerpf(from.x + from.y, to.x + to.y, part),
-		"height": maxi(_level(from), _level(to)), "wet": _wet.get(now, false)}
+			sprite.rest(_rest_action(unit), _time)
+		return
+	var now := int((_time - unit["since"]) / maxf(pace, 0.01) * UnitSprite.RATE)
+	ended = ended or now >= walk.size()
+	var picture: Dictionary = walk[-1 if ended else now]
+	unit["spot"] = picture
+	var step := -1 if picture["step"] == null else int(picture["step"])
+	sprite.pose(picture["action"], FACINGS[int(picture["facing"])], step, int(picture["time"]), _time)
+	if not ended:
+		return
+	unit["walk"] = []
+	if picture["action"] == UnitSprite.STANDING:
+		# The feet go on from where they are.
+		sprite.rest(UnitSprite.STANDING, _time, maxi(step, 0))
+		unit["busy"] = false
 
 
 ## How a unit stands when it does nothing.

@@ -6,6 +6,9 @@
 //! - `reset`: back to the saved state
 //! - `w ADDR BYTES`: writes memory
 //! - `r ADDR LENGTH`: prints memory
+//! - `d ADDR OFFSET LENGTH`: the same from the address stored there
+//! - `f FRAMES KEYS`: plays frames with these keys held, as in the keypad register (3ff is none)
+//! - `p FILE`: writes the picture on the screen as PPM
 //! - `c FUNCTION R0 R1 R2 R3 [STACK ...]`: calls it in System mode without interrupts and prints R0
 use gba_core::{ffta_rom, Machine};
 use gba_core::bus::Bus;
@@ -76,6 +79,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let [at, length] = numbers(1)?[..] else { return Err("r ADDR LENGTH".into()) };
                 let text: String = (at..at + length).map(|a| format!("{:02x}", m.bus.read8(a))).collect();
                 println!("{text}");
+            }
+            Some("d") => {
+                let [pointer, offset, length] = numbers(1)?[..] else { return Err("d ADDR OFFSET LENGTH".into()) };
+                let at = m.bus.read32(pointer).wrapping_add(offset);
+                let text: String = (at..at + length).map(|a| format!("{:02x}", m.bus.read8(a))).collect();
+                println!("{text}");
+            }
+            Some("f") => {
+                let [frames, keys] = numbers(1)?[..] else { return Err("f FRAMES KEYS".into()) };
+                m.bus.keys = keys as u16;
+                for _ in 0..frames {
+                    m.bus.frame_ready = false;
+                    for _ in 0..STEPS {
+                        m.step();
+                        if m.bus.frame_ready {
+                            break;
+                        }
+                    }
+                }
+            }
+            Some("p") if words.len() == 2 => {
+                let mut image = b"P6 240 160 255\n".to_vec();
+                for &color in &m.bus.framebuffer[..240 * 160] {
+                    image.extend([color & 31, color >> 5 & 31, color >> 10 & 31].map(|v| (v << 3) as u8));
+                }
+                std::fs::write(words[1], image)?;
             }
             Some("c") => println!("{:08x}", call(&mut m, &numbers(1)?)?),
             _ => return Err(format!("unknown command: {line}").into()),

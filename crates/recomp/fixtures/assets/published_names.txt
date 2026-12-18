@@ -1378,3 +1378,5 @@ world map file: regions
 world map file: three_alike
 world map file: two_alike
 world map file: two_and_two
+jobs.never_turns = flag at 31:1 width 1
+jobs.throws_snowballs = flag at 31:2 width 1

@@ -114,8 +114,31 @@ func _run() -> void:
 			await field.click(field._units[field.turn()]["cell"] + Vector2i(0, 1))
 	_check(field._state.get("won") != null, "the battle ends after %d blows, won: %s" % [blows[0], field._state.get("won")])
 	await _shot("end")
-	# The same battle at its real pace, for one blow.
+	# The same battle at its real pace, for the longest way and one blow.
+	field.deploy()
+	await field.begin()
+	var places := {}
+	var walker := {}
+	# Who teleports is just there, so then the next one tries.
+	for i in field._units.size():
+		walker = field._units[field.turn()]
+		var moves: Dictionary = field._choices["moves"]
+		var far: String = moves.keys().reduce(func(a: String, b: String) -> String: return a if moves[a].size() >= moves[b].size() else b)
+		field.pace = 1.0
+		field.move_to(field._cell(far.split(",")))
+		while field._busy:
+			if places.size() % 30 == 0:
+				await _shot("walk_%d" % (places.size() / 30))
+			places[walker["spot"]["at"]] = true
+			await process_frame
+		field.pace = 0.0
+		if places.size() > 0:
+			break
+		field._set_mode("wait")
+		await field.click(walker["cell"] + Vector2i(0, 1))
 	field.pace = 1.0
+	var end: Array = walker["info"]["spot"]["at"]
+	_check(places.size() > 8 and walker["spot"]["at"] == end and walker["walk"].is_empty(), "a unit walks through %d places" % places.size())
 	field.deploy()
 	field._show_strike({"event": "strike", "unit": field._units.size() - 1, "target": 0, "weapon": 1, "reason": "fight",
 		"outcome": "hit", "damage": 12, "to_mp": false, "critical": true, "pushed": null, "fall": 0, "drained": 0})

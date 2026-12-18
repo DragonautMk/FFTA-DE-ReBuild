@@ -7,6 +7,7 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
 
 - Reads the save of the normal game, USA or Europe, and converts it into its own format.
 - Shows the clan: portraits, status, equipment, abilities with their AP, and items.
+- Places and moves the units as the original does, picture by picture: steps, jumps, flights, pushes and shadows.
 - Plays the battle of any mission with units of the save: choose who takes part, then move, Fight and wait until one
   side wins. Units, turn order, ranges, chances, damage, reactions, statuses and experience follow the
   [rules of the original](../docs/battle_rules.md), which were compared with it on thousands of random cases.
@@ -15,6 +16,8 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
 
 Missing: abilities, items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
 music and sound.
+
+The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. Who teleports just appears there.
 
 ## Start it
 
@@ -67,6 +70,13 @@ main workspace, then the same cases in `ffta-engine`:
 cargo build --release -p gba-core --example ffta_call
 python3 godot/tools/compare_fight.py target/release/examples/ffta_call stage/godot/target/release/ffta-fight \
   EXPORTED-ASSETS ROM STATE 2000
+```
+
+`compare_walk.py` does the same with the pictures of moves: places, directions and steps.
+
+```sh
+python3 godot/tools/compare_walk.py stage/cargo-host/release/examples/ffta_call stage/godot/target/release/ffta-walk \
+  ASSETS ROM STATE 300
 ```
 
 `project/tests/walk_through.gd` goes through all the screens. It also plays a battle to its end. It needs exported assets in `FFTA_ASSETS` and a save in

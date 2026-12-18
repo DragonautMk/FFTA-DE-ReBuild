@@ -10,6 +10,8 @@ meant to be exact. The optional [Godot version](../godot/README.md) follows this
 | Clock and what ends with it | [turns.rs](../godot/engine/src/turns.rs) | 8,000 and more random turns equal |
 | Fight | [battle.rs](../godot/engine/src/battle.rs), [rules.rs](../godot/engine/src/rules.rs), [flight.rs](../godot/engine/src/flight.rs) | 20,000 and more random fights equal |
 | Move | [field.rs](../godot/engine/src/field.rs) | 30 of 33 saved battles, see [maps](rom_data_maps.md) |
+| Walking, jumps, flights and pushes | [walk.rs](../godot/engine/src/walk.rs) | Each picture of 9,500 and more random moves equal |
+| Places, shadows and colored cells | [screen.rs](../godot/engine/src/screen.rs), [field_screen.gd](../godot/project/scripts/field_screen.gd) | By eye and by pixel on one saved battle |
 
 Read in the code only, without a comparison: what a turn starts with, who gains experience for several targets, the
 order of Auto-Life and level up, and who wins.
@@ -155,6 +157,60 @@ They are part of the rules, and the rebuild keeps them.
 `080D10FC`: `10 + 2 * (level of the target - own level)`, from 1 to 100, for a blow that hits. With several targets the
 best counts. Whoever strikes back learns too. 100 gives a level and starts from 0 again, whatever was left over. Jobs
 above 82 learn nothing. The sum stops at 99 on level 50.
+
+## Space
+
+Units move in a space of their own. A cell is 32 wide, a step of height 16, and a unit stands in the middle of its cell:
+`X = 32x + 16`, `Y = 16 * height`, `Z = 32y + 16` (`0809D580`; a figure has them at `+8`, `+0A` and `+0C`). `0801DA88`
+finds the place on the 512x512 picture of the map:
+
+```text
+across = (X - Z) / 2 + 256        down = (X + Z) / 4 - Y / 2 + 256        order = X + Z
+```
+
+256 is the same for all maps: `0801BAF0` passes 32 squares of 8 pixels to the loader `0801AE88`. The point is where the feet are. The
+pictures of a [sprite](asset_pack.md#change-a-sprite) are drawn there, moved by `at` of the step.
+
+- **Height**: that of the cell. Only a unit of class `wade` stands one step lower in water (`08135858`).
+- **In water**: the wet sprite shows while the cell is water, the class is `wade`, the unit is lower than the cell, and the action is not
+  22, flying (`0809B11C`).
+- **Order**: the larger is drawn later.
+- **Behind the map**: a [piece of the front layer](rom_data_maps.md) hides a part of a sprite if its own cell is not farther and is higher
+  than the unit. `0801FAC4` then looks at the cells around the unit. With the same order, and another cell, the piece does not hide the
+  unit when the cell before it in x or y touches the piece and is at least as high as its own. It hides it when one of the two
+  cells after is higher than its own. Otherwise it hides it, unless the piece belongs to a cell before that is higher. The
+  original decides once for each part of a sprite. The Godot version decides for each piece, so a part can be hidden in part.
+
+**Shadow** (`0809B61C`). Actions 0, 3, 4 and 50 have it in their pictures. For the others it is drawn on the ground of the cell below the unit, or 48 above
+the feet of another unit there, if the first is higher than that. Characters 31 and 64 to 70 have none. `0809D80C` gives the small one
+to people (byte 6 of the job is 1) and to characters 6, 14, 18, 23, 30, 57 to 63 and 75. The export has no byte 6, so the
+Godot version goes by the race of the job. Only the seven jobs of the school, 90 to 96, then get the wrong size.
+
+**Active unit** (`08026490`). A ring under it, and a gem 40 to 46 pixels above the ground that goes round its 21 heights in 42 pictures.
+
+**Colored cells** (`0801E7A0`, `0801E080`). One quarter of 16x8 pixels, mirrored for the others, on the ground and above any water. A quarter goes
+under the front layer where a piece that is not farther is higher than the cell. The colors turn by one place every 8 pictures, and 14/16 of
+them are added to 9/16 of the map.
+
+## Moving
+
+One picture is a sixtieth of a second, exactly 280,896 cycles of 16,777,216 in a second. `0809EFA4` moves a unit along its way.
+
+- **Level**: 2 in each picture, so 16 pictures a cell. The unit does action 0, and the place decides which of the four steps shows
+  (`0809E838`). Action 1 is not for walking: only Adrammelech and Famfrit, characters 29, 32, 72 and 73, walk with it.
+- **One step up or down**: the same speed in an arc, with action 1. Before going down it waits for one picture.
+- **More than one step, or a leap over a cell**: it crouches for 8 pictures (action 23), springs for one (24), and flies in an arc, at
+  4 a picture in a leap. After a leap, or going up, it crouches again for 8. After a leap to another height it holds action 1 for 8 more.
+- **Arc**: a cubic spline through the start, a top and the end (`080084E4`, `08008734`). The top is 8 above the higher end, and 24 above both
+  when they are equal.
+- **Flying**: who can fly still walks, unless somebody blocks the way, there is water, or its jump is not enough for a step or for the
+  whole way (`0809E72C`). The flight is a uniform B-spline over marks above the highest cells (`080A3134`, `080A330C`,
+  `08007CE8`), at 3 a picture, 4 where it is steep. Over another unit the way is one step higher. After a leap the original
+  miscounts the cells and leaves out the last ones.
+- **Teleport**: no way at all. Its effect is not rebuilt yet.
+
+A **push** (`080A03EC`) goes 4 a picture to the next cell, then the unit falls: 0x99/256 faster in each picture. If the fall hurts, action 2
+starts again on the ground. Who flies or hovers, and is not petrified or stopped, comes down softly.
 
 ## Who wins
 

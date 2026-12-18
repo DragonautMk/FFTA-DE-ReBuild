@@ -75,13 +75,13 @@ struct FftaBattle {
 
 impl FftaBattle {
     fn state(&self, events: &[Event]) -> Value {
-        let units = self.battle.units.iter().zip(&self.people).map(|(u, who)| {
+        let units = self.battle.units.iter().zip(&self.people).enumerate().map(|(i, (u, who))| {
             json!({
                 "name": who.name, "character": who.character, "clan": who.clan, "job": u.job, "level": u.level,
                 "experience": u.experience, "hp": u.hp, "max_hp": u.max_hp, "mp": u.mp, "max_mp": u.max_mp,
                 "cell": u.cell, "facing": u.facing, "enemy": u.enemy, "guest": u.guest, "neutral": u.neutral,
                 "leader": u.leader, "goal": u.goal, "statuses": u.statuses.names(), "charge": u.charge,
-                "weapons": u.weapons(&self.battle.tables), "condition": u.condition(),
+                "weapons": u.weapons(&self.battle.tables), "condition": u.condition(), "spot": self.battle.stands(i),
             })
         });
         json!({ "events": events, "state": {
@@ -160,15 +160,35 @@ impl FftaBattle {
         }))
     }
 
+    /// Moves the active unit. The answer also has `walk`, every picture of the way there. `step` is the step of the
+    /// unit's action that is on the screen now.
     #[func]
-    fn go(&mut self, to: Vector2i) -> GString {
+    fn go(&mut self, to: Vector2i, step: i32) -> GString {
         answer(self.active(self.done.moved).and_then(|unit| {
-            if self.battle.go(unit, (to.x, to.y)).is_empty() {
+            let to = (to.x, to.y);
+            let way = self.battle.moves(unit).into_iter().find(|m| m.0 == to).map(|m| m.1).unwrap_or_default();
+            if way.is_empty() {
                 return Err("The unit cannot go there.".into());
             }
+            let walk = self.battle.walk(unit, self.people[unit].character, &way, step.clamp(0, 255) as u8);
+            self.battle.go(unit, to);
             self.done.moved = true;
-            Ok(self.state(&[]))
+            let mut state = self.state(&[]);
+            state["walk"] = json!(walk);
+            Ok(state)
         }))
+    }
+
+    /// `{"walk": [...]}`: every picture of a push that a `strike` told about. `facing` is where the unit looks.
+    #[func]
+    fn pushed(&self, unit: i32, from: Vector2i, to: Vector2i, facing: i32, hurt: bool) -> GString {
+        let unit = unit.max(0) as usize;
+        answer(if unit < self.battle.units.len() {
+            let facing = facing.clamp(0, 3) as u8;
+            Ok(json!({ "walk": self.battle.pushed(unit, (from.x, from.y), (to.x, to.y), facing, hurt) }))
+        } else {
+            Err("There is no such unit.".into())
+        })
     }
 
     #[func]

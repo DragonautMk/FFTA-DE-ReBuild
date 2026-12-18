@@ -27,7 +27,7 @@ The world map computes the palettes of its places: their colors are nowhere in t
 Not exported, because too few screens showed them: `395588` (Engage! and its burst), `71E644` (GET READY!), `71E5A4` (Mission and Engage
 with), `71E5CC` (the judgement screen), `71E590` (FORBIDDEN and RECOMMEND again), `3ADFB0` (MISSION CLEARED, stars), `71E5F4` (CANCEL),
 `71E608` (CARD), `71E66C` (Enter and Del), `71E6F8` (1P, 2P, ACCESS), and the streams at `3B0AB8` (sparks), `3B0D34` (CANCEL), `3B0F44` (hearts
-and balloons), `3B9430` (crests), `3BAC48` (START: OK), `3BA838`, `3BADE0` (keyboard), `476214` (large letters) and the full screens from
+and balloons), `3B9430` (`field_marks`: shadows, ring, gem, crests), `3BAC48` (START: OK), `3BA838`, `3BADE0` (keyboard), `476214` (large letters) and the full screens from
 `B6B434` on.
 
 ## E438 Additional European custom stream source plan
