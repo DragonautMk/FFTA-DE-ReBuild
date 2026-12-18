@@ -6,7 +6,7 @@ use crate::battle::Battle;
 use crate::field::{Cell, Field};
 use crate::rules::{part, towards, Random, Reaction, Support, Tables, Unit};
 use crate::save::{self, Save};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -27,7 +27,7 @@ const UNHURT: [&str; 2] = ["0054", "0058"];
 const DIRECTIONS: [&str; 4] = ["down_left", "up_left", "up_right", "down_right"];
 
 /// How a unit of a battle looks and is called, in the order of `Battle::units`.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Person {
     pub name: String,
     /// Entry of `data/characters.json`; 1 is nobody in particular.

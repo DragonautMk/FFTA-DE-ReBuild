@@ -48,6 +48,7 @@ pub mod portrait_assets;
 pub mod sprite_assets;
 pub mod status_assets;
 pub mod text_assets;
+pub mod visual_effect_assets;
 mod text_commands;
 pub mod fonts;
 pub mod name_keyboard;

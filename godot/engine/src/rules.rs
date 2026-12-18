@@ -5,12 +5,14 @@
 //! `tools/compare_rules.py` compares this file with the original functions.
 
 use crate::field::{Cell, Mover};
+use crate::walk::Effect;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The random numbers of the game. The same start gives the same battle.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Random(pub u32);
 
 impl Random {
@@ -50,7 +52,7 @@ statuses! {
 }
 
 /// A set of statuses, one bit each.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Statuses(pub u64);
 
 pub fn status_name(status: Status) -> &'static str {
@@ -89,7 +91,7 @@ impl Statuses {
 
 macro_rules! worn_abilities {
     ($kind:ident $($id:literal $name:ident $label:literal)*) => {
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         pub enum $kind { $($name = $id),* }
         impl $kind {
             /// By its name in `data/ability_lists.json`.
@@ -134,7 +136,7 @@ const REACTION_RULES: [(&str, Reaction); 15] = [
 ];
 
 /// How a unit takes damage of an element.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Affinity {
     Weak,
     #[default]
@@ -242,6 +244,8 @@ pub struct Tables {
     /// What each action does with statuses, by its name in `data/status_rules.json`.
     actions: BTreeMap<String, StatusRule>,
     reactions: [StatusRule; 16],
+    /// Only for the eyes. An older export does not have it.
+    pub teleport: Option<Effect>,
 }
 
 pub(crate) fn part(folder: &Path, file: &str, key: &str) -> Result<serde_json::Map<String, Value>, String> {
@@ -325,6 +329,11 @@ impl Tables {
             let rule = reactions.get(name).ok_or_else(|| format!("status_rules.json: no \"{name}\""))?;
             tables.reactions[reaction as usize] = StatusRule::read(rule);
         }
+        if folder.join("data/visual_effects.json").exists() {
+            let teleport = part(folder, "visual_effects.json", "effects")?.remove("teleport");
+            let read = teleport.map(serde_json::from_value).transpose();
+            tables.teleport = read.map_err(|e| format!("visual_effects.json: teleport: {e}"))?;
+        }
         Ok(tables)
     }
 }
@@ -339,7 +348,7 @@ impl Tables {
 }
 
 /// Percent that the mission items of a dispatched mission add to the player's side.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClanBonus {
     pub attack: i32,
     pub defense: i32,
@@ -347,7 +356,7 @@ pub struct ClanBonus {
     pub magic_resistance: i32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unit {
     /// Who the unit is, as a job: the same as `job` for ordinary units, a number without values of its own for the
     /// people of the story who can change job, and a job with its own values for the others.

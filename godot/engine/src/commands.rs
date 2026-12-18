@@ -31,13 +31,16 @@ impl Battle {
         free.map(|cell| (cell, Field::way(&reached, cell))).collect()
     }
 
-    /// Walks to one of `moves` and looks where the last step went. Answers the way, empty when it cannot.
+    /// Walks to one of `moves` and looks where the last step went, except for who teleports. Answers the way, empty when it cannot.
     pub fn go(&mut self, unit: usize, to: Cell) -> Vec<Cell> {
         let found = self.moves(unit).into_iter().find(|m| m.0 == to);
         let way = found.map(|m| m.1).unwrap_or_default();
         let from = if way.len() > 1 { way[way.len() - 2] } else { self.units[unit].cell };
         if let Some(&last) = way.last() {
-            self.units[unit].facing = towards(from, last);
+            // `0809EF30`: who teleports goes on looking where it looked.
+            if self.units[unit].mover(&self.tables).mode != "teleport" {
+                self.units[unit].facing = towards(from, last);
+            }
             self.units[unit].cell = last;
         }
         way

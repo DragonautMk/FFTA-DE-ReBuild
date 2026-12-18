@@ -1,12 +1,13 @@
 //! How a unit moves on the screen, one picture of the game (a sixtieth of a second) at a time.
 //!
 //! Translated from the original: `0809EFA4` walks, hops, leaps and flies, `080A03EC` pushes. Positions are those of
-//! the original too: a cell is 32 wide and a step of height is 16, see `docs/battle_rules.md`.
+//! the original too: a cell is 32 wide and a step of height is 16, see `docs/battle_rules.md`. `0809EF30` and
+//! `080E6E98` teleport.
 //! `tools/compare_walk.py` compares every picture with the original.
 
 use crate::field::{Cell, Field, Mover};
 use crate::rules::{towards, Status, Unit, FACINGS};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Width of a cell and height of a step in the space where the units move.
 pub const CELL: i32 = 32;
@@ -50,6 +51,72 @@ pub struct Pose {
     pub step: Option<u8>,
     /// Pictures since the action began.
     pub time: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light: Option<Light>,
+}
+
+/// What a teleport shows over the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Light {
+    /// How much of the colors of the unit is added to what is on the screen, and how much of the latter stays, in
+    /// sixteenths.
+    pub glow: [u8; 2],
+    /// Only the light is there, not the unit.
+    pub hidden: bool,
+    /// Animation of the effect, and pictures since it began.
+    pub shards: Option<(usize, u32)>,
+}
+
+/// An effect of `data/visual_effects.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct Effect {
+    pub animations: Vec<Animation>,
+    pub blends: Vec<Blend>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Animation {
+    pub start: u32,
+    pub steps: Vec<Shown>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Shown {
+    pub time: u32,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Blend {
+    pub from: [u8; 2],
+    pub steps: Vec<Mix>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Mix {
+    pub time: u32,
+    pub to: [u8; 2],
+}
+
+/// `080E4118`, `080E415C`: from one value to another in so many pictures, without the first value.
+fn fade(from: u8, to: u8, time: u32) -> impl Iterator<Item = u8> {
+    let (span, time) = (i32::from(from.abs_diff(to)), time as i32);
+    let (mut value, mut left) = (from, time / 2);
+    (0..time).map(move |_| {
+        left -= span;
+        while left < 0 {
+            left += time;
+            value = if to < from { value - 1 } else { value + 1 };
+        }
+        value
+    })
+}
+
+impl Blend {
+    /// The mix in each picture (`080D77C4`).
+    fn mixes(&self) -> Vec<[u8; 2]> {
+        let mut mixes = vec![self.from];
+        for step in &self.steps {
+            let [unit, rest] = mixes[mixes.len() - 1];
+            mixes.extend(fade(unit, step.to[0], step.time).zip(fade(rest, step.to[1], step.time)).map(|(a, b)| [a, b]));
+        }
+        mixes
+    }
 }
 
 /// The place of a unit that stands: the middle of its cell (`0809D580`).
@@ -75,13 +142,13 @@ struct Figure {
 
 impl Figure {
     fn new(at: [i32; 3], facing: u8, walking: &'static str) -> Self {
-        let pose = Pose { at, facing, action: walking, step: Some(0), time: 0 };
+        let pose = Pose { at, facing, action: walking, step: Some(0), time: 0, light: None };
         Self { pose, shown: Vec::new() }
     }
 
     /// `0809BA84`: the action starts again. `step` is where it stops, if it does not run.
     fn act(&mut self, action: &'static str, facing: u8, step: Option<u8>) {
-        self.pose = Pose { at: self.pose.at, facing, action, step, time: 0 };
+        self.pose = Pose { at: self.pose.at, facing, action, step, time: 0, light: None };
     }
 
     /// `08022FAC`. Crouching and springing have one step.
@@ -275,6 +342,8 @@ pub struct Walker<'a> {
     pub walking: &'static str,
     /// Another unit on a cell: whether it is in the way of one on foot. Friends that can move are not.
     pub blocked: &'a dyn Fn(Cell) -> Option<bool>,
+    /// What a teleport shows.
+    pub teleport: Option<&'a Effect>,
 }
 
 /// `0809DAB0`: Adrammelech and Famfrit walk with the action that the others use to hop.
@@ -541,10 +610,47 @@ impl Walk<'_> {
     }
 }
 
-/// Every picture of a move. `way` starts with where the unit stands. Who teleports is just there.
+/// Pictures without the unit between the end of the one effect and the start of the other. The original also waits for
+/// the camera to come and loads the effect.
+const AWAY: u32 = 2 * PAUSE;
+
+/// Every picture of a teleport. The unit stands still and goes on looking where it looked.
+fn teleport(facing: u8, [from, to]: [Stop; 2], effect: &Effect) -> Vec<Pose> {
+    let [goes, comes] = &effect.animations[..] else { return Vec::new() };
+    let [grows, fades] = &effect.blends[..] else { return Vec::new() };
+    let mut figure = Figure::new(place(from), facing, action::HOPPING);
+    figure.pose.step = Some(1);
+    let mixes: Vec<_> = grows.mixes().into_iter().chain(fades.mixes()).collect();
+    let turn = grows.mixes().len() as u32;
+    // `shards` begin at their own time, and may last longer than the light.
+    let shine = |figure: &mut Figure, i: usize, shards: &Animation, start: u32, hidden: &dyn Fn(u32) -> bool| {
+        let start = start + shards.start;
+        let end = start + shards.steps.iter().map(|step| step.time).sum::<u32>();
+        for time in 0..end.max(mixes.len() as u32) {
+            let glow = mixes[(time as usize).min(mixes.len() - 1)];
+            let shards = (start..end).contains(&time).then(|| (i, time - start));
+            figure.pose.light = Some(Light { glow, hidden: hidden(time), shards });
+            figure.show();
+        }
+    };
+    shine(&mut figure, 0, goes, turn, &|time| time >= turn);
+    figure.pose.at = place(to);
+    figure.pose.light = Some(Light { glow: [0, 16], hidden: true, shards: None });
+    figure.show_for(AWAY);
+    shine(&mut figure, 1, comes, 0, &|time| time < turn);
+    figure.act(action::STANDING, facing, None);
+    figure.show();
+    figure.shown
+}
+
+/// Every picture of a move. `way` starts with where the unit stands. Without the effect of `teleport`, who teleports is
+/// just there.
 pub fn walk(who: &Walker, way: &[Stop]) -> Vec<Pose> {
-    if way.len() < 2 || who.mover.mode == "teleport" {
+    if way.len() < 2 {
         return Vec::new();
+    }
+    if who.mover.mode == "teleport" {
+        return who.teleport.map_or(Vec::new(), |effect| teleport(who.facing, [way[0], way[way.len() - 1]], effect));
     }
     let figure = Figure::new(place(way[0]), who.facing, who.walking);
     let mut walk = Walk { who, way: way.to_vec(), at: 0, facing: who.facing, step: who.step.saturating_sub(1), figure };
@@ -661,7 +767,7 @@ mod tests {
         let field = Field::from_json(FIELD).unwrap();
         let mover = Mover { moves: 4, jump: 2, mode: mode.into(), class: "dry".into() };
         let walking = action::STANDING;
-        walk(&Walker { field: &field, mover: &mover, facing: 0, step: 0, walking, blocked: &|_| None }, way)
+        walk(&Walker { field: &field, mover: &mover, facing: 0, step: 0, walking, blocked: &|_| None, teleport: None }, way)
     }
 
     /// `tools/compare_walk.py` is the real test. This one only needs no ROM.
@@ -675,6 +781,25 @@ mod tests {
         assert!(hop.iter().any(|p| p.action == action::HOPPING && p.at[1] > 48));
         assert_eq!(hop.last().map(|p| (p.at, p.action)), Some(([80, 48, 16], action::STANDING)));
         assert!(pictures("teleport", &[((0, 0), 2), ((1, 0), 2)]).is_empty());
+    }
+
+    #[test]
+    fn the_light_of_a_teleport_grows_and_fades() {
+        // `080E415C` gave these values in the original.
+        let grown: Vec<u8> = fade(0, 16, 20).collect();
+        assert_eq!(grown, [1, 2, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 10, 11, 12, 13, 14, 14, 15, 16]);
+        assert_eq!(fade(16, 0, 20).collect::<Vec<_>>(), grown.iter().map(|v| 16 - v).collect::<Vec<_>>());
+        let animation = |time| Animation { start: 0, steps: vec![Shown { time }] };
+        let blend = |a, b| Blend { from: [a, 16], steps: vec![Mix { time: 20, to: [b, 16] }] };
+        let effect = Effect { animations: vec![animation(28), animation(24)], blends: vec![blend(0, 16), blend(16, 0)] };
+        let shown = teleport(1, [((0, 0), 2), ((2, 0), 3)], &effect);
+        assert_eq!(shown.len(), 21 + 28 + 16 + 21 + 21 + 1);
+        assert!(shown.iter().all(|p| p.facing == 1));
+        assert_eq!(shown.iter().position(|p| p.light.is_some_and(|l| l.hidden)), Some(21));
+        assert_eq!(shown[48].light.unwrap().shards, Some((0, 27)));
+        assert_eq!(shown[65 + 23].light, Some(Light { glow: [14, 16], hidden: false, shards: Some((1, 23)) }));
+        assert_eq!((shown[48].at, shown[49].at), ([16, 32, 16], [80, 48, 16]));
+        assert_eq!(shown.last().map(|p| (p.action, p.light)), Some((action::STANDING, None)));
     }
 
     #[test]

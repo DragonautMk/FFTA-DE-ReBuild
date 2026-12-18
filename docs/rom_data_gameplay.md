@@ -1094,9 +1094,10 @@ establish the contract. The following independent root1377a2→1377b0 points to
 These are separate from the earlier fourteen-byte special-unit source.
 
 Each row stores 48 two-bit values. The strict `metadata12` model keeps twelve
-fixed groups of four values0..3, IDs, offsets, bank order and exact92/16counts.
-No semantic label or foreign owner is inferred. Existing caller loops visit
-slots0..43; stored pairs44..47 retain every bit. Original code chooses the low
+groups of four values (0–3), IDs, offsets, bank order and counts of 92 and 16.
+The [reaction readers](#reaction-status-masks-eur) give the second bank's
+two bits distinct roles. Their loops visit slots 0–43. Stored pairs 44–47
+retain every bit. Original code chooses the low
 bit when the mode's low byte is zero and the high bit for any other low byte.
 Rows use the full32-bit input and slots retain signed/wrapping shift arithmetic;
 there is no local row/slot bound. A diagnostic None never supplies a guest
@@ -9739,6 +9740,145 @@ later effect processing.
 | 6 | 4 | 4 | A nonzero amount sets result mask 8 and stores the halfword at result `+0x24`. Zero jumps to `080A6E20` |
 | 7 | 1 | 1 | Continue at `080A6B3E` |
 | 8 | 1 | 1 | Exchange HP and MP, respecting their respective maxima |
+
+#### Reaction status masks (EUR)
+
+Unit byte `+0x3A` is the equipped reaction's **list index**. For a
+nonzero index, `080D0F28` uses bank `unit[6]` in the pointer table at
+`086DF4D4` and returns byte 4 of the indexed eight-byte row. Zero or
+a null unit yields zero. This reader assumes a valid selection. It
+does not check the row kind. The 74 kind-2 entries in the projected
+lists resolve to 15 reaction IDs. For example, human row 114, nu mou
+row 81 and moogle row 64 all give reaction 13 and English menu entry
+179 (`Damage > MP`).
+
+For a nonzero reaction ID and nonzero HP, `0813232C` calls `08137754`
+on the [status bytes](#status-flags-and-their-accessors-eur) at unit
+`+0xE8`. Status number `s` is bit `s % 8` of byte `+0xE8 + floor(s / 8)`.
+The reaction ID selects a 12-byte row at `086E78D4 + 12 × ID`.
+The two bits for status `s` start at bit `2 × (s % 4)` in row byte
+`floor(s / 4)`.
+
+- **Low bit, eligibility.** A set status with a zero low bit rejects
+  the reaction. All 15 reactions reject 0 (unnamed), 31 (Disable),
+  32 (Addle) and 43 (Controlled). The table lists additional blockers.
+- **High bit, removal.** When called, `081377FC` clears each status
+  with a set high bit via `080D12D8(unit, s, 0)`. This call is
+  separate from eligibility. Both loops stop after status 43.
+
+| Reaction ID and English name | Additional blockers | Cleared by the removal routine |
+|---|---|---|
+| 1 Last Quicken, 2 Last Haste | 6, 23, 27 | 14 |
+| 3 Last Berserk | 6, 11, 18, 23, 27 | 4, 12, 13, 14, 15, 19, 28, 29, 33 |
+| 4 Catch | 6, 8, 18, 23, 26 | 12, 14 |
+| 5 Reflex, 6 Block Arrows | 6, 23, 26 | 12, 14 |
+| 7 Strikeback, 8 Counter | 6, 15, 18, 23, 26 | 12, 14 |
+| 9 Return Fire, 10 Bonecrusher | 6, 8, 15, 18, 23, 26 | 12, 14 |
+| 11 Return Magic | 6, 7, 8, 15, 18, 23, 26, 27 | 12, 14 |
+| 12 Dragonheart | 6, 11, 18, 23, 26, 27 | 12, 14 |
+| 13 Damage > MP, 15 Absorb MP | None | 12 |
+| 14 Auto-Regen | 6, 11, 23, 26, 27 | 12, 14 |
+
+#### Damage to MP (EUR)
+
+With **Damage > MP** active and at least 1 MP, the selected branch
+charges the whole damage amount to MP. For example, with 60 HP,
+1 MP and an amount of 11, the write leaves 60 HP and 0 MP. The
+result records 11. No excess goes to HP here. Starting with 0 MP
+instead leaves 49 HP and 0 MP.
+
+Two stack words in `080A5AD0` explain the decision.
+
+| Stack offset (decimal) | Source and meaning |
+|---|---|
+| `SP + 756` | Per-target reaction enable value. The low byte of argument 4 is saved at `SP + 796` and copied at `080A5C1C`. Zero skips the lookup |
+| `SP + 780` | Current reaction ID, initially zero. The lookup at `080A5C26` supplies the equipped ID after HP and status checks. Later branches can clear or replace it |
+
+Both battle calls at `0809927C` and `080992D4` pass bit 1 of
+`02003C24` through `080AB940` to `080A7A5C`. The latter XORs it
+with 1 for the call at `080A7F72`. Thus a set bit disables the
+lookup on this route. The separate call at `080A81BA` passes 1.
+
+At target setup, `08132D6C` checks the unit's coordinates against
+the map window and requires a nonzero first cell byte. Unit byte
+`+0xFD` equal to 2 also requires mask 2 clear in the second cell
+byte. A failed check, ability 265 or identical source and target
+actor pointers clears the reaction ID. For a nonzero ability,
+IDs 5, 7 and 9 clear both words. On the checked throw path,
+`080A66D0` clears the ID when source and target have the same
+`+0x28 & 0x8000` value.
+
+At `080A67EE`, conversion requires all of the following.
+
+1. The enable word is nonzero and the current reaction ID is 13.
+2. Result halfword `+0x0C` has mask `0x40` clear. Ability selector
+   17 returns zero (`ignore_reaction`, bit 6 of ability byte `+0x10`).
+3. The [amount class](#effect-amounts-and-unit-writes-eur) is 1,
+   target MP is nonzero and the signed amount is nonnegative.
+
+The code changes the local class to 2 at `080A6828`. A positive
+amount also sets mask `0x80` in the result word at `+0x10`. Zero
+still selects the MP branch without setting that mask, including
+when the [Llednar check](#llednar-and-the-effect-check-eur) has
+already zeroed the amount. The MP branch sets result mask 2 at
+`+0x0C`, stores the amount at `+0x20` and bounds the new MP by
+zero and maximum MP. The result row starts at action context
+`+0x20 + 44 × target index`.
+
+Local `dref2-mp-` units `statuses-vfymcgth`, `gates2-y4b4mi0n`,
+`route3-zuwg4fng` and `caller-kcxcyvwj` cover the reaction rows,
+status bits, map checks, argument paths and resource writes. The
+instruction models supply battle contexts, successful hit and
+applicability checks and controlled callback results. Caller fragments
+skip intervening scheduling. The removal dispatch is described below.
+Later effects and live play remain open.
+
+#### When reactions clear statuses (EUR)
+
+In `080A7A5C`, removal happens during setup of a follow-up action.
+The [removal mask](#reaction-status-masks-eur) alone does not establish
+that a reaction clears anything in play. For example, ID 13 (Damage > MP)
+has a mask for Conceal, but a queue entry with ID 13 skips removal.
+
+At `080A81E2`, the result index (`SP + 64`, decimal) is compared with
+the count byte at action context `+0x2C0`. The two paths interpret
+offset `+0x0E` differently.
+
+**While scanning results**, the fallback at `080A8810` reads a halfword
+from the current 44-byte result. Value 4 calls `081377FC` with ID 6
+(Block Arrows) at `080A8856`. Value 3 calls it with ID 7 (Strikeback)
+at `080A88C6` only if the reacting unit passes `080D10FC`. This check
+rejects zero HP, Petrify (6), Stop (23) or Sleep (26). Value 4 skips
+that check here. Both paths take coordinates from the previous actor,
+replace `SP + 116` with the result's actor pointer and clear Conceal and
+Boost on **that result actor's unit**.
+
+**Once the index reaches the count**, the dispatcher reads 16-byte
+entries through `SP + 108`. A null cursor or null first actor ends the
+scan. The append cursor at `SP + 112` starts at the same buffer.
+The writers at `080A852A`, `080A85E6` and `080A87D6` store the result
+actor at entry `+0`, a second actor at `+4`, coordinates at `+10/+11`
+(decimal), a follow-up code at `+12` and the reaction ID **byte** at
+`+14`. The table at `080A822C` dispatches on that ID.
+
+| Queued IDs | Checks before removal | Removal call |
+|---|---|---|
+| 8 Counter, 10 Bonecrusher | First unit passes `080D10FC`, second unit has HP | `080A82CC` |
+| 15 Absorb MP | Skips both checks | `080A82CC` |
+| 11 Return Magic | Low byte of `080B8518(first unit, second unit, ability, 0)` is nonzero, second unit has HP, first passes `080D10FC` | `080A834E` |
+| 1–3, 12, 14 | Second unit has HP, first passes `080D10FC`. The writer stores the same actor twice | `080A834E` |
+| 4–7, 9, 13 and IDs outside 1–15 | Advance without removal | None |
+
+Both calls operate on the first actor's unit. Appending leaves its
+statuses intact. The reader advances by 16 even on rejection. Successful
+setup clears `0200F890`, selecting the return to `080A7BFA` at `080A89B2`.
+
+Local `dref2-clear-writers-pg2j44uz` checked 136 queue cases, 40 result
+cases, two end conditions and nine writer-to-reader paths. The EUR
+instruction model uses synthetic units and controlled returns for
+`081326CC`, `080D07A4`, `080B8518` and `08132D60`. It enters the writers
+after selection. Which battles reach each writer, the full Return Magic
+predicate and later scheduling remain unverified.
 
 #### Llednar and the effect check (EUR)
 

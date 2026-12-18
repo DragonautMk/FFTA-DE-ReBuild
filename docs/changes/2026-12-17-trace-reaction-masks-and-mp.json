@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "trace-reaction-masks-and-mp",
+  "title": "Explain reaction status masks and Damage > MP",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Identify both status bits for all 15 reactions, trace the caller and target-specific enable and reaction words, and document the HP to MP switch and its zero and overflow cases."
+  ],
+  "validation": [
+    "dref2-mp- units statuses-vfymcgth, gates2-y4b4mi0n, route3-zuwg4fng and caller-kcxcyvwj PASS. Retained 84dzj8nr, pwb0s2z1, dqp2oahg and y19_j6wz for corrected model counter, branch endpoint and helper selection."
+  ],
+  "limitations": [
+    "Selected original instructions on synthetic RAM, supplied hit acceptance and amounts. Removal scheduling, later effects and gameplay remain open."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

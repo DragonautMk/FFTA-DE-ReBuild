@@ -243,7 +243,7 @@ fn unit(place: usize, bytes: &[u8], leader: &str, content: &Content) -> Option<U
 }
 
 /// Godot writes every number of a JSON text as `19.0`. A save has only whole ones.
-fn whole_numbers(value: &mut Value) {
+pub fn whole_numbers(value: &mut Value) {
     match value {
         Value::Array(list) => list.iter_mut().for_each(whole_numbers),
         Value::Object(fields) => fields.values_mut().for_each(whole_numbers),

@@ -119,9 +119,12 @@ func _run() -> void:
 	await field.begin()
 	var places := {}
 	var walker := {}
-	# Who teleports is just there, so then the next one tries.
+	var lights := 0
+	var ended := true
+	# Who teleports has only two places, so then the next one tries.
 	for i in field._units.size():
 		walker = field._units[field.turn()]
+		places.clear()
 		var moves: Dictionary = field._choices["moves"]
 		var far: String = moves.keys().reduce(func(a: String, b: String) -> String: return a if moves[a].size() >= moves[b].size() else b)
 		field.pace = 1.0
@@ -130,15 +133,19 @@ func _run() -> void:
 			if places.size() % 30 == 0:
 				await _shot("walk_%d" % (places.size() / 30))
 			places[walker["spot"]["at"]] = true
+			if walker["spot"].has("light"):
+				lights += 1
+				if lights % 20 == 0 and lights <= 200:
+					await _shot("teleport_%d" % (lights / 20))
 			await process_frame
 		field.pace = 0.0
-		if places.size() > 0:
+		ended = ended and walker["spot"]["at"] == walker["info"]["spot"]["at"] and walker["walk"].is_empty() and not walker["spot"].has("light")
+		if places.size() > 2:
 			break
 		field._set_mode("wait")
 		await field.click(walker["cell"] + Vector2i(0, 1))
 	field.pace = 1.0
-	var end: Array = walker["info"]["spot"]["at"]
-	_check(places.size() > 8 and walker["spot"]["at"] == end and walker["walk"].is_empty(), "a unit walks through %d places" % places.size())
+	_check(places.size() > 8 and ended, "a unit walks through %d places, after %d pictures of teleports" % [places.size(), lights])
 	field.deploy()
 	field._show_strike({"event": "strike", "unit": field._units.size() - 1, "target": 0, "weapon": 1, "reason": "fight",
 		"outcome": "hit", "damage": 12, "to_mp": false, "critical": true, "pushed": null, "fall": 0, "drained": 0})

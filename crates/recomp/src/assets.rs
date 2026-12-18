@@ -7,6 +7,7 @@ use gba_core::rom_data::audio_assets::Audio;
 use gba_core::rom_data::font_assets::Font;
 use gba_core::rom_data::icon_assets::{self, Choice, Icons};
 use gba_core::rom_data::interface_assets::Interface;
+use gba_core::rom_data::visual_effect_assets::Effects;
 use gba_core::rom_data::item_assets;
 use gba_core::rom_data::ability_assets::{AbilityLists, Names};
 use gba_core::rom_data::battle_assets::Battles;
@@ -117,6 +118,7 @@ pub struct Dataset {
     maps: OnceCell<Maps>,
     map_pictures: OnceCell<Pictures>,
     interface: OnceCell<Interface>,
+    visual_effects: OnceCell<Effects>,
     audio: OnceCell<Audio>,
     /// The archive of the events, and the missions that start with each of them.
     events: OnceCell<(ScriptArchive, BTreeMap<usize, Vec<String>>)>,
@@ -227,6 +229,18 @@ impl Dataset {
             let _ = self.interface.set(Interface::new(packed.banks.iter().chain(&more.banks), byte)?);
         }
         Ok(self.interface.get().unwrap())
+    }
+    pub fn visual_effects(&self) -> Result<&Effects, String> {
+        if self.visual_effects.get().is_none() {
+            let programs = self.manifest.load(&self.directory, "graphics.blend-programs")?;
+            let mut spans = BTreeMap::new();
+            for id in ["graphics.tilemap-type2-transfers", "graphics.tilemap-type3-transfers", "graphics.physical-compact-obj-banks"] {
+                spans.extend(self.manifest.spans(&self.directory, id)?);
+            }
+            let byte = |at: u32| spans.range(..=at).next_back().and_then(|(start, bytes)| bytes.get((at - start) as usize).copied());
+            let _ = self.visual_effects.set(Effects::new(&programs, byte)?);
+        }
+        Ok(self.visual_effects.get().unwrap())
     }
     pub fn audio(&self) -> Result<&Audio, String> {
         if self.audio.get().is_none() {
@@ -464,6 +478,7 @@ impl Dataset {
             maps: OnceCell::new(),
             map_pictures: OnceCell::new(),
             interface: OnceCell::new(),
+            visual_effects: OnceCell::new(),
             audio: OnceCell::new(),
             events: OnceCell::new(),
         };
@@ -679,6 +694,12 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         if pictures.is_some() || details.is_some() {
             let (pictures, details) = (pictures.cloned().unwrap_or_default(), details.cloned().unwrap_or_default());
             parts.push(icons.build(&pictures, &details, &mut extension));
+        }
+    }
+    for (file, bytes) in &edits.visual_effects {
+        let original = asset_files::export_file(dataset, file).map_err(|e| vec![format!("{file}: {e}")])?.0;
+        if *bytes != original {
+            parts.push(Err(vec![format!("{file}: visual effects are only information and cannot be changed")]));
         }
     }
     if !edits.interface.is_empty() {

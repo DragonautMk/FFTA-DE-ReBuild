@@ -14,10 +14,23 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
 
 **The computer does not play yet: you also move the enemies.** A battle changes nothing in the save.
 
+During a battle, **Save battle** writes a separate checkpoint after the current
+animation finishes. **Load battle** restores it after starting the same mission.
+The checkpoint preserves the units, clan bonus, random generator, active unit
+and completed actions. It checks a SHA-256 fingerprint of the encounter and
+the seven data files used by the battle engine. The previous checkpoint is
+kept as a `.bak` file. A checkpoint cannot be taken during an animation.
+
+An isolated headless test restores a synthetic battle in a fresh process after
+a movement. Its next turn and random state match an uninterrupted run. Recovery
+after interrupted writes, real gameplay and cross-platform compatibility have
+not yet been verified.
+
 Missing: abilities, items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
 music and sound.
 
-The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. Who teleports just appears there.
+The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. The light of a
+teleport needs `data/visual_effects.json`; without it the unit just appears there.
 
 ## Start it
 
@@ -61,6 +74,18 @@ Tests:
 
 ```sh
 cargo test --manifest-path godot/Cargo.toml -p ffta-engine
+```
+
+The synthetic battle checkpoint test uses Godot from `stage/godot`, generates
+its own data and saves inside a validation unit, and starts two headless
+processes:
+
+```sh
+mkdir -p stage/godot-validation
+python3 scripts/validation_unit.py --root stage/godot-validation \
+  --name godot-checkpoint-fresh --protect godot/tools/test_battle_checkpoint.py \
+  --result result.json --reserve-gib 1 --evidence driver.py -- \
+  python3 "$PWD/godot/tools/test_battle_checkpoint.py" "$PWD"
 ```
 
 The comparisons of units, turns and fights run the original code of a ROM and a saved battle through an example of the

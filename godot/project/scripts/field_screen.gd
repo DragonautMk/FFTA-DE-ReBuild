@@ -9,6 +9,7 @@ const NOTE_TIME := 0.9
 const NOTE_HEIGHT := 38
 const NOWHERE := Vector2i(-1, -1)
 const HEAL := Color("#7be08a")
+const BATTLE_SAVE := "user://battle-checkpoint.json"
 ## The numbers of the rules for where a unit looks.
 const FACINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
 ## The space of the original, see "Space" in docs/battle_rules.md: the width of a cell and the height of a step.
@@ -70,6 +71,7 @@ var _pen_material: Material
 var _marks := ShaderMaterial.new()
 ## The same, only where the front layer of the map is.
 var _front_marks := ShaderMaterial.new()
+var _glow := ShaderMaterial.new()
 var _back: Texture2D
 var _front: Texture2D
 var _pieces: Array[Dictionary] = []
@@ -82,6 +84,7 @@ var _people: PanelContainer
 
 
 func _ready() -> void:
+	_glow.shader = preload("res://scripts/glow.gdshader")
 	for material: ShaderMaterial in [_marks, _front_marks]:
 		material.shader = preload("res://scripts/marks.gdshader")
 	_front_marks.set_shader_parameter("masked", true)
@@ -277,6 +280,59 @@ func _do(json: String) -> void:
 	_set_mode("")
 
 
+## Save only when events and animations have finished.
+func save_battle() -> void:
+	if _busy or _people or turn() < 0:
+		return
+	var result := _read(_battle.checkpoint())
+	if result.is_empty():
+		return
+	var temporary := BATTLE_SAVE + ".new"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if not file:
+		_facts.text = "Could not write the battle save."
+		return
+	file.store_string(JSON.stringify({"mission": mission, "battle": result}))
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error != OK:
+		_facts.text = "Could not finish writing the battle save."
+		return
+	var destination := ProjectSettings.globalize_path(BATTLE_SAVE)
+	if FileAccess.file_exists(BATTLE_SAVE):
+		error = DirAccess.copy_absolute(destination, destination + ".bak")
+		if error != OK:
+			_facts.text = "Could not back up the previous battle save."
+			return
+	error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), destination)
+	_facts.text = "Battle saved." if error == OK else "Could not replace the battle save."
+
+
+## The selected mission must match the one in the saved battle.
+func load_battle() -> void:
+	if _busy or _people:
+		return
+	var file := FileAccess.open(BATTLE_SAVE, FileAccess.READ)
+	if not file:
+		_facts.text = "No battle save is available."
+		return
+	var saved: Variant = JSON.parse_string(file.get_as_text())
+	if not saved is Dictionary or saved.get("mission") != mission or not saved.get("battle") is Dictionary:
+		_facts.text = "The battle save is invalid or belongs to another mission."
+		return
+	var answer := _read(_battle.restore_checkpoint(JSON.stringify(saved["battle"])))
+	if answer.is_empty():
+		return
+	_units.clear()
+	_notes.clear()
+	for unit: Dictionary in answer["state"]["units"]:
+		_add_unit(unit)
+	_apply(answer)
+	_set_mode("")
+	_facts.text = "Battle restored."
+
+
 func _apply(answer: Dictionary) -> void:
 	_state = answer.get("state", {})
 	var units: Array = _state.get("units", [])
@@ -343,6 +399,8 @@ func _set_mode(mode: String) -> void:
 		button.toggle_mode = true
 		button.button_pressed = mode == command[1]
 		_commands.add_child(button)
+	_commands.add_child(Look.button("Save battle", save_battle))
+	_commands.add_child(Look.button("Load battle", load_battle))
 
 
 func _cell(at: Variant) -> Vector2i:
@@ -672,11 +730,16 @@ func _draw_field() -> void:
 		var spot: Dictionary = unit["spot"]
 		var sprite: UnitSprite = unit["sprite"]
 		sprite.sprite = unit["look"]["wet_sprite" if spot["wet"] else "sprite"]
+		if spot.get("light", {}).get("hidden", false):
+			continue
 		if _has_shadow(unit):
 			_draw_shadow(unit, marks)
 		var at: Array = spot["at"]
 		var taken := sprite.draw(_pen(), _project(int(at[0]), int(at[1]), int(at[2])), _time, unit["held"])
 		_cover(taken, at, marks)
+	for unit: Dictionary in shown:
+		if unit["spot"].has("light"):
+			_draw_light(unit)
 	if active:
 		var place := _project(int(active[0]), int(active[1]), int(active[2]))
 		var rise: int = GEM_RISE[int(_time * UnitSprite.RATE / 2.0) % GEM_RISE.size()]
@@ -688,6 +751,28 @@ func _draw_field() -> void:
 		var at: Vector2 = _note_place(_units[note["unit"]]) + Vector2(-width / 2.0, -10.0 * age)
 		font.draw_string_outline(_pen(), at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color(0.05, 0.08, 0.14))
 		font.draw_string(_pen(), at, note["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, note["color"])
+
+
+## The shards of a teleport and, over everything, the light of the unit (`080E6E98`).
+func _draw_light(unit: Dictionary) -> void:
+	var light: Dictionary = unit["spot"]["light"]
+	var at: Array = unit["spot"]["at"]
+	var place := _project(int(at[0]), int(at[1]), int(at[2]))
+	var effect: Dictionary = Assets.table("data/visual_effects.json", "effects").get("teleport", {})
+	var sheet := Assets.texture("effects/teleport.png")
+	if light["shards"] != null and sheet:
+		var animation: Dictionary = effect["animations"][int(light["shards"][0])]
+		var time := int(light["shards"][1])
+		var size := Vector2(effect["frame_size"][0], effect["frame_size"][1])
+		for step: Dictionary in animation["steps"]:
+			time -= int(step["time"])
+			if time < 0:
+				var corner := place + Vector2(animation["at"][0], animation["at"][1]) - Vector2(effect["origin"][0], effect["origin"][1])
+				var frame := int(step["frame"])
+				_draw_part(Rect2(corner, size), sheet, Rect2(Vector2(frame % 16, frame / 16) * size, size))
+				break
+	_glow.set_shader_parameter("share", Vector2(light["glow"][0], light["glow"][1]) / 16.0)
+	unit["sprite"].draw(_pen(_glow), place, _time, unit["held"])
 
 
 func _note_place(unit: Dictionary) -> Vector2:
@@ -719,7 +804,11 @@ func _draw_shadow(unit: Dictionary, marks: Array[Dictionary]) -> void:
 func _draw_mark(place: Rect2, part: Rect2) -> void:
 	var sheet := Assets.texture("interface/field_marks.png")
 	if sheet:
-		RenderingServer.canvas_item_add_texture_rect_region(_pen(), place, sheet.get_rid(), part)
+		_draw_part(place, sheet, part)
+
+
+func _draw_part(place: Rect2, sheet: Texture2D, part: Rect2) -> void:
+	RenderingServer.canvas_item_add_texture_rect_region(_pen(), place, sheet.get_rid(), part)
 
 
 ## Draws a left half and its mirror around a place of the map.

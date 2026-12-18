@@ -5,6 +5,7 @@
 
 use crate::battle::{Battle, Event, Outcome};
 use crate::rules::{self, Status, Statuses};
+use serde::{Deserialize, Serialize};
 
 /// Charge that a unit needs before it may act.
 const READY: i32 = 1000;
@@ -41,7 +42,7 @@ const TOLD: [Status; 12] = [
 ];
 
 /// What a unit did in its turn.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Done {
     pub moved: bool,
     pub acted: bool,

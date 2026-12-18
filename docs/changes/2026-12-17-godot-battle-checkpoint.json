@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "godot-battle-checkpoint",
+  "title": "Save and restore Godot battle checkpoints",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add versioned settled-command battle snapshots preserving units, turn actions, bonus and RNG.",
+    "Fingerprint the encounter and seven battle data files, and verify content before checkpoint capture and restoration.",
+    "Expose checkpoint operations through the Godot bridge and add same-mission save and load controls, retaining the previous file as a backup.",
+    "Accept whole-number floats produced by Godot JSON while rejecting fractional integer fields."
+  ],
+  "validation": [
+    "Three synthetic engine tests and bridge compilation passed in godot-checkpoint-bridge-u1x93ez5, including a next-turn and RNG comparison, rejection without mutation and fingerprint changes.",
+    "An isolated headless Godot instance loaded the field script and bridge and rejected checkpoint capture before battle initialization in godot-checkpoint-headless2-o80z8xrb.",
+    "The first isolated import exited with a sandbox socket error, then the documented import retry passed.",
+    "Two isolated Godot processes with generated assets saved after moving, restored the same state, and reproduced the next turn and RNG; rejected incompatible content without mutation (godot-checkpoint-fresh-documented-as1nvw9o).",
+    "Four focused engine tests passed, including whole and fractional number handling (godot-checkpoint-numbers-6ts_oruq).",
+    "Initial fresh-process restore failed on floating-point JSON; fixed with existing whole-number conversion. Failed synthetic diagnostics remain at fresh2-kzvki_3d, fresh3-m16n2zh7, fresh4-p0ipm640 and fresh6-0d5zanjv."
+  ],
+  "limitations": [
+    "Only synthetic content was tested in the full UI round trip. Interrupted-write recovery, physical gameplay and Windows remain unverified. Checkpoints require settled actions and the selected mission.",
+    "The fingerprint checks exact bytes in seven data files and the encounter ID. It does not include graphical assets."
+  ],
+  "files": [
+    "godot/engine/src/battle_checkpoint.rs",
+    "godot/engine/src/lib.rs",
+    "godot/engine/src/rules.rs",
+    "godot/engine/src/turns.rs",
+    "godot/README.md",
+    "godot/Cargo.lock",
+    "godot/engine/Cargo.toml",
+    "godot/engine/src/roster.rs",
+    "godot/bridge/src/lib.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/engine/src/save.rs",
+    "godot/project/tests/battle_checkpoint.gd",
+    "godot/tools/test_battle_checkpoint.py"
+  ],
+  "references": [
+    "godot/README.md"
+  ]
+}

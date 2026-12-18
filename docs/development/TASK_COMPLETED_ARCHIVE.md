@@ -31371,3 +31371,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: EUR story and roster checks through selected hit and amount consumers. All 93 action rows, 211 descriptors, case 59 overrides, controlled HP, MP and JP writes and Omega callback.
 - Evidence: docs/rom_data_gameplay.md, docs/changes/2026-12-17-trace-effect-classes-and-llednar.json. Local dref2-ll- units okngk8l_, c_t6fill, lt48hpvb and 354vkse2 PASS.
 - Limits: Supplied raw amounts, eligibility, split randomness and entry state. No live scheduling, redirection, other callers or link session claim.
+
+### DREF2-04-MP
+
+- Outcome: completed
+- Verified criteria: EUR reaction enable and ID inputs, all 15 status masks, caller argument fragments and controlled HP to MP writes including zero and excess damage.
+- Evidence: docs/rom_data_gameplay.md, docs/changes/2026-12-17-trace-reaction-masks-and-mp.json. Local dref2-mp- units vfymcgth, y4b4mi0n, zuwg4fng and kcxcyvwj PASS. Retain model diagnostics 84dzj8nr, pwb0s2z1, dqp2oahg and y19_j6wz.
+- Limits: Supplied battle contexts, hit and callback results. Removal scheduling, subsequent effects and live play remain open.
+
+### DREF2-04-CLEAR
+
+- Outcome: completed
+- Verified criteria: four direct removal calls, local checks and affected unit, nine writer-to-reader paths. [Dispatch](../rom_data_gameplay.md#when-reactions-clear-statuses-eur).
+- Evidence: dref2-clear-win1-_o7iyk20, win2-wlpdd0m9, win3-mzh92ueu, verified-z9b3sus9 and writers-pg2j44uz PASS. Retained hirmlnti/ux26ovsp failed on an incorrect dispatch expectation corrected from the jump table.
+- Limits: synthetic inputs, four controlled helpers, writer admission and live play open. docs/changes/2026-12-17-trace-reaction-removal.json.

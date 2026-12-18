@@ -2,6 +2,7 @@
 //! tested and replayed without a window.
 
 pub mod battle;
+pub mod battle_checkpoint;
 pub mod cartridge;
 pub mod commands;
 pub mod content;

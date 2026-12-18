@@ -2,6 +2,7 @@
 
 use ffta_engine::{
     battle::{Battle, Event},
+    battle_checkpoint::{content_identity, BattleCheckpoint},
     cartridge,
     content::Content,
     roster::{Cast, Person},
@@ -71,6 +72,9 @@ struct FftaBattle {
     /// Whose turn it is, and what it did.
     turn: Option<usize>,
     done: Done,
+    assets: String,
+    entry: String,
+    content: String,
 }
 
 impl FftaBattle {
@@ -111,9 +115,49 @@ impl FftaBattle {
             let folder = Path::new(&folder);
             let save = Save::from_json(save.to_string().as_bytes())?;
             let chosen: Vec<usize> = chosen.as_slice().iter().map(|&place| place.max(0) as usize).collect();
+            let entry = entry.to_string();
+            let content = content_identity(folder, &entry)?;
             let tables = Tables::read(folder)?;
-            let (battle, people) = Cast::read(folder)?.start(&entry.to_string(), tables, &save, &chosen, seed as u32)?;
+            let (battle, people) = Cast::read(folder)?.start(&entry, tables, &save, &chosen, seed as u32)?;
+            if content_identity(folder, &entry)? != content {
+                return Err("Battle content changed while loading.".into());
+            }
             (self.battle, self.people, self.turn, self.done) = (battle, people, None, Done::default());
+            (self.assets, self.entry, self.content) = (folder.to_string_lossy().into_owned(), entry, content);
+            Ok(self.state(&[]))
+        })())
+    }
+
+    /// Returns a checkpoint after the current action has settled.
+    #[func]
+    fn checkpoint(&self) -> GString {
+        answer((|| {
+            let current = content_identity(Path::new(&self.assets), &self.entry)?;
+            if current != self.content {
+                return Err("Battle content changed since the battle started.".into());
+            }
+            let state = BattleCheckpoint::capture(&self.battle, self.turn, self.done, &current)?;
+            Ok(json!({ "checkpoint": state, "people": self.people }))
+        })())
+    }
+
+    /// Loads a checkpoint into a battle started for the same encounter and content.
+    #[func]
+    fn restore_checkpoint(&mut self, json_text: GString) -> GString {
+        answer((|| {
+            let current = content_identity(Path::new(&self.assets), &self.entry)?;
+            if current != self.content {
+                return Err("Battle content changed since the battle started.".into());
+            }
+            let mut value: Value = serde_json::from_str(&json_text.to_string()).map_err(|e| e.to_string())?;
+            ffta_engine::save::whole_numbers(&mut value);
+            let state = BattleCheckpoint::from_json(&value["checkpoint"].to_string(), &current)?;
+            let people: Vec<Person> = serde_json::from_value(value["people"].clone()).map_err(|e| e.to_string())?;
+            if people.len() != state.unit_count() {
+                return Err("Battle checkpoint has an invalid roster.".into());
+            }
+            let (turn, done) = state.restore(&mut self.battle, &current)?;
+            (self.people, self.turn, self.done) = (people, turn, done);
             Ok(self.state(&[]))
         })())
     }

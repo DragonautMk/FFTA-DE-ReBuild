@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "slug": "trace-reaction-removal",
+  "title": "Trace queued and direct reaction status removal",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the two meanings of offset +0x0E, the four removal calls and the affected unit."
+  ],
+  "validation": [
+    "dref2-clear-writers-pg2j44uz passed 187 synthetic cases after correcting the Return Magic dispatch expectation in hirmlnti and ux26ovsp."
+  ],
+  "limitations": [
+    "Controlled helper results and selected writer entries. Live reachability and later scheduling remain open."
+  ],
+  "files": [
+    "docs/rom_data_gameplay.md"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

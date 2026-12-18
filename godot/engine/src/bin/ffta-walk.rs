@@ -5,6 +5,7 @@
 //! A line is `{"mode", "class", "jump", "facing", "step", "character", "way": [[[x, y], height], ...], "others": [[x, y, blocks], ...]}`.
 
 use ffta_engine::field::{Field, Mover};
+use ffta_engine::rules::Tables;
 use ffta_engine::walk::{push, walk, walking_action, Stop, Walker};
 use serde_json::Value;
 use std::io::BufRead;
@@ -14,6 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [assets, map] = &args[..] else { return Err("usage: ffta-walk ASSETS MAP < cases".into()) };
     let maps: Value = serde_json::from_slice(&std::fs::read(format!("{assets}/data/maps.json"))?)?;
     let field = Field::from_json(&maps["maps"][map].to_string())?;
+    let tables = Tables::read(assets.as_ref())?;
     for line in std::io::stdin().lock().lines() {
         let case: Value = serde_json::from_str(&line?)?;
         let way: Vec<Stop> = serde_json::from_value(case["way"].clone())?;
@@ -34,6 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             step: number("step") as u8,
             walking: walking_action(number("character") as u64),
             blocked: &|cell| others.iter().find(|o| (o.0, o.1) == cell).map(|o| o.2),
+            teleport: tables.teleport.as_ref(),
         };
         println!("{}", serde_json::to_string(&walk(&walker, &way))?);
     }
