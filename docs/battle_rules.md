@@ -1,6 +1,6 @@
 # Battle rules
 
-What the European game does in a battle: the units, the clock, the Fight command and who wins. It was read in the code
+What the European game does in a battle: the units, the clock, the Fight command, abilities and who wins. It was read in the code
 and compared with the running original, so the numbers, the order of the steps and the number of random numbers are
 meant to be exact. The optional [Godot version](../godot/README.md) follows this page.
 
@@ -9,6 +9,7 @@ meant to be exact. The optional [Godot version](../godot/README.md) follows this
 | Units of a battle | [roster.rs](../godot/engine/src/roster.rs) | All 2,850 units of all battles equal |
 | Clock and what ends with it | [turns.rs](../godot/engine/src/turns.rs) | 8,000 and more random turns equal |
 | Fight | [battle.rs](../godot/engine/src/battle.rs), [rules.rs](../godot/engine/src/rules.rs), [flight.rs](../godot/engine/src/flight.rs) | 20,000 and more random fights equal |
+| Abilities | [ability.rs](../godot/engine/src/ability.rs), [cast.rs](../godot/engine/src/cast.rs) | 35,000 and more random uses equal |
 | Move | [field.rs](../godot/engine/src/field.rs) | 30 of 33 saved battles, see [maps](rom_data_maps.md) |
 | Walking, jumps, flights and pushes | [walk.rs](../godot/engine/src/walk.rs) | Each picture of 9,500 and more random moves equal |
 | Places, shadows and colored cells | [screen.rs](../godot/engine/src/screen.rs), [field_screen.gd](../godot/project/scripts/field_screen.gd) | By eye and by pixel on one saved battle |
@@ -144,7 +145,8 @@ No reaction works against the blow of a reaction, nor with the statuses that `st
 
 ### Oddities of the original
 
-They are part of the rules, and the rebuild keeps them.
+They are part of the rules, and the rebuild keeps them. Those that look like mistakes are explained in [bugs of the original
+game](original_bugs.md).
 
 - One random number is used at the start of each Fight only to choose how the blow looks.
 - Auto-Regen gives Regen to the nearest unit that can have it, friend or enemy: an undead gives it to somebody else.
@@ -157,6 +159,67 @@ They are part of the rules, and the rebuild keeps them.
 `080D10FC`: `10 + 2 * (level of the target - own level)`, from 1 to 100, for a blow that hits. With several targets the
 best counts. Whoever strikes back learns too. 100 gives a level and starts from 0 again, whatever was left over. Jobs
 above 82 learn nothing. The sum stops at 99 on level 50.
+
+## Abilities
+
+`080AB940` is the entry, for Fight too, and `080A7A5C` goes through the steps:
+
+1. Some abilities draw a random number first: 233 becomes one of 68 to 75, and 329 one of 312 to 316. Then one number is
+   a toss (`% 101 > 49`) that some actions look at.
+2. The MP go. With fewer than the cost nothing happens. Turbo MP doubles the cost and Half MP halves it, rounded up.
+3. `080A7118` finds the targets. Then Cover can change one of them, and they are looked for again.
+4. `080A5AD0` carries out the effects on one target after the other.
+5. The reactions follow.
+
+### Whom it reaches
+
+| Aim | Cells |
+|---|---|
+| Cursor, around the user | 1 cell; with area 4 or 5 one step around, with 12 or 13 two. Even areas leave the middle out |
+| Breath | 1 cell ahead and the 3 after it |
+| Line | As many cells ahead as the area |
+| Rush | As many ahead as the area, then as many behind |
+| Everyone | All units. Roulette takes one that stands |
+
+The vertical area counts from the middle, and 0 is any height. When none of the targets is the user, an effect for `user` adds it; it gets only that
+effect. With more than one cell the judge is tried too, and who takes no effect is left out.
+
+### What one effect does
+
+Each ability has up to three effects of `data/effects.json`. An effect has a condition (`083AD638`), a chance (`0813500C`), an amount
+(`08135798`, `083AD72C`) and an action (`08137504`). An effect can ask that one before it has hit.
+
+- `08130E54` gives the chance of a status: relations of the units, evasion of who is hit, its resistances and what it wears.
+- The chance for somebody near death looks at the HP of the **user**: less than a tenth and at most 9.
+- The abilities of the Beastmaster, 189 to 201, fit one race each, and never frogs.
+- Hastebreak on somebody with Haste gives Stop.
+- Statuses with turns last 3, Stop 2.
+- Reflect sends back what can be reflected, after the other targets. Return Magic answers with the same ability, which costs its MP. Without
+  enough of them the answer fails, but still ends the statuses of who tried.
+
+### Who can use one
+
+`08137A90`: enough MP, and not fallen, Disable, Addle or Berserk. A frog has only Hibernate. Silence and Confuse leave the abilities with
+`ignore_silence` and `ignore_confusion`. Some need a spear or a bow. Immobilize takes Move away from the menu (`08029118`), Disable the whole Action
+(`0802913A`).
+
+The menu (`080D08B4`) has the rows of the job in the [ability list](rom_data_gameplay.md) of its race, then those of the second job.
+A row shows when it is mastered or when something worn teaches it. Both are the same bit, `0x80` of byte `0x40 + row` of the unit.
+
+### Who covers
+
+`0809CBAC`: of several that cover one unit, the one whose turn comes first. They change places, once for each use and only before the first blow.
+Who is only added to the targets is not covered.
+
+### Oddities
+
+See also the [bugs of the original game](original_bugs.md).
+
+- The third effect of an ability always ends statuses, also when it does no damage: the original reads another amount.
+- Auto-Regen still draws its random number for abilities that allow no reaction.
+- A user counts among the units that it defeated, unless it was only added to the targets.
+- Mug draws a random number even where the original only shows an average.
+- What is worn and no longer allowed after a change of equipment is taken off (`080CEF7C`). This is not rebuilt.
 
 ## Space
 
@@ -231,11 +294,41 @@ The clan loses when none of its units stands; guests do not help. It wins when n
 [objective](rom_data_gameplay.md#battle-objective-checks-eur) stands. Auto-Life still counts as standing, petrified does
 not. The defeat is looked for first.
 
+## What the computer does
+
+`080C3CF4` decides for one unit ([mind.rs](../godot/engine/src/mind.rs)). `08095C10` says for whom: enemies, guests, and everybody who is
+confused, charmed or berserk. An enemy under Control obeys the player while its master can act.
+
+1. **Who is there** (`080C574C`). Charm swaps friends and enemies, Confuse tosses a coin for them. Concealed enemies are left out
+   unless the unit has the support ability Reveal.
+2. **What it can do.** Each ability has a `behavior` and a `priority` in the data. Those of behavior 3 only count at a quarter of the HP or
+   less. Abilities that only change statuses stay with a chance equal to their priority. The list is shuffled, and Fight goes to a random place.
+3. **How good each ability is against each unit** (`080C5BAC`): the average amount plus the chance, negative when it helps. For each target the list is sorted
+   by priority and cut to 10.
+4. **Whom first.** To harm: by HP, Defense, Resistance, MP, good statuses or turn meter, whichever its abilities are good
+   for, mostly the lowest first (`080C61D8`). To help: those at a third of their HP or less first, and itself before all others.
+5. **Whether it wants to** (`080C6B58`). Help comes before harm. The priority is the chance of each ability. The unit does not
+   heal above a third of the HP or give a status that is there. Against someone whose reaction spoiled an earlier
+   blow (it remembers two units, in byte `+0xE7`), it avoids what that reaction answers.
+6. **Where from** (`080C3A68`): as many of the right units in the area as possible, none of the wrong ones. Blows come from behind if possible, then
+   from the sides. Bows and guns shoot from as far away as possible. It does not stop in water that it wades through.
+7. **If nothing is in reach**, it walks to a place for a later turn. Without one it goes near the middle of its friends, on the side away
+   from the enemies (`080C8984`).
+8. **At the end** it looks at the nearest enemy (`080C2288`).
+
+When it acts without having moved, it thinks again afterwards and may still walk. Its [mistakes](original_bugs.md#decisions-of-the-computer)
+are repeated. `godot/tools/compare_mind.py` lets units think in both versions. It clears the laws and leaves out units with
+Doublecast.
+
 ## Not rebuilt yet
 
-- The decisions of the computer, about `080C6000` to `080C8012`, and those under Berserk, Charm and Confuse.
+- For the computer: Doublecast, throwing and drawing items, and its fear of the laws.
 - The moves of the judge, laws and cards.
-- Abilities, items, combos and everything that is not Fight.
+- Items, combos, and what is thrown or drawn: the items of the clan are not in the battle.
+- The actions that capture, turn into a monster, steal an ability, change laws or give cards. Abilities with them cannot be chosen.
+- Learning an ability by being hit (`080AB234`), and JP.
+- How the user of an ability moves and what flies around it: the Godot version shows its name and the numbers.
+- Whether the original lets one aim at cells where nobody is reached. The Godot version does not.
 - Four items whose strength grows with the story: `0x33`, `0x94`, `0x11E` and `0x12E`, by the bytes `02002031` to
   `02002034`.
 - Chance and damage shown before a blow were not compared as a whole, only the functions they use.

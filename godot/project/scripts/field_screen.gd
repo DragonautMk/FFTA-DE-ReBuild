@@ -1,10 +1,12 @@
 extends Control
 ## A battle of a mission with units of the save. The rules are in `FftaBattle`; this shows them and asks what to do.
 ##
-## The computer does not play yet, so whoever sits here also moves the enemies.
+## The computer plays the enemies, the guests and whoever is not itself: see `_state["computer"]`.
 
 const Look := preload("res://scripts/look.gd")
 const NOTE_TIME := 0.9
+## How long one sees who is next before the computer moves it.
+const THINK_TIME := 0.4
 ## Pixels from the feet of a unit to what is written above it.
 const NOTE_HEIGHT := 38
 const NOWHERE := Vector2i(-1, -1)
@@ -46,12 +48,19 @@ var path := ""
 var mission := "0058"
 ## 0 shows the result of everything at once, for tests.
 var pace := 1.0
+## For whom the computer decides: `others`, as in the game, `everybody` or `nobody`.
+var computer := "others"
 
 var _battle: FftaBattle
 var _state := {}
 var _choices := {}
-## What a click on the map means: nothing, `move`, `fight` or `wait`.
+## What a click on the map means: nothing, `move`, `fight`, `cast` or `wait`. With `abilities` their list is open.
 var _mode := ""
+## The one of `_choices` that `cast` is about.
+var _ability := {}
+## The cells that it would cover where the first click was.
+var _area: Array[Vector2i] = []
+var _list: PanelContainer
 var _aim := NOWHERE
 var _busy := false
 var _notes: Array[Dictionary] = []
@@ -111,7 +120,7 @@ func _ready() -> void:
 	_commands = HBoxContainer.new()
 	_commands.mouse_filter = MOUSE_FILTER_IGNORE
 	foot.add_child(_commands)
-	foot.add_child(Look.label("The computer does not play yet: you move the enemies too. Drag to move the view, wheel to zoom.", 9, Look.DIM))
+	foot.add_child(Look.label("Drag to move the view, wheel to zoom.", 9, Look.DIM))
 	load_mission(mission)
 
 
@@ -135,7 +144,7 @@ func _battle_entry(record: Dictionary) -> int:
 
 
 func change_mission(step: int) -> void:
-	if _busy:
+	if _busy or _by_computer():
 		return
 	var all := missions()
 	load_mission(all[posmod(all.find(mission) + step, all.size())])
@@ -254,7 +263,43 @@ func begin() -> void:
 	if _people:
 		_people.queue_free()
 		_people = null
-	await _do(_battle.next_turn(0))
+	await next_turn(0)
+
+
+## Ends the turn, and plays those of the computer until somebody asks for a command.
+func next_turn(facing: int) -> void:
+	await _do(_battle.next_turn(facing))
+	while _by_computer():
+		await _do(_battle.next_turn(await _play()))
+
+
+func _by_computer() -> bool:
+	if turn() < 0 or _state.get("won") != null:
+		return false
+	return computer == "everybody" or computer == "others" and _state["computer"]
+
+
+## What the computer does with the active unit. Answers where the unit looks at the end.
+func _play() -> int:
+	var unit := turn()
+	var facing := FACINGS.find(_units[unit]["sprite"].facing)
+	await _pause(THINK_TIME)
+	# It thinks a second time when it did something without moving.
+	for thought in 2:
+		if _units[unit]["fallen"] or _state.get("won") != null:
+			break
+		var plan := _read(_battle.think())
+		if plan.is_empty():
+			break
+		facing = int(plan["facing"])
+		var to := _cell(plan["to"])
+		if to != _units[unit]["cell"]:
+			await move_to(to)
+		if plan["ability"] != null:
+			await _do(_battle.carry_out())
+		if not plan["again"]:
+			break
+	return facing
 
 
 ## The answer of the rules. An error goes on the screen and leaves nothing.
@@ -282,7 +327,7 @@ func _do(json: String) -> void:
 
 ## Save only when events and animations have finished.
 func save_battle() -> void:
-	if _busy or _people or turn() < 0:
+	if _busy or _people or turn() < 0 or _by_computer():
 		return
 	var result := _read(_battle.checkpoint())
 	if result.is_empty():
@@ -311,7 +356,7 @@ func save_battle() -> void:
 
 ## The selected mission must match the one in the saved battle.
 func load_battle() -> void:
-	if _busy or _people:
+	if _busy or _people or _by_computer():
 		return
 	var file := FileAccess.open(BATTLE_SAVE, FileAccess.READ)
 	if not file:
@@ -331,6 +376,8 @@ func load_battle() -> void:
 	_apply(answer)
 	_set_mode("")
 	_facts.text = "Battle restored."
+	if _by_computer():
+		await next_turn(await _play())
 
 
 func _apply(answer: Dictionary) -> void:
@@ -341,6 +388,7 @@ func _apply(answer: Dictionary) -> void:
 		unit["info"] = units[i]
 		unit["cell"] = Vector2i(int(units[i]["cell"][0]), int(units[i]["cell"][1]))
 		unit["fallen"] = units[i]["hp"] <= 0
+		unit["gone"] = units[i]["gone"]
 		unit["walk"] = []
 		unit["spot"] = units[i]["spot"]
 		unit["sprite"].look(FACINGS[int(units[i]["facing"])])
@@ -354,7 +402,7 @@ func _add_unit(info: Dictionary) -> void:
 	sprite.sprite = look["sprite"]
 	sprite.facing = FACINGS[int(info["facing"])]
 	sprite.never_turns = Assets.entry("data/jobs.json", "jobs", int(info["job"])).get("never_turns", false)
-	_units.append({"info": info, "cell": NOWHERE, "look": look, "sprite": sprite, "spot": info["spot"], "walk": [], "since": 0.0, "fallen": false, "busy": false, "held": null})
+	_units.append({"info": info, "cell": NOWHERE, "look": look, "sprite": sprite, "spot": info["spot"], "walk": [], "since": 0.0, "fallen": false, "gone": info["gone"], "busy": false, "held": null})
 
 
 ## The unit whose turn it is, or -1.
@@ -371,6 +419,10 @@ func _set_mode(mode: String) -> void:
 	_mode = mode
 	_aim = NOWHERE
 	_range.clear()
+	_area.clear()
+	if _list:
+		_list.queue_free()
+		_list = null
 	for child in _commands.get_children():
 		child.queue_free()
 	if _state.get("won") != null:
@@ -380,6 +432,9 @@ func _set_mode(mode: String) -> void:
 		return
 	if turn() < 0 or _busy:
 		return
+	if _by_computer():
+		_facts.text = _describe(_units[turn()]["info"])
+		return
 	var moves: Dictionary = _choices.get("moves", {})
 	if mode == "move":
 		for cell: String in moves:
@@ -387,20 +442,61 @@ func _set_mode(mode: String) -> void:
 	elif mode == "fight":
 		for aim: Dictionary in _choices.get("aims", []):
 			_range[_cell(aim["cell"])] = true
+	elif mode == "cast":
+		for cell: Array in _ability["cells"]:
+			_range[_cell(cell)] = true
+	elif mode == "abilities":
+		_show_abilities()
 	elif mode == "wait":
 		for step: Vector2i in FACINGS:
 			_range[_units[turn()]["cell"] + step] = true
 	var one := _units[turn()]["info"] as Dictionary
 	var hint: String = {"move": "Where to?", "fight": "Whom?", "wait": "Where to look?"}.get(mode, "")
+	if mode == "cast":
+		hint = "%s: where?" % _ability["name"]
 	_facts.text = "%s  %s" % [_describe(one), hint]
-	for command: Array in [["Move", "move", moves.is_empty()], ["Fight", "fight", _choices.get("aims", []).is_empty()], ["Wait", "wait", false]]:
+	var commands := [["Move", "move", moves.is_empty()], ["Fight", "fight", _choices.get("aims", []).is_empty()],
+		["Abilities", "abilities", _choices.get("abilities", []).is_empty()], ["Wait", "wait", false]]
+	for command: Array in commands:
 		var button := Look.button(command[0], _set_mode.bind(command[1]))
 		button.disabled = command[2]
 		button.toggle_mode = true
-		button.button_pressed = mode == command[1]
+		button.button_pressed = mode == command[1] or mode == "cast" and command[1] == "abilities"
 		_commands.add_child(button)
 	_commands.add_child(Look.button("Save battle", save_battle))
 	_commands.add_child(Look.button("Load battle", load_battle))
+
+
+## The abilities of the active unit. Those that it cannot use now are there too, as in the original.
+func _show_abilities() -> void:
+	_list = PanelContainer.new()
+	_list.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT, PRESET_MODE_MINSIZE, 8)
+	_list.grow_vertical = GROW_DIRECTION_BOTH
+	add_child(_list)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	for second: bool in [false, true]:
+		var some: Array = _choices["abilities"].filter(func(one: Dictionary) -> bool: return one["second"] == second)
+		if some.is_empty():
+			continue
+		if second:
+			rows.add_child(Look.label("Second job", 11, Look.GOLD))
+		for ability: Dictionary in some:
+			var cost := int(ability["cost"])
+			var text: String = ability["name"] + ("   %d MP" % cost if cost > 0 else "")
+			var button := Look.button(text, _aim_ability.bind(ability))
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.disabled = not ability["usable"] or ability["cells"].is_empty()
+			rows.add_child(button)
+	scroll.custom_minimum_size = rows.get_combined_minimum_size().min(Vector2(INF, 200)) + Vector2(10, 0)
+
+
+func _aim_ability(ability: Dictionary) -> void:
+	_ability = ability
+	_set_mode("cast")
 
 
 func _cell(at: Variant) -> Vector2i:
@@ -439,6 +535,16 @@ func _show_event(event: Dictionary) -> void:
 	match event["event"]:
 		"strike":
 			await _show_strike(event)
+		"cast":
+			_look_at(unit, _cell(event["to"]))
+			var ability := Assets.entry("data/abilities.json", "abilities", int(event["ability"]))
+			_note(unit, ability.get("name", "") if event["cause"] == "command" else event["cause"].capitalize(), Look.GOLD)
+			await _pause(NOTE_TIME)
+		"affect":
+			await _show_affect(event)
+		"absorb_mp":
+			_note(unit, "%d MP" % int(event["mp"]), HEAL)
+			await _pause(NOTE_TIME)
 		"knocked_out":
 			_units[unit]["fallen"] = true
 			_note(unit, "KO", Look.GOLD)
@@ -469,15 +575,62 @@ func _show_event(event: Dictionary) -> void:
 			await _pause(NOTE_TIME)
 
 
+func _look_at(unit: int, to: Vector2i) -> void:
+	var way: Vector2i = to - _units[unit]["cell"]
+	if way != Vector2i.ZERO:
+		_units[unit]["sprite"].look(Vector2i(signi(way.x), 0) if absi(way.x) >= absi(way.y) else Vector2i(0, signi(way.y)))
+
+
+## Starts to show a push. Answers how many seconds it takes.
+func _push(target: int, event: Dictionary) -> float:
+	var there := _cell(event["pushed"])
+	var facing := FACINGS.find(_units[target]["sprite"].facing)
+	var way_there := _read(_battle.pushed(target, _units[target]["cell"], there, facing, event["fall"] > 0))
+	_units[target]["cell"] = there
+	return _walk(target, way_there.get("walk", []))
+
+
+## What an ability did to one target. How the unit moves and what flies around it are not known yet.
+func _show_affect(event: Dictionary) -> void:
+	var target := int(event["target"])
+	var hp := int(event["hp"])
+	var mp := int(event["mp"])
+	var left := NOTE_TIME
+	var texts: Array[String] = []
+	if event["outcome"] != "hit":
+		_note(target, event["outcome"].capitalize(), Look.DIM)
+	else:
+		if hp != 0:
+			texts.append(str(absi(hp)))
+		if mp != 0:
+			texts.append("%d MP" % absi(mp))
+		for status: String in event["given"]:
+			texts.append(status.capitalize())
+		for status: String in event["ended"]:
+			texts.append("%s ends" % status.capitalize())
+		for item: float in event["lost"]:
+			texts.append("loses %s" % Assets.entry("data/items.json", "items", int(item)).get("name", ""))
+		if int(event["gil"]) != 0:
+			texts.append("%d gil" % absi(int(event["gil"])))
+		if int(event["jp"]) != 0:
+			texts.append("%d JP" % absi(int(event["jp"])))
+		if event["left"]:
+			texts.append("leaves")
+		_note(target, ", ".join(texts) if texts else "No effect", HEAL if hp < 0 or hp == 0 and mp < 0 else Color.WHITE)
+		if hp > 0:
+			_act(target, UnitSprite.HIT)
+		if event["pushed"] != null:
+			left = maxf(left, _push(target, event))
+	await _pause(left)
+	_rest(target)
+	_units[target]["gone"] = _units[target]["gone"] or event["left"]
+
+
 func _show_strike(event: Dictionary) -> void:
 	var unit := int(event["unit"])
 	var target := int(event["target"])
-	var from: Vector2i = _units[unit]["cell"]
-	var to: Vector2i = _units[target]["cell"]
 	var sprite: UnitSprite = _units[unit]["sprite"]
-	var way := to - from
-	if way != Vector2i.ZERO:
-		sprite.look(Vector2i(signi(way.x), 0) if absi(way.x) >= absi(way.y) else Vector2i(0, signi(way.y)))
+	_look_at(unit, _units[target]["cell"])
 	var weapon: Dictionary = Assets.entry("data/items.json", "items", int(event["weapon"])) if event["weapon"] > 0 else {}
 	var rise := _level(target) - _level(unit)
 	var action := sprite.attack(weapon.get("type", ""), rise)
@@ -500,11 +653,7 @@ func _show_strike(event: Dictionary) -> void:
 		var text := str(absi(damage)) + (" MP" if event["to_mp"] else "") + ("!" if event["critical"] else "")
 		_note(target, text, HEAL if damage < 0 else Color.WHITE)
 		if event["pushed"] != null:
-			var there := _cell(event["pushed"])
-			var facing := FACINGS.find(_units[target]["sprite"].facing)
-			var way_there := _read(_battle.pushed(target, to, there, facing, event["fall"] > 0))
-			_units[target]["cell"] = there
-			left = maxf(left, _walk(target, way_there.get("walk", [])))
+			left = maxf(left, _push(target, event))
 	else:
 		_note(target, event["outcome"].capitalize(), Look.DIM)
 	await _pause(left)
@@ -514,7 +663,7 @@ func _show_strike(event: Dictionary) -> void:
 
 func _unit_at(cell: Vector2i) -> int:
 	for i in _units.size():
-		if _units[i]["cell"] == cell:
+		if _units[i]["cell"] == cell and not _units[i]["gone"]:
 			return i
 	return -1
 
@@ -545,7 +694,7 @@ func _walk(unit: int, pictures: Array) -> float:
 ## The active unit walks to a blue cell.
 func move_to(to: Vector2i) -> void:
 	var unit := turn()
-	if _choices["moves"]["%d,%d" % [to.x, to.y]].is_empty():
+	if _choices["moves"].get("%d,%d" % [to.x, to.y], []).is_empty():
 		return
 	var answer := _read(_battle.go(to, _units[unit]["sprite"].step_now(_time)))
 	if answer.is_empty():
@@ -561,7 +710,7 @@ func move_to(to: Vector2i) -> void:
 
 
 func click(cell: Vector2i) -> void:
-	if _busy or _people:
+	if _busy or _people or _by_computer():
 		return
 	if not _range.has(cell):
 		_set_mode("")
@@ -570,7 +719,9 @@ func click(cell: Vector2i) -> void:
 		"move":
 			await move_to(cell)
 		"wait":
-			await _do(_battle.next_turn(FACINGS.find(cell - _units[turn()]["cell"])))
+			await next_turn(FACINGS.find(cell - _units[turn()]["cell"]))
+		"cast":
+			await _click_ability(cell)
 		"fight":
 			# The first click shows what to expect, the second strikes.
 			if _aim == cell or pace == 0.0:
@@ -582,6 +733,29 @@ func click(cell: Vector2i) -> void:
 					var damage := int(aim["damage"])
 					_facts.text = "%s:  %d%%   %s %d.  Click again to strike." % [_describe(_units[int(aim["target"])]["info"]),
 						int(aim["chance"]), "heals" if damage < 0 else "damage", absi(damage)]
+
+
+## The first click shows what to expect, the second uses the ability.
+func _click_ability(cell: Vector2i) -> void:
+	var id := int(_ability["id"])
+	if _aim == cell:
+		await _do(_battle.cast(id, cell))
+		return
+	var known := _read(_battle.preview(id, cell))
+	if known.is_empty():
+		return
+	_area.assign(known["cells"].map(_cell))
+	var targets: Array = known["targets"]
+	_aim = NOWHERE if targets.is_empty() else cell
+	var told: Array[String] = []
+	for target: Dictionary in targets:
+		var amount := int(target["amount"])
+		var what := ""
+		if target["pool"] != "none" and amount != 0:
+			var pool := " MP" if target["pool"] == "mp" else ""
+			what = "  %s %d%s" % ["gives" if amount < 0 else "damage", absi(amount), pool]
+		told.append("%s %d%%%s" % [_name(int(target["target"])), int(target["chance"]), what])
+	_facts.text = "%s:  %s" % [_ability["name"], "nobody there." if told.is_empty() else ",  ".join(told) + ".  Click again to use it."]
 
 
 func _process(delta: float) -> void:
@@ -711,12 +885,14 @@ func _draw_field() -> void:
 	_turn_colors()
 	var marks: Array[Dictionary] = []
 	for cell: Vector2i in _range:
-		marks.append({"cell": cell, "quarter": RED_CELL if _mode == "fight" else BLUE_CELL})
+		marks.append({"cell": cell, "quarter": RED_CELL if _mode in ["fight", "cast"] else BLUE_CELL})
 	RenderingServer.canvas_item_add_texture_rect(_pen(), Rect2(Vector2.ZERO, _back.get_size()), _back.get_rid())
 	for mark in marks:
 		_fill(mark["cell"], mark["quarter"], true)
 	if _front:
 		RenderingServer.canvas_item_add_texture_rect(_pen(), Rect2(Vector2.ZERO, _front.get_size()), _front.get_rid())
+	for cell in _area:
+		marks.append({"cell": cell, "edge": Color.WHITE})
 	if _heights.has(_hover):
 		marks.append({"cell": _hover, "edge": Look.GOLD})
 	for mark in marks:
@@ -730,7 +906,7 @@ func _draw_field() -> void:
 		var spot: Dictionary = unit["spot"]
 		var sprite: UnitSprite = unit["sprite"]
 		sprite.sprite = unit["look"]["wet_sprite" if spot["wet"] else "sprite"]
-		if spot.get("light", {}).get("hidden", false):
+		if unit["gone"] or spot.get("light", {}).get("hidden", false):
 			continue
 		if _has_shadow(unit):
 			_draw_shadow(unit, marks)

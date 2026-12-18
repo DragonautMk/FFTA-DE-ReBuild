@@ -10,12 +10,16 @@
 //! - `f FRAMES KEYS`: plays frames with these keys held, as in the keypad register (3ff is none)
 //! - `p FILE`: writes the picture on the screen as PPM
 //! - `c FUNCTION R0 R1 R2 R3 [STACK ...]`: calls it in System mode without interrupts and prints R0
+//! - `u FUNCTION R0 R1 R2 R3`: calls it again and again until it returns 0, and prints how often
+//! - `t WATCH ADDR ...`: from now on remembers when a call comes to one of these addresses
+//! - `l`: prints and forgets that, as `ADDR:R0:R1:R2:R3:LR:the word at WATCH` for each, with `;` after each
 use gba_core::{ffta_rom, Machine};
 use gba_core::bus::Bus;
 use std::io::BufRead;
 
 const RETURN: u32 = 0x0800_0000;
 const STEPS: u32 = 20_000_000;
+const CALLS: u32 = 100_000;
 
 fn core_state(bytes: &[u8]) -> &[u8] {
     // A desktop slot starts with its magic, the length of the core state, the hash of its preview and the preview.
@@ -27,7 +31,26 @@ fn core_state(bytes: &[u8]) -> &[u8] {
     bytes.get(PREFIX..PREFIX + length).unwrap_or(bytes)
 }
 
-fn call(m: &mut Machine, args: &[u32]) -> Result<u32, String> {
+/// Where the calls are watched, and what was seen.
+#[derive(Default)]
+struct Trace {
+    watch: u32,
+    points: Vec<u32>,
+    seen: Vec<String>,
+}
+
+impl Trace {
+    fn look(&mut self, m: &mut Machine) {
+        if self.points.contains(&m.cpu.regs[15]) {
+            let [r0, r1, r2, r3] = [0, 1, 2, 3].map(|i| m.cpu.regs[i]);
+            let word = m.bus.read32(self.watch);
+            let (at, back) = (m.cpu.regs[15], m.cpu.regs[14]);
+            self.seen.push(format!("{at:x}:{r0:x}:{r1:x}:{r2:x}:{r3:x}:{back:x}:{word:x}"));
+        }
+    }
+}
+
+fn call(m: &mut Machine, trace: &mut Trace, args: &[u32]) -> Result<u32, String> {
     let (&function, args) = args.split_first().ok_or("c FUNCTION R0 R1 R2 R3 [STACK ...]")?;
     m.cpu.set_cpsr((m.cpu.cpsr & !0x1f) | 0x1f | 0x80 | 0x20);
     let stack = args.get(4..).unwrap_or_default();
@@ -42,6 +65,7 @@ fn call(m: &mut Machine, args: &[u32]) -> Result<u32, String> {
     m.cpu.regs[14] = RETURN | 1;
     m.cpu.regs[15] = function & !1;
     for _ in 0..STEPS {
+        trace.look(m);
         m.step();
         if m.cpu.regs[15] == RETURN {
             m.cpu.regs[13] = before;
@@ -61,6 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = std::fs::read(state)?;
     let mut m = Machine::new(rom);
     m.load_state(core_state(&bytes))?;
+    let mut trace = Trace::default();
     for line in std::io::stdin().lock().lines() {
         let line = line?;
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -106,7 +131,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 std::fs::write(words[1], image)?;
             }
-            Some("c") => println!("{:08x}", call(&mut m, &numbers(1)?)?),
+            Some("c") => println!("{:08x}", call(&mut m, &mut trace, &numbers(1)?)?),
+            Some("u") => {
+                let arguments = numbers(1)?;
+                let calls = (1..CALLS).find_map(|n| match call(&mut m, &mut trace, &arguments) {
+                    Ok(0) => Some(Ok(n)),
+                    Ok(_) => None,
+                    Err(error) => Some(Err(error)),
+                });
+                println!("{:08x}", calls.ok_or("it never returns 0")??);
+            }
+            Some("t") if words.len() > 1 => {
+                let all = numbers(1)?;
+                (trace.watch, trace.points) = (all[0], all[1..].to_vec());
+            }
+            Some("l") => println!("{};", std::mem::take(&mut trace.seen).join(";")),
             _ => return Err(format!("unknown command: {line}").into()),
         }
     }

@@ -12,7 +12,7 @@ const SCHEMA: &str = "ffta-godot-battle-1";
 /// Files read when constructing a battle and its rules. The fingerprint is
 /// deliberately sensitive to every byte, including edits to unused entries.
 const CONTENT_FILES: &[&str] = &[
-    "ability_lists.json", "battles.json", "characters.json", "items.json",
+    "abilities.json", "ability_lists.json", "battles.json", "characters.json", "effects.json", "items.json",
     "jobs.json", "maps.json", "status_rules.json",
 ];
 
@@ -46,6 +46,10 @@ pub struct BattleCheckpoint {
     units: Vec<Unit>,
     bonus: ClanBonus,
     random: Random,
+    #[serde(default)]
+    gil: i32,
+    #[serde(default)]
+    day: u8,
     turn: Option<usize>,
     done: Done,
 }
@@ -62,6 +66,8 @@ impl BattleCheckpoint {
             units: battle.units.clone(),
             bonus: battle.bonus,
             random: battle.random,
+            gil: battle.gil,
+            day: battle.day,
             turn,
             done,
         };
@@ -111,6 +117,7 @@ impl BattleCheckpoint {
         restored.units = self.units.clone();
         restored.bonus = self.bonus;
         restored.random = self.random;
+        (restored.gil, restored.day) = (self.gil, self.day);
         *battle = restored;
         Ok((self.turn, self.done))
     }

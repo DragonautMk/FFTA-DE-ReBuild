@@ -5,6 +5,7 @@ use ffta_engine::{
     battle_checkpoint::{content_identity, BattleCheckpoint},
     cartridge,
     content::Content,
+    mind::{Plan, FIGHT},
     roster::{Cast, Person},
     rules::Tables,
     save::Save,
@@ -72,6 +73,8 @@ struct FftaBattle {
     /// Whose turn it is, and what it did.
     turn: Option<usize>,
     done: Done,
+    /// What the computer decided, until it is carried out.
+    plan: Option<Plan>,
     assets: String,
     entry: String,
     content: String,
@@ -86,11 +89,12 @@ impl FftaBattle {
                 "cell": u.cell, "facing": u.facing, "enemy": u.enemy, "guest": u.guest, "neutral": u.neutral,
                 "leader": u.leader, "goal": u.goal, "statuses": u.statuses.names(), "charge": u.charge,
                 "weapons": u.weapons(&self.battle.tables), "condition": u.condition(), "spot": self.battle.stands(i),
+                "gone": u.gone,
             })
         });
         json!({ "events": events, "state": {
             "units": units.collect::<Vec<_>>(), "turn": self.turn, "moved": self.done.moved, "acted": self.done.acted,
-            "won": self.battle.winner(),
+            "won": self.battle.winner(), "computer": self.turn.is_some_and(|unit| self.battle.decides_for(unit)),
         }})
     }
 
@@ -101,6 +105,19 @@ impl FftaBattle {
             Some(_) => Err("The unit already did this in its turn.".into()),
             None => Err("No unit has a turn.".into()),
         }
+    }
+
+    /// The active unit, one of its abilities and a cell, when it may use it there now.
+    fn casting(&self, ability: i32, to: Vector2i) -> Result<(usize, u16, (i32, i32)), String> {
+        let unit = self.active(self.done.acted)?;
+        let (id, to) = (u16::try_from(ability).unwrap_or(0), (to.x, to.y));
+        if !self.battle.units[unit].abilities.iter().flatten().any(|&known| known == id) || !self.battle.can_cast(unit, id) {
+            return Err("The unit cannot use this ability.".into());
+        }
+        if !self.battle.casts_at(unit, id, to) {
+            return Err("The ability does not reach that cell.".into());
+        }
+        Ok((unit, id, to))
     }
 }
 
@@ -122,7 +139,7 @@ impl FftaBattle {
             if content_identity(folder, &entry)? != content {
                 return Err("Battle content changed while loading.".into());
             }
-            (self.battle, self.people, self.turn, self.done) = (battle, people, None, Done::default());
+            (self.battle, self.people, self.turn, self.done, self.plan) = (battle, people, None, Done::default(), None);
             (self.assets, self.entry, self.content) = (folder.to_string_lossy().into_owned(), entry, content);
             Ok(self.state(&[]))
         })())
@@ -157,7 +174,7 @@ impl FftaBattle {
                 return Err("Battle checkpoint has an invalid roster.".into());
             }
             let (turn, done) = state.restore(&mut self.battle, &current)?;
-            (self.people, self.turn, self.done) = (people, turn, done);
+            (self.people, self.turn, self.done, self.plan) = (people, turn, done, None);
             Ok(self.state(&[]))
         })())
     }
@@ -170,7 +187,7 @@ impl FftaBattle {
             self.battle.units[unit].facing = facing.clamp(0, 3) as u8;
             self.battle.end_turn(unit, self.done);
         }
-        self.done = Done::default();
+        (self.done, self.plan) = (Done::default(), None);
         let mut events = Vec::new();
         while self.battle.winner().is_none() {
             let (turn, now) = self.battle.next_turn();
@@ -185,8 +202,9 @@ impl FftaBattle {
         answer(Ok(self.state(&events)))
     }
 
-    /// `{"moves": {"x,y": [[x, y], ...]}, "aims": [{"cell", "target", "chance", "damage"}]}`: where the active unit can
-    /// go, with the way there, and whom it can fight from where it is.
+    /// `{"moves": {"x,y": [[x, y], ...]}, "aims": [{"cell", "target", "chance", "damage"}], "abilities": [{"id", "name",
+    /// "cost", "usable", "cells", "second"}]}`: where the active unit can go, with the way there, whom it can fight from
+    /// where it is and which abilities it has. `second` marks those of its second job.
     #[func]
     fn choices(&self) -> GString {
         answer(Ok(match self.turn {
@@ -198,9 +216,19 @@ impl FftaBattle {
                     let known = self.battle.forecast(unit, cell)?;
                     Some(json!({ "cell": cell, "target": known.target, "chance": known.chance, "damage": known.damage }))
                 });
-                json!({ "moves": moves, "aims": aims.collect::<Vec<_>>() })
+                let lists = if self.done.acted { [&[][..]; 2] } else { self.battle.units[unit].abilities.each_ref().map(|l| &l[..]) };
+                let abilities = lists.into_iter().enumerate().flat_map(|(list, ids)| ids.iter().map(move |&id| (list, id)));
+                let abilities = abilities.filter_map(|(list, id)| {
+                    let usable = self.battle.can_cast(unit, id);
+                    let cells = if usable { self.battle.cast_cells(unit, id) } else { Vec::new() };
+                    Some(json!({
+                        "id": id, "name": self.battle.tables.abilities.get(&id)?.name, "second": list == 1,
+                        "cost": self.battle.cost(unit, id), "usable": usable, "cells": cells,
+                    }))
+                });
+                json!({ "moves": moves, "aims": aims.collect::<Vec<_>>(), "abilities": abilities.collect::<Vec<_>>() })
             }
-            _ => json!({ "moves": {}, "aims": [] }),
+            _ => json!({ "moves": {}, "aims": [], "abilities": [] }),
         }))
     }
 
@@ -220,6 +248,29 @@ impl FftaBattle {
             let mut state = self.state(&[]);
             state["walk"] = json!(walk);
             Ok(state)
+        }))
+    }
+
+    /// Decides for the active unit, whoever it is: `{"ability", "aim", "to", "facing", "again"}`. First it goes to `to`
+    /// with `go`, then `carry_out` uses the ability. With `again` it does that where it is and thinks once more.
+    #[func]
+    fn think(&mut self) -> GString {
+        answer(self.active(self.done.moved && self.done.acted).map(|unit| {
+            let plan = self.battle.think(unit, self.done);
+            self.plan = Some(plan);
+            json!(plan)
+        }))
+    }
+
+    /// Uses the ability, or the Fight command, of what `think` decided.
+    #[func]
+    fn carry_out(&mut self) -> GString {
+        answer(self.active(self.done.acted).and_then(|unit| {
+            let (id, to) = self.plan.take().and_then(|plan| Some((plan.ability?, plan.aim))).ok_or("Nothing was decided.")?;
+            let mut events = if id == FIGHT { self.battle.fight(unit, to) } else { self.battle.cast(unit, id, 0, to) };
+            events.extend(self.battle.settle(&events));
+            self.done.acted = true;
+            Ok(self.state(&events))
         }))
     }
 
@@ -243,6 +294,27 @@ impl FftaBattle {
                 return Err("The weapon does not reach anybody there.".into());
             }
             let mut events = self.battle.fight(unit, to);
+            events.extend(self.battle.settle(&events));
+            self.done.acted = true;
+            Ok(self.state(&events))
+        }))
+    }
+    /// `{"cells": [[x, y], ...], "targets": [{"target", "chance", "pool", "amount"}]}`: what an ability aimed at a cell
+    /// would cover, and whom it would reach.
+    #[func]
+    fn preview(&self, ability: i32, to: Vector2i) -> GString {
+        answer(self.casting(ability, to).map(|(unit, id, to)| {
+            json!({ "cells": self.battle.area(unit, id, to), "targets": self.battle.cast_forecast(unit, id, to) })
+        }))
+    }
+
+    #[func]
+    fn cast(&mut self, ability: i32, to: Vector2i) -> GString {
+        answer(self.casting(ability, to).and_then(|(unit, id, to)| {
+            if self.battle.cast_forecast(unit, id, to).is_empty() {
+                return Err("The ability does not reach anybody there.".into());
+            }
+            let mut events = self.battle.cast(unit, id, 0, to);
             events.extend(self.battle.settle(&events));
             self.done.acted = true;
             Ok(self.state(&events))
