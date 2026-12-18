@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-stale-bridge",
+  "title": "Handle an outdated Godot battle extension",
+  "kind": "fixed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Detect an incompatible battle extension and show rebuild instructions; install rebuilt extensions atomically so a running process keeps its mapped library."
+  ],
+  "validation": [
+    "Godot 4.8 synthetic battle with the older extension shows the warning; the newly built release extension deploys, moves, saves and restores a battle across fresh processes.",
+    "An isolated runner test verified atomic replacement preserves an existing memory mapping."
+  ],
+  "limitations": [
+    "A running Godot editor and game must be restarted to load the new extension. Real saves and interactive gameplay were not exercised in this check."
+  ],
+  "files": [
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/battle_checkpoint.gd",
+    "godot/tools/test_battle_checkpoint.py",
+    "godot/run.sh",
+    "godot/README.md"
+  ],
+  "references": []
+}

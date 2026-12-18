@@ -49,6 +49,16 @@ bash godot/run.sh --assets /path/to/exported/assets
 The first start downloads Godot (checked against a fixed SHA-256) and builds the extension. Everything goes under
 `stage/godot`. You can also choose the folder of the assets in the window; it is remembered.
 
+If you open the project directly in the Godot editor, close the editor and rebuild the extension after updating or
+switching branches, then reopen it:
+
+```sh
+bash godot/run.sh --build
+```
+
+A running game keeps its previously loaded extension until it is restarted. The game reports an outdated extension
+when it detects an incompatible battle interface.
+
 Choose **Import a cartridge save…** and your `.sav`. The file is only read, never changed.
 
 ## Its saves

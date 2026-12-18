@@ -216,14 +216,41 @@ func deploy() -> void:
 	_battle = FftaBattle.new()
 	_notes.clear()
 	_units.clear()
+	# A project opened directly in the editor can still have an extension from an older checkout.
+	if not _battle.has_method("think") or not _battle.has_method("preview") or not _battle.has_method("restore_checkpoint"):
+		_outdated_bridge()
+		return
 	var places := PackedInt32Array(_chosen)
 	var answer := _read(_battle.start(Assets.folder, _entry, JSON.stringify(save), places, randi()))
-	for unit: Dictionary in answer.get("state", {}).get("units", []):
+	if answer.is_empty():
+		_clear_deployment()
+		return
+	var state: Dictionary = answer.get("state", {})
+	var units: Array = state.get("units", [])
+	if not state.has("computer") or not units.all(func(unit: Dictionary) -> bool: return unit.has("gone")):
+		_outdated_bridge()
+		return
+	for unit: Dictionary in units:
 		_add_unit(unit)
 	_apply(answer)
 	_set_mode("")
 	_commands.visible = not answer.is_empty()
 	_show_people()
+
+
+func _clear_deployment() -> void:
+	_state = {}
+	_choices = {}
+	_mode = ""
+	_commands.visible = false
+	if _people:
+		_people.queue_free()
+		_people = null
+
+
+func _outdated_bridge() -> void:
+	_clear_deployment()
+	_facts.text = "Godot extension is outdated. Close Godot and run:\nbash godot/run.sh --build"
 
 
 func _show_people() -> void:

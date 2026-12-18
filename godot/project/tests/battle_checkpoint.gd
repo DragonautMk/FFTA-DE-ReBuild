@@ -20,6 +20,12 @@ func run() -> void:
 	field.save = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("CHECKPOINT_SAVE")))
 	main.add_child(field)
 	await process_frame
+	if OS.get_environment("CHECKPOINT_PHASE") == "stale":
+		check(field._units.is_empty(), "outdated extension did not deploy units")
+		check(not field._commands.visible and field._people == null, "battle controls disabled")
+		check("Godot extension is outdated" in field._facts.text, "rebuild instructions shown")
+		quit(1 if failed else 0)
+		return
 	check(field._units.size() == 2, "synthetic units deployed")
 	if failed:
 		quit(1)

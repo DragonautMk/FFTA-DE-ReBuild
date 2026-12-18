@@ -31426,3 +31426,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: both committed Godot branches and the decomp baseline are ancestors of the integration; 27 engine tests and the synthetic checkpoint round trip pass.
 - Evidence: docs/changes/2026-12-18-godot-branch-integration.json; godot-branch-integration-6njdom_o.
 - Limits: uncommitted changes in other worktrees, real gameplay and Windows were not tested or included.
+
+### GODOT-BRIDGE-GONE
+- Outcome: completed
+- Verified criteria: reproduced the missing `gone` error with the old bridge; rebuilt and installed the current bridge, tested the warning and a synthetic battle including checkpoint restore, and verified atomic replacement.
+- Evidence: [change record](../changes/2026-12-18-godot-stale-bridge.json).
+- Limits: Linux synthetic validation; real gameplay and Windows were not checked. Running Godot processes need a restart.

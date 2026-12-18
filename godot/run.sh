@@ -29,7 +29,13 @@ if [ ! -x "$work/$name" ]; then
 fi
 CARGO_TARGET_DIR=$work/target cargo build --release --locked --manifest-path "$here/Cargo.toml"
 mkdir -p "$here/project/bin"
-cp "$work/target/release/libffta_bridge.so" "$here/project/bin/"
+# Replace the file atomically: a running Godot process may still have the old library mapped.
+bridge_tmp=$(mktemp "$here/project/bin/.libffta_bridge.XXXXXX")
+trap 'rm -f -- "$bridge_tmp"' EXIT
+cp -- "$work/target/release/libffta_bridge.so" "$bridge_tmp"
+chmod --reference="$work/target/release/libffta_bridge.so" "$bridge_tmp"
+mv -f -- "$bridge_tmp" "$here/project/bin/libffta_bridge.so"
+trap - EXIT
 # Keeps the settings of this Godot beside it, apart from any other Godot of the user.
 touch "$work/._sc_"
 # Registers the extension and the scripts. Godot needs it once for each change of them. On a new copy of the project

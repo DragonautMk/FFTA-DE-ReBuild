@@ -11,12 +11,15 @@ env = os.environ.copy()
 env.update(CARGO_TARGET_DIR=str(target), RUSTUP_HOME=str(Path.home()/".rustup"), CARGO_HOME=str(Path.home()/".cargo"), HOME=str(work/"home"), XDG_DATA_HOME=str(work/"xdg-data"), XDG_CONFIG_HOME=str(work/"xdg-config"), XDG_CACHE_HOME=str(work/"xdg-cache"))
 Path(env["HOME"]).mkdir()
 def run(args): return subprocess.run(args, env=env)
-result=run(["cargo","build","--offline","--locked","--manifest-path",str(root/"godot/Cargo.toml"),"-p","ffta-bridge"])
-if result.returncode: sys.exit(result.returncode)
+bridge = os.environ.get("FFTA_TEST_BRIDGE")
+if not bridge:
+    result=run(["cargo","build","--offline","--locked","--manifest-path",str(root/"godot/Cargo.toml"),"-p","ffta-bridge"])
+    if result.returncode: sys.exit(result.returncode)
+    bridge = target/"debug/libffta_bridge.so"
 project=work/"project"
 shutil.copytree(root/"godot/project",project,ignore=shutil.ignore_patterns(".godot","bin"))
 (project/"bin").mkdir()
-shutil.copy2(target/"debug/libffta_bridge.so",project/"bin")
+shutil.copy2(bridge,project/"bin/libffta_bridge.so")
 assets=work/"assets"
 data=assets/"data"
 data.mkdir(parents=True)
@@ -43,9 +46,12 @@ godot=os.environ.get("GODOT", str(root/"stage/godot/Godot_v4.8-stable_linux.x86_
 imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: sys.exit(imp.returncode)
-for phase in ("write","read"):
+stale = env.get("FFTA_TEST_STALE_BRIDGE") == "1"
+for phase in (("stale",) if stale else ("write", "read")):
     env["CHECKPOINT_PHASE"]=phase
-    test=run([godot,"--headless","--path",str(project),"-s","res://tests/battle_checkpoint.gd"])
-    if test.returncode: sys.exit(test.returncode)
+    test=subprocess.run([godot,"--headless","--path",str(project),"-s","res://tests/battle_checkpoint.gd"], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(test.stdout, end="")
+    if test.returncode or "SCRIPT ERROR:" in test.stdout: sys.exit(test.returncode or 1)
 shutil.copyfile(__file__, "driver.py")
-Path("result.json").write_text(json.dumps({"status":"PASS","scope":"fresh-process UI checkpoint with entirely synthetic assets and save"}))
+scope = "outdated bridge warning" if stale else "fresh-process UI checkpoint"
+Path("result.json").write_text(json.dumps({"status":"PASS","scope":scope+" with entirely synthetic assets and save"}))
