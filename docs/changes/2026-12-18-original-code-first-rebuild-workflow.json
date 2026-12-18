@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "original-code-first-rebuild-workflow",
+  "title": "Use a matching-first workflow for the FFTA rebuild",
+  "kind": "changed",
+  "platforms": [],
+  "changes": [
+    "Route original-game behavior changes through a documented source-first workflow: identify the target routines, verify applicable matching source, port the control flow and compare against the original.",
+    "Separate upstream reports, original-byte comparisons, locally rebuilt matches and scoped port comparisons; retain provisional behavior and unsupported regions as partial.",
+    "Point future matching work to the existing EUR C pilot and objdiff tooling, while recording that its report is limited to the four-byte pilot.",
+    "Keep host-only features on the normal development path and preserve existing reference and private-input rules."
+  ],
+  "validation": [
+    "Checked the new workflow routing and local documentation links; project-memory and task-handoff checks passed.",
+    "Checked that the local ARM GCC 14.2.1 and objdiff 3.8.3 executables report their versions; no ROM comparison was run."
+  ],
+  "limitations": [
+    "These instructions guide future work; they do not themselves rebuild original C, establish a new match or validate existing features beyond their recorded evidence.",
+    "The current report generator is fixed to the EUR pilot; cancellation requires its own compatible compiler setup and function-level comparison."
+  ],
+  "files": [
+    "AGENTS.md",
+    ".cursor/skills/ffta-development/SKILL.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md",
+    "docs/development/ENGINE_REBUILD_TODO.md",
+    "godot/README.md"
+  ],
+  "references": []
+}

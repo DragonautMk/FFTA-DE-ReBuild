@@ -31450,3 +31450,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: two directions and both action orders in one EUR snapshot, original restore writes, confirmation and facing transitions, and corresponding synthetic Godot checks.
 - Evidence: [change record](../changes/2026-12-18-godot-original-cancel-transitions.json).
 - Limits: one battle; action tests use temporary enemy/MP changes. Other cases, timing, physical input and regions remain unverified.
+
+### GODOT-MATCH-WORKFLOW
+- Outcome: completed
+- Verified criteria: documented original-code-first, matching evidence levels, port and differential checks; routed repository and development skill; documentation links and memory checks pass.
+- Evidence: [change record](../changes/2026-12-18-original-code-first-rebuild-workflow.json).
+- Limits: guidance only; original C, matching and existing behavior were not newly verified.

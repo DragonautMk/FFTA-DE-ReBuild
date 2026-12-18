@@ -35,12 +35,21 @@ in MEMORY_WORKFLOW. A pause/interruption selects no replacement task or ROM
 exploration. Check async job ownership, handles and outputs without stopping
 another agent's process; sandbox ps cannot establish host inactivity.
 
+For FFTA rules, menus, movement, events, timing or other original behavior reproduced by Godot or a rebuilt game
+engine, apply [the original-code-first workflow](../../../docs/development/ORIGINAL_CODE_WORKFLOW.md): locate the
+original entry and dependencies, obtain/verify a matching source for the selected target, port that logic and run
+an original-versus-port comparison. Keep upstream reports, local byte checks, local recompilation and behavioral
+coverage as separate evidence levels. A missing match or a screenshot alone does not establish original fidelity;
+leave that scope partial unless the user explicitly requests a provisional implementation. Host-only controls and
+new tools without an original counterpart do not require a GBA match.
+
 Choose the narrowest relevant area:
 - `crates/recomp/src/play.rs`: desktop event loop, pacing and presentation.
 - `crates/menu/`: menu navigation, capture state and drawing.
 - `crates/input-config/`: persisted settings and backend-independent input.
 - `crates/screen/`: presentation, UI layers and GPU/software equivalence.
 - `crates/gba-core/`: guest execution, hardware, timing and save bytes.
+- `godot/engine/`, `godot/bridge/`, `godot/project/`: rebuilt rules, Godot bridge and presentation/input.
 - `crates/recomp-core/`: analysis, generated C, compiler backends and loaders.
 
 For settings, connect storage/defaults, menu controls and runtime behavior.

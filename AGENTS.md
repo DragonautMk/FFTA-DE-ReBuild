@@ -75,6 +75,15 @@ Stop when the selected evidence passes, unless a concrete correctness risk
 requires follow-up. If an essential proof is blocked, record its prerequisite
 and stop that investigation. Preserve the existing correctness and safety gates.
 
+## Rebuild original game behavior
+
+For FFTA behavior reproduced in Godot or a rebuilt game engine, follow the
+[original-code-first workflow](docs/development/ORIGINAL_CODE_WORKFLOW.md): select the exact original routines and
+target region, obtain and verify matching source at the selected boundary, port the documented logic, then compare
+against the original. Reuse valid evidence and keep unmatched or observation-only behavior explicitly partial; do
+not present a guessed implementation as the original. Host-only additions without an original counterpart follow
+normal development guidance. Existing unselected work and explicit user instructions retain their scope.
+
 ## Local skills
 
 These skills are versioned in `.cursor/skills/`; `.claude/skills` links there

@@ -13,6 +13,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-18 — Trace fallback position facing selection ([record](docs/changes/2026-12-18-trace-fallback-facing.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace fallback facing into battle actor ([record](docs/changes/2026-12-18-trace-fallback-facing-consumer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace both fallback coordinate pair sources ([record](docs/changes/2026-12-18-trace-fallback-coordinate-pair-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Use a matching-first workflow for the FFTA rebuild ([record](docs/changes/2026-12-18-original-code-first-rebuild-workflow.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Teleports show their effect in the Godot version ([record](docs/changes/2026-12-18-godot-teleport-effect.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Handle an outdated Godot battle extension ([record](docs/changes/2026-12-18-godot-stale-bridge.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — The Godot version places and moves the units as the original ([record](docs/changes/2026-12-18-godot-original-movement.json), [details](docs/changelog/2026-12.md))

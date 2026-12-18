@@ -3,7 +3,9 @@
 The goal is to play FFTA from an editable asset pack, preserve the original rules and timing,
 and let a player change a line of dialogue, a tune or a battle without rebuilding the
 executable. The proposed Rust core would run the rules with or without a window. Godot 4 is a
-candidate for drawing the game, playing its audio and handling input.
+candidate for drawing the game, playing its audio and handling input. Work that reproduces original behavior follows
+the [original-code-first workflow](ORIGINAL_CODE_WORKFLOW.md), with matching and differential evidence tracked per
+selected routine and region.
 
 **Future work.** EUR extraction and consumption retain their current priority. Development
 starts when the agreed EUR scope is complete and the user selects a rebuild milestone. The

@@ -67,7 +67,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Selection: GODOT-CANCEL-ORIGINAL partial; EUR pilot verified.
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
-- Resume: teleport, longer paths and battles; [guide](../../godot/README.md).
+- Resume: match cancel source; test teleport, paths, battles. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 

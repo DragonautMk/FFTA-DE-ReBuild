@@ -95,6 +95,12 @@ cargo run --manifest-path godot/Cargo.toml -p ffta-engine --bin ffta-save -- FIL
 
 The [cartridge format](../docs/cartridge_save.md) is documented apart.
 
+## Developing original behavior
+
+Changes that reproduce FFTA's rules or game flow use the
+[original-code-first workflow](../docs/development/ORIGINAL_CODE_WORKFLOW.md): verify the selected original routines,
+port them and compare with the original. Existing observational checks remain limited to their recorded scopes.
+
 ## Where things are
 
 | Folder | Content |
