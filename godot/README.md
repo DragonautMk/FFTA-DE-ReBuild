@@ -8,8 +8,8 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
 - Reads the save of the normal game, USA or Europe, and converts it into its own format.
 - Shows the clan: portraits, status, equipment, abilities with their AP, and items.
 - Places and moves the units as the original does, picture by picture: steps, jumps, flights, pushes and shadows.
-- Plays the battle of any mission with units of the save: choose who takes part, then move, Fight and wait until one
-  side wins. Units, turn order, ranges, chances, damage, reactions, statuses and experience follow the
+- Plays the battle of any mission with units of the save: choose who takes part, then move, Fight, use
+  abilities and wait until one side wins. Units, turn order, ranges, chances, damage, reactions, statuses and experience follow the
   [rules of the original](../docs/battle_rules.md), which were compared with it on thousands of random cases.
 
 **The computer does not play yet: you also move the enemies.** A battle changes nothing in the save.
@@ -18,7 +18,7 @@ During a battle, **Save battle** writes a separate checkpoint after the current
 animation finishes. **Load battle** restores it after starting the same mission.
 The checkpoint preserves the units, clan bonus, random generator, active unit
 and completed actions. It checks a SHA-256 fingerprint of the encounter and
-the seven data files used by the battle engine. The previous checkpoint is
+the nine data files used by the battle engine. The previous checkpoint is
 kept as a `.bak` file. A checkpoint cannot be taken during an animation.
 
 An isolated headless test restores a synthetic battle in a fresh process after
@@ -26,7 +26,10 @@ a movement. Its next turn and random state match an uninterrupted run. Recovery
 after interrupted writes, real gameplay and cross-platform compatibility have
 not yet been verified.
 
-Missing: abilities, items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
+An ability shows its name and what it did, without its animation. Abilities that throw or draw an item, capture, change a unit into a
+monster, steal abilities or touch the laws cannot be chosen yet.
+
+Missing: items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
 music and sound.
 
 The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. The light of a
@@ -97,7 +100,7 @@ python3 godot/tools/compare_fight.py target/release/examples/ffta_call stage/god
   EXPORTED-ASSETS ROM STATE 2000
 ```
 
-`compare_walk.py` does the same with the pictures of moves: places, directions and steps.
+`compare_ability.py` does the same with abilities, and `compare_walk.py` with the pictures of moves: places, directions and steps.
 
 ```sh
 python3 godot/tools/compare_walk.py stage/cargo-host/release/examples/ffta_call stage/godot/target/release/ffta-walk \

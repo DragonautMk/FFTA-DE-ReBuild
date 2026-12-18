@@ -6,7 +6,7 @@ import subprocess
 import sys
 root = Path(sys.argv[1])
 work = Path.cwd()
-target = root / "stage/godot/target"
+target = Path(os.environ.get("CARGO_TARGET_DIR", root / "stage/godot/target"))
 env = os.environ.copy()
 env.update(CARGO_TARGET_DIR=str(target), RUSTUP_HOME=str(Path.home()/".rustup"), CARGO_HOME=str(Path.home()/".cargo"), HOME=str(work/"home"), XDG_DATA_HOME=str(work/"xdg-data"), XDG_CONFIG_HOME=str(work/"xdg-config"), XDG_CACHE_HOME=str(work/"xdg-cache"))
 Path(env["HOME"]).mkdir()
@@ -27,7 +27,9 @@ write(data/"scenes.json",{"scenes":{"0001":{"battle":1}}})
 write(data/"maps.json",{"maps":{"0001":{"heights":{"00":"0 0 0 0","01":"0 0 0 0"},"ground":{"00":"....","01":"...."}}}})
 write(data/"battles.json",{"battles":{"0001":{"map":1,"player_places":"0,0","player_units":1,"objective":"defeat_all","units":{"01":{"character":1,"job":1,"enemy":True,"name":"Enemy","x":3,"y":0,"level":1}}}}})
 write(data/"characters.json",{"characters":{}})
-write(data/"ability_lists.json",{"lists":{"human":{}}})
+write(data/"ability_lists.json",{"lists":{"human":{}},"jobs":{}})
+write(data/"abilities.json",{"abilities":{}})
+write(data/"effects.json",{"effects":{}})
 write(data/"items.json",{"items":{}})
 write(data/"jobs.json",{"jobs":{"0001":{"name":"Test","move":3,"jump":2,"movement_mode":"walk","movement_class":"dry","base_hp":40,"base_mp":10,"base_speed":10,"base_attack":10,"base_defense":10,"base_magic_power":10,"base_magic_resistance":10}}})
 reactions="last_quicken last_haste last_berserk catch reflex block_arrows strikeback counter return_fire bonecrusher return_magic dragonheart damage_to_mp auto_regen absorb_mp".split()
@@ -37,7 +39,7 @@ save={"schema":"ffta-godot-save-1","imported_from":{"file":"synthetic","slot":"0
 savefile=work/"save.json"
 write(savefile,save)
 env.update(FFTA_ASSETS=str(assets),CHECKPOINT_SAVE=str(savefile),CHECKPOINT_REFERENCE=str(work/"reference.json"))
-godot=str(root/"stage/godot/Godot_v4.8-stable_linux.x86_64")
+godot=os.environ.get("GODOT", str(root/"stage/godot/Godot_v4.8-stable_linux.x86_64"))
 imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: sys.exit(imp.returncode)

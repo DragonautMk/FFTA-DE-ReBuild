@@ -86,6 +86,8 @@ func _run() -> void:
 	await _shot("wait")
 	# A list, because a lambda has its own copy of a number.
 	var blows := [0]
+	var casts := {}
+	var refused := {}
 	for i in 2000:
 		if field.turn() < 0:
 			break
@@ -100,7 +102,27 @@ func _run() -> void:
 					await field.click(field._cell(aim["cell"]))
 					return true
 			return false
-		if not await strikes.call():
+		# Every ability that reaches an enemy, or a friend when it gives, once before it goes back to blows.
+		var tries := func() -> void:
+			for ability: Dictionary in field._choices["abilities"]:
+				if casts.has(ability["name"]) or not ability["usable"]:
+					continue
+				for at: Array in ability["cells"]:
+					var known: Dictionary = JSON.parse_string(field._battle.preview(int(ability["id"]), field._cell(at)))
+					if known.get("targets", []).is_empty():
+						continue
+					field._set_mode("abilities")
+					await _shot("abilities_%d" % casts.size())
+					field._aim_ability(ability)
+					await field.click(field._cell(at))
+					await _shot("cast_%d" % casts.size())
+					await field.click(field._cell(at))
+					casts[ability["name"]] = true
+					if field._state["acted"] != true and field._state.get("won") == null:
+						refused[ability["name"]] = field._facts.text
+					return
+		await tries.call()
+		if field.turn() >= 0 and not field._state["acted"] and not await strikes.call():
 			var best: Vector2i = field._units[field.turn()]["cell"]
 			for cell: String in field._choices["moves"]:
 				var at: Vector2i = field._cell(cell.split(","))
@@ -112,6 +134,7 @@ func _run() -> void:
 		if field.turn() >= 0:
 			field._set_mode("wait")
 			await field.click(field._units[field.turn()]["cell"] + Vector2i(0, 1))
+	_check(casts.size() > 0 and refused.is_empty(), "abilities used: %s, refused: %s" % [casts.keys(), refused])
 	_check(field._state.get("won") != null, "the battle ends after %d blows, won: %s" % [blows[0], field._state.get("won")])
 	await _shot("end")
 	# The same battle at its real pace, for the longest way and one blow.

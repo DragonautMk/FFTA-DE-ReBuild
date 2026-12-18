@@ -132,6 +132,11 @@ impl Field {
         self.cells.get(&cell).map(|c| c.0)
     }
 
+    /// Every cell of the map, the solid ones too.
+    pub fn cells(&self) -> impl Iterator<Item = Cell> + '_ {
+        self.cells.keys().copied()
+    }
+
     pub fn wet(&self, cell: Cell) -> bool {
         self.cells.get(&cell).is_some_and(|c| matches!(c.1, Ground::Water | Ground::BlockedWater))
     }

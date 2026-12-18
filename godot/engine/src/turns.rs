@@ -120,12 +120,14 @@ impl Battle {
         while !order.iter().any(|&i| self.counts(i) && self.units[i].charge >= READY) {
             self.tick();
         }
-        let rank = |&i: &usize| {
-            let own = &self.units[i];
-            let charge = if self.counts(i) { own.charge + own.carry } else { -100 };
-            charge << 8 | i32::from(own.slot)
-        };
-        order.into_iter().max_by_key(rank)
+        order.into_iter().max_by_key(|&i| self.rank(i))
+    }
+
+    /// The higher, the sooner is the turn of a unit.
+    pub(crate) fn rank(&self, unit: usize) -> i32 {
+        let own = &self.units[unit];
+        let charge = if self.counts(unit) { own.charge + own.carry } else { -100 };
+        charge << 8 | i32::from(own.slot)
     }
 
     /// Goes on to the next unit that has a turn and starts it. Nobody is left when all are fallen or petrified. The
@@ -270,7 +272,11 @@ impl Battle {
         // Each unit learns from the target that teaches it most.
         let mut learned: Vec<(usize, i32)> = Vec::new();
         for event in events {
-            let &Event::Strike { unit, target, outcome: Outcome::Hit, .. } = event else { continue };
+            let (unit, target) = match event {
+                &Event::Strike { unit, target, outcome: Outcome::Hit, .. } => (unit, target),
+                Event::Affect(one) if one.outcome == Outcome::Hit => (one.unit, one.target),
+                _ => continue,
+            };
             let gain = rules::experience(&self.units[unit], &self.units[target]);
             if unit == target || gain <= 0 || self.units[unit].fallen() {
                 continue;

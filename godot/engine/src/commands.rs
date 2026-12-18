@@ -2,7 +2,7 @@
 
 use crate::battle::Battle;
 use crate::field::{Cell, Field};
-use crate::rules::{self, towards, Blow};
+use crate::rules::{self, towards, Blow, Status};
 use serde::Serialize;
 
 /// What the original shows before a blow.
@@ -15,11 +15,14 @@ pub struct Forecast {
 }
 
 impl Battle {
-    /// Cells where a unit can end its move, each with the way to it.
+    /// Cells where a unit can end its move, each with the way to it. None with Immobilize (`08029118`).
     pub fn moves(&self, unit: usize) -> Vec<(Cell, Vec<Cell>)> {
         let own = &self.units[unit];
+        if own.has(Status::immobilize) {
+            return Vec::new();
+        }
         let mover = own.mover(&self.tables);
-        let others = || self.units.iter().enumerate().filter(|(i, _)| *i != unit).map(|(_, u)| u);
+        let others = || self.units.iter().enumerate().filter(|(i, u)| *i != unit && !u.gone).map(|(_, u)| u);
         // A judge lets nobody of the other side through either: it counts as one of the player's side.
         let stops = |u: &&rules::Unit| {
             !u.fallen() && (u.mover(&self.tables).moves == 0 || !own.neutral && u.enemy != own.enemy)
@@ -46,10 +49,14 @@ impl Battle {
         way
     }
 
-    /// Cells with somebody whom the weapon of a unit reaches.
+    /// Cells with somebody whom the weapon of a unit reaches. None with Disable, which takes the whole Action command
+    /// away (`0802913A`).
     pub fn aims(&self, unit: usize) -> Vec<Cell> {
+        if self.units[unit].has(Status::disable) {
+            return Vec::new();
+        }
         let weapon = self.units[unit].weapons(&self.tables).first().copied().unwrap_or(0);
-        let others = self.units.iter().enumerate().filter(|(i, u)| *i != unit && !u.neutral && !u.fallen());
+        let others = self.units.iter().enumerate().filter(|(i, u)| *i != unit && !u.neutral && !u.gone && !u.fallen());
         others.map(|(_, u)| u.cell).filter(|&cell| self.reaches(unit, weapon, cell)).collect()
     }
 
@@ -61,11 +68,10 @@ impl Battle {
         let mut own = self.units[unit].clone();
         own.facing = towards(own.cell, to);
         let other = &self.units[target];
-        let chance = rules::fight_chance(&own, other, &self.tables, weapon, true);
+        let chance = rules::fight_chance(&own, other, &self.tables, weapon, self.reaction_of(target));
         let mut random = self.random;
         let damage =
             rules::fight_damage(&own, other, &self.tables, weapon, &self.bonus, false, Blow::Average, &mut random);
         Some(Forecast { target, chance, damage })
     }
-
 }

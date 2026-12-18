@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-abilities",
+  "title": "Units use their abilities in the Godot version",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "The engine carries out abilities with the rules of the original: costs, areas, conditions, chances, amounts, statuses, Reflect, Return Magic, Cover and the other reactions.",
+    "Units have the abilities of their job and second job that they mastered or that their equipment teaches; enemies have those of the battle data.",
+    "The battle screen has an Abilities list with costs. The first click shows the area, the targets, chances and amounts, the second uses the ability.",
+    "Immobilize takes Move away and Disable takes Fight and Abilities away. Units that left the battle no longer block or show.",
+    "Battle checkpoints cover the two new data files. Older checkpoints are refused."
+  ],
+  "validation": [
+    "compare_ability.py: about 35,900 random uses, 0 differ.",
+    "compare_fight.py: 6,000 random fights, 0 differ. One earlier difference came from the test, which changed the turn order of the units in only one version.",
+    "compare_rules.py 300 cases, compare_turns.py 300 turns and compare_roster.py 2,850 units: 0 differ.",
+    "27 engine tests and the synthetic checkpoint test pass.",
+    "walk_through.gd passes: 37 different abilities used from the menu in one battle, 175 maps load."
+  ],
+  "limitations": [
+    "No pose, animation or sound of abilities.",
+    "Abilities that throw or draw items, capture, morph, steal abilities, change laws or give cards cannot be chosen.",
+    "No Learning, no JP, and equipment that a unit can no longer wear stays on.",
+    "The abilities listed for a unit and the forecast were read in the code, not compared with the original menu as a whole.",
+    "Only Linux was tested."
+  ],
+  "files": [
+    "docs/battle_rules.md",
+    "godot/README.md",
+    "godot/bridge/src/lib.rs",
+    "godot/engine/src/ability.rs",
+    "godot/engine/src/battle.rs",
+    "godot/engine/src/battle_checkpoint.rs",
+    "godot/engine/src/bin/ffta-fight.rs",
+    "godot/engine/src/bin/ffta-rules.rs",
+    "godot/engine/src/cast.rs",
+    "godot/engine/src/commands.rs",
+    "godot/engine/src/field.rs",
+    "godot/engine/src/lib.rs",
+    "godot/engine/src/roster.rs",
+    "godot/engine/src/rules.rs",
+    "godot/engine/src/turns.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/walk_through.gd",
+    "godot/tools/compare_ability.py",
+    "godot/tools/compare_fight.py",
+    "godot/tools/test_battle_checkpoint.py"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

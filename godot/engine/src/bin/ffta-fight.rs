@@ -1,6 +1,6 @@
-//! `ffta-fight ASSETS MAP < CASES`: carries out one Fight command for each case and prints what happened. Used by
-//! `tools/compare_fight.py` against the original game. A case is `{"units": [HEX, ...], "reactions": [N, ...],
-//! "supports": [N, ...], "unit": N, "to": [X, Y], "seed": N}` with the record of each unit on the map. Without `unit` it
+//! `ffta-fight ASSETS MAP < CASES`: carries out one Fight command or ability for each case and prints what happened. Used by
+//! `tools/compare_fight.py` and `tools/compare_ability.py` against the original game. A case is `{"units": [HEX, ...], "reactions": [N, ...],
+//! "supports": [N, ...], "unit": N, "to": [X, Y], "seed": N}` with the record of each unit on the map, and `"ability": N, "item": N` for an ability. Without `unit` it
 //! looks for the unit that has the next turn instead, for `tools/compare_turns.py`.
 
 use ffta_engine::{battle::Battle, field::Field, rules::*};
@@ -32,10 +32,16 @@ fn answer(case: &Value, battle: &mut Battle) -> Option<Value> {
         return Some(json!({ "next": next, "units": battle.units.iter().map(state).collect::<Vec<_>>() }));
     }
     let cell = (case["to"][0].as_i64()? as i32, case["to"][1].as_i64()? as i32);
-    let events = battle.fight(case["unit"].as_u64()? as usize, cell);
+    let unit = case["unit"].as_u64()? as usize;
+    battle.gil = case["gil"].as_i64().unwrap_or(0) as i32;
+    battle.day = case["day"].as_u64().unwrap_or(1) as u8;
+    let events = match case["ability"].as_u64() {
+        Some(ability) => battle.cast(unit, ability as u16, case["item"].as_u64()? as u16, cell),
+        None => battle.fight(unit, cell),
+    };
     let units: Vec<_> =
-        battle.units.iter().map(|u| json!([u.hp, u.mp, u.cell.0, u.cell.1, u.facing, u.statuses.0, u.turns])).collect();
-    Some(json!({ "events": events, "units": units, "seed": battle.random.0 }))
+        battle.units.iter().map(|u| json!([u.hp, u.mp, u.cell.0, u.cell.1, u.facing, u.statuses.0, u.turns, u.jp, u.experience, u.defeated, u.parleyed, u.items, u.affinities.map(|a| a as u8), u.gone, u.charge, u.carry, u.bound_to])).collect();
+    Some(json!({ "events": events, "units": units, "gil": battle.gil, "seed": battle.random.0 }))
 }
 
 fn run() -> Result<(), String> {

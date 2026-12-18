@@ -31,8 +31,10 @@ cases, commands, names = [], [], {a: i for i, a in enumerate(places)}
 while len(cases) < count:
     attacker, target = random.sample([u for u in places if not record[u][0x29] & 0x10], 2)
     (a, ar, asup), (t, tr, tsup) = game.shuffled(record[attacker]), game.shuffled(record[target])
-    for u in a, t:
+    for u, of in (a, attacker), (t, target):
         u[0x3d] = 0
+        # The original keeps the order of the turns apart from these records: who covers depends on it.
+        u[0xd0:0xd6] = record[of][0xd0:0xd6]
         for i, item in enumerate(struct.unpack_from('<5H', u, 0x2a)):
             if item and (game.items[item]['ability_set'] in range(217, 222)):
                 struct.pack_into('<H', u, 0x2a + 2 * i, 0)
@@ -104,9 +106,11 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
     for u in places:
         r = bytes.fromhex(next(out))
         units.append([*struct.unpack_from('<H', r, 0x18), *struct.unpack_from('<H', r, 0x1c), *r[0xf6:0xf9],
-                      int.from_bytes(r[0xe8:0xf0], 'little') & (1 << 44) - 1, list(r[0xd8:0xe6])])
+                      int.from_bytes(r[0xe8:0xf0], 'little') & (1 << 44) - 1, list(r[0xd8:0xe6]), r[0xf1]])
     theirs = original(sequence, pointer - 0x02015900 if pointer else None)
     mine = json.loads(line)
+    # HP, MP, place, statuses, turns and how many the unit defeated.
+    mine['units'] = [u[:7] + [u[9]] for u in mine['units']]
     ours = [('reaction', e['unit'], e['target'], 0, 'hit', 0, False, False, 0) if e['event'] == 'reaction' else
             (e['reason'], e['unit'], e['target'], e['weapon'], e['outcome'], e['damage'], e['to_mp'], e['critical'], e['fall'])
             for e in mine['events'] if e['event'] in ('strike', 'reaction')]

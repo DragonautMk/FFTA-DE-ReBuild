@@ -65,8 +65,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Selection: GODOT-BATTLE-SAVE, user resumed Godot.
-- Verified: saves, clan, Fight battles and checkpoint round trip in two synthetic processes (as1nvw9o). Records `2026-12-17-godot-*.json`.
-- Missing: RB-05/06, enemy decisions, abilities, laws, judge, battle saves, Windows.
+- Verified: saves, clan, Fight, movement, abilities, synthetic checkpoint (as1nvw9o). Records `2026-12-*-godot-*.json`.
+- Missing: RB-05/06, enemy decisions (next), items, laws, judge, battle saves, Windows.
 - Resume: GODOT-BATTLE-SAVE partial. UI save/load after a move verified synthetically; write recovery, real gameplay and Windows unverified. [Guide](../../godot/README.md).
 
 
