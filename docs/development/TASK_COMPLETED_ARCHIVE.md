@@ -31432,3 +31432,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: reproduced the missing `gone` error with the old bridge; rebuilt and installed the current bridge, tested the warning and a synthetic battle including checkpoint restore, and verified atomic replacement.
 - Evidence: [change record](../changes/2026-12-18-godot-stale-bridge.json).
 - Limits: Linux synthetic validation; real gameplay and Windows were not checked. Running Godot processes need a restart.
+
+### GODOT-INPUT-01
+- Outcome: completed
+- Verified criteria: keyboard and simulated gamepad navigation, menu focus, map movement, facing, confirmation, cancellation and repeated input; mouse movement and checkpoint regression pass.
+- Evidence: [change record](../changes/2026-12-18-godot-keyboard-gamepad-controls.json).
+- Limits: Linux synthetic inputs only; physical controllers, real saves, Windows, camera controls and binding configuration remain unverified or unfinished.

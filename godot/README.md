@@ -61,6 +61,16 @@ when it detects an incompatible battle interface.
 
 Choose **Import a cartridge save…** and your `.sav`. The file is only read, never changed.
 
+## Keyboard and gamepad
+
+Use the arrow keys or a gamepad's D-pad or left stick to move between menu choices and, after selecting a battle
+command, move the map cursor along the isometric grid. Enter or Space and the gamepad's bottom face button (A) confirm;
+Escape and the right face button (B) cancel targeting or return from the ability list. Hold a direction to repeat it.
+A target with a preview needs a second confirmation. The unit selection screen keeps focus on the chosen unit.
+
+The mouse still works: drag the map to pan and use the wheel to zoom. Manual camera controls on the keyboard or
+gamepad and configurable bindings are not implemented yet. The operating system's file chooser handles its own input.
+
 ## Its saves
 
 The converted save is a JSON file that you can read and edit: names next to the numbers, a list of units with their
@@ -102,6 +112,9 @@ python3 scripts/validation_unit.py --root stage/godot-validation \
   --result result.json --reserve-gib 1 --evidence driver.py -- \
   python3 "$PWD/godot/tools/test_battle_checkpoint.py" "$PWD"
 ```
+
+Add `--env FFTA_TEST_CONTROLS=1` before `--` to test keyboard and gamepad events with the same synthetic battle.
+These simulated events do not establish compatibility with a physical controller.
 
 The comparisons of units, turns and fights run the original code of a ROM and a saved battle through an example of the
 main workspace, then the same cases in `ffta-engine`:

@@ -7,6 +7,9 @@ const Look := preload("res://scripts/look.gd")
 const NOTE_TIME := 0.9
 ## How long one sees who is next before the computer moves it.
 const THINK_TIME := 0.4
+## Repeating a held direction works the same for keys, a D-pad and the left stick.
+const INPUT_REPEAT_DELAY := 0.30
+const INPUT_REPEAT_INTERVAL := 0.12
 ## Pixels from the feet of a unit to what is written above it.
 const NOTE_HEIGHT := 38
 const NOWHERE := Vector2i(-1, -1)
@@ -71,6 +74,8 @@ var _heights := {}
 var _units: Array[Dictionary] = []
 var _range := {}
 var _hover := NOWHERE
+var _held_step := Vector2i.ZERO
+var _repeat_in := 0.0
 var _time := 0.0
 var _canvas: Node2D
 ## What draws on it, one after the other: they change where the material does.
@@ -120,7 +125,7 @@ func _ready() -> void:
 	_commands = HBoxContainer.new()
 	_commands.mouse_filter = MOUSE_FILTER_IGNORE
 	foot.add_child(_commands)
-	foot.add_child(Look.label("Drag to move the view, wheel to zoom.", 9, Look.DIM))
+	foot.add_child(Look.label("Drag / wheel: view · Arrows / D-pad: cursor · Enter / A: confirm · Esc / B: back", 9, Look.DIM))
 	load_mission(mission)
 
 
@@ -212,7 +217,7 @@ func _room() -> int:
 
 
 ## Sets up the battle with the chosen units. Nothing has happened yet: the player can still choose others.
-func deploy() -> void:
+func deploy(focus_place := -1) -> void:
 	_battle = FftaBattle.new()
 	_notes.clear()
 	_units.clear()
@@ -235,7 +240,7 @@ func deploy() -> void:
 	_apply(answer)
 	_set_mode("")
 	_commands.visible = not answer.is_empty()
-	_show_people()
+	_show_people(focus_place)
 
 
 func _clear_deployment() -> void:
@@ -253,7 +258,7 @@ func _outdated_bridge() -> void:
 	_facts.text = "Godot extension is outdated. Close Godot and run:\nbash godot/run.sh --build"
 
 
-func _show_people() -> void:
+func _show_people(focus_place := -1) -> void:
 	if _people:
 		_people.queue_free()
 	_people = PanelContainer.new()
@@ -266,6 +271,7 @@ func _show_people() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	list.add_child(grid)
+	var focus_button: Button
 	for unit in _clan():
 		var place := int(unit["place"])
 		var button := Look.button("%s  Lv %d" % [unit["name"], int(unit["level"])], _choose.bind(place))
@@ -273,9 +279,15 @@ func _show_people() -> void:
 		button.button_pressed = place in _chosen
 		button.disabled = not button.button_pressed and _chosen.size() >= _room()
 		grid.add_child(button)
+		if place == focus_place and not button.disabled:
+			focus_button = button
 	var start := Look.button("Start", begin)
 	start.disabled = _room() > 0 and _chosen.is_empty()
 	list.add_child(start)
+	if focus_button:
+		focus_button.call_deferred("grab_focus")
+	else:
+		Look.focus_first(_people)
 
 
 func _choose(place: int) -> void:
@@ -283,7 +295,7 @@ func _choose(place: int) -> void:
 		_chosen.erase(place)
 	else:
 		_chosen.append(place)
-	deploy()
+	deploy(place)
 
 
 func begin() -> void:
@@ -444,6 +456,7 @@ func _name(unit: int) -> String:
 
 func _set_mode(mode: String) -> void:
 	_mode = mode
+	_held_step = Vector2i.ZERO
 	_aim = NOWHERE
 	_range.clear()
 	_area.clear()
@@ -456,6 +469,7 @@ func _set_mode(mode: String) -> void:
 		_facts.text = "Mission complete!" if _state["won"] else "Mission failed."
 		_commands.add_child(Look.button("Again", load_mission.bind(mission)))
 		_commands.add_child(Look.button("Clan", _open_clan))
+		Look.focus_first(_commands)
 		return
 	if turn() < 0 or _busy:
 		return
@@ -492,6 +506,17 @@ func _set_mode(mode: String) -> void:
 		_commands.add_child(button)
 	_commands.add_child(Look.button("Save battle", save_battle))
 	_commands.add_child(Look.button("Load battle", load_battle))
+	if mode == "abilities":
+		if not Look.focus_first(_list):
+			Look.focus_first(_commands)
+	elif mode in ["move", "fight", "cast", "wait"]:
+		_hover = _units[turn()]["cell"]
+		_follow_cursor()
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus:
+			focus.release_focus()
+	else:
+		Look.focus_first(_commands)
 
 
 ## The abilities of the active unit. Those that it cannot use now are there too, as in the original.
@@ -502,6 +527,7 @@ func _show_abilities() -> void:
 	add_child(_list)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	_list.add_child(scroll)
 	var rows := VBoxContainer.new()
 	scroll.add_child(rows)
@@ -758,7 +784,7 @@ func click(cell: Vector2i) -> void:
 			for aim: Dictionary in _choices["aims"]:
 				if _cell(aim["cell"]) == cell:
 					var damage := int(aim["damage"])
-					_facts.text = "%s:  %d%%   %s %d.  Click again to strike." % [_describe(_units[int(aim["target"])]["info"]),
+					_facts.text = "%s:  %d%%   %s %d.  Confirm again to strike." % [_describe(_units[int(aim["target"])]["info"]),
 						int(aim["chance"]), "heals" if damage < 0 else "damage", absi(damage)]
 
 
@@ -782,10 +808,86 @@ func _click_ability(cell: Vector2i) -> void:
 			var pool := " MP" if target["pool"] == "mp" else ""
 			what = "  %s %d%s" % ["gives" if amount < 0 else "damage", absi(amount), pool]
 		told.append("%s %d%%%s" % [_name(int(target["target"])), int(target["chance"]), what])
-	_facts.text = "%s:  %s" % [_ability["name"], "nobody there." if told.is_empty() else ",  ".join(told) + ".  Click again to use it."]
+	_facts.text = "%s:  %s" % [_ability["name"], "nobody there." if told.is_empty() else ",  ".join(told) + ".  Confirm again to use it."]
+
+
+## While aiming, the same actions move a visible map cursor instead of the menu focus.
+func _targeting() -> bool:
+	return _mode in ["move", "fight", "cast", "wait"] and not _busy and not _people and turn() >= 0 and not _by_computer()
+
+
+func _input(event: InputEvent) -> void:
+	if _busy or _people or turn() < 0 or _by_computer():
+		return
+	if (_targeting() or _mode == "abilities") and event.is_action_pressed("ui_cancel") and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		_set_mode("abilities" if _mode == "cast" else "")
+		return
+	if not _targeting():
+		return
+	for action in ["ui_left", "ui_right", "ui_up", "ui_down"]:
+		if event.is_action(action):
+			get_viewport().set_input_as_handled()
+			_update_step(_input_step())
+			return
+	if event.is_action("ui_accept") or event.is_action("ui_cancel"):
+		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_accept") and not event.is_echo() and _range.has(_hover):
+		click(_hover)
+
+
+func _input_step() -> Vector2i:
+	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if direction == Vector2.ZERO:
+		return Vector2i.ZERO
+	if absf(direction.x) > absf(direction.y):
+		return Vector2i(1, 0) if direction.x > 0 else Vector2i(-1, 0)
+	return Vector2i(0, 1) if direction.y > 0 else Vector2i(0, -1)
+
+
+func _update_step(step: Vector2i) -> void:
+	if step == _held_step:
+		return
+	_held_step = step
+	_repeat_in = INPUT_REPEAT_DELAY
+	if step != Vector2i.ZERO:
+		_move_cursor(step)
+
+
+func _move_cursor(step: Vector2i) -> void:
+	# Facing is chosen around the unit, including a direction beyond the edge of the map.
+	var next: Vector2i = _units[turn()]["cell"] + step if _mode == "wait" else _hover + step
+	if not _heights.has(next) and not (_mode == "wait" and _range.has(next)):
+		return
+	_hover = next
+	_aim = NOWHERE
+	_area.clear()
+	_follow_cursor()
+
+
+## Keep the selected cell inside the visible field as the user moves around the map.
+func _follow_cursor() -> void:
+	if size.x < 140 or size.y < 140:
+		return
+	var shape := _rhombus(_hover)
+	var point := _canvas.transform * ((shape[0] + shape[2]) / 2.0)
+	var area := Rect2(Vector2(50, 50), size - Vector2(100, 120))
+	var visible := Vector2(clampf(point.x, area.position.x, area.end.x), clampf(point.y, area.position.y, area.end.y))
+	_canvas.position += visible - point
 
 
 func _process(delta: float) -> void:
+	if _targeting():
+		var step := _input_step()
+		if step != _held_step:
+			_update_step(step)
+		elif step != Vector2i.ZERO:
+			_repeat_in -= delta
+			if _repeat_in <= 0.0:
+				_move_cursor(step)
+				_repeat_in = INPUT_REPEAT_INTERVAL
+	else:
+		_held_step = Vector2i.ZERO
 	_time += delta
 	for unit in _units:
 		_show_walk(unit)
@@ -826,7 +928,8 @@ func _gui_input(event: InputEvent) -> void:
 
 ## The four corners of a cell on its ground, above any water.
 func _rhombus(cell: Vector2i) -> PackedVector2Array:
-	var y: int = _heights.get(cell, 0) * LEVEL
+	var fallback: int = _heights.get(_units[turn()]["cell"], 0) if _mode == "wait" and turn() >= 0 else 0
+	var y: int = _heights.get(cell, fallback) * LEVEL
 	var shape := PackedVector2Array()
 	for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 		shape.append(_project((cell.x + corner.x) * CELL, y, (cell.y + corner.y) * CELL))
@@ -920,7 +1023,7 @@ func _draw_field() -> void:
 		RenderingServer.canvas_item_add_texture_rect(_pen(), Rect2(Vector2.ZERO, _front.get_size()), _front.get_rid())
 	for cell in _area:
 		marks.append({"cell": cell, "edge": Color.WHITE})
-	if _heights.has(_hover):
+	if _heights.has(_hover) or _mode == "wait" and _range.has(_hover):
 		marks.append({"cell": _hover, "edge": Look.GOLD})
 	for mark in marks:
 		_mark(mark)

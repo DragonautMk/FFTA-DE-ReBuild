@@ -48,3 +48,16 @@ static func button(text: String, action: Callable) -> Button:
 	made.text = text
 	made.pressed.connect(action)
 	return made
+
+
+## Give keyboard and controller navigation a starting point, skipping disabled or disappearing controls.
+static func focus_first(node: Node) -> bool:
+	if node.is_queued_for_deletion():
+		return false
+	if node is BaseButton and not node.disabled and node.is_visible_in_tree():
+		node.call_deferred("grab_focus")
+		return true
+	for child in node.get_children():
+		if focus_first(child):
+			return true
+	return false

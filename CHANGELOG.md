@@ -16,6 +16,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-18 — Teleports show their effect in the Godot version ([record](docs/changes/2026-12-18-godot-teleport-effect.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Handle an outdated Godot battle extension ([record](docs/changes/2026-12-18-godot-stale-bridge.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — The Godot version places and moves the units as the original ([record](docs/changes/2026-12-18-godot-original-movement.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Add keyboard and gamepad controls to the Godot preview ([record](docs/changes/2026-12-18-godot-keyboard-gamepad-controls.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — The computer plays its units in the Godot version ([record](docs/changes/2026-12-18-godot-computer-player.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Unite the Godot combat and teleport branches ([record](docs/changes/2026-12-18-godot-branch-integration.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Units use their abilities in the Godot version ([record](docs/changes/2026-12-18-godot-abilities.json), [details](docs/changelog/2026-12.md))

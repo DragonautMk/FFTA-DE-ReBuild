@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-keyboard-gamepad-controls",
+  "title": "Add keyboard and gamepad controls to the Godot preview",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Give menus an initial focus and add keyboard and gamepad navigation, confirmation, cancellation and a repeating isometric battle cursor, while retaining mouse controls."
+  ],
+  "validation": [
+    "Godot 4.8 headless synthetic input exercises menu navigation, two simulated controllers, deployment, movement, facing, ability selection, cancellation, hold and release, and a mouse move.",
+    "The synthetic battle checkpoint and old-extension warning still pass."
+  ],
+  "limitations": [
+    "Physical controllers, real saves, full gameplay and Windows were not checked. Manual keyboard or gamepad camera controls and binding configuration remain unimplemented."
+  ],
+  "files": [
+    "godot/project/project.godot",
+    "godot/project/scripts/controls.gd",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/scripts/look.gd",
+    "godot/project/scripts/title_screen.gd",
+    "godot/project/scripts/clan_screen.gd",
+    "godot/project/tests/input_controls.gd",
+    "godot/tools/test_battle_checkpoint.py",
+    "godot/README.md"
+  ],
+  "references": []
+}

@@ -32,6 +32,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	column.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -40,6 +41,7 @@ func _ready() -> void:
 		_note.text = "Choose the folder written by \"recomp assets export\". It holds the pictures and the data of your own copy of the game."
 	else:
 		_show_saves()
+	Look.focus_first(self)
 
 
 func _clear() -> void:
@@ -144,6 +146,7 @@ func read_cartridge(file: String) -> void:
 	var slots := {"file_1": "File 1", "file_2": "File 2", "battle": "Saved during a battle: the clan only"}
 	for save: Dictionary in answer["saves"]:
 		_row("Clan %s · %s" % [save["clan"]["name"], slots[save["imported_from"]["slot"]]], summary(save), "Import", import_save.bind(save))
+	Look.focus_first(_list)
 
 
 ## Stores a converted save under a new name and opens it.

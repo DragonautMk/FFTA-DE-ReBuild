@@ -64,10 +64,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-BATTLE-SAVE partial.
-- Verified: saves, clan, movement, abilities, computer turns and synthetic checkpoint (as1nvw9o); Godot branch integration and stale bridge fix.
-- Missing: RB-05/06, items, laws, judge, battle-save write recovery, real play and Windows.
-- Resume: GODOT-BATTLE-SAVE; write recovery, real gameplay and Windows unverified. [Guide](../../godot/README.md).
+- Selection: GODOT-BATTLE-SAVE and GODOT-INPUT partial.
+- Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge fix, synthetic input.
+- Missing: physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
+- Resume: input camera/remapping and physical checks; checkpoint write recovery. [Guide](../../godot/README.md).
 
 ### ROM-DATA-FULL-EUR
 

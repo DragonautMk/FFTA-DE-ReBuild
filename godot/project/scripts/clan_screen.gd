@@ -53,6 +53,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.x = 190
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	body.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -71,6 +72,7 @@ func _ready() -> void:
 	inner.add_child(_details)
 	if save["units"].size() > 0:
 		show_unit(save["units"][0])
+	Look.focus_first(self)
 
 
 func _look(unit: Dictionary) -> Dictionary:

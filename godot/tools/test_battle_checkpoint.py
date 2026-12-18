@@ -47,11 +47,14 @@ imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: imp=run([godot,"--headless","--path",str(project),"--import"])
 if imp.returncode: sys.exit(imp.returncode)
 stale = env.get("FFTA_TEST_STALE_BRIDGE") == "1"
-for phase in (("stale",) if stale else ("write", "read")):
+controls = env.get("FFTA_TEST_CONTROLS") == "1"
+script = "res://tests/input_controls.gd" if controls else "res://tests/battle_checkpoint.gd"
+phases = ("controls",) if controls else (("stale",) if stale else ("write", "read"))
+for phase in phases:
     env["CHECKPOINT_PHASE"]=phase
-    test=subprocess.run([godot,"--headless","--path",str(project),"-s","res://tests/battle_checkpoint.gd"], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    test=subprocess.run([godot,"--headless","--path",str(project),"-s",script], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(test.stdout, end="")
     if test.returncode or "SCRIPT ERROR:" in test.stdout: sys.exit(test.returncode or 1)
 shutil.copyfile(__file__, "driver.py")
-scope = "outdated bridge warning" if stale else "fresh-process UI checkpoint"
+scope = "keyboard and gamepad controls" if controls else ("outdated bridge warning" if stale else "fresh-process UI checkpoint")
 Path("result.json").write_text(json.dumps({"status":"PASS","scope":scope+" with entirely synthetic assets and save"}))
