@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-guest-flag-consumers",
+  "title": "Trace encounter guest flag into battle filters",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Connect the encounter guest flag to the unit flag, zero-HP cleanup, objective filtering and event actor selection, with a bounded EUR census."
+  ],
+  "validation": [
+    "dref2-guest-proof-v8z_89t7 passed 431 synthetic instruction-model cases and examined 2,850 encounter template occurrences."
+  ],
+  "limitations": [
+    "Static catalog and synthetic input evidence. Actor presence, other flag writers and live gameplay remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_scripts.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

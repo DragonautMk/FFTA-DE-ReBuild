@@ -6,7 +6,11 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-18 — Trace Return Magic target applicability ([record](docs/changes/2026-12-18-trace-return-magic-target-check.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Trace missing ability record BIOS reads ([record](docs/changes/2026-12-18-trace-missing-ability-bios-read.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Trace encounter guest flag into battle filters ([record](docs/changes/2026-12-18-trace-guest-flag-consumers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace fallback position facing selection ([record](docs/changes/2026-12-18-trace-fallback-facing.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Trace fallback facing into battle actor ([record](docs/changes/2026-12-18-trace-fallback-facing-consumer.json), [details](docs/changelog/2026-12.md))
+- 2026-12-18 — Trace both fallback coordinate pair sources ([record](docs/changes/2026-12-18-trace-fallback-coordinate-pair-sources.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Teleports show their effect in the Godot version ([record](docs/changes/2026-12-18-godot-teleport-effect.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — The Godot version places and moves the units as the original ([record](docs/changes/2026-12-18-godot-original-movement.json), [details](docs/changelog/2026-12.md))
 - 2026-12-17 — Trace queued and direct reaction status removal ([record](docs/changes/2026-12-17-trace-reaction-removal.json), [details](docs/changelog/2026-12.md))

@@ -31399,3 +31399,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: fallback position facing selection, actor filters, ties, signed bytes and random advance.
 - Evidence: dref2-fallback-heading2-0l23nex7 PASS, 2,505 cases; docs/changes/2026-12-18-trace-fallback-facing.json.
 - Limits: synthetic inputs, valid pointers assumed; later consumers and live targeting remain open.
+
+### DREF2-04-FACING-USE
+
+- Outcome: completed
+- Verified criteria: fallback queue dispatch and facing byte through actor +0x1F, including 0xFF sentinel.
+- Evidence: dref2-facing-use-proof-1h98p9qp and refs-t2gi3mnb PASS; docs/changes/2026-12-18-trace-fallback-facing-consumer.json.
+- Limits: synthetic instruction fragments and bounded direct calls; animation, completed movement and live scheduling open.
+
+### DREF2-04-PAIR
+
+- Outcome: partial
+- Verified criteria: five bounded direct caller argument sources and four-byte promotion; 284 synthetic examples (_df4ox7c).
+- Missing: effects of intervening 080B82A4 and a later consumer for outer +0x54B8/9. Revisit with a new lead.
+- Evidence: dref2-pair-flow-_df4ox7c, refs-xnvo567f and docs/changes/2026-12-18-trace-fallback-coordinate-pair-sources.json.
+
+### DREF2-04-GUEST
+
+- Outcome: completed
+- Verified criteria: template flag 0x2000 flows to the live-unit getter and is tested by objective and cleanup paths; authenticated 442-header census.
+- Evidence: dref2-guest-proof-v8z_89t7 PASS, 431 synthetic cases and 2,850 occurrences; docs/changes/2026-12-18-trace-guest-flag-consumers.json.
+- Limits: actor presence, other writers and live gameplay open.

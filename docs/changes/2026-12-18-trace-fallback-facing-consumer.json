@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-fallback-facing-consumer",
+  "title": "Trace fallback facing into battle actor",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document fallback command queue readback and the direction getter path to the actor, including the negative direction sentinel."
+  ],
+  "validation": [
+    "dref2-facing-use-proof-1h98p9qp passed 2,562 synthetic instruction-model checks and dref2-facing-use-refs-t2gi3mnb bounded direct-call search passed."
+  ],
+  "limitations": [
+    "Instruction fragments use synthetic memory; animation, completed movement, indirect calls and live scheduling remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

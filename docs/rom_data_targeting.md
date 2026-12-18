@@ -178,11 +178,45 @@ from the *initial* generator, which makes `080C2044` return `-1`.
 
 The record search has an unresolved edge: if no ability record matches, the
 code sets its record pointer to zero and reads a signed halfword from address
-`0x0000000C`. The value observed there and its meaning are not established;
+`0x0000000C`. The local consequences of that read in this project's BIOS
+model are described below. An actual value at this point in play is not known;
 the conclusions above for record fields require a matching record. The inner
 calculations, full callback and actual target outcomes also remain unverified.
 These observations assume valid pointers and completed calls; the local-buffer
 constraint below has not been validated in gameplay.
+
+#### Missing ability record and BIOS-protected reads
+
+When the search reaches `080C1F88` without a match, it clears the record
+pointer. The signed halfword at `0x0000000C` controls the next branch.
+Zero skips this record. A nonzero value reaches the flag checks, which may
+also read byte `0x00000011`. After a successful call to `080C1764`,
+the code reads the halfword at `0x0000000C` again. A negative value on
+this second read changes the absolute effect value to `-100 × abs(value)`
+before the two later sign reversals. A nonnegative value leaves it nonnegative.
+
+The current project's `MemMap` returns the appropriate byte lanes of
+`bios_open` for these reads while execution is outside the BIOS. The
+four values assigned by its HLE initialization and interrupt/SWI paths
+give the following examples.
+
+| HLE point | `bios_open` | Signed halfword at `0x0C` | Byte at `0x11` |
+|---|---:|---:|---:|
+| Startup | `E129F000` | −4096 | `F0` |
+| After SWI | `E3A02004` | 8196 | `20` |
+| During IRQ | `E25EF004` | −4092 | `F0` |
+| After IRQ | `E55EC002` | −16382 | `C0` |
+
+These are implementation states, not observations of this battle path.
+In particular, the two reads can see different values if the latch changes
+across the intervening call. With a real BIOS loaded, the project derives
+the protected value from BIOS fetches instead of this HLE sequence.
+
+Local unit `dref2-null-bios-transition-_qtkhz1v` exercised 544 synthetic
+instruction-model cases, including all pairs of those four HLE values on the
+two reads. The bus lanes and effect-helper return were supplied by the
+model. No missing-record occurrence, real BIOS value or hardware result was
+observed, and a zero or different protected value remains possible.
 
 ### Effect value and equipment-list constraint
 
@@ -438,13 +472,48 @@ bytes of the corresponding last four-byte entry in that helper's output;
 otherwise it uses the acting unit's coordinate bytes `+0xF6` and `+0xF7`.
 The resulting pair is stored at outer `+0x54B4` and `+0x54B5` and passed to
 `080C2288`. The phase-`6` path shown here does not establish a use for the
-other two saved bytes.
+other two saved bytes. Their sources are described below.
 
 These are static EUR control and data flows, assuming valid pointers and
 helper output; they do not prove that a real battle reaches the path or moves
 a unit. Real target outcomes and gameplay remain to be tested. The USA
 `080C045C` to EUR `080C3CF4` reference correspondence is still a one-caller
 lead, not an accepted regional function match.
+
+### Where both fallback coordinate pairs come from
+
+The EUR position check `080C190C` receives the first pair in arguments
+`r1/r2` and the second in `r3` and the fifth stack argument. When it
+chooses a fallback, it stores their low bytes in that order at context
+`+0x1B3..+0x1B6`. The promotion at `080C42CC` copies all four bytes
+to outer `+0x54B6..+0x54B9`.
+
+A bounded direct-call search before `08158000` found five call sites.
+Their local inputs distinguish two cases.
+
+| EUR call | First pair | Second pair |
+|---|---|---|
+| `080C2904` | Bytes 0 and 1 of an eight-byte record through context `+0x200` | Same as first pair |
+| `080C2C28` | Bytes 0 and 1 of a record through context `+0x204` | Bytes 0 and 1 of an eight-byte record through `+0x200` |
+| `080C2D6C`, `080C2FD2` | Current scanned coordinates | Same as first pair |
+| `080C3940` | Bytes 4 and 5 of the local request | Coordinates at `+0xF6/+0xF7` of the unit through context `+4` |
+
+At `080C3940`, `080C389C..080C38A2` previously copied bytes from the
+list through context `+0x204` into that request. The intervening call
+`080B82A4` receives the request pointer. In the reviewed function body,
+it reads the request's coordinates and does not directly write the request.
+Unit `dref2-pair-buffer-proof2-f6h1c6xd` exercised 28 synthetic combinations
+of shape, mode and job flag with controlled helper returns and separate
+request and output buffers. Writes through nested pointers or aliased buffers
+are not excluded. The call-site inputs can differ. The identified phase-6
+consumer uses only outer `+0x54B6/+0x54B7`. A later use of the other pair
+has not been established.
+
+Local unit `dref2-pair-flow-_df4ox7c` ran 225 invented first-fallback
+promotions and 59 call-site argument examples through the original EUR
+instruction fragments. Those examples establish local data flow with
+synthetic memory. Callback admission, indirect callers and gameplay
+remain open.
 
 ### Facing calculated from the fallback position
 
@@ -474,8 +543,33 @@ final movement or facing in a running battle remains unverified.
 Local unit `dref2-fallback-heading2-0l23nex7` exercised the original EUR
 instructions on 2,500 invented arrays and five fixed cases, including
 ties and zero difference. It checked the result and the single RNG advance.
-Inputs and actor pointers were synthetic; later consumers and live
-reachability remain open.
+Inputs and actor pointers were synthetic; live reachability remains open.
+
+### How the facing reaches the actor
+
+The fallback branch queues code 2 before code 0 when the chosen position
+differs from the actor's current coordinates. At the same coordinates it
+queues code 0 alone. The dispatcher reads the queue through `080C4D1C`.
+Code 2 enters the path at `08096F10`, which reads the saved position
+through `080C4D48` and passes it to `0809DD1C`. This alone does not
+establish that a movement completes.
+
+Code 0 enters `08096E74`. Getter `080C4D98` supplies the byte at outer
+`+0x54BA`. The caller compares it with the actor's signed byte `+0x1F`.
+If they differ, it calls `0809BA84(actor, 0, signed_direction, 0)`.
+For a negative direction, `0809BA84` substitutes the actor's existing
+direction. Its code-0 path calls `0809ACF8`, which writes the chosen byte
+to actor `+0x1F`. Thus the `-1` from coincident positions is stored in
+the decision context as `0xFF`, but this path preserves the actor's
+existing direction. The code-0 path also performs animation work, whose
+visible result is outside this check.
+
+The original-instruction model in `dref2-facing-use-proof-1h98p9qp`
+checked 1,536 queue setups, 1,024 actor/direction combinations and two queue
+readbacks with synthetic memory. The bounded direct-call search
+`dref2-facing-use-refs-t2gi3mnb` found one call to the direction getter
+before `08158000`. Indirect calls, actual battle scheduling, animation
+and completed movement remain unverified.
 
 ## Range checks in the mode-0 line generator
 

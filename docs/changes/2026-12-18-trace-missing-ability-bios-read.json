@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-missing-ability-bios-read",
+  "title": "Trace missing ability record BIOS reads",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the missing-record halfword and byte reads, project BIOS-protection lanes and the effect of latch changes between reads."
+  ],
+  "validation": [
+    "dref2-null-bios-transition-_qtkhz1v passed 544 synthetic EUR instruction-model cases with supplied BIOS values and controlled effect results."
+  ],
+  "limitations": [
+    "Project HLE states are implementation-derived. No live missing-record occurrence, real BIOS or hardware result was observed."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

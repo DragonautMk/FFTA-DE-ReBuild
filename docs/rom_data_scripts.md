@@ -1329,11 +1329,30 @@ following hold:
 - Bit `0x40` of unit byte `+0xED` is clear.
 
 The `0x8000` flag is associated with the AI-controlled side in the existing
-[unit-flag review](rom_data_gameplay.md#status-flags-and-their-accessors-eur). The
-precise meaning of `0x2000` is not established here. Bit `0x0100` is not one
-of these selection tests: an entry already carrying it can still pass the
-shown filter. The initializer takes this selection from the actor list; it
-does not establish which actors will actually be present when an event runs.
+[unit-flag review](rom_data_gameplay.md#status-flags-and-their-accessors-eur).
+The encounter asset format labels template flag `0x2000` as `guest`. Builder
+`080CCFC0..080CCFC8` ORs the template halfword at `+0x2A` into unit
+`+0x28`. Getter `080CBBB8` tests the same `0x2000` bit on that unit.
+The cleanup filter consequently skips zero-HP units carrying this guest
+flag. Bit `0x0100` is not one of these selection tests: an entry already
+carrying it can still pass the shown filter. The initializer takes this
+selection from the actor list; it does not establish which actors will
+actually be present when an event runs.
+
+The same getter also feeds the player-side objective callback `0809C2C8`.
+When that callback's filter bit 0 is set, a guest-flagged unit does not
+increment the count. The separately described [player count](rom_data_gameplay.md#battle-objective-checks-eur)
+sets that filter. Event command `4F` with `value = 2` selects actors with
+the bit set. These are individual checks and do not establish every gameplay
+rule for guests.
+
+In the 2,850 template occurrences reached through the 442 EUR encounter
+headers, 20 have `0x2000`, across 14 headers. In this census none of those
+20 also has template bits `0x8000` or `0x4000`; those combinations remain
+possible inputs to the code. Local unit `dref2-guest-proof-v8z_89t7`
+checked the authenticated census and 431 synthetic instruction-model
+cases across the builder, objective callback and cleanup filter. Actor
+presence, other flag writers and actual gameplay remain unverified.
 
 For each selected entry, the cleanup state machine first requests a camera
 move to that actor and waits for it. It then uses the same effect-task

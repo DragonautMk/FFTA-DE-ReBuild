@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-fallback-coordinate-pair-sources",
+  "title": "Trace both fallback coordinate pair sources",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document the five EUR caller argument sources and four-byte fallback promotion, including when the coordinate pairs differ."
+  ],
+  "validation": [
+    "dref2-pair-flow-_df4ox7c passed 284 synthetic original-instruction examples; dref2-pair-refs-xnvo567f found five bounded direct calls.",
+    "dref2-pair-buffer-proof2-f6h1c6xd checked 28 synthetic request-preservation cases with controlled helper returns and separate buffers. First harness attempt fraux2qp failed from a shadowed Python function name."
+  ],
+  "limitations": [
+    "Callback admission, writes through nested pointers or aliased buffers, indirect callers, later use of the second pair and live play remain unverified."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}
