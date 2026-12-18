@@ -92,23 +92,46 @@ func run() -> void:
 	field._hover = opponent
 	await button(JOY_BUTTON_A)
 	check(field._aim == opponent and not field._state["acted"], "first confirm previews the attack")
+	await button(JOY_BUTTON_A)
+	await process_frame
+	check(field._confirmation != null and not field._state["acted"], "second confirm opens Do it / Cancel without attacking")
+	await button(JOY_BUTTON_DPAD_DOWN)
+	await button(JOY_BUTTON_A)
+	check(field._confirmation == null and field._aim == opponent and not field._state["acted"], "Cancel option returns to the preview without attacking")
+	field._ability = {"id": 1, "name": "Synthetic ability", "cells": [[opponent.x, opponent.y]]}
+	field._set_mode("cast")
+	field._hover = opponent
+	field._aim = opponent
+	await button(JOY_BUTTON_A)
+	await process_frame
+	check(field._confirmation != null and not field._state["acted"], "ability preview opens the same confirmation")
+	await button(JOY_BUTTON_B)
+	check(field._confirmation == null and field._mode == "cast" and field._aim == opponent, "cancel returns from ability confirmation to preview")
+	field._set_mode("fight")
+	field._hover = opponent
+	await button(JOY_BUTTON_A)
 	await button(JOY_BUTTON_B)
 	check(field._mode == "fight" and field._aim == field.NOWHERE and field._hover == opponent, "cancel closes only the attack preview")
 	await button(JOY_BUTTON_B)
 	check(field._mode == "" and field._state["moved"], "cancel leaves targeting and keeps the move")
 	await button(JOY_BUTTON_B)
-	check(not field._state["moved"] and not field._state["can_undo_move"], "cancel from commands undoes the move")
+	check(not field._state["moved"] and not field._state["can_undo_move"] and field._mode == "move", "cancel returns to movement targeting")
 	check(current_checkpoint(field) == before and field._choices == before_choices, "undo restores position, facing, choices and random state")
-	field.pace = 0.0
 	await field.move_to(destination)
 	field._set_mode("fight")
-	await field.click(opponent)
-	check(field._state["acted"] and not field._state["can_undo_move"], "an action after moving commits the move")
+	field._hover = opponent
+	await button(JOY_BUTTON_A)
+	await button(JOY_BUTTON_A)
+	await process_frame
+	await button(JOY_BUTTON_A)
+	await create_timer(0.25).timeout
+	check(field._state["acted"] and not field._state["can_undo_move"] and field._mode == "wait", "confirmed action after moving commits it and asks for facing")
 	var committed := current_checkpoint(field)
 	await key(KEY_ESCAPE)
-	check(current_checkpoint(field) == committed, "cancel cannot undo a completed action")
+	check(current_checkpoint(field) == committed and field._mode == "wait", "cancel cannot undo a completed action from facing")
 
 	# Put the opponent next to the active unit in a synthetic checkpoint, attack, then move.
+	field.pace = 0.0
 	field.deploy()
 	await field.begin()
 	actor = field.turn()
@@ -137,7 +160,10 @@ func run() -> void:
 		quit(1)
 		return
 	await field.move_to(later)
-	check(field._state["can_undo_move"], "a move made after an action is undoable")
+	check(field._state["can_undo_move"] and field._mode == "wait", "moving after an action automatically asks for facing")
+	field.save_battle()
+	field.load_battle()
+	check(field._state["can_undo_move"] and field._mode == "wait", "loading the checkpoint restores facing selection")
 	await right_click()
-	check(current_checkpoint(field) == after_attack and field._state["acted"], "right click cancels only the later move, preserving the action")
+	check(current_checkpoint(field) == after_attack and field._state["acted"] and field._mode == "move", "cancel from facing restores the move and retains the action")
 	quit(1 if failed else 0)

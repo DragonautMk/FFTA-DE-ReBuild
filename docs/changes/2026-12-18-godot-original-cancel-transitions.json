@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-original-cancel-transitions",
+  "title": "Follow observed EUR battle cancellation transitions",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Return from cancelled movement to movement targeting, ask for facing after both move and action, and preserve the original order of preview and Do it or Cancel choices.",
+    "Provide a ROM-gated verifier for the observed two movement directions and both action orders in one identified EUR battle state."
+  ],
+  "validation": [
+    "An isolated EUR original run verified two movement directions and facing, both action orders with a RAM-arranged enemy, and the recorded figure writes. Manual screenshots confirmed Fight and ability confirmation and Wait cancellation.",
+    "Godot 4.8 synthetic tests verified movement cancellation, automatic facing, confirmation and cancellation, existing input navigation and fresh-process checkpoints."
+  ],
+  "limitations": [
+    "Original observations cover one EUR battle snapshot; ability MP and enemy position were temporarily arranged in emulator RAM. Godot does not reproduce the original menu delay or claim frame-accurate or universal parity; other regions, physical controllers and real gameplay remain unverified."
+  ],
+  "files": [
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/cancel_controls.gd",
+    "godot/tools/verify_original_cancel.py",
+    "godot/README.md",
+    "docs/battle_rules.md"
+  ],
+  "references": []
+}

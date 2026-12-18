@@ -288,6 +288,27 @@ Sound 144 plays 10 pictures after the start of each. `data/visual_effects.json` 
 The Godot version leaves out the sound, the camera, which it does not move, and the time that the original takes to load the effect,
 some 14 pictures.
 
+## Cancelling movement and actions (EUR observation)
+
+In one EUR battle snapshot, moving one cell left or right and pressing B from the command menu returned the figure to
+its previous cell and facing, then reopened movement targeting. B from that targeting screen returned to the command
+menu. The original keeps the starting cell and facing in the unit record while the figure has already moved:
+`0809A068` reads signed coordinates at unit offsets `F6` and `F7` and passes them to `0809D580`; `0809A084` compares
+and restores the direction at `F8`. A watched run recorded the figure-coordinate writes at `0809D590` and `0809D59A`.
+In the observed case the figure returned at frame 24 after B; this is one menu transition, not a universal timing.
+
+With a nearby enemy arranged in an isolated copy of that snapshot, both Fight and the selected ability showed a
+preview and then a **Do it / Cancel** choice. B from the choice returned to the preview. An attack before movement
+remained applied when the later movement was cancelled; after both actions, the original asked for facing, and B from
+that facing choice returned to movement targeting. After movement followed by an attack, B from the automatic facing
+choice did not undo the attack or the movement in the observed run. When Wait was chosen manually after movement,
+B returned to the command menu first. The enemy position and, for the ability, MP were changed only in emulator RAM.
+
+The local Godot implementation follows these observed transitions. The reproducible original check
+`godot/tools/verify_original_cancel.py` covers two directions and both action orders in that snapshot, rearranging an
+enemy in emulator RAM for the action cases; synthetic Godot tests cover the menu transitions and checkpoints. They do
+not prove all maps, movement modes, abilities, action effects, other regions or frame-accurate UI behavior. Godot currently returns the figure immediately, without the original menu delay.
+
 ## Who wins
 
 The clan loses when none of its units stands; guests do not help. It wins when no enemy of the

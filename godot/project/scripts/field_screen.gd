@@ -95,6 +95,7 @@ var _title: Label
 var _commands: HBoxContainer
 var _facts: Label
 var _people: PanelContainer
+var _confirmation: PanelContainer
 
 
 func _ready() -> void:
@@ -361,7 +362,13 @@ func _do(json: String) -> void:
 		await _show_event(event)
 	_apply(answer)
 	_busy = false
-	_set_mode("")
+	_after_action()
+
+
+## When both actions are done, the original asks where the unit will face.
+func _after_action() -> void:
+	var complete: bool = _state.get("moved", false) and _state.get("acted", false) and _state.get("won") == null
+	_set_mode("wait" if complete else "")
 
 
 ## Save only when events and animations have finished.
@@ -413,7 +420,7 @@ func load_battle() -> void:
 	for unit: Dictionary in answer["state"]["units"]:
 		_add_unit(unit)
 	_apply(answer)
-	_set_mode("")
+	_after_action()
 	_facts.text = "Battle restored."
 	if _by_computer():
 		await next_turn(await _play())
@@ -455,6 +462,7 @@ func _name(unit: int) -> String:
 
 
 func _set_mode(mode: String) -> void:
+	_close_confirmation()
 	_mode = mode
 	_held_step = Vector2i.ZERO
 	_aim = NOWHERE
@@ -504,8 +512,6 @@ func _set_mode(mode: String) -> void:
 		button.toggle_mode = true
 		button.button_pressed = mode == command[1] or mode == "cast" and command[1] == "abilities"
 		_commands.add_child(button)
-	if _state.get("can_undo_move", false):
-		_commands.add_child(Look.button("Undo move", undo_move))
 	_commands.add_child(Look.button("Save battle", save_battle))
 	_commands.add_child(Look.button("Load battle", load_battle))
 	if mode == "abilities":
@@ -761,7 +767,7 @@ func move_to(to: Vector2i) -> void:
 	_show_walk(_units[unit], true)
 	_apply(answer)
 	_busy = false
-	_set_mode("")
+	_after_action()
 
 
 ## Return to the cell and facing from before the move, keeping any earlier action.
@@ -772,13 +778,11 @@ func undo_move() -> void:
 	if answer.is_empty():
 		return
 	_apply(answer)
-	_hover = _units[turn()]["cell"]
-	_set_mode("")
-	_follow_cursor()
+	_set_mode("move")
 
 
 func click(cell: Vector2i) -> void:
-	if _busy or _people or _by_computer():
+	if _busy or _people or _confirmation or _by_computer():
 		return
 	if not _range.has(cell):
 		_set_mode("")
@@ -791,15 +795,18 @@ func click(cell: Vector2i) -> void:
 		"cast":
 			await _click_ability(cell)
 		"fight":
-			# The first click shows what to expect, the second strikes.
-			if _aim == cell or pace == 0.0:
+			# The first click shows the forecast, the second asks whether to proceed.
+			if pace == 0.0:
 				await _do(_battle.fight(cell))
+				return
+			if _aim == cell:
+				_show_confirmation(cell)
 				return
 			_aim = cell
 			for aim: Dictionary in _choices["aims"]:
 				if _cell(aim["cell"]) == cell:
 					var damage := int(aim["damage"])
-					_facts.text = "%s:  %d%%   %s %d.  Confirm again to strike." % [_describe(_units[int(aim["target"])]["info"]),
+					_facts.text = "%s:  %d%%   %s %d.  Confirm for options." % [_describe(_units[int(aim["target"])]["info"]),
 						int(aim["chance"]), "heals" if damage < 0 else "damage", absi(damage)]
 
 
@@ -807,7 +814,10 @@ func click(cell: Vector2i) -> void:
 func _click_ability(cell: Vector2i) -> void:
 	var id := int(_ability["id"])
 	if _aim == cell:
-		await _do(_battle.cast(id, cell))
+		if pace == 0.0:
+			await _do(_battle.cast(id, cell))
+		else:
+			_show_confirmation(cell)
 		return
 	var known := _read(_battle.preview(id, cell))
 	if known.is_empty():
@@ -823,18 +833,62 @@ func _click_ability(cell: Vector2i) -> void:
 			var pool := " MP" if target["pool"] == "mp" else ""
 			what = "  %s %d%s" % ["gives" if amount < 0 else "damage", absi(amount), pool]
 		told.append("%s %d%%%s" % [_name(int(target["target"])), int(target["chance"]), what])
-	_facts.text = "%s:  %s" % [_ability["name"], "nobody there." if told.is_empty() else ",  ".join(told) + ".  Confirm again to use it."]
+	_facts.text = "%s:  %s" % [_ability["name"], "nobody there." if told.is_empty() else ",  ".join(told) + ".  Confirm for options."]
+
+
+## The original shows a Do it / Cancel choice after the attack or ability preview.
+func _show_confirmation(cell: Vector2i) -> void:
+	if _confirmation:
+		return
+	_confirmation = PanelContainer.new()
+	_confirmation.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_MINSIZE)
+	add_child(_confirmation)
+	var options := VBoxContainer.new()
+	_confirmation.add_child(options)
+	var accept := Look.button("Do it", _confirm_action.bind(cell))
+	var cancel := Look.button("Cancel", _close_confirmation)
+	options.add_child(accept)
+	options.add_child(cancel)
+	accept.focus_neighbor_top = accept.get_path_to(cancel)
+	accept.focus_neighbor_bottom = accept.get_path_to(cancel)
+	cancel.focus_neighbor_top = cancel.get_path_to(accept)
+	cancel.focus_neighbor_bottom = cancel.get_path_to(accept)
+	for button: Button in [accept, cancel]:
+		button.focus_neighbor_left = NodePath(".")
+		button.focus_neighbor_right = NodePath(".")
+	accept.call_deferred("grab_focus")
+
+
+func _close_confirmation() -> void:
+	if _confirmation:
+		_confirmation.queue_free()
+		_confirmation = null
+
+
+func _confirm_action(cell: Vector2i) -> void:
+	_close_confirmation()
+	if _mode == "fight":
+		await _do(_battle.fight(cell))
+	elif _mode == "cast":
+		await _do(_battle.cast(int(_ability["id"]), cell))
 
 
 ## While aiming, the same actions move a visible map cursor instead of the menu focus.
 func _targeting() -> bool:
-	return _mode in ["move", "fight", "cast", "wait"] and not _busy and not _people and turn() >= 0 and not _by_computer()
+	return _mode in ["move", "fight", "cast", "wait"] and not _busy and not _people and not _confirmation and turn() >= 0 and not _by_computer()
 
 
 ## Cancel one layer at a time: preview, target or list, then an uncommitted move.
 func _cancel() -> bool:
 	if _busy or _people or turn() < 0 or _by_computer():
 		return false
+	if _confirmation:
+		_close_confirmation()
+		return true
+	if _mode == "wait" and _state.get("moved", false) and _state.get("acted", false):
+		if _state.get("can_undo_move", false):
+			undo_move()
+		return true
 	if _targeting() or _mode == "abilities":
 		if _mode in ["fight", "cast"] and (_aim != NOWHERE or not _area.is_empty()):
 			var previous_hover := _hover
@@ -860,6 +914,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		if _cancel():
 			get_viewport().set_input_as_handled()
+		return
+	if _confirmation:
 		return
 	if not _targeting():
 		return

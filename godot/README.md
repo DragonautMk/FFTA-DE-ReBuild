@@ -65,14 +65,17 @@ Choose **Import a cartridge save…** and your `.sav`. The file is only read, ne
 
 Use the arrow keys or a gamepad's D-pad or left stick to move between menu choices and, after selecting a battle
 command, move the map cursor along the isometric grid. Enter or Space and the gamepad's bottom face button (A) confirm;
-Escape and the right face button (B) cancel the current preview, target or ability list one step at a time. Hold a
-direction to repeat it. A target with a preview needs a second confirmation. The unit selection screen keeps focus on
-the chosen unit.
+Escape and the right face button (B) cancel the current choice one step at a time. Hold a direction to repeat it.
+After an attack or ability preview, confirming opens **Do it / Cancel**; confirming **Do it** performs the action.
+The unit selection screen keeps focus on the chosen unit.
 
-After moving, use Escape, B, right click or **Undo move** in the command menu to return the unit immediately to its
-previous cell and facing. An action performed before moving stays in effect. Once the unit performs an action after
-moving, the movement is committed and cannot be undone. New battle checkpoints preserve an available undo; older
-checkpoints still load without it.
+After moving, use Escape, B or right click from the command menu to return the unit immediately to its previous cell
+and facing and choose a destination again. An action performed before moving stays in effect. Once the unit performs
+an action after moving, the movement is committed. When both movement and action are done, choose a facing; cancelling
+that choice undoes the move if it was the last operation. New battle checkpoints preserve an available undo; older
+checkpoints still load without it. These transitions follow the
+[observed EUR behavior](../docs/battle_rules.md#cancelling-movement-and-actions-eur-observation), with visual and
+timing differences remaining.
 
 The mouse still works: drag the map to pan and use the wheel to zoom. Manual camera controls on the keyboard or
 gamepad and configurable bindings are not implemented yet. The operating system's file chooser handles its own input.
@@ -122,6 +125,16 @@ python3 scripts/validation_unit.py --root stage/godot-validation \
 Add `--env FFTA_TEST_CONTROLS=1` before `--` to test keyboard and gamepad events, or
 `--env FFTA_TEST_CANCEL=1` to test movement cancellation with the same synthetic battle. These simulated events do not
 establish compatibility with a physical controller.
+
+The original movement check needs the EUR ROM and the matching private battle state. It runs both on-screen movement
+directions and both action orders through `ffta_call` without changing the inputs. The action checks rearrange one
+enemy in the emulator's temporary memory:
+
+```sh
+python3 godot/tools/verify_original_cancel.py FFTA_CALL EUR_ROM MATCHING_BATTLE_STATE
+```
+
+This checks one identified snapshot only; other battles and regions remain unverified.
 
 The comparisons of units, turns and fights run the original code of a ROM and a saved battle through an example of the
 main workspace, then the same cases in `ffta-engine`:

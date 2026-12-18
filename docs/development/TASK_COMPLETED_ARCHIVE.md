@@ -31444,3 +31444,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: layered cancel and movement undo preserve prior actions and facing; later actions commit movement; new checkpoints retain undo and old checkpoints load. Rust invariant and Linux synthetic Godot tests pass.
 - Evidence: [change record](../changes/2026-12-18-godot-cancel-battle-movement.json).
 - Limits: return has no animation; physical input, real saves, full gameplay and Windows remain unverified.
+
+### GODOT-CANCEL-EUR-PILOT
+- Outcome: completed
+- Verified criteria: two directions and both action orders in one EUR snapshot, original restore writes, confirmation and facing transitions, and corresponding synthetic Godot checks.
+- Evidence: [change record](../changes/2026-12-18-godot-original-cancel-transitions.json).
+- Limits: one battle; action tests use temporary enemy/MP changes. Other cases, timing, physical input and regions remain unverified.
