@@ -1164,6 +1164,19 @@ They must keep their palette: the game gives them the one of the unit, set in `d
 - Some words are cut into rows that do not stand together, because no screen showed them yet.
 - Two mods can paint different squares of one sheet.
 
+## Visual effects
+
+`graphics/effects/teleport.png` has the frames of an effect on the battle map, and `data/visual_effects.json`, schema `ffta-visual-effects-1`,
+says how they show. They are for other programs, such as the Godot version. **Mods cannot change them yet**: the build accepts them only as they are.
+The effects of abilities are not there yet.
+
+| Field | Meaning |
+|---|---|
+| `frames`, `frame_size` | Number of frames, 16 in a row, width and height of each |
+| `origin` | Point of a frame that stands on the place of the effect |
+| `animations` | Each with its place `at`, the picture when it begins, `start`, and its `steps`: a `frame` and its `time` in sixtieths of a second. The teleport has one for leaving and one for coming |
+| `blends` | How the light changes: the first mix `from`, and `steps` with the `time` to reach the mix `to`. A mix is how much of the light to add and how much of the screen to keep, in sixteenths |
+
 ## Change a sprite
 
 `graphics/sprites/0000.png` to `0247.png` are the units on the map and the weapons in their hands. Each

@@ -5,6 +5,7 @@
 //! `tools/compare_rules.py` compares this file with the original functions.
 
 use crate::field::{Cell, Mover};
+use crate::walk::Effect;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -242,6 +243,8 @@ pub struct Tables {
     /// What each action does with statuses, by its name in `data/status_rules.json`.
     actions: BTreeMap<String, StatusRule>,
     reactions: [StatusRule; 16],
+    /// Only for the eyes. An older export does not have it.
+    pub teleport: Option<Effect>,
 }
 
 pub(crate) fn part(folder: &Path, file: &str, key: &str) -> Result<serde_json::Map<String, Value>, String> {
@@ -324,6 +327,11 @@ impl Tables {
         for (name, reaction) in REACTION_RULES {
             let rule = reactions.get(name).ok_or_else(|| format!("status_rules.json: no \"{name}\""))?;
             tables.reactions[reaction as usize] = StatusRule::read(rule);
+        }
+        if folder.join("data/visual_effects.json").exists() {
+            let teleport = part(folder, "visual_effects.json", "effects")?.remove("teleport");
+            let read = teleport.map(serde_json::from_value).transpose();
+            tables.teleport = read.map_err(|e| format!("visual_effects.json: teleport: {e}"))?;
         }
         Ok(tables)
     }

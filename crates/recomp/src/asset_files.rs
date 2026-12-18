@@ -15,6 +15,7 @@ use gba_core::rom_data::song_assets::Song;
 use gba_core::rom_data::battle_assets::{self, Battle, BattleEdits};
 use gba_core::rom_data::font_assets::{self, Letter, LetterEdits};
 use gba_core::rom_data::interface_assets;
+use gba_core::rom_data::visual_effect_assets;
 use gba_core::rom_data::icon_assets::{self, Icon, IconEdits, Icons, Pictures, Set};
 use gba_core::rom_data::event_assets::{self, Event, Events};
 use gba_core::rom_data::item_assets::{self, Item, ItemEdits};
@@ -76,6 +77,12 @@ struct TextFile {
     title: Option<String>,
     /// Four-digit entry number to markup.
     entries: BTreeMap<String, String>,
+}
+
+#[derive(Serialize)]
+struct VisualEffectsFile<'a> {
+    schema: &'static str,
+    effects: BTreeMap<&'static str, &'a visual_effect_assets::Effect>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -234,6 +241,8 @@ pub struct FolderEdits {
     pub icon_pictures: BTreeMap<String, Pictures>,
     /// By file name.
     pub interface: BTreeMap<String, Image>,
+    /// By file name. They can only be the originals.
+    pub visual_effects: Files,
     pub font: LetterEdits,
     pub font_sheets: font_assets::Sheets,
     pub sprites: sprite_assets::Details,
@@ -271,13 +280,14 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 pub fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), NEW_GAME_FILE.into(), RECRUITS_FILE.into(), RANDOM_ITEMS_FILE.into(), WORLD_MAP_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), NEW_GAME_FILE.into(), RECRUITS_FILE.into(), RANDOM_ITEMS_FILE.into(), WORLD_MAP_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into(), visual_effect_assets::FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
     names.extend((0..portrait_assets::COUNT).map(portrait_assets::image_name));
     names.extend(dataset.icons.iter().flat_map(|icons| icons.set.ids.clone().map(|id| icons.file(id))));
     names.extend(dataset.interface()?.files());
+    names.extend(visual_effect_assets::sheets());
     names.extend((0..font_assets::SHEETS).map(font_assets::sheet_name));
     names.extend((0..dataset.map_pictures()?.count() * 2).map(map_picture_assets::layer_name));
     names.extend(dataset.map_pictures()?.moving_layers()?.into_iter().map(map_motion_assets::picture_name));
@@ -307,6 +317,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
     if name.starts_with(interface_assets::FOLDER) {
         let sheet = dataset.interface()?.export(name).ok_or("no such sheet")?;
         return Ok((asset_images::encode(&sheet)?, 1));
+    }
+    if name.starts_with(visual_effect_assets::FOLDER) {
+        let sheet = dataset.visual_effects()?.image(name).ok_or("no such effect")?;
+        return Ok((asset_images::encode(sheet)?, 1));
     }
     if let Some((set, schema)) = icon_details(name) {
         let icons = icons_of(dataset, set.folder).ok_or("no such file")?.export_details();
@@ -345,6 +359,11 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
         return Ok((event_text(&event)?, event.commands.map_or(1, |commands| commands.len())));
     }
     match name {
+        visual_effect_assets::FILE => {
+            let effects = dataset.visual_effects()?.effects();
+            let count = effects.len();
+            Ok((json(&VisualEffectsFile { schema: visual_effect_assets::SCHEMA, effects })?, count))
+        }
         ITEMS_FILE => {
             let items = (1..dataset.items.records.len())
                 .map(|id| {
@@ -783,6 +802,9 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             asset_images::decode(bytes).map(|sheet| {
                 edits.interface.insert(name.clone(), sheet);
             })
+        } else if name == visual_effect_assets::FILE || name.starts_with(visual_effect_assets::FOLDER) {
+            edits.visual_effects.insert(name.clone(), bytes.clone());
+            Ok(())
         } else if name.starts_with(SPRITES_FOLDER) {
             read_picture(sheet_number(name), "sprite", bytes).map(|(id, sheet)| {
                 edits.sprite_sheets.insert(id, sheet);

@@ -207,10 +207,23 @@ One picture is a sixtieth of a second, exactly 280,896 cycles of 16,777,216 in a
   whole way (`0809E72C`). The flight is a uniform B-spline over marks above the highest cells (`080A3134`, `080A330C`,
   `08007CE8`), at 3 a picture, 4 where it is steep. Over another unit the way is one step higher. After a leap the original
   miscounts the cells and leaves out the last ones.
-- **Teleport**: no way at all. Its effect is not rebuilt yet.
+- **Teleport**: no way at all, see below. The unit goes on looking where it looked.
 
 A **push** (`080A03EC`) goes 4 a picture to the next cell, then the unit falls: 0x99/256 faster in each picture. If the fall hurts, action 2
 starts again on the ground. Who flies or hovers, and is not petrified or stopped, comes down softly.
+
+A **teleport** (`0809EF30`, then states 10 to 18 of `0809EFA4`) shows effect 356 where the unit leaves and 357 where it comes. Both are
+`080E6E98`, with tables at `39B080` to `39B0EB`:
+
+1. The unit holds step 1 of action 1. A copy of it on a layer over everything is added to the screen (BLDCNT `3348`), growing from 0 to
+   16 sixteenths in 20 pictures (`39B0D0`, `080D77C4`, `080E4118`).
+2. The unit disappears and its light fades in 20 more (`39B0DA`). White shards fly apart for 28 (`39B098`, sprites in `6B474C`).
+3. The camera goes to the new cell (`0809A658`), then two pauses of 8 pictures.
+4. The light grows again while the shards come together, for 24 (`39B0B0`). When it is full the unit is there, and the light fades.
+
+Sound 144 plays 10 pictures after the start of each. `data/visual_effects.json` and `graphics/effects/teleport.png` have the pictures and times.
+The Godot version leaves out the sound, the camera, which it does not move, and the time that the original takes to load the effect,
+some 14 pictures.
 
 ## Who wins
 

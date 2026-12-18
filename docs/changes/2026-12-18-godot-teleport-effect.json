@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "godot-teleport-effect",
+  "title": "Teleports show their effect in the Godot version",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "The light and the shards of a teleport are translated from the original, picture by picture.",
+    "Who teleports goes on looking where it looked. Before, it turned as if it had walked.",
+    "The asset export has data/visual_effects.json and graphics/effects/teleport.png, read from the extracted data. Mods cannot change them yet, and the build says so."
+  ],
+  "validation": [
+    "One teleport recorded in the original and drawn in Godot from the same scene: ten pictures show the same place, unit, light and shards.",
+    "Three recorded teleports in different directions keep the facing.",
+    "The light in each picture equals the values logged from the original.",
+    "compare_walk.py: 60 random moves, 2,938 pictures, 0 differ.",
+    "27 engine tests, 2 new export tests and walk_through.gd pass."
+  ],
+  "limitations": [
+    "No sound, no camera movement and no loading pause, about 14 pictures.",
+    "The original shifts the light of the sprite of job or character 81 by 4 pixels; this is not rebuilt.",
+    "Only the teleport is exported; the effects of abilities are not.",
+    "The refusal of changed effect files has no test of its own. The recomp crate tests were not run."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/visual_effect_assets.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "docs/asset_pack.md",
+    "docs/battle_rules.md",
+    "godot/README.md",
+    "godot/engine/src/bin/ffta-walk.rs",
+    "godot/engine/src/commands.rs",
+    "godot/engine/src/rules.rs",
+    "godot/engine/src/screen.rs",
+    "godot/engine/src/walk.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/scripts/glow.gdshader",
+    "godot/project/tests/walk_through.gd"
+  ],
+  "references": [
+    "docs/battle_rules.md",
+    "docs/asset_pack.md"
+  ]
+}

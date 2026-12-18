@@ -75,6 +75,7 @@ impl Battle {
             step,
             walking: walking_action(character),
             blocked: &blocked,
+            teleport: self.tables.teleport.as_ref(),
         };
         let way: Vec<Stop> = std::iter::once(&own.cell).chain(way).map(|&cell| self.stop(unit, cell)).collect();
         self.pictures(unit, walk(&walker, &way))

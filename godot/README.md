@@ -17,7 +17,8 @@ normal game: nothing here is built, packaged or needed by it. **It is not a whol
 Missing: abilities, items and combos, the computer's decisions, laws and the judge's moves, world map, shops, scenes,
 music and sound.
 
-The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. Who teleports just appears there.
+The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. The light of a
+teleport needs `data/visual_effects.json`; without it the unit just appears there.
 
 ## Start it
 
