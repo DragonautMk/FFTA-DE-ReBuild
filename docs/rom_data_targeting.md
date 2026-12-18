@@ -446,6 +446,37 @@ a unit. Real target outcomes and gameplay remain to be tested. The USA
 `080C045C` to EUR `080C3CF4` reference correspondence is still a one-caller
 lead, not an accepted regional function match.
 
+### Facing calculated from the fallback position
+
+The call to `080C2288` receives the chosen position and scans a separate
+array of actor pointers. Its base is outer `+0x2980`, its stride is
+`0x328`, and the unsigned halfword count is at outer `+0x5288`. It
+skips the acting actor pointer, units with zero HP and units with Petrify
+(`unit +0xE8` bit 6). It selects the first remaining unit at the
+strictly smallest Manhattan distance from the chosen position. A later
+unit at the same distance does not replace it.
+
+The helper draws one random number at entry, even when it later finds a
+unit. If no eligible unit is found, the result is that number modulo four.
+Otherwise `080A0DD4` converts the selected unit's coordinate difference to
+one of four directions. The dominant axis wins, with the x axis winning
+equal magnitudes. Positive and negative x give 3 and 1, while positive
+and negative y give 0 and 2. A zero difference returns `-1`. The chosen
+position enters as signed low bytes and unit coordinates are unsigned
+bytes. Distance is computed before each difference is narrowed to a signed
+byte for the direction helper, so extreme bytes can yield different signs.
+
+The caller stores the low result byte at outer `+0x54BA`. It also adds
+action code 2 if the chosen position differs from the acting unit's
+coordinates, then adds action code 0. This establishes local setup. The
+final movement or facing in a running battle remains unverified.
+
+Local unit `dref2-fallback-heading2-0l23nex7` exercised the original EUR
+instructions on 2,500 invented arrays and five fixed cases, including
+ties and zero difference. It checked the result and the single RNG advance.
+Inputs and actor pointers were synthetic; later consumers and live
+reachability remain open.
+
 ## Range checks in the mode-0 line generator
 
 The mode-`0` line helper calls `080A372C` for a candidate. For a nonzero

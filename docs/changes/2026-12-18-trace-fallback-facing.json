@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "slug": "trace-fallback-facing",
+  "title": "Trace fallback position facing selection",
+  "kind": "docs",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Document facing selection from the fallback position, actor filters, tie handling and unconditional RNG consumption."
+  ],
+  "validation": [
+    "dref2-fallback-heading2-0l23nex7 passed 2,505 synthetic EUR instruction-model cases with RNG checks."
+  ],
+  "limitations": [
+    "Synthetic actor arrays and valid pointers. Subsequent consumers, gameplay reachability and regional equivalence remain open."
+  ],
+  "files": [
+    "docs/rom_data_targeting.md"
+  ],
+  "references": [
+    "docs/rom_data_targeting.md"
+  ]
+}

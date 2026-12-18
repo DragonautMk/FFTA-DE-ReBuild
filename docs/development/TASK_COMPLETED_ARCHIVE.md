@@ -31385,3 +31385,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: four direct removal calls, local checks and affected unit, nine writer-to-reader paths. [Dispatch](../rom_data_gameplay.md#when-reactions-clear-statuses-eur).
 - Evidence: dref2-clear-win1-_o7iyk20, win2-wlpdd0m9, win3-mzh92ueu, verified-z9b3sus9 and writers-pg2j44uz PASS. Retained hirmlnti/ux26ovsp failed on an incorrect dispatch expectation corrected from the jump table.
 - Limits: synthetic inputs, four controlled helpers, writer admission and live play open. docs/changes/2026-12-17-trace-reaction-removal.json.
+
+### DREF2-04-MAGIC
+
+- Outcome: completed
+- Verified criteria: EUR Return Magic target predicate for 42 catalog rows and type 28 exception, including 2,752 synthetic combinations.
+- Evidence: dref2-magic-predicate-fq419g37, inventory-hnsogjyd and win1..4 PASS; docs/changes/2026-12-18-trace-return-magic-target-check.json.
+- Limits: modeled reset and indirect dispatch, ability zero and live selection remain open.
+
+### DREF2-04-FALLBACK
+
+- Outcome: completed
+- Verified criteria: fallback position facing selection, actor filters, ties, signed bytes and random advance.
+- Evidence: dref2-fallback-heading2-0l23nex7 PASS, 2,505 cases; docs/changes/2026-12-18-trace-fallback-facing.json.
+- Limits: synthetic inputs, valid pointers assumed; later consumers and live targeting remain open.

@@ -9878,7 +9878,43 @@ cases, two end conditions and nine writer-to-reader paths. The EUR
 instruction model uses synthetic units and controlled returns for
 `081326CC`, `080D07A4`, `080B8518` and `08132D60`. It enters the writers
 after selection. Which battles reach each writer, the full Return Magic
-predicate and later scheduling remain unverified.
+selection and later scheduling remain unverified. The predicate is described
+below for the bounded catalog.
+
+#### Return Magic target check (EUR)
+
+The Return Magic queue writer at `080A8594` requires a nonzero ability,
+ability selector 17 clear and selector 26 set. Within the 347 documented
+28-byte ability rows, 42 nonzero IDs satisfy those two selector bits
+(`+0x10` mask `0x0040` clear and `0x8000` set). This count describes
+the catalog. It does not show that each ability reaches this writer in play.
+
+The later call `080B8518(reactor, original attacker, ability, 0)` scans
+the first three effect descriptors. It rejects a target with unit `+0x28`
+mask `0x1000`, unless any descriptor has type 28. After initializing
+the shared effect context at `0200F3F0`, it calls the applicability
+dispatcher `08134C50` for all three positions. That dispatcher also
+rejects unit `+0xED` bit 6 and requires both unit pointers. A nonzero
+result from any position makes the outer call succeed.
+
+For these 42 rows, the descriptor types are 0, 6, 8, 19, 22 and 27.
+Type 0 always fails, type 6 requires a living target identical to the
+source, type 8 requires a living target, and types 19 and 22 divide
+living targets according to the Zombie test. Type 27 accepts a target
+without `0x1000`. The catalog contains 39 rows with type 8, two rows
+with both types 19 and 22, and one with type 27. Consequently, with
+valid nonnull units and a living original attacker, the predicate
+succeeds for each of the 42 rows exactly when that target has both
+`+0x28 & 0x1000` and `+0xED & 0x40` clear. Zombie does not change
+that result. The subsequent queue reader separately checks the original
+attacker's HP and the reactor's `080D10FC` conditions.
+
+Type 28 occurs in catalog row 338, which fails the writer's selector
+filter. It was checked separately to cover the exception above.
+Local unit `dref2-magic-predicate-fq419g37` executes the original
+EUR instructions over 2,752 synthetic combinations for the 42 rows and
+row 338. Its shared-context reset and indirect dispatch are modeled.
+Ability zero uses a separate path and was not checked in this unit.
 
 #### Llednar and the effect check (EUR)
 
