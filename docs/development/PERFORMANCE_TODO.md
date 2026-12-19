@@ -49,6 +49,9 @@ below are historical; their counts/exports apply to that phase.
   removed, about 35% less time per battle frame in 16:9
   ([record](../changes/2026-12-19-faster-wide-battle-frames.json)).
   `codegen-units=1` gave no measurable gain and is not used.
+  A second pass the same day took a further 21% in battle and 25% elsewhere
+  ([record](../changes/2026-12-19-faster-frames-everywhere.json)). What is left is
+  spread out: the largest single function is about 10%.
 - **PERF-09 — partial:** diagnostics/gates/sources/backend already available;
   current samples show no contention that justifies SPSC or more buffering.
 - **PERF-10 — partial:** observer and cadence matrix completed; composition

@@ -840,7 +840,10 @@ impl crate::machine::Machine {
     }
     #[inline]
     pub fn ffta_visibility_entry(&mut self) {
-        if hooked_page(self.cpu.regs[15]) {
+        let pc = self.cpu.regs[15];
+        if hooked_page(pc)
+            && self.bus.ffta_sprites.profile.is_some_and(|p| pc == p.vis_start || pc == p.vis_return)
+        {
             self.ffta_visibility_hook();
         }
     }
@@ -943,10 +946,9 @@ impl crate::machine::Machine {
         let Some(profile) = self.bus.ffta_sprites.profile else {
             return;
         };
-        if self.ffta_sprite_interpret(self.cpu.regs[15])
-            && (self.cpu.regs[15] == profile.draw_a
-                || self.cpu.regs[15] == profile.draw_b
-                || self.cpu.regs[15] == profile.ram_start)
+        let pc = self.cpu.regs[15];
+        if (pc == profile.draw_a || pc == profile.draw_b || pc == profile.ram_start)
+            && self.ffta_sprite_interpret(pc)
         {
             self.bus.ffta_sprites.calls += 1;
             if trace_enabled(self.bus.frames) {

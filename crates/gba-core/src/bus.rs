@@ -20,6 +20,21 @@ pub trait Bus {
         lo | (hi << 16)
     }
 
+    /// Instruction fetches: same values as the reads above.
+    fn fetch16(&mut self, addr: u32) -> u16 {
+        self.read16(addr)
+    }
+
+    fn fetch32(&mut self, addr: u32) -> u32 {
+        self.read32(addr)
+    }
+
+    /// True when the code at `addr` can never change, so that a decoded
+    /// instruction stays valid without fetching it again.
+    fn fixed_code(&self, _addr: u32) -> bool {
+        false
+    }
+
     fn write16(&mut self, addr: u32, value: u16) {
         self.write8(addr, value as u8);
         self.write8(addr.wrapping_add(1), (value >> 8) as u8);

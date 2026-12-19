@@ -29,6 +29,7 @@ pub struct Machine {
     pub bus: MemMap,
     /// Decode memoization (content-keyed; see `exec::DecodeCache`).
     pub decode_cache: exec::DecodeCache,
+    idle_wait: std::cell::OnceCell<Option<(u32, u32)>>,
 }
 
 /// What a single `step` did — callers use it for tracing and loop detection.
@@ -98,6 +99,7 @@ impl Machine {
             cpu: Cpu::new(),
             bus: MemMap::new(rom),
             decode_cache: exec::DecodeCache::default(),
+            idle_wait: Default::default(),
         }
     }
 
@@ -113,13 +115,99 @@ impl Machine {
 
     /// Execute one instruction (or service interrupt machinery).
     pub fn step(&mut self) -> StepEvent {
+        if !self.prepare_step() {
+            return StepEvent::Idle;
+        }
+        let region = (self.cpu.regs[15] >> 24) as usize & 0xF;
+        let instr = if self.bus.real_bios {
+            exec::step_cached(&mut self.cpu, &mut self.bus, &mut self.decode_cache)
+        } else {
+            exec::step_hle_cached(&mut self.cpu, &mut self.bus, &mut self.decode_cache)
+        };
+        self.bus.tick(instr_cost(region, &instr));
+        StepEvent::Instr(instr)
+    }
+
+    /// [`Machine::step`] for callers which do not need the instruction.
+    pub fn advance(&mut self) {
+        if self.prepare_step() {
+            self.execute_next();
+        }
+    }
+
+    /// [`Machine::advance`] right after a dispatcher has checked sleep,
+    /// interrupts and the audio hooks for this very instruction.
+    pub fn advance_dispatched(&mut self) {
+        self.ffta_entries();
+        self.execute_next();
+    }
+
+    #[inline]
+    fn execute_next(&mut self) {
+        let hle = !self.bus.real_bios;
+        let cost = exec::step_cost(&mut self.cpu, &mut self.bus, hle, &mut self.decode_cache);
+        self.bus.tick(cost);
+    }
+
+    #[inline]
+    fn ffta_entries(&mut self) {
+        self.ffta_battle_mouse_entry();
+        self.ffta_visibility_entry();
+        self.ffta_sprite_entry();
+        self.ffta_log_instruction(self.cpu.regs[15], false);
+    }
+
+    /// The game's busy wait for its VBlank handler, which makes a halfword in
+    /// RAM nonzero: (address of the loop, address of the halfword).
+    fn idle_wait(&self) -> Option<(u32, u32)> {
+        // ldr r0,=flag; loop: ldrh r1,[r0]; cmp r1,#0; beq again; b out;
+        // again: b loop's ldr
+        const HEAD: [u8; 12] = [0x02, 0x48, 0x01, 0x88, 0, 0x29, 0x03, 0xd0, 0x03, 0xe0, 0, 0];
+        *self.idle_wait.get_or_init(|| {
+            let code = self.bus.rom.get(..0x1000)?;
+            let at = (0..code.len() - 18).step_by(4).find(|&at| {
+                code[at..at + 12] == HEAD && code[at + 16..at + 18] == [0xf6, 0xe7]
+            })?;
+            let flag = u32::from_le_bytes(code[at + 12..at + 16].try_into().unwrap());
+            (flag >> 15 == 0x0300_0000 >> 15 && flag & 1 == 0).then_some((0x0800_0000 + at as u32, flag))
+        })
+    }
+
+    /// Skip whole turns of the idle wait up to the next hardware event. Until
+    /// then nothing can change the halfword, and a turn which starts with the
+    /// registers it leaves behind has no effect except its 18 cycles.
+    #[inline]
+    pub fn skip_idle_wait(&mut self) {
+        let pc = self.cpu.regs[15];
+        if pc >> 12 != 0x0800_0 || !self.cpu.thumb() {
+            return;
+        }
+        let Some((start, flag)) = self.idle_wait() else { return };
+        let at = pc.wrapping_sub(start);
+        let off = (flag & 0x7fff) as usize;
+        if (at < 8 || at == 16)
+            && self.cpu.regs[0] == flag
+            && self.cpu.regs[1] == 0
+            && self.cpu.cpsr >> 28 == 0b0110
+            && self.bus.iwram[off..off + 2] == [0, 0]
+            && self.bus.ffta_diagnostics.is_none()
+            && !crate::ffta_log::enabled()
+        {
+            let turns = self.bus.cycles_until_event().saturating_sub(1) / 18;
+            self.bus.tick(turns * 18);
+        }
+    }
+
+    /// Serve whatever comes before the next instruction. False when that took
+    /// the place of the instruction.
+    fn prepare_step(&mut self) -> bool {
         // Wake from Halt when any enabled interrupt is latched (IME ignored).
         if self.bus.halted {
             if self.bus.irq_line() {
                 self.bus.halted = false;
             } else {
                 self.bus.skip_to_next_event();
-                return StepEvent::Idle;
+                return false;
             }
         }
 
@@ -130,7 +218,7 @@ impl Machine {
             && self.cpu.mode() == Mode::Irq
         {
             self.irq_epilogue();
-            return StepEvent::Idle;
+            return false;
         }
 
         if self.bus.irq_pending() && !self.cpu.flag(FLAG_I) {
@@ -139,14 +227,11 @@ impl Machine {
             } else {
                 self.dispatch_irq();
             }
-            return StepEvent::Idle;
+            return false;
         }
 
         self.ffta_log_sprite_entry(self.cpu.regs[15] | self.cpu.thumb() as u32);
-        self.ffta_battle_mouse_entry();
-        self.ffta_visibility_entry();
-        self.ffta_sprite_entry();
-        self.ffta_log_instruction(self.cpu.regs[15], false);
+        self.ffta_entries();
         // MP2K HLE: PC landing on SoundMainRAM means the track engine
         // has finalized this tick's channel state — snapshot it for the
         // shadow mixer (read-only; the guest mixer still runs).
@@ -170,14 +255,7 @@ impl Machine {
             }
         }
 
-        let region = (self.cpu.regs[15] >> 24) as usize & 0xF;
-        let instr = if self.bus.real_bios {
-            exec::step_cached(&mut self.cpu, &mut self.bus, &mut self.decode_cache)
-        } else {
-            exec::step_hle_cached(&mut self.cpu, &mut self.bus, &mut self.decode_cache)
-        };
-        self.bus.tick(instr_cost(region, &instr));
-        StepEvent::Instr(instr)
+        true
     }
 
     /// Real-BIOS IRQ delivery: take the exception exactly as hardware
@@ -340,6 +418,47 @@ pub fn is_self_loop(instr: &Instr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The game's wait for its VBlank handler, parked at 0x08000104 with the
+    /// flag at 0x03000E10.
+    fn idle_machine() -> Machine {
+        let mut rom = vec![0u8; 0x1000];
+        let code: [u16; 10] =
+            [0x4802, 0x8801, 0x2900, 0xd003, 0xe003, 0, 0x0e10, 0x0300, 0xe7f6, 0xe7fe];
+        for (i, half) in code.iter().enumerate() {
+            rom[0x104 + i * 2..0x106 + i * 2].copy_from_slice(&half.to_le_bytes());
+        }
+        let mut m = Machine::new(rom);
+        m.cpu.regs[15] = 0x0800_0104;
+        m.cpu.set_thumb(true);
+        m
+    }
+
+    #[test]
+    fn skipping_the_idle_wait_reaches_the_same_state_at_the_same_clock() {
+        let (mut skipped, mut stepped) = (idle_machine(), idle_machine());
+        let mut skips = 0;
+        for step in 0..40_000u32 {
+            // Start from every instruction of the loop, across many events.
+            let before = skipped.bus.clock;
+            skipped.skip_idle_wait();
+            skips += u32::from(skipped.bus.clock > before);
+            skipped.step();
+            while stepped.bus.clock < skipped.bus.clock {
+                stepped.step();
+            }
+            assert_eq!(stepped.bus.clock, skipped.bus.clock);
+            if step % 997 == 0 {
+                assert!(skipped.save_state().unwrap() == stepped.save_state().unwrap());
+            }
+        }
+        assert!(skips > 1000);
+        // Once the handler has set the flag nothing is skipped.
+        skipped.bus.iwram[0xe10] = 1;
+        let clock = skipped.bus.clock;
+        skipped.skip_idle_wait();
+        assert_eq!(skipped.bus.clock, clock);
+    }
 
     /// Assemble a tiny IRQ round-trip:
     /// main:  enable VBlank IRQ (DISPSTAT bit 3, IE, IME), then loop reading

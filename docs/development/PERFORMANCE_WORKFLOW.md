@@ -156,6 +156,16 @@ including sprite/battle mouse interpreter gates, BIOS/interrupt handling, audio
 HLE hooks, strict no-interpreter mode and fallback-entry tracing. The default
 runner uses a no-op observer specialization; it does not build a cost histogram.
 
+It also lists interpreted steps per 256-byte page (`COST_INTERPRETED`), separating
+code without a translation (1) from code interpreted for a host hook (3). Guest
+cycles do not show this: the most expensive guest code is the wait for VBlank,
+which the native loop now skips (`Machine::skip_idle_wait`). Therefore native block
+counts differ from builds before 2026-12-19; compare state and frames with those,
+not `--require-execution-counts`.
+
+On a busy workstation compare user cycles (`perf stat -e cycles:u`, best of
+several alternating runs) rather than milliseconds.
+
 `COST_DISPATCH` reports native blocks (`native`), missing translations (`missing`),
 interrupt/sleep/IRQ-return steps (`system`) and intentionally interpreted sprite
 or mouse steps (`hook`). The last two categories are separate from the existing

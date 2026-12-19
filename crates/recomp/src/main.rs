@@ -3014,7 +3014,7 @@ fn run_frame_native_traced(
             || (m.bus.irq_pending() && !m.cpu.flag(gba_core::cpu::FLAG_I))
         {
             before(m, NativeDispatch::System);
-            m.step();
+            m.advance();
             observe(
                 NativeDispatch::System,
                 observed_pc,
@@ -3022,13 +3022,14 @@ fn run_frame_native_traced(
             );
             continue;
         }
+        m.skip_idle_wait();
         let key = m.cpu.regs[15] | m.cpu.thumb() as u32;
         m.ffta_log_sprite_entry(key);
         if m.bus.ffta_battle_mouse.interprets(m.cpu.regs[15])
             || m.ffta_sprite_interpret(m.cpu.regs[15])
         {
             before(m, NativeDispatch::Hook);
-            m.step();
+            m.advance();
             observe(
                 NativeDispatch::Hook,
                 observed_pc,
@@ -3117,7 +3118,7 @@ packager (it becomes a label; the rebuilt package covers it).",
                         StepEvent::Idle => u32::MAX,
                     };
                 } else {
-                    m.step();
+                    m.advance_dispatched();
                 }
                 fallback += 1;
                 NativeDispatch::Missing
@@ -3579,6 +3580,8 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         .and_then(|v| v.parse().ok());
     let mut cost: std::collections::HashMap<u32, u64> = std::collections::HashMap::new();
     let mut cost_dispatches = [0u64; 4];
+    let mut cost_interpreted: std::collections::HashMap<(u32, u8), u64> =
+        std::collections::HashMap::new();
     while m.bus.frames < replay_end {
         let before = m.bus.frames;
         if character_csv.is_some(){gba_core::ffta_sprites::set_character_metrics(before+1>=character_from&&before+1<=character_to);}
@@ -3615,6 +3618,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
                 |kind, pc, cycles| {
                     *cost.entry(pc).or_insert(0) += cycles;
                     cost_dispatches[kind as usize] += 1;
+                    if matches!(kind, NativeDispatch::Missing | NativeDispatch::Hook) {
+                        *cost_interpreted.entry((pc >> 8, kind as u8)).or_insert(0) += 1;
+                    }
                 },
             )
         } else {
@@ -3662,6 +3668,12 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         eprintln!("COST total={total} cycles over traced frames; top PCs:");
         for (pc, c) in v.iter().take(40) {
             eprintln!("  COST {pc:08x} {c}");
+        }
+        let mut steps: Vec<_> = cost_interpreted.into_iter().collect();
+        steps.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
+        eprintln!("COST_INTERPRETED steps per 256-byte page (1 missing, 3 hook):");
+        for ((page, kind), n) in steps.iter().take(40) {
+            eprintln!("  COST_INTERPRETED {:08x} {kind} {n}", page << 8);
         }
     }
 

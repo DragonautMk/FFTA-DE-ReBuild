@@ -14,24 +14,31 @@ use crate::cpu::{Cpu, Exception, FLAG_C, FLAG_N, FLAG_T, FLAG_V, FLAG_Z};
 /// Fetch, decode, and execute one instruction. Returns the decoded
 /// instruction (callers use it for tracing and loop detection).
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Instr {
-    step_inner(cpu, bus, false, None)
+    step_uncached(cpu, bus, false)
 }
 
 /// Like [`step`], but recognized BIOS SWI calls are emulated natively
 /// instead of vectoring into a (possibly absent) BIOS image.
 pub fn step_hle<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Instr {
-    step_inner(cpu, bus, true, None)
+    step_uncached(cpu, bus, true)
 }
 
 /// Like [`step_hle`], memoizing decodes through `cache`.
 pub fn step_hle_cached<B: Bus>(cpu: &mut Cpu, bus: &mut B, cache: &mut DecodeCache) -> Instr {
-    step_inner(cpu, bus, true, Some(cache))
+    run_cached(cpu, bus, true, cache).instr
 }
 
 /// Like [`step`] (no BIOS HLE — SWIs vector to the real BIOS at 0x08),
 /// memoizing decodes through `cache`.
 pub fn step_cached<B: Bus>(cpu: &mut Cpu, bus: &mut B, cache: &mut DecodeCache) -> Instr {
-    step_inner(cpu, bus, false, Some(cache))
+    run_cached(cpu, bus, false, cache).instr
+}
+
+/// Execute one instruction through `cache` and return its cycle cost, without
+/// copying the decoded instruction out. `hle` as in [`step_hle`].
+#[inline]
+pub fn step_cost<B: Bus>(cpu: &mut Cpu, bus: &mut B, hle: bool, cache: &mut DecodeCache) -> u64 {
+    run_cached(cpu, bus, hle, cache).cost as u64
 }
 
 /// Content-keyed decode memoization. An entry hits only when both its
@@ -39,9 +46,26 @@ pub fn step_cached<B: Bus>(cpu: &mut Cpu, bus: &mut B, cache: &mut DecodeCache) 
 /// words just fetched, and decoding is a pure function of exactly those
 /// inputs — so a hit is always identical to a fresh decode, and
 /// self-modifying code simply misses and re-decodes. The fetch itself
-/// still goes through the bus on every step.
+/// still goes through the bus on every step, except for code the bus
+/// declares fixed.
 pub struct DecodeCache {
     entries: Box<[CacheEntry]>,
+    /// RAM code which passed a content guard, by (address, hash).
+    guards: Box<[GuardedCode]>,
+}
+
+#[derive(Clone, Default)]
+struct GuardedCode {
+    addr: u32,
+    hash: u64,
+    code: Box<[u8]>,
+}
+
+const GUARD_SLOTS: usize = 256;
+
+/// FNV-1a, as the translator computes it for its content guards.
+pub(crate) fn content_hash(bytes: impl Iterator<Item = u8>) -> u64 {
+    bytes.fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x1_0000_01b3))
 }
 
 #[derive(Clone, Copy)]
@@ -49,6 +73,7 @@ struct CacheEntry {
     key: u32,
     raw: u32,
     instr: Instr,
+    cost: u8,
 }
 
 const CACHE_SLOTS: usize = 1 << 15;
@@ -61,77 +86,84 @@ impl Default for DecodeCache {
             key: u32::MAX,
             raw: 0,
             instr: decode_arm(0, 0),
+            cost: 0,
         };
         DecodeCache {
             entries: vec![empty; CACHE_SLOTS].into_boxed_slice(),
+            guards: vec![GuardedCode::default(); GUARD_SLOTS].into_boxed_slice(),
         }
     }
 }
 
 impl DecodeCache {
     #[inline]
-    fn get_thumb(&mut self, addr: u32, raw: u16) -> Instr {
-        let e = &mut self.entries[((addr >> 1) as usize) & (CACHE_SLOTS - 1)];
-        let key = addr | 1;
-        if e.key == key && e.raw == raw as u32 {
-            return e.instr;
+    fn fetch<B: Bus>(&mut self, bus: &mut B, pc: u32, thumb: bool) -> &CacheEntry {
+        let (addr, slot) = if thumb { (pc & !1, pc >> 1) } else { (pc & !3, pc >> 2) };
+        let key = addr | thumb as u32;
+        let e = &mut self.entries[slot as usize & (CACHE_SLOTS - 1)];
+        if e.key == key && bus.fixed_code(addr) {
+            return e;
         }
-        let instr = decode_thumb(raw, addr);
-        *e = CacheEntry {
-            key,
-            raw: raw as u32,
-            instr,
-        };
-        instr
+        let raw = if thumb { bus.fetch16(addr) as u32 } else { bus.fetch32(addr) };
+        if e.key != key || e.raw != raw {
+            let instr = if thumb { decode_thumb(raw as u16, addr) } else { decode_arm(raw, addr) };
+            let cost = crate::machine::instr_cost((addr >> 24) as usize & 0xF, &instr) as u8;
+            *e = CacheEntry { key, raw, instr, cost };
+        }
+        e
     }
 
-    #[inline]
-    fn get_arm(&mut self, addr: u32, raw: u32) -> Instr {
-        let e = &mut self.entries[((addr >> 2) as usize) & (CACHE_SLOTS - 1)];
-        if e.key == addr && e.raw == raw {
-            return e.instr;
+    /// True when `code`, now at `addr`, has the content hash `hash`. Comparing
+    /// with the copy which last passed is much cheaper than hashing again.
+    pub(crate) fn guard(&mut self, addr: u32, code: &[u8], hash: u64) -> bool {
+        let known = &mut self.guards[(addr >> 2) as usize & (GUARD_SLOTS - 1)];
+        if known.addr == addr && known.hash == hash && *known.code == *code {
+            return true;
         }
-        let instr = decode_arm(raw, addr);
-        *e = CacheEntry {
-            key: addr,
-            raw,
-            instr,
-        };
-        instr
+        let passed = content_hash(code.iter().copied()) == hash;
+        if passed {
+            *known = GuardedCode { addr, hash, code: code.into() };
+        }
+        passed
     }
 }
 
-fn step_inner<B: Bus>(
-    cpu: &mut Cpu,
-    bus: &mut B,
-    hle: bool,
-    cache: Option<&mut DecodeCache>,
-) -> Instr {
+fn step_uncached<B: Bus>(cpu: &mut Cpu, bus: &mut B, hle: bool) -> Instr {
     let pc = cpu.regs[PC as usize];
     bus.note_fetch(pc | cpu.thumb() as u32);
     #[cfg(feature = "rom-data-read-audit")]
     let fetch_audit = crate::rom_data::read_audit::InstructionFetch::enter();
-    let instr = match cache {
-        Some(c) => {
-            if cpu.thumb() {
-                c.get_thumb(pc & !1, bus.read16(pc & !1))
-            } else {
-                c.get_arm(pc & !3, bus.read32(pc & !3))
-            }
-        }
-        None => {
-            if cpu.thumb() {
-                decode_thumb(bus.read16(pc & !1), pc & !1)
-            } else {
-                decode_arm(bus.read32(pc & !3), pc & !3)
-            }
-        }
+    let instr = if cpu.thumb() {
+        decode_thumb(bus.read16(pc & !1), pc & !1)
+    } else {
+        decode_arm(bus.read32(pc & !3), pc & !3)
     };
-
     #[cfg(feature = "rom-data-read-audit")]
     drop(fetch_audit);
+    execute(cpu, bus, hle, &instr);
+    instr
+}
 
-    if cond_passed(cpu, instr.cond) {
+#[inline]
+fn run_cached<'a, B: Bus>(
+    cpu: &mut Cpu,
+    bus: &mut B,
+    hle: bool,
+    cache: &'a mut DecodeCache,
+) -> &'a CacheEntry {
+    let pc = cpu.regs[PC as usize];
+    bus.note_fetch(pc | cpu.thumb() as u32);
+    #[cfg(feature = "rom-data-read-audit")]
+    let fetch_audit = crate::rom_data::read_audit::InstructionFetch::enter();
+    let entry = cache.fetch(bus, pc, cpu.thumb());
+    #[cfg(feature = "rom-data-read-audit")]
+    drop(fetch_audit);
+    execute(cpu, bus, hle, &entry.instr);
+    entry
+}
+
+fn execute<B: Bus>(cpu: &mut Cpu, bus: &mut B, hle: bool, instr: &Instr) {
+    if instr.cond == Cond::Al || cond_passed(cpu, instr.cond) {
         #[cfg(feature = "rom-data-read-audit")]
         let _execution_site = crate::rom_data::read_audit::InstructionExecution::enter(instr.addr, instr.thumb);
         let handled = if hle {
@@ -149,7 +181,7 @@ fn step_inner<B: Bus>(
             false
         };
         if !handled {
-            exec(cpu, bus, &instr);
+            exec(cpu, bus, instr);
         }
     }
 
@@ -160,7 +192,6 @@ fn step_inner<B: Bus>(
         }
         None => cpu.regs[PC as usize] = instr.addr.wrapping_add(instr.size()),
     }
-    instr
 }
 
 pub fn cond_passed(cpu: &Cpu, cond: Cond) -> bool {
@@ -912,5 +943,25 @@ mod tests {
         ]);
         assert_eq!(cpu.regs[13], 0x8000); // back to system sp
         assert_eq!(cpu.mode(), crate::cpu::Mode::Sys);
+    }
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    #[test]
+    fn remembered_guards_follow_the_code() {
+        let mut cache = DecodeCache::default();
+        let (a, b) = ([1u8, 2, 3, 4], [1u8, 2, 3, 5]);
+        let (hash_a, hash_b) = (content_hash(a.into_iter()), content_hash(b.into_iter()));
+        for _ in 0..2 {
+            assert!(cache.guard(0x0300_0000, &a, hash_a));
+            assert!(!cache.guard(0x0300_0000, &b, hash_a));
+            assert!(!cache.guard(0x0300_0000, &a[..3], hash_a));
+            assert!(cache.guard(0x0300_0000, &b, hash_b));
+            // Another address in the same slot.
+            assert!(cache.guard(0x0300_0400, &a, hash_a));
+        }
     }
 }

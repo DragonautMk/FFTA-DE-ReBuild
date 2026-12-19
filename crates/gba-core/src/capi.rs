@@ -114,27 +114,18 @@ extern "C" fn rt_guard(m: *mut core::ffi::c_void, addr: u32, len: u32, expect: u
         mach!(m).ffta_log_instruction(addr, true);
         return 1;
     }
-    let bus = &mut mach!(m).bus;
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let Machine { bus, decode_cache, .. } = mach!(m);
     let off = (addr & 0x7FFF) as usize;
     let eoff = (addr & 0x3_FFFF) as usize;
-    if addr >> 24 == 3 && off + len as usize <= bus.iwram.len() {
-        for &b in &bus.iwram[off..off + len as usize] {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x1_0000_01b3);
-        }
+    let passed = if addr >> 24 == 3 && off + len as usize <= bus.iwram.len() {
+        decode_cache.guard(addr, &bus.iwram[off..off + len as usize], expect)
     } else if addr >> 24 == 2 && eoff + len as usize <= bus.ewram.len() {
-        for &b in &bus.ewram[eoff..eoff + len as usize] {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x1_0000_01b3);
-        }
+        decode_cache.guard(addr, &bus.ewram[eoff..eoff + len as usize], expect)
     } else {
-        for i in 0..len {
-            h ^= crate::Bus::read8(bus, addr.wrapping_add(i)) as u64;
-            h = h.wrapping_mul(0x1_0000_01b3);
-        }
-    }
-    (h == expect) as u32
+        let bytes = (0..len).map(|i| crate::Bus::read8(bus, addr.wrapping_add(i)));
+        exec::content_hash(bytes) == expect
+    };
+    passed as u32
 }
 
 /// A translated block: `key` is the guest address with bit 0 = Thumb.
@@ -151,13 +142,9 @@ pub extern "C" fn rt_interp_one(m: *mut core::ffi::c_void) -> u32 {
     // A generated fallback shell may already have observed this instruction.
     let observed = m.bus.ffta_diagnostics.as_mut().and_then(|log| log.native_pc.take());
     if observed != Some(m.cpu.regs[15]) { m.ffta_log_instruction(m.cpu.regs[15], false); }
-    let region = (m.cpu.regs[15] >> 24) as usize & 0xF;
-    let instr = if m.bus.real_bios {
-        exec::step_cached(&mut m.cpu, &mut m.bus, &mut m.decode_cache)
-    } else {
-        exec::step_hle_cached(&mut m.cpu, &mut m.bus, &mut m.decode_cache)
-    };
-    m.bus.tick(crate::machine::instr_cost(region, &instr));
+    let hle = !m.bus.real_bios;
+    let cost = exec::step_cost(&mut m.cpu, &mut m.bus, hle, &mut m.decode_cache);
+    m.bus.tick(cost);
     m.cpu.regs[15] | m.cpu.thumb() as u32
 }
 

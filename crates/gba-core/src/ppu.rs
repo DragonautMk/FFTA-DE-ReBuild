@@ -863,6 +863,12 @@ fn ui_panel_contains_uncached(mem:&MemMap,line:usize,x:i32,extra_panel:bool)->bo
     }else{!mem.ffta_dialogue.action_layout || (if extra_panel {x>=160}else{x<160})}
 }
 
+static NO_OBJECTS:[ObjPixel;MAX_RENDER_WIDTH]=[OBJ_EMPTY;MAX_RENDER_WIDTH];
+
+/// Default pixels as data: copying them is much faster than writing each field.
+static CLEAR_UI_ROW:[crate::ffta_dialogue::UiPixel;crate::ffta_dialogue::LAYER_WIDTH]=
+    [crate::ffta_dialogue::UiPixel {color:0,eva:0,evb:16};crate::ffta_dialogue::LAYER_WIDTH];
+
 /// Backing as it lands on the UI layer: moved by the dialogue length, with its
 /// flat part repeated over the gap.
 fn place_backing(backing:&Line,placement:&crate::ffta_dialogue::Placement,stretch:bool)
@@ -914,16 +920,22 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     if backing[..240].iter().any(|&c|c!=TRANSPARENT) {
         mem.ffta_dialogue.include_anchor_bounds(line,line+1);
     }
-    let mut portraits=[OBJ_EMPTY;MAX_RENDER_WIDTH];
-    let mut window=[false;MAX_RENDER_WIDTH];
+    // Only the Stats panel has objects in its backing.
+    let objects=dispcnt&0x1000!=0 && rows.sprites.is_none_or(|sprites|!sprites.is_empty())
+        && (!background_only || (extra_panel && mem.ffta_dialogue.extra.kind==crate::ffta_dialogue::PanelKind::Stats));
+    let mut portrait_row;
+    let mut portraits=&NO_OBJECTS;
     mem.ffta_dialogue.capture=true;
     mem.ffta_dialogue.capture_extra=extra_panel;
     mem.ffta_dialogue.capture_backing=background_only;
-    if dispcnt&0x1000!=0 {
+    if objects {
+        portrait_row=NO_OBJECTS;
+        let mut window=[false;MAX_RENDER_WIDTH];
         match rows.sprites {
-            Some(sprites)=>{render_row_sprites(mem,dispcnt,line,sprites,&mut portraits,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
-            None=>{render_sprites_extent(mem,dispcnt,line,&mut portraits,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
+            Some(sprites)=>{render_row_sprites(mem,dispcnt,line,sprites,&mut portrait_row,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
+            None=>{render_sprites_extent(mem,dispcnt,line,&mut portrait_row,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
         }
+        portraits=&portrait_row;
     }
     mem.ffta_dialogue.capture_backing=false;
     mem.ffta_dialogue.capture=false;
@@ -932,11 +944,11 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     // a loaded/previous frame may have left visible pixels in the destination.
     if SKIP_EMPTY && text[..240].iter().all(|&c|c==TRANSPARENT)
         && backing[..240].iter().all(|&c|c==TRANSPARENT)
-        && portraits[..LAYER_WIDTH].iter().all(|obj|obj.priority==255) {
+        && (!objects || portraits[..LAYER_WIDTH].iter().all(|obj|obj.priority==255)) {
         let dst=if background_only {
             if extra_panel {&mut mem.ffta_dialogue.extra.backing}else{&mut mem.ffta_dialogue.backing}
         }else if extra_panel {&mut mem.ffta_dialogue.extra.pixels}else{&mut mem.ffta_dialogue.pixels};
-        dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].fill(UiPixel::default());
+        dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(&CLEAR_UI_ROW);
         return;
     }
     let placement=mem.ffta_dialogue.placement.unwrap_or_else(||crate::ffta_dialogue::Placement::new(true,render_width(),0,Default::default()));
@@ -964,8 +976,13 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     };
     let mut dst=std::mem::take(dst);
     let row=&mut dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH];
-    if SKIP_EMPTY {row.fill(UiPixel::default());}
-    for cx in 0..LAYER_WIDTH {
+    if SKIP_EMPTY {row.copy_from_slice(&CLEAR_UI_ROW);}
+    // Text and backing stay within the native columns plus the dialogue length.
+    let columns=if SKIP_EMPTY && !objects {
+        let length=placement.length_pixels.clamp(0,LAYER_INSET);
+        (LAYER_INSET-length) as usize..(LAYER_INSET+240+length) as usize
+    }else{0..LAYER_WIDTH};
+    for cx in columns {
         let x=cx as i32-LAYER_INSET;
         let glyph=if ui_mask!=0 && (0..240).contains(&x) {text[x as usize]}else{TRANSPARENT};
         // Most columns hold no UI at all: no window, panel or world lookup.
@@ -2578,8 +2595,9 @@ mod ffta_bg_tests {
 }
 
 fn edge_coordinate(value: isize, size: isize, policy: FftaBgEdge) -> Option<usize> {
+    debug_assert!(size.count_ones() == 1);
     match policy {
-        FftaBgEdge::Wrap => Some(value.rem_euclid(size) as usize),
+        FftaBgEdge::Wrap => Some((value & (size - 1)) as usize),
         FftaBgEdge::Transparent => (0..size).contains(&value).then_some(value as usize),
         FftaBgEdge::Clamp => Some(value.clamp(0, size - 1) as usize),
     }
@@ -2910,10 +2928,18 @@ fn render_text_bg_hardware(
             if pixels == 0 {
                 cells.fill(TRANSPARENT);
             } else {
+                let pixels = if hflip {
+                    let bytes = pixels.swap_bytes();
+                    (bytes >> 4) & 0x0F0F_0F0F | (bytes & 0x0F0F_0F0F) << 4
+                } else {
+                    pixels
+                };
+                let colors: &[u8; 32] =
+                    mem.palette[pal_base * 2..pal_base * 2 + 32].try_into().unwrap();
                 for (i, cell) in cells.iter_mut().enumerate() {
-                    let fx = if hflip { 7 - (px + i) } else { px + i };
-                    let nib = (pixels >> (fx * 4)) as usize & 0xF;
-                    *cell = if nib == 0 { TRANSPARENT } else { pal16(mem, pal_base + nib) };
+                    let nib = (pixels >> ((px + i) * 4)) as usize & 0xF;
+                    let color = u16::from_le_bytes([colors[nib * 2], colors[nib * 2 + 1]]) & 0x7FFF;
+                    *cell = if nib == 0 { TRANSPARENT } else { color };
                 }
             }
         }
@@ -3124,6 +3150,44 @@ mod android_zoom_regressions {
         mem.ffta_movement.enabled = false;
         render_text_bg_extent(&mem, 2, 152, &mut foreground, 22, 284);
         assert_eq!(foreground[0], 0);
+    }
+
+    /// Ordinary objects are drawn by tile. An affine object with the identity
+    /// matrix takes the general path and must give the same pixels.
+    #[test]
+    fn tile_by_tile_objects_match_the_general_path() {
+        crate::mem::set_extra(0);
+        crate::mem::set_extra_y(0);
+        let mut mem = MemMap::new(vec![]);
+        for (i, byte) in mem.vram[0x10000..0x18000].iter_mut().enumerate() {
+            *byte = if i / 4 % 5 == 0 { 0 } else { (i * 37 % 251) as u8 & 0x3f };
+        }
+        for (i, byte) in mem.palette[0x200..0x400].iter_mut().enumerate() {
+            *byte = i as u8;
+        }
+        for i in [0, 3] {
+            mem.oam[i * 8 + 6..i * 8 + 8].copy_from_slice(&0x100u16.to_le_bytes());
+        }
+        for shape in 0..3u16 {for size in 0..4u16 {for flags in [0, 0x2000, 0x0400, 0x0800, 0x2400] {
+            for dispcnt in [0x1000, 0x1040] {for x in [0u16, 37, 235, 500] {for tile in [0u16, 64, 1000] {
+                let mut rows = Vec::new();
+                for affine in [0, 0x100] {
+                    let attrs = [shape << 14 | flags | affine | 20, size << 14 | x, tile | 0x2400];
+                    for (i, attr) in attrs.iter().enumerate() {
+                        mem.oam[i * 2..i * 2 + 2].copy_from_slice(&attr.to_le_bytes());
+                    }
+                    for line in [20, 25, 43, 83] {
+                        let mut out = [OBJ_EMPTY; MAX_RENDER_WIDTH];
+                        let mut window = [false; MAX_RENDER_WIDTH];
+                        let semi = render_sprites(&mem, dispcnt, line, &mut out, &mut window);
+                        let row = out.map(|obj| (obj.color, obj.priority, obj.semi));
+                        rows.push((semi, row, window));
+                    }
+                }
+                let (tiles, general) = rows.split_at(4);
+                assert!(tiles == general, "shape {shape}, size {size}, flags {flags:x}, x {x}, tile {tile}");
+            }}}
+        }}}
     }
 
     #[test]
@@ -3411,6 +3475,52 @@ fn render_row_sprites(
         } else {
             (0, bw)
         };
+        if !affine && dialogue.is_none() && (start, end) == (0, w) && !bitmap_mode && !margin_debug().0 {
+            let v = if a1 & 0x2000 != 0 { h - 1 - ly } else { ly };
+            let row = tile_base + (v / 8) as usize * row_tiles as usize;
+            for column in 0..w / 8 {
+                let left = x + ex as i32 + column * 8;
+                if left <= -8 || left >= rw as i32 {
+                    continue;
+                }
+                let tu = if a1 & 0x1000 != 0 { w / 8 - 1 - column } else { column } as usize;
+                let (at, bytes) = if eight_bpp {
+                    ((row + tu * 2) / 2 * 64 + (v % 8) as usize * 8, 8)
+                } else {
+                    ((row + tu) * 32 + (v % 8) as usize * 4, 4)
+                };
+                let Some(pixels) = mem.vram[..0x1_8000].get(0x1_0000 + at..0x1_0000 + at + bytes) else {
+                    continue;
+                };
+                if pixels.iter().all(|&byte| byte == 0) {
+                    continue;
+                }
+                for i in 0..8usize {
+                    let fx = if a1 & 0x1000 != 0 { 7 - i } else { i };
+                    let index = if eight_bpp {
+                        pixels[fx] as usize
+                    } else {
+                        match pixels[fx / 2] >> (fx % 2 * 4) & 15 {
+                            0 => 0,
+                            nib => palette * 16 + nib as usize,
+                        }
+                    };
+                    let at = left + i as i32;
+                    if index == 0 || !(0..rw as i32).contains(&at) {
+                        continue;
+                    }
+                    let at = at as usize;
+                    if mode == 2 {
+                        window[at] = true;
+                    } else if out[at].priority == 0xFF || priority < out[at].priority {
+                        let color = pal16(mem, 256 + index);
+                        out[at] = ObjPixel { owner, color, priority, semi: mode == 1 };
+                        any_semi |= mode == 1;
+                    }
+                }
+            }
+            continue;
+        }
         for sample in start..end {
             let (bx,sx) = if let Some(p) = dialogue {
                 (p.source_x(sample)-x,sample-ex as i32)
@@ -3700,65 +3810,193 @@ fn compose_into(
     // pixel. Branch-free rows let the compiler handle several pixels at once.
     // At equal priority OBJ is above every BG, and a lower BG number wins.
     let end = first + output.len();
-    let controls = &controls[first..end];
-    let objects = &obj_line[first..end];
+    let rows = LayerRows {
+        bg_lines,
+        bg_prio,
+        objects: &obj_line[first..end],
+        controls: &controls[first..end],
+        first,
+        backdrop,
+    };
     let mut top = [backdrop; MAX_RENDER_WIDTH];
-    let mut top_id = [5u16; MAX_RENDER_WIDTH];
+    let mut top_id = [BACKDROP_BIT; MAX_RENDER_WIDTH];
     let mut below = [backdrop; MAX_RENDER_WIDTH];
-    let mut below_id = [5u16; MAX_RENDER_WIDTH];
-    let top = &mut top[..controls.len()];
-    let top_id = &mut top_id[..controls.len()];
-    let below = &mut below[..controls.len()];
-    let below_id = &mut below_id[..controls.len()];
-    let objects_at = objects
-        .iter()
-        .fold(0u8, |found, obj| found | if obj.priority < 4 { 1 << obj.priority } else { 0 });
-    for priority in (0..4u8).rev() {
-        for &(_, bg) in bg_prio.iter().rev().filter(|&&(bp, _)| bp == priority) {
-            let bit = 1u16 << bg;
-            let colors = &bg_lines[bg][first..end];
-            for x in 0..controls.len() {
-                let color = colors[x];
-                let shown = color != TRANSPARENT && controls[x] & bit != 0;
-                below[x] = if shown { top[x] } else { below[x] };
-                below_id[x] = if shown { top_id[x] } else { below_id[x] };
-                top[x] = if shown { color } else { top[x] };
-                top_id[x] = if shown { bg as u16 } else { top_id[x] };
-            }
-        }
-        if objects_at & (1 << priority) != 0 {
-            for x in 0..controls.len() {
-                if objects[x].priority == priority && controls[x] & 0x10 != 0 {
-                    (below[x], below_id[x]) = (top[x], top_id[x]);
-                    (top[x], top_id[x]) = (objects[x].color, 4);
-                }
-            }
-        }
+    let mut below_id = [BACKDROP_BIT; MAX_RENDER_WIDTH];
+    let width = output.len();
+    let (top, top_id) = (&mut top[..width], &mut top_id[..width]);
+    let (below, below_id) = (&mut below[..width], &mut below_id[..width]);
+    // Only alpha blending looks at the second layer. A semi-transparent sprite
+    // forces it in every mode, so any effect keeps that layer too.
+    let alpha = blend_mode != 0 || line_has_semi;
+    if alpha {
+        rows.paint::<true>(top, top_id, below, below_id);
+    } else {
+        rows.paint::<false>(top, top_id, below, below_id);
     }
     if trace {
-        for (obj, &id) in objects.iter().zip(top_id.iter()) {
-            if id == 4 && obj.owner != 0 {
+        for (obj, &id) in rows.objects.iter().zip(top_id.iter()) {
+            if id & OBJ_BIT != 0 && obj.owner != 0 {
                 *counts.entry(obj.owner).or_default() += 1;
             }
         }
     }
-    output.copy_from_slice(top);
-    if blend_mode == 0 && !line_has_semi {
-        return;
+    let controls = rows.controls;
+    let targets = bldcnt & 0x3f;
+    match blend_mode {
+        2 => fade_row(output, top, top_id, controls, targets, |color| brighten(color, evy)),
+        3 => fade_row(output, top, top_id, controls, targets, |color| darken(color, evy)),
+        _ => output.copy_from_slice(top),
     }
-    for (x, pixel) in output.iter_mut().enumerate() {
-        let id = top_id[x];
-        let second_target = bldcnt & (0x100 << below_id[x]) != 0;
-        if id == 4 && objects[x].semi && second_target {
-            // Semi-transparent sprite forces alpha against 2nd targets.
-            *pixel = alpha_blend(top[x], below[x], eva, evb);
-        } else if bldcnt & (1 << id) != 0 && controls[x] & 0x20 != 0 {
-            *pixel = match blend_mode {
-                1 if second_target => alpha_blend(top[x], below[x], eva, evb),
-                2 => brighten(top[x], evy),
-                3 => darken(top[x], evy),
-                _ => top[x],
-            };
+    if alpha {
+        let targets = if blend_mode == 1 { targets } else { 0 };
+        blend_row(output, (top, top_id), (below, below_id), controls, targets, bldcnt >> 8 & 0x3f, (eva, evb));
+    }
+}
+
+// The row loops below stay separate functions on purpose: their parameters
+// tell the compiler that the rows do not overlap, so it can vectorize them.
+// Inlined into the caller they fall back to one pixel at a time. So do choices
+// written as `if`, which become branches: these use all-ones/all-zeros masks.
+
+/// All ones when `value` has any of `bits`.
+#[inline(always)]
+fn any_bit(value: u16, bits: u16) -> u16 {
+    ((value & bits != 0) as u16).wrapping_neg()
+}
+
+#[inline(always)]
+fn pick(mask: u16, yes: u16, no: u16) -> u16 {
+    (yes & mask) | (no & !mask)
+}
+
+/// Where a BG row is drawn: opaque, and let through by the windows.
+#[inline(always)]
+fn shown(color: u16, control: u16, bit: u16) -> u16 {
+    ((color != TRANSPARENT) as u16).wrapping_neg() & any_bit(control, bit)
+}
+
+#[inline(never)]
+fn fade_row(
+    out: &mut [u16],
+    top: &[u16],
+    ids: &[u16],
+    controls: &[u16],
+    targets: u16,
+    fade: impl Fn(u16) -> u16,
+) {
+    let width = out.len();
+    let (top, ids, controls) = (&top[..width], &ids[..width], &controls[..width]);
+    for x in 0..width {
+        let effect = any_bit(ids[x], targets) & any_bit(controls[x], 0x20);
+        out[x] = pick(effect, fade(top[x]), top[x]);
+    }
+}
+
+/// Blend where the second layer is a target, and the first one is either a
+/// target too or a semi-transparent sprite, which needs no first target.
+#[inline(never)]
+fn blend_row(
+    out: &mut [u16],
+    (top, ids): (&[u16], &[u16]),
+    (below, below_ids): (&[u16], &[u16]),
+    controls: &[u16],
+    targets: u16,
+    second_targets: u16,
+    (eva, evb): (u32, u32),
+) {
+    let width = out.len();
+    let (top, ids) = (&top[..width], &ids[..width]);
+    let (below, below_ids) = (&below[..width], &below_ids[..width]);
+    let controls = &controls[..width];
+    for x in 0..width {
+        let effect = any_bit(ids[x], targets) & any_bit(controls[x], 0x20);
+        let blended = (effect | any_bit(ids[x], SEMI_BIT)) & any_bit(below_ids[x], second_targets);
+        out[x] = pick(blended, alpha_blend(top[x], below[x], eva, evb), out[x]);
+    }
+}
+
+#[inline(never)]
+fn paint_row(top: &mut [u16], ids: &mut [u16], colors: &[u16], controls: &[u16], bit: u16) {
+    let width = top.len();
+    let (ids, colors, controls) = (&mut ids[..width], &colors[..width], &controls[..width]);
+    for x in 0..width {
+        let shown = shown(colors[x], controls[x], bit);
+        top[x] = pick(shown, colors[x], top[x]);
+        ids[x] = pick(shown, bit, ids[x]);
+    }
+}
+
+/// Before [`paint_row`]: what the row is about to cover moves to the second layer.
+#[inline(never)]
+fn cover_row(below: &mut [u16], top: &[u16], colors: &[u16], controls: &[u16], bit: u16) {
+    let width = below.len();
+    let (top, colors, controls) = (&top[..width], &colors[..width], &controls[..width]);
+    for x in 0..width {
+        below[x] = pick(shown(colors[x], controls[x], bit), top[x], below[x]);
+    }
+}
+
+// Layers of a composed pixel, as the bits which select them in BLDCNT.
+const OBJ_BIT: u16 = 1 << 4;
+const BACKDROP_BIT: u16 = 1 << 5;
+/// Set besides `OBJ_BIT` for a semi-transparent sprite.
+const SEMI_BIT: u16 = 1 << 15;
+
+struct LayerRows<'a> {
+    bg_lines: &'a [Line; 4],
+    bg_prio: &'a [(u8, usize)],
+    objects: &'a [ObjPixel],
+    controls: &'a [u16],
+    /// Buffer column of the first pixel.
+    first: usize,
+    backdrop: u16,
+}
+
+impl LayerRows<'_> {
+    /// `top`/`below` start as backdrop; `below` is kept only with `BELOW`.
+    #[inline(always)]
+    fn paint<const BELOW: bool>(
+        &self,
+        top: &mut [u16],
+        top_id: &mut [u16],
+        below: &mut [u16],
+        below_id: &mut [u16],
+    ) {
+        let width = top.len();
+        let (controls, objects) = (&self.controls[..width], &self.objects[..width]);
+        let (top_id, below, below_id) =
+            (&mut top_id[..width], &mut below[..width], &mut below_id[..width]);
+        debug_assert!(top.iter().all(|&color| color == self.backdrop));
+        // Columns with an object, so that each priority visits only those.
+        let mut found = [0u16; MAX_RENDER_WIDTH];
+        let (mut count, mut objects_at) = (0, 0u8);
+        for (x, obj) in objects.iter().enumerate() {
+            found[count] = x as u16;
+            count += usize::from(obj.priority < 4);
+            objects_at |= 1u8.checked_shl(obj.priority.into()).unwrap_or(0);
+        }
+        for priority in (0..4u8).rev() {
+            for &(_, bg) in self.bg_prio.iter().rev().filter(|&&(bp, _)| bp == priority) {
+                let bit = 1u16 << bg;
+                let colors = &self.bg_lines[bg][self.first..self.first + width];
+                if BELOW {
+                    cover_row(below, top, colors, controls, bit);
+                    cover_row(below_id, top_id, colors, controls, bit);
+                }
+                paint_row(top, top_id, colors, controls, bit);
+            }
+            if objects_at & (1 << priority) != 0 {
+                for x in found[..count].iter().map(|&x| usize::from(x)) {
+                    let obj = &objects[x];
+                    if obj.priority == priority && controls[x] & OBJ_BIT != 0 {
+                        if BELOW {
+                            (below[x], below_id[x]) = (top[x], top_id[x]);
+                        }
+                        (top[x], top_id[x]) =
+                            (obj.color, OBJ_BIT | if obj.semi { SEMI_BIT } else { 0 });
+                    }
+                }
+            }
         }
     }
 }
@@ -3957,7 +4195,10 @@ fn in_window_range(x1: u8, x2: u8, v: u8) -> bool {
 // real hardware LSB of that lane is PRAM bit 15, which we mask at
 // palette fetch — see pal16).
 
+#[inline(always)]
 fn alpha_blend(a: u16, b: u16, eva: u32, evb: u32) -> u16 {
+    // No intermediate exceeds 12 bits: 16-bit lanes vectorize well.
+    let (eva, evb) = (eva as u16, evb as u16);
     let (ar, ag, ab) = split6(a);
     let (br, bg, bb) = split6(b);
     let r = ((ar * eva + br * evb + 8) >> 4).min(31);
@@ -3966,7 +4207,9 @@ fn alpha_blend(a: u16, b: u16, eva: u32, evb: u32) -> u16 {
     join6(r, g, b)
 }
 
+#[inline(always)]
 fn brighten(c: u16, evy: u32) -> u16 {
+    let evy = evy as u16;
     let (r, g, b) = split6(c);
     join6(
         r + (((31 - r) * evy + 8) >> 4),
@@ -3975,7 +4218,9 @@ fn brighten(c: u16, evy: u32) -> u16 {
     )
 }
 
+#[inline(always)]
 fn darken(c: u16, evy: u32) -> u16 {
+    let evy = evy as u16;
     let (r, g, b) = split6(c);
     join6(
         r - ((r * evy + 7) >> 4),
@@ -3987,16 +4232,18 @@ fn darken(c: u16, evy: u32) -> u16 {
 /// Channels as the blend unit sees them: 5-bit red/blue, 6-bit green
 /// lane (5-bit value doubled; hardware ORs in PRAM bit 15 as the LSB,
 /// which we strip at fetch).
-fn split6(c: u16) -> (u32, u32, u32) {
+#[inline(always)]
+fn split6(c: u16) -> (u16, u16, u16) {
     (
-        (c & 31) as u32,
-        (((c >> 5) & 31) as u32) << 1,
-        ((c >> 10) & 31) as u32,
+        c & 31,
+        ((c >> 5) & 31) << 1,
+        (c >> 10) & 31,
     )
 }
 
-fn join6(r: u32, g: u32, b: u32) -> u16 {
-    (r | ((g >> 1) << 5) | (b << 10)) as u16
+#[inline(always)]
+fn join6(r: u16, g: u16, b: u16) -> u16 {
+    r | ((g >> 1) << 5) | (b << 10)
 }
 
 #[cfg(test)]

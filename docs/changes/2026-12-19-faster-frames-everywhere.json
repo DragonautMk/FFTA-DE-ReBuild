@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "faster-frames-everywhere",
+  "title": "Faster frames in every scene",
+  "kind": "performance",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Frames take a further 21% less CPU time in battle and 25% less in the other scenes measured, with the same picture and game state.",
+    "The game's busy wait for VBlank is skipped up to the next hardware event, in whole turns of the loop, so guest timing does not change.",
+    "Interpreted instructions cost less: cartridge code is not fetched again once decoded, decoded instructions are not copied, and sprite hooks act only at the addresses they need.",
+    "Translated code in RAM is checked against the copy that last passed instead of being hashed at every entry.",
+    "Layer painting, blending and fades process several pixels at once. Ordinary objects and 16-color tiles are drawn a tile row at a time, and empty object rows are not cleared again.",
+    "RECOMP_COST_FROM also lists interpreted steps per page."
+  ],
+  "validation": [
+    "Headless runc on Linux (Ryzen 7840U), 1,200 frames, 16:9, three alternating runs per build. Battle: 3.71 to 2.93 ms per frame. Two other scenes: 1.78 to 1.34 ms. CPU cycles agree, also zoomed out (18 to 23% fewer).",
+    "8 different save states at normal zoom and zoomed out, 400 frames each: every frame of the wide picture and UI layers and the final state are identical to the previous build.",
+    "cargo test: gba-core 365 and recomp 590 passed. New tests compare the skipped wait with stepping through it, objects drawn by tile with the general path, and remembered code checks with changed code.",
+    "The rom-data-read-audit build and gba-android compile."
+  ],
+  "limitations": [
+    "The times cover emulation and CPU drawing, not the window, the GPU or the audio device.",
+    "No Windows build was made or measured; the code is shared.",
+    "Native block counts are lower than in earlier builds, so benchmarks against those cannot require equal counts.",
+    "The wait is recognized by its exact code in the first 4 KB of the cartridge; only the European game was run."
+  ],
+  "files": [
+    "crates/gba-core/src/bus.rs",
+    "crates/gba-core/src/capi.rs",
+    "crates/gba-core/src/exec.rs",
+    "crates/gba-core/src/ffta_sprites.rs",
+    "crates/gba-core/src/machine.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/main.rs",
+    "docs/development/PERFORMANCE_TODO.md",
+    "docs/development/PERFORMANCE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/development/PERFORMANCE_WORKFLOW.md"
+  ]
+}

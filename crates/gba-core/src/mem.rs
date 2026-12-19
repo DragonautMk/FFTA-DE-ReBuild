@@ -546,7 +546,14 @@ impl MemMap {
     /// Advance the master clock and process any due events, generating
     /// audio grid samples up to each event first so they see the DAC/PSG
     /// state that was current at their own instants.
+    #[inline]
     pub fn tick(&mut self, cycles: u64) {
+        let end = self.clock + cycles;
+        // Nearly every call ends before the next event and the next sample.
+        if end < self.next_event && end < self.audio_cursor {
+            self.clock = end;
+            return;
+        }
         self.advance_clock::<true>(cycles);
     }
 
@@ -1963,6 +1970,38 @@ impl Bus for MemMap {
         self.bios_open = 0xE3A0_2004; // after SWI
     }
 
+    // The audited build must see every read, so it keeps the plain fetches.
+    #[cfg(not(feature = "rom-data-read-audit"))]
+    #[inline]
+    fn fetch16(&mut self, addr: u32) -> u16 {
+        let off = (addr & 0x7FFE) as usize;
+        if addr >> 24 == 3 {
+            u16::from_le_bytes([self.iwram[off], self.iwram[off + 1]])
+        } else {
+            self.read16(addr)
+        }
+    }
+
+    #[cfg(not(feature = "rom-data-read-audit"))]
+    #[inline]
+    fn fetch32(&mut self, addr: u32) -> u32 {
+        let off = (addr & 0x7FFC) as usize;
+        if addr >> 24 == 3 {
+            u32::from_le_bytes(self.iwram[off..off + 4].try_into().unwrap())
+        } else {
+            self.read32(addr)
+        }
+    }
+
+    /// Cartridge code past the header and its GPIO port, below the EEPROM image.
+    /// A running machine never changes its ROM.
+    #[cfg(not(feature = "rom-data-read-audit"))]
+    #[inline]
+    fn fixed_code(&self, addr: u32) -> bool {
+        matches!(addr, 0x0800_0100..0x0A00_0000)
+    }
+
+    #[inline]
     fn note_fetch(&mut self, key: u32) {
         if !self.real_bios {
             return;
