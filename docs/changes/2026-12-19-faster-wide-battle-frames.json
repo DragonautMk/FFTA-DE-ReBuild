@@ -17,7 +17,7 @@
   ],
   "validation": [
     "Headless runc on Linux (Ryzen 7840U), 1,200 frames, 16:9, two alternating runs per build. Battle: 5.47 to 3.55 ms per frame, with maximum zoom-out 6.22 to 3.97 ms. Two other scenes: 1.75 to 1.65 ms, zoomed out 1.95 to 1.80 ms.",
-    "15 save states at normal zoom and zoomed out, 400 frames each: every frame of the wide picture and UI layers, the final state and the instruction counts are identical to the previous build.",
+    "8 different save states at normal zoom and zoomed out, 400 frames each: every frame of the wide picture and UI layers, the final state and the instruction counts are identical to the previous build.",
     "cargo test -p gba-core: 362 passed, 53 ignored. They compare composition and UI extraction with the unoptimized reference, and the new backing placement with its pixel rule."
   ],
   "limitations": [
