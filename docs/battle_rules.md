@@ -341,6 +341,34 @@ remains the incoming direction. The helper also updates a sprite and may initial
 names are descriptive rather than original symbols; the called helpers and their wider effects are not independently
 matched here. The static job-flag trace is described [separately](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur).
 
+### EUR facing dispatcher candidate (partial)
+
+The independent [dispatcher candidate](../matching/eur_cancel_facing.c) covers the observed modes of
+`0809BA84`. Its original span contains 1,596 code and inline-data bytes followed by a four-byte literal at
+`0809C0C0`; the selected layout has six jump tables, eight literal loads and 37 direct calls. Some modes beyond the
+first 12-entry table enter a second dispatch. The candidate currently compiles to 1,584 bytes and first differs at
+offset `0x18`, so it is **not** a byte match.
+
+The local [survey](../scripts/survey_eur_facing_dispatcher.py) checks this layout and compares the original and
+candidate in synthetic ARM execution with deterministic helper stubs. Unit `match-eur-facing-survey-proof-5w5rzr36`
+passed 13,860 synthetic cases and detected two deliberate source changes. The test does not execute the real helpers
+or prove gameplay, the Godot port, other regions or devices. The helper and field names remain descriptive hypotheses.
+
+To repeat it, set `MATCH_AGBCC`, `MATCH_ARM_BIN` and `MATCH_ROM` as below, `MATCH_RUSTC` to a compiler compatible
+with an existing `MATCH_GBA_CORE_RLIB`, and protect the inputs in the validation runner:
+
+```bash
+python3 scripts/validation_unit.py --root stage/matching-validation --name match-eur-facing-survey \
+  --protect "$MATCH_ROM" --protect "$MATCH_AGBCC" --protect "$MATCH_RUSTC" --protect "$MATCH_GBA_CORE_RLIB" \
+  --protect "$PWD/matching/eur_cancel_facing.c" --protect "$PWD/scripts/eur_facing_differential.rs" \
+  --protect "$PWD/scripts/survey_eur_facing_dispatcher.py" --protect "$PWD/scripts/match_eur_cancel_setter.py" \
+  --result survey.json -- python3 "$PWD/scripts/survey_eur_facing_dispatcher.py" \
+  --rom "$MATCH_ROM" --compiler "$MATCH_AGBCC" --tool-bin "$MATCH_ARM_BIN" --rustc "$MATCH_RUSTC" \
+  --gba-core-rlib "$MATCH_GBA_CORE_RLIB" --output survey.json
+```
+
+The receipt reports `byte_comparison.exact` separately from the synthetic survey status.
+
 ### Matched EUR figure-coordinate setter
 
 The independent C in [eur_cancel_setter.c](../matching/eur_cancel_setter.c) locally rebuilds the EUR Thumb function

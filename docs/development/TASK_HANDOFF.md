@@ -64,7 +64,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR routines locally matched, including facing helper (q4txsgvj).
+- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR routines match (q4txsgvj), dispatcher candidate synthetic only (5w5rzr36).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
 - Resume: match facing dispatcher 0809BA84 and compare port; caller states 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
@@ -106,11 +106,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Request: continue EUR matching decomp for cancellation.
-- Verified: case 0 of 12-case 0809BA84 calls 0809ACF8; all 292 bytes and 11 calls match (q4txsgvj).
-- Deliverable: independent EUR C for 0809BA84..0809C0C0, with exact bytes, table, literals and resolved calls.
-- Missing: full dispatcher, helper effects and context, port comparison, gameplay, regions and devices.
+- Verified: 0809ACF8 matches (q4txsgvj); dispatcher has 6 tables/37 calls and passes 13,860 synthetic cases (5w5rzr36).
+- Deliverable: exact EUR C for 0809BA84..0809C0C4, including tables, literals and calls.
+- Missing: byte match, real helper effects, context, port, gameplay, regions and devices.
 - Risks: private ROM, inline tables, effects and concurrent edits.
-- Resume: derive all cases and dependencies, then match; stop at proof or a recorded prerequisite. Other cancel states remain open.
+- Resume: candidate is 1,584 vs 1,600 bytes; first difference +0x18. Align registers, tables and calls, then prove the full span. Other cancel states remain open.
 
 ### E684
 
@@ -228,9 +228,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: MATCH-EUR-CANCEL-FACING partial; animation helper completed.
-- Last verified result: 0809ACF8 matches 292 bytes and 11 calls; five earlier matches rechecked (q4txsgvj).
-- Remaining work: full dispatcher, helper effects, context, port, gameplay, regions and devices.
-- Errors or blockers: none for the matched helper.
-- Next action: match the 0809BA84 dispatcher and its dependencies.
-- References: docs/battle_rules.md#matched-eur-figure-animation-helper; docs/changes/2026-12-19-match-eur-cancel-animation.json.
+- Task: MATCH-EUR-CANCEL-FACING partial.
+- Last verified result: dispatcher candidate passed 13,860 synthetic cases with stubs (5w5rzr36).
+- Remaining work: exact dispatcher match, real helpers, context, port, gameplay, regions and devices.
+- Errors or blockers: candidate differs at byte +0x18; 1,584 vs 1,600 bytes.
+- Next action: align the candidate and verify the full span, tables, literals and calls.
+- References: docs/battle_rules.md#eur-facing-dispatcher-candidate-partial; docs/changes/2026-12-19-survey-eur-facing-dispatcher.json.

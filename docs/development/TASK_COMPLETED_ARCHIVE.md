@@ -31499,3 +31499,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: independent EUR C matches all 292 bytes at 0809ACF8 and eleven resolved direct calls; five previous matches and their literal pools rechecked, with eleven comparator tests and negative controls passing.
 - Evidence: match-eur-cancel-animation-proof-q4txsgvj; docs/changes/2026-12-19-match-eur-cancel-animation.json.
 - Limits: caller 0809BA84, helper effects, context and port comparison remain under MATCH-EUR-CANCEL-FACING; no gameplay, regional or device claim.
+
+### MATCH-EUR-FACING-SURVEY
+
+- Outcome: completed
+- Verified criteria: selected EUR dispatcher layout, four tool tests and 13,860 synthetic original-versus-candidate cases with helper stubs; two candidate mutations were detected.
+- Evidence: match-eur-facing-survey-proof-5w5rzr36; docs/changes/2026-12-19-survey-eur-facing-dispatcher.json.
+- Limits: candidate is not a byte match; real helpers and wider behavior remain under MATCH-EUR-CANCEL-FACING.
