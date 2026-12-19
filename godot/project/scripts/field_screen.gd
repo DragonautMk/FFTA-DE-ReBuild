@@ -548,6 +548,8 @@ func _show_abilities() -> void:
 		for ability: Dictionary in some:
 			var cost := int(ability["cost"])
 			var text: String = ability["name"] + ("   %d MP" % cost if cost > 0 else "")
+			if ability.get("count") != null:
+				text += "   x%d" % int(ability["count"])
 			var button := Look.button(text, _aim_ability.bind(ability))
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.disabled = not ability["usable"] or ability["cells"].is_empty()
@@ -815,11 +817,11 @@ func _click_ability(cell: Vector2i) -> void:
 	var id := int(_ability["id"])
 	if _aim == cell:
 		if pace == 0.0:
-			await _do(_battle.cast(id, cell))
+			await _do(_battle.cast(id, int(_ability.get("item", 0)), cell))
 		else:
 			_show_confirmation(cell)
 		return
-	var known := _read(_battle.preview(id, cell))
+	var known := _read(_battle.preview(id, int(_ability.get("item", 0)), cell))
 	if known.is_empty():
 		return
 	_area.assign(known["cells"].map(_cell))
@@ -870,7 +872,7 @@ func _confirm_action(cell: Vector2i) -> void:
 	if _mode == "fight":
 		await _do(_battle.fight(cell))
 	elif _mode == "cast":
-		await _do(_battle.cast(int(_ability["id"]), cell))
+		await _do(_battle.cast(int(_ability["id"]), int(_ability.get("item", 0)), cell))
 
 
 ## While aiming, the same actions move a visible map cursor instead of the menu focus.

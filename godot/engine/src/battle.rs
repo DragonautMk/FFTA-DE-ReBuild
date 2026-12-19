@@ -7,6 +7,7 @@ use crate::cast::{Affected, Cause};
 use crate::field::{Cell, Field};
 use crate::flight::{self, Body};
 use crate::rules::{self, Blow, ClanBonus, Item, Kind, Random, Reaction, Status, Statuses, Tables, Unit, FACINGS};
+use crate::stock::Stock;
 use serde::Serialize;
 
 /// Why a unit strikes.
@@ -87,6 +88,7 @@ pub struct Battle {
     pub random: Random,
     /// What the clan has.
     pub gil: i32,
+    pub stock: Stock,
     /// Day of the month, from 1.
     pub day: u8,
     /// Units that changed their cell during this action, with the cell where their picture still is.

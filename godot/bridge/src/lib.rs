@@ -9,6 +9,7 @@ use ffta_engine::{
     roster::{Cast, Person},
     rules::Tables,
     save::Save,
+    stock::used_by,
     turns::Done,
 };
 use godot::prelude::*;
@@ -129,8 +130,8 @@ impl FftaBattle {
         }
     }
 
-    /// The active unit, one of its abilities and a cell, when it may use it there now.
-    fn casting(&self, ability: i32, to: Vector2i) -> Result<(usize, u16, (i32, i32)), String> {
+    /// The active unit, one of its abilities, what it throws and a cell, when it may use it there now.
+    fn casting(&self, ability: i32, item: i32, to: Vector2i) -> Result<(usize, u16, u16, (i32, i32)), String> {
         let unit = self.active(self.done.acted)?;
         let (id, to) = (u16::try_from(ability).unwrap_or(0), (to.x, to.y));
         if !self.battle.units[unit].abilities.iter().flatten().any(|&known| known == id) || !self.battle.can_cast(unit, id) {
@@ -139,7 +140,11 @@ impl FftaBattle {
         if !self.battle.casts_at(unit, id, to) {
             return Err("The ability does not reach that cell.".into());
         }
-        Ok((unit, id, to))
+        let item = u16::try_from(item).unwrap_or(0);
+        if self.battle.tables.abilities.get(&id).is_some_and(|a| a.throw) && !self.battle.missiles().contains(&item) {
+            return Err("The clan does not have that to throw.".into());
+        }
+        Ok((unit, id, item, to))
     }
 }
 
@@ -233,7 +238,7 @@ impl FftaBattle {
     }
 
     /// `{"moves": {"x,y": [[x, y], ...]}, "aims": [{"cell", "target", "chance", "damage"}], "abilities": [{"id", "name",
-    /// "cost", "usable", "cells", "second"}]}`: where the active unit can go, with the way there, whom it can fight from
+    /// "cost", "usable", "cells", "second", "item", "count"}]}`: where the active unit can go, with the way there, whom it can fight from
     /// where it is and which abilities it has. `second` marks those of its second job.
     #[func]
     fn choices(&self) -> GString {
@@ -248,13 +253,27 @@ impl FftaBattle {
                 });
                 let lists = if self.done.acted { [&[][..]; 2] } else { self.battle.units[unit].abilities.each_ref().map(|l| &l[..]) };
                 let abilities = lists.into_iter().enumerate().flat_map(|(list, ids)| ids.iter().map(move |&id| (list, id)));
-                let abilities = abilities.filter_map(|(list, id)| {
+                let abilities = abilities.flat_map(|(list, id)| {
+                    let Some(ability) = self.battle.tables.abilities.get(&id) else { return Vec::new() };
                     let usable = self.battle.can_cast(unit, id);
                     let cells = if usable { self.battle.cast_cells(unit, id) } else { Vec::new() };
-                    Some(json!({
-                        "id": id, "name": self.battle.tables.abilities.get(&id)?.name, "second": list == 1,
-                        "cost": self.battle.cost(unit, id), "usable": usable, "cells": cells,
-                    }))
+                    let row = |name: &str, item: u16, count: Option<u8>| {
+                        json!({
+                            "id": id, "name": name, "second": list == 1, "cost": self.battle.cost(unit, id),
+                            "usable": usable, "cells": cells, "item": item, "count": count,
+                        })
+                    };
+                    let free = |item| self.battle.stock.free(item);
+                    if ability.throw && usable {
+                        let item = |id| &self.battle.tables.items[id].name;
+                        let all = self.battle.missiles();
+                        return all.iter().map(|i| row(&format!("{}: {}", ability.name, item(i)), *i, Some(free(*i)))).collect();
+                    }
+                    // What the clan has run out of is not in the list (`08027D80`).
+                    match used_by(id).filter(|_| self.battle.units[unit].in_clan()).map(free) {
+                        Some(0) => Vec::new(),
+                        count => vec![row(&ability.name, 0, count)],
+                    }
                 });
                 json!({ "moves": moves, "aims": aims.collect::<Vec<_>>(), "abilities": abilities.collect::<Vec<_>>() })
             }
@@ -350,21 +369,21 @@ impl FftaBattle {
         }))
     }
     /// `{"cells": [[x, y], ...], "targets": [{"target", "chance", "pool", "amount"}]}`: what an ability aimed at a cell
-    /// would cover, and whom it would reach.
+    /// would cover, and whom it would reach. `item` is what it throws, 0 for other abilities.
     #[func]
-    fn preview(&self, ability: i32, to: Vector2i) -> GString {
-        answer(self.casting(ability, to).map(|(unit, id, to)| {
-            json!({ "cells": self.battle.area(unit, id, to), "targets": self.battle.cast_forecast(unit, id, to) })
+    fn preview(&self, ability: i32, item: i32, to: Vector2i) -> GString {
+        answer(self.casting(ability, item, to).map(|(unit, id, item, to)| {
+            json!({ "cells": self.battle.area(unit, id, to), "targets": self.battle.cast_forecast(unit, id, item, to) })
         }))
     }
 
     #[func]
-    fn cast(&mut self, ability: i32, to: Vector2i) -> GString {
-        answer(self.casting(ability, to).and_then(|(unit, id, to)| {
-            if self.battle.cast_forecast(unit, id, to).is_empty() {
+    fn cast(&mut self, ability: i32, item: i32, to: Vector2i) -> GString {
+        answer(self.casting(ability, item, to).and_then(|(unit, id, item, to)| {
+            if self.battle.cast_forecast(unit, id, item, to).is_empty() {
                 return Err("The ability does not reach anybody there.".into());
             }
-            let mut events = self.battle.cast(unit, id, 0, to);
+            let mut events = self.battle.cast(unit, id, item, to);
             events.extend(self.battle.settle(&events));
             self.done.acted = true;
             self.move_undo = None;

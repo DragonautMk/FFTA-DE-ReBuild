@@ -491,7 +491,9 @@ impl Mind<'_> {
         for behavior in if weak { 1..=3 } else { 1..=2 }.rev() {
             for &id in own.abilities.iter().flatten() {
                 let fits = self.ability(id).is_some_and(|a| a.behavior == behavior);
-                if fits && !all.contains(&id) && self.battle.can_cast(self.unit, id) {
+                let known = fits && !all.contains(&id) && self.ability(id).is_some_and(|a| !a.throw);
+                // The menu lets a frog have its Maiden Kiss, the computer does not think of it.
+                if known && self.battle.can_cast(self.unit, id) && !(own.has(Status::frog) && id == id::MAIDEN_KISS) {
                     all.push(id);
                 }
             }

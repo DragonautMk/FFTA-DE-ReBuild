@@ -4,7 +4,7 @@
 //! looks for the unit that has the next turn instead, for `tools/compare_turns.py`. With `"abilities": [[N, ...], ...]`, those
 //! that each unit can use, it answers what the computer would do, for `tools/compare_mind.py`.
 
-use ffta_engine::{battle::Battle, field::Field, rules::*, turns::Done};
+use ffta_engine::{battle::Battle, field::Field, rules::*, stock::{Count, Stock}, turns::Done};
 use serde_json::{json, Value};
 
 fn units(case: &Value) -> Option<Vec<Unit>> {
@@ -44,6 +44,10 @@ fn answer(case: &Value, battle: &mut Battle) -> Option<Value> {
         let plan = battle.think(unit, done);
         return Some(json!({ "plan": plan, "seed": battle.random.0 }));
     }
+    let owned = case["stock"].as_object().into_iter().flatten();
+    battle.stock = Stock(owned.filter_map(|(id, n)| {
+        Some((id.parse().ok()?, Count { owned: n[0].as_u64()? as u8, worn: n[1].as_u64()? as u8 }))
+    }).collect());
     let cell = (case["to"][0].as_i64()? as i32, case["to"][1].as_i64()? as i32);
     let unit = case["unit"].as_u64()? as usize;
     battle.gil = case["gil"].as_i64().unwrap_or(0) as i32;
@@ -54,7 +58,7 @@ fn answer(case: &Value, battle: &mut Battle) -> Option<Value> {
     };
     let units: Vec<_> =
         battle.units.iter().map(|u| json!([u.hp, u.mp, u.cell.0, u.cell.1, u.facing, u.statuses.0, u.turns, u.jp, u.experience, u.defeated, u.parleyed, u.items, u.affinities.map(|a| a as u8), u.gone, u.charge, u.carry, u.bound_to, u.missed])).collect();
-    Some(json!({ "events": events, "units": units, "gil": battle.gil, "seed": battle.random.0 }))
+    Some(json!({ "events": events, "units": units, "gil": battle.gil, "stock": battle.stock, "seed": battle.random.0 }))
 }
 
 fn run() -> Result<(), String> {

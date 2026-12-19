@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compares abilities of ffta-engine with the original EUR game: targets, effects, reactions and random numbers.
+"""Compares abilities of ffta-engine with the original EUR game: targets, effects, reactions, the
+items of the clan and random numbers.
 
     compare_ability.py FFTA-CALL FFTA-FIGHT ASSETS ROM STATE [CASES] [SEED] [ABILITIES] [SHOWN]
 
@@ -19,6 +20,8 @@ game = Original(call, rom, state, assets)
 ACT, MOVING = '080ab940', '080cdd30'
 STRIKE, TARGET, COUNT = 0x2c4, 0x2c, 0x26bd
 GIL, DAY = 0x02001f64, 0x02002fbb
+# The items of the clan: 361 places for what can be worn, then 14 for what is used up. Each has the item, how many, and how many worn.
+OWNED, ALL_ITEMS = 0x02001940, 375
 OUTCOMES = {1: 'hit', 2: 'miss', 3: 'evaded', 4: 'caught', 5: 'reflected', 6: 'caught_item'}
 # What the engine does not carry out: the bodies of monsters, laws, cards and the ability list of a thief.
 MISSING = {'capture', 'morph', 'change_law', 'clear_yellow_card', 'yellow_card', 'steal_ability'}
@@ -117,11 +120,15 @@ for ability, chosen, now, skills, unit, to, item, seed, gil, day in plans:
             struct.pack_into('<5H', now[unit], 0x2a, *([i for i in worn if i != item] + [0] * 5)[:5])
             if not item:
                 continue
-    cases.append({'units': [bytes(now[u]).hex() for u in places], 'seed': seed, 'unit': names[unit], 'to': to,
+    worn = collections.Counter(i for u in places if 0x02000080 <= u < 0x02000080 + 24 * 0x108
+                               for i in struct.unpack_from('<5H', now[u], 0x2a) if i)
+    stock = {i: [min(99, worn[i] + random.choice([0, 1, 1, 2, 98])), worn[i]] for i in range(1, ALL_ITEMS + 1)}
+    cases.append({'stock': stock, 'units': [bytes(now[u]).hex() for u in places], 'seed': seed, 'unit': names[unit], 'to': to,
                   'ability': ability, 'item': item, 'gil': gil, 'day': day,
                   'reactions': [skills[u][0] if u in skills else rows(u, 2, 0x3a) for u in places],
                   'supports': [skills[u][1] if u in skills else rows(u, 3, 0x3b) for u in places]})
     commands += ['reset', 'w 2002190 00', 'w %x %s' % (GIL, struct.pack('<I', gil).hex()), 'w %x %02x' % (DAY, day)]
+    commands += ['w %x %s' % (OWNED, b''.join(struct.pack('<H2B', i, *n) for i, n in stock.items()).hex())]
     for u in chosen:
         r = now[u]
         x, y = r[0xf6] * 32 + 16, r[0xf7] * 32 + 16
@@ -130,7 +137,7 @@ for ability, chosen, now, skills, unit, to, item, seed, gil, day in plans:
                      'w %x %s' % (figures[u] + 12, struct.pack('<H', y).hex())]
     commands += ['w %x %s' % (SEED, struct.pack('<I', seed).hex()),
                  'c %s %x %x %x %x %x 0 ff' % (ACT, figures[unit], ability, item, *to)]
-    commands += ['r 2015900 3000', 'r %x 4' % SEED, 'r %x 4' % GIL] + ['r %x 108' % u for u in places]
+    commands += ['r 2015900 3000', 'r %x 4' % SEED, 'r %x 4' % GIL, 'r %x %x' % (OWNED, 4 * ALL_ITEMS)] + ['r %x 108' % u for u in places]
 
 out = iter(game.ask(commands))
 done = subprocess.run([fight, assets, number], input='\n'.join(map(json.dumps, cases)) + '\n',
@@ -171,6 +178,7 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
         next(out)
     pointer, sequence = int(next(out), 16), bytes.fromhex(next(out))
     seed, gil = (struct.unpack('<I', bytes.fromhex(next(out)))[0] for _ in range(2))
+    stock = {i: list(n) for i, *n in struct.iter_unpack('<H2B', bytes.fromhex(next(out)))}
     units = []
     for u in places:
         r = bytes.fromhex(next(out))
@@ -184,8 +192,9 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
     if any(effects.get('%04d' % abilities[case['ability']][f'effect_{n}'], {}).get('action') == 'remove' for n in (1, 2, 3)):
         for _, _, target, _, _, _, _, flags in results:
             units[target][FIELDS.index('gone')] |= bool(int(flags, 16) & 0x80)
+    mine['stock'] = {int(i): [n['owned'], n['worn']] for i, n in mine['stock'].items()}
     by['all', case['ability']] += 1
-    if seed == mine['seed'] and units == mine['units'] and gil == mine['gil']:
+    if seed == mine['seed'] and units == mine['units'] and gil == mine['gil'] and stock == mine['stock']:
         continue
     wrong += 1
     by['wrong', case['ability']] += 1
@@ -199,6 +208,7 @@ for case, line in zip(cases, done.stdout.splitlines(), strict=True):
             print('   effect', n, *(e[f] for f in ('target', 'action', 'chance', 'amount')))
     print('game', *results, (draws(case['seed'], seed), gil), sep='\n     ')
     print('here', *mine['events'], (draws(case['seed'], mine['seed']), mine['gil']), sep='\n     ')
+    print('stock (before, game, here)', {i: (case['stock'][i], n, mine['stock'][i]) for i, n in stock.items() if n != mine['stock'][i]})
     print('reactions', case['reactions'])
     print('unit', case['unit'], 'to', case['to'], 'item', case['item'], 'day', case['day'])
     for i, (t, m) in enumerate(zip(units, mine['units'])):

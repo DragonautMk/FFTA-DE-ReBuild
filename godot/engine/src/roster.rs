@@ -2,6 +2,7 @@
 //!
 //! Compared with the original by `tools/compare_roster.py`.
 
+use crate::stock::{Count, Stock, ITEMS_JOB, USES};
 use crate::ability::named;
 use crate::battle::Battle;
 use crate::field::{Cell, Field};
@@ -89,6 +90,10 @@ impl Cast {
 
     /// The abilities that a unit can use of those that a job teaches, in the order of the list (`080D08B4`).
     fn usable(&self, job: u16, tables: &Tables, knows: impl Fn(usize, &str) -> bool) -> Vec<u16> {
+        if job == ITEMS_JOB {
+            // Nobody learns these.
+            return USES.iter().map(|row| row.0).collect();
+        }
         let lesson = &self.lessons.get(&format!("{job:04}")).unwrap_or(&Value::Null);
         let rows = number(lesson, "first") as usize..=number(lesson, "last") as usize;
         let list = lesson["race"].as_str().and_then(|race| self.lists.get(race));
@@ -226,6 +231,8 @@ impl Cast {
         battle.random = random;
         battle.gil = save.clan.gil.min(i32::MAX as u32) as i32;
         battle.day = save.calendar.day;
+        let owned = save.items.iter().map(|s| (s.item.id, Count { owned: s.count, worn: s.equipped }));
+        battle.stock = Stock(owned.collect());
         battle.number_units();
         Ok((battle, people))
     }

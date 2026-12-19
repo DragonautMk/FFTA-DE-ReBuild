@@ -109,7 +109,7 @@ func _run() -> void:
 				if casts.has(ability["name"]) or not ability["usable"]:
 					continue
 				for at: Array in ability["cells"]:
-					var known: Dictionary = JSON.parse_string(field._battle.preview(int(ability["id"]), field._cell(at)))
+					var known: Dictionary = JSON.parse_string(field._battle.preview(int(ability["id"]), int(ability["item"]), field._cell(at)))
 					if known.get("targets", []).is_empty():
 						continue
 					field._set_mode("abilities")

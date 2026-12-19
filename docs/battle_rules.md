@@ -341,11 +341,26 @@ When it acts without having moved, it thinks again afterwards and may still walk
 are repeated. `godot/tools/compare_mind.py` lets units think in both versions. It clears the laws and leaves out units with
 Doublecast.
 
+## Items of the clan
+
+`02001940` has 375 places of four bytes: the item, how many the clan owns, and how many of these its units wear. What is worn is not
+free ([stock.rs](../godot/engine/src/stock.rs)). The addresses were read in the EUR code; no matching C was rebuilt.
+
+- **Items** is second job 1, a list of its own that nobody has to learn: abilities 251 to 264, each with one item (`080CEDD0`, `08137878`).
+  What has run out is not shown (`08027D80`). A frog can only use a Maiden Kiss. Only units of the clan use items up: others
+  with this job always have them all.
+- **Throw and Hurl** take any free weapon of the clan (`08028918`).
+- The item is gone before the effects, also when it does nothing (`080A65B8`). Whoever of the clan catches a thrown one keeps it.
+- What is stolen from the clan or destroyed is gone, what the clan steals is added, up to 99. What a unit of the clan only drops goes back to the clan.
+
+In the Godot version nothing of this is written to the save.
+
 ## Not rebuilt yet
 
-- For the computer: Doublecast, throwing and drawing items, and its fear of the laws.
+- For the computer: Doublecast, its fear of the laws, and Throw and Hurl. It takes a random weapon by level from ten lists at
+  `086E914C` (`080D6A88`), which are not exported.
 - The moves of the judge, laws and cards.
-- Items, combos, and what is thrown or drawn: the items of the clan are not in the battle.
+- Combos. Draw Weapon, whose table of who can wear what (`086E0B44`) is not exported.
 - The actions that capture, turn into a monster, steal an ability, change laws or give cards. Abilities with them cannot be chosen.
 - Learning an ability by being hit (`080AB234`), and JP.
 - How the user of an ability moves and what flies around it: the Godot version shows its name and the numbers.

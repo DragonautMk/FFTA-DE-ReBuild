@@ -21,6 +21,7 @@ pub mod id {
     pub const PARLEY: u16 = 91;
     pub const MOG_SHIELD: u16 = 136;
     pub const DOUBLESHOT: u16 = 223;
+    pub const MAIDEN_KISS: u16 = 258;
     pub const DRAW_WEAPON: u16 = 265;
     pub const MATRA_MAGIC: u16 = 288;
     pub const ROULETTE: u16 = 301;

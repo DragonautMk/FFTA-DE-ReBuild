@@ -679,7 +679,7 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Progress | Three bytes after each dispatch chance | No known code reads them |
 | Mission items | Byte `08`, on three items; byte `0f`, on two items | No known code reads them |
 | Mission items | Item number and name entry | Identity of the record; text format |
-| Random items | 10 more rows of 20 items at `086E914C` | Chosen by level for computer-controlled units, by `080D6A88`. When this happens is not settled |
+| Random items | 10 more rows of 20 items at `086E914C` | Chosen by level for computer-controlled units, by `080D6A88`: what they throw with Throw and Hurl (`080C6020`) |
 
 ## Change what jobs and items teach
 

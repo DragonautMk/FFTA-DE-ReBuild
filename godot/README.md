@@ -28,10 +28,10 @@ a movement. Its next turn and random state match an uninterrupted run. Recovery
 after interrupted writes, real gameplay and cross-platform compatibility have
 not yet been verified.
 
-An ability shows its name and what it did, without its animation. Abilities that throw or draw an item, capture, change a unit into a
+An ability shows its name and what it did, without its animation. Abilities that draw a weapon, capture, change a unit into a
 monster, steal abilities or touch the laws cannot be chosen yet.
 
-Missing: items and combos, laws and the judge's moves, world map, shops, scenes,
+Missing: combos, laws and the judge's moves, world map, shops, scenes,
 music and sound.
 
 The shadows, the ring and the gem of the active unit need assets exported since 2026-12-18. The light of a

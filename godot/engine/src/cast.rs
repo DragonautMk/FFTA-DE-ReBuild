@@ -7,6 +7,7 @@ use crate::ability::{id, wanted, Ability, Aim, Aiming, Effect, Needs, Pool, Rang
 use crate::battle::{Battle, Event, Fight, Outcome, Reason};
 use crate::field::Cell;
 use crate::rules::{self, towards, Item, Kind, Random, Reaction, Status, Statuses, Support, FACINGS, TYPES};
+use crate::stock;
 use serde::Serialize;
 
 /// Most gil that the clan can hold.
@@ -156,7 +157,7 @@ impl Battle {
         }
     }
 
-    /// Whether a unit can do an ability now (`08137A90`): its MP, its statuses and its weapon let it.
+    /// Whether a unit can do an ability now (`08137A90`): its MP, its statuses, its weapon and what the clan owns let it.
     pub fn can_cast(&self, unit: usize, id: u16) -> bool {
         use Status::*;
         let own = &self.units[unit];
@@ -164,7 +165,7 @@ impl Battle {
         let weapon = || self.item(self.weapons(unit)[0]).map(|i| i.kind);
         !own.fallen()
             && ![disable, addle, berserk].into_iter().any(|status| own.has(status))
-            && (!own.has(frog) || id == id::HIBERNATE)
+            && (!own.has(frog) || id == id::HIBERNATE || id == id::MAIDEN_KISS)
             && (!own.has(silence) || ability.ignore_silence)
             && (!own.has(confuse) || ability.ignore_confusion)
             && match ability.needs {
@@ -172,10 +173,18 @@ impl Battle {
                 Needs::Bow => matches!(weapon(), Some(Kind::Bow | Kind::Greatbow)),
                 Needs::Weapon | Needs::Nothing => true,
             }
-            // What it throws or draws comes from the clan's items, which are not in the battle yet.
-            && !ability.throw
+            // Only the clan's own units use up its items: the others always have them.
+            && (!own.in_clan() || stock::used_by(id).is_none_or(|item| self.stock.free(item) > 0))
+            && (!ability.throw || own.in_clan() && !self.missiles().is_empty())
+            // What somebody may draw is not in the exported data.
             && id != id::DRAW_WEAPON
             && self.tables.effects.of(ability).iter().all(Effect::known)
+    }
+
+    /// The weapons of the clan that a unit can throw now, those that are worn by nobody (`08028918`).
+    pub fn missiles(&self) -> Vec<u16> {
+        let free = self.stock.0.keys().copied().filter(|&item| self.stock.free(item) > 0);
+        free.filter(|&item| self.item(item).is_some_and(|i| i.weapon)).collect()
     }
 
     /// The cells that a unit can aim an ability at.
@@ -184,12 +193,13 @@ impl Battle {
     }
 
     /// Whom an ability aimed at a cell reaches, with the chance of its first effect for each and what it does on
-    /// average. A toss that is not made yet counts for both sides.
-    pub fn cast_forecast(&self, unit: usize, id: u16, to: Cell) -> Vec<CastForecast> {
+    /// average. A toss that is not made yet counts for both sides. `item` is what it throws.
+    pub fn cast_forecast(&self, unit: usize, id: u16, item: u16, to: Cell) -> Vec<CastForecast> {
         let Some(ability) = self.tables.abilities.get(&id) else { return Vec::new() };
         let mut all: Vec<CastForecast> = Vec::new();
+        let item = if ability.throw { item } else { self.weapons(unit)[0] };
         for coin in [false, true] {
-            let run = self.run(unit, id, ability, self.weapons(unit)[0], to, Cause::Command, coin);
+            let run = self.run(unit, id, ability, item, to, Cause::Command, coin);
             let targets =
                 if id == id::ROULETTE { self.standing() } else { self.chosen(&run, &mut self.random.clone()) };
             for (target, _) in targets {
@@ -333,6 +343,11 @@ impl Battle {
             return fight.events;
         };
         self.units[unit].mp -= cost;
+        if self.units[unit].in_clan() {
+            if let Some(used) = stock::used_by(id).or(ability.throw.then_some(item)) {
+                self.stock.lose(used);
+            }
+        }
         let item = if ability.throw || id == id::DRAW_WEAPON { item } else { self.weapons(unit)[0] };
         let run = self.run(unit, id, &ability, item, to, Cause::Command, coin);
         fight.events.push(Event::Cast { unit, ability: id, to, cause: Cause::Command });
@@ -568,6 +583,9 @@ impl Battle {
                         reaction = None;
                     } else if reaction == Some(Reaction::Catch) {
                         event.outcome = Outcome::CaughtItem;
+                        if self.units[target].in_clan() {
+                            self.stock.gain(run.item_id);
+                        }
                         break;
                     }
                 }
@@ -823,17 +841,27 @@ impl Battle {
             "draw_weapon" => {
                 if let Some(empty) = self.units[target].items.iter_mut().find(|i| **i == 0) {
                     *empty = run.item_id;
+                    if self.units[target].in_clan() {
+                        self.stock.wear(run.item_id);
+                    }
                 }
             }
             "destroy_armor" => {
-                self.take_off(target, &TYPES[ARMORS], false);
+                self.take_off(target, &TYPES[ARMORS], false, None);
             }
             "munch" | "destroy_weapon" => {
-                self.take_off(target, &wanted(action), true);
+                self.take_off(target, &wanted(action), true, None);
             }
             "drop_weapon" => {
+                // The clan keeps what its units drop.
                 let worn = self.units[target].items;
-                self.units[target].items = worn.map(|id| if self.item(id).is_some_and(|i| i.weapon) { 0 } else { id });
+                let drops = worn.map(|id| self.item(id).is_some_and(|i| i.weapon));
+                for (place, _) in drops.into_iter().enumerate().filter(|drop| drop.1) {
+                    self.units[target].items[place] = 0;
+                    if self.units[target].in_clan() {
+                        self.stock.take_off(worn[place]);
+                    }
+                }
             }
             "steal" => match amount {
                 "steal_gil" => self.steal_gil(unit, target, deed.amount),
@@ -849,7 +877,7 @@ impl Battle {
                     // The first type that the target wears decides.
                     let kind = wanted(amount).into_iter().find(|kind| self.wears(&self.units[target], &[*kind]));
                     let Some(kind) = kind else { return false };
-                    self.take_off(target, &[kind], true);
+                    self.take_off(target, &[kind], true, Some(unit));
                 }
             },
             _ => {
@@ -861,8 +889,8 @@ impl Battle {
         true
     }
 
-    /// Takes one worn item of some types away: the first, or any of them.
-    fn take_off(&mut self, target: usize, types: &[&str], any: bool) {
+    /// Takes one worn item of some types away: the first, or any of them. It is lost unless there is a thief of the clan.
+    fn take_off(&mut self, target: usize, types: &[&str], any: bool, thief: Option<usize>) {
         let worn = self.units[target].items;
         let fits = |id: u16| self.item(id).is_some_and(|i| types.contains(&i.sort.as_str()));
         let places: Vec<usize> = (0..worn.len()).filter(|&i| fits(worn[i])).collect();
@@ -871,6 +899,14 @@ impl Battle {
         }
         let one = if any { self.random.next() as usize % places.len() } else { 0 };
         self.units[target].items[places[one]] = 0;
+        let item = worn[places[one]];
+        if self.units[target].in_clan() {
+            self.stock.take_off(item);
+            self.stock.lose(item);
+        }
+        if thief.is_some_and(|thief| self.units[thief].in_clan()) {
+            self.stock.gain(item);
+        }
     }
 
     /// Only the clan has gil to count: others take it from the clan or lose it to the clan.

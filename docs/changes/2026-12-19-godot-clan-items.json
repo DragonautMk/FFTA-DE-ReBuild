@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "godot-clan-items",
+  "title": "Items and throws in Godot battles",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Units with the Items command use the items of the clan, and those with Throw or Hurl choose one of its free weapons. The list shows how many are left.",
+    "Items used, thrown, caught, stolen, destroyed or dropped change what the clan has during the battle, as in the original.",
+    "Battle checkpoints keep the items. Older ones still load and go on with those of the save."
+  ],
+  "validation": [
+    "compare_ability.py with a random clan inventory: 381 uses of items, throws and Draw Weapon, and 898 of all abilities, 0 differ.",
+    "compare_mind.py 222 units and compare_fight.py 400 fights: 0 differ.",
+    "The engine and bridge tests and the synthetic checkpoint, controls and cancel tests pass.",
+    "walk_through.gd passes headless on two saves; a Potion is used from the menu in one."
+  ],
+  "limitations": [
+    "The routines were read and compared, but no matching C was rebuilt.",
+    "The menu itself, such as which items it lists, was read in the code and not compared.",
+    "The player cannot use Draw Weapon and the computer does not throw: their tables are not exported.",
+    "Nothing is written back to the save. Only Linux was tested."
+  ],
+  "files": [
+    "docs/asset_pack.md",
+    "docs/battle_rules.md",
+    "godot/README.md",
+    "godot/bridge/src/lib.rs",
+    "godot/engine/src/ability.rs",
+    "godot/engine/src/battle.rs",
+    "godot/engine/src/battle_checkpoint.rs",
+    "godot/engine/src/bin/ffta-fight.rs",
+    "godot/engine/src/cast.rs",
+    "godot/engine/src/lib.rs",
+    "godot/engine/src/mind.rs",
+    "godot/engine/src/roster.rs",
+    "godot/engine/src/stock.rs",
+    "godot/project/scripts/field_screen.gd",
+    "godot/project/tests/walk_through.gd",
+    "godot/tools/compare_ability.py"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

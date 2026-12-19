@@ -2,6 +2,7 @@
 
 use crate::battle::Battle;
 use crate::rules::{ClanBonus, Random, Unit};
+use crate::stock::Stock;
 use crate::turns::Done;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -49,6 +50,9 @@ pub struct BattleCheckpoint {
     #[serde(default)]
     gil: i32,
     #[serde(default)]
+    /// Missing in checkpoints older than the items of the clan: they go on with those of the save.
+    stock: Option<Stock>,
+    #[serde(default)]
     day: u8,
     turn: Option<usize>,
     done: Done,
@@ -67,6 +71,7 @@ impl BattleCheckpoint {
             bonus: battle.bonus,
             random: battle.random,
             gil: battle.gil,
+            stock: Some(battle.stock.clone()),
             day: battle.day,
             turn,
             done,
@@ -118,6 +123,7 @@ impl BattleCheckpoint {
         restored.bonus = self.bonus;
         restored.random = self.random;
         (restored.gil, restored.day) = (self.gil, self.day);
+        restored.stock = self.stock.clone().unwrap_or_else(|| battle.stock.clone());
         *battle = restored;
         Ok((self.turn, self.done))
     }
