@@ -36,10 +36,11 @@ function-level claim, but preserve the caller/callee and data dependencies that 
 The repository already has an independent [four-byte EUR C pilot](../../matching/eur_pilot.c), an ARM/objdiff
 comparison in `scripts/bytematch_report.py` and [pilot setup instructions](ROM_COVERAGE.md#bytematch-eur-pilot).
 Use these as a starting point for the next slice: identify or obtain the target-compatible compiler and flags, then
-build an isolated comparison for the selected function with authenticated original bytes. The existing report
-generator is fixed to the pilot and does **not** establish a match for the cancellation routine; extend or replace
-the comparison for that boundary before claiming success. Do not assume the pilot's GCC version or flags are the
-original compiler settings. Local tools and private inputs are prerequisites, not committed artifacts.
+build an isolated comparison for the selected function with authenticated original bytes. The existing ByteMatch
+report generator is fixed to the pilot. A [separate comparison](../battle_rules.md#matched-eur-figure-coordinate-setter)
+matches one EUR setter used by cancellation; it does not cover the whole cancellation state machine. Do not assume
+that the settings producing a match were the original compiler settings. Local tools and private inputs are
+prerequisites, not committed artifacts.
 
 Report these evidence levels separately:
 
@@ -116,10 +117,8 @@ of filling unavailable values by assumption.
 
 The existing [EUR cancellation observation](../battle_rules.md#cancelling-movement-and-actions-eur-observation)
 locates restoration of coordinates and facing and compares two directions and two action orders in one snapshot.
-It is an observation plus a port test, **not** a locally rebuilt matching C implementation or proof of the complete
-cancel state machine. The earlier unguarded read-only lookup identified the USA `08099E68` / EUR `0809D580` setter as
-a candidate whose 56-byte spans appeared identical; the USA index reported a match, but no local C rebuild was run.
-Treat that as a lead to verify with protected inputs and the reference protocol, not as a completed matching result.
-Continue `GODOT-CANCEL-ORIGINAL` from the selected state machine and its dependencies, obtain the applicable match,
-and only then promote its source-level coverage. Preserve the earlier pilot and report teleport, longer paths,
-timing, other battles and regions separately.
+The [EUR setter, wrapper, terrain calculation and map readers](../battle_rules.md#matched-eur-figure-coordinate-setter)
+and the [facing animation helper](../battle_rules.md#matched-eur-figure-animation-helper) now have local C matches;
+the complete cancel state machine and facing dispatcher remain unmatched. The earlier USA `08099E68` lookup remains
+an unguarded cross-region lead. Continue `GODOT-CANCEL-ORIGINAL` through the caller and dependencies, then compare
+the port against those routines. Report teleport, longer paths, timing, other battles and regions separately.

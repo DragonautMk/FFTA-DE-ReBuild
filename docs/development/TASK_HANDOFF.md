@@ -64,10 +64,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-CANCEL-ORIGINAL partial; EUR pilot verified.
+- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR routines locally matched, including facing helper (q4txsgvj).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
-- Resume: match cancel source; test teleport, paths, battles. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
+- Resume: match facing dispatcher 0809BA84 and compare port; caller states 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
@@ -91,7 +91,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: Pilot [mapped](FFTADECOMP_REFERENCE.md#callback-callee-batch). EUR [targeting](../rom_data_targeting.md) mapped (wampfn8r/1h98p9qp/_df4ox7c). [Priority trial](../rom_data_gameplay.md#standalone-priority-rule-trial) PASS (z60ptzjn). Event roles and callbacks [mapped](../rom_data_gameplay.md#script-and-battle-callbacks-eur) (p6uj_g1b/15wmqcht). [Auxiliary commands](../rom_data_scripts.md#auxiliary-command-reference-eur) and guest filters (52cjdc95/v8z_89t7). [Battle +0xA6](../rom_data_scripts.md#selected-ability-in-battle-context-eur) traced through Omega (nmdxf530). [Slot 26](../rom_data_scripts.md#how-slot-26-is-selected-eur) from event 76 and row 218 (zsmy6ysp). [Amounts and Llednar](../rom_data_gameplay.md#effect-amounts-and-unit-writes-eur) through local writes (lt48hpvb/354vkse2). [Reactions and HP to MP](../rom_data_gameplay.md#damage-to-mp-eur) (zuwg4fng/kcxcyvwj). [Removal and Return Magic](../rom_data_gameplay.md#return-magic-target-check-eur) (pg2j44uz/fq419g37).
+- Verified: EUR reference mapping and field traces; [accepted evidence](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-19-dref2).
 - Missing: wider reference map, EUR extents and three new unknown meanings; remaining saved-pair use, targeting search-state provenance and other movement writers, real reachability and effects of the equipment-list stack write, memory contents and other callers, reaction selection and remaining effect formulas, the earlier 080CDC74 write provenance, mission +0x41 bit 1 consumer, scene +08 bit 2 full effects/actor continuity, indirect mode writes, actual stack and restart timing, live scheduling of slot 26, row 218 caller and other ability writers, other job/mission bits, missing-record read, complete callback behavior, observed target outcomes and area/range interactions; priority shadow execution, integration, gameplay, Windows and devices. Two USA reader mappings have only one caller vote. Real tests remain deferred by the user.
 - Risks: regional differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE. Old ability-key compatibility and the conditional stack risk remain untested. [Field review](FFTADECOMP_FIELD_REVIEW.md).
 - DREF2-04-MISSION-BIT1 partial: only the getter isolates bit 1 in 12 windows and two further searches (3i1rem53/6usi5frg). Need a consumer and pointer provenance. Revisit only with a new lead. [Bounds](../rom_data_gameplay.md#mission-bit-1-reader-search-eur).
@@ -100,6 +100,28 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - DREF2-04-GRID partial: 7ds7aajt/y6po3i_d setup and scheduling. Callback timing open. [Trace](../rom_data_targeting.md#origin-and-preparation-of-the-movement-search).
 - Selection: DREF2-04-ROW218 partial; conditional selector route PASS (ku4ygwk9).
 - Resume: trace live record origin and navigation; real reachability remains open.
+
+### MATCH-EUR-CANCEL-FACING
+
+- State: active
+- Outcome: partial
+- Request: continue EUR matching decomp for cancellation.
+- Verified: case 0 of 12-case 0809BA84 calls 0809ACF8; all 292 bytes and 11 calls match (q4txsgvj).
+- Deliverable: independent EUR C for 0809BA84..0809C0C0, with exact bytes, table, literals and resolved calls.
+- Missing: full dispatcher, helper effects and context, port comparison, gameplay, regions and devices.
+- Risks: private ROM, inline tables, effects and concurrent edits.
+- Resume: derive all cases and dependencies, then match; stop at proof or a recorded prerequisite. Other cancel states remain open.
+
+### E684
+
+- State: active
+- Outcome: partial
+- Selection: E684 EUR M4A track tails, publish e393-d392 and bind original guest and MP2K reads. User requested Wine only without performance or space limits.
+- Verified: E683 yu5pnrs4 PASS, 46,942 unowned bytes in 401 tails. Baseline e392-d391 from E680 7m5bxhu9.
+- Missing: keep 185 resources unchanged, verify Wine CLI create/verify/reuse, predecessor, failed attachment, original jumps and suffix reads with altered backing, host and mixed edges, exact state and clock. Ordinary, native, Linux and USA separate.
+- Risks: protect first FINE boundary and avoid changing reachable instructions. No ordinary claim.
+- Resume: after checking owner and terminal results, derive the new packed owner from directory and sequence metadata, stop after the focused Wine proof or record the prerequisite.
+- References: docs/rom_data_audio.md, scripts/stage_specs/e683.py, scripts/stage_validation.py.
 
 ### ANDROID-KEYBOARD-REMAP
 
@@ -148,7 +170,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Outcome: partial
 - Selection: paused by user; resume only on request. `/tmp/dbg20-single-unequip.py` prepared but not run.
 - Evidence: unit names behind the results below were moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-04-dbg2-20).
-- Verified: source/preview/arm/disarm, filters, presets, CHEAT-INTERFACE/CHEAT-COMPACT-NAV on Linux/X11 and Wine; category/source search, parameters/guards, one-shot feedback (zero and positive counts), live values/presets, dependent lists/guards, badge, value labels, values filter (discovery only), decimal/hex parameter chooser, source reasons/third roster; First Aid 02/09 65→106/442; item-consumer audit (`45iaunf6`); master USA/EUR preflight (D-Bus assertion); eight USA abilities guarded, XP unchanged; Black Mage/Black Magic one-screen pair; conditional USA job05 entry (one write on match, zero on mismatch); USA third-appearance value02 one-shot, CH-0236 unchanged.
+- Verified: [accepted DBG2 evidence](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-19-dbg2-20).
 - Missing: full job/race/appearance domains and CH-0236, actual ability effects, physical-device behavior and native Windows.
 - Unproved: XP domains (absent from sources); DS-16 fields; field87 Soldier-to-Thief effective settings; titles03..0C mechanics; nine other job/ability pairs (source-listed only); learning (first142 candidate bytes unchanged, five Black Magic rows match at different frames); Hunter transitions (unequip notice, nine extra bytes); race/job tuple state equivalence; offset85 XP label conflict; USA job gameplay (41/43 names, source 01/02 Soldier/dash vs ROM dash/Soldier, 42/43 race metadata); third-appearance compatibility (129 choices; 03/0D/CA/F0 differ, CA green/F0 blue face); CH-0236 intent, field effects and device (first halfword = second candidate+BC..BD; first-record span is candidate progress, `53ly10yn`).
 - `DBG2-20-JOB-TRANSITION` partial: static item-consumer audit PASS; one-slot ordinary unequip and full transitions open.
@@ -206,9 +228,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: E684 EUR M4A track tails, publish e393-d392 and bind original guest and MP2K reads. User requested Wine only without performance or space limits.
-- Last verified result: E683 yu5pnrs4 PASS, 46,942 unowned bytes in 401 tails. Baseline e392-d391 from E680 7m5bxhu9.
-- Remaining work: keep 185 resources unchanged, verify Wine CLI create/verify/reuse, predecessor, failed attachment, original jumps and suffix reads with altered backing, host and mixed edges, exact state and clock. Ordinary, native, Linux and USA separate.
-- Errors or blockers: protect first FINE boundary and avoid changing reachable instructions. No ordinary claim.
-- Next action: derive the new packed owner from directory and sequence metadata, stop after the focused Wine proof or record the prerequisite.
-- References: docs/rom_data_audio.md, scripts/stage_specs/e683.py, scripts/stage_validation.py.
+- Task: MATCH-EUR-CANCEL-FACING partial; animation helper completed.
+- Last verified result: 0809ACF8 matches 292 bytes and 11 calls; five earlier matches rechecked (q4txsgvj).
+- Remaining work: full dispatcher, helper effects, context, port, gameplay, regions and devices.
+- Errors or blockers: none for the matched helper.
+- Next action: match the 0809BA84 dispatcher and its dependencies.
+- References: docs/battle_rules.md#matched-eur-figure-animation-helper; docs/changes/2026-12-19-match-eur-cancel-animation.json.

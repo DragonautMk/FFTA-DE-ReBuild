@@ -309,6 +309,93 @@ The local Godot implementation follows these observed transitions. The reproduci
 enemy in emulator RAM for the action cases; synthetic Godot tests cover the menu transitions and checkpoints. They do
 not prove all maps, movement modes, abilities, action effects, other regions or frame-accurate UI behavior. Godot currently returns the figure immediately, without the original menu delay.
 
+### EUR cancellation dispatch (static)
+
+The caller containing `0809A068` begins at `08095EA0` and has a shared return at `0809A240`; the next observed prologue is at
+`0809A248`. Its large span includes a 127-entry jump table and inline data, so its span is not a count of matched
+instructions. The dispatch reads a halfword at context `+DC`, accepts values through 126, and selects table
+`080960F0`. All 127 table targets lie inside the observed caller span.
+
+State 29 selects `0809A068`: it passes the signed bytes at the unit's `+F6/+F7` to the matched position setter.
+It then compares the signed figure byte at `+1F` with the unsigned saved byte at unit `+F8`. On inequality it calls
+`0809BA84` with the signed saved byte, then calls `0809DD3C` and writes state 30 at context `+DC`.
+
+State 30 selects `0809A0AE` and calls `0809C1A0` with the figure. A zero result leaves the state at 30; a nonzero
+result decrements the halfword index at context `+DE`, reads a halfword from `context + E0 + 2 * index`, and stores
+it at `+DC`. That decrement wraps to 16 bits and this branch contains no bounds check. The earlier initialization,
+all possible writers, helper effects and actual reachability of each transition remain outside this static trace.
+The initial work before dispatch can also have effects; this description covers these two selected branches only.
+
+### Matched EUR figure-animation helper
+
+The facing restore enters the `0809BA84` dispatcher in mode 0. Its case 0 calls `0809ACF8` with the figure,
+animation 0, the saved direction and a nonzero flag. The dispatcher spans `0809BA84..0809C0C0`, including its
+12-case jump table and embedded data, and is not yet matched as a whole.
+
+The independently written [figure-animation helper](../matching/eur_cancel_animation.c) at `0809ACF8..0809AE1C`
+locally rebuilds all 292 linked bytes exactly, including its 11 direct calls to ten resolved helper addresses.
+It stores the requested animation at figure `+36` and the incoming direction at `+1F`. For a flagged zero-animation
+request, figure flags select possible animation overrides. If bit `0x02` of the effective job flags is set, the
+signed figure byte at `+20` replaces the incoming direction in the animation offset, while the stored byte at `+1F`
+remains the incoming direction. The helper also updates a sprite and may initialize an effect. Field and helper
+names are descriptive rather than original symbols; the called helpers and their wider effects are not independently
+matched here. The static job-flag trace is described [separately](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur).
+
+### Matched EUR figure-coordinate setter
+
+The independent C in [eur_cancel_setter.c](../matching/eur_cancel_setter.c) locally rebuilds the EUR Thumb function
+at `0809D580..0809D5B8` exactly: all 56 linked instruction bytes match the authenticated EUR ROM. The call at
+`0809D59E` resolves directly to Thumb address `0809D334`; the comparison also checks the function symbol, extent and
+absence of unresolved relocations. The matched function writes the figure's coordinates at `+08`, `+0A` and `+0C`
+and the unit's grid bytes at `+F6` and `+F7`. Its field and helper names are descriptive, not original symbols. The
+caller's full cancellation state machine is not covered by this match.
+
+The independently written [height wrapper](../matching/eur_cancel_height.c) at `0809D334..0809D348` also matches
+all 20 linked bytes. It passes the figure's unit pointer and signed coordinates to `08135858` and returns the
+result. The branch at `0809D340` is resolved and checked at that address.
+
+The independent [terrain calculation](../matching/eur_cancel_terrain.c) at `08135858..0813589E` matches all 70
+instruction bytes, including direct calls to `0801DD88` and `0801DE78`. It converts both coordinates to unsigned
+bytes, gets a byte from each callee, and returns the first value minus one only when bit 1 of the second value is set
+and the unit's byte `+FD` is 2; otherwise it returns the first value. When the first value is zero, the subtraction
+returns -1. Both [map-reader callees](rom_data_maps.md#locally-matched-eur-terrain-byte-readers) now also have local
+code and literal-pool matches; context initialization and valid coordinates remain separate requirements.
+
+The local build used [pret/agbcc at `da598c1d918402c42c0c0d7128ba14567f3175e9`](https://github.com/pret/agbcc/tree/da598c1d918402c42c0c0d7128ba14567f3175e9),
+built serially from its `gcc` directory with host GCC 15.2.0. The resulting Thumb compiler identifies itself as
+`2.9-arm-000512` and has SHA-256 `26cd1fd939d9e518cb6f6441c0ac381c248dcc1bba308b49a465f4d6292e06e9`. ARM GCC
+14.2.1 preprocesses the independent source with `-E -P -ffreestanding -x c`; agbcc uses
+`-mthumb-interwork -O2 -fhex-asm -fprologue-bugfix`, and GNU assembler uses `-mcpu=arm7tdmi`. These settings produce
+this match; they do not establish the original game's compiler or flags. The retained local compiler is in validation unit
+`match-agbcc-build-serial-9rkh7274`.
+
+To repeat the comparison, set `MATCH_AGBCC` to that compiler or another built agbcc and `MATCH_ARM_BIN` to a directory
+containing the ARM GCC and binutils executables. Use the validation runner so the ROM and source remain protected:
+
+```bash
+MATCH_ROM="$PWD/rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba"
+mkdir -p stage/matching-validation
+python3 scripts/validation_unit.py --root stage/matching-validation --name match-eur-cancel-setter \
+  --protect "$MATCH_ROM" --protect "$PWD/matching/eur_cancel_setter.c" \
+  --protect "$PWD/matching/eur_cancel_height.c" \
+  --protect "$PWD/matching/eur_cancel_terrain.c" \
+  --protect "$PWD/matching/eur_cancel_animation.c" \
+  --protect "$PWD/matching/eur_map_position_value.c" --protect "$PWD/matching/eur_map_position_flags.c" \
+  --protect "$PWD/scripts/match_eur_cancel_setter.py" --protect "$MATCH_AGBCC" \
+  --result comparison.json -- python3 "$PWD/scripts/match_eur_cancel_setter.py" \
+  --rom "$MATCH_ROM" --compiler "$MATCH_AGBCC" --tool-bin "$MATCH_ARM_BIN" --output comparison.json
+```
+
+Select `--routine height`, `terrain`, `map-value`, `map-flags` or `animation` for the other functions; the default
+remains the setter. Unit `match-eur-cancel-height-state-proof-_my7_noh` checked the state branches above. Unit
+`match-eur-cancel-animation-proof-q4txsgvj` passed all six exact comparisons and eleven synthetic tool tests. It
+rejected modified C for each function, a same-size synthetic wrong ROM, protected output paths, an incorrect linked
+data address and an altered literal pool even when the instructions matched. Failed comparisons preserved an existing receipt. The
+70-byte function symbol is compared independently of the two-byte Thumb alignment padding in its linked section;
+both calls are checked. Reports contain hashes and metadata, not ROM bytes. These checks do not prove the full
+dispatcher, the Godot port, other game states or regions, timing, physical input or Windows. They do not change the
+separate ByteMatch pilot or its public totals.
+
 ## Who wins
 
 The clan loses when none of its units stands; guests do not help. It wins when no enemy of the

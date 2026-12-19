@@ -5,6 +5,11 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-19 — Match the EUR terrain byte readers and their literal pools ([record](docs/changes/2026-12-19-match-eur-map-terrain-readers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Match the EUR cancellation terrain calculation ([record](docs/changes/2026-12-19-match-eur-cancel-terrain.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Match the EUR figure-coordinate setter used by cancellation ([record](docs/changes/2026-12-19-match-eur-cancel-setter.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Match the EUR cancellation height wrapper and trace its dispatcher ([record](docs/changes/2026-12-19-match-eur-cancel-height-dispatch.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Match the EUR figure animation and facing helper ([record](docs/changes/2026-12-19-match-eur-cancel-animation.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Items and throws in Godot battles ([record](docs/changes/2026-12-19-godot-clan-items.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Faster battle frames in widescreen ([record](docs/changes/2026-12-19-faster-wide-battle-frames.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace a live-selector route to scene row 218 ([record](docs/changes/2026-12-18-trace-row218-live-selector-route.json), [details](docs/changelog/2026-12.md))

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "match-eur-cancel-terrain",
+  "title": "Match the EUR cancellation terrain calculation",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Independently reconstruct the EUR 08135858 calculation and extend the comparator to check both resolved calls and symbol-scoped Thumb alignment.",
+    "Document the byte-level coordinate inputs and conditional subtraction while keeping the map-reader dependencies and complete cancellation dispatcher open."
+  ],
+  "validation": [
+    "Unit match-eur-cancel-terrain-aligned-proof-79bc5oe7 matched all 70 calculation bytes and both direct call targets, rechecked the 56-byte setter and 20-byte wrapper, and passed seven synthetic tool tests.",
+    "Changed C for each routine, a same-size synthetic wrong ROM, protected output paths, excess or invalid alignment, and a mismatched second call were rejected; failed comparisons preserved an existing receipt.",
+    "The initial candidate in 6cags2s3 differed in function extent; the independent source survey fjw7z36y found an exact candidate, then the final protected proof passed."
+  ],
+  "limitations": [
+    "The two map-reader callees, complete dispatcher, host port, other regions, gameplay, timing, physical input and Windows remain unverified; no original compiler identity is claimed."
+  ],
+  "files": [
+    "matching/eur_cancel_terrain.c",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ]
+}

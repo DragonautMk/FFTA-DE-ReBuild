@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "match-eur-map-terrain-readers",
+  "title": "Match the EUR terrain byte readers and their literal pools",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Independently reconstruct the two EUR terrain byte readers and extend the comparison tool to validate PC-relative literal addresses, data symbols, pool contents and alignment.",
+    "Document the byte-level reader boundaries and their shared live map context without assuming initialization or valid coordinates."
+  ],
+  "validation": [
+    "Unit match-eur-map-readers-literal-proof-5brnpwcn matched all 26 instruction bytes and the literal pool for each reader, rechecked three earlier functions, and passed ten synthetic tool tests.",
+    "Modified C for all five routines, a same-size synthetic wrong ROM, protected output paths, an incorrect linked data address and an altered pool with unchanged instructions were rejected; failed comparisons preserved an existing receipt.",
+    "The proof used a documented 0.1 GiB reserve and the 5 GiB floor because its measured scratch was about 17 MiB; the initial structure-based survey had an incorrect four-byte stride and was not accepted."
+  ],
+  "limitations": [
+    "The full dispatcher, context initialization and bounds, host port, other regions, gameplay, timing, physical input and Windows remain unverified; no original compiler identity is claimed."
+  ],
+  "files": [
+    "matching/eur_map_position_value.c",
+    "matching/eur_map_position_flags.c",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/rom_data_maps.md",
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/rom_data_maps.md",
+    "docs/battle_rules.md"
+  ]
+}

@@ -31456,3 +31456,46 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: documented original-code-first, matching evidence levels, port and differential checks; routed repository and development skill; documentation links and memory checks pass.
 - Evidence: [change record](../changes/2026-12-18-original-code-first-rebuild-workflow.json).
 - Limits: guidance only; original C, matching and existing behavior were not newly verified.
+
+### Handoff evidence moved 2026-12-19 DREF2
+
+- Verified: Pilot [mapped](FFTADECOMP_REFERENCE.md#callback-callee-batch). EUR [targeting](../rom_data_targeting.md) mapped (wampfn8r/1h98p9qp/_df4ox7c). [Priority trial](../rom_data_gameplay.md#standalone-priority-rule-trial) PASS (z60ptzjn). Event roles and callbacks [mapped](../rom_data_gameplay.md#script-and-battle-callbacks-eur) (p6uj_g1b/15wmqcht). [Auxiliary commands](../rom_data_scripts.md#auxiliary-command-reference-eur) and guest filters (52cjdc95/v8z_89t7). [Battle +0xA6](../rom_data_scripts.md#selected-ability-in-battle-context-eur) traced through Omega (nmdxf530). [Slot 26](../rom_data_scripts.md#how-slot-26-is-selected-eur) from event 76 and row 218 (zsmy6ysp). [Amounts and Llednar](../rom_data_gameplay.md#effect-amounts-and-unit-writes-eur) through local writes (lt48hpvb/354vkse2). [Reactions and HP to MP](../rom_data_gameplay.md#damage-to-mp-eur) (zuwg4fng/kcxcyvwj). [Removal and Return Magic](../rom_data_gameplay.md#return-magic-target-check-eur) (pg2j44uz/fq419g37).
+
+### MATCH-EUR-CANCEL-SETTER
+
+- Outcome: completed
+- Verified criteria: independent C matches the authenticated EUR 0809D580..0809D5B8 function, including its resolved call; modified C, wrong ROM and unsafe output are rejected.
+- Evidence: `docs/battle_rules.md#matched-eur-figure-coordinate-setter`, `docs/changes/2026-12-19-match-eur-cancel-setter.json`, `match-eur-cancel-setter-proof-synthetic-negative-tfmkon1m`.
+- Limits: one EUR function only; helper, caller, full cancellation and port/gameplay/other-region evidence remain open under GODOT-CANCEL-ORIGINAL.
+
+### Handoff evidence moved 2026-12-19 DBG2-20
+
+- Verified: source/preview/arm/disarm, filters, presets, CHEAT-INTERFACE/CHEAT-COMPACT-NAV on Linux/X11 and Wine; category/source search, parameters/guards, one-shot feedback (zero and positive counts), live values/presets, dependent lists/guards, badge, value labels, values filter (discovery only), decimal/hex parameter chooser, source reasons/third roster; First Aid 02/09 65→106/442; item-consumer audit (`45iaunf6`); master USA/EUR preflight (D-Bus assertion); eight USA abilities guarded, XP unchanged; Black Mage/Black Magic one-screen pair; conditional USA job05 entry (one write on match, zero on mismatch); USA third-appearance value02 one-shot, CH-0236 unchanged.
+
+### MATCH-EUR-CANCEL-HEIGHT
+
+- Outcome: completed
+- Verified criteria: independent C matches the 20-byte EUR wrapper and resolved call; setter match, dispatch targets and state-29/30 branches were checked with negative controls.
+- Evidence: `docs/battle_rules.md#eur-cancellation-dispatch-static`, `docs/changes/2026-12-19-match-eur-cancel-height-dispatch.json`, `match-eur-cancel-height-state-proof-_my7_noh`.
+- Limits: 08135858 and the full dispatcher remain unmatched; the port, stack safety, gameplay, other regions and devices remain open under GODOT-CANCEL-ORIGINAL.
+
+### MATCH-EUR-CANCEL-TERRAIN
+
+- Outcome: completed
+- Verified criteria: independent C matches all 70 EUR bytes at 08135858, both direct call targets and bounded alignment; setter and wrapper comparisons and negative controls pass.
+- Evidence: `docs/battle_rules.md#matched-eur-figure-coordinate-setter`, `docs/changes/2026-12-19-match-eur-cancel-terrain.json`, `match-eur-cancel-terrain-aligned-proof-79bc5oe7`.
+- Limits: the two map-reader callees and full dispatcher remain unmatched; port, gameplay, other regions and devices remain open under GODOT-CANCEL-ORIGINAL.
+
+### MATCH-EUR-CANCEL-MAP
+
+- Outcome: completed
+- Verified criteria: independent C matches both 26-byte EUR readers, their PC-relative loads, alignment and four-byte literal pools; changed code, data symbol and pool controls are rejected.
+- Evidence: `docs/rom_data_maps.md#locally-matched-eur-terrain-byte-readers`, `docs/changes/2026-12-19-match-eur-map-terrain-readers.json`, `match-eur-map-readers-literal-proof-5brnpwcn`.
+- Limits: context initialization and bounds, facing restore, the full dispatcher, port, gameplay, other regions and devices remain open under GODOT-CANCEL-ORIGINAL.
+
+### MATCH-EUR-CANCEL-ANIMATION
+
+- Outcome: completed
+- Verified criteria: independent EUR C matches all 292 bytes at 0809ACF8 and eleven resolved direct calls; five previous matches and their literal pools rechecked, with eleven comparator tests and negative controls passing.
+- Evidence: match-eur-cancel-animation-proof-q4txsgvj; docs/changes/2026-12-19-match-eur-cancel-animation.json.
+- Limits: caller 0809BA84, helper effects, context and port comparison remain under MATCH-EUR-CANCEL-FACING; no gameplay, regional or device claim.

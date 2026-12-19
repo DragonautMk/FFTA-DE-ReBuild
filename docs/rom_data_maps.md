@@ -68,6 +68,24 @@ branch clears the 512-byte buffer and stores its pointer; it does not execute
 the normal dimension-setting builder, so the normal 16×16 assignment must not
 be generalized to every possible context state.
 
+### Locally matched EUR terrain byte readers
+
+Independent C for the [first-byte reader](../matching/eur_map_position_value.c)
+and [second-byte reader](../matching/eur_map_position_flags.c) locally rebuilds
+`0801DD88..0801DDA2` and `0801DE78..0801DE92`, respectively. Each function's
+26 instruction bytes match the authenticated EUR ROM. The comparison also
+checks each PC-relative load, the two alignment bytes and the four-byte literal
+at `0801DDA4` or `0801DE94`; both literals resolve to `02007F10`. The 32-byte
+linked symbol therefore includes instructions, alignment and the literal pool,
+not 32 instruction bytes.
+
+Both readers use the pointer at context `+04` and width byte at `+08` to address
+`pointer + 2 * (u8(z) * width + u8(x))`, then load byte 0 or byte 1. Neither
+reader checks coordinate bounds or initializes the context. The match does not
+establish that those preconditions hold in every game state. See the
+[matching procedure](battle_rules.md#matched-eur-figure-coordinate-setter)
+for the compiler, validation and the surrounding cancellation chain.
+
 Paired programs initialize the two calculated 64×64 planes at
 `020091A0..0200D1A0`, with the original live fill word at `02007F5E`.
 Halfword programs use the next 8192 bytes at `0200D1A0`. Original producers

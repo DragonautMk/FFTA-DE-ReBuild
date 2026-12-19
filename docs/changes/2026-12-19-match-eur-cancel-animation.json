@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "match-eur-cancel-animation",
+  "title": "Match the EUR figure animation and facing helper",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Independently reconstruct the EUR figure-animation helper and extend the comparator to resolve and check each of its eleven direct calls.",
+    "Document the byte-matched facing write and animation selection while keeping the caller and helper effects partial."
+  ],
+  "validation": [
+    "Unit match-eur-cancel-animation-proof-q4txsgvj matched 292 linked bytes and eleven calls, rechecked the five previous functions and their literal pools, and passed eleven synthetic comparator tests.",
+    "Modified C for all six functions, a same-size wrong ROM, protected output paths, an incorrect data symbol and an altered literal pool were rejected; failed comparisons preserved an existing receipt.",
+    "The proof used the documented 0.1 GiB reserve and 5 GiB free-space floor; matching used the pinned local agbcc and ARM tools."
+  ],
+  "limitations": [
+    "The full facing dispatcher, called helper implementations, context and live gameplay, Godot port, other regions, timing, physical input and Windows remain unverified; the original compiler identity is not established."
+  ],
+  "files": [
+    "matching/eur_cancel_animation.c",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

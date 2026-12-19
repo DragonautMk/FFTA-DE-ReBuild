@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "slug": "match-eur-cancel-setter",
+  "title": "Match the EUR figure-coordinate setter used by cancellation",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Independently reconstruct the EUR figure-coordinate setter in C and add a local linked byte-comparison tool with authenticated ROM, symbol and direct-call checks.",
+    "Document how to repeat the selected comparison and distinguish one matched function from the remaining cancellation state machine and Godot behavior.",
+    "Run the compiler version query with closed input inside disposable work."
+  ],
+  "validation": [
+    "The pinned agbcc compiler rebuilt all 56 EUR instruction bytes, including the direct call to 0809D334; unit match-eur-cancel-setter-version-bounded-dvfp6o9n passed three synthetic tool tests and negative controls for changed C, wrong ROM, protected output and existing receipts.",
+    "The initial proof mrv2__id passed its internal assertions but failed retention because a private-format ROM copy was in scratch; the later proof used a same-size synthetic input and cleaned its successful scratch. The initial parallel compiler build cihenf72 failed on a missing generated header; the serial build 9rkh7274 passed."
+  ],
+  "limitations": [
+    "This proves only the selected EUR function under the recorded build conditions; the original compiler identity, called helper, cancellation state machine, host port, other regions, gameplay, timing, physical input and Windows remain unverified."
+  ],
+  "files": [
+    "matching/eur_cancel_setter.c",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/battle_rules.md",
+    "docs/development/ORIGINAL_CODE_WORKFLOW.md"
+  ]
+}
