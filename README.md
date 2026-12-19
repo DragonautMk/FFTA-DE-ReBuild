@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest">Download</a> ·
   <a href="https://quiverlauncher.com/apps/final-fantasy-tactics-advance-ffta-de-rebuild">Quiver Launcher</a> ·
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves">ByteMatch</a> ·
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample">ByteMatch</a> ·
   <a href="https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/">ROM coverage map</a>
 </p>
 
@@ -28,12 +28,10 @@
 </p>
 
 <p align="center">
-  <b>ByteMatch: European Thumb leaf sample</b><br>
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Code&amp;measure=matched_code_percent&amp;version=EUR-Thumb-leaves" alt="ByteMatch matched code in the EUR Thumb sample"></a>
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Functions&amp;measure=matched_functions&amp;version=EUR-Thumb-leaves" alt="ByteMatch matched functions in the EUR Thumb sample"></a>
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Linked&amp;measure=complete_code_percent&amp;version=EUR-Thumb-leaves" alt="ByteMatch fully linked code in the EUR Thumb sample"></a>
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.svg?mode=shield&amp;label=Units&amp;measure=complete_units&amp;version=EUR-Thumb-leaves" alt="ByteMatch completed units in the EUR Thumb sample"></a><br>
-  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves.json?version=EUR-Thumb-leaves">Report JSON</a>
+  <b>ByteMatch: selected European Thumb routines, not the whole game</b><br>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample.svg?mode=shield&amp;label=Code&amp;measure=matched_code_percent&amp;version=EUR-Thumb-sample" alt="ByteMatch matched code in the selected EUR Thumb sample"></a>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample"><img src="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample.svg?mode=shield&amp;label=Functions&amp;measure=matched_functions&amp;version=EUR-Thumb-sample" alt="ByteMatch matched functions in the selected EUR Thumb sample"></a><br>
+  <a href="https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample.json?version=EUR-Thumb-sample">Report JSON</a>
 </p>
 
 ---
@@ -331,11 +329,10 @@ in-game `.sav` saves for transfer to a GBA or another emulator.
 
 ### Public progress reports
 
-- **Code matching.** ByteMatch shows matched bytes and functions for a verified
-  sample of original European Thumb routines. Use the history to follow its
-  measured progress or open a unit to inspect its functions and any linked
-  source. The headline percentage applies to that sample.
-  [ByteMatch EUR Thumb leaf sample](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-leaves)
+- **Code matching.** ByteMatch shows matched bytes and functions for a selected
+  sample of original European Thumb routines, including the locally rebuilt
+  candidates. The percentage describes that sample, not the whole game's code.
+  [ByteMatch EUR Thumb sample](https://bytematch.dev/DragonautMk/FFTA-DE-ReBuild/EUR-Thumb-sample)
 - **ROM resources.** The ROM coverage map shows identified data ranges and the
   evidence for their use. Use it to find a resource family by name or address.
   [Public ROM coverage map](https://dragonautmk.github.io/FFTA-DE-ReBuild/development/rom-coverage/) ·

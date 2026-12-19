@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the EUR Thumb leaf report for the current public decomp commit."""
+"""Publish the EUR Thumb sample for the current public decomp commit."""
 
 import argparse
 import http.client
@@ -13,11 +13,11 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from bytematch_eur_leaves import SEEDS_SOURCE
-from bytematch_report import LEAF_VERSION, SOURCE, executable, generate_report, reference_rom
+from bytematch_report import ROOT, ROUTINES, SAMPLE_VERSION, SOURCE, executable, generate_report, reference_rom
 
 
 REPO = 'DragonautMk/FFTA-DE-ReBuild'
-VERSION = LEAF_VERSION
+VERSION = SAMPLE_VERSION
 TIMEOUT = 20
 
 
@@ -39,14 +39,22 @@ def published_file(commit, path, limit):
     return data
 
 
-def report_for(commit, rom, compiler, objdiff):
+def report_for(commit, rom, compiler, objdiff, agbcc):
     source_bytes = published_file(commit, SOURCE.as_posix(), 64 * 1024)
     seed_data = published_file(commit, SEEDS_SOURCE, 1024 * 1024)
+    candidate_data = {key: published_file(commit, routine.source.relative_to(ROOT).as_posix(), 64 * 1024)
+                      for key, routine in ROUTINES.items()}
     with tempfile.TemporaryDirectory(prefix='ffta-bytematch-source-') as name:
         source = Path(name) / SOURCE.name
         source.write_bytes(source_bytes)
+        candidate_sources = {}
+        for key, data in candidate_data.items():
+            path = Path(name) / ROUTINES[key].source.name
+            path.write_bytes(data)
+            candidate_sources[key] = path
         return generate_report(reference_rom(rom), executable(compiler), executable(objdiff),
-                               source, seed_data=seed_data)
+                               source, seed_data=seed_data, candidate_sources=candidate_sources,
+                               agbcc=executable(agbcc))
 
 
 def upload(report, commit, credential):
@@ -75,12 +83,16 @@ def main():
     parser.add_argument('--rom', required=True, type=Path)
     parser.add_argument('--compiler', default='arm-none-eabi-gcc')
     parser.add_argument('--objdiff', default='objdiff-cli')
+    parser.add_argument('--agbcc', default=os.environ.get('FFTA_BYTEMATCH_AGBCC'),
+                        help='Built agbcc executable for the selected EUR C candidates')
     parser.add_argument('--dry-run', action='store_true', help='Build the report without uploading it')
     args = parser.parse_args()
     try:
+        if not args.agbcc:
+            raise ValueError('Set --agbcc or FFTA_BYTEMATCH_AGBCC')
         commit = published_commit()
         if args.dry_run:
-            report = report_for(commit, args.rom, args.compiler, args.objdiff)
+            report = report_for(commit, args.rom, args.compiler, args.objdiff, args.agbcc)
             print(f'Generated {VERSION} for {commit}: {report["measures"]["total_functions"]} routines')
             return
         state = Path(os.environ['STATE_DIRECTORY'])
@@ -88,7 +100,7 @@ def main():
         if previous.is_file() and previous.read_text(encoding='ascii').strip() == commit:
             return
         credential = Path(os.environ['CREDENTIALS_DIRECTORY']) / 'bytematch.token'
-        report = report_for(commit, args.rom, args.compiler, args.objdiff)
+        report = report_for(commit, args.rom, args.compiler, args.objdiff, args.agbcc)
         upload(report, commit, credential)
         pending = previous.with_suffix('.tmp')
         pending.write_text(f'{commit}\n', encoding='ascii')

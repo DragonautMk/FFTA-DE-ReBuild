@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-19 — Survey the EUR facing dispatcher and synthetic cases ([record](docs/changes/2026-12-19-survey-eur-facing-dispatcher.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Report selected rebuilt EUR routines to ByteMatch ([record](docs/changes/2026-12-19-report-eur-matching-candidates.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Match the EUR terrain byte readers and their literal pools ([record](docs/changes/2026-12-19-match-eur-map-terrain-readers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Match the EUR cancellation terrain calculation ([record](docs/changes/2026-12-19-match-eur-cancel-terrain.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Match the EUR figure-coordinate setter used by cancellation ([record](docs/changes/2026-12-19-match-eur-cancel-setter.json), [details](docs/changelog/2026-12.md))

@@ -122,18 +122,63 @@ exposes the report's revision, byte totals and function counts. Changes to the
 committed seeds can change the sample size. The original one-function history
 remains under `EUR-pilot`.
 
+## ByteMatch EUR Thumb sample
+
+`EUR-Thumb-sample` combines that leaf sample with six independently reconstructed
+EUR routines listed in `scripts/match_eur_cancel_setter.py`. These routines have
+their own matching C sources and are not restricted to leaf functions. The
+selection is deliberately curated and is neither a complete inventory nor a
+representative estimate of all game code. The older `EUR-Thumb-leaves` version
+keeps its original scope and history.
+
+For each added routine the generator preprocesses the published source with ARM
+GCC, compiles it with agbcc and links it at its original address. It checks the
+ROM hash, declared call and literal addresses, linked symbols, relocations,
+literal values and nonoverlapping code boundaries. Objdiff receives temporary
+relocatable Thumb objects made from the actual linked candidate instruction
+bytes and the corresponding ROM bytes. Its matched counts must agree with an
+independent exact byte comparison. A changed function can report a mismatch;
+unsupported boundaries or changed literal pools fail the whole report instead
+of publishing a false match. These local temporary objects and the ROM are not
+part of the report.
+
+To generate this sample locally, use the same ARM tools as above and a built
+agbcc executable (the compiler and flags used for the six matches are described
+in [battle rules](../battle_rules.md#matched-eur-figure-coordinate-setter)):
+
+```bash
+python3 scripts/bytematch_report.py --thumb-sample \
+  --rom 'rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba' \
+  --compiler /path/to/arm-none-eabi-gcc --objdiff /path/to/objdiff-cli \
+  --agbcc /path/to/agbcc --output stage/bytematch/EUR-Thumb-sample/report.json
+```
+
+The report links each candidate to its C source. The publisher retrieves the
+pilot, all six candidate sources and the seed data from the same public commit
+before it builds the report. It must not publish the report before that commit
+is public. Adding another matching routine requires a reviewed routine entry,
+source and corresponding validation; placing a C file in `matching/` alone
+does not add it to the report.
+
+After the first successful upload, select `EUR-Thumb-sample` as the project's
+default version in ByteMatch's Manage page if the unversioned project page should
+show it. Until then that page continues to show its previously selected version.
+
 ### Automatic publication on the local PC
 
 The systemd user timer checks public `decomp` every 15 minutes while the user
-service manager is running. It takes the C source and seeds from that exact
-commit and generates the `EUR-Thumb-leaves` report with the local ROM and tools.
+service manager is running. It takes the C sources and seeds from that exact
+commit and generates the `EUR-Thumb-sample` report with the local ROM and tools.
 The timer records a commit for this version after ByteMatch accepts it and
 retries a failed upload on the next check. After a period offline it uses the
 latest published commit.
 
 Install the [service](../../scripts/systemd/ffta-bytematch.service) and
 [timer](../../scripts/systemd/ffta-bytematch.timer) in the systemd user unit
-directory. Set the following variables in
+directory. A previously installed snapshot of the leaf publisher must also be
+replaced with the current `bytematch_publish.py`, `bytematch_report.py`,
+`bytematch_eur_leaves.py` and `match_eur_cancel_setter.py` together. Set the
+following variables in
 `~/.config/ffta-bytematch/settings` to the absolute paths on that PC. Quote
 paths containing spaces.
 
@@ -142,6 +187,7 @@ FFTA_BYTEMATCH_SCRIPT=/path/to/scripts/bytematch_publish.py
 FFTA_BYTEMATCH_ROM="/path/to/European ROM.gba"
 FFTA_BYTEMATCH_COMPILER=/path/to/arm-none-eabi-gcc
 FFTA_BYTEMATCH_OBJDIFF=/path/to/objdiff-cli
+FFTA_BYTEMATCH_AGBCC=/path/to/agbcc
 ```
 
 With `BYTEMATCH_TOKEN` set in the current terminal, create the encrypted
