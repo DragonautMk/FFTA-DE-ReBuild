@@ -31506,3 +31506,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: selected EUR dispatcher layout, four tool tests and 13,860 synthetic original-versus-candidate cases with helper stubs; two candidate mutations were detected.
 - Evidence: match-eur-facing-survey-proof-5w5rzr36; docs/changes/2026-12-19-survey-eur-facing-dispatcher.json.
 - Limits: candidate is not a byte match; real helpers and wider behavior remain under MATCH-EUR-CANCEL-FACING.
+
+### BYTEMATCH-EUR-CANDIDATES-LOCAL
+
+- Outcome: completed
+- Verified criteria: local EUR Thumb sample compiles six candidates, checks exact code, calls, literals and overlap, and pins publisher inputs to one commit. Legacy sample and a modified-source negative control passed.
+- Evidence: bytematch-eur-sample-d0x1o8yd and bytematch-prepared-service-uszzk5dn; docs/changes/2026-12-19-report-eur-matching-candidates.json; prepared bundle stage/bytematch/service/eur-thumb-sample-prepared-d0x1o8yd/.
+- Limits: no public upload, activation or whole-game percentage. Failed linked-ELF probe z5inr1rn and fixture-lifecycle attempt 7kyvl3ws retain diagnostics; normalized objects and corrected fixture passed.
+
+### BYTEMATCH-EUR-CANDIDATES
+
+- Outcome: completed
+- Verified criteria: six EUR candidate sources are built and counted with exact byte checks; the curated report is public and the default; the systemd timer uses the verified publisher.
+- Evidence: local unit bytematch-eur-sample-d0x1o8yd; public-source unit 4wkm8ggl; GitHub commits e3ca36d and a99b7564; public JSON 7/48 functions and 494/1444 bytes at a99b7564; systemd service and timer success.
+- Limits: this is a selected sample, not a whole-game percentage. Local decomp remained at 950ae3ed with concurrent uncommitted work, two commits behind origin; no local changes were overwritten.

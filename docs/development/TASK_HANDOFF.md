@@ -67,7 +67,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Selection: GODOT-CANCEL-ORIGINAL partial; six EUR routines match (q4txsgvj), dispatcher candidate synthetic only (5w5rzr36).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
-- Resume: match facing dispatcher 0809BA84 and compare port; caller states 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
+- Resume: facing suspended until requested; 29/30 mapped. Port, teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
@@ -103,14 +103,16 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### MATCH-EUR-CANCEL-FACING
 
-- State: active
+- State: suspended
 - Outcome: partial
-- Request: continue EUR matching decomp for cancellation.
-- Verified: 0809ACF8 matches (q4txsgvj); dispatcher has 6 tables/37 calls and passes 13,860 synthetic cases (5w5rzr36).
-- Deliverable: exact EUR C for 0809BA84..0809C0C4, including tables, literals and calls.
-- Missing: byte match, real helper effects, context, port, gameplay, regions and devices.
-- Risks: private ROM, inline tables, effects and concurrent edits.
-- Resume: candidate is 1,584 vs 1,600 bytes; first difference +0x18. Align registers, tables and calls, then prove the full span. Other cancel states remain open.
+- Request: user paused EUR matching decomp.
+- Verified: 0809ACF8 exact (q4txsgvj); 14,660 synthetic cases (w7g_jmfu).
+- Deliverable: exact 0809BA84..0809C0C4, tables, literals and calls.
+- Candidate: 1,600 bytes; diff +0x82; plain 1,317 equal, r9 1,330 (wbc90snx).
+- Missing: match, helpers/context, port, gameplay, regions, devices.
+- Risks: private ROM; mutant span failure 2din_oka, retry passed; shared edits.
+- Sol: /root/sol_facing_liveness, 6.1-sol xhigh unconfirmed; union regressed (noe010oh); item reuse untried.
+- Resume: only on request; test Sol proposal, then prove full span. Other cancel states open.
 
 ### E684
 
@@ -228,9 +230,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: MATCH-EUR-CANCEL-FACING partial.
-- Last verified result: dispatcher candidate passed 13,860 synthetic cases with stubs (5w5rzr36).
-- Remaining work: exact dispatcher match, real helpers, context, port, gameplay, regions and devices.
-- Errors or blockers: candidate differs at byte +0x18; 1,584 vs 1,600 bytes.
-- Next action: align the candidate and verify the full span, tables, literals and calls.
-- References: docs/battle_rules.md#eur-facing-dispatcher-candidate-partial; docs/changes/2026-12-19-survey-eur-facing-dispatcher.json.
+- Task: BYTEMATCH-EUR-CANDIDATES completed.
+- Last verified result: public default 7/48, 494/1444 bytes at a99b7564; timer active.
+- Remaining work: whole-game coverage remains open; unrelated workspace edits preserved.
+- Errors or blockers: local decomp is behind origin by two commits; active edits prevent an automatic checkout update.
+- Next action: none for ByteMatch; reconcile local branch when concurrent work is ready.
+- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-19-report-eur-matching-candidates.json.
