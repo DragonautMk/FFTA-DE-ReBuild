@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-19 — Items and throws in Godot battles ([record](docs/changes/2026-12-19-godot-clan-items.json), [details](docs/changelog/2026-12.md))
+- 2026-12-19 — Faster battle frames in widescreen ([record](docs/changes/2026-12-19-faster-wide-battle-frames.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace a live-selector route to scene row 218 ([record](docs/changes/2026-12-18-trace-row218-live-selector-route.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace Return Magic target applicability ([record](docs/changes/2026-12-18-trace-return-magic-target-check.json), [details](docs/changelog/2026-12.md))
 - 2026-12-18 — Trace movement grid pointer and search setup ([record](docs/changes/2026-12-18-trace-movement-grid-provenance.json), [details](docs/changelog/2026-12.md))

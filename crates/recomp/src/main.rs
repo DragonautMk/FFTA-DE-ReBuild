@@ -3417,6 +3417,24 @@ fn print_fallback_census() {
     });
 }
 
+/// Chain one frame of host-visible pixels into a running digest.
+fn host_view_digest(previous: &[u8; 32], bus: &gba_core::mem::MemMap) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let size = gba_core::mem::render_width() * gba_core::mem::render_height();
+    let ui = &bus.ffta_dialogue;
+    let mut bytes = previous.to_vec();
+    for words in [&bus.wide_framebuffer[..size], &ui.extra.background] {
+        bytes.extend(words.iter().flat_map(|pixel| pixel.to_le_bytes()));
+    }
+    for layer in [&ui.pixels, &ui.backing, &ui.extra.pixels, &ui.extra.backing] {
+        for pixel in layer {
+            bytes.extend(pixel.color.to_le_bytes());
+            bytes.extend([pixel.eva, pixel.evb]);
+        }
+    }
+    Sha256::digest(&bytes).into()
+}
+
 /// Run a recompiled image: translated blocks where available, interpreter
 /// fallback elsewhere, interrupt machinery at block boundaries.
 fn cmd_runc(args: &[String]) -> Result<(), String> {
@@ -3424,6 +3442,10 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     let zoom_schedule = HeadlessZoom::from_env(gba_core::mem::extra())?;
     let verify_frames = std::env::var("FFTA_PATCH_VERIFY_FRAMES").as_deref() == Ok("1");
     let verify_state = std::env::var("FFTA_BENCH_STATE").as_deref() == Ok("1");
+    // Covers what the hardware framebuffer hash cannot: margins, zoom rows and
+    // the separated UI layers of every frame.
+    let mut view_hash = (std::env::var("FFTA_BENCH_VIEW").as_deref() == Ok("1"))
+        .then(|| [0u8; 32]);
     let mut frame_times = perf::FrameTimes::new(
         std::env::var("FFTA_BENCH_FRAME_TIMES").as_deref() == Ok("1"),
     );
@@ -3613,6 +3635,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         gba_core::ffta_battle_mouse::verification(&m.bus);
         if (character_from..=character_to).contains(&m.bus.frames){if let Some(file)=character_csv.as_mut(){use std::io::Write;writeln!(file,"{}",gba_core::ffta_sprites::tutorial_metric(&m.bus)).map_err(|e|e.to_string())?;}}
         movement_replay_observation(&m)?;
+        if let Some(hash) = view_hash.as_mut() {
+            *hash = host_view_digest(hash, &m.bus);
+        }
         if verify_frames {
             println!(
                 "FFTA_EQ frame={} framebuffer={} oam={}",
@@ -3651,6 +3676,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     // serialized CPU/hardware/save state, unlike a final framebuffer hash.
     if verify_state {
         println!("FFTA_FINAL_STATE sha256={}", gba_core::ffta_rom::digest(&m.save_state()?));
+    }
+    if let Some(hash) = view_hash {
+        println!("FFTA_VIEW sha256={}", hash.iter().map(|b| format!("{b:02x}")).collect::<String>());
     }
     gba_core::ppu::dump_ffta_text_layers(&m.bus)?;
 

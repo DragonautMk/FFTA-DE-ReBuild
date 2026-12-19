@@ -131,6 +131,12 @@ the measured interval, including CPU, hardware and cartridge state. It is not a
 per-frame proof of all memory transitions or a full-stream audio comparison.
 An older executable without this diagnostic is rejected when the flag is set.
 
+Neither that snapshot nor the per-frame framebuffer hash proves that the widened
+picture is unchanged. For changes to the renderer set `FFTA_BENCH_VIEW=1` on
+`runc` with both builds: it prints `FFTA_VIEW`, one digest chained over the wide
+framebuffer, zoom rows and separated UI layers of every frame. It slows the run
+down, so do not time the same run.
+
 `--require-execution-counts` also compares native-block/fallback-step counts.
 Leave it off when a deliberate translation change alters dispatch granularity;
 counts are not a measure of CPU time or guest-state equality.

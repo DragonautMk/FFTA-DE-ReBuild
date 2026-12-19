@@ -45,6 +45,10 @@ below are historical; their counts/exports apply to that phase.
   full state and headless/GUI benefits; worldmap/zoom6/lifecycle verified.
   [Latest retained reduction](../changes/2026-10-21-evaluate-world-only-ui-pixels.json).
   Remaining CPU share does not automatically reopen this item.
+  Reopened by a new request on 2026-12-19 and closed again: redundant passes
+  removed, about 35% less time per battle frame in 16:9
+  ([record](../changes/2026-12-19-faster-wide-battle-frames.json)).
+  `codegen-units=1` gave no measurable gain and is not used.
 - **PERF-09 — partial:** diagnostics/gates/sources/backend already available;
   current samples show no contention that justifies SPSC or more buffering.
 - **PERF-10 — partial:** observer and cadence matrix completed; composition

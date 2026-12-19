@@ -350,6 +350,7 @@ fn render_zoom_lane(
             &objects,
             &window,
             semi,
+            0,
             row,
             &mut counts,
         );
@@ -459,8 +460,12 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
     let mut obj_window = [false; MAX_RENDER_WIDTH];
     let mut line_has_semi = false;
     let obj_timer = scanline_stage_timer(ScanlineStage::Objects);
-    if dispcnt & 0x1000 != 0 {
-        line_has_semi = render_sprites(mem, dispcnt, line, &mut obj_line, &mut obj_window);
+    // No guest code runs within a scanline: all passes share one object list.
+    let sprites = (dispcnt & 0x1000 != 0).then(|| row_sprites(mem, line, has_margins()));
+    if let Some(sprites) = &sprites {
+        line_has_semi = render_row_sprites(
+            mem, dispcnt, line, sprites, &mut obj_line, &mut obj_window, extra(), render_width(),
+        );
     }
 
     drop(obj_timer);
@@ -489,7 +494,8 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         let extra=mem.ffta_dialogue.extra.active();
         if primary || extra {
             let needs_bg=primary || (extra && mem.ffta_dialogue.extra.kind!=crate::ffta_dialogue::PanelKind::Stats);
-            let rows=UiBgRow::new(mem,line,&bg_used,needs_bg);
+            let mut rows=UiBgRow::new(mem,line,&bg_used,needs_bg);
+            rows.sprites=sprites.as_deref();
             if primary {capture_dialogue_row(mem,dispcnt,line,&bg_lines,&bg_used,&obj_line,&obj_window,false,&rows);}
             if extra {capture_dialogue_row(mem,dispcnt,line,&bg_lines,&bg_used,&obj_line,&obj_window,true,&rows);}
         }
@@ -509,9 +515,13 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         let obj_timer = scanline_stage_timer(ScanlineStage::Objects);
         obj_line.fill(OBJ_EMPTY);
         obj_window.fill(false);
-        let semi = if dispcnt & 0x1000 != 0 {
-            render_sprites(mem, dispcnt, line, &mut obj_line, &mut obj_window)
-        } else {false};
+        let semi = match &sprites {
+            Some(sprites) if !relocates_objects(mem) => render_row_sprites(
+                mem, dispcnt, line, sprites, &mut obj_line, &mut obj_window, extra(), render_width(),
+            ),
+            Some(_) => render_sprites(mem, dispcnt, line, &mut obj_line, &mut obj_window),
+            None => false,
+        };
         drop(obj_timer);
         let _composition = scanline_stage_timer(ScanlineStage::Composition);
         compose(mem, dispcnt, line, &bg_lines, &bg_used, &obj_line, &obj_window, semi);
@@ -764,10 +774,10 @@ fn begin_dialogue_frame(mem: &mut MemMap) {
 }
 
 /// Immutable native planes shared only within a scanline, never across guest writes.
-struct UiBgRow { text: Line, backing: Line }
-impl UiBgRow {
+struct UiBgRow<'a> { text: Line, backing: Line, sprites: Option<&'a [RowSprite]> }
+impl UiBgRow<'_> {
     fn new(mem:&MemMap,line:usize,used:&[bool;4],enabled:bool)->Self {
-        let mut rows=Self {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH]};
+        let mut rows=Self {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
         if enabled && used[2] {render_text_bg_hardware(mem,2,line,&mut rows.text,0,240);}
         if enabled && used[3] {render_text_bg_hardware(mem,3,line,&mut rows.backing,0,240);}
         rows
@@ -853,6 +863,30 @@ fn ui_panel_contains_uncached(mem:&MemMap,line:usize,x:i32,extra_panel:bool)->bo
     }else{!mem.ffta_dialogue.action_layout || (if extra_panel {x>=160}else{x<160})}
 }
 
+/// Backing as it lands on the UI layer: moved by the dialogue length, with its
+/// flat part repeated over the gap.
+fn place_backing(backing:&Line,placement:&crate::ffta_dialogue::Placement,stretch:bool)
+    ->[u16;crate::ffta_dialogue::LAYER_WIDTH] {
+    use crate::ffta_dialogue::{LAYER_WIDTH,LAYER_INSET};
+    let mut placed=[TRANSPARENT;LAYER_WIDTH];
+    let length=placement.length_pixels;
+    let shift=if placement.right {length}else{-length};
+    // Layer columns which show backing columns `from..to`.
+    let columns=|from:i32,to:i32| {
+        let column=|sx:i32| (sx-shift+LAYER_INSET).clamp(0,LAYER_WIDTH as i32) as usize;
+        column(from)..column(to).max(column(from))
+    };
+    let shown=columns(0,240);
+    let first=(shown.start as i32-LAYER_INSET+shift).clamp(0,240) as usize;
+    let count=shown.len();
+    placed[shown].copy_from_slice(&backing[first..first+count]);
+    if stretch {
+        if placement.right {placed[columns(200,240+length)].fill(backing[200]);}
+        else {placed[columns(-length,40)].fill(backing[39]);}
+    }
+    placed
+}
+
 fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut MemMap, dispcnt:u16, line:usize,
     world_bg:&[Line;4], used:&[bool;4], world_obj:&[ObjPixel;MAX_RENDER_WIDTH],
     world_window:&[bool;MAX_RENDER_WIDTH], extra_panel:bool,background_only:bool,rows:&UiBgRow) {
@@ -870,10 +904,10 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
         // Verified action-plane border tiles: header/footer and the info strip.
         // Keep dynamic action labels and portrait pixels out of the backing.
         let base=((io16(mem,0x0c)>>8)&31) as usize*0x800;
-        for x in 0..240 {
-            let off=base+((line/8)*32+x/8)*2;
+        for (column,pixels) in filtered_text[..240].chunks_exact_mut(8).enumerate() {
+            let off=base+((line/8)*32+column)*2;
             let tile=u16::from_le_bytes([mem.vram[off],mem.vram[off+1]])&1023;
-            if !matches!(tile,0x005..=0x00a | 0x0a8..=0x0b9) {filtered_text[x]=TRANSPARENT;}
+            if !matches!(tile,0x005..=0x00a | 0x0a8..=0x0b9) {pixels.fill(TRANSPARENT);}
         }
         &filtered_text
     }else{text};
@@ -886,7 +920,10 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     mem.ffta_dialogue.capture_extra=extra_panel;
     mem.ffta_dialogue.capture_backing=background_only;
     if dispcnt&0x1000!=0 {
-        render_sprites_extent(mem,dispcnt,line,&mut portraits,&mut window,LAYER_INSET as usize,LAYER_WIDTH);
+        match rows.sprites {
+            Some(sprites)=>{render_row_sprites(mem,dispcnt,line,sprites,&mut portraits,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
+            None=>{render_sprites_extent(mem,dispcnt,line,&mut portraits,&mut window,LAYER_INSET as usize,LAYER_WIDTH);}
+        }
     }
     mem.ffta_dialogue.capture_backing=false;
     mem.ffta_dialogue.capture=false;
@@ -913,27 +950,95 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     let native_origin=extra();
     let modal=extra_panel && mem.ffta_dialogue.extra.kind==crate::ffta_dialogue::PanelKind::Notice;
     let panel=UiPanelRow::new(mem,line,extra_panel);
+    let mut order=[(0u8,0usize);4];let mut layers=0;
+    for bg in 0..4 {if used[bg] {order[layers]=(priorities[bg],bg);layers+=1;}}
+    let order=&mut order[..layers];order.sort_unstable();
+    let stretch=!mem.ffta_dialogue.town_layout && !mem.ffta_dialogue.shop_layout
+        && mem.ffta_dialogue.extra.kind!=crate::ffta_dialogue::PanelKind::Notice;
+    let placed=if ui_mask!=0 {place_backing(backing,&placement,stretch)}else{[TRANSPARENT;LAYER_WIDTH]};
+    let dst=match (background_only,extra_panel) {
+        (true,true)=>&mut mem.ffta_dialogue.extra.backing,
+        (true,false)=>&mut mem.ffta_dialogue.backing,
+        (false,true)=>&mut mem.ffta_dialogue.extra.pixels,
+        (false,false)=>&mut mem.ffta_dialogue.pixels,
+    };
+    let mut dst=std::mem::take(dst);
+    let row=&mut dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH];
+    if SKIP_EMPTY {row.fill(UiPixel::default());}
     for cx in 0..LAYER_WIDTH {
         let x=cx as i32-LAYER_INSET;
+        let glyph=if ui_mask!=0 && (0..240).contains(&x) {text[x as usize]}else{TRANSPARENT};
+        // Most columns hold no UI at all: no window, panel or world lookup.
+        let obj=portraits[cx];
+        if SKIP_EMPTY && glyph==TRANSPARENT && placed[cx]==TRANSPARENT && obj.priority==255 {
+            continue;
+        }
         let wx=x.clamp(0,239) as u8;
         let native=native_origin+wx as usize;
+        if SKIP_EMPTY {
+            // BG colors of the other panel belong to the other layer.
+            let in_panel=(glyph!=TRANSPARENT || placed[cx]!=TRANSPARENT) && panel.contains(x);
+            if !in_panel && obj.priority==255 {
+                continue;
+            }
+            let control=windows.control(wx,world_window[native]);
+            // First visible BG from position `from` of the front-to-back order.
+            let visible=|from:usize| order[from..].iter().enumerate().find_map(|(i,&(priority,bg))| {
+                if control&(1<<bg)==0 {return None;}
+                let color=match bg {
+                    2 if ui_mask!=0=>if in_panel {glyph}else{TRANSPARENT},
+                    3 if ui_mask!=0=>if in_panel {placed[cx]}else{TRANSPARENT},
+                    _=>world_bg[bg][native],
+                };
+                (color!=TRANSPARENT).then_some((color,bg,priority,from+i+1))
+            });
+            let front=visible(0);
+            let has_obj=obj.priority!=255 && control&16!=0;
+            let obj_first=has_obj && front.is_none_or(|(_,_,priority,_)|obj.priority<=priority);
+            // Real world objects may be the second blend target, but never enter
+            // the UI texture. Notice is relocated independently of the portrait
+            // below it: no hole from an OBJ which overlaps only at the old place.
+            let wo=world_obj[native];
+            let world_object=!modal && !background_only && (0..240).contains(&x)
+                && wo.priority!=255 && control&16!=0 && obj.priority==255;
+            let (fc,fl,semi)=match front {
+                _ if obj_first=>(obj.color,4,obj.semi),
+                Some((color,bg,priority,_)) if ui_mask&(1<<bg)!=0
+                    && !(world_object && wo.priority<=priority)=>(color,bg,false),
+                // The front pixel belongs to the world.
+                _=>continue,
+            };
+            let mode=(bld>>6)&3;
+            let effect=control&32!=0 && bld&(1<<fl)!=0;
+            let mut pixel=match mode {
+                2 if effect=>UiPixel::opaque(brighten(fc,evy)),
+                3 if effect=>UiPixel::opaque(darken(fc,evy)),
+                _=>UiPixel::opaque(fc),
+            };
+            if semi || (effect && mode==1) {
+                let below=if obj_first {front}else{front.and_then(|(_,_,_,next)|visible(next))};
+                let before=|priority:u8| below.is_none_or(|(_,_,other,_)|priority<=other);
+                // (color, blend target, drawn in this texture)
+                let (sc,sl,ours)=if has_obj && !obj_first && before(obj.priority) {(obj.color,4,true)}
+                    else if world_object && before(wo.priority) {(wo.color,4,false)}
+                    else {below.map_or((0,5,false),|(color,bg,_,_)|(color,bg,ui_mask&(1<<bg)!=0))};
+                if bld&(0x100<<sl)!=0 {
+                    pixel=if ours {UiPixel::opaque(alpha_blend(fc,sc,eva as u32,evb as u32))}
+                        else {UiPixel {color:fc,eva,evb}};
+                }
+            }
+            row[cx]=pixel;
+            continue;
+        }
+        // Reference specialization for tests: gather, sort and blend each pixel.
         let control=windows.control(wx,world_window[native]);
         let mut candidates=[(0u16,5usize,255u8,false);5];let mut n=0;
         let mut in_panel=None;
-        let mut has_ui=false;
         for bg in 0..4 {
             if !used[bg] || control&(1<<bg)==0 {continue;}
             let color=match bg {
-                2 if ui_mask!=0=>if (0..240).contains(&x) {text[x as usize]}else{TRANSPARENT},
-                3 if ui_mask!=0=>{
-                    let mut sx=x+if placement.right {placement.length_pixels}else{-placement.length_pixels};
-                    if !mem.ffta_dialogue.town_layout && !mem.ffta_dialogue.shop_layout
-                        && mem.ffta_dialogue.extra.kind!=crate::ffta_dialogue::PanelKind::Notice {
-                        if placement.right && sx>=200 && sx<240+placement.length_pixels {sx=200;}
-                        if !placement.right && sx<40 && sx>=-placement.length_pixels {sx=39;}
-                    }
-                    if (0..240).contains(&sx) {backing[sx as usize]}else{TRANSPARENT}
-                }
+                2 if ui_mask!=0=>glyph,
+                3 if ui_mask!=0=>placed[cx],
                 _=>world_bg[bg][native],
             };
             let in_panel=if CACHE_PANEL {
@@ -942,16 +1047,12 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
             let color=if ui_mask&(1<<bg)!=0 && !in_panel {TRANSPARENT}else{color};
             if color!=TRANSPARENT {
                 candidates[n]=(color,bg,priorities[bg],false);n+=1;
-                has_ui|=ui_mask&(1<<bg)!=0;
             }
         }
-        let obj=portraits[cx];
         if obj.priority!=255 && control&16!=0 {
-            candidates[n]=(obj.color,4,obj.priority,obj.semi);n+=1;has_ui=true;
+            candidates[n]=(obj.color,4,obj.priority,obj.semi);n+=1;
         }
-        // World-only candidates cannot enter this texture. Keep the destination
-        // write to clear stale pixels, but no sorting or blending is needed.
-        let pixel=if SKIP_EMPTY && !has_ui {UiPixel::default()}else {
+        let pixel={
             // Real world objects may be the second blend target, but never enter the UI texture.
             let wo=world_obj[native];
             // Notice is relocated independently of the portrait below it. Do not
@@ -980,12 +1081,14 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
                 }
             } else {UiPixel::default()}
         };
-        if background_only {
-            let dst=if extra_panel {&mut mem.ffta_dialogue.extra.backing}else{&mut mem.ffta_dialogue.backing};
-            dst[line*LAYER_WIDTH+cx]=pixel;
-        } else if extra_panel {mem.ffta_dialogue.extra.pixels[line*LAYER_WIDTH+cx]=pixel;}
-        else {mem.ffta_dialogue.pixels[line*LAYER_WIDTH+cx]=pixel;}
+        row[cx]=pixel;
     }
+    *match (background_only,extra_panel) {
+        (true,true)=>&mut mem.ffta_dialogue.extra.backing,
+        (true,false)=>&mut mem.ffta_dialogue.backing,
+        (false,true)=>&mut mem.ffta_dialogue.extra.pixels,
+        (false,false)=>&mut mem.ffta_dialogue.pixels,
+    }=dst;
 }
 
 #[cfg(test)]
@@ -1025,6 +1128,27 @@ mod ui_window_row_tests {
     }
 
     #[test]
+    fn placed_backing_matches_the_pixel_rule() {
+        use crate::ffta_dialogue::{Placement,LAYER_INSET};
+        let mut backing=[TRANSPARENT;MAX_RENDER_WIDTH];
+        for x in 0..240 {if x%7!=3 {backing[x]=x as u16+1;}}
+        for right in [false,true] {for stretch in [false,true] {for length in 0..=120 {
+            let mut placement=Placement::new(right,240,0,Default::default());
+            placement.length_pixels=length;
+            let placed=place_backing(&backing,&placement,stretch);
+            for (cx,&color) in placed.iter().enumerate() {
+                let mut sx=cx as i32-LAYER_INSET+if right {length}else{-length};
+                if stretch {
+                    if right && sx>=200 && sx<240+length {sx=200;}
+                    if !right && sx<40 && sx>=-length {sx=39;}
+                }
+                let expected=if (0..240).contains(&sx) {backing[sx as usize]}else{TRANSPARENT};
+                assert_eq!(color,expected,"column {cx}, length {length}, right {right}, stretch {stretch}");
+            }
+        }}}
+    }
+
+    #[test]
     fn panel_row_without_eligible_background_does_not_require_bounds() {
         use crate::ffta_dialogue::{PanelKind,LAYER_WIDTH};
         crate::mem::set_extra(0);crate::mem::set_extra_y(0);
@@ -1034,7 +1158,7 @@ mod ui_window_row_tests {
         actual.bus.ffta_dialogue.pixels.resize(LAYER_WIDTH*160,Default::default());
         let mut reference=crate::Machine::new(vec![0;192]);reference.load_state(&actual.save_state().unwrap()).unwrap();
         let backgrounds=[[TRANSPARENT;MAX_RENDER_WIDTH];4];let objects=[OBJ_EMPTY;MAX_RENDER_WIDTH];
-        let window=[false;MAX_RENDER_WIDTH];let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH]};
+        let window=[false;MAX_RENDER_WIDTH];let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
         capture_dialogue_part::<false,true>(&mut actual.bus,0,37,&backgrounds,&[false;4],&objects,&window,false,false,&rows);
         capture_dialogue_part::<false,false>(&mut reference.bus,0,37,&backgrounds,&[false;4],&objects,&window,false,false,&rows);
         assert!(actual.save_state().unwrap()==reference.save_state().unwrap());
@@ -1123,7 +1247,7 @@ mod dialogue_layout_tests {
         crate::mem::set_extra(164);crate::mem::set_extra_y(0);
         let backgrounds=[[0x7c00u16;MAX_RENDER_WIDTH];4];
         let window=std::array::from_fn(|x|x%11==0);
-        let mut rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH]};
+        let mut rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
         for x in 0..240 {
             if x%17==0 {rows.text[x]=31;}
             if x%29==0 {rows.backing[x]=0x03e0;}
@@ -1167,7 +1291,7 @@ mod dialogue_layout_tests {
         let backgrounds=[[0x03e0u16;MAX_RENDER_WIDTH];4];
         let objects=[ObjPixel {color:31,priority:0,semi:true,..OBJ_EMPTY};MAX_RENDER_WIDTH];
         let window=std::array::from_fn(|x|x%5==0);
-        let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH]};
+        let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
         for kind in [PanelKind::Stats,PanelKind::Actions,PanelKind::Notice] {
             for extra in [false,true] {for backing in [false,true] {for mode in 0..4u16 {
                 let mut actual=crate::Machine::new(vec![0;192]);actual.bus=scene(false);
@@ -2776,21 +2900,21 @@ fn render_text_bg_hardware(
         } else {
             let base = char_base + tile * 32 + fy * 4;
             let pal_base = ((entry >> 12) as usize & 0xF) * 16;
-            for i in 0..span {
-                let fx = if hflip { 7 - (px + i) } else { px + i };
-                let addr = base + fx / 2;
-                let color_idx = if addr >= 0x1_0000 {
-                    0
-                } else {
-                    let b = mem.vram[addr];
-                    let nib = if fx & 1 == 0 { b & 0xF } else { b >> 4 } as usize;
-                    if nib == 0 { 0 } else { pal_base + nib }
-                };
-                out[sx + i] = if color_idx == 0 {
-                    TRANSPARENT
-                } else {
-                    pal16(mem, color_idx)
-                };
+            // Tiles past the BG half of VRAM read as empty.
+            let pixels = if base >= 0x1_0000 {
+                0
+            } else {
+                u32::from_le_bytes(mem.vram[base..base + 4].try_into().unwrap())
+            };
+            let cells = &mut out[sx..sx + span];
+            if pixels == 0 {
+                cells.fill(TRANSPARENT);
+            } else {
+                for (i, cell) in cells.iter_mut().enumerate() {
+                    let fx = if hflip { 7 - (px + i) } else { px + i };
+                    let nib = (pixels >> (fx * 4)) as usize & 0xF;
+                    *cell = if nib == 0 { TRANSPARENT } else { pal16(mem, pal_base + nib) };
+                }
             }
         }
         sx += span;
@@ -3053,10 +3177,106 @@ fn render_sprites(
     render_sprites_extent(mem, dispcnt, line, out, window, extra(), render_width())
 }
 
+/// One object which can cover the current row.
+struct RowSprite {
+    attrs: [u16; 3],
+    coordinates: Option<(i32, i32)>,
+    owner: u32,
+    stats_background: bool,
+    stats_inner_padding: bool,
+}
+
+fn has_margins() -> bool {
+    extra() > 0 || crate::mem::extra_y() > 0
+}
+
+/// Joined dialogue objects sample another line than the one being drawn. With
+/// separate UI they are dropped from the wide pass instead.
+fn relocates_objects(mem: &MemMap) -> bool {
+    mem.ffta_dialogue.wide_pass
+        && mem.ffta_dialogue.placement.is_some()
+        && !mem.ffta_dialogue.separate
+}
+
+/// Collect the objects of a row in OAM order, merged with published host ones.
+fn row_sprites(mem: &MemMap, line: usize, with_host: bool) -> Vec<RowSprite> {
+    let line = line as i32;
+    let all_rows = relocates_objects(mem);
+    let mut found = Vec::with_capacity(32);
+    let mut add = |sprite: RowSprite| {
+        let [a0, a1, _] = sprite.attrs;
+        let shape = (a0 >> 14) as usize;
+        if a0 & 0x300 == 0x200 || shape == 3 {
+            return; // disabled or prohibited
+        }
+        let height = OBJ_SIZES[shape][(a1 >> 14) as usize].1 << u32::from(a0 & 0x300 == 0x300);
+        let y = sprite.coordinates.map_or_else(
+            || {
+                let y = (a0 & 0xff) as i32;
+                if y >= 160 { y - 256 } else { y }
+            },
+            |(_, y)| y,
+        );
+        if all_rows || (line >= y && line < y + height) {
+            found.push(sprite);
+        }
+    };
+    let mut host = with_host
+        .then(|| mem.ffta_sprites.active.as_deref())
+        .flatten()
+        .unwrap_or(&[])
+        .iter()
+        .peekable();
+    // Published host entries are stably sorted and precede their guest slot;
+    // guest OAM and affine words remain live reads.
+    let mut replaced = false;
+    for slot in 0..=128 {
+        while let Some(sprite) = host.next_if(|sprite| sprite.slot <= slot || slot == 128) {
+            replaced |= sprite.replaces;
+            add(RowSprite {
+                attrs: sprite.attrs,
+                coordinates: Some((sprite.x, sprite.y)),
+                owner: sprite.owner,
+                stats_background: sprite.stats_background,
+                stats_inner_padding: sprite.stats_inner_padding,
+            });
+        }
+        if slot == 128 {
+            break;
+        }
+        if !std::mem::take(&mut replaced) {
+            let p = &mem.oam[slot * 8..slot * 8 + 6];
+            add(RowSprite {
+                attrs: std::array::from_fn(|i| u16::from_le_bytes([p[i * 2], p[i * 2 + 1]])),
+                coordinates: None,
+                owner: mem.ffta_sprites.oam_owners.get(slot).copied().unwrap_or(0),
+                stats_background: false,
+                stats_inner_padding: false,
+            });
+        }
+    }
+    found
+}
+
 fn render_sprites_extent(
     mem: &MemMap,
     dispcnt: u16,
     line: usize,
+    out: &mut [ObjPixel; MAX_RENDER_WIDTH],
+    window: &mut [bool; MAX_RENDER_WIDTH],
+    ex: usize,
+    rw: usize,
+) -> bool {
+    let sprites = row_sprites(mem, line, ex > 0 || crate::mem::extra_y() > 0);
+    render_row_sprites(mem, dispcnt, line, &sprites, out, window, ex, rw)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_row_sprites(
+    mem: &MemMap,
+    dispcnt: u16,
+    line: usize,
+    sprites: &[RowSprite],
     out: &mut [ObjPixel; MAX_RENDER_WIDTH],
     window: &mut [bool; MAX_RENDER_WIDTH],
     ex: usize,
@@ -3067,52 +3287,7 @@ fn render_sprites_extent(
     let bitmap_mode = (dispcnt & 7) >= 3;
     let line = line as i32;
 
-    let host = if ex > 0 || crate::mem::extra_y() > 0 {
-        mem.ffta_sprites.active.as_deref().unwrap_or(&[])
-    } else {
-        &[]
-    };
-    // Published host entries are stably sorted. Merge in linear time without
-    // scanline allocations; guest OAM and affine words remain live reads.
-    let (mut slot, mut cursor, mut replaced) = (0usize, 0usize, false);
-    let expanded = std::iter::from_fn(|| {
-        loop {
-            if cursor < host.len() && (host[cursor].slot <= slot || slot >= 128) {
-                let sprite = &host[cursor];
-                cursor += 1;
-                replaced |= sprite.replaces;
-                return Some((
-                    sprite.attrs,
-                    Some((sprite.x, sprite.y)),
-                    sprite.owner,
-                    sprite.stats_background,
-                    sprite.stats_inner_padding,
-                ));
-            }
-            if slot >= 128 {
-                return None;
-            }
-            let i = slot;
-            slot += 1;
-            let emit = !replaced;
-            replaced = false;
-            if emit {
-                let p = &mem.oam[i * 8..i * 8 + 6];
-                return Some((
-                    [
-                        u16::from_le_bytes([p[0], p[1]]),
-                        u16::from_le_bytes([p[2], p[3]]),
-                        u16::from_le_bytes([p[4], p[5]]),
-                    ],
-                    None,
-                    mem.ffta_sprites.oam_owners.get(i).copied().unwrap_or(0),
-                    false,
-                    false,
-                ));
-            }
-        }
-    });
-    for ([a0, a1, a2], coordinates, owner, stats_background, stats_inner_padding) in expanded {
+    for &RowSprite { attrs: [a0, a1, a2], coordinates, owner, stats_background, stats_inner_padding } in sprites {
         // Unused FFTA OAM slots park offscreen at (248,168). Vertical zoom
         // would unwrap that Y coordinate and expose tile zero in the sky.
         // Verified host objects carry full coordinates and are not filtered.
@@ -3340,6 +3515,11 @@ fn compose(
 ) {
     let rw = render_width();
     let ex = extra();
+    // The wide pass which follows replaces this whole wide row: only the
+    // hardware columns of the first pass survive, in `framebuffer`.
+    let replaced = !mem.ffta_dialogue.wide_pass
+        && (mem.ffta_dialogue.placement.is_some() || mem.ffta_dialogue.extra.active());
+    let columns = if replaced { ex..ex + VISIBLE_WIDTH } else { 0..rw };
     let mut output = [0u16; MAX_RENDER_WIDTH];
     let mut counts = std::collections::BTreeMap::new();
     compose_into(
@@ -3351,7 +3531,8 @@ fn compose(
         obj_line,
         obj_window,
         line_has_semi,
-        &mut output[..rw],
+        columns.start,
+        &mut output[columns],
         &mut counts,
     );
     let zoom = mem.ffta_movement.zoom_output;
@@ -3360,7 +3541,9 @@ fn compose(
     } else {
         line
     };
-    mem.wide_framebuffer[row * rw..(row + 1) * rw].copy_from_slice(&output[..rw]);
+    if !replaced {
+        mem.wide_framebuffer[row * rw..(row + 1) * rw].copy_from_slice(&output[..rw]);
+    }
     if mem.ffta_dialogue.wide_pass && mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         let mut raw=[0u16;MAX_RENDER_WIDTH];
         compose_background_raw(mem,dispcnt,line,bg_lines,bg_used,obj_window,&mut raw[..rw]);
@@ -3402,6 +3585,7 @@ fn compose_into(
     obj_line: &[ObjPixel; MAX_RENDER_WIDTH],
     obj_window: &[bool; MAX_RENDER_WIDTH],
     line_has_semi: bool,
+    first: usize, // buffer column of output[0]
     output: &mut [u16],
     counts: &mut std::collections::BTreeMap<u32, u32>,
 ) {
@@ -3477,129 +3661,105 @@ fn compose_into(
     let trace =
         crate::ffta_sprites::trace_enabled(mem.frames) || crate::ffta_sprites::character_metrics();
 
-    // Fast path: no color effects and no semi-transparent sprite pixels
-    // on this line, so the second-layer search is dead code - the top
-    // layer alone decides each pixel: the first opaque BG in priority
-    // order whose window control bit allows it, beaten by the sprite
-    // when its priority is <= that BG's (sprites rank above BGs of
-    // equal priority).
-    if blend_mode == 0 && !line_has_semi {
-        for x in 0..rw {
-            let wx = (x as isize - ex as isize).clamp(0, 239) as u8;
-            let control: u16 = if !any_window {
-                0x3F
-            } else if in_win0_y && in_window_range((win0h >> 8) as u8, win0h as u8, wx) {
-                winin & 0x3F
-            } else if in_win1_y && in_window_range((win1h >> 8) as u8, win1h as u8, wx) {
-                (winin >> 8) & 0x3F
-            } else if objwin_on && obj_window[x] {
-                (winout >> 8) & 0x3F
-            } else {
-                winout & 0x3F
-            };
-
-            let mut color = backdrop;
-            let mut top_prio = 0xFFu8;
-            for &(bp, bg) in bg_prio {
-                if control & (1 << bg) != 0 {
-                    let c = bg_lines[bg][x];
-                    if c != TRANSPARENT {
-                        color = c;
-                        top_prio = bp;
-                        break;
-                    }
-                }
+    let mut controls = [0x3fu16; MAX_RENDER_WIDTH];
+    if any_window {
+        let outside = winout & 0x3f;
+        if objwin_on {
+            let inside = (winout >> 8) & 0x3f;
+            for (control, &object) in controls[..rw].iter_mut().zip(&obj_window[..rw]) {
+                *control = if object { inside } else { outside };
             }
-            let obj = &obj_line[x];
-            if obj.priority != 0xFF && control & 0x10 != 0 && obj.priority <= top_prio {
-                color = obj.color;
-                if obj.owner != 0 && trace {
-                    *counts.entry(obj.owner).or_default() += 1;
-                }
-            }
-            output[x] = color;
+        } else {
+            controls[..rw].fill(outside);
         }
-        return;
+        // WIN0 is written last because it overrides WIN1.
+        for (on, h, value) in [
+            (in_win1_y, win1h, (winin >> 8) & 0x3f),
+            (in_win0_y, win0h, winin & 0x3f),
+        ] {
+            if !on {
+                continue;
+            }
+            let inside = |x: u8| in_window_range((h >> 8) as u8, h as u8, x);
+            // Margin columns follow the nearest hardware column.
+            if inside(0) {
+                controls[..ex].fill(value);
+            }
+            for (x, control) in controls[ex..ex + VISIBLE_WIDTH].iter_mut().enumerate() {
+                if inside(x as u8) {
+                    *control = value;
+                }
+            }
+            if inside(VISIBLE_WIDTH as u8 - 1) {
+                controls[ex + VISIBLE_WIDTH..rw].fill(value);
+            }
+        }
     }
 
-    for x in 0..rw {
-        let wx = (x as isize - ex as isize).clamp(0, 239) as u8;
-        // Window control for this pixel: bits 0-3 BGs, 4 OBJ, 5 effects.
-        let control: u16 = if !any_window {
-            0x3F
-        } else if in_win0_y && in_window_range((win0h >> 8) as u8, win0h as u8, wx) {
-            winin & 0x3F
-        } else if in_win1_y && in_window_range((win1h >> 8) as u8, win1h as u8, wx) {
-            (winin >> 8) & 0x3F
-        } else if objwin_on && obj_window[x] {
-            (winout >> 8) & 0x3F
-        } else {
-            winout & 0x3F
-        };
-
-        // Find the top two visible layers (OBJ ranks above BGs of equal
-        // priority; BGs tie-break by index via the pre-sorted list).
-        let obj = &obj_line[x];
-        let obj_visible = obj.priority != 0xFF && control & 0x10 != 0;
-
-        let mut first: Option<(u16, usize)> = None;
-        let mut second: Option<(u16, usize)> = None;
-        // BGs already have a total priority order. Merge the one OBJ
-        // into that order rather than scanning all BGs at each priority.
-        let mut pending_obj = obj_visible;
-        for &(bp, bg) in bg_prio {
-            if pending_obj && obj.priority <= bp {
-                pending_obj = false;
-                if first.is_none() {
-                    first = Some((obj.color, 4));
-                } else {
-                    second = Some((obj.color, 4));
-                    break;
-                }
+    // Paint whole layers from back to front, keeping the top two of each
+    // pixel. Branch-free rows let the compiler handle several pixels at once.
+    // At equal priority OBJ is above every BG, and a lower BG number wins.
+    let end = first + output.len();
+    let controls = &controls[first..end];
+    let objects = &obj_line[first..end];
+    let mut top = [backdrop; MAX_RENDER_WIDTH];
+    let mut top_id = [5u16; MAX_RENDER_WIDTH];
+    let mut below = [backdrop; MAX_RENDER_WIDTH];
+    let mut below_id = [5u16; MAX_RENDER_WIDTH];
+    let top = &mut top[..controls.len()];
+    let top_id = &mut top_id[..controls.len()];
+    let below = &mut below[..controls.len()];
+    let below_id = &mut below_id[..controls.len()];
+    let objects_at = objects
+        .iter()
+        .fold(0u8, |found, obj| found | if obj.priority < 4 { 1 << obj.priority } else { 0 });
+    for priority in (0..4u8).rev() {
+        for &(_, bg) in bg_prio.iter().rev().filter(|&&(bp, _)| bp == priority) {
+            let bit = 1u16 << bg;
+            let colors = &bg_lines[bg][first..end];
+            for x in 0..controls.len() {
+                let color = colors[x];
+                let shown = color != TRANSPARENT && controls[x] & bit != 0;
+                below[x] = if shown { top[x] } else { below[x] };
+                below_id[x] = if shown { top_id[x] } else { below_id[x] };
+                top[x] = if shown { color } else { top[x] };
+                top_id[x] = if shown { bg as u16 } else { top_id[x] };
             }
-            if control & (1 << bg) != 0 {
-                let c = bg_lines[bg][x];
-                if c != TRANSPARENT {
-                    if first.is_none() {
-                        first = Some((c, bg));
-                    } else {
-                        second = Some((c, bg));
-                        break;
-                    }
+        }
+        if objects_at & (1 << priority) != 0 {
+            for x in 0..controls.len() {
+                if objects[x].priority == priority && controls[x] & 0x10 != 0 {
+                    (below[x], below_id[x]) = (top[x], top_id[x]);
+                    (top[x], top_id[x]) = (objects[x].color, 4);
                 }
             }
         }
-        if pending_obj && second.is_none() {
-            if first.is_none() {
-                first = Some((obj.color, 4));
-            } else {
-                second = Some((obj.color, 4));
+    }
+    if trace {
+        for (obj, &id) in objects.iter().zip(top_id.iter()) {
+            if id == 4 && obj.owner != 0 {
+                *counts.entry(obj.owner).or_default() += 1;
             }
         }
-        let (fc, fl) = first.unwrap_or((backdrop, 5));
-        if fl == 4 && obj.owner != 0 && trace {
-            *counts.entry(obj.owner).or_default() += 1;
-        }
-        let (sc, sl) = second.unwrap_or((backdrop, 5));
-
-        let effects_allowed = control & 0x20 != 0;
-        let semi = obj_visible && fl == 4 && obj.semi;
-
-        let color = if semi && bldcnt & (0x100 << sl) != 0 {
+    }
+    output.copy_from_slice(top);
+    if blend_mode == 0 && !line_has_semi {
+        return;
+    }
+    for (x, pixel) in output.iter_mut().enumerate() {
+        let id = top_id[x];
+        let second_target = bldcnt & (0x100 << below_id[x]) != 0;
+        if id == 4 && objects[x].semi && second_target {
             // Semi-transparent sprite forces alpha against 2nd targets.
-            alpha_blend(fc, sc, eva, evb)
-        } else if effects_allowed && blend_mode != 0 && bldcnt & (1 << fl) != 0 {
-            match blend_mode {
-                1 if bldcnt & (0x100 << sl) != 0 => alpha_blend(fc, sc, eva, evb),
-                2 => brighten(fc, evy),
-                3 => darken(fc, evy),
-                _ => fc,
-            }
-        } else {
-            fc
-        };
-
-        output[x] = color;
+            *pixel = alpha_blend(top[x], below[x], eva, evb);
+        } else if bldcnt & (1 << id) != 0 && controls[x] & 0x20 != 0 {
+            *pixel = match blend_mode {
+                1 if second_target => alpha_blend(top[x], below[x], eva, evb),
+                2 => brighten(top[x], evy),
+                3 => darken(top[x], evy),
+                _ => top[x],
+            };
+        }
     }
 }
 
