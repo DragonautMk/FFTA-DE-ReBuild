@@ -15,10 +15,11 @@
     "Unit bytematch-eur-sample-d0x1o8yd passed 17 tests and generated 7 of 48 functions and 494 of 1444 code bytes; the old sample remains 1 of 42 and 4 of 954.",
     "Changing one map-reader source reduced the result to 6 functions and 468 bytes. Wrong ROM, overlapping spans and an incorrect literal were rejected; the CLI and committed-blob publisher reproduced the sample.",
     "Unit bytematch-prepared-service-uszzk5dn reproduced the report from an isolated prepared publisher bundle; GitHub decomp source and seed blob IDs agreed with the local committed inputs.",
-    "Unit bytematch-public-source-4wkm8ggl rebuilt the live decomp revision. The activated timer service uploaded EUR-Thumb-sample for commit 950ae3ed, and the public JSON returned 7 of 48 functions and 494 of 1444 bytes."
+    "Unit bytematch-public-source-4wkm8ggl rebuilt the live decomp revision. The activated timer service uploaded EUR-Thumb-sample for commit 950ae3ed, and the public JSON returned 7 of 48 functions and 494 of 1444 bytes.",
+    "The isolated fix commit e3ca36d was published on decomp. The installed service was updated and restarted successfully; the timer is active. The public default and versioned JSON both returned that commit and 7 of 48 functions, 494 of 1444 bytes."
   ],
   "limitations": [
-    "The curated selection is not a whole-game denominator. The unversioned ByteMatch page still uses the old default; the shared browser was unavailable for changing the Manage setting."
+    "The curated selection is not a complete or representative whole-game denominator; the result does not prove gameplay or other regions."
   ],
   "files": [
     "scripts/bytematch_report.py",
