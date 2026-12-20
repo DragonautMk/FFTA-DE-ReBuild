@@ -146,8 +146,9 @@ in game.
 - [x] **Recruits:** `data/recruits.json`, the 136 candidates of 21 lists: chance, character, job, level and abilities. Seen in game.
   [Format](../asset_pack.md#recruits).
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
-- [x] **New items:** `data/new_items.json`, weapons and equipment 601 to 999 with names, help and pictures. Seen in the shop, worn and in a battle.
-- [ ] New items as rewards of missions, in the random lists and as consumables.
+- [x] **New items:** `data/new_items.json`, weapons and equipment 601 to 999 with names, help and pictures. Seen in the shop, worn, in a battle,
+  and as reward of missions, clans, treasures and clan skills.
+- [ ] New consumables.
 - [x] **Equipment of jobs:** `data/equipment.json`, the types of items of 34 sets, and the lists of thrown items in `data/random_items.json`. Seen in
   game. [Format](../asset_pack.md#what-jobs-can-wear).
 - [x] **Requirements of jobs:** `data/job_requirements.json`. Seen in the menu Change Jobs. [Format](../asset_pack.md#what-a-job-requires).

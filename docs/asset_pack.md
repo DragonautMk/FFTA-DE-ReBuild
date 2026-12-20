@@ -165,7 +165,9 @@ of an original one, `like`, and `values` has the [fields](#change-an-item) that 
 - The units of [battles](#change-the-units-of-a-battle) and of a [new game](#a-new-game) can wear it, and the clan can have it at the start.
 - A shop shows at most 255 weapons, shields, headgear, armor or other items. The build counts them.
 - The bag has room for 361 different items. The original has exactly that many, so with new ones a clan cannot own one of each.
-- It cannot be consumable, nor come from random rewards, missions, clan battles, thrown items or the map.
+- Missions, [random items](#random-items), the treasures of the [map](#the-world-map) and the gifts of clan skills can give it: write its number where they
+  take an item. A battle with a clan leaves it like any item that shops sell at that moment, or with `random_any_stage`.
+- It cannot be consumable, and clans do not ask for it or offer it.
 - A save made with the mod can hold the item. Without the mod the game reads other data in its place, so sell or remove it first, or keep the
   [save of the profile](modding.md#use-several-mods).
 
@@ -394,7 +396,7 @@ The 44 statuses: `knocked_out`, `quicken`, `auto_life`, `regen`, `astra`, `refle
 | `information_fee`, `reward_gil` | In steps of 200 up to 51000. The pub discount applies to the fee |
 | `reward_ap` | In steps of 10 up to 2550 |
 | `reward_clan_points` and eight skill rewards such as `reward_combat_points` | 0 to 255 |
-| `reward_item_1`, `reward_item_2` | Item number, 0 for none, `random_1` to `random_7` or `random_mythril`: lists of 20 items |
+| `reward_item_1`, `reward_item_2` | Item number, 0 for none, 376 to 502 for a mission item, 601 to 999 for a [new one](#add-an-item), `random_1` to `random_7` or `random_mythril`: lists of 20 items |
 | `reward_card_1`, `reward_card_2` | Law card number, 0 for none, or `random` |
 | `recruit` | [Who may ask to join](#recruits) |
 | `month`, `listing_days` | Month code of the offer, 0 for any; days it stays listed, 0 for no limit |
@@ -791,7 +793,7 @@ on a mission. Entry N is item N + 375, with its name in entry N + 498 of `string
 }
 ```
 
-- The values are item numbers, 1 to 375. The 20 places are equally likely, so writing an item twice makes it come twice as often.
+- The values are item numbers, 1 to 375, or [new items](#add-an-item). The 20 places are equally likely, so writing an item twice makes it come twice as often.
 - The item is drawn when the mission is offered. Missions already offered in a save keep theirs.
 
 `clan_battles` says what the clans that walk on the world map leave when you beat them. These battles have no mission:
@@ -803,7 +805,7 @@ on a mission. Entry N is item N + 375, with its name in entry N + 498 of `string
 }
 ```
 
-- It is a list of item numbers, 1 to 375, each as likely. An empty list leaves nothing. The gil, the AP and the law card stay random.
+- It is a list of item numbers, 1 to 375 or [new](#add-an-item), each as likely. An empty list leaves nothing. The gil, the AP and the law card stay random.
 - Without it the game draws any item with the flag `random_any_stage` or the `shop_stage_*` of the moment: 66 items at first, 159 at the end.
   The export does not show it. Use it instead of those flags, which would also change the shops.
 - The item is drawn when the battle is won, so a mod works at once in old saves. Of two mods that set the list, the later wins.
@@ -1030,7 +1032,7 @@ those with 0. To take one away, write 0.
 | Part | Entries | Fields |
 |---|---|---|
 | `clan_levels` | Levels `01` to `99` | `skills`: points added when the clan reaches the level, 0 to 99. `shop_discount`: percentage off while it has this level, 0 to 90, for items with the flag `discount` |
-| `skill_gifts` | 64, `00` to `63` | `item`, 0 to 375, and `count`, 1 to 99, given once when all the `skills` are high enough. `63` is empty in the original |
+| `skill_gifts` | 64, `00` to `63` | `item`, 0 to 375 or [new](#add-an-item), and `count`, 1 to 99, given once when all the `skills` are high enough. `63` is empty in the original |
 | `titles` | 51, `01` to `51` | `clan_level` 0 to 100, `battles`, `missions`, and `skills`, of which one is enough |
 | `towns` | `cyril`, `sprohm`, `muscadet`, `cadoan`, `baguba_port` | `cheaper`: item types with another 10% off. `more_items`: items that the shop adds. `fee_increase` and `fee_discounts`: percentages on the fee of missions, 0 to 255 and 0 to 100 |
 | `monster_foods` | Items `0362` to `0375` | `likes`, 0 to 31: how much the value of a monster in the Monster Bank rises for each one it eats. `up_to`, 0 to 100: no effect past this value |
@@ -2089,8 +2091,11 @@ way. Help numbers from 2000 use the free last row at `0837145C`. `08071218` and 
 the check of the equipment, `080CE63C`, take an item for a weapon from its number, 1 to 252; for new items a small routine looks at the type.
 In a saved EUR game on Linux, the shop showed the sword above with its picture, numbers and help, and sold it for 660 gil with the discount of
 the town. Cid wore one made from the Defender together with a shield, and a Thief one made from the Cinquedea together with a second knife; their attack rose from
-579 to 603 and from 604 to 646. In a battle, with the number written into memory, Cid swung it with a forecast of 507 damage, and the enemies fought on with it. Other types than weapons,
-stealing it, the Italian texts, a new game with it and Windows were not tried.
+579 to 603 and from 604 to 646. In a battle, with the number written into memory, Cid swung it with a forecast of 507 damage, and the enemies fought on with it. Ten places take any
+number above 375 for a mission item; there a routine lets new items through. White Flowers gave the sword twice, a clan skill two more, the treasure of Cyril
+another, and a beaten clan one more, as Zanna di lupo in Italian; the pub showed it beside a mission item. The rewards of those missions were
+written into memory, because a save keeps what was offered. Other types than weapons, stealing it, throwing it, a new game with it and Windows
+were not tried.
 
 **Mission items and random items.** Tables at `086E4C64` and `086E900C`. `080D6704` adds the percentages, `080D67D4` finds the elements
 and `080D3704` draws the rewards. Read in the code, not tried with an edit.

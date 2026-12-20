@@ -3,6 +3,7 @@
 use super::evaluation_parameters::{EvaluationParameters, THRESHOLD_SOURCE};
 use super::item_assets::TYPES;
 use super::item_effect_parameters::{self as foods, ItemEffectParameters};
+use super::new_item_assets;
 use super::progression_gates::{self as gates, ProgressionGates};
 use super::progression_rewards::{self as rewards, ProgressionRewards};
 use super::progression_selection_gates::{self as titles, ProgressionSelectionGates};
@@ -276,7 +277,8 @@ impl Tables {
             check.place = format!("skill_gifts {key}");
             let Some(id) = check.number(key, 2, 0..=gates::RECORD_COUNT - 1) else { continue };
             let record = &mut new.gifts[id * gates::RECORD_BYTES..][..gates::RECORD_BYTES];
-            check.set("item", gift.item, LAST_ITEM.into(), |item| record[1..3].copy_from_slice(&item.to_le_bytes()));
+            let last = if gift.item.is_some_and(|item| new_item_assets::NUMBERS.contains(&item.into())) { u16::MAX } else { LAST_ITEM };
+            check.set("item", gift.item, last.into(), |item| record[1..3].copy_from_slice(&item.to_le_bytes()));
             check.set("count", gift.count, LAST_LEVEL.into(), |count| record[3] = count);
             check.all("skills", &gift.skills, &SKILLS, LAST_LEVEL.into(), |at, points| record[GIFT_SKILLS + at] = points);
             if half(&record[1..]) != 0 && record[3] == 0 {

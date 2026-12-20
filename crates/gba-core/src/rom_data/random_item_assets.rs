@@ -1,6 +1,7 @@
 //! Editable lists of the random items that missions give: `random_1` to `random_7` and
 //! `random_mythril` of `data/missions.json`, what clans on the map leave and what units of the
 //! computer throw. Format: docs/asset_pack.md.
+use super::new_item_assets::{self, DRAW_LAST as LAST_WORDS, DRAW_TABLES as RECORD_WORDS};
 use super::record_assets::changed_runs;
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
@@ -19,8 +20,7 @@ const PLACES: usize = 20;
 const LAST_ITEM: u16 = 375;
 
 /// 080D5C34 draws the item of a battle without a mission: any item whose record has one of the
-/// marks of the moment, the same that shops use. It reads the address of the records here.
-const RECORD_WORDS: [u32; 2] = [0xd_5c78, 0xd_5cc0];
+/// marks of the moment, the same that shops use. `RECORD_WORDS` have the address of the records.
 #[cfg(test)]
 const RECORDS: u32 = 0x086e_0bd0;
 const RECORD_BYTES: usize = 32;
@@ -66,7 +66,7 @@ impl Table {
                 let place = key.parse().ok().filter(|n| (1..=PLACES).contains(n) && format!("{n:02}") == *key);
                 match place {
                     None => errors.push(format!("data/random_items.json {name} {key}: a list has places 01 to {PLACES}")),
-                    Some(_) if !(1..=LAST_ITEM).contains(item) => {
+                    Some(_) if !possible(*item) => {
                         errors.push(format!("data/random_items.json {name} {key}: must be an item from 1 to {LAST_ITEM}"));
                     }
                     Some(place) => new[(list * PLACES + place - 1) * 2..][..2].copy_from_slice(&item.to_le_bytes()),
@@ -83,17 +83,26 @@ impl Table {
     }
 }
 
+/// An original item, or a number for new ones.
+fn possible(item: u16) -> bool {
+    (1..=LAST_ITEM).contains(&item) || new_item_assets::NUMBERS.contains(&item.into())
+}
+
 /// Give the draw records of its own, so that shops keep theirs. Only the marks in them are read.
 fn clan_battles(items: &[u16], segments: &mut Vec<Segment>, out: &mut Extension) -> Result<(), String> {
-    let mut records = vec![0; (usize::from(LAST_ITEM) + 1) * RECORD_BYTES];
+    let last = items.iter().copied().max().unwrap_or(0).max(LAST_ITEM);
+    let mut records = vec![0; (usize::from(last) + 1) * RECORD_BYTES];
     for item in items {
-        if !(1..=LAST_ITEM).contains(item) {
+        if !possible(*item) {
             return Err(format!("{item} must be an item from 1 to {LAST_ITEM}"));
         }
         records[usize::from(*item) * RECORD_BYTES + MARKS] = ALWAYS;
     }
     let start = GUEST_ROM + out.add(segments, records)?;
     segments.extend(RECORD_WORDS.map(|offset| Segment { offset, bytes: start.to_le_bytes().to_vec() }));
+    if last > LAST_ITEM {
+        segments.extend(LAST_WORDS.map(|offset| new_item_assets::word(offset, last.into())));
+    }
     Ok(())
 }
 
@@ -142,6 +151,9 @@ mod tests {
         assert_eq!(marked, [9, 375]);
         assert_eq!((first.offset, second.offset), (RECORD_WORDS[0], RECORD_WORDS[1]));
         assert_eq!((&first.bytes, &second.bytes), (&0x0900_0000u32.to_le_bytes().to_vec(), &first.bytes));
+        let segments = build(&[9, 601]).unwrap();
+        assert_eq!(segments[0].bytes[601 * RECORD_BYTES + MARKS], ALWAYS);
+        assert_eq!(segments[3..], LAST_WORDS.map(|at| new_item_assets::word(at, 601)));
         assert!(build(&[0]).is_err() && build(&[376]).is_err());
     }
     #[test]

@@ -62,6 +62,43 @@ const ROUTINE_WORDS: [u32; 5] = [
     0x080c_e75b, // after the question whether it is a weapon
 ];
 
+/// 080D5C34 draws what a battle without a mission leaves, from these addresses of the table and to these last items.
+pub(super) const DRAW_TABLES: [u32; 2] = [0xd_5c78, 0xd_5cc0];
+pub(super) const DRAW_LAST: [u32; 2] = [0xd_5c7c, 0xd_5cc4];
+
+/// Places that take any number above 375 for a mission item: rewards, treasures and their names.
+struct Choice {
+    /// `cmp register, r0` with 375, which the word before has.
+    at: u32,
+    register: u16,
+    /// 375 in the original. Now the routine that chooses, and the comparison goes there.
+    word: u32,
+    item: u32,
+    mission_item: u32,
+}
+const fn choice(at: u32, register: u16, word: u32, item: u32, mission_item: u32) -> Choice {
+    Choice { at, register, word, item, mission_item }
+}
+const CHOICES: [Choice; 10] = [
+    choice(0x1_627e, 2, 0x1_6288, 0x1_6282, 0x1_628c), // names in the pub
+    choice(0x1_a710, 2, 0x1_a720, 0x1_a714, 0x1_a724),
+    choice(0x3_b85c, 8, 0x3_b8c4, 0x3_b860, 0x3_b8cc), // treasures of the map
+    choice(0x3_b9ba, 8, 0x3_ba14, 0x3_b9be, 0x3_ba24),
+    choice(0x3_c0ca, 2, 0x3_c0e0, 0x3_c0ce, 0x3_c0e4),
+    choice(0x4_0852, 1, 0x4_08d4, 0x4_0914, 0x4_0856), // what to throw away
+    choice(0x4_0df6, 5, 0x4_0e08, 0x4_0e10, 0x4_0dfa),
+    choice(0x4_779c, 9, 0x4_77f8, 0x4_7800, 0x4_77a0), // gifts of the clan
+    choice(0x4_7e06, 4, 0x4_7e38, 0x4_7e44, 0x4_7e0a), // results of a mission
+    choice(0x4_7e86, 4, 0x4_7eb8, 0x4_7ec4, 0x4_7e8a),
+];
+/// The last mission item, in tables that hold both.
+const LAST_MISSION_ITEM: u32 = 502;
+
+/// Whether tables that give items to the clan can have this number. Whether a mod defines it comes later.
+pub(super) fn can_be_given(item: u32) -> bool {
+    item <= LAST_MISSION_ITEM || NUMBERS.contains(&(item as usize))
+}
+
 const SHOP_FLAGS: u8 = 0b0111_0000;
 const TYPE: usize = 0x08;
 const LAST_WEAPON: u8 = 19;
@@ -162,8 +199,6 @@ impl NewItems {
                 if item.values.kind.as_deref() == Some("consumable") {
                     return Err("a new item cannot be consumable".into());
                 }
-                // The lists with random rewards are for the original items.
-                bytes[FLAG_BITS] &= 0x7f;
                 bytes[..2].copy_from_slice(&((first_name + at) as u16).to_le_bytes());
                 bytes[2..4].copy_from_slice(&((FIRST_HELP + at) as u16).to_le_bytes());
                 table[id * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&bytes);
@@ -196,9 +231,20 @@ impl NewItems {
         }
         let last = table.len() / RECORD_BYTES - 1;
         let mut segments = icons.grow(&models, pictures, done, out)?;
-        let mut build = || -> Result<(), String> {
+        let build = || -> Result<(), String> {
             let moved = GUEST_ROM + out.add(&mut segments, table)?;
-            segments.extend(TABLE_WORDS.map(|offset| word(offset, moved)));
+            // A mod can give the draw a table of its own.
+            let own_draw = done.iter().any(|segment| segment.offset == DRAW_TABLES[0]);
+            segments.extend(TABLE_WORDS.iter().filter(|offset| !(own_draw && DRAW_TABLES.contains(offset))).map(|offset| word(*offset, moved)));
+            if !own_draw {
+                segments.extend(DRAW_LAST.map(|offset| word(offset, last as u32)));
+            }
+            for choice in &CHOICES {
+                let routine = GUEST_ROM + out.add(&mut segments, choice.routine())?;
+                // bx r0, after the original `ldr r0, =word`.
+                segments.push(Segment { offset: choice.at, bytes: vec![0x00, 0x47] });
+                segments.push(word(choice.word, routine + 1));
+            }
             let mut routine: Vec<u8> = ROUTINE.iter().flat_map(|code| code.to_le_bytes()).collect();
             routine.extend([moved].into_iter().chain(ROUTINE_WORDS).flat_map(u32::to_le_bytes));
             let routine = GUEST_ROM + out.add(&mut segments, routine)?;
@@ -218,6 +264,29 @@ impl NewItems {
         };
         build().map_err(|error| vec![format!("data/new_items.json: {error}")])?;
         Ok(segments)
+    }
+}
+
+impl Choice {
+    /// The opcode of `cmp register, r0`.
+    fn compare(&self) -> u16 {
+        if self.register < 8 { 0x4280 | self.register } else { 0x4580 | (self.register - 8) }
+    }
+    fn routine(&self) -> Vec<u8> {
+        let codes = [
+            0x4804, // ldr r0, =last number below the new items
+            self.compare(),
+            0xd802, // bhi item
+            0x4804, // ldr r0, =last item
+            self.compare(),
+            0xd801, // bhi mission item
+            0x4803, // item: ldr r0, =item
+            0x4700, // bx r0
+            0x4803, // mission item: ldr r0, =mission item
+            0x4700, // bx r0
+        ];
+        let words = [*NUMBERS.start() as u32 - 1, RECORD_COUNT as u32 - 1, GUEST_ROM + self.item + 1, GUEST_ROM + self.mission_item + 1];
+        codes.into_iter().flat_map(u16::to_le_bytes).chain(words.into_iter().flat_map(u32::to_le_bytes)).collect()
     }
 }
 

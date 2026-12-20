@@ -1,5 +1,6 @@
 //! Editable world map: the kind of each region, the treasures that regions placed side by side bring,
 //! and how often other clans appear. Format and rules: docs/asset_pack.md.
+use super::new_item_assets;
 use super::palette_assets::Palette;
 use super::record_assets::changed_runs;
 use super::selection_byte_tables::{self as clans, ByteTables};
@@ -196,7 +197,7 @@ impl Tables {
             for (key, item) in items {
                 match places.get(key) {
                     // The original has one 0, so an export keeps it.
-                    Some(&at) if *item <= LAST_ITEM && (*item != 0 || self.banks[at..at + 2] == [0, 0]) => {
+                    Some(&at) if new_item_assets::can_be_given((*item).into()) && (*item != 0 || self.banks[at..at + 2] == [0, 0]) => {
                         banks[at..at + 2].copy_from_slice(&item.to_le_bytes());
                     }
                     Some(_) => errors.push(format!("{section} {key}: must be an item from 1 to {LAST_ITEM}")),

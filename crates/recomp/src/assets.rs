@@ -905,21 +905,50 @@ fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<
     Ok((text, more))
 }
 
-/// Units of battles with a new item that no mod defines.
+/// New items that no mod defines, where a file names one.
 fn unknown_items(edits: &FolderEdits) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
     let added = edits.new_items.numbers();
     let mut errors = Vec::new();
-    for (battle, edit) in &edits.battles {
-        for (unit, fields) in &edit.units {
-            for (field, value) in fields.iter().filter(|(field, _)| field.starts_with("item_")) {
-                match value {
-                    Value::Number(item) if *item >= items::RECORD_COUNT as i64 && !added.contains(&(*item as usize)) => {
-                        errors.push(format!("data/battles.json battle {battle:04} unit {unit}: {field} {item} does not exist; the original items go to 0375 and data/new_items.json has no such item"));
-                    }
-                    _ => {}
-                }
+    let mut check = |place: String, item: usize| {
+        // Missions and treasures give mission items too, and their builders know the last one.
+        let new = if place.starts_with("data/battles") { item >= items::RECORD_COUNT } else { new_item_assets::NUMBERS.contains(&item) };
+        if new && !added.contains(&item) {
+            errors.push(format!("{place}: data/new_items.json has no item {item:04}"));
+        }
+    };
+    let mut fields = |place: String, fields: &record_assets::Edit, start: &str| {
+        for (field, value) in fields.iter().filter(|(field, _)| field.starts_with(start)) {
+            if let Value::Number(item) = value {
+                check(format!("{place} {field}"), usize::try_from(*item).unwrap_or(0));
             }
         }
+    };
+    for (battle, edit) in &edits.battles {
+        for (unit, edit) in &edit.units {
+            fields(format!("data/battles.json battle {battle:04} unit {unit}"), edit, "item_");
+        }
+    }
+    for (mission, edit) in edits.records.get(MISSIONS.id).into_iter().flatten() {
+        fields(format!("data/missions.json mission {mission:04}"), edit, "reward_item_");
+    }
+    for (list, places) in &edits.random_items.lists {
+        places.iter().for_each(|(place, item)| check(format!("data/random_items.json {list} {place}"), (*item).into()));
+    }
+    for item in edits.random_items.clan_battles.iter().flatten() {
+        check("data/random_items.json clan_battles".into(), (*item).into());
+    }
+    for (key, gift) in &edits.progress.skill_gifts {
+        check(format!("data/progress.json skill_gifts {key}"), gift.item.unwrap_or(0).into());
+    }
+    let map = &edits.world_map;
+    for (section, treasures) in [
+        ("four_alike", &map.four_alike),
+        ("three_alike", &map.three_alike),
+        ("two_alike", &map.two_alike),
+        ("two_and_two", &map.two_and_two),
+        ("other_treasures", &map.other_treasures),
+    ] {
+        treasures.iter().for_each(|(key, item)| check(format!("data/world_map.json {section} {key}"), (*item).into()));
     }
     if errors.is_empty() { Ok(Vec::new()) } else { Err(errors) }
 }

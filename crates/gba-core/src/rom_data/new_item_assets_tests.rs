@@ -34,7 +34,7 @@ fn a_new_item_repeats_its_model_with_the_changes_of_the_mod() {
     assert_eq!(table.len(), 602 * 32);
     let row = &table[601 * 32..];
     assert_eq!((&row[..2], &row[2..4]), (&753u16.to_le_bytes()[..], &2000u16.to_le_bytes()[..]));
-    assert_eq!((row[4], row[0x10], row[FLAG_BITS]), (7, 60, 0b0001_0000));
+    assert_eq!((row[4], row[0x10], row[FLAG_BITS]), (7, 60, 0b1001_0000));
     assert_eq!(table[600 * 32..601 * 32], [0; 32]);
 }
 
@@ -67,6 +67,16 @@ fn mistakes_are_reported() {
     assert!(error.contains("unknown language"), "{error}");
 }
 
+#[test]
+fn the_number_tells_new_items_from_mission_items() {
+    let routine = CHOICES[2].routine();
+    let code = |at: usize| u16::from_le_bytes([routine[at], routine[at + 1]]);
+    let loads = [0, 6, 12, 16].map(|at| ((at + 4) & !3) + usize::from(code(at) & 0xff) * 4);
+    let words = loads.map(|at| u32::from_le_bytes(routine[at..at + 4].try_into().unwrap()));
+    assert_eq!(words, [600, 375, 0x0803_b861, 0x0803_b8cd]);
+    assert_eq!([4, 10].map(|at| at + 4 + usize::from(code(at) & 0xff) * 2), [12, 16]);
+}
+
 /// The words and the free row that a build changes.
 #[test]
 #[ignore = "requires FFTA_STATE_TEST_ROM"]
@@ -81,5 +91,17 @@ fn the_original_rom_has_these_words() {
     let codes = |at: u32, count: usize| rom[at as usize..][..count * 2].to_vec();
     assert_eq!(codes(IS_A_WEAPON, 7), [0xb500u16, 0x0400, 0x2100, 0x4a04, 0x1880, 0x0c00, 0x28fb].map(u16::to_le_bytes).concat());
     assert_eq!(word(WAYS_TO_WEAR), 0x080c_e6fc);
+    for choice in &CHOICES {
+        let [load, compare, branch] = std::array::from_fn(|i| u16::from_le_bytes(rom[choice.at as usize - 2 + i * 2..][..2].try_into().unwrap()));
+        assert_eq!(load >> 8, 0x48);
+        assert_eq!((choice.at + 2 & !3) + u32::from(load & 0xff) * 4, choice.word);
+        assert_eq!((word(choice.word), compare), (RECORD_COUNT as u32 - 1, choice.compare()));
+        let target = choice.at + 6 + u32::from(branch & 0xff) * 2;
+        match branch >> 8 {
+            0xd8 => assert_eq!((choice.item, choice.mission_item), (choice.at + 4, target)),
+            0xd9 => assert_eq!((choice.item, choice.mission_item), (target, choice.at + 4)),
+            other => panic!("{other:x}"),
+        }
+    }
     assert_eq!(std::array::from_fn::<_, 7, _>(|i| word(0xc_e6fc + i as u32 * 4)), WAYS);
 }

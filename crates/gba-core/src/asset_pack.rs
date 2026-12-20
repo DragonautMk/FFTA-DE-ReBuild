@@ -48,6 +48,18 @@ impl Extension {
     }
 }
 
+/// Translated code looks for changes only where it comes from a call or goes to one. A change that
+/// it would not see from there has here, after its place, the function to interpret instead.
+const INTERPRETED: [(u32, std::ops::Range<u32>); 7] = [
+    (0x1_627e, 0x1_5e9c..0x1_6414),
+    (0x1_a710, 0x1_a6bc..0x1_a740),
+    (0x3_b85c, 0x3_b750..0x3_bb54),
+    (0x3_c0ca, 0x3_bb54..0x3_c290),
+    (0x4_0852, 0x4_00d4..0x4_13f0),
+    (0x4_779c, 0x4_7670..0x4_789c),
+    (0x4_7e06, 0x4_7bc0..0x4_7fa4),
+];
+
 #[derive(Clone, Copy, Debug)]
 struct Span {
     offset: u32,
@@ -64,6 +76,8 @@ pub struct AssetPack {
     spans: Vec<Span>,
     payload: Vec<u8>,
     pages: Box<[u64; PAGE_WORDS]>,
+    /// Functions of `INTERPRETED` that this pack changes.
+    interpreted: Vec<std::ops::Range<u32>>,
     bytes_read: AtomicU64,
 }
 
@@ -151,7 +165,10 @@ impl AssetPack {
         if next_start as usize != total {
             return Err("Asset pack payload does not match its segments".into());
         }
+        let changes = |at: u32| spans.iter().any(|span| (span.offset..span.offset + span.length).contains(&at));
+        let interpreted = INTERPRETED.into_iter().filter(|(at, _)| changes(*at)).map(|(_, function)| function).collect();
         Ok(Self {
+            interpreted,
             rom_sha256: data[12..44].try_into().unwrap(),
             dataset_sha256: data[44..76].try_into().unwrap(),
             id: digest.iter().map(|b| format!("{b:02x}")).collect(),
@@ -264,7 +281,8 @@ impl crate::MemMap {
     /// A translation of the original code does not have it, so it must be interpreted.
     #[inline]
     pub fn code_changed(&self, address: u32) -> bool {
-        self.asset_pack.as_ref().is_some_and(|pack| address >> 25 == 4 && pack.covers((address & 0x01ff_ffff) as usize))
+        let at = address & 0x01ff_ffff;
+        self.asset_pack.as_ref().is_some_and(|pack| address >> 25 == 4 && (pack.covers(at as usize) || pack.interpreted.iter().any(|function| function.contains(&at))))
     }
     #[inline]
     pub(crate) fn packed(&self, index: usize, length: usize) -> bool {

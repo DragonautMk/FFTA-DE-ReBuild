@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-new-item-rewards",
+  "title": "New items of mods can be rewards",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Missions, the random lists, battles with clans, treasures of the map and gifts of clan skills can give the items of `data/new_items.json`. The build refuses numbers that no mod defines."
+  ],
+  "validation": [
+    "Saved EUR games on Linux, headless: a mission gave the new sword twice, a clan skill two more, the treasure of Cyril another and a beaten clan one, with the Italian name in an Italian game. The pub showed it beside a mission item, and the bag counted the items.",
+    "gba-core tests of the assets, also on the EUR ROM: each replaced comparison is the expected one. cargo test of recomp."
+  ],
+  "limitations": [
+    "The rewards of the missions were written into memory, because the saves already had theirs.",
+    "A thrown new item and Windows were not tried."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/asset_pack_tests.rs",
+    "crates/gba-core/src/rom_data/new_item_assets.rs",
+    "crates/gba-core/src/rom_data/new_item_assets_tests.rs",
+    "crates/gba-core/src/rom_data/progress_assets.rs",
+    "crates/gba-core/src/rom_data/random_item_assets.rs",
+    "crates/gba-core/src/rom_data/record_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

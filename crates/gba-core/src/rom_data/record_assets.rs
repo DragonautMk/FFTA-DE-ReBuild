@@ -1,6 +1,7 @@
 //! Editable jobs, abilities and missions: named bit fields of fixed-size records, and
 //! compilation of edits into asset-pack segments. Format and rules: docs/asset_pack.md.
 use super::item_assets::ELEMENTS;
+use super::new_item_assets;
 use super::{conditional_records8, event_records12, metadata14, metadata16, metadata28, metadata52, mission_records70, parameter_records27, records4, text_assets};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize, Serializer};
@@ -246,7 +247,7 @@ impl Field {
                     .position(|n| text.strip_prefix("random_") == Some(n))
                     .map(|i| 0xfff1 + i as u32)
                     .ok_or_else(|| "must be an item, random_1 to random_7 or random_mythril".into()),
-                _ => number(LAST_ITEM),
+                _ => number(LAST_ITEM).or_else(|error| number(u32::MAX).ok().filter(|item| new_item_assets::can_be_given(*item)).ok_or(error)),
             },
             RewardCard => match value {
                 Value::Text(text) if text == "random" => Ok(0xff),
@@ -343,7 +344,7 @@ impl Field {
             Signed => Choice { numbers: Some((-128, 127, 1)), ..plain },
             RewardItem => {
                 let random = (1..=7).map(|n| format!("random_{n}")).chain(["random_mythril".into()]).collect();
-                Choice { numbers: to(LAST_ITEM), words: random, ..plain }
+                Choice { numbers: to(*new_item_assets::NUMBERS.end() as u32), words: random, ..plain }
             }
             RewardCard => Choice { numbers: to(LAST_CARD), words: vec!["random".into()], ..plain },
             Goods => Choice { numbers: to(LAST_ITEM), words: vec!["gil".into()], other_words: true, ..plain },

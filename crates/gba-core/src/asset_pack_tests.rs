@@ -102,3 +102,16 @@ fn snapshots_are_tied_to_the_assets_they_were_made_with() {
         assert!(error.contains("other modified assets"), "{error}");
     }
 }
+
+#[test]
+fn a_change_that_translated_code_would_miss_changes_its_function() {
+    let mut machine = MemMap::new(rom());
+    let (at, function) = INTERPRETED[1].clone();
+    let mut changed = |offset: u32| {
+        let pack = encode(Sha256::digest(rom()).into(), [0; 32], vec![segment(offset, &[1, 2])]).unwrap();
+        machine.set_asset_pack(Some(Arc::new(AssetPack::decode(&pack).unwrap()))).unwrap();
+        [function.start, at, function.end - 2, function.end, 0].map(|place| machine.code_changed(0x0800_0001 + place))
+    };
+    assert_eq!(changed(at), [true, true, true, false, false]);
+    assert_eq!(changed(0), [false, false, false, false, true]);
+}
