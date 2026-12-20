@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "improve-eur-facing-dispatcher-candidate",
+  "title": "Improve the partial EUR facing dispatcher candidate",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Refine the independent facing-dispatcher candidate with no-instruction compiler liveness constraints while leaving the exact match open.",
+    "Extend the synthetic survey with authenticated item-getter field widths, boundary inputs and a truncated-stub negative control."
+  ],
+  "validation": [
+    "Unit match-eur-facing-draft23-proof-6whfuve3 passed 17 tool tests and 14660 original-versus-candidate synthetic cases with deterministic helper stubs.",
+    "The linked candidate spans 1600 bytes, with a 298-byte identical prefix and 1368 equal positions; two source mutations and a truncated simulated getter return were detected.",
+    "The protected-input unit used pinned agbcc and ARM tools, Rust 1.94 and an existing gba-core rlib; it used a documented 0.1 GiB reserve and the 5 GiB floor."
+  ],
+  "limitations": [
+    "The 1368 equal positions are a progress metric, not a byte match. Empty compiler-specific constraints do not recover the original source; an integer-to-pointer conversion is specific to the pinned ARM build. Real helper effects, gameplay, Godot port, other regions, timing and devices remain unverified."
+  ],
+  "files": [
+    "matching/eur_cancel_facing.c",
+    "scripts/survey_eur_facing_dispatcher.py",
+    "scripts/eur_facing_differential.rs",
+    "scripts/tests/test_survey_eur_facing_dispatcher.py",
+    "docs/battle_rules.md"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

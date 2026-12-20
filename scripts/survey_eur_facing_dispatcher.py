@@ -98,15 +98,73 @@ CODE_SPANS = (
     (0x0809BF68, 0x0809C034), (0x0809C038, CODE_END),
 )
 MUTATIONS = (
-    ('case_1_animation', b'ffta_eur_apply_figure_animation(figure, 4, facing, 1);',
-     b'ffta_eur_apply_figure_animation(figure, 5, facing, 1);'),
-    ('item_category_animation', b'case 1: animation = 80; break;',
-     b'case 1: animation = 81; break;'),
+    ('case_1_animation', ((b'ffta_eur_apply_figure_animation(figure, 4, facing, 1);',
+                           b'ffta_eur_apply_figure_animation(figure, 5, facing, 1);'),)),
+    ('item_category_animation', ((b'case 1: animation = 80; break;',
+                                  b'case 1: animation = 81; break;'),
+                                 (b'case 1: work.animation = 80; break;',
+                                  b'case 1: work.animation = 81; break;'))),
 )
+
+GETTER_LOAD = 0x080CE204
+GETTER_POOL = 0x080CE210
+GETTER_TABLE = 0x080CE214
+GETTER_RETURN = 0x080CE340
+GETTER_FIELDS = ((3, 0x080CE26C, 'byte', 8),
+                 (8, 0x080CE280, 'byte', 13),
+                 (9, 0x080CE284, 'halfword', 14))
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def mutate_source(source, name, alternatives):
+    matches = [(previous, changed) for previous, changed in alternatives
+               if source.count(previous) == 1]
+    if len(matches) != 1 or sum(source.count(previous) for previous, _ in alternatives) != 1:
+        raise ValueError(f'Negative-control source pattern is ambiguous: {name}')
+    previous, changed = matches[0]
+    return source.replace(previous, changed, 1)
+
+
+def inspect_item_getter(image):
+    """Verify the getter fields whose widths bound the synthetic item cases."""
+    def data(address, size):
+        offset = address - 0x08000000
+        if offset < 0 or offset + size > len(image):
+            raise ValueError(f'Getter address 0x{address:08X} lies outside the image')
+        return image[offset:offset + size]
+
+    def halfword(address):
+        return int.from_bytes(data(address, 2), 'little')
+
+    if (thumb_literal_target(data(GETTER_LOAD, 2), 0, GETTER_LOAD) != GETTER_POOL
+            or int.from_bytes(data(GETTER_POOL, 4), 'little') != GETTER_TABLE):
+        raise ValueError('Item getter jump-table literal differs from the selected layout')
+    fields = []
+    for selector, target, width, offset in GETTER_FIELDS:
+        if int.from_bytes(data(GETTER_TABLE + 4 * selector, 4), 'little') != target:
+            raise ValueError(f'Item getter selector {selector} has an unexpected target')
+        opcode = halfword(target)
+        expected = 0x7800 if width == 'byte' else 0x8800
+        stride = 1 if width == 'byte' else 2
+        if (opcode & 0xF800 != expected or opcode & 7 != 0 or (opcode >> 3) & 7 != 4
+                or ((opcode >> 6) & 31) * stride != offset):
+            raise ValueError(f'Item getter selector {selector} has an unexpected field load')
+        branch = halfword(target + 2)
+        if branch & 0xF800 != 0xE000:
+            raise ValueError(f'Item getter selector {selector} has no expected return branch')
+        displacement = branch & 0x7FF
+        if displacement & 0x400:
+            displacement -= 0x800
+        if target + 6 + displacement * 2 != GETTER_RETURN:
+            raise ValueError(f'Item getter selector {selector} has an unexpected return target')
+        fields.append({'selector': selector, 'width': width, 'record_offset': offset})
+    # pop {r4, r5}; pop {r1}; bx r1: the shared return does not change r0.
+    if tuple(halfword(GETTER_RETURN + 2 * index) for index in range(3)) != (0xBC30, 0xBC02, 0x4708):
+        raise ValueError('Item getter return epilogue has changed')
+    return fields
 
 
 def inspect_original(image):
@@ -175,10 +233,13 @@ def compile_candidate(source, work, compiler, tools):
     return candidate
 
 
-def run_harness(work, rom):
-    result = execute([work / 'facing-differential', rom, 'candidate.bin'], work)
+def run_harness(work, rom, truncate_item_sprite=False):
+    command = [work / 'facing-differential', rom, 'candidate.bin']
+    if truncate_item_sprite:
+        command.append('--truncate-item-sprite')
+    result = execute(command, work)
     report = json.loads(result.stdout)
-    if report.get('status') != 'PASS' or report.get('cases') != 13860:
+    if report.get('status') != 'PASS' or report.get('cases') != 14660:
         raise ValueError('The synthetic harness returned an unexpected result')
     return report, result.stderr
 
@@ -193,6 +254,7 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
     if len(image) != ROM_SIZE or digest(image) != ROM_SHA256:
         raise ValueError('The selected EUR ROM size or SHA-256 does not match')
     layout = inspect_original(image)
+    getter_fields = inspect_item_getter(image)
     original = image[ENTRY - 0x08000000:END - 0x08000000]
     source_data = source.read_bytes()
     rust_version = execute([rustc, '--version'], Path.cwd()).stdout.strip()
@@ -216,15 +278,17 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
         baseline, diagnostic = run_harness(work, rom)
         if not baseline.get('equivalent_in_cases') or baseline.get('mismatches') != 0:
             raise ValueError(f'Candidate differs in synthetic cases: {diagnostic[:2000]}')
-        controls = []
-        for name, previous, changed in MUTATIONS:
-            if source_data.count(previous) != 1:
-                raise ValueError(f'Negative-control source pattern is ambiguous: {name}')
-            compile_candidate(source_data.replace(previous, changed), work, compiler, tools)
+        truncated, _ = run_harness(work, rom, truncate_item_sprite=True)
+        if truncated.get('equivalent_in_cases') or truncated.get('mismatches', 0) <= 0:
+            raise ValueError('The truncated getter-stub negative control was not detected')
+        controls = [{'mutation': 'getter_9_truncation', 'kind': 'stub',
+                     'mismatches': truncated['mismatches']}]
+        for name, alternatives in MUTATIONS:
+            compile_candidate(mutate_source(source_data, name, alternatives), work, compiler, tools)
             result, _ = run_harness(work, rom)
             if result.get('equivalent_in_cases') or result.get('mismatches', 0) <= 0:
                 raise ValueError(f'Negative control was not detected: {name}')
-            controls.append({'mutation': name, 'mismatches': result['mismatches']})
+            controls.append({'mutation': name, 'kind': 'source', 'mismatches': result['mismatches']})
 
     if any(digest(path.read_bytes()) != before[name] for name, path in inputs.items()):
         raise ValueError('An input or tool changed during the survey')
@@ -238,8 +302,10 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
         'rom_sha256': ROM_SHA256,
         'source_sha256': before['source'],
         'original_layout': layout,
+        'item_getter_fields': getter_fields,
         'byte_comparison': {'entry': f'0x{ENTRY:08X}', 'original_span_bytes': len(original),
                             'candidate_text_bytes': len(candidate), 'first_differing_offset': difference,
+                            'same_position_bytes': sum(a == b for a, b in zip(original, candidate)),
                             'exact': original == candidate, 'original_span_sha256': digest(original),
                             'candidate_sha256': digest(candidate)},
         'synthetic': {'cases': baseline['cases'], 'mismatches': baseline['mismatches'],

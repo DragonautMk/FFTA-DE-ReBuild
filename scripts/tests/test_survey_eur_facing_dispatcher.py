@@ -36,6 +36,28 @@ def synthetic_image():
     return image
 
 
+def synthetic_getter():
+    image = bytearray(survey.GETTER_RETURN - 0x08000000 + 6)
+
+    def write(address, value, size):
+        start = address - 0x08000000
+        image[start:start + size] = value.to_bytes(size, 'little')
+
+    distance = survey.GETTER_POOL - ((survey.GETTER_LOAD + 4) & ~3)
+    write(survey.GETTER_LOAD, 0x4800 | (distance // 4), 2)
+    write(survey.GETTER_POOL, survey.GETTER_TABLE, 4)
+    for selector, target, width, offset in survey.GETTER_FIELDS:
+        write(survey.GETTER_TABLE + 4 * selector, target, 4)
+        stride = 1 if width == 'byte' else 2
+        opcode = (0x7800 if width == 'byte' else 0x8800) | ((offset // stride) << 6) | (4 << 3)
+        write(target, opcode, 2)
+        displacement = (survey.GETTER_RETURN - (target + 6)) // 2
+        write(target + 2, 0xE000 | (displacement & 0x7FF), 2)
+    for index, opcode in enumerate((0xBC30, 0xBC02, 0x4708)):
+        write(survey.GETTER_RETURN + 2 * index, opcode, 2)
+    return image
+
+
 class FacingLayoutTests(unittest.TestCase):
     def test_synthetic_layout_and_call_inventory(self):
         result = survey.inspect_original(synthetic_image())
@@ -58,6 +80,29 @@ class FacingLayoutTests(unittest.TestCase):
         image[offset:offset + 4] = encoded_call(survey.ENTRY, 0x08022D44)
         with self.assertRaises(ValueError):
             survey.inspect_original(image)
+
+    def test_getter_widths_and_wrong_field_are_checked(self):
+        image = synthetic_getter()
+        self.assertEqual(survey.inspect_item_getter(image), [
+            {'selector': 3, 'width': 'byte', 'record_offset': 8},
+            {'selector': 8, 'width': 'byte', 'record_offset': 13},
+            {'selector': 9, 'width': 'halfword', 'record_offset': 14},
+        ])
+        for address in (survey.GETTER_POOL, survey.GETTER_TABLE + 9 * 4, 0x080CE284, 0x080CE286,
+                        survey.GETTER_RETURN):
+            changed = bytearray(image)
+            changed[address - 0x08000000] ^= 0x40
+            with self.subTest(address=hex(address)), self.assertRaises(ValueError):
+                survey.inspect_item_getter(changed)
+
+    def test_source_mutation_accepts_one_known_form(self):
+        name, alternatives = survey.MUTATIONS[1]
+        for previous, changed in alternatives:
+            self.assertEqual(survey.mutate_source(previous, name, alternatives), changed)
+        with self.assertRaises(ValueError):
+            survey.mutate_source(b'not present', name, alternatives)
+        with self.assertRaises(ValueError):
+            survey.mutate_source(b' '.join(before for before, _ in alternatives), name, alternatives)
 
     def test_receipt_must_not_overwrite_source(self):
         with tempfile.TemporaryDirectory() as name:

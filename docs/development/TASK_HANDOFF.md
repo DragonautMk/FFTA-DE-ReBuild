@@ -64,10 +64,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR routines match (q4txsgvj), dispatcher candidate synthetic only (5w5rzr36).
+- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR matches (q4txsgvj), dispatcher synthetic only (6whfuve3).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
-- Resume: facing suspended until requested; 29/30 mapped. Port, teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
+- Resume: match facing dispatcher and compare port; 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
@@ -105,14 +105,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: suspended
 - Outcome: partial
-- Request: user paused EUR matching decomp.
-- Verified: 0809ACF8 exact (q4txsgvj); 14,660 synthetic cases (w7g_jmfu).
-- Deliverable: exact 0809BA84..0809C0C4, tables, literals and calls.
-- Candidate: 1,600 bytes; diff +0x82; plain 1,317 equal, r9 1,330 (wbc90snx).
-- Missing: match, helpers/context, port, gameplay, regions, devices.
-- Risks: private ROM; mutant span failure 2din_oka, retry passed; shared edits.
-- Sol: /root/sol_facing_liveness, 6.1-sol xhigh unconfirmed; union regressed (noe010oh); item reuse untried.
-- Resume: only on request; test Sol proposal, then prove full span. Other cancel states open.
+- Request: continue EUR matching decomp.
+- Verified: 0809ACF8 exact (q4txsgvj); dispatcher 14,660 synthetic cases, 17 tests, 3 negative controls (6whfuve3).
+- Candidate: 1,600 bytes; +0x12a first diff; 1,368 equal positions, not exact. Two empty compiler constraints.
+- Missing: exact span 0809BA84..0809C0C4, helpers/context, port, gameplay, regions, devices and other cancel states.
+- Risks: private ROM; Sol xhigh unconfirmed; union/item reuse rejected.
+- Resume: paused by user; resume only on request. Mode-liveness survey jaw0b6r_ rejected; seek a new mode-11 lead.
 
 ### E684
 
@@ -230,9 +228,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: BYTEMATCH-EUR-CANDIDATES completed.
-- Last verified result: public default 7/48, 494/1444 bytes at a99b7564; timer active.
-- Remaining work: whole-game coverage remains open; unrelated workspace edits preserved.
-- Errors or blockers: local decomp is behind origin by two commits; active edits prevent an automatic checkout update.
-- Next action: none for ByteMatch; reconcile local branch when concurrent work is ready.
-- References: docs/development/ROM_COVERAGE.md; docs/changes/2026-12-19-report-eur-matching-candidates.json.
+- Task: ISSUE3-USA-ZOOM active; user requests USA zoom test.
+- Last verified result: exact USA ROM, school snapshot DS-23 and v1.3.0 Windows ZIP authenticated.
+- Remaining work: leased Wine school scene at x1/x2, inspect bars and dialogue; translation and native Windows remain outside scope.
+- Errors or blockers: protect ROM, snapshot, release ZIP and concurrent work; Xvfb unavailable.
+- Next action: prepare isolated display/runtime and test released binary with protected inputs.
+- References: docs/dialogue_layout.md; debug_saves/ready/catalog.json; stage/release-1.3.0/release-assets/SHA256SUMS.txt.

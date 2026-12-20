@@ -31520,3 +31520,45 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: six EUR candidate sources are built and counted with exact byte checks; the curated report is public and the default; the systemd timer uses the verified publisher.
 - Evidence: local unit bytematch-eur-sample-d0x1o8yd; public-source unit 4wkm8ggl; GitHub commits e3ca36d and a99b7564; public JSON 7/48 functions and 494/1444 bytes at a99b7564; systemd service and timer success.
 - Limits: this is a selected sample, not a whole-game percentage. Local decomp remained at 950ae3ed with concurrent uncommitted work, two commits behind origin; no local changes were overwritten.
+
+### MATCH-EUR-FACING-DRAFT20
+
+- Outcome: completed
+- Verified criteria: compiled the current 1,600-byte candidate; 14,660 synthetic cases, 17 tests and three negative controls passed.
+- Evidence: match-eur-facing-draft20-proof-epilogue-tkd5gbvp; docs/changes/2026-12-20-improve-eur-facing-dispatcher-candidate.json.
+- Limits: candidate differs at +0x82; full byte match, real helpers and wider behavior remain under MATCH-EUR-CANCEL-FACING.
+
+### MATCH-EUR-FACING-LIVENESS21
+
+- Outcome: completed
+- Verified criteria: selected mode-0 liveness survey and synthetic candidate proof; 1,600-byte candidate has a 140-byte identical prefix and 1,354 equal positions, not an exact match.
+- Evidence: match-eur-facing-cases21-t4l420m_ and match-eur-facing-draft21-proof-1z262rvh; 14,660 synthetic cases, 17 tests and three negative controls passed.
+- Limits: compiler-specific empty constraints emit no instructions and do not establish original C. Real helpers, full dispatcher, gameplay, port, other regions and devices remain open.
+
+### MATCH-FACING-SETUP22
+
+- Outcome: completed
+- Verified criteria: mode-0 initialization now matches; the 1,600-byte candidate has a 258-byte identical prefix and 1,362 equal positions.
+- Evidence: match-eur-facing-fixed-register22-s30ozwpr and match-eur-facing-draft22-proof-h283tnem; 14,660 synthetic cases, 17 tests and three negative controls passed.
+- Limits: the full dispatcher is not an exact match; empty compiler constraints remain and real helper effects, gameplay, port, other regions and devices are unverified.
+
+### MATCH-FACING-ARGS23
+
+- Outcome: completed
+- Verified criteria: mode-0 flag argument setup matches; the 1,600-byte candidate has a 298-byte identical prefix and 1,368 equal positions.
+- Evidence: match-eur-facing-args23-ads8oq32, match-eur-facing-arg-zero23-64gn8v_5 and match-eur-facing-draft23-proof-6whfuve3; 14,660 synthetic cases, 17 tests and three negative controls passed.
+- Limits: the full dispatcher is not an exact match; compiler constraints and a target-specific zero-to-pointer conversion remain. Real helpers, gameplay, port, other regions and devices are unverified.
+
+### MATCH-FACING-MODE11-24
+
+- Outcome: rejected
+- Verified criteria: 288 mode-11 setup variants compiled and none improved the 298-byte prefix. In a separate 384-variant raw-facing survey, 128 compiled and none improved it.
+- Evidence: match-eur-facing-mode11-24-dif8ow0y and match-eur-facing-mode11-raw24-bhq1v_yl; the retained candidate remains match-eur-facing-draft23-proof-6whfuve3.
+- Limits: the new variants were not adopted or behaviorally proven; matching mode-11 requires a new lead for facing in r7 and extra-sprite base in r8. Full dispatcher and downstream gameplay remain open.
+
+### MATCH-FACING-MODE11-25
+
+- Outcome: rejected
+- Verified criteria: all 384 mode-parameter liveness variants compiled; none improved the 298-byte identical prefix. The selected candidate was not changed.
+- Evidence: match-eur-facing-mode11-mode25-jaw0b6r_; retained candidate proof match-eur-facing-draft23-proof-6whfuve3.
+- Limits: survey candidates were not behaviorally proven; full dispatcher and downstream gameplay remain open. Work paused by user.

@@ -2,7 +2,7 @@ mods:
 
 no laws - done
 
-only mithryl items with clan battles
+only mithryl items with clan battles, done
 
 only usefull world combinations( **Gastra Bow**, **Galmia Shoes**, **Mindu Gem**, **Genji Armlets**, **Materia Blade**, **Zeus Mace**, **Tulwar** , Cinquedea, Excalibur, Ribbon, Sage Robe, Princess Rod, Nirvana Staff, Venus Blade, Genji Armor, Genji Helmet, Genji Shield, Madu, Rubber Suit, Tiara, Vajra, Beastspear)
 

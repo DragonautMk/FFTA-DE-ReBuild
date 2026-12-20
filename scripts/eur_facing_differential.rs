@@ -18,6 +18,8 @@ struct Case {
     aux: u8,
     item: u16,
     item_kind: u32,
+    item_sprite: u32,
+    item_palette: u32,
     failures: u8,
 }
 
@@ -26,7 +28,7 @@ struct Event { target: u32, args: Vec<u32> }
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome { events: Vec<Event>, figure: Vec<u8>, callee_saved: Vec<u32> }
 
-fn run(machine: &mut Machine, case: Case) -> Result<Outcome, String> {
+fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<Outcome, String> {
     for i in 0..0x100 { machine.bus.write8(FIG + i, 0); }
     for i in 0..0x20 { machine.bus.write8(UNIT + i, 0); }
     for i in 0..0x200 { machine.bus.write8(0x0300_7c00 + i, 0); }
@@ -89,7 +91,12 @@ fn run(machine: &mut Machine, case: Case) -> Result<Outcome, String> {
                     machine.bus.write8(args[0] + 0x1f, args[2] as u8);
                     0
                 }
-                0x080c_e1ec => match args[1] { 3 => case.item_kind, 9 => 201, 8 => 5, _ => return Err(format!("unexpected property {}", args[1])) },
+                0x080c_e1ec => match args[1] {
+                    3 => case.item_kind,
+                    8 => case.item_palette,
+                    9 => if truncate_item_sprite { case.item_sprite & 0xff } else { case.item_sprite },
+                    _ => return Err(format!("unexpected property {}", args[1])),
+                },
                 0x0802_2788 => {
                     let fail = case.failures & (1 << creates) != 0;
                     creates += 1;
@@ -114,7 +121,14 @@ fn run(machine: &mut Machine, case: Case) -> Result<Outcome, String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let paths: Vec<String> = env::args().collect();
-    if paths.len() != 3 { return Err("usage: facing-differential ROM CANDIDATE".into()); }
+    if !(3..=4).contains(&paths.len()) {
+        return Err("usage: facing-differential ROM CANDIDATE [--truncate-item-sprite]".into());
+    }
+    let truncate_item_sprite = match paths.get(3).map(String::as_str) {
+        None => false,
+        Some("--truncate-item-sprite") => true,
+        Some(_) => return Err("unknown negative control".into()),
+    };
     let original = fs::read(&paths[1])?;
     let candidate = fs::read(&paths[2])?;
     let mut patched = original.clone();
@@ -132,7 +146,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for aux in 0..4 {
                     for failures in 0..4 {
                         cases.push(Case { mode, direction, original_direction: 3, flags: flag,
-                            appearance: 31, aux, item: 1, item_kind: ((mode as u32 + flag + aux as u32) % 21), failures });
+                            appearance: 31, aux, item: 1, item_kind: ((mode as u32 + flag + aux as u32) % 21),
+                            item_sprite: 201, item_palette: 5, failures });
                     }
                 }
             }
@@ -142,18 +157,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for item_kind in 0..=21 {
             for item in [0, 1, 45, 0xffff] {
                 cases.push(Case { mode, direction: 0xff, original_direction: 2, flags: 2,
-                    appearance: 73, aux: 3, item, item_kind, failures: 0 });
+                    appearance: 73, aux: 3, item, item_kind, item_sprite: 201, item_palette: 5, failures: 0 });
             }
         }
     }
     for appearance in [0, 28, 29, 30, 31, 32, 33, 71, 72, 73, 74, 255] {
         cases.push(Case { mode: 11, direction: 1, original_direction: 3, flags: 0,
-            appearance, aux: 3, item: 0, item_kind: 0, failures: 0 });
+            appearance, aux: 3, item: 0, item_kind: 0, item_sprite: 201, item_palette: 5, failures: 0 });
+    }
+    // The pinned EUR getter returns bytes for selectors 3 and 8, a halfword for 9.
+    for mode in [6, 7, 8, 18, 0xffff] {
+        for item_kind in [1, 8, 10, 13, 17, 18, 19, 255] {
+            for item_sprite in [0, 1, 255, 256, 0xffff] {
+                for item_palette in [0, 1, 127, 255] {
+                    cases.push(Case { mode, direction: 2, original_direction: 3, flags: 0,
+                        appearance: 31, aux: 3, item: 1, item_kind, item_sprite, item_palette, failures: 0 });
+                }
+            }
+        }
     }
     let mut mismatches = 0usize;
     for &case in &cases {
-        let a = run(&mut left, case)?;
-        let b = run(&mut right, case)?;
+        let a = run(&mut left, case, false)?;
+        let b = run(&mut right, case, truncate_item_sprite)?;
         if a != b {
             mismatches += 1;
             if mismatches <= 3 {

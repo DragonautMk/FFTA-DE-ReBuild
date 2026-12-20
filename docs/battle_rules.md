@@ -346,13 +346,21 @@ matched here. The static job-flag trace is described [separately](rom_data_gamep
 The independent [dispatcher candidate](../matching/eur_cancel_facing.c) covers the observed modes of
 `0809BA84`. Its original span contains 1,596 code and inline-data bytes followed by a four-byte literal at
 `0809C0C0`; the selected layout has six jump tables, eight literal loads and 37 direct calls. Some modes beyond the
-first 12-entry table enter a second dispatch. The candidate currently compiles to 1,584 bytes and first differs at
-offset `0x18`, so it is **not** a byte match.
+first 12-entry table enter a second dispatch. The current candidate compiles to 1,600 bytes; its first 298 bytes
+match and 1,368 bytes are equal at the same offsets in the selected span. The latter is a progress metric, not a
+claim that those bytes form independently matched functions. The full dispatcher is **not** a byte match. Two
+empty compiler-specific assembly constraints keep shifted facing values live; they emit no instructions and do
+not establish what the original C source looked like. The candidate also converts a shared integer zero to a
+pointer for the pinned ARM build; this conversion is not asserted to be portable.
 
 The local [survey](../scripts/survey_eur_facing_dispatcher.py) checks this layout and compares the original and
-candidate in synthetic ARM execution with deterministic helper stubs. Unit `match-eur-facing-survey-proof-5w5rzr36`
-passed 13,860 synthetic cases and detected two deliberate source changes. The test does not execute the real helpers
-or prove gameplay, the Godot port, other regions or devices. The helper and field names remain descriptive hypotheses.
+candidate in synthetic ARM execution with deterministic helper stubs. Unit
+`match-eur-facing-draft23-proof-6whfuve3` passed 14,660 synthetic cases and 17 comparator tests. Two
+deliberate source changes and a truncated simulated getter result were detected. The original item getter's
+selectors 3 and 8 load bytes at record offsets 8 and 13, and selector 9 loads a halfword at offset 14; the survey
+checks those loads and their shared return before using the corresponding boundary values. The test does not execute
+the real helpers or prove gameplay, the Godot port, other regions or devices. The helper and field names remain
+descriptive hypotheses.
 
 To repeat it, set `MATCH_AGBCC`, `MATCH_ARM_BIN` and `MATCH_ROM` as below, `MATCH_RUSTC` to a compiler compatible
 with an existing `MATCH_GBA_CORE_RLIB`, and protect the inputs in the validation runner:
