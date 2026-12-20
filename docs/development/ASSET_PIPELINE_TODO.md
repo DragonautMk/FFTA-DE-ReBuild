@@ -146,6 +146,8 @@ in game.
 - [x] **Recruits:** `data/recruits.json`, the 136 candidates of 21 lists: chance, character, job, level and abilities. Seen in game.
   [Format](../asset_pack.md#recruits).
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
+- [x] **Rules:** `data/rules.json`: gil and AP of missions, experience, chances of blows and critical blows, level of the enemies that follow
+  the clan. Seen in game. [Format](../asset_pack.md#the-rules-of-the-game).
 - [x] **World map:** `data/world_map.json`: kinds of the regions, places where they go by themselves, treasures, weights and chances of
   clans. Kinds, places and treasures seen in game.
   [Format](../asset_pack.md#the-world-map).

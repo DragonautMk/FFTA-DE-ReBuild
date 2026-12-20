@@ -377,6 +377,8 @@ input.cfg/av.cfg from the shared config directory."),
         "--sav FILE         preload a save copy; runc never writes it",
         "--state FILE       resume a snapshot read-only, mutually exclusive with --sav",
         "                   frames/input/zoom/warm-up are relative to the loaded frame",
+        "--poke F:ADDR:HEX  write bytes in EWRAM (02000000 to 0203FFFF) before frame F; separate more with commas.",
+        "                   For experiments: the run is no longer ordinary play",
         "--record-labels    record fallback entry points as labels (headless soak runs)",
         "--bios FILE     run a real-BIOS build (loads out/<stem>-bios.<dylib|so|dll>; no BIOS HLE)",
     ], "Run the recompiled output from out/<stem>.<dylib|so|dll> headless (build first); \
@@ -3063,7 +3065,8 @@ fn run_frame_native_traced(
                 m.bus.rdrv_frame_hook(key);
             }
         }
-        let kind = match table.get(key) {
+        let changed = m.bus.code_changed(key);
+        let kind = match table.get(key).filter(|_| !changed) {
             Some(f) => {
                 before(m, NativeDispatch::Native);
                 // Diagnostic: census of executed IWRAM natives.
@@ -3080,8 +3083,8 @@ fn run_frame_native_traced(
                 NativeDispatch::Native
             }
             None => {
-                // Code past the cartridge comes from a mod, so no translation can have it.
-                let of_mod = key >> 24 == 9;
+                // A mod can bring code and return into the middle of a translated block.
+                let of_mod = m.bus.asset_pack().is_some();
                 if !of_mod && NO_INTERP.load(std::sync::atomic::Ordering::Relaxed) {
                     eprintln!(
                         "DEFECT: full recomp missing native code at {:08x} ({}) — this \
@@ -3436,6 +3439,18 @@ fn host_view_digest(previous: &[u8; 32], bus: &gba_core::mem::MemMap) -> [u8; 32
     Sha256::digest(&bytes).into()
 }
 
+/// Values that `runc --poke` writes: frame, offset in EWRAM and bytes.
+fn parse_pokes(text: &str) -> Result<Vec<(u64, usize, Vec<u8>)>, String> {
+    let parse = |poke: &str| {
+        let [frame, address, bytes] = poke.split(':').collect::<Vec<_>>()[..] else { return None };
+        let at = usize::from_str_radix(address, 16).ok()?.checked_sub(0x0200_0000)?;
+        let pairs = bytes.as_bytes().chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok());
+        let bytes = pairs.collect::<Option<Vec<u8>>>()?;
+        (at + bytes.len() <= 0x4_0000).then_some((frame.parse().ok()?, at, bytes))
+    };
+    text.split(',').map(|poke| parse(poke).ok_or_else(|| format!("bad --poke {poke:?}; use FRAME:ADDRESS:BYTES in EWRAM"))).collect()
+}
+
 /// Run a recompiled image: translated blocks where available, interpreter
 /// fallback elsewhere, interrupt machinery at block boundaries.
 fn cmd_runc(args: &[String]) -> Result<(), String> {
@@ -3461,6 +3476,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     let mut input: Option<InputScript> = None;
     let mut sav: Option<String> = None;
     let mut state: Option<String> = None;
+    let mut pokes = Vec::new();
     let mut bios: Option<Vec<u8>> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -3483,6 +3499,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
             "--record-labels" => FALLBACK_COLLECT.store(true, std::sync::atomic::Ordering::Relaxed),
             "--sav" => sav = Some(it.next().ok_or("--sav needs a value")?.to_string()),
             "--state" => state = Some(it.next().ok_or("--state needs a value")?.to_string()),
+            "--poke" => pokes.extend(parse_pokes(it.next().ok_or("--poke needs a value")?)?),
             "--bios" => bios = Some(load_bios_file(it.next().ok_or("--bios needs a value")?)?),
             other if rom_path.is_none() => rom_path = Some(other.to_string()),
             other => return Err(format!("unexpected argument {other:?}")),
@@ -3603,6 +3620,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         if let Some(s) = &input {
             m.bus.keys = s.keys_at(before - replay_first);
             s.apply_mouse(&mut m.bus,before - replay_first)?;
+        }
+        for (_, at, bytes) in pokes.iter().filter(|poke| poke.0 == before - replay_first) {
+            m.bus.ewram[*at..*at + bytes.len()].copy_from_slice(bytes);
         }
         let frame_start = frame_times.start(bench_from.is_none_or(|from| before >= from));
         let ppu_capture = gba_core::ppu_profile::Capture::start_detailed(

@@ -533,6 +533,40 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
   on free ground.
 - Saved games do not change.
 
+### The rules of the game
+
+`data/rules.json`, schema `ffta-rules-1`, came with mod API 2. It holds numbers of the rules that count for everybody:
+
+```json
+{
+  "schema": "ffta-rules-1",
+  "mission_ap": 200,
+  "experience": 150,
+  "enemy_level": 3
+}
+```
+
+| Field | Meaning | Values | Original |
+|---|---|---|---|
+| `mission_gil` | Percentage of the gil that a mission or a battle with a clan pays, up to 999,999 gil | 0 to 1000 | 100 |
+| `mission_ap` | Percentage of the AP, in steps of 10 up to 990 AP | 0 to 1000 | 100 |
+| `experience` | Percentage of the experience that units of the player learn from an action, up to 100 points | 0 to 1000 | 100 |
+| `enemy_experience` | The same for units that the computer plays | 0 to 1000 | 100 |
+| `hit_bonus` | Points added to the chance to hit of the player's units | -100 to 100 | 10 |
+| `enemy_hit_bonus` | The same for units that the computer plays | -100 to 100 | 0 |
+| `critical_bonus` | Points added to the chance of a critical blow of the player's units | -100 to 100 | 0 |
+| `enemy_critical_bonus` | The same for units that the computer plays | -100 to 100 | 0 |
+| `enemy_level` | Levels added to the units that follow the average level of the clan; the result stays from 1 to 50 | -49 to 49 | 0 |
+
+- Percentages round down, but an action that teaches something teaches at least 1 point, unless the percentage is 0.
+- The original formula for experience is 10 points, and 2 more or less for each level of difference, from 1 to 100.
+- The chance to hit is that of Fight and of the abilities that strike like it. Magic and statuses have a chance of their own, in
+  [`data/effects.json`](#effects-of-an-ability). Nothing hits with chance 0. The chance on the screen does not count these points, as
+  in the original.
+- `enemy_level` counts for the units with `level` 0 in [`data/battles.json`](#change-the-units-of-a-battle), guests too. Units with a level of
+  their own keep it, and so do those already created when you load a save.
+- Two mods that set the same field follow the [order of the list](modding.md): the later wins.
+
 ### The world map
 
 `data/world_map.json`, schema `ffta-world-map-1`, came with mod API 2. It holds the kind of the 30 regions, how often clans appear in them
@@ -1851,6 +1885,14 @@ Other lists and characters were not tried with an edit.
 **New game.** The gil is a constant read at `080098F8`. The game gives its four items in code, so a pack with edited `items` adds a
 small routine that `080097F0` calls and that gives the new list. Seen from the start of a new EUR game on Linux, with translated code and with
 the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
+
+**Rules.** These numbers are in the code, so a pack that changes them replaces a few instructions where a call returns to and leads them to a routine
+of its own: `080488BC` for the rewards, `081322D6` for experience, `080A5F74` for the chance to hit, `080A6014` for critical blows and `080CD38C` for
+the average level. The program interprets changed code instead of using its translation. Only the places of changed rules are replaced.
+Seen in saved EUR games on Linux: 1,600 gil and 40 AP became 4,000 and 80, and then 16,000 and 400; a blow of Cid taught 70 points instead
+of 20 with 350%, and missed with -100; enemies learned 3 points instead of 1 with 300%, missed with -100, and took 100 HP instead of 63 with a
+sure critical blow; four enemies that follow the clan came at levels 24 to 26 instead of 19 to 21 with 5, and at 1 and 2 with -49.
+`critical_bonus` of the player was not tried.
 
 **World map.** Kinds at `083959A4`, treasures from `083958BC` to `08395978`, weights and chances of clans at `0871C740` and `0871C73C`.
 `0803C428` chooses the treasures, `0803BB54` gives the item and `080D3228` adds clans. In a saved EUR game on Linux, White Flowers with

@@ -12,12 +12,13 @@ pub const MOD_API: i64 = 2;
 pub const OLDEST_MOD_API: i64 = 1;
 
 /// Files that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 7] = [
+const LATER_FILES: [(&str, i64); 8] = [
     ("data/mission_items.json", 2),
     ("data/new_game.json", 2),
     ("data/progress.json", 2),
     ("data/random_items.json", 2),
     ("data/recruits.json", 2),
+    ("data/rules.json", 2),
     ("data/rumors.json", 2),
     ("data/world_map.json", 2),
 ];
@@ -40,7 +41,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 23] = [
+const AREAS: [(&str, &[&str]); 24] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json"]),
@@ -57,6 +58,7 @@ const AREAS: [(&str, &[&str]); 23] = [
     ("portraits", &["data/portraits.json", "graphics/portraits/"]),
     ("progress", &["data/progress.json", "data/new_game.json"]),
     ("recruits", &["data/recruits.json"]),
+    ("rules", &["data/rules.json"]),
     ("rumors", &["data/rumors.json"]),
     ("sounds", &["audio/samples/", "data/instruments.json"]),
     ("sprites", &["data/sprites.json", "data/animations/", "graphics/sprites/", "graphics/menu_units/"]),

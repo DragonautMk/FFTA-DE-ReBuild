@@ -4,6 +4,7 @@ use crate::assets::{hex, read, write, Dataset};
 use gba_core::rom_data::ability_assets::{self, ListEdits};
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
+use gba_core::rom_data::rule_assets::{self, Rules};
 use gba_core::rom_data::progress_assets::{self, Progress};
 use gba_core::rom_data::random_item_assets::{self, RandomItems};
 use gba_core::rom_data::recruit_assets::{self, Recruits};
@@ -41,6 +42,7 @@ const STATUS_RULES_FILE: &str = "data/status_rules.json";
 const LAWS_FILE: &str = "data/laws.json";
 const PROGRESS_FILE: &str = "data/progress.json";
 const NEW_GAME_FILE: &str = "data/new_game.json";
+const RULES_FILE: &str = "data/rules.json";
 const RECRUITS_FILE: &str = "data/recruits.json";
 const RANDOM_ITEMS_FILE: &str = "data/random_items.json";
 const WORLD_MAP_FILE: &str = "data/world_map.json";
@@ -223,6 +225,7 @@ pub struct FolderEdits {
     pub laws: Laws,
     pub progress: Progress,
     pub new_game: NewGame,
+    pub rules: Rules,
     pub recruits: Recruits,
     pub random_items: RandomItems,
     pub world_map: WorldMap,
@@ -280,7 +283,7 @@ fn record_name(table: &RecordTable) -> String {
 
 /// Every file of an export, except the index.
 pub fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
-    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), NEW_GAME_FILE.into(), RECRUITS_FILE.into(), RANDOM_ITEMS_FILE.into(), WORLD_MAP_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into(), visual_effect_assets::FILE.into()];
+    let mut names = vec![ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), NEW_GAME_FILE.into(), RULES_FILE.into(), RECRUITS_FILE.into(), RANDOM_ITEMS_FILE.into(), WORLD_MAP_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into(), visual_effect_assets::FILE.into()];
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -399,6 +402,10 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
             let start = new_game_assets::export();
             let count = start.items.len() + 1;
             Ok((json(&SectionsFile { schema: new_game_assets::SCHEMA.into(), sections: start })?, count))
+        }
+        RULES_FILE => {
+            let file = SectionsFile { schema: rule_assets::SCHEMA.into(), sections: rule_assets::export() };
+            Ok((json(&file)?, rule_assets::COUNT))
         }
         RANDOM_ITEMS_FILE => {
             let items = dataset.random_items()?.export();
@@ -742,6 +749,8 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_sections(bytes, progress_assets::SCHEMA).map(|progress| edits.progress = progress)
         } else if name == NEW_GAME_FILE {
             read_sections(bytes, new_game_assets::SCHEMA).map(|start| edits.new_game = start)
+        } else if name == RULES_FILE {
+            read_sections(bytes, rule_assets::SCHEMA).map(|rules| edits.rules = rules)
         } else if name == RANDOM_ITEMS_FILE {
             read_sections(bytes, random_item_assets::SCHEMA).map(|items| edits.random_items = items)
         } else if name == WORLD_MAP_FILE {

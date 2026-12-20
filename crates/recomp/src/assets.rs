@@ -26,6 +26,7 @@ use gba_core::rom_data::metadata12::Metadata12;
 use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
+use gba_core::rom_data::rule_assets::{self, Rules};
 use gba_core::rom_data::progress_assets::{self, Progress};
 use gba_core::rom_data::random_item_assets::{self, RandomItems};
 use gba_core::rom_data::recruit_assets::{self, Recruits};
@@ -741,6 +742,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     };
     if edits.new_game != NewGame::default() {
         parts.push(new_game_assets::build(&edits.new_game, &mut extension));
+    }
+    if edits.rules != Rules::default() {
+        parts.push(rule_assets::build(&edits.rules, &mut extension));
     }
     if edits.random_items != RandomItems::default() {
         parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items, &mut extension)));

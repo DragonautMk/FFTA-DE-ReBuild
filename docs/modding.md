@@ -21,6 +21,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
+| Rules | 9 numbers | How much gil, AP and experience everybody gets, the chance of blows and critical blows, how strong the enemies that follow the clan are |
 | World map | 30 regions, 68 treasures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear |
 | Mission items | 127 | What they add in battle, which elements they help, who they attract |
 | Random rewards | 8 lists of 20 items | What a mission with a random item can give, and what the clans of the world map leave |
@@ -423,6 +424,22 @@ More gil and 20 Potions, in `data/new_game.json`:
 The file needs `api = 2` and changes only new games. The starting units are in battle `0028` of
 [`data/battles.json`](asset_pack.md#change-the-units-of-a-battle). [Details](asset_pack.md#a-new-game).
 
+### Easier or harder rules
+
+Twice the AP, half again the experience, and enemies three levels above the clan, in `data/rules.json`:
+
+```json
+{
+  "schema": "ffta-rules-1",
+  "mission_ap": 200,
+  "experience": 150,
+  "enemy_level": 3
+}
+```
+
+A field that you leave out stays as in the original. Enemies with a level of their own keep it. The file needs `api = 2`, and works at
+once in old saves. [All the fields](asset_pack.md#the-rules-of-the-game).
+
 ### The world map and its treasures
 
 Placing a region can leave a treasure in the towns and places around it. In `data/world_map.json`, Lutia Pass becomes a forest, and a place
@@ -659,7 +676,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
@@ -768,7 +785,7 @@ The game finds the areas of each mod from its files and shows them. `changes` le
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
 `abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
-`music`, `portraits`, `recruits`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`, `world_map`
+`music`, `portraits`, `recruits`, `rules`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`, `world_map`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how
 many times, even before you turn them on. **F1** and `recomp mods conflicts` name the values. Then choose the order, because the later mod wins.

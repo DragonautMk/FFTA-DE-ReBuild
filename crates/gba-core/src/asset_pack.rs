@@ -203,6 +203,12 @@ impl AssetPack {
         page(index) || page(index + length - 1)
     }
 
+    /// True where the pack has its own byte.
+    pub fn covers(&self, index: usize) -> bool {
+        let at = self.spans.partition_point(|s| s.offset as usize <= index);
+        self.touches(index, 1) && at > 0 && index < (self.spans[at - 1].offset + self.spans[at - 1].length) as usize
+    }
+
     /// One pack byte, or None where the pack leaves the base data in place.
     #[inline]
     pub fn byte(&self, index: usize) -> Option<u8> {
@@ -253,6 +259,12 @@ impl crate::MemMap {
     }
     pub fn asset_pack(&self) -> Option<&std::sync::Arc<AssetPack>> {
         self.asset_pack.as_ref()
+    }
+    /// True when the pack replaces the code at this guest address, or brings its own there.
+    /// A translation of the original code does not have it, so it must be interpreted.
+    #[inline]
+    pub fn code_changed(&self, address: u32) -> bool {
+        self.asset_pack.as_ref().is_some_and(|pack| address >> 25 == 4 && pack.covers((address & 0x01ff_ffff) as usize))
     }
     #[inline]
     pub(crate) fn packed(&self, index: usize, length: usize) -> bool {

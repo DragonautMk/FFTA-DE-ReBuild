@@ -332,10 +332,14 @@ fn version_1_ability_list_mod_still_loads() {
 }
 
 #[test]
-fn version_1_recruit_and_new_game_mods_still_load() {
+fn version_1_recruit_rules_and_new_game_mods_still_load() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     let start = read_edits(&fixtures.join("ffta-new-game-1")).unwrap().new_game;
     assert_eq!((start.gil, start.items["0001"]), (Some(800), 3));
+    let rules = read_edits(&fixtures.join("ffta-rules-1")).unwrap().rules;
+    assert_eq!((rules.mission_gil, rules.mission_ap, rules.experience, rules.enemy_experience), (Some(150), Some(200), Some(0), Some(50)));
+    assert_eq!((rules.hit_bonus, rules.enemy_hit_bonus, rules.critical_bonus), (Some(0), Some(5), Some(20)));
+    assert_eq!((rules.enemy_critical_bonus, rules.enemy_level), (Some(-10), Some(3)));
     let recruits = read_edits(&fixtures.join("ffta-recruits-1")).unwrap().recruits;
     let first = &recruits.lists["human"]["01"];
     assert_eq!((first.chance, first.level, first.job, first.character.as_deref()), (Some(20), Some(-1), Some(3), Some("none")));

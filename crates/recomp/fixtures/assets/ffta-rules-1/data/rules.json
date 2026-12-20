@@ -1,0 +1,12 @@
+{
+  "schema": "ffta-rules-1",
+  "mission_gil": 150,
+  "mission_ap": 200,
+  "experience": 0,
+  "enemy_experience": 50,
+  "hit_bonus": 0,
+  "enemy_hit_bonus": 5,
+  "critical_bonus": 20,
+  "enemy_critical_bonus": -10,
+  "enemy_level": 3
+}

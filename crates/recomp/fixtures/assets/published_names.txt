@@ -1315,6 +1315,15 @@ rumors.told_until = number at 05:0 width 16
 rumors.told_until_value = number x1 at 07:0 width 8
 new game file: gil
 new game file: items
+rules file: mission_gil
+rules file: mission_ap
+rules file: experience
+rules file: enemy_experience
+rules file: hit_bonus
+rules file: enemy_hit_bonus
+rules file: critical_bonus
+rules file: enemy_critical_bonus
+rules file: enemy_level
 recruits file: lists
 recruit: name
 recruit: chance
