@@ -1348,6 +1348,8 @@ rules file: move_cost
 rules file: enemy_move_cost
 rules file: action_cost
 rules file: enemy_action_cost
+rules file: fall_damage
+rules file: enemy_fall_damage
 recruits file: lists
 recruit: name
 recruit: chance

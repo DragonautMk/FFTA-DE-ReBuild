@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,424 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,426 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
    Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
@@ -599,6 +599,8 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 | `enemy_level` | Levels added to the units that follow the average level of the clan; the result stays from 1 to 50 | -49 to 49 | 0 |
 | `damage` | Percentage of the HP that blows and abilities of the player's units take, up to 999 | 0 to 1000 | 100 |
 | `enemy_damage` | The same for units that the computer plays | 0 to 1000 | 100 |
+| `fall_damage` | Percentage of the HP that a fall takes from the player's units | 0 to 1000 | 100 |
+| `enemy_fall_damage` | The same for units that the computer plays | 0 to 1000 | 100 |
 | `turn_mp` | MP that come back to the player's units when their turn starts | 0 to 999 | 5 |
 | `enemy_turn_mp` | The same for units that the computer plays | 0 to 999 | 5 |
 | `judge_points` | Percentage of the judge points that the player's units get for a defeat. Nobody has more than 10 | 0 to 1000 | 100 |
@@ -615,7 +617,8 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 - The original formula for experience is 10 points, and 2 more or less for each level of difference, from 1 to 100.
 - The chance to hit is that of Fight and of each effect of an ability, also of those that help: with -100 a cure fails too. What has chance 0
   from the start never hits. The chance on the screen does not count these points, as in the original.
-- `damage` counts for Fight, reactions, weapons thrown and the [effects](#effects-of-an-ability) that take HP. Healing and poison have their own rules; falls stay. The
+- The original fall takes one eighth of the maximum HP for each level of height beyond the jump of the unit plus one. The rule counts for the unit that falls, whoever pushed it. Units that the original protects from falls stay protected.
+- `damage` counts for Fight, reactions, weapons thrown and the [effects](#effects-of-an-ability) that take HP. Healing, poison and falls have their own rules. The
   forecast on the screen shows it, and the computer knows it when it chooses what to do.
 - The charge never goes below 0, so costs above 1000 in all change nothing more. With `move_cost` and `action_cost` 0 a unit that waits gains
   nothing over one that moves and acts.
@@ -2058,12 +2061,12 @@ action above. Hurl and shops were not tried.
 
 **Rules.** These numbers are in the code, so a pack that changes them replaces a few instructions where a call returns to and leads them to a routine
 of its own: `080488BC` for the rewards, `081322D6` for experience, `080A5F74` and `080A6716` for the chance to hit, `080A6014` for critical blows, `080CD38C`
-for the average level, `08133EC4` and `081357C8` for damage, `080967AE` for the MP of a turn and `080BF38E` for judge points. The program interprets changed code instead of using its translation. Only the places of changed rules are replaced.
+for the average level, `08133EC4` and `081357C8` for damage, `0813401A` in `08133FD4` for falls, `080967AE` for the MP of a turn and `080BF38E` for judge points. The program interprets changed code instead of using its translation. Only the places of changed rules are replaced.
 Seen in saved EUR games on Linux: 1,600 gil and 40 AP became 4,000 and 80, and then 16,000 and 400; a blow of Cid taught 70 points instead
 of 20 with 350%, and missed with -100; enemies learned 3 points instead of 1 with 300%, missed with -100, and took 100 HP instead of 63 with a
 sure critical blow; four enemies that follow the clan came at levels 24 to 26 instead of 19 to 21 with 5, and at 1 and 2 with -49.
 A spell took 464 HP instead of 232 with 200%, nothing with 0% and missed with -100; a blow of Cid left 1 HP with 50% where it won before; Cid got
-20 MP at each turn, and 5 judge points instead of 1 with 500%. `critical_bonus` of the player, the MP and the judge points of enemies and the
+20 MP at each turn, and 5 judge points instead of 1 with 500%. An enemy with 178 HP fell six levels: 66 HP, 33 with 50%, 0 with 0%, out with 300%. `critical_bonus` of the player, the MP and the judge points of enemies and the
 forecast on the screen were not tried.
 
 **World map.** Kinds at `083959A4`, treasures from `083958BC` to `08395978`, weights and chances of clans at `0871C740` and `0871C73C`.

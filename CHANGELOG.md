@@ -14,6 +14,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-20 — More rules for mods: damage, MP and judge points ([record](docs/changes/2026-12-20-mod-more-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change what a job requires ([record](docs/changes/2026-12-20-mod-job-requirements.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — A save with items of a removed mod still loads ([record](docs/changes/2026-12-20-mod-items-without-mod.json), [details](docs/changelog/2026-12.md))
+- 2026-12-20 — Mods can change the damage of falls ([record](docs/changes/2026-12-20-mod-fall-damage.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change what jobs wear and what enemies throw ([record](docs/changes/2026-12-20-mod-equipment.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Improve the partial EUR facing dispatcher candidate ([record](docs/changes/2026-12-20-improve-eur-facing-dispatcher-candidate.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Survey the EUR facing dispatcher and synthetic cases ([record](docs/changes/2026-12-19-survey-eur-facing-dispatcher.json), [details](docs/changelog/2026-12.md))

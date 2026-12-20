@@ -26,5 +26,7 @@
   "move_cost": 0,
   "enemy_move_cost": 100,
   "action_cost": 250,
-  "enemy_action_cost": 350
+  "enemy_action_cost": 350,
+  "fall_damage": 0,
+  "enemy_fall_damage": 250
 }

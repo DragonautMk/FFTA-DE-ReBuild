@@ -19,7 +19,7 @@ fn only_the_places_of_changed_rules_lead_to_the_routine() {
     assert_eq!(level.bytes, [0x00, 0x4b, 0x18, 0x47, 0xab, 0, 0, 9]);
     let word = |at: usize| i32::from_le_bytes(routine.bytes[at..at + 4].try_into().unwrap());
     let rules: Vec<_> = (0..RULES.len()).map(|i| word(ROUTINE.len() * 2 + i * 4)).collect();
-    assert_eq!(rules, [100, 100, 200, 100, 10, 0, 0, 0, -3, 100, 100, 5, 5, 100, 100, 100, 100, 100, 100, 100, 100, 500, 500, 200, 200, 300, 300]);
+    assert_eq!(rules, [100, 100, 200, 100, 10, 0, 0, 0, -3, 100, 100, 5, 5, 100, 100, 100, 100, 100, 100, 100, 100, 500, 500, 200, 200, 300, 300, 100, 100]);
 }
 
 #[test]
@@ -70,4 +70,5 @@ fn the_original_code_has_these_instructions() {
     // Both end with the call of 08002894.
     assert_eq!(codes(PLACES[12].0, 6), [0x4240, 0x1c3d, 0x355c, 0x8028, 0xf75f, 0xff21]);
     assert_eq!(codes(PLACES[13].0, 5), [0x1c3c, 0x345e, 0x8020, 0xf75f, 0xfe49]);
+    assert_eq!(codes(PLACES[14].0, 10), [0x1c01, 0x2003, 0x5620, 0x2800, 0xda00, 0x4240, 0x1a30, 0x4348, 0x0340, 0x1400]);
 }

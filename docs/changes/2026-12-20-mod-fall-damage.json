@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-fall-damage",
+  "title": "Mods can change the damage of falls",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/rules.json` has `fall_damage` and `enemy_fall_damage`: the percentage of the original damage that a fall does to the player's units and to units that the computer plays."
+  ],
+  "validation": [
+    "EUR game on Linux, headless: an enemy with 178 HP pushed down six levels lost 66 HP to the fall with 100%, 33 with 50%, none with 0%, and was knocked out with 300%. The blow itself took 5 HP each time.",
+    "Tests of the rules, also with the ROM, of the asset packs and of the published names passed."
+  ],
+  "limitations": [
+    "In game, two map cells were raised in memory to make the drop.",
+    "`fall_damage` of the player's units was not tried in game; the tests only check that it is read and written to the pack.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/rule_assets.rs",
+    "crates/gba-core/src/rom_data/rule_assets_tests.rs",
+    "crates/recomp/fixtures/assets/ffta-rules-1/data/rules.json",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets_tests.rs",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

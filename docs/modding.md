@@ -22,7 +22,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
-| Rules | 27 numbers | How much gil, AP, experience, MP and judge points everybody gets, the chance of blows and critical blows, how much they hurt, how much healing, Regen and Poison count, how soon a unit has its next turn, the level of the enemies that follow the clan |
+| Rules | 29 numbers | How much gil, AP, experience, MP and judge points everybody gets, the chance of blows and critical blows, how much they and falls hurt, how much healing, Regen and Poison count, how soon a unit has its next turn, the level of the enemies that follow the clan |
 | World map | 30 regions, 68 treasures, 30 places, 45 roads, 4 pictures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear, the position of the places, the roads, the drawing and the colors of the map |
 | Mission items | 127 | What they add in battle, which elements they help, who they attract |
 | Equipment | 34 sets of 28 types | Which weapons and armor each job can wear |

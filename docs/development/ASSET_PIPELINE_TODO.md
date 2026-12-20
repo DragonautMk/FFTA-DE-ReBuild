@@ -152,7 +152,7 @@ in game.
 - [x] **Equipment of jobs:** `data/equipment.json`, the types of items of 34 sets, and the lists of thrown items in `data/random_items.json`. Seen in
   game. [Format](../asset_pack.md#what-jobs-can-wear).
 - [x] **Requirements of jobs:** `data/job_requirements.json`. Seen in the menu Change Jobs. [Format](../asset_pack.md#what-a-job-requires).
-- [x] **Rules:** `data/rules.json`: gil and AP of missions, experience, chances of blows and critical blows, damage, healing, Regen, Poison, cost of turns, MP, judge points, level of the enemies that follow
+- [x] **Rules:** `data/rules.json`: gil and AP of missions, experience, chances of blows and critical blows, damage, falls, healing, Regen, Poison, cost of turns, MP, judge points, level of the enemies that follow
   the clan. Seen in game. [Format](../asset_pack.md#the-rules-of-the-game).
 - [x] **World map:** `data/world_map.json`: kinds of the regions, places where they go by themselves, treasures, weights and chances of
   clans, position of the places and roads. The picture of the map is in `graphics/world_map/`. Seen in game, except weights and chances.
@@ -232,7 +232,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,424 published names](../asset_pack.md#compatibility-rules).
+  [1,426 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 
