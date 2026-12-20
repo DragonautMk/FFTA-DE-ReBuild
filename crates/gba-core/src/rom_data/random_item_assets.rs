@@ -1,14 +1,20 @@
 //! Editable lists of the random items that missions give: `random_1` to `random_7` and
-//! `random_mythril` of `data/missions.json`, and what clans on the map leave. Format: docs/asset_pack.md.
+//! `random_mythril` of `data/missions.json`, what clans on the map leave and what units of the
+//! computer throw. Format: docs/asset_pack.md.
 use super::record_assets::changed_runs;
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const SCHEMA: &str = "ffta-random-items-1";
-/// 080D3704 draws one of the places when it offers the mission.
+/// 080D3704 draws one of the places when it offers the mission. 080D6A88 draws from the lists of
+/// thrown items, one for every five levels of who throws.
 pub const SOURCE: u32 = 0x6e_900c;
-const LISTS: [&str; 8] = ["random_1", "random_2", "random_3", "random_4", "random_5", "random_6", "random_7", "random_mythril"];
+const LISTS: [&str; 18] = [
+    "random_1", "random_2", "random_3", "random_4", "random_5", "random_6", "random_7", "random_mythril",
+    "thrown_from_level_01", "thrown_from_level_05", "thrown_from_level_10", "thrown_from_level_15", "thrown_from_level_20",
+    "thrown_from_level_25", "thrown_from_level_30", "thrown_from_level_35", "thrown_from_level_40", "thrown_from_level_45",
+];
 const PLACES: usize = 20;
 const LAST_ITEM: u16 = 375;
 
@@ -37,7 +43,6 @@ pub struct RandomItems {
 pub struct Table(Vec<u8>);
 
 impl Table {
-    /// Other lists follow these.
     pub fn new(bytes: &[u8]) -> Result<Self, String> {
         let bytes = bytes.get(..LISTS.len() * PLACES * 2);
         Ok(Self(bytes.ok_or("The dataset has no random items; extract the European ROM again")?.to_vec()))
@@ -107,12 +112,13 @@ mod tests {
     #[test]
     fn a_place_holds_an_item() {
         let export = table().export();
-        assert_eq!((export.lists.len(), export.lists["random_mythril"].len()), (8, 20));
+        assert_eq!((export.lists.len(), export.lists["random_mythril"].len()), (18, 20));
         assert_eq!(table().build(&export, &mut Extension::default()).unwrap(), []);
-        let segments = build(json!({"random_1": {"20": 8}, "random_mythril": {"01": 375}})).unwrap();
+        let segments = build(json!({"random_1": {"20": 8}, "random_mythril": {"01": 375}, "thrown_from_level_45": {"20": 8}})).unwrap();
         assert_eq!(segments, [
             Segment { offset: SOURCE + 38, bytes: vec![8] },
             Segment { offset: SOURCE + 280, bytes: vec![0x77, 1] },
+            Segment { offset: SOURCE + 718, bytes: vec![8] },
         ]);
     }
     #[test]

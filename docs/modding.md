@@ -21,10 +21,11 @@ that release: a mod that loads today keeps loading in later versions.
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
-| Rules | 9 numbers | How much gil, AP and experience everybody gets, the chance of blows and critical blows, how strong the enemies that follow the clan are |
+| Rules | 15 numbers | How much gil, AP, experience, MP and judge points everybody gets, the chance of blows and critical blows, how much they hurt, the level of the enemies that follow the clan |
 | World map | 30 regions, 68 treasures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear |
 | Mission items | 127 | What they add in battle, which elements they help, who they attract |
-| Random rewards | 8 lists of 20 items | What a mission with a random item can give, and what the clans of the world map leave |
+| Equipment | 34 sets of 28 types | Which weapons and armor each job can wear |
+| Random items | 18 lists of 20 items | What a mission with a random item can give, what the clans of the world map leave and what enemies throw |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
 | Animations | 3,070 actions of 245 sprites | Another order, speed or position of the frames, new frames, new poses |
@@ -424,6 +425,26 @@ More gil and 20 Potions, in `data/new_game.json`:
 The file needs `api = 2` and changes only new games. The starting units are in battle `0028` of
 [`data/battles.json`](asset_pack.md#change-the-units-of-a-battle). [Details](asset_pack.md#a-new-game).
 
+### Weapons for another job
+
+Soldiers can use guns, in `data/equipment.json`:
+
+```json
+{
+  "schema": "ffta-equipment-1",
+  "sets": { "01": { "types": { "gun": true } } }
+}
+```
+
+The Soldier has no pictures for a gun and would vanish while firing; `recomp assets check` warns about it. Lend it those of its sword, in `data/animations/0000.json`, where `0000` is the
+`sprite` of the job:
+
+```json
+{ "schema": "ffta-animations-1", "actions": { "28": { "same_as": "21" } } }
+```
+
+The file `data/equipment.json` needs `api = 2`. [The sets and the numbers of the actions](asset_pack.md#what-jobs-can-wear).
+
 ### Easier or harder rules
 
 Twice the AP, half again the experience, and enemies three levels above the clan, in `data/rules.json`:
@@ -676,7 +697,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job), in the area `jobs`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

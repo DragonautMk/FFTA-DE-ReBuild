@@ -1,0 +1,6 @@
+{
+  "schema": "ffta-equipment-1",
+  "sets": {
+    "01": { "name": "Soldier", "types": { "gun": true, "sword": false } }
+  }
+}

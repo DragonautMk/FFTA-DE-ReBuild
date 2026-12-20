@@ -1,4 +1,4 @@
-//! Editable numbers of the rules: rewards, experience, chances and the level of enemies.
+//! Editable numbers of the rules: rewards, experience, chances, damage, MP and the level of enemies.
 //! They sit in the original code, so a few places of it lead to the routine below. Those places
 //! are where a call returns to: the program always looks there whether a mod changed the code.
 //! Format: docs/asset_pack.md.
@@ -35,6 +35,21 @@ pub struct Rules {
     /// Levels added to whoever follows the average of the clan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_level: Option<i32>,
+    /// Percentages of the HP that blows and abilities take.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enemy_damage: Option<i32>,
+    /// MP that come back when a turn starts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_mp: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enemy_turn_mp: Option<i32>,
+    /// Percentages of the judge points for a defeat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub judge_points: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enemy_judge_points: Option<i32>,
 }
 
 struct Rule {
@@ -42,33 +57,44 @@ struct Rule {
     original: i32,
     least: i32,
     most: i32,
-    place: usize,
+    places: &'static [usize],
 }
-const fn rule(name: &'static str, original: i32, least: i32, most: i32, place: usize) -> Rule {
-    Rule { name, original, least, most, place }
+const fn rule(name: &'static str, original: i32, least: i32, most: i32, places: &'static [usize]) -> Rule {
+    Rule { name, original, least, most, places }
 }
 pub const COUNT: usize = RULES.len();
 /// In the order of the fields and of the words that the routine reads.
-const RULES: [Rule; 9] = [
-    rule("mission_gil", 100, 0, MOST_PERCENT, 0),
-    rule("mission_ap", 100, 0, MOST_PERCENT, 0),
-    rule("experience", 100, 0, MOST_PERCENT, 1),
-    rule("enemy_experience", 100, 0, MOST_PERCENT, 1),
-    rule("hit_bonus", 10, -100, 100, 2),
-    rule("enemy_hit_bonus", 0, -100, 100, 2),
-    rule("critical_bonus", 0, -100, 100, 3),
-    rule("enemy_critical_bonus", 0, -100, 100, 3),
-    rule("enemy_level", 0, -49, 49, 4),
+const RULES: [Rule; 15] = [
+    rule("mission_gil", 100, 0, MOST_PERCENT, &[0]),
+    rule("mission_ap", 100, 0, MOST_PERCENT, &[0]),
+    rule("experience", 100, 0, MOST_PERCENT, &[1]),
+    rule("enemy_experience", 100, 0, MOST_PERCENT, &[1]),
+    rule("hit_bonus", 10, -100, 100, &[2, 7]),
+    rule("enemy_hit_bonus", 0, -100, 100, &[2, 7]),
+    rule("critical_bonus", 0, -100, 100, &[3]),
+    rule("enemy_critical_bonus", 0, -100, 100, &[3]),
+    rule("enemy_level", 0, -49, 49, &[4]),
+    rule("damage", 100, 0, MOST_PERCENT, &[5, 6]),
+    rule("enemy_damage", 100, 0, MOST_PERCENT, &[5, 6]),
+    rule("turn_mp", 5, 0, 999, &[8]),
+    rule("enemy_turn_mp", 5, 0, 999, &[8]),
+    rule("judge_points", 100, 0, MOST_PERCENT, &[9]),
+    rule("enemy_judge_points", 100, 0, MOST_PERCENT, &[9]),
 ];
 
 /// A place of the original code: its offset and the part of the routine it leads to. The routine
 /// does what the replaced instructions did. No jump of the original code leads between them.
-const PLACES: [(u32, u32); 5] = [
+const PLACES: [(u32, u32); 10] = [
     (0x0004_88bc, 0x00), // the gil and AP of a mission or battle, before they are shown
     (0x0013_22d6, 0x34), // the experience of an action, from the two levels
     (0x000a_5f74, 0x6e), // the chance to hit
     (0x000a_6014, 0x82), // the chance of a critical blow
     (0x000c_d38c, 0xaa), // the average level of the clan for a new unit
+    (0x0013_3ec4, 0xc4), // the damage of a blow
+    (0x0013_57c8, 0xd8), // the amount of an effect
+    (0x000a_6716, 0xf8), // the chance of an effect
+    (0x0009_67ae, 0x10c), // the MP at the start of a turn
+    (0x000b_f38e, 0x12a), // the judge points of an action
 ];
 
 impl Rules {
@@ -83,14 +109,19 @@ impl Rules {
             self.critical_bonus,
             self.enemy_critical_bonus,
             self.enemy_level,
+            self.damage,
+            self.enemy_damage,
+            self.turn_mp,
+            self.enemy_turn_mp,
+            self.judge_points,
+            self.enemy_judge_points,
         ]
     }
 }
 
 pub fn export() -> Rules {
-    let [mission_gil, mission_ap, experience, enemy_experience, hit_bonus, enemy_hit_bonus, critical_bonus, enemy_critical_bonus, enemy_level] =
-        RULES.map(|rule| Some(rule.original));
-    Rules { mission_gil, mission_ap, experience, enemy_experience, hit_bonus, enemy_hit_bonus, critical_bonus, enemy_critical_bonus, enemy_level }
+    let values = RULES.iter().map(|rule| (rule.name.to_string(), rule.original.into()));
+    serde_json::from_value(serde_json::Value::Object(values.collect())).expect("each rule is a field")
 }
 
 pub fn build(edits: &Rules, out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
@@ -102,7 +133,7 @@ pub fn build(edits: &Rules, out: &mut Extension) -> Result<Vec<Segment>, Vec<Str
         if !(rule.least..=rule.most).contains(&value) {
             errors.push(format!("data/rules.json: {} must be a number from {} to {}", rule.name, rule.least, rule.most));
         }
-        places[rule.place] |= value != rule.original;
+        rule.places.iter().for_each(|&place| places[place] |= value != rule.original);
         bytes.extend(value.to_le_bytes());
     }
     if !errors.is_empty() {
@@ -126,7 +157,7 @@ pub fn build(edits: &Rules, out: &mut Extension) -> Result<Vec<Segment>, Vec<Str
 }
 
 /// The words after the rules: limits, where the original code goes on, and its routines.
-const WORDS: [u32; 9] = [
+const WORDS: [u32; 16] = [
     999_999,     // most gil
     0x0804_88c5, // next of a reward
     0x080c_bb99, // is an enemy
@@ -136,24 +167,31 @@ const WORDS: [u32; 9] = [
     0x0800_2869, // random number
     0x080c_d397, // next of a level
     0x0814_607d, // divide
+    999,         // most damage
+    0x0813_2fe1, // kind of effect
+    0x0813_3ecd, // next of a strike
+    0x0813_57d1, // next of an amount
+    0x080a_6725, // next of an ability
+    0x0809_67b9, // next of a turn
+    0x080b_f399, // next of judge points
 ];
 
 #[rustfmt::skip]
-const ROUTINE: [u16; 114] = [
+const ROUTINE: [u16; 226] = [
     // reward: 0x0
     0xb401, // push {r0}
     0x6828, // ldr r0, [r5]
-    0x4937, // ldr r1, =mission_gil
-    0xf000, 0xf85d, // bl percent
-    0x493f, // ldr r1, =most gil
+    0x496f, // ldr r1, =mission_gil
+    0xf000, 0xf8cc, // bl percent
+    0x497d, // ldr r1, =most gil
     0x4288, // cmp r0, r1
     0xd900, // bls gil
     0x0008, // mov r0, r1
     // gil: 0x12
     0x6028, // str r0, [r5]
     0x8820, // ldrh r0, [r4]
-    0x4934, // ldr r1, =mission_ap
-    0xf000, 0xf854, // bl percent
+    0x496c, // ldr r1, =mission_ap
+    0xf000, 0xf8c3, // bl percent
     0x2863, // cmp r0, #99
     0xd900, // bls ap
     0x2063, // mov r0, #99
@@ -162,7 +200,7 @@ const ROUTINE: [u16; 114] = [
     0xbc01, // pop {r0}
     0x0600, // lsl r0, r0, #24
     0x0e00, // lsr r0, r0, #24
-    0x4b38, // ldr r3, =next of a reward
+    0x4b76, // ldr r3, =next of a reward
     0x2803, // cmp r0, #3
     0xd000, // beq nothing
     0x3306, // add r3, #6
@@ -181,16 +219,16 @@ const ROUTINE: [u16; 114] = [
     0x2464, // mov r4, #100
     // most: 0x46
     0x0030, // mov r0, r6
-    0x4b31, // ldr r3, =is an enemy
-    0xf000, 0xf84a, // bl go
+    0x4b6f, // ldr r3, =is an enemy
+    0xf000, 0xf8b9, // bl go
     0x2800, // cmp r0, #0
-    0x4926, // ldr r1, =experience of the clan
+    0x495e, // ldr r1, =experience of the clan
     0xd000, // beq clan
-    0x4926, // ldr r1, =enemy_experience
+    0x495e, // ldr r1, =enemy_experience
     // clan: 0x56
     0x0020, // mov r0, r4
     0x000c, // mov r4, r1
-    0xf000, 0xf833, // bl percent
+    0xf000, 0xf8a2, // bl percent
     0x2800, // cmp r0, #0
     0xd102, // bne some
     0x2c00, // cmp r4, #0
@@ -198,41 +236,41 @@ const ROUTINE: [u16; 114] = [
     0x2001, // mov r0, #1
     // some: 0x68
     0x0005, // mov r5, r0
-    0x4b2a, // ldr r3, =next of experience
+    0x4b68, // ldr r3, =next of experience
     0x4718, // bx r3
     // hit: 0x6e
     0x0600, // lsl r0, r0, #24
-    0x4920, // ldr r1, =hit_bonus
+    0x4958, // ldr r1, =hit_bonus
     0xd000, // beq own hit
-    0x4920, // ldr r1, =enemy_hit_bonus
+    0x4958, // ldr r1, =enemy_hit_bonus
     // own hit: 0x76
     0x1860, // add r0, r4, r1
-    0xf000, 0xf82c, // bl chance
+    0xf000, 0xf89b, // bl chance
     0x0005, // mov r5, r0
-    0x4b26, // ldr r3, =next of a hit
+    0x4b64, // ldr r3, =next of a hit
     0x4718, // bx r3
     // critical: 0x82
     0x0005, // mov r5, r0
     0x4649, // mov r1, r9
     0x6808, // ldr r0, [r1]
     0x6800, // ldr r0, [r0]
-    0x4b21, // ldr r3, =is an enemy
-    0xf000, 0xf829, // bl go
+    0x4b5f, // ldr r3, =is an enemy
+    0xf000, 0xf898, // bl go
     0x2800, // cmp r0, #0
-    0x491a, // ldr r1, =critical_bonus
+    0x4952, // ldr r1, =critical_bonus
     0xd000, // beq own blow
-    0x491a, // ldr r1, =enemy_critical_bonus
+    0x4952, // ldr r1, =enemy_critical_bonus
     // own blow: 0x98
     0x1868, // add r0, r5, r1
-    0xf000, 0xf81b, // bl chance
+    0xf000, 0xf88a, // bl chance
     0x0005, // mov r5, r0
     0x4649, // mov r1, r9
     0x6808, // ldr r0, [r1]
     0x6800, // ldr r0, [r0]
-    0x4b1d, // ldr r3, =next of a critical
+    0x4b5b, // ldr r3, =next of a critical
     0x4718, // bx r3
     // level: 0xaa
-    0x4916, // ldr r1, =enemy_level
+    0x494e, // ldr r1, =enemy_level
     0x1844, // add r4, r0, r1
     0x2c01, // cmp r4, #1
     0xda00, // bge one
@@ -242,30 +280,151 @@ const ROUTINE: [u16; 114] = [
     0xdd00, // ble fifty
     0x2432, // mov r4, #50
     // fifty: 0xba
-    0x4b19, // ldr r3, =random number
-    0xf000, 0xf811, // bl go
-    0x4b18, // ldr r3, =next of a level
+    0x4b57, // ldr r3, =random number
+    0xf000, 0xf880, // bl go
+    0x4b56, // ldr r3, =next of a level
     0x4718, // bx r3
-    // percent: 0xc4
+    // strike: 0xc4
+    0x0004, // mov r4, r0
+    0x0030, // mov r0, r6
+    0xf000, 0xf851, // bl harm
+    0x0030, // mov r0, r6
+    0x4b57, // ldr r3, =next of a strike
+    0x2c00, // cmp r4, #0
+    0xdc00, // bgt struck
+    0x3314, // add r3, #20
+    // struck: 0xd6
+    0x4718, // bx r3
+    // amount: 0xd8
+    0x4344, // mul r4, r0
+    0x4b53, // ldr r3, =kind of effect
+    0xf000, 0xf870, // bl go
+    0x0600, // lsl r0, r0, #24
+    0x0e00, // lsr r0, r0, #24
+    0x2801, // cmp r0, #1
+    0xd104, // bne not HP
+    0xb401, // push {r0}
+    0x6828, // ldr r0, [r5]
+    0xf000, 0xf83f, // bl harm
+    0xbc01, // pop {r0}
+    // not HP: 0xf2
+    0x0600, // lsl r0, r0, #24
+    0x4b4e, // ldr r3, =next of an amount
+    0x4718, // bx r3
+    // ability: 0xf8
+    0x0600, // lsl r0, r0, #24
+    0x4936, // ldr r1, =hit_bonus
+    0xd000, // beq own ability
+    0x4936, // ldr r1, =enemy_hit_bonus
+    // own ability: 0x100
+    0x1860, // add r0, r4, r1
+    0xf000, 0xf856, // bl chance
+    0x0004, // mov r4, r0
+    0x4b4a, // ldr r3, =next of an ability
+    0x4718, // bx r3
+    // turn: 0x10c
+    0x0004, // mov r4, r0
+    0x4643, // mov r3, r8
+    0x6858, // ldr r0, [r3, #4]
+    0x6800, // ldr r0, [r0]
+    0x4b3c, // ldr r3, =is an enemy
+    0xf000, 0xf853, // bl go
+    0x2800, // cmp r0, #0
+    0x4934, // ldr r1, =turn_mp
+    0xd000, // beq own turn
+    0x4934, // ldr r1, =enemy_turn_mp
+    // own turn: 0x122
+    0x1864, // add r4, r4, r1
+    0x0424, // lsl r4, r4, #16
+    0x4b44, // ldr r3, =next of a turn
+    0x4718, // bx r3
+    // judge points: 0x12a
+    0xb4b0, // push {r4, r5, r7}
+    0x0035, // mov r5, r6
+    0x0030, // mov r0, r6
+    0x306e, // add r0, #110
+    0x7807, // ldrb r7, [r0]
+    // each: 0x134
+    0x2f00, // cmp r7, #0
+    0xd012, // beq all
+    0x6828, // ldr r0, [r5]
+    0x6800, // ldr r0, [r0]
+    0x4b32, // ldr r3, =is an enemy
+    0xf000, 0xf83f, // bl go
+    0x2800, // cmp r0, #0
+    0x492c, // ldr r1, =judge_points
+    0xd000, // beq own points
+    0x492c, // ldr r1, =enemy_judge_points
+    // own points: 0x14a
+    0x7928, // ldrb r0, [r5, #4]
+    0xf000, 0xf829, // bl percent
+    0x280a, // cmp r0, #10
+    0xd900, // bls ten
+    0x200a, // mov r0, #10
+    // ten: 0x156
+    0x7128, // strb r0, [r5, #4]
+    0x3508, // add r5, #8
+    0x3f01, // sub r7, #1
+    0xe7ea, // b each
+    // all: 0x15e
+    0xbcb0, // pop {r4, r5, r7}
+    0x0030, // mov r0, r6
+    0x306e, // add r0, #110
+    0x2178, // mov r1, #120
+    0x1989, // add r1, r1, r6
+    0x468a, // mov r10, r1
+    0x4b34, // ldr r3, =next of judge points
+    0x4718, // bx r3
+    // harm: 0x16e
+    0xb500, // push {lr}
+    0x2c00, // cmp r4, #0
+    0xdd14, // ble no harm
+    0x4b24, // ldr r3, =is an enemy
+    0xf000, 0xf823, // bl go
+    0x2800, // cmp r0, #0
+    0x491a, // ldr r1, =damage
+    0xd000, // beq own harm
+    0x491a, // ldr r1, =enemy_damage
+    // own harm: 0x182
+    0x0020, // mov r0, r4
+    0x000c, // mov r4, r1
+    0xf000, 0xf80c, // bl percent
+    0x2800, // cmp r0, #0
+    0xd102, // bne some harm
+    0x2c00, // cmp r4, #0
+    0xd000, // beq some harm
+    0x2001, // mov r0, #1
+    // some harm: 0x194
+    0x4923, // ldr r1, =most damage
+    0x4288, // cmp r0, r1
+    0xd900, // bls not too much
+    0x0008, // mov r0, r1
+    // not too much: 0x19c
+    0x0004, // mov r4, r0
+    // no harm: 0x19e
+    0xbc08, // pop {r3}
+    0x4718, // bx r3
+    // percent: 0x1a2
     0xb500, // push {lr}
     0x4348, // mul r0, r1
     0x2164, // mov r1, #100
-    0x4b17, // ldr r3, =divide
+    0x4b1d, // ldr r3, =divide
     0xf000, 0xf809, // bl go
     0xbc08, // pop {r3}
     0x4718, // bx r3
-    // chance: 0xd4
+    // chance: 0x1b2
     0x2800, // cmp r0, #0
     0xda00, // bge not below
     0x2000, // mov r0, #0
-    // not below: 0xda
+    // not below: 0x1b8
     0x2864, // cmp r0, #100
     0xdd00, // ble not above
     0x2064, // mov r0, #100
-    // not above: 0xe0
+    // not above: 0x1be
     0x4770, // bx lr
-    // go: 0xe2
+    // go: 0x1c0
     0x4718, // bx r3
+    0x46c0, // nop
 ];
 
 #[cfg(test)]

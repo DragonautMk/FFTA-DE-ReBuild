@@ -166,7 +166,8 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `never_turns` | The sprite always shows the same side. On two totemas, Box, Statue and Sphere |
 | `movement_mode`, `movement_class` | [How the unit crosses the map](#movement) |
 | `clan_palette`, `enemy_palette` | `blue`, `red` or `green`: the [palette](#change-a-unit-palette) of the job's sprite on each side |
-| `equipment_set`, `job_requirement` | Rows of other tables |
+| `equipment_set` | What the job can wear: a set of [`data/equipment.json`](#what-jobs-can-wear), 0 for nothing |
+| `job_requirement` | Row of another table |
 
 `growth_*` counts tenths of a point per level: 84 gives 8 points and a 40% chance of one more.
 
@@ -557,12 +558,20 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 | `critical_bonus` | Points added to the chance of a critical blow of the player's units | -100 to 100 | 0 |
 | `enemy_critical_bonus` | The same for units that the computer plays | -100 to 100 | 0 |
 | `enemy_level` | Levels added to the units that follow the average level of the clan; the result stays from 1 to 50 | -49 to 49 | 0 |
+| `damage` | Percentage of the HP that blows and abilities of the player's units take, up to 999 | 0 to 1000 | 100 |
+| `enemy_damage` | The same for units that the computer plays | 0 to 1000 | 100 |
+| `turn_mp` | MP that come back to the player's units when their turn starts | 0 to 999 | 5 |
+| `enemy_turn_mp` | The same for units that the computer plays | 0 to 999 | 5 |
+| `judge_points` | Percentage of the judge points that the player's units get for a defeat. Nobody has more than 10 | 0 to 1000 | 100 |
+| `enemy_judge_points` | The same for units that the computer plays | 0 to 1000 | 100 |
 
-- Percentages round down, but an action that teaches something teaches at least 1 point, unless the percentage is 0.
+- Percentages round down, but an action that teaches something teaches at least 1 point and one that hurts takes at least 1 HP, unless the
+  percentage is 0.
 - The original formula for experience is 10 points, and 2 more or less for each level of difference, from 1 to 100.
-- The chance to hit is that of Fight and of the abilities that strike like it. Magic and statuses have a chance of their own, in
-  [`data/effects.json`](#effects-of-an-ability). Nothing hits with chance 0. The chance on the screen does not count these points, as
-  in the original.
+- The chance to hit is that of Fight and of each effect of an ability, also of those that help: with -100 a cure fails too. What has chance 0
+  from the start never hits. The chance on the screen does not count these points, as in the original.
+- `damage` counts for Fight, reactions, weapons thrown and the [effects](#effects-of-an-ability) that take HP. Healing, poison and falls stay. The
+  forecast on the screen shows it, and the computer knows it when it chooses what to do.
 - `enemy_level` counts for the units with `level` 0 in [`data/battles.json`](#change-the-units-of-a-battle), guests too. Units with a level of
   their own keep it, and so do those already created when you load a save.
 - Two mods that set the same field follow the [order of the list](modding.md): the later wins.
@@ -702,6 +711,38 @@ on a mission. Entry N is item N + 375, with its name in entry N + 498 of `string
   The export does not show it. Use it instead of those flags, which would also change the shops.
 - The item is drawn when the battle is won, so a mod works at once in old saves. Of two mods that set the list, the later wins.
 
+`thrown_from_level_01` to `thrown_from_level_45` are ten more lists of 20 places: what units throw with Throw and Hurl when the computer plays
+them. Each list counts from that level of the unit up to the next list; `thrown_from_level_05` is for levels 5 to 9. An enemy throws any item of
+the list without owning it. A unit of the player that the computer moves throws it only if the bag has one to spare.
+
+### What jobs can wear
+
+`data/equipment.json`, schema `ffta-equipment-1`, came with mod API 2. It has 34 sets, `01` to `34`, and each job names its set with
+`equipment_set` in `data/jobs.json`:
+
+```json
+{
+  "schema": "ffta-equipment-1",
+  "sets": { "01": { "types": { "gun": true, "shield": false } } }
+}
+```
+
+- `types` says whether the jobs of the set can wear each [type of item](#change-an-item). Types that you leave out stay as they are.
+- `name` is a label with the jobs. Those named together share the set: Soldier and Official, or the White Mages of three races. Give a job another
+  number in `data/jobs.json` to change it alone.
+- `ribbon` is missing because the game decides it by race: all viera and nobody else. Three pieces of clothing and hats also stay for viera only.
+- What a unit already wears stays on until the player changes it. The units of battles wear what `data/battles.json` says, without this check.
+- **A weapon needs pictures.** A unit whose sprite has no action for that kind of weapon attacks as usual, but is not drawn during the attack. Give
+  it one, for example the way it holds a sword, in the [animations](#change-an-animation) of its sprite. With this in
+  `data/animations/0000.json`, the Soldier fires a gun:
+
+```json
+{ "schema": "ffta-animations-1", "actions": { "28": { "same_as": "21" } } }
+```
+
+`recomp assets check` names the jobs and characters that your mod leaves without the pictures for a weapon. It does not look at the weapons
+that you put in the hands of single units in battles.
+
 ### Story characters
 
 `data/characters.json` holds the people of the story, from Marche (`0002`) to the Cid who joins the
@@ -757,7 +798,6 @@ The list in the code is `omitted` in `crates/gba-core/src/rom_data/record_assets
 | Progress | Three bytes after each dispatch chance | No known code reads them |
 | Mission items | Byte `08`, on three items; byte `0f`, on two items | No known code reads them |
 | Mission items | Item number and name entry | Identity of the record; text format |
-| Random items | 10 more rows of 20 items at `086E914C` | Chosen by level for computer-controlled units, by `080D6A88`: what they throw with Throw and Hurl (`080C6020`) |
 
 ## Change what jobs and items teach
 
@@ -1886,13 +1926,20 @@ Other lists and characters were not tried with an edit.
 small routine that `080097F0` calls and that gives the new list. Seen from the start of a new EUR game on Linux, with translated code and with
 the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
 
+**Equipment and thrown items.** Masks at `086E0B44`, one bit for each type of item, read by `080CE5F0`, `080CEE98` and `080CEFD8`. Lists of thrown
+items at `086E914C`, read by `080D6A88`. Seen in saved EUR games on Linux: Cid, a Judgemaster, took a Short Sword that the menu showed in gray
+before. Ninja of level 25 and more threw what the list had, for 90 and 222 HP. A Soldier with a gun was not drawn while it fired, and was with the
+action above. Hurl and shops were not tried.
+
 **Rules.** These numbers are in the code, so a pack that changes them replaces a few instructions where a call returns to and leads them to a routine
-of its own: `080488BC` for the rewards, `081322D6` for experience, `080A5F74` for the chance to hit, `080A6014` for critical blows and `080CD38C` for
-the average level. The program interprets changed code instead of using its translation. Only the places of changed rules are replaced.
+of its own: `080488BC` for the rewards, `081322D6` for experience, `080A5F74` and `080A6716` for the chance to hit, `080A6014` for critical blows, `080CD38C`
+for the average level, `08133EC4` and `081357C8` for damage, `080967AE` for the MP of a turn and `080BF38E` for judge points. The program interprets changed code instead of using its translation. Only the places of changed rules are replaced.
 Seen in saved EUR games on Linux: 1,600 gil and 40 AP became 4,000 and 80, and then 16,000 and 400; a blow of Cid taught 70 points instead
 of 20 with 350%, and missed with -100; enemies learned 3 points instead of 1 with 300%, missed with -100, and took 100 HP instead of 63 with a
 sure critical blow; four enemies that follow the clan came at levels 24 to 26 instead of 19 to 21 with 5, and at 1 and 2 with -49.
-`critical_bonus` of the player was not tried.
+A spell took 464 HP instead of 232 with 200%, nothing with 0% and missed with -100; a blow of Cid left 1 HP with 50% where it won before; Cid got
+20 MP at each turn, and 5 judge points instead of 1 with 500%. `critical_bonus` of the player, the MP and the judge points of enemies and the
+forecast on the screen were not tried.
 
 **World map.** Kinds at `083959A4`, treasures from `083958BC` to `08395978`, weights and chances of clans at `0871C740` and `0871C73C`.
 `0803C428` chooses the treasures, `0803BB54` gives the item and `080D3228` adds clans. In a saved EUR game on Linux, White Flowers with

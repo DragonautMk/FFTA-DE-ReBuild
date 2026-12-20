@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "sprite_animations.rs"]
 mod animations;
-pub use animations::{file_name as animation_name, Action, Actions, Animations, Step, FOLDER as ANIMATIONS_FOLDER, SCHEMA as ANIMATIONS_SCHEMA};
+pub use animations::{attack_actions, file_name as animation_name, Action, Actions, Animations, Step, FOLDER as ANIMATIONS_FOLDER, SCHEMA as ANIMATIONS_SCHEMA};
 
 pub const SCHEMA: &str = "ffta-sprites-1";
 pub const COUNT: usize = 248;

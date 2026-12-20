@@ -8,5 +8,11 @@
   "enemy_hit_bonus": 5,
   "critical_bonus": 20,
   "enemy_critical_bonus": -10,
-  "enemy_level": 3
+  "enemy_level": 3,
+  "damage": 110,
+  "enemy_damage": 90,
+  "turn_mp": 10,
+  "enemy_turn_mp": 0,
+  "judge_points": 300,
+  "enemy_judge_points": 20
 }

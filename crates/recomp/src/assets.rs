@@ -24,6 +24,8 @@ use gba_core::rom_data::conditional_records8::Records8;
 use gba_core::rom_data::records4::Records4;
 use gba_core::rom_data::metadata12::Metadata12;
 use gba_core::rom_data::indexed_records16::IndexedRecords16;
+use gba_core::rom_data::conditional_property_masks::Masks;
+use gba_core::rom_data::equipment_assets::{self, Equipment, Wearer};
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
 use gba_core::rom_data::rule_assets::{self, Rules};
@@ -175,6 +177,24 @@ impl Dataset {
     fn span(&self, id: &str, source: u32) -> Result<Vec<u8>, String> {
         let spans = self.manifest.spans(&self.directory, id)?;
         Ok(spans.into_iter().find(|(at, _)| *at == source).map(|span| span.1).unwrap_or_default())
+    }
+    /// What the jobs can wear.
+    fn equipment(&self) -> Result<Masks, String> {
+        self.manifest.load(&self.directory, "gameplay.conditional-property-masks")
+    }
+    pub fn export_equipment(&self) -> Result<Equipment, String> {
+        let jobs = &self.records[0];
+        let mut names = vec![String::new(); equipment_assets::LAST_SET + 1];
+        for (id, job) in jobs.chunks(JOBS.record_bytes).enumerate().take(JOBS.count) {
+            let Some(entry) = JOBS.name_entry(jobs, id) else { continue };
+            let Some(label) = names.get_mut(usize::from(job[equipment_assets::JOB_SET])) else { continue };
+            let name = self.sources().markup(Table::from_name(JOBS.names).unwrap(), 0, entry)?;
+            if !label.split(", ").any(|known| known == name) {
+                label.push_str(if label.is_empty() { "" } else { ", " });
+                label.push_str(&name);
+            }
+        }
+        equipment_assets::export(&self.equipment()?, |set| names[set].clone())
     }
     /// What `random_1` and the others give.
     pub fn random_items(&self) -> Result<random_item_assets::Table, String> {
@@ -743,6 +763,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     if edits.new_game != NewGame::default() {
         parts.push(new_game_assets::build(&edits.new_game, &mut extension));
     }
+    if edits.equipment != Equipment::default() {
+        parts.push(dataset.equipment().map_err(|e| vec![e]).and_then(|masks| equipment_assets::build(&masks, &edits.equipment)));
+    }
     if edits.rules != Rules::default() {
         parts.push(rule_assets::build(&edits.rules, &mut extension));
     }
@@ -797,6 +820,55 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
 
 /// What a mod should look at again, although it can be built.
 pub fn warnings(dataset: &Dataset, edits: &FolderEdits) -> Vec<String> {
+    let mut found = text_warnings(dataset, edits);
+    found.extend(unseen_weapons(dataset, edits).unwrap_or_default());
+    found
+}
+
+/// Jobs and characters that get a weapon, or a sprite, which do not go together.
+fn unseen_weapons(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<String>, String> {
+    let touched = |table: &RecordTable, fields: &[&str]| {
+        edits.records.get(table.id).into_iter().flat_map(|edits| edits.values()).any(|edit| fields.iter().any(|field| edit.contains_key(*field)))
+    };
+    if edits.equipment == Equipment::default() && !touched(&JOBS, &["equipment_set", "sprite"]) && !touched(&CHARACTERS, &["job", "sprite"]) {
+        return Ok(Vec::new());
+    }
+    let (jobs, characters) = (&dataset.records[0], &dataset.records[3]);
+    let value = |table: &RecordTable, source: &[u8], id: usize, field: &str, edited: bool| -> Option<usize> {
+        let edit = edits.records.get(table.id).filter(|_| edited).and_then(|edits| edits.get(&id)).and_then(|edit| edit.get(field));
+        let original = || table.export(source, id, "").ok()??.0.into_iter().find(|(name, _)| *name == field).map(|(_, value)| value);
+        match edit.cloned().or_else(original)? {
+            Value::Number(number) => number.try_into().ok(),
+            _ => None,
+        }
+    };
+    let wearers = |edited: bool| -> Result<Vec<Wearer>, String> {
+        let mut all = Vec::new();
+        for id in 0..JOBS.count {
+            let of = |field| value(&JOBS, jobs, id, field, edited);
+            if let (Some(set), Some(sprite)) = (of("equipment_set"), of("sprite")) {
+                all.push(Wearer { name: format!("data/jobs.json {id:04} ({})", dataset.record_name(&JOBS, jobs, id)?), set, sprite });
+            }
+        }
+        for id in 0..CHARACTERS.count {
+            let of = |field| value(&CHARACTERS, characters, id, field, edited);
+            // Set 0 wears nothing. Both lists must have the same characters.
+            let set = of("job").and_then(|job| value(&JOBS, jobs, job, "equipment_set", edited)).unwrap_or(0);
+            if let Some(sprite) = of("sprite") {
+                all.push(Wearer { name: format!("data/characters.json {id:04} ({})", dataset.record_name(&CHARACTERS, characters, id)?), set, sprite });
+            }
+        }
+        Ok(all)
+    };
+    let sprites = dataset.sprites()?;
+    let edited = |id: usize| {
+        let added = edits.animations.get(&id).into_iter().flat_map(|actions| actions.keys().cloned());
+        sprites.actions(id).into_iter().chain(added).collect()
+    };
+    Ok(equipment_assets::unseen(&dataset.equipment()?, &edits.equipment, &wearers(false)?, &wearers(true)?, |id| sprites.actions(id), edited))
+}
+
+fn text_warnings(dataset: &Dataset, edits: &FolderEdits) -> Vec<String> {
     let Some(font) = (!edits.text.is_empty()).then(|| dataset.font().ok()).flatten() else { return Vec::new() };
     let (letters, widths) = (font.characters(&edits.font).unwrap_or_default(), font.widths(&edits.font));
     dataset.sources().warnings(&edits.text, &letters, &|glyph| widths.get(&glyph).copied().unwrap_or(0))

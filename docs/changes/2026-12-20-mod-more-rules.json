@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-more-rules",
+  "title": "More rules for mods: damage, MP and judge points",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/rules.json` also has the damage of blows and abilities, the MP of each turn and the judge points for a defeat, each for the player and for the computer. Part of mod API 2, not released yet.",
+    "`hit_bonus` and `enemy_hit_bonus` count for the effects of abilities too. The original adds its 10 hidden points there as well, which the documentation did not say."
+  ],
+  "validation": [
+    "Saved EUR games on Linux, headless, each next to the original: a spell took 464 and 0 HP instead of 232, and missed with -100; a blow of Cid took less HP with 50%; 20 MP a turn; 5 judge points instead of 1.",
+    "The replaced instructions match the original ROM.",
+    "cargo test: gba-core 373 and recomp 590 passed. Original numbers add nothing to a pack."
+  ],
+  "limitations": [
+    "The forecast on the screen, and the MP and judge points of enemies, were not tried in game.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/rule_assets.rs",
+    "crates/gba-core/src/rom_data/rule_assets_tests.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-rules-1/data/rules.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/battle_rules.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

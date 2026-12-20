@@ -12,7 +12,8 @@ pub const MOD_API: i64 = 2;
 pub const OLDEST_MOD_API: i64 = 1;
 
 /// Files that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 8] = [
+const LATER_FILES: [(&str, i64); 9] = [
+    ("data/equipment.json", 2),
     ("data/mission_items.json", 2),
     ("data/new_game.json", 2),
     ("data/progress.json", 2),
@@ -50,7 +51,7 @@ const AREAS: [(&str, &[&str]); 24] = [
     ("font", &["data/font.json", "graphics/font/"]),
     ("interface", &["data/interface_icons.json", "graphics/"]),
     ("items", &["data/items.json", "data/mission_items.json", "data/random_items.json", "data/item_icons.json", "graphics/item_icons/"]),
-    ("jobs", &["data/jobs.json", "graphics/job_labels/"]),
+    ("jobs", &["data/jobs.json", "data/equipment.json", "graphics/job_labels/"]),
     ("laws", &["data/laws.json"]),
     ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
     ("missions", &["data/missions.json"]),

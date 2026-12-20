@@ -33,6 +33,7 @@ pub mod map_assets;
 pub mod map_motion_assets;
 pub mod map_picture_assets;
 pub mod law_assets;
+pub mod equipment_assets;
 pub mod new_game_assets;
 pub mod rule_assets;
 pub mod progress_assets;

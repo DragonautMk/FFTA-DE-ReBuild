@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-equipment",
+  "title": "Mods can change what jobs wear and what enemies throw",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/equipment.json` says which types of weapons and armor the jobs of each of the 34 equipment sets can wear. Part of mod API 2, not released yet, in the area `jobs`.",
+    "`data/random_items.json` has ten more lists, `thrown_from_level_01` to `thrown_from_level_45`: what computer-controlled units throw with Throw and Hurl.",
+    "The guide tells how to lend a unit the pictures of an attack that its sprite does not have.",
+    "`recomp assets check` and `build` name the jobs and characters that can now hold a weapon whose attack their sprite cannot show: they would vanish while attacking."
+  ],
+  "validation": [
+    "Saved EUR games on Linux, headless: Cid, a Judgemaster, took a Short Sword that was gray before. Ninja threw the item of the edited list. A Soldier with a gun vanished while it fired, and was drawn after its sprite got the action.",
+    "cargo test: gba-core 373 and recomp 590 passed. An unedited export builds an empty pack.",
+    "The warning names the Soldier and the Official when only their set gets guns, nothing once action 28 is lent, and nothing for an unedited export."
+  ],
+  "limitations": [
+    "Hurl and the marks of the shops about who can wear an item were not tried.",
+    "No Windows run; the code is shared.",
+    "The warning does not cover a weapon that a mod puts directly in the hands of a battle unit, or a sprite fixed by another mod."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/equipment_assets.rs",
+    "crates/gba-core/src/rom_data/sprite_animations.rs",
+    "crates/gba-core/src/rom_data/sprite_assets.rs",
+    "crates/gba-core/src/rom_data/random_item_assets.rs",
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-equipment-1/data/equipment.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

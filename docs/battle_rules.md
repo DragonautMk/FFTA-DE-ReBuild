@@ -101,7 +101,7 @@ The fallen are never targets, nor are judges.
 4. Evade counts half from the side and a quarter from behind. Blind target -20, confused target -10, blind attacker +50,
    Concentrate -50. It then stays between 5 and 95.
 
-The player's units get 10 more when they strike (`080A5F5E`). The game does not show it: the chance on the screen is
+The player's units get 10 more when they strike (`080A5F5E`), and for each effect of an ability (`080A6712`). The game does not show it: the chance on the screen is
 without it.
 
 ### Damage
@@ -481,9 +481,9 @@ In the Godot version nothing of this is written to the save.
 ## Not rebuilt yet
 
 - For the computer: Doublecast, its fear of the laws, and Throw and Hurl. It takes a random weapon by level from ten lists at
-  `086E914C` (`080D6A88`), which are not exported.
+  `086E914C` (`080D6A88`), exported in `data/random_items.json`.
 - The moves of the judge, laws and cards.
-- Combos. Draw Weapon, whose table of who can wear what (`086E0B44`) is not exported.
+- Combos. Draw Weapon, whose table of who can wear what (`086E0B44`) is exported in `data/equipment.json`.
 - The actions that capture, turn into a monster, steal an ability, change laws or give cards. Abilities with them cannot be chosen.
 - Learning an ability by being hit (`080AB234`), and JP.
 - How the user of an ability moves and what flies around it: the Godot version shows its name and the numbers.

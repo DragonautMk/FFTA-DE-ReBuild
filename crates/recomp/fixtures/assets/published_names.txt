@@ -1315,6 +1315,9 @@ rumors.told_until = number at 05:0 width 16
 rumors.told_until_value = number x1 at 07:0 width 8
 new game file: gil
 new game file: items
+equipment file: sets
+equipment set: name
+equipment set: types
 rules file: mission_gil
 rules file: mission_ap
 rules file: experience
@@ -1324,6 +1327,12 @@ rules file: enemy_hit_bonus
 rules file: critical_bonus
 rules file: enemy_critical_bonus
 rules file: enemy_level
+rules file: damage
+rules file: enemy_damage
+rules file: turn_mp
+rules file: enemy_turn_mp
+rules file: judge_points
+rules file: enemy_judge_points
 recruits file: lists
 recruit: name
 recruit: chance

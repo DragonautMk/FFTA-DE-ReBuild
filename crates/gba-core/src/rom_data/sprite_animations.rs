@@ -45,6 +45,24 @@ const UNIT_ACTIONS: [(usize, &str); 21] = [
 const LAST_UNIT_ACTION: (usize, &str) = (31, "staff, rod, mace or instrument, lower target");
 const WEAPON_ACTIONS: [(usize, &str); 3] = [(0, "higher target"), (1, "target at the same height"), (2, "lower target")];
 
+/// The first of the three actions that a unit attacks with, by the type of its weapon. The others
+/// are for targets at the same height and lower. A gun only uses the last.
+const ATTACKS: [(&[&str], usize, usize); 5] = [
+    (&["knuckles", "soul"], 12, 14),
+    (&["sword", "blade", "saber", "knightsword", "greatsword", "broadsword", "knife", "katana"], 20, 22),
+    (&["rapier", "spear"], 23, 25),
+    (&["bow", "greatbow"], 26, 28),
+    (&["staff", "rod", "mace", "instrument"], 29, LAST_UNIT_ACTION.0),
+];
+const GUN: (&str, usize) = ("gun", 28);
+
+/// The actions that a unit needs to attack with a weapon of this type; none for other items.
+pub fn attack_actions(kind: &str) -> Vec<String> {
+    let group = ATTACKS.iter().find(|(kinds, ..)| kinds.contains(&kind)).map(|(_, first, last)| *first..=*last);
+    let gun = (kind == GUN.0).then_some(GUN.1..=GUN.1);
+    group.or(gun).into_iter().flatten().map(action_name).collect()
+}
+
 /// One moment of an animation.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -173,6 +191,12 @@ impl Sprites {
     /// Numbers of the sprites with animations of their own.
     pub fn animated(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.sprites.len()).filter(|id| !self.sprites[*id].slots.is_empty())
+    }
+
+    /// Numbers of the actions that a sprite has.
+    pub fn actions(&self, id: usize) -> Vec<String> {
+        let slots = self.sprites.get(id).map_or(&[][..], |sprite| &sprite.slots);
+        slots.chunks_exact(PARTS).enumerate().filter(|(_, slots)| slots.iter().any(|slot| *slot != 0)).map(|(number, _)| action_name(number)).collect()
     }
 
     pub fn export_animations(&self, id: usize) -> Result<Actions, String> {
