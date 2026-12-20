@@ -1,0 +1,104 @@
+//! New items in a save whose mod is gone. The game would read other data as theirs and stop, so
+//! they leave the bag, the units and the rewards as soon as the save is in memory.
+use crate::bus::Bus;
+use crate::machine::Machine;
+use crate::rom_data::items::{RECORD_BYTES, SOURCE_OFFSET};
+use crate::rom_data::new_item_assets::{NUMBERS, SHOP_KINDS_LAST, TABLE_WORDS};
+
+/// 0813F58C calls 0813F6A0, which reads the record of a save, and goes on here. r0 says whether it
+/// was good, r7 where it is and r9 which one it is: File 1, File 2 or a battle.
+const LOADED: u32 = 0x0813_f5b4;
+const BATTLE: u32 = 2;
+
+const UNITS: u32 = 0x80;
+const UNIT_BYTES: u32 = 0x108;
+const UNIT_COUNT: u32 = 24;
+const WORN: u32 = 0x2a;
+const BAG: u32 = 0x1940;
+const BAG_ENTRIES: u32 = 361;
+const OFFERS: u32 = 0x21c8;
+const OFFER_COUNT: u32 = 64;
+const REWARDS: u32 = 0x08;
+const BATTLE_UNITS: u32 = 0x2fc4;
+const BATTLE_UNIT_COUNT: u32 = (0x3ca8 - BATTLE_UNITS) / UNIT_BYTES;
+
+impl Machine {
+    /// Call it wherever the game is about to run the code at `key`.
+    #[inline]
+    pub fn ffta_forget_lost_items(&mut self, key: u32) {
+        if key == LOADED | 1 {
+            let lost = self.forget_lost_items();
+            // The list of saves loads each of them too.
+            static SAID: std::sync::Once = std::sync::Once::new();
+            if lost != 0 {
+                SAID.call_once(|| {
+                    eprintln!("This save had items of mods that are not active: {lost} place(s) emptied. The file changes only when you save.");
+                });
+            }
+        }
+    }
+
+    #[cold]
+    fn forget_lost_items(&mut self) -> usize {
+        let [good, base, kind] = [0, 7, 9].map(|register| self.cpu.regs[register]);
+        let table = self.bus.read32(0x0800_0000 + TABLE_WORDS[0]);
+        let rom = 0x0800_0000 + SOURCE_OFFSET;
+        // Another version of the game has other code there.
+        if good != 1 || base >> 24 != 2 || !(table == rom || table >> 24 == 9) {
+            return 0;
+        }
+        let last = self.bus.read32(0x0800_0000 + SHOP_KINDS_LAST);
+        let mut places: Vec<u32> = (0..BAG_ENTRIES).map(|at| BAG + at * 4).collect();
+        let units = (0..UNIT_COUNT).map(|at| UNITS + at * UNIT_BYTES);
+        let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 }).map(|at| BATTLE_UNITS + at * UNIT_BYTES);
+        places.extend(units.chain(fighting).flat_map(|unit| (0..5).map(move |at| unit + WORN + at * 2)));
+        places.extend((0..OFFER_COUNT).flat_map(|at| [0, 2].map(|reward| OFFERS + at * 16 + REWARDS + reward)));
+        let mut lost = 0;
+        for place in places {
+            let item = u32::from(self.bus.read16(base + place));
+            // The first field of an item is its name, which a missing one does not have.
+            let known = item <= last && self.bus.read16(table + item * RECORD_BYTES as u32) != 0;
+            if NUMBERS.contains(&(item as usize)) && !known {
+                self.bus.write16(base + place, 0);
+                if (BAG..BAG + BAG_ENTRIES * 4).contains(&place) {
+                    self.bus.write16(base + place + 2, 0);
+                }
+                lost += 1;
+            }
+        }
+        lost
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loaded(table: u32, kind: u32) -> (Machine, usize) {
+        let mut rom = vec![0; 0x70_0000];
+        rom[TABLE_WORDS[0] as usize..][..4].copy_from_slice(&table.to_le_bytes());
+        rom[SHOP_KINDS_LAST as usize..][..4].copy_from_slice(&361u32.to_le_bytes());
+        let mut machine = Machine::new(rom);
+        for place in [UNITS + WORN, BAG + 4, OFFERS + REWARDS + 2, BATTLE_UNITS + WORN] {
+            machine.bus.write16(0x0200_0000 + place, 601);
+        }
+        // An original item, a mission item among the rewards, and how many there are of 601.
+        machine.bus.write16(0x0200_0000 + BAG, 20);
+        machine.bus.write16(0x0200_0000 + OFFERS + REWARDS, 499);
+        machine.bus.write16(0x0200_0000 + BAG + 6, 3);
+        (machine.cpu.regs[0], machine.cpu.regs[7], machine.cpu.regs[9]) = (1, 0x0200_0000, kind);
+        let lost = machine.forget_lost_items();
+        (machine, lost)
+    }
+
+    #[test]
+    fn items_without_their_mod_leave_the_save() {
+        let (mut machine, lost) = loaded(0x0800_0000 + SOURCE_OFFSET, BATTLE);
+        assert_eq!(lost, 4);
+        let left = [UNITS + WORN, BAG, BAG + 4, BAG + 6, OFFERS + REWARDS, OFFERS + REWARDS + 2].map(|place| machine.bus.read16(0x0200_0000 + place));
+        assert_eq!(left, [0, 20, 0, 0, 499, 0]);
+        // Files 1 and 2 have no fighting units, and another version of the game has no such table.
+        assert_eq!(loaded(0x0800_0000 + SOURCE_OFFSET, 0).1, 3);
+        assert_eq!(loaded(0x1234_5678, 0).1, 0);
+    }
+}

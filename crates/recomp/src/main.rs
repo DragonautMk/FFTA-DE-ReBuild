@@ -3027,6 +3027,7 @@ fn run_frame_native_traced(
         m.skip_idle_wait();
         let key = m.cpu.regs[15] | m.cpu.thumb() as u32;
         m.ffta_log_sprite_entry(key);
+        m.ffta_forget_lost_items(key);
         if m.bus.ffta_battle_mouse.interprets(m.cpu.regs[15])
             || m.ffta_sprite_interpret(m.cpu.regs[15])
         {

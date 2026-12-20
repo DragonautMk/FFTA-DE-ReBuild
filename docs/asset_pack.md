@@ -168,8 +168,7 @@ of an original one, `like`, and `values` has the [fields](#change-an-item) that 
 - Missions, [random items](#random-items), the treasures of the [map](#the-world-map) and the gifts of clan skills can give it: write its number where they
   take an item. A battle with a clan leaves it like any item that shops sell at that moment, or with `random_any_stage`.
 - It cannot be consumable, and clans do not ask for it or offer it.
-- A save made with the mod can hold the item. Without the mod the game reads other data in its place, so sell or remove it first, or keep the
-  [save of the profile](modding.md#use-several-mods).
+- Without the mod, its items leave the bag, the units and the rewards when a save is loaded. The file keeps them until the player saves.
 
 ## Change a job, ability or mission
 
@@ -2096,6 +2095,9 @@ number above 375 for a mission item; there a routine lets new items through. Whi
 another, and a beaten clan one more, as Zanna di lupo in Italian; the pub showed it beside a mission item. The rewards of those missions were
 written into memory, because a save keeps what was offered. Other types than weapons, stealing it, throwing it, a new game with it and Windows
 were not tried.
+
+`0813F58C` loads a save; the program empties the places of unknown new items before it goes on at `0813F5B4`, because the original would crash
+on the screen of a unit that wears one. Seen on Linux with an edited save: without the mod Marche had no weapon, with it the sword.
 
 **Mission items and random items.** Tables at `086E4C64` and `086E900C`. `080D6704` adds the percentages, `080D67D4` finds the elements
 and `080D3704` draws the rewards. Read in the code, not tried with an edit.

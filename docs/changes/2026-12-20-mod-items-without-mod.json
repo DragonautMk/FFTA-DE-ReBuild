@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-items-without-mod",
+  "title": "A save with items of a removed mod still loads",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "New items that no active mod defines leave the bag, the units and the rewards when a save is loaded. Before, the screen of a unit that wore one crashed. The file changes only when the player saves."
+  ],
+  "validation": [
+    "Edited save of the EUR game on Linux, headless, with a new sword worn, in the bag and as reward: without the mod the three places were empty and the screens of the unit worked; with the mod the sword was still worn.",
+    "gba-core test of the places, also for a save made in battle."
+  ],
+  "limitations": [
+    "The save made during a battle was only tested on made-up memory.",
+    "No Windows run; the code is shared.",
+    "No message in the game window, only in the log."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_lost_items.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/gba-core/src/machine.rs",
+    "crates/gba-core/src/rom_data/new_item_assets.rs",
+    "crates/recomp/src/main.rs",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/cartridge_save.md"
+  ]
+}

@@ -231,6 +231,7 @@ impl Machine {
         }
 
         self.ffta_log_sprite_entry(self.cpu.regs[15] | self.cpu.thumb() as u32);
+        self.ffta_forget_lost_items(self.cpu.regs[15] | self.cpu.thumb() as u32);
         self.ffta_entries();
         // MP2K HLE: PC landing on SoundMainRAM means the track engine
         // has finalized this tick's channel state — snapshot it for the

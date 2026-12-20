@@ -20,7 +20,7 @@ const MOST_IN_LIST: usize = 255;
 const GUEST_ROM: u32 = 0x0800_0000;
 
 /// The words with the address of the item table, except one for the shops.
-const TABLE_WORDS: [u32; 69] = [
+pub(crate) const TABLE_WORDS: [u32; 69] = [
     0x2_c4d8, 0x3_9064, 0x3_92ac, 0x3_b8c8, 0x3_ba18, 0x4_7890, 0x4_b014, 0x5_e53c, 0x6_9614, 0x6_aa18,
     0x6_d45c, 0x6_ed80, 0x6_f4d0, 0x6_fd94, 0x6_ff44, 0x7_00fc, 0x7_0400, 0x7_05f0, 0x7_0c14, 0x7_0cec,
     0x7_12c8, 0x7_1ea8, 0x7_2020, 0x7_2150, 0x7_2914, 0x7_706c, 0x7_a898, 0x7_ad10, 0x7_c388, 0x7_c42c,
@@ -32,7 +32,7 @@ const TABLE_WORDS: [u32; 69] = [
 /// 08071218 looks for the kinds that a shop sells, first among all items but the consumables and then
 /// among those. With a higher last number the first search finds the consumables too, so the second
 /// one gets a table where no shop sells any.
-const SHOP_KINDS_LAST: u32 = 0x7_12c4;
+pub(crate) const SHOP_KINDS_LAST: u32 = 0x7_12c4;
 const SHOP_CONSUMABLES: u32 = 0x7_137c;
 /// 080CF820 makes the list of one kind.
 const SHOP_LIST_LAST: u32 = 0xc_f86c;
