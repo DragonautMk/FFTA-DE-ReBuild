@@ -228,9 +228,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ISSUE3-USA-ZOOM active; user requests USA zoom test.
-- Last verified result: exact USA ROM, school snapshot DS-23 and v1.3.0 Windows ZIP authenticated.
-- Remaining work: leased Wine school scene at x1/x2, inspect bars and dialogue; translation and native Windows remain outside scope.
-- Errors or blockers: protect ROM, snapshot, release ZIP and concurrent work; Xvfb unavailable.
-- Next action: prepare isolated display/runtime and test released binary with protected inputs.
-- References: docs/dialogue_layout.md; debug_saves/ready/catalog.json; stage/release-1.3.0/release-assets/SHA256SUMS.txt.
+- Task: ISSUE3-USA-ZOOM completed; user requested a USA ROM test.
+- Last verified result: original USA, Windows v1.3.0 under Wine, 16:9 school and separate dialogue at x1/x2: no black bands; dialog text region unchanged.
+- Remaining work: issue 3 as reported, translated ROMs, fullscreen and native Windows remain unverified.
+- Errors or blockers: GUI benchmark exits 1 after frame 151/150; screenshots precede the error. No conclusion that the issue is fixed.
+- Next action: none without a new request; compare the reporter's ROM and display settings if available.
+- References: issue3-usa-zoom-visual-e8j8nw_g; ISSUE3-USA-ZOOM archive entry.
