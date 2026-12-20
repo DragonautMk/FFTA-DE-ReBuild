@@ -5,6 +5,7 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-20 — Mods can change the rules of the game ([record](docs/changes/2026-12-20-mod-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can put regions on the world map ([record](docs/changes/2026-12-20-mod-region-places.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Survey the EUR facing dispatcher and synthetic cases ([record](docs/changes/2026-12-19-survey-eur-facing-dispatcher.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Report selected rebuilt EUR routines to ByteMatch ([record](docs/changes/2026-12-19-report-eur-matching-candidates.json), [details](docs/changelog/2026-12.md))
