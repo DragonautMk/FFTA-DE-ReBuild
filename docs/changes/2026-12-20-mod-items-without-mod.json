@@ -9,7 +9,8 @@
     "Windows"
   ],
   "changes": [
-    "New items that no active mod defines leave the bag, the units and the rewards when a save is loaded. Before, the screen of a unit that wore one crashed. The file changes only when the player saves."
+    "New items that no active mod defines leave the bag, the units and the rewards when a save is loaded. Before, the screen of a unit that wore one crashed. The file changes only when the player saves.",
+    "The first commit of this change also converted the line endings of `lib.rs` and `machine.rs`; the next one puts them back."
   ],
   "validation": [
     "Edited save of the EUR game on Linux, headless, with a new sword worn, in the bag and as reward: without the mod the three places were empty and the screens of the unit worked; with the mod the sword was still worn.",
