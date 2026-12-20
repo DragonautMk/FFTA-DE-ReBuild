@@ -1336,6 +1336,18 @@ rules file: turn_mp
 rules file: enemy_turn_mp
 rules file: judge_points
 rules file: enemy_judge_points
+rules file: healing
+rules file: enemy_healing
+rules file: regen
+rules file: enemy_regen
+rules file: poison
+rules file: enemy_poison
+rules file: turn_cost
+rules file: enemy_turn_cost
+rules file: move_cost
+rules file: enemy_move_cost
+rules file: action_cost
+rules file: enemy_action_cost
 recruits file: lists
 recruit: name
 recruit: chance

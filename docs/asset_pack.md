@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,374 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,416 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
    Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
@@ -564,14 +564,22 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 | `enemy_turn_mp` | The same for units that the computer plays | 0 to 999 | 5 |
 | `judge_points` | Percentage of the judge points that the player's units get for a defeat. Nobody has more than 10 | 0 to 1000 | 100 |
 | `enemy_judge_points` | The same for units that the computer plays | 0 to 1000 | 100 |
+| `healing`, `enemy_healing` | Percentage of the HP that abilities, items and absorbed blows give back, by who uses them | 0 to 1000 | 100 |
+| `regen`, `enemy_regen` | Percentage of the HP that Regen gives to the unit that has it | 0 to 1000 | 100 |
+| `poison`, `enemy_poison` | Percentage of the HP that Poison takes from the unit that has it | 0 to 1000 | 100 |
+| `turn_cost`, `enemy_turn_cost` | Charge that a turn takes. The game adds the speed of each unit to its charge until one reaches 1000 | 100 to 1000 | 500 |
+| `move_cost`, `enemy_move_cost` | Charge that a turn with a move takes besides | 0 to 1000 | 200 |
+| `action_cost`, `enemy_action_cost` | Charge that a turn with an action takes besides | 0 to 1000 | 300 |
 
-- Percentages round down, but an action that teaches something teaches at least 1 point and one that hurts takes at least 1 HP, unless the
+- Percentages round down, but an action that teaches something teaches at least 1 point and one that hurts or heals at least 1 HP, unless the
   percentage is 0.
 - The original formula for experience is 10 points, and 2 more or less for each level of difference, from 1 to 100.
 - The chance to hit is that of Fight and of each effect of an ability, also of those that help: with -100 a cure fails too. What has chance 0
   from the start never hits. The chance on the screen does not count these points, as in the original.
-- `damage` counts for Fight, reactions, weapons thrown and the [effects](#effects-of-an-ability) that take HP. Healing, poison and falls stay. The
+- `damage` counts for Fight, reactions, weapons thrown and the [effects](#effects-of-an-ability) that take HP. Healing and poison have their own rules; falls stay. The
   forecast on the screen shows it, and the computer knows it when it chooses what to do.
+- The charge never goes below 0, so costs above 1000 in all change nothing more. With `move_cost` and `action_cost` 0 a unit that waits gains
+  nothing over one that moves and acts.
 - `enemy_level` counts for the units with `level` 0 in [`data/battles.json`](#change-the-units-of-a-battle), guests too. Units with a level of
   their own keep it, and so do those already created when you load a save.
 - Two mods that set the same field follow the [order of the list](modding.md): the later wins.

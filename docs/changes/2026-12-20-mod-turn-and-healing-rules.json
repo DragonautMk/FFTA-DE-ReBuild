@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-turn-and-healing-rules",
+  "title": "Mods can change healing, Regen, Poison and the cost of a turn",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/rules.json` has 12 new numbers: the percentage of the HP that healing and Regen give and Poison takes, and the charge that a turn, a move and an action cost, apart for the player and for the computer. Part of mod API 2, not released yet."
+  ],
+  "validation": [
+    "Battle with a clan of the EUR game on Linux, headless, reading the memory: an enemy that had acted kept 200 of charge, 300 with a turn cost of 700 and nothing for the action. Regen gave 25 HP, 75 with 300% and 0 with 0%; Poison took 24, 72 and 0. A spell for 190 HP gave 95 with 50%, 38 with 20% and 0 with 0%. The numbers of the player did not touch the enemies.",
+    "gba-core test of the rules, also on the ROM: the replaced instructions are the expected ones. cargo test of the assets in recomp."
+  ],
+  "limitations": [
+    "The status Regen and Poison and the HP were written into memory for the test.",
+    "Percentages for the player's own healing, Regen and Poison were not seen in game; the code is the same.",
+    "The damage of falls cannot be changed.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/rule_assets.rs",
+    "crates/gba-core/src/rom_data/rule_assets_tests.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-rules-1/data/rules.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

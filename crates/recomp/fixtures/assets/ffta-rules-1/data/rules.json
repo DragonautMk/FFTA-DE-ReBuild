@@ -14,5 +14,17 @@
   "turn_mp": 10,
   "enemy_turn_mp": 0,
   "judge_points": 300,
-  "enemy_judge_points": 20
+  "enemy_judge_points": 20,
+  "healing": 150,
+  "enemy_healing": 50,
+  "regen": 200,
+  "enemy_regen": 0,
+  "poison": 0,
+  "enemy_poison": 300,
+  "turn_cost": 400,
+  "enemy_turn_cost": 600,
+  "move_cost": 0,
+  "enemy_move_cost": 100,
+  "action_cost": 250,
+  "enemy_action_cost": 350
 }

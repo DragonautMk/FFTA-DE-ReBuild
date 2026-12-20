@@ -347,6 +347,10 @@ fn version_1_recruit_rules_and_new_game_mods_still_load() {
     assert_eq!((rules.enemy_critical_bonus, rules.enemy_level), (Some(-10), Some(3)));
     assert_eq!((rules.damage, rules.enemy_damage, rules.turn_mp, rules.enemy_turn_mp), (Some(110), Some(90), Some(10), Some(0)));
     assert_eq!((rules.judge_points, rules.enemy_judge_points), (Some(300), Some(20)));
+    assert_eq!((rules.healing, rules.enemy_healing, rules.regen, rules.enemy_regen), (Some(150), Some(50), Some(200), Some(0)));
+    assert_eq!((rules.poison, rules.enemy_poison, rules.turn_cost, rules.enemy_turn_cost), (Some(0), Some(300), Some(400), Some(600)));
+    assert_eq!((rules.move_cost, rules.enemy_move_cost), (Some(0), Some(100)));
+    assert_eq!((rules.action_cost, rules.enemy_action_cost), (Some(250), Some(350)));
     let recruits = read_edits(&fixtures.join("ffta-recruits-1")).unwrap().recruits;
     let first = &recruits.lists["human"]["01"];
     assert_eq!((first.chance, first.level, first.job, first.character.as_deref()), (Some(20), Some(-1), Some(3), Some("none")));
