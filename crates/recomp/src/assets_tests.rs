@@ -449,6 +449,7 @@ fn version_1_random_item_and_world_map_mods_still_load() {
     let map = read_edits(&fixtures.join("ffta-world-map-1")).unwrap().world_map;
     let region = &map.regions["02"];
     assert_eq!((region.name.as_deref(), region.kind.as_deref(), region.clan_weight), (Some("Sample"), Some("jagd"), Some(0)));
+    assert_eq!(map.regions["03"].place, Some(14));
     assert_eq!((map.clan_chances["0"], map.four_alike["town"], map.three_alike["town"]), (100, 1, 2));
     assert_eq!((map.two_alike["town"], map.two_and_two["town_forest"], map.other_treasures["21"]), (3, 376, 5));
 }

@@ -2,7 +2,7 @@
 //! and how often other clans appear. Format and rules: docs/asset_pack.md.
 use super::record_assets::changed_runs;
 use super::selection_byte_tables::{self as clans, ByteTables};
-use crate::asset_pack::Segment;
+use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -25,6 +25,11 @@ const LAST_ITEM: u16 = 502;
 /// Other clans on the map at once, beyond which none appears.
 const MOST_CLANS: usize = clans::THRESHOLD_COUNT;
 
+/// Regions that the game puts on the map by itself: Bervenia Palace, Cyril, Giza Plains and Ambervale.
+const FIXED_REGIONS: [usize; 4] = [1, 2, 8, 30];
+/// Places where it puts them.
+const FIXED_PLACES: [u8; 4] = [28, 18, 20, 9];
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Region {
@@ -37,6 +42,9 @@ pub struct Region {
     /// Share of the clans that appear here, against the other regions on the map.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clan_weight: Option<u8>,
+    /// Place on the map, from 1 to 30, where the region goes by itself; 0 lets the player choose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<u8>,
 }
 /// Content of the file. What is absent keeps its original value.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -67,7 +75,7 @@ fn kind_name(kind: u8) -> Result<&'static str, String> {
     name.copied().ok_or_else(|| format!("unknown kind of region {kind}"))
 }
 /// A number from 1 written with two digits.
-fn place(key: &str, last: usize) -> Option<usize> {
+fn number(key: &str, last: usize) -> Option<usize> {
     key.parse().ok().filter(|n| (1..=last).contains(n) && format!("{n:02}") == key).map(|n: usize| n - 1)
 }
 
@@ -105,6 +113,7 @@ impl Tables {
                 name: Some(name(FIRST_NAME + at)?),
                 kind: Some(kind_name(self.kinds[at * 4])?.into()),
                 clan_weight: Some(self.clans[MOST_CLANS + at]),
+                place: (!FIXED_REGIONS.contains(&(at + 1))).then_some(0),
             };
             Ok::<_, String>((format!("{:02}", at + 1), region))
         };
@@ -124,11 +133,17 @@ impl Tables {
         })
     }
 
-    pub fn build(&self, edits: &WorldMap, name: impl Fn(usize) -> Result<String, String>) -> Result<Vec<Segment>, Vec<String>> {
+    pub fn build(
+        &self,
+        edits: &WorldMap,
+        name: impl Fn(usize) -> Result<String, String>,
+        out: &mut Extension,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let (mut kinds, mut banks, mut clans) = (self.kinds.clone(), self.banks.clone(), self.clans.clone());
+        let mut places = [0; REGIONS + 1];
         let mut errors = Vec::new();
         for (key, edit) in &edits.regions {
-            let Some(at) = place(key, REGIONS) else {
+            let Some(at) = number(key, REGIONS) else {
                 errors.push(format!("there is no region {key:?}; regions go from 01 to {REGIONS}"));
                 continue;
             };
@@ -144,6 +159,20 @@ impl Tables {
                 Some(weight) if weight > 100 => errors.push(format!("regions {key}: clan_weight must be a number from 0 to 100")),
                 Some(weight) => clans[MOST_CLANS + at] = weight,
                 None => {}
+            }
+            match edit.place {
+                None | Some(0) => {}
+                Some(_) if FIXED_REGIONS.contains(&(at + 1)) => {
+                    errors.push(format!("regions {key}: the game puts this region on the map by itself, so it has no place"));
+                }
+                Some(place) if usize::from(place) > REGIONS => errors.push(format!("regions {key}: place must be a number from 0 to {REGIONS}")),
+                Some(place) if FIXED_PLACES.contains(&place) => {
+                    errors.push(format!("regions {key}: place {place} belongs to a region that the game puts there by itself"));
+                }
+                Some(place) => match places.iter().position(|other| *other == place) {
+                    Some(other) => errors.push(format!("regions {key}: region {other:02} already has place {place}")),
+                    None => places[at + 1] = place,
+                },
             }
         }
         for (key, &chance) in &edits.clan_chances {
@@ -167,12 +196,108 @@ impl Tables {
                 }
             }
         }
+        let mut segments = Vec::new();
+        if places.iter().any(|place| *place != 0) {
+            if let Err(error) = put_by_itself(&places, &mut segments, out) {
+                errors.push(error);
+            }
+        }
         if !errors.is_empty() {
             return Err(errors.into_iter().map(|error| format!("data/world_map.json {error}")).collect());
         }
         let parts = [(KINDS_SOURCE, &self.kinds, &kinds), (BANKS_SOURCE, &self.banks, &banks), (clans::SOURCE, &self.clans, &clans)];
-        Ok(parts.into_iter().flat_map(|(source, old, new)| changed_runs(source, old, new)).collect())
+        segments.extend(parts.into_iter().flat_map(|(source, old, new)| changed_runs(source, old, new)));
+        Ok(segments)
     }
+}
+
+const GUEST_ROM: u32 = 0x0800_0000;
+/// Entry of the table at 080363C4 for window 19, which shows a new region and waits until the player
+/// puts it on the map (0803F358). The original code reads the address as data.
+const WINDOW_WORD: u32 = 0x3_6408;
+const WINDOW: u32 = 0x0803_643c;
+/// Offsets inside the routine below.
+const WORDS: usize = 0x78;
+const PLACES: usize = 0x90;
+
+/// Runs before the window, every frame. Once it waits for a place, and if the place of the region is
+/// free, the routine brings the cursor there. When the map has stopped, it closes the window as A does,
+/// and the original code goes on. If another region is there, the player chooses as usual.
+const ROUTINE: [u16; WORDS / 2] = [
+    0x481d, // ldr r0, =pointer to the state of the map
+    0x6800, // ldr r0, [r0]
+    0x491d, // ldr r1, =0a53, the step of the window
+    0x5c41, // ldrb r1, [r0, r1]
+    0x2903, // cmp r1, #3: it waits for a place
+    0xd001, // beq go
+    0x29fd, // cmp r1, #253: it closes, or has closed
+    0xd330, // blo done
+    // go
+    0xb470, // push {r4, r5, r6}
+    0x000e, // mov r6, r1
+    0x6844, // ldr r4, [r0, #4]: the cursor and the map on screen
+    0x218c, // mov r1, #140
+    0x5c61, // ldrb r1, [r4, r1]: the new region, 0 after it has gone to its place
+    0x0649, // lsl r1, #25
+    0x0e49, // lsr r1, #25
+    0x4a18, // ldr r2, =places
+    0x5c55, // ldrb r5, [r2, r1]
+    0x2d00, // cmp r5, #0
+    0xd024, // beq end
+    0x6801, // ldr r1, [r0]
+    0x0028, // mov r0, r5
+    0x4a16, // ldr r2, =which region is at a place
+    0xf000, 0xf823, // bl call
+    0x2800, // cmp r0, #0
+    0xd11d, // bne end
+    0x4810, // ldr r0, =pointer to the state of the map
+    0x6800, // ldr r0, [r0]
+    0x4913, // ldr r1, =067c, the table of places
+    0x5841, // ldr r1, [r0, r1]
+    0x1e6a, // sub r2, r5, #1
+    0x2314, // mov r3, #20
+    0x435a, // mul r2, r3
+    0x1889, // add r1, r1, r2
+    0x780a, // ldrb r2, [r1]
+    0x00d2, // lsl r2, #3
+    0x3208, // add r2, #8
+    0x80e2, // strh r2, [r4, #6]
+    0x784a, // ldrb r2, [r1, #1]
+    0x00d2, // lsl r2, #3
+    0x3208, // add r2, #8
+    0x8122, // strh r2, [r4, #8]
+    0x2e03, // cmp r6, #3
+    0xd10b, // bne end
+    0x7821, // ldrb r1, [r4]
+    0x0849, // lsr r1, #1: the cursor already holds the region
+    0xd308, // bcc end
+    0x7ea1, // ldrb r1, [r4, #26]: the place under the cursor
+    0x42a9, // cmp r1, r5
+    0xd105, // bne end
+    0x7c61, // ldrb r1, [r4, #17]: the map still has to scroll
+    0x2900, // cmp r1, #0
+    0xd102, // bne end
+    0x4904, // ldr r1, =0a53
+    0x22fd, // mov r2, #253
+    0x5442, // strb r2, [r0, r1]
+    0xbc70, // end: pop {r4, r5, r6}
+    0x4806, // done: ldr r0, =WINDOW
+    0x4700, // bx r0
+    0x4710, // call: bx r2
+];
+
+fn put_by_itself(places: &[u8; REGIONS + 1], segments: &mut Vec<Segment>, out: &mut Extension) -> Result<(), String> {
+    let mut bytes: Vec<u8> = ROUTINE.iter().flat_map(|code| code.to_le_bytes()).collect();
+    bytes.resize(PLACES, 0);
+    bytes.extend(places);
+    let first = segments.len();
+    let start = GUEST_ROM + out.add(segments, bytes)?;
+    // Odd addresses are Thumb code.
+    let words = [0x0300_2810, 0x0a53, start + PLACES as u32, 0x0803_784d, 0x067c, WINDOW + 1];
+    let words: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    segments[first].bytes[WORDS..WORDS + words.len()].copy_from_slice(&words);
+    segments.push(Segment { offset: WINDOW_WORD, bytes: start.to_le_bytes().to_vec() });
+    Ok(())
 }
 
 #[cfg(test)]

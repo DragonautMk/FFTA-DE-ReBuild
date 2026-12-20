@@ -1361,6 +1361,7 @@ mission_items.recruit_chance = number at 0d:0 width 8
 random items file: clan_battles
 random items file: lists
 region: clan_weight
+region: place
 region: kind
 region: name
 region_kinds cave = 5

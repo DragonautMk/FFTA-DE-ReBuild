@@ -5,6 +5,9 @@
       "name": "Sample",
       "kind": "jagd",
       "clan_weight": 0
+    },
+    "03": {
+      "place": 14
     }
   },
   "clan_chances": {

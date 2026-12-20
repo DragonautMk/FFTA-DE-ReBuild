@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-region-places",
+  "title": "Mods can put regions on the world map",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`place` in `data/world_map.json` gives a region a place from 1 to 30. When the clan gets it, the region goes there by itself. Part of mod API 2, not released yet.",
+    "If another region is already in that place, the player chooses as in the original.",
+    "The documentation lists the 30 places with their positions and roads.",
+    "Corrected the documented rule of treasures: with three or four neighbours the group must be complete (three alike, four alike or two pairs), otherwise the treasure is random."
+  ],
+  "validation": [
+    "Saved EUR game on Linux, headless: Salikawood went to place 4 after the map scrolled there, and the game went on. At place 19 Cyril got its treasure. With place 15 taken by Lutia Pass, the player chose.",
+    "The rule of treasures was read in the original code at 0803C2BC to 0803C428.",
+    "cargo test: gba-core 366 and recomp 590 passed. An unedited export still builds an empty pack."
+  ],
+  "limitations": [
+    "Only Salikawood was tried, in one save. A new game and the first region of the story were not tried.",
+    "No Windows run; the code is shared.",
+    "Regions already on the map do not move."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/world_map_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_assets_tests.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-world-map-1/data/world_map.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

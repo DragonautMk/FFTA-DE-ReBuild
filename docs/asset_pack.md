@@ -541,7 +541,7 @@ and the treasures that the clan finds when it places one:
 ```json
 {
   "schema": "ffta-world-map-1",
-  "regions": { "12": { "kind": "forest", "clan_weight": 6 } },
+  "regions": { "12": { "kind": "forest", "clan_weight": 6, "place": 15 } },
   "clan_chances": { "0": 80 },
   "two_alike": { "forest": 499 },
   "other_treasures": { "11": 20 }
@@ -553,6 +553,7 @@ and the treasures that the clan finds when it places one:
 | `regions` | `01` to `30`. `name` is a label |
 | `kind` | `plains`, `forest`, `desert`, `water`, `mountain`, `cave`, `town` or `jagd`. It decides the treasures and the picture on the map |
 | `clan_weight` | 0 to 100: how often a new clan chooses this region, compared with the others on the map. 0 is never |
+| `place` | 1 to 30: the [place](#places-of-the-map) where the region goes by itself when the clan gets it. 0, as in the original, lets the player choose |
 | `clan_chances` | Percentage for a new clan to appear, by how many are already on the map, `0` to `3` |
 | `four_alike`, `three_alike`, `two_alike`, `two_and_two`, `other_treasures` | Item of each treasure |
 
@@ -561,16 +562,59 @@ regions **linked to it by a road and already on the map**. The kind of the regio
 
 | Neighbours | Treasure |
 |---|---|
-| 4 | `two_and_two` if they are two pairs, such as two towns and two forests: `town_forest`. Otherwise `four_alike`, `three_alike` or `two_alike` |
-| 3 | `three_alike` or `two_alike` |
-| 2 | `two_alike` |
-| 2 to 4, without a group | One of the 21 `other_treasures`, at random |
+| 4 | `two_and_two` if they are two pairs, such as two towns and two forests: `town_forest`. `four_alike` if all are alike |
+| 3 | `three_alike` if all are alike |
+| 2 | `two_alike` if they are alike |
+| 2 to 4, in any other case | One of the 21 `other_treasures`, at random |
 | 1 | Nothing |
 
+- A place with a treasure for two neighbours can later get another for three, and another for four. Each comes once.
 - The symbol of the region then shakes, and its menu has "Treasure Hunt".
 - Treasures are item numbers: 1 to 375, or 376 to 502 for [mission items](#mission-items) 1 to 127. `four_alike` of `plains` is 0 in the original game.
 - A kind that a part does not list cannot have that treasure. The export shows all the keys.
 - Saves remember the place in the list, not the item, so a mod also changes the treasures that wait in an old save. Those already taken stay taken.
+
+#### Places of the map
+
+With `place`, the game still says which region the clan got. Then the cursor goes to the place and the region is put there, with its treasures.
+
+- If another region is already there, as in an old save, the player chooses as usual. Regions already on the map stay where they are.
+- Two regions cannot have the same place.
+- Bervenia Palace, Cyril, Giza Plains and Ambervale have no `place`, because the game puts them on the map by itself. Their four places are not free.
+- Positions are in squares of 8x8 pixels, from the top left corner of the map.
+
+| Place | Position | Roads to | Always |
+|---|---|---|---|
+| 1 | 2, 9 | 2, 3 |  |
+| 2 | 7, 6 | 1, 3, 4 |  |
+| 3 | 8, 11 | 1, 2, 5, 30 |  |
+| 4 | 14, 4 | 2, 5 |  |
+| 5 | 13, 10 | 3, 4, 6, 29 |  |
+| 6 | 19, 7 | 5, 7, 8 |  |
+| 7 | 17, 13 | 6, 10, 29 |  |
+| 8 | 22, 11 | 6, 9, 10 |  |
+| 9 | 26, 8 | 8 | Ambervale |
+| 10 | 23, 16 | 7, 8, 11, 12 |  |
+| 11 | 19, 19 | 10, 13, 26 |  |
+| 12 | 27, 18 | 10, 13 |  |
+| 13 | 24, 22 | 11, 12, 14 |  |
+| 14 | 26, 28 | 13, 15, 17 |  |
+| 15 | 19, 24 | 14, 16, 18, 26 |  |
+| 16 | 20, 29 | 15, 17, 19 |  |
+| 17 | 22, 33 | 14, 16, 20 |  |
+| 18 | 14, 26 | 15, 19, 23, 25 | Cyril |
+| 19 | 15, 32 | 16, 18, 21 |  |
+| 20 | 13, 36 | 17, 21, 22 | Giza Plains |
+| 21 | 9, 31 | 19, 20, 23 |  |
+| 22 | 5, 33 | 20, 24 |  |
+| 23 | 7, 27 | 18, 21, 24 |  |
+| 24 | 1, 29 | 22, 23, 25 |  |
+| 25 | 8, 22 | 18, 24, 26, 27 |  |
+| 26 | 13, 20 | 11, 15, 25, 28 |  |
+| 27 | 3, 20 | 25, 28, 30 |  |
+| 28 | 8, 18 | 26, 27 | Bervenia Palace |
+| 29 | 11, 15 | 5, 7, 30 |  |
+| 30 | 4, 14 | 3, 27, 29 |  |
 
 ### Mission items
 
@@ -1813,6 +1857,10 @@ the interpreter: 123,456 gil, two more kinds of items, one taken away, one chang
 counter 1664 gave Salikawood, placed beside Cyril. Cyril then had `other_treasures` `11`: a Magic Ring in the original, an Icebrand with the
 example list. With Lutia Pass as `forest`, its picture became a forest and Cyril gave `two_alike` `forest`, the mission item Vermillion.
 The other groups were read in the code, and so were the weights and chances of clans.
+For a region with a `place`, the entry of window 19 in the table at `080363C4` leads to a small routine that runs before `0803F358`. It puts the
+cursor on the place and closes the window, as A does; `08033FB8` then puts the region there. In the same
+save, Salikawood went to place 4, at the other end of the map, and to place 19, where Cyril got its treasure. With place 15, where Lutia Pass
+already was, the player chose. The other regions were not tried.
 
 **Clan battles.** `080D5C34` draws the item, called by the results of a battle without a mission at `080499FE`. It reads the address of the
 item records at `080D5C78` and `080D5CC0`; the pack gives it records of its own, so shops do not change. In a saved EUR game on Linux, the same

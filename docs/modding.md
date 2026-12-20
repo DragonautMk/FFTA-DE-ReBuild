@@ -21,7 +21,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Growth of the clan | 99 levels, 64 gifts, 51 titles, 5 towns, 14 foods | Skills and discounts of each level, the items that skills bring, the conditions of titles, what each town sells more and cheaper, fees of missions, what monsters like to eat, how often a unit sent alone succeeds |
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
-| World map | 30 regions, 68 treasures | The kind of each region, what the clan finds when it places one, where and how often clans appear |
+| World map | 30 regions, 68 treasures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear |
 | Mission items | 127 | What they add in battle, which elements they help, who they attract |
 | Random rewards | 8 lists of 20 items | What a mission with a random item can give, and what the clans of the world map leave |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
@@ -45,7 +45,7 @@ Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The pictures of spells and of the world map, its roads and the places of the regions.
+- The pictures of spells and of the world map, its roads and the position of the places.
 - The notes of the sound effects. You can replace a sound with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
@@ -438,6 +438,17 @@ beside two forests holds an Icebrand:
 
 The file needs `api = 2`. It works in saves too, for the treasures not yet taken. It also says where and how often clans appear.
 [All treasures and rules](asset_pack.md#the-world-map).
+
+A region can also go to a place by itself, so the player does not have to choose. Here Lutia Pass goes to place 15, beside Cyril:
+
+```json
+{
+  "schema": "ffta-world-map-1",
+  "regions": { "12": { "place": 15 } }
+}
+```
+
+The [places](asset_pack.md#places-of-the-map) have numbers from 1 to 30. If another region is already there, the player chooses.
 
 To give a region after a mission, set counter 1664 to its number, in `data/missions.json`. `on_success_2` of mission 58 is free:
 
@@ -871,7 +882,7 @@ one is refused.
 
 | Level | What |
 |---|---|
-| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day. What a clan gains at a level, its gift and its title; fees, prices and more items of a town. The kind of a region, a treasure, a region given by a mission, and what a clan of the map leaves |
+| Seen working in game | Longer text in a menu, a dialogue and a help box. Item price and defense, shop stage. Job move, jump and evade. MP cost. Mission fee, rank, icon, gil and AP reward paid, choice of recruits. Common unit palettes and the job's choice of palette. New portraits in the party list, unit screen, battle and dialogue. Three mods combined, one skipped. Sprite and portrait of a job and of a character. Job, level, name, title, equipment, place and direction of enemies. New enemies, another map, starting places, a judge. Raised and blocked cells. A new object on a map that hides a unit, and a recolored map, new moving parts and other water. A job's action replaced by another race's, cast in battle. New colors for a unit on the map and for a weapon during an attack. New frames for a unit, its animation, and slower attacks. New item icons, also with another palette. A new letter, a redrawn one and a wider one. Units in the party list and job choice, job labels on item pages, tabs of the item list. A changed event with new lines, an action and a condition. A recording as battle music, and rewritten samples, checked by measuring the sound. The requests, gifts and replies of a clan. An ability with new effects, one after the other. A law that forbids something else, one that forbids nothing, and other laws on a day. What a clan gains at a level, its gift and its title; fees, prices and more items of a town. The kind of a region, the place where one goes by itself, a treasure, a region given by a mission, and what a clan of the map leaves |
 | Read in the original code, not tried with an edit | Bonuses of mission items, random reward lists, where clans appear, foods of monsters, chances of a unit sent alone, worn effects, AP costs, abilities taught by items, hidden weapons, mission conditions and results, repeat and retry days, reward item lists, boss and status palettes, enemy portrait colors, the other character fields |
 | Name from the USA reference, checked for consistency on EUR data | Most other fields |
 

@@ -146,7 +146,8 @@ in game.
 - [x] **Recruits:** `data/recruits.json`, the 136 candidates of 21 lists: chance, character, job, level and abilities. Seen in game.
   [Format](../asset_pack.md#recruits).
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
-- [x] **World map:** `data/world_map.json`: kinds of the regions, treasures, weights and chances of clans. Kinds and treasures seen in game.
+- [x] **World map:** `data/world_map.json`: kinds of the regions, places where they go by themselves, treasures, weights and chances of
+  clans. Kinds, places and treasures seen in game.
   [Format](../asset_pack.md#the-world-map).
 - [x] **Loot of the clans on the map:** `clan_battles` in `data/random_items.json`. Seen in game, with the mod
   [Mythril Clans](https://github.com/DragonautMk/ffta-mythril-clans). [Format](../asset_pack.md#random-items).

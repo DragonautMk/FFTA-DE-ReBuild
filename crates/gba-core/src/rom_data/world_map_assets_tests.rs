@@ -24,7 +24,7 @@ fn name(entry: usize) -> Result<String, String> {
     Ok(format!("Name {entry}"))
 }
 fn build(edit: serde_json::Value) -> Result<Vec<Segment>, String> {
-    tables().build(&serde_json::from_value(edit).unwrap(), name).map_err(|errors| errors.join("\n"))
+    tables().build(&serde_json::from_value(edit).unwrap(), name, &mut Extension::default()).map_err(|errors| errors.join("\n"))
 }
 
 #[test]
@@ -32,7 +32,8 @@ fn an_export_changes_nothing() {
     let export = tables().export(name).unwrap();
     assert_eq!((export.regions.len(), export.two_and_two.len(), export.four_alike["plains"]), (30, 28, 0));
     assert_eq!((export.regions["30"].name.as_deref(), export.regions["30"].kind.as_deref()), (Some("Name 747"), Some("town")));
-    assert_eq!(tables().build(&export, name).unwrap(), []);
+    assert_eq!((export.regions["01"].place, export.regions["03"].place), (None, Some(0)));
+    assert_eq!(tables().build(&export, name, &mut Extension::default()).unwrap(), []);
 }
 
 #[test]
@@ -56,12 +57,37 @@ fn each_part_goes_to_its_table() {
 }
 
 #[test]
+fn regions_with_a_place_go_through_the_routine() {
+    let segments = build(json!({"regions": {"03": {"place": 14}, "29": {"place": 1}, "04": {"place": 0}}})).unwrap();
+    let [routine, window] = &segments[..] else { panic!("{segments:?}") };
+    assert_eq!((routine.offset, window), (0x0100_0000, &Segment { offset: WINDOW_WORD, bytes: 0x0900_0000u32.to_le_bytes().to_vec() }));
+    let mut places = [0; REGIONS + 1];
+    (places[3], places[29]) = (14, 1);
+    assert_eq!(routine.bytes[PLACES..], places);
+    let word = |at: usize| u32::from_le_bytes(routine.bytes[at..at + 4].try_into().unwrap());
+    assert_eq!((word(WORDS + 8), word(WORDS + 20)), (0x0900_0000 + PLACES as u32, WINDOW + 1));
+}
+
+/// The constants above against the original code.
+#[test]
+#[ignore = "requires FFTA_STATE_TEST_ROM"]
+fn the_original_code_has_this_window() {
+    let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let word = |at: u32| u32::from_le_bytes(rom[at as usize..at as usize + 4].try_into().unwrap());
+    assert_eq!((word(WINDOW_WORD), word(WINDOW - GUEST_ROM)), (WINDOW, 0xf008_2001));
+}
+
+#[test]
 fn impossible_values_are_reported() {
     for (edit, expected) in [
         (json!({"regions": {"31": {}}}), "from 01 to 30"),
         (json!({"regions": {"01": {"kind": "sea"}}}), "plains, forest"),
         (json!({"regions": {"01": {"name": "Giza"}}}), "only a label"),
         (json!({"regions": {"01": {"clan_weight": 101}}}), "0 to 100"),
+        (json!({"regions": {"02": {"place": 3}}}), "by itself"),
+        (json!({"regions": {"03": {"place": 28}}}), "place 28 belongs"),
+        (json!({"regions": {"03": {"place": 31}}}), "from 0 to 30"),
+        (json!({"regions": {"03": {"place": 3}, "04": {"place": 3}}}), "region 03 already has place 3"),
         (json!({"clan_chances": {"4": 1}}), "from 0 to 3"),
         (json!({"clan_chances": {"0": 101}}), "0 to 100"),
         (json!({"four_alike": {"cave": 1}}), "four_alike has no"),

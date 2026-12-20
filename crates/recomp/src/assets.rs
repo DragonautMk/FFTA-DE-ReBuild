@@ -746,7 +746,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items, &mut extension)));
     }
     if edits.world_map != WorldMap::default() {
-        parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry))));
+        parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry), &mut extension)));
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
