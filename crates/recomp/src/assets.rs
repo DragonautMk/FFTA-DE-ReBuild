@@ -27,6 +27,7 @@ use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::conditional_property_masks::Masks;
 use gba_core::rom_data::equipment_assets::{self, Equipment, Wearer};
 use gba_core::rom_data::job_requirement_assets::{self, Requirements};
+use gba_core::rom_data::new_item_assets::{self, NewItems};
 use gba_core::rom_data::metadata4::Metadata4;
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
@@ -42,7 +43,7 @@ use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
 use gba_core::rom_data::item_links::Links;
-use gba_core::rom_data::items::Items;
+use gba_core::rom_data::items::{self, Items};
 use gba_core::rom_data::map_assets::Maps;
 use gba_core::rom_data::map_picture_assets::Pictures;
 use gba_core::rom_data::metadata14::Metadata14;
@@ -59,10 +60,11 @@ use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHA
 use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
 use gba_core::rom_data::sprite_assets::{self, Sprites, User};
-use gba_core::rom_data::text_assets::{Letters, Table, TextSources};
+use gba_core::rom_data::text_assets::{self, Letters, Table, TextSources};
 use gba_core::rom_data::text_catalogs::TextCatalogs;
 use serde::{de::DeserializeOwned, Deserialize};
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::fs;
@@ -734,7 +736,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     let mut parts = vec![
         font,
         // Without its letters, a text would only repeat the same mistakes.
-        letters.and_then(|letters| dataset.sources().build(&edits.text, &letters, &mut extension)),
+        letters.and_then(|letters| {
+            let (text, more) = with_new_lines(dataset, edits)?;
+            dataset.sources().build_more(&text, &more, &letters, &mut extension)
+        }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
@@ -742,7 +747,10 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     for icons in &dataset.icons {
         let (pictures, details) = (edits.icon_pictures.get(&icons.folder), icons.set.details.and_then(|(file, _)| edits.icons.get(file)));
         if pictures.is_some() || details.is_some() {
-            let (pictures, details) = (pictures.cloned().unwrap_or_default(), details.cloned().unwrap_or_default());
+            let (mut pictures, details) = (pictures.cloned().unwrap_or_default(), details.cloned().unwrap_or_default());
+            if icons.set == &icon_assets::ITEMS {
+                pictures.retain(|id, _| !new_item_assets::NUMBERS.contains(id));
+            }
             parts.push(icons.build(&pictures, &details, &mut extension));
         }
     }
@@ -790,7 +798,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         }
     };
     if edits.new_game != NewGame::default() {
-        parts.push(new_game_assets::build(&edits.new_game, &mut extension));
+        parts.push(new_game_assets::build(&edits.new_game, &edits.new_items.numbers(), &mut extension));
     }
     if edits.equipment != Equipment::default() {
         parts.push(dataset.equipment().map_err(|e| vec![e]).and_then(|masks| equipment_assets::build(&masks, &edits.equipment)));
@@ -850,6 +858,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));
         }
     }
+    parts.push(unknown_items(edits));
     let (mut segments, mut errors) = (Vec::new(), Vec::new());
     for part in parts {
         match part {
@@ -860,7 +869,59 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     if !errors.is_empty() {
         return Err(errors);
     }
+    // These tables move as they are after all other changes, so this comes last.
+    let icons = dataset.icons.iter().find(|icons| icons.set == &icon_assets::ITEMS).ok_or_else(|| vec!["the dataset has no item pictures".to_string()])?;
+    let mut pictures = edits.icon_pictures.get(&icons.folder).cloned().unwrap_or_default();
+    pictures.retain(|id, _| new_item_assets::NUMBERS.contains(id));
+    if edits.new_items != NewItems::default() || !pictures.is_empty() {
+        let sources = dataset.sources();
+        let places = [Table::Strings(text_assets::NAMES), Table::Archive(new_item_assets::HELP_ARCHIVE)].map(|table| sources.entry_count(table, 0));
+        segments.extend(edits.new_items.build(&dataset.items, places, icons, &pictures, &segments, &mut extension)?);
+    }
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
+}
+
+/// The edited texts with the names and the descriptions of new items at the end of their tables.
+fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
+    let mut text = Cow::Borrowed(&edits.text);
+    let mut more = text_assets::More::new();
+    if edits.new_items == NewItems::default() {
+        return Ok((text, more));
+    }
+    let sources = dataset.sources();
+    let help = Table::Archive(new_item_assets::HELP_ARCHIVE);
+    let model = |language: usize, entry: usize| match edits.text.get(&(help, language)).and_then(|entries| entries.get(&entry)) {
+        Some(edited) => Ok(edited.clone()),
+        None => sources.markup(help, language, entry),
+    };
+    let (names, descriptions) = edits.new_items.lines(model)?;
+    for (table, lines) in [(Table::Strings(text_assets::NAMES), names), (help, descriptions)] {
+        let first = sources.entry_count(table, 0);
+        more.insert(table, edits.new_items.items.len());
+        for (language, at, line) in lines {
+            text.to_mut().entry((table, language)).or_default().insert(first + at, line);
+        }
+    }
+    Ok((text, more))
+}
+
+/// Units of battles with a new item that no mod defines.
+fn unknown_items(edits: &FolderEdits) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
+    let added = edits.new_items.numbers();
+    let mut errors = Vec::new();
+    for (battle, edit) in &edits.battles {
+        for (unit, fields) in &edit.units {
+            for (field, value) in fields.iter().filter(|(field, _)| field.starts_with("item_")) {
+                match value {
+                    Value::Number(item) if *item >= items::RECORD_COUNT as i64 && !added.contains(&(*item as usize)) => {
+                        errors.push(format!("data/battles.json battle {battle:04} unit {unit}: {field} {item} does not exist; the original items go to 0375 and data/new_items.json has no such item"));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    if errors.is_empty() { Ok(Vec::new()) } else { Err(errors) }
 }
 
 /// What a mod should look at again, although it can be built.

@@ -2,7 +2,7 @@ use super::*;
 use serde_json::json;
 
 fn build(edit: serde_json::Value) -> Result<Vec<Segment>, Vec<String>> {
-    super::build(&serde_json::from_value(edit).unwrap(), &mut Extension::default())
+    super::build(&serde_json::from_value(edit).unwrap(), &BTreeSet::from([601]), &mut Extension::default())
 }
 
 #[test]
@@ -13,6 +13,8 @@ fn money_changes_one_constant() {
 
 #[test]
 fn the_list_holds_every_item_of_the_start() {
+    assert!(build(json!({"items": {"0601": 1}})).is_ok());
+    assert!(build(json!({"items": {"0602": 1}})).is_err());
     let segments = build(json!({"items": {"0001": 2, "0362": 0}})).unwrap();
     let [routine, pointer] = &segments[..] else { panic!("{segments:?}") };
     assert_eq!((routine.offset, pointer.offset), (0x0100_0000, CLEAR_WORD));

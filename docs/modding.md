@@ -14,6 +14,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Text | 14,829 entries in each of five languages | Names, menus, help, shop and mission text, story dialogue |
 | Font | 3,175 letters | A new style, the letters of another alphabet, spacing |
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
+| New items | Up to 399 | Weapons, armor and accessories that the game does not have, with name, help and picture |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
@@ -50,7 +51,7 @@ Every field is in the [format reference](asset_pack.md).
 
 - The pictures of spells.
 - The notes of the sound effects. You can replace a sound with a recording.
-- The size of a table: you can rewrite a mission or an item, not add one.
+- The size of most tables: you can rewrite a mission, a job or an ability, not add one. [Items](#a-new-item) can be added.
 - How many abilities a race can learn.
 - The USA and Japanese ROMs.
 
@@ -125,6 +126,27 @@ A cheaper, stronger Bronze Helm that stops poison and halves fire damage, in `da
   }
 }
 ```
+
+### A new item
+
+A sword that the shops sell from the start, in `data/new_items.json`, with its picture in `graphics/item_icons/0601.png`:
+
+```json
+{
+  "schema": "ffta-new-items-1",
+  "items": {
+    "0601": {
+      "like": "0001",
+      "name": "Wolf Fang",
+      "description": "A short sword with the\nbite of a wolf.{wait}{clear}",
+      "values": { "attack": 40, "buy_price": 1200, "effects": ["boost_dark"] }
+    }
+  }
+}
+```
+
+It has everything else from item 1, the Short Sword. Choose a number from 601 to 999 that other mods do not use, and keep it, because saves
+remember the number. The file needs `api = 2`. [Fields and limits](asset_pack.md#add-an-item).
 
 ### Jobs and abilities
 
@@ -726,7 +748,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), and [`data/new_items.json`](#a-new-item), in the area `items` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

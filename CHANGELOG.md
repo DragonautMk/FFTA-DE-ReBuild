@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-20 — Mods can change healing, Regen, Poison and the cost of a turn ([record](docs/changes/2026-12-20-mod-turn-and-healing-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change the rules of the game ([record](docs/changes/2026-12-20-mod-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can put regions on the world map ([record](docs/changes/2026-12-20-mod-region-places.json), [details](docs/changelog/2026-12.md))
+- 2026-12-20 — Mods can add items ([record](docs/changes/2026-12-20-mod-new-items.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — More rules for mods: damage, MP and judge points ([record](docs/changes/2026-12-20-mod-more-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change what a job requires ([record](docs/changes/2026-12-20-mod-job-requirements.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change what jobs wear and what enemies throw ([record](docs/changes/2026-12-20-mod-equipment.json), [details](docs/changelog/2026-12.md))

@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const SCHEMA: &str = "ffta-battles-1";
-const LAST_EQUIPMENT: u32 = 375;
+/// New items can have numbers up to this one; the build checks that they exist.
+const LAST_EQUIPMENT: u32 = 999;
 
 /// Directions on the screen. `x` grows down to the right and `y` down to the left.
 const DIRECTIONS: &[&str] = &["down_left", "up_left", "up_right", "down_right"];

@@ -1,0 +1,14 @@
+{
+  "schema": "ffta-new-items-1",
+  "items": {
+    "0601": {
+      "like": "0001",
+      "name": "Wolf Fang",
+      "description": "A short sword with the\nbite of a wolf.{wait}{clear}",
+      "translations": {
+        "it": { "name": "Zanna di lupo", "description": "Una spada corta che morde\ncome un lupo.{wait}{clear}" }
+      },
+      "values": { "attack": 40, "buy_price": 1200, "effects": ["boost_dark"] }
+    }
+  }
+}

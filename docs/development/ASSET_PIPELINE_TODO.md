@@ -146,6 +146,8 @@ in game.
 - [x] **Recruits:** `data/recruits.json`, the 136 candidates of 21 lists: chance, character, job, level and abilities. Seen in game.
   [Format](../asset_pack.md#recruits).
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
+- [x] **New items:** `data/new_items.json`, weapons and equipment 601 to 999 with names, help and pictures. Seen in the shop, worn and in a battle.
+- [ ] New items as rewards of missions, in the random lists and as consumables.
 - [x] **Equipment of jobs:** `data/equipment.json`, the types of items of 34 sets, and the lists of thrown items in `data/random_items.json`. Seen in
   game. [Format](../asset_pack.md#what-jobs-can-wear).
 - [x] **Requirements of jobs:** `data/job_requirements.json`. Seen in the menu Change Jobs. [Format](../asset_pack.md#what-a-job-requires).
@@ -229,7 +231,7 @@ Compatibility, required before mods are public:
 - [ ] Convert older schema versions on load, starting with the first incompatible change.
   A release that adds a version without its converter is not acceptable.
 - [x] Freeze names and entry numbers. Mod API 1 is public since release 1.3.0, and tests compare
-  [1,416 published names](../asset_pack.md#compatibility-rules).
+  [1,424 published names](../asset_pack.md#compatibility-rules).
 - [x] Cache the compiled pack, keyed by program, ROM and mod files: 0.2 s instead of 5 s.
   [Rules](../asset_pack.md).
 

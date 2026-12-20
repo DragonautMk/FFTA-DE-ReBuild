@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-new-items",
+  "title": "Mods can add items",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/new_items.json` adds weapons, armor and accessories with numbers 601 to 999: a copy of an original item with its own name, help, translations, picture and values. Shops sell them, and units of battles and of a new game can wear them. Part of mod API 2, not released yet."
+  ],
+  "validation": [
+    "Saved EUR game on Linux, headless: the shop showed and sold a new sword with its picture, numbers and help. A unit wore a new knightsword with a shield, another a new knife beside a second one, and their attack rose. In a clan battle a unit attacked with it.",
+    "cargo test of gba-core and recomp. Tests on the EUR ROM compare every replaced word and instruction with the expected one.",
+    "The unedited export still builds an empty pack."
+  ],
+  "limitations": [
+    "No consumables, rewards, random lists or thrown items.",
+    "A save that holds a new item needs the mod.",
+    "In the battle the number was written into memory. The attack missed, so only the forecast showed its damage.",
+    "New armor and accessories, stealing, translated names in game and Windows were not tried."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/battle_assets.rs",
+    "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+    "crates/gba-core/src/rom_data/icon_assets.rs",
+    "crates/gba-core/src/rom_data/item_assets.rs",
+    "crates/gba-core/src/rom_data/new_game_assets.rs",
+    "crates/gba-core/src/rom_data/new_game_assets_tests.rs",
+    "crates/gba-core/src/rom_data/new_item_assets.rs",
+    "crates/gba-core/src/rom_data/new_item_assets_tests.rs",
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/gba-core/src/rom_data/text_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-new-items-1/data/new_items.json",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

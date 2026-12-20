@@ -2,7 +2,7 @@
 //! name and its meaning. The list is `crates/recomp/fixtures/assets/published_names.txt`.
 use super::{ability_assets, battle_assets, event_assets, instrument_assets, item_assets, law_assets, map_assets, palette_assets};
 use super::{font_assets, icon_assets, map_motion_assets, portrait_assets, sprite_assets};
-use super::{equipment_assets, job_requirement_assets, new_game_assets, progress_assets, random_item_assets, record_assets, recruit_assets, rule_assets, status_assets, text_assets, world_map_assets, world_map_route_assets};
+use super::{equipment_assets, job_requirement_assets, new_game_assets, new_item_assets, progress_assets, random_item_assets, record_assets, recruit_assets, rule_assets, status_assets, text_assets, world_map_assets, world_map_route_assets};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 
@@ -33,6 +33,9 @@ fn structures() -> Vec<String> {
         fields::<new_game_assets::NewGame>("new game file"),
         fields::<equipment_assets::Equipment>("equipment file"),
         fields::<equipment_assets::Set>("equipment set"),
+        fields::<new_item_assets::NewItems>("new items file"),
+        fields::<new_item_assets::NewItem>("new item"),
+        fields::<new_item_assets::Words>("new item translation"),
         fields::<job_requirement_assets::Requirements>("job requirements file"),
         fields::<job_requirement_assets::Job>("job requirements"),
         fields::<rule_assets::Rules>("rules file"),

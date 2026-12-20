@@ -336,6 +336,10 @@ fn version_1_recruit_rules_and_new_game_mods_still_load() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets");
     let start = read_edits(&fixtures.join("ffta-new-game-1")).unwrap().new_game;
     assert_eq!((start.gil, start.items["0001"]), (Some(800), 3));
+    let added = read_edits(&fixtures.join("ffta-new-items-1")).unwrap().new_items;
+    let fang = &added.items["0601"];
+    assert_eq!((&fang.like[..], &fang.name[..], fang.values.attack), ("0001", "Wolf Fang", Some(40)));
+    assert_eq!((fang.translations["it"].name.as_deref(), fang.description.is_some()), (Some("Zanna di lupo"), true));
     let equipment = read_edits(&fixtures.join("ffta-equipment-1")).unwrap().equipment;
     assert_eq!((equipment.sets["01"].types["gun"], equipment.sets["01"].types["sword"]), (true, false));
     let jobs = read_edits(&fixtures.join("ffta-job-requirements-1")).unwrap().requirements.jobs;

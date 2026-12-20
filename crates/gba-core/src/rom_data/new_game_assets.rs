@@ -3,7 +3,7 @@
 use super::record_assets::changed_runs;
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const SCHEMA: &str = "ffta-new-game-1";
 const GIL: u32 = 5000;
@@ -38,7 +38,8 @@ pub fn export() -> NewGame {
     NewGame { gil: Some(GIL), items: original().into_iter().map(|(item, count)| (format!("{item:04}"), count)).collect() }
 }
 
-pub fn build(edits: &NewGame, out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+/// `added` are the numbers of new items.
+pub fn build(edits: &NewGame, added: &BTreeSet<usize>, out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
     let mut errors = Vec::new();
     let gil = edits.gil.unwrap_or(GIL);
     if gil > MOST_GIL {
@@ -46,7 +47,7 @@ pub fn build(edits: &NewGame, out: &mut Extension) -> Result<Vec<Segment>, Vec<S
     }
     let mut items = original();
     for (key, &count) in &edits.items {
-        match key.parse().ok().filter(|item| (1..=LAST_ITEM).contains(item) && format!("{item:04}") == *key) {
+        match key.parse().ok().filter(|item| ((1..=LAST_ITEM).contains(item) || added.contains(&usize::from(*item))) && format!("{item:04}") == *key) {
             Some(_) if count > MOST_COPIES => errors.push(format!("items {key} must be a number from 0 to {MOST_COPIES}")),
             Some(item) => {
                 items.insert(item, count);

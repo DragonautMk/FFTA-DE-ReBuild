@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,416 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,424 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
    Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
@@ -130,6 +130,44 @@ its original value.
 | `immune_group_2` | Zombie, blind, silence, frog, poison, slow, immobilize, disable, doom |
 | `immune_group_3` | Petrify, frog, confuse, poison, blind, silence |
 | `better_steal`, `drain_hp`, `remove_doom`, `heal_target`, `auto_raise`, `auto_reflect` | As named |
+
+## Add an item
+
+`data/new_items.json`, schema `ffta-new-items-1`, adds weapons, shields, clothes and accessories. A new item starts as a copy
+of an original one, `like`, and `values` has the [fields](#change-an-item) that differ.
+
+```json
+{
+  "schema": "ffta-new-items-1",
+  "items": {
+    "0601": {
+      "like": "0001",
+      "name": "Wolf Fang",
+      "description": "A short sword with the\nbite of a wolf.{wait}{clear}",
+      "translations": { "it": { "name": "Zanna di lupo" } },
+      "values": { "attack": 40, "buy_price": 1200, "effects": ["boost_dark"] }
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| key | The number of the item, `0601` to `0999`. Saves keep it, so never change it after you publish |
+| `like` | An original item, `0001` to `0361`. Required |
+| `name` | Required, in English. Do not write it inside `values` |
+| `description` | The help in the menus, with the [markup](#markup) of the texts. Without it the item has that of its model |
+| `translations` | `name` and `description` in `de`, `fr`, `es` and `it`. A missing one is in English |
+| `values` | Fields of `data/items.json`. Without `type`, jobs that can wear the model can wear the new item |
+
+- `graphics/item_icons/0601.png` is its picture, with the rules of the [item icons](#change-an-item-icon). Without it the item has that of its model.
+- To sell it, give it a `buy_price` and the `shop_stage` flags. Those of the model count when `flags` is absent. A late save looks only at `shop_stage_3`.
+- The units of [battles](#change-the-units-of-a-battle) and of a [new game](#a-new-game) can wear it, and the clan can have it at the start.
+- A shop shows at most 255 weapons, shields, headgear, armor or other items. The build counts them.
+- The bag has room for 361 different items. The original has exactly that many, so with new ones a clan cannot own one of each.
+- It cannot be consumable, nor come from random rewards, missions, clan battles, thrown items or the map.
+- A save made with the mod can hold the item. Without the mod the game reads other data in its place, so sell or remove it first, or keep the
+  [save of the profile](modding.md#use-several-mods).
 
 ## Change a job, ability or mission
 
@@ -2045,6 +2083,14 @@ the clan went straight from one to the other. The picture of Ambervale, Color Mo
 **Clan battles.** `080D5C34` draws the item, called by the results of a battle without a mission at `080499FE`. It reads the address of the
 item records at `080D5C78` and `080D5CC0`; the pack gives it records of its own, so shops do not change. In a saved EUR game on Linux, the same
 victory at Lutia Pass left a Round Shield in the original and a Mythril Spear with a list of the 17 Mythril weapons.
+
+**New items.** The table at `086E0BD0` moves after the ROM with the new rows, and 69 words follow it; names, help and pictures move in the same
+way. Help numbers from 2000 use the free last row at `0837145C`. `08071218` and `080CF820` make the lists of the shops. `080CEC3C` and a copy of it in
+the check of the equipment, `080CE63C`, take an item for a weapon from its number, 1 to 252; for new items a small routine looks at the type.
+In a saved EUR game on Linux, the shop showed the sword above with its picture, numbers and help, and sold it for 660 gil with the discount of
+the town. Cid wore one made from the Defender together with a shield, and a Thief one made from the Cinquedea together with a second knife; their attack rose from
+579 to 603 and from 604 to 646. In a battle, with the number written into memory, Cid swung it with a forecast of 507 damage, and the enemies fought on with it. Other types than weapons,
+stealing it, the Italian texts, a new game with it and Windows were not tried.
 
 **Mission items and random items.** Tables at `086E4C64` and `086E900C`. `080D6704` adds the percentages, `080D67D4` finds the elements
 and `080D3704` draws the rewards. Read in the code, not tried with an edit.

@@ -84,7 +84,7 @@ fn bad_places_and_values_are_reported() {
     assert!(error("01", "character", Value::Number(0)).contains("1 for an ordinary unit"));
     assert!(error("01", "name", text("Bear")).contains("only a label"));
     assert!(error("01", "speed", Value::Number(1)).contains("unknown field"));
-    assert!(error("01", "item_1", Value::Number(376)).contains("0 to 375"));
+    assert!(error("01", "item_1", Value::Number(1000)).contains("0 to 999"));
     assert!(edit("01", &[("name", text("Wolf")), ("level", Value::Number(0))]).unwrap().is_empty());
     let battle = |missions: &str| Battle { missions: Some(missions.into()), ..Default::default() };
     assert!(build(&BTreeMap::from([(1, battle("Den, Cave"))])).unwrap().is_empty());

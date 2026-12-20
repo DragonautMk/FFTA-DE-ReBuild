@@ -1420,3 +1420,11 @@ world map road: between
 world map road: path
 jobs.never_turns = flag at 31:1 width 1
 jobs.throws_snowballs = flag at 31:2 width 1
+new items file: items
+new item: like
+new item: name
+new item: description
+new item: translations
+new item: values
+new item translation: name
+new item translation: description

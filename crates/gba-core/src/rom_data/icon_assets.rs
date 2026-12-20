@@ -1,6 +1,7 @@
 //! Editable small pictures of the menus, one file each: item icons, interface icons, job
 //! labels, units, window titles, objectives and signs of the status screen. Format: docs/asset_pack.md.
 use super::indexed_graphics::Archive;
+use super::new_item_assets::{overlay, word};
 use super::palette_assets;
 use super::portrait_assets::Image;
 use super::sprite_assets::numbers;
@@ -13,6 +14,12 @@ use std::ops::Range;
 const COLORS: usize = 16;
 /// Size of the header of a palette table.
 const HEADER: usize = 4;
+/// Bytes of an archive before the place of its first picture.
+const INDEX: usize = 8;
+const GUEST_ROM: u32 = 0x0800_0000;
+/// The words with the address of the item pictures (080CF3B0) and of their palettes (080CF3CC).
+const ITEM_PICTURES: u32 = 0xc_f3c8;
+const ITEM_PALETTES: u32 = 0xc_f3dc;
 /// The palettes an icon can choose, first in `palette_assets::first_mode`.
 pub const PALETTES: [&str; 3] = ["blue", "red", "green"];
 
@@ -229,6 +236,10 @@ pub struct Icons {
     pub set: &'static Set,
     pub folder: String,
     archive: u32,
+    /// The archive up to its first picture: where each picture is.
+    index: Vec<u8>,
+    /// The palette table of the items.
+    table: Option<(u32, Vec<u8>)>,
     pictures: Vec<Picture>,
     colors: Colors,
 }
@@ -244,7 +255,15 @@ impl Icons {
         colors: Colors,
     ) -> Result<Self, String> {
         let tiles = archive.programs.iter().map(|program| program.decoded_bytes()).collect();
-        Self::from_parts(set, folder, archive.source_offset, tiles, choice, names, colors)
+        let table = match choice {
+            Choice::Table(offset, table) => Some((offset, table.to_vec())),
+            Choice::Elsewhere(_) => None,
+        };
+        let mut icons = Self::from_parts(set, folder, archive.source_offset, tiles, choice, names, colors)?;
+        icons.index = archive.source_bytes()?;
+        icons.index.truncate(INDEX + archive.programs.len() * 4);
+        icons.table = table;
+        Ok(icons)
     }
 
     fn from_parts(
@@ -282,7 +301,7 @@ impl Icons {
             };
             pictures.push(Picture { tiles, shape: Shape::new(set.wide, set.high), palette, row, name });
         }
-        Ok(Self { set, folder, archive, pictures, colors })
+        Ok(Self { set, folder, archive, index: Vec::new(), table: None, pictures, colors })
     }
 
     /// Gives each picture its own shape.
@@ -376,11 +395,10 @@ impl Icons {
                         palettes.insert(id, palette);
                     }
                     if tiles != original.tiles {
-                        // Runs of literal bytes; the archive's offsets are big-endian.
-                        let runs = tiles.chunks(128).flat_map(|run| std::iter::once(0x80 | (run.len() - 1) as u8).chain(run.iter().copied()));
-                        match out.add(&mut segments, runs.collect()) {
+                        match out.add(&mut segments, literal_runs(&tiles)) {
+                            // The archive's offsets are big-endian.
                             Ok(moved) => segments.push(Segment {
-                                offset: self.archive + 8 + (id - self.set.first) as u32 * 4,
+                                offset: self.archive + INDEX as u32 + (id - self.set.first) as u32 * 4,
                                 bytes: (moved - self.archive).to_be_bytes().to_vec(),
                             }),
                             Err(error) => errors.push(format!("{}: {error}", self.file(id))),
@@ -395,6 +413,51 @@ impl Icons {
             Some(Segment { offset: self.picture(id)?.row?, bytes })
         }));
         if errors.is_empty() { Ok(segments) } else { Err(errors) }
+    }
+
+    /// More pictures than the original: number and the original picture that each repeats, unless
+    /// `pictures` has another. The index and the palettes move with the changes already `done`.
+    pub fn grow(&self, models: &BTreeMap<usize, usize>, pictures: &Pictures, done: &[Segment], out: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+        let single = |error: String| vec![format!("{}: {error}", self.folder)];
+        let Some((at, table)) = self.table.as_ref().filter(|_| !self.index.is_empty()) else { return Err(single("no more pictures here".into())) };
+        let (mut segments, mut errors) = (Vec::new(), Vec::new());
+        let (mut index, mut table) = (self.index.clone(), table.clone());
+        overlay(&mut index, self.archive, done);
+        overlay(&mut table, *at, done);
+        let row_bytes = self.set.wide * self.set.high / 2;
+        let count = models.keys().last().map_or(0, |last| last + 1);
+        let first: [u8; 4] = index[INDEX..INDEX + 4].try_into().unwrap();
+        while index.len() < INDEX + count * 4 {
+            index.extend(first);
+        }
+        table.resize(HEADER + count * row_bytes, 0);
+        for (&id, &model) in models {
+            index.copy_within(INDEX + model * 4..INDEX + model * 4 + 4, INDEX + id * 4);
+            table.copy_within(HEADER + model * row_bytes..HEADER + (model + 1) * row_bytes, HEADER + id * row_bytes);
+            let Some(picture) = pictures.get(&id) else { continue };
+            let drawn = self.build_picture(&self.pictures[model], picture, None);
+            match drawn.and_then(|(palette, tiles)| Ok((palette, out.add(&mut segments, literal_runs(&tiles))?))) {
+                Ok((palette, moved)) => {
+                    index[INDEX + id * 4..][..4].copy_from_slice(&moved.wrapping_sub(self.archive).to_be_bytes());
+                    table[HEADER + id * row_bytes..][..row_bytes].fill((self.set.base + palette as u8) * 0x11);
+                }
+                Err(error) => errors.push(format!("{}: {error}", self.file(id))),
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        index[2..4].copy_from_slice(&(count as u16).to_be_bytes());
+        // Places count from the beginning of the archive, which is now elsewhere.
+        let moved = out.add(&mut segments, index).map_err(single)?;
+        let index = &mut segments.last_mut().unwrap().bytes;
+        for place in index[4..].chunks_exact_mut(4) {
+            let from_old = u32::from_be_bytes(place.try_into().unwrap());
+            place.copy_from_slice(&from_old.wrapping_add(self.archive).wrapping_sub(moved).to_be_bytes());
+        }
+        let table = out.add(&mut segments, table).map_err(single)?;
+        segments.extend([word(ITEM_PICTURES, GUEST_ROM + moved), word(ITEM_PALETTES, GUEST_ROM + table)]);
+        Ok(segments)
     }
 
     /// The palette with all the colors of a picture, and its tiles.
@@ -432,6 +495,11 @@ impl Icons {
         }
         Err(error)
     }
+}
+
+/// A packed picture of runs of literal bytes.
+fn literal_runs(tiles: &[u8]) -> Vec<u8> {
+    tiles.chunks(128).flat_map(|run| std::iter::once(0x80 | (run.len() - 1) as u8).chain(run.iter().copied())).collect()
 }
 
 #[cfg(test)]

@@ -28,6 +28,17 @@ const ARCHIVE_ROOT_LITERALS: [u32; 5] = [84, 72, 48, 56, 64];
 /// The dialogue table whose lines every event can show.
 const COMMON_LINES: usize = 50;
 const GUEST_ROM: u32 = 0x0800_0000;
+/// The table with the names of items and jobs, and the words with its address for each language.
+pub const NAMES: usize = 1;
+const NAME_WORDS: [&[u32]; 5] = [
+    &[0x1_6644, 0x4_5ca0, 0x4_5d30, 0x4_bd94, 0x4_d970, 0x39_7da8],
+    &[0x1_6634, 0x39_7dac],
+    &[0x1_661c, 0x39_7db0],
+    &[0x1_6624, 0x39_7db4],
+    &[0x1_662c, 0x39_7db8],
+];
+/// How many entries a table gets after the original ones.
+pub type More = BTreeMap<Table, usize>;
 pub(super) const SPACE: u8 = 0x73;
 pub(super) const NEWLINE: u8 = 0x6e;
 
@@ -312,23 +323,23 @@ impl TextSources<'_> {
             _ => self.programs(table, language).map_or(0, <[_]>::len),
         }
     }
-    /// Lines that a dialogue table can have: the numbers from 240 stand for the common ones.
-    fn line_limit(table: Table) -> usize {
+    /// Lines that a table can have. In dialogue the numbers from 240 stand for the common ones.
+    fn line_limit(&self, table: Table, more: &More) -> usize {
         match table {
             Table::Dialogue(COMMON_LINES) => 16,
             Table::Dialogue(_) => 240,
-            _ => 0,
+            _ => more.get(&table).map_or(0, |more| self.entry_count(table, 0) + more),
         }
     }
-    /// Lines that edits add after the original ones of a dialogue table, in any language.
-    fn added_lines(&self, edits: &Edits, table: Table) -> BTreeSet<usize> {
+    /// Lines that edits add after the original ones, in any language.
+    fn added_lines(&self, edits: &Edits, table: Table, more: &More) -> BTreeSet<usize> {
         let of = |language| edits.get(&(table, language)).into_iter().flat_map(BTreeMap::keys).copied();
-        (0..LOCALES.len()).flat_map(of).filter(|entry| (self.entry_count(table, 0)..Self::line_limit(table)).contains(entry)).collect()
+        (0..LOCALES.len()).flat_map(of).filter(|entry| (self.entry_count(table, 0)..self.line_limit(table, more)).contains(entry)).collect()
     }
     /// Entries of a dialogue table once the edits are made.
     pub fn line_count(&self, edits: &Edits, table: usize) -> usize {
         let table = Table::Dialogue(table);
-        self.added_lines(edits, table).last().map_or_else(|| self.entry_count(table, 0), |last| last + 1)
+        self.added_lines(edits, table, &More::new()).last().map_or_else(|| self.entry_count(table, 0), |last| last + 1)
     }
     pub fn units(&self, table: Table, language: usize, entry: usize) -> Result<Vec<ProgramUnit>, String> {
         match table {
@@ -420,9 +431,15 @@ impl TextSources<'_> {
 
     /// Compile edited entries. Entries equal to the original are ignored. Every problem is
     /// reported, each with its table, locale and entry.
-    pub fn build(
+    pub fn build(&self, edits: &Edits, letters: &Letters, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_more(edits, &More::new(), letters, extension)
+    }
+
+    /// The same, where some tables have more entries than in the original.
+    pub fn build_more(
         &self,
         edits: &Edits,
+        more: &More,
         letters: &Letters,
         extension: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
@@ -433,7 +450,7 @@ impl TextSources<'_> {
         let mut edits = Cow::Borrowed(edits);
         let tables: BTreeSet<Table> = edits.keys().map(|(table, _)| *table).collect();
         for table in tables {
-            for entry in self.added_lines(&edits, table) {
+            for entry in self.added_lines(&edits, table, more) {
                 let line = (0..LOCALES.len()).find_map(|language| edits.get(&(table, language))?.get(&entry).cloned());
                 for (language, line) in (0..LOCALES.len()).zip(std::iter::repeat(line)) {
                     edits.to_mut().entry((table, language)).or_default().entry(entry).or_insert_with(|| line.unwrap_or_default());
@@ -448,7 +465,7 @@ impl TextSources<'_> {
             };
             let mut changed = BTreeMap::new();
             for (&entry, markup) in entries {
-                let added = entry >= self.entry_count(table, language) && entry < Self::line_limit(table);
+                let added = entry >= self.entry_count(table, language) && entry < self.line_limit(table, more);
                 let original = if added { Ok(None) } else { self.units(table, language, entry).map(Some) };
                 let units = original.and_then(|original| {
                     let units = from_markup(markup, letters)?;
@@ -491,13 +508,22 @@ impl TextSources<'_> {
         match table {
             Table::Strings(id) => {
                 let root = self.catalogs.pointer_catalogs[id].languages[language].source_offset;
+                let count = self.entry_count(table, language);
+                let grows = changed.keys().last().is_some_and(|last| *last >= count);
+                let mut places = BTreeMap::new();
                 for (&entry, units) in changed {
-                    let original = self.string(id, language, entry).ok_or("no such entry")?;
-                    let moved = out.relocate(
-                        encode_string(units, original.encoding)
-                            .map_err(|e| format!("entry {entry:04}: {e}"))?,
-                    )?;
-                    out.word(root + entry as u32 * 4, GUEST_ROM + moved);
+                    let encoding = self.string(id, language, entry).map_or(Encoding::Extended, |text| text.encoding);
+                    let moved = out.relocate(encode_string(units, encoding).map_err(|e| format!("entry {entry:04}: {e}"))?)?;
+                    places.insert(entry, GUEST_ROM + moved);
+                }
+                if grows {
+                    let words = NAME_WORDS.get(language).filter(|_| id == NAMES).ok_or("no such entry")?;
+                    let pointer = |entry: usize| places.get(&entry).copied().or_else(|| Some(GUEST_ROM + self.string(id, language, entry.min(count - 1))?.source_offset));
+                    let pointers: Option<Vec<u32>> = (0..=*changed.keys().last().unwrap()).map(pointer).collect();
+                    let moved = out.relocate(pointers.ok_or("no such entry")?.into_iter().flat_map(u32::to_le_bytes).collect())?;
+                    words.iter().for_each(|&offset| out.word(offset, GUEST_ROM + moved));
+                } else {
+                    places.into_iter().for_each(|(entry, place)| out.word(root + entry as u32 * 4, place));
                 }
             }
             Table::Archive(id) => {

@@ -145,7 +145,7 @@ fn index(names: &[&str], value: &str, what: &str) -> Result<u8, String> {
 
 /// Numbers that index other tables may not exceed the largest original value: the game does
 /// not check them, so a larger one would read past the end of those tables.
-fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTES]) -> Result<(), String> {
+pub(super) fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTES]) -> Result<(), String> {
     let mut indexed = |at: usize, value: Option<u8>, what: &str| match value {
         Some(value) if value > highest[at] => {
             Err(format!("{what} {value} does not exist; the highest is {}", highest[at]))
@@ -203,18 +203,24 @@ fn apply(item: &Item, bytes: &mut [u8; RECORD_BYTES], highest: &[u8; RECORD_BYTE
     Ok(())
 }
 
+/// The largest value of each byte in the original.
+pub(super) fn highest(items: &Items) -> [u8; RECORD_BYTES] {
+    let mut highest = [0; RECORD_BYTES];
+    for record in &items.records {
+        for (top, byte) in highest.iter_mut().zip(record.source_bytes()) {
+            *top = byte.max(*top);
+        }
+    }
+    highest
+}
+
 /// Compile edits. `name` gives the original English name and the text entry that holds it.
 pub fn build(
     items: &Items,
     edits: &ItemEdits,
     name: impl Fn(usize) -> Result<(String, u16), String>,
 ) -> Result<Vec<Segment>, Vec<String>> {
-    let mut highest = [0u8; RECORD_BYTES];
-    for record in &items.records {
-        for (top, byte) in highest.iter_mut().zip(record.source_bytes()) {
-            *top = byte.max(*top);
-        }
-    }
+    let highest = highest(items);
     let mut segments = Vec::new();
     let mut errors = Vec::new();
     for (&id, item) in edits {
