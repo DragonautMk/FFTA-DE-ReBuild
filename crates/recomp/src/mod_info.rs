@@ -11,9 +11,10 @@ pub const MOD_API: i64 = 2;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 
-/// Files that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 9] = [
+/// Files and folders that came after level 1, with the level that brought them.
+const LATER_FILES: [(&str, i64); 11] = [
     ("data/equipment.json", 2),
+    ("data/job_requirements.json", 2),
     ("data/mission_items.json", 2),
     ("data/new_game.json", 2),
     ("data/progress.json", 2),
@@ -22,11 +23,12 @@ const LATER_FILES: [(&str, i64); 9] = [
     ("data/rules.json", 2),
     ("data/rumors.json", 2),
     ("data/world_map.json", 2),
+    ("graphics/world_map/", 2),
 ];
 
 /// A file that needs a higher level than the mod declares, for its author.
 pub fn later_file<'a>(api: i64, mut files: impl Iterator<Item = &'a String>) -> Option<(&'static str, i64)> {
-    let needs = |name: &String| LATER_FILES.into_iter().find(|(file, level)| file == name && *level > api);
+    let needs = |name: &String| LATER_FILES.into_iter().find(|(file, level)| (file == name || file.ends_with('/') && name.starts_with(file)) && *level > api);
     files.find_map(needs)
 }
 
@@ -51,7 +53,7 @@ const AREAS: [(&str, &[&str]); 24] = [
     ("font", &["data/font.json", "graphics/font/"]),
     ("interface", &["data/interface_icons.json", "graphics/"]),
     ("items", &["data/items.json", "data/mission_items.json", "data/random_items.json", "data/item_icons.json", "graphics/item_icons/"]),
-    ("jobs", &["data/jobs.json", "data/equipment.json", "graphics/job_labels/"]),
+    ("jobs", &["data/jobs.json", "data/equipment.json", "data/job_requirements.json", "graphics/job_labels/"]),
     ("laws", &["data/laws.json"]),
     ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
     ("missions", &["data/missions.json"]),
@@ -66,7 +68,7 @@ const AREAS: [(&str, &[&str]); 24] = [
     ("status", &["data/status_rules.json", "graphics/status_signs/"]),
     ("texts", &["text/"]),
     ("unit_colors", &["data/palettes.json"]),
-    ("world_map", &["data/world_map.json"]),
+    ("world_map", &["data/world_map.json", "graphics/world_map/"]),
 ];
 
 fn area(name: &str) -> Option<&'static str> {

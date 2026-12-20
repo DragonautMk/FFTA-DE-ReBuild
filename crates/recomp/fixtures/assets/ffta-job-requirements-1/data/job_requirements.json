@@ -1,0 +1,7 @@
+{
+  "schema": "ffta-job-requirements-1",
+  "jobs": {
+    "0003": { "name": "Sample", "requires": { "0002": 1, "0005": 2 } },
+    "0004": { "requires": {} }
+  }
+}

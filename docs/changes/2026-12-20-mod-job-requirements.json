@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-job-requirements",
+  "title": "Mods can change what a job requires",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`data/job_requirements.json` says how many abilities of other jobs a unit must master before it can take each of the 42 jobs. Part of mod API 2, not released yet, in the area `jobs`."
+  ],
+  "validation": [
+    "Saved EUR game on Linux, headless: in Change Jobs a bangaa could take Dragoon, closed before, and no longer Warrior, Bishop and Templar.",
+    "cargo test: gba-core 384 and recomp 590 passed."
+  ],
+  "limitations": [
+    "The note about a new job after a battle was not tried.",
+    "The jobs of each race are still those of the original.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/job_requirement_assets.rs",
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-job-requirements-1/data/job_requirements.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

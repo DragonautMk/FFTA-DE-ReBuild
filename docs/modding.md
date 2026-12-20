@@ -22,9 +22,10 @@ that release: a mod that loads today keeps loading in later versions.
 | Recruits | 136 candidates in 21 lists | Who may ask to join after a mission: job, level, abilities and chance |
 | New game | Gil, items and units | What the clan has at the start |
 | Rules | 15 numbers | How much gil, AP, experience, MP and judge points everybody gets, the chance of blows and critical blows, how much they hurt, the level of the enemies that follow the clan |
-| World map | 30 regions, 68 treasures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear |
+| World map | 30 regions, 68 treasures, 30 places, 45 roads, 4 pictures | The kind of each region, where it goes by itself, what the clan finds when it places one, where and how often clans appear, the position of the places, the roads, the drawing and the colors of the map |
 | Mission items | 127 | What they add in battle, which elements they help, who they attract |
 | Equipment | 34 sets of 28 types | Which weapons and armor each job can wear |
+| Requirements of jobs | 42 jobs | Which abilities a unit must master before it can take a job |
 | Random items | 18 lists of 20 items | What a mission with a random item can give, what the clans of the world map leave and what enemies throw |
 | Unit colors | 14 palettes | The blue, red and green sets shared by all units, status tints, some bosses |
 | Sprites | 242 sheets, 5,262 frames | New drawings for units on the map and weapons in battle |
@@ -47,7 +48,7 @@ Every field is in the [format reference](asset_pack.md).
 
 ## What you cannot change yet
 
-- The pictures of spells and of the world map, its roads and the position of the places.
+- The pictures of spells.
 - The notes of the sound effects. You can replace a sound with a recording.
 - The size of a table: you can rewrite a mission or an item, not add one.
 - How many abilities a race can learn.
@@ -445,6 +446,22 @@ The Soldier has no pictures for a gun and would vanish while firing; `recomp ass
 
 The file `data/equipment.json` needs `api = 2`. [The sets and the numbers of the actions](asset_pack.md#what-jobs-can-wear).
 
+### Open a job sooner or later
+
+A Ninja that needs four abilities of the Thief and one of the Fighter, and a Dragoon for every bangaa, in `data/job_requirements.json`:
+
+```json
+{
+  "schema": "ffta-job-requirements-1",
+  "jobs": {
+    "0006": { "requires": { "0005": 4, "0004": 1 } },
+    "0014": { "requires": {} }
+  }
+}
+```
+
+The file needs `api = 2` and works at once in old saves. [The rules](asset_pack.md#what-a-job-requires).
+
 ### Easier or harder rules
 
 Twice the AP, half again the experience, and enemies three levels above the clan, in `data/rules.json`:
@@ -487,6 +504,18 @@ A region can also go to a place by itself, so the player does not have to choose
 ```
 
 The [places](asset_pack.md#places-of-the-map) have numbers from 1 to 30. If another region is already there, the player chooses.
+
+The map itself can change too. Paint over `graphics/world_map/land.png`, and move a place in the same file:
+
+```json
+{
+  "schema": "ffta-world-map-1",
+  "places": { "11": { "position": [18, 16] } }
+}
+```
+
+Its roads follow, for the clan that walks on them. Their lines are in the picture, so draw them again there.
+[Places, roads and pictures](asset_pack.md#move-places-and-roads).
 
 To give a region after a mission, set counter 1664 to its number, in `data/missions.json`. `on_success_2` of mission 58 is free:
 
@@ -697,7 +726,7 @@ It rises when the files or `mod.toml` gain something new.
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
-| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job), in the area `jobs`; [`data/world_map.json`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
+| 2, from the release after 1.3.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), in the area `items` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

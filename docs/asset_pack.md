@@ -167,7 +167,7 @@ Several entries can share a name: three jobs are called Judgemaster. The number 
 | `movement_mode`, `movement_class` | [How the unit crosses the map](#movement) |
 | `clan_palette`, `enemy_palette` | `blue`, `red` or `green`: the [palette](#change-a-unit-palette) of the job's sprite on each side |
 | `equipment_set` | What the job can wear: a set of [`data/equipment.json`](#what-jobs-can-wear), 0 for nothing |
-| `job_requirement` | Row of another table |
+| `job_requirement` | Row of the original table behind [`data/job_requirements.json`](#what-a-job-requires), which is easier to change |
 
 `growth_*` counts tenths of a point per level: 84 gives 8 points and a 40% chance of one more.
 
@@ -599,6 +599,8 @@ and the treasures that the clan finds when it places one:
 | `place` | 1 to 30: the [place](#places-of-the-map) where the region goes by itself when the clan gets it. 0, as in the original, lets the player choose |
 | `clan_chances` | Percentage for a new clan to appear, by how many are already on the map, `0` to `3` |
 | `four_alike`, `three_alike`, `two_alike`, `two_and_two`, `other_treasures` | Item of each treasure |
+| `places`, `roads` | [Where the places are, and the roads between them](#move-places-and-roads) |
+| `palettes` | Colors of the [pictures of the map](#draw-the-world-map) |
 
 **Treasures.** When the clan places a region, the game looks at it, at its neighbours and at theirs. For each one it counts the kinds of the
 regions **linked to it by a road and already on the map**. The kind of the region itself does not count.
@@ -624,7 +626,7 @@ With `place`, the game still says which region the clan got. Then the cursor goe
 - If another region is already there, as in an old save, the player chooses as usual. Regions already on the map stay where they are.
 - Two regions cannot have the same place.
 - Bervenia Palace, Cyril, Giza Plains and Ambervale have no `place`, because the game puts them on the map by itself. Their four places are not free.
-- Positions are in squares of 8x8 pixels, from the top left corner of the map.
+- Positions are in squares of 8x8 pixels, from the top left corner of the map. You can [change them](#move-places-and-roads).
 
 | Place | Position | Roads to | Always |
 |---|---|---|---|
@@ -658,6 +660,55 @@ With `place`, the game still says which region the clan got. Then the cursor goe
 | 28 | 8, 18 | 26, 27 | Bervenia Palace |
 | 29 | 11, 15 | 5, 7, 30 |  |
 | 30 | 4, 14 | 3, 27, 29 |  |
+
+#### Move places and roads
+
+In the same file. Here place 11 moves, the road from place 10 takes a new way, and a road joins places 26 and 29 instead of 29 and 30:
+
+```json
+{
+  "schema": "ffta-world-map-1",
+  "places": { "11": { "position": [18, 16] } },
+  "roads": {
+    "16": { "path": "190,150 170,140" },
+    "45": { "between": [26, 29] }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `places`, `position` | Top left corner of the sign of 16x16 pixels, in squares of 8x8: 1 to 27 across, 2 to 40 down |
+| `roads`, `between` | The two places that the road joins. `[0, 0]` takes the road away |
+| `path` | Points where the clan passes, in pixels of the map, from the first place to the second. The middles of the two places are added by themselves |
+
+- You need only the points where the road bends: between two points the clan goes straight. The export lists every step.
+- Without a `path`, the road of a place that moves keeps its shape and follows it. A road between other places is straight.
+- **The lines on the map are in its picture**, not here. [Draw them again](#draw-the-world-map) along the `path`, and the circle where the place is now.
+- The longer a road is, the longer the clan takes on the screen. The search for the way compares these lengths.
+- There are 45 roads, and no more. A place can have four. Every place must be joined to the others.
+- A road has 255 steps at most, and no point can be more than 127 pixels away, across or down, from the place with the lower number.
+- [Treasures](#the-world-map) follow the roads, so other roads change which regions are neighbours.
+
+#### Draw the world map
+
+`graphics/world_map/` came with mod API 2:
+
+| Picture | Size | Content |
+|---|---|---|
+| `land.png` | 240x352 | Land, sea, roads and the circles of the places |
+| `relief.png` | 240x352 | What the game mixes over the land: mountains, grid, letters and the word Ivalice |
+| `bervenia_palace.png` | 80x24 | Put over the land at 32,144 once Bervenia Palace is on the map |
+| `ambervale.png` | 32x32 | The same for Ambervale, at 192,64 |
+
+- The four pictures together have 639 different squares of 8x8 pixels. The original leaves about fifty free, and those that you paint over are free
+  too. Squares that repeat, also mirrored, count once. The build tells when there are too many.
+- Each square uses one of the three `palettes` of `data/world_map.json`. A color near to one of the palette becomes that one. For other colors,
+  change the palette. `lcd_a`, `lcd_b` and `tv` are for Color Mode, and `all` sets the three together.
+- If you change a palette, you can still draw with the colors of the export: they become the new ones.
+- What you draw on the land under the two small pictures disappears when the game puts them. Change those too.
+- The game loads the map when you enter it. A save state made on the map shows the old picture until you open a menu such as Party.
+- The signs of the regions are in [`graphics/interface/world_map_objects.png`](#change-panels-and-signs). Two mods can paint different squares.
 
 ### Mission items
 
@@ -742,6 +793,29 @@ the list without owning it. A unit of the player that the computer moves throws 
 
 `recomp assets check` names the jobs and characters that your mod leaves without the pictures for a weapon. It does not look at the weapons
 that you put in the hands of single units in battles.
+
+### What a job requires
+
+`data/job_requirements.json`, schema `ffta-job-requirements-1`, came with mod API 2. It says what a unit must have mastered before it can change to
+each of the jobs `0002` to `0043`:
+
+```json
+{
+  "schema": "ffta-job-requirements-1",
+  "jobs": {
+    "0006": { "requires": { "0005": 4, "0004": 1 } },
+    "0014": { "requires": {} }
+  }
+}
+```
+
+The Ninja needs four action abilities of the Thief and one of the Fighter, and the Dragoon nothing.
+
+- `requires` replaces the whole list. It has two jobs at most, of the same race, each with the number of its **action abilities** to master.
+  Reactions, supports and combos do not count.
+- `{}` opens the job to everybody of that race. With a number higher than the abilities that a job teaches, nobody can take it.
+- It counts for the menu Change Jobs. Enemies, recruits and units that already have the job keep it.
+- A mod that sets `job_requirement` of a job in `data/jobs.json` cannot list the same job here.
 
 ### Story characters
 
@@ -1926,6 +2000,10 @@ Other lists and characters were not tried with an edit.
 small routine that `080097F0` calls and that gives the new list. Seen from the start of a new EUR game on Linux, with translated code and with
 the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
 
+**Requirements of jobs.** The table at `086E6BF4` has 20 rows of two pairs, job and number, and byte `+0x30` of a job is its row. `080CC37C` lists the
+jobs of a unit and the code at `08064300` finds those that have just opened. New rows go to a longer copy of the table. In a saved EUR game on Linux, a bangaa
+could change to Dragoon, closed before, and no longer to Warrior, Bishop and Templar. The note about a new job after a battle was not tried.
+
 **Equipment and thrown items.** Masks at `086E0B44`, one bit for each type of item, read by `080CE5F0`, `080CEE98` and `080CEFD8`. Lists of thrown
 items at `086E914C`, read by `080D6A88`. Seen in saved EUR games on Linux: Cid, a Judgemaster, took a Short Sword that the menu showed in gray
 before. Ninja of level 25 and more threw what the list had, for 90 and 222 HP. A Soldier with a gun was not drawn while it fired, and was with the
@@ -1950,6 +2028,11 @@ For a region with a `place`, the entry of window 19 in the table at `080363C4` l
 cursor on the place and closes the window, as A does; `08033FB8` then puts the region there. In the same
 save, Salikawood went to place 4, at the other end of the map, and to place 19, where Cyril got its treasure. With place 15, where Lutia Pass
 already was, the player chose. The other regions were not tried.
+Places are at `08395CA8`, roads at `08397018`. The picture has one block of tiles and one for each layer, read with the words at `08039DCC`, `08039DD8`
+and `08039DDC`; palettes at `08B537A8`, `08B53BA8` and `08B53FA8`. `0803A424` and `0803A3F8` add the two small pictures. In a saved EUR game on
+Linux, place 11 went to 18,16 with a new picture: its sign, its name and the cursor were there, and the clan walked to it along the new road. With other palettes the sea
+was purple; the word Ivalice went away, and the lines drawn on the picture of Bervenia Palace were there. With road 45 between places 26 and 29,
+the clan went straight from one to the other. The picture of Ambervale, Color Mode and a new game were not tried.
 
 **Clan battles.** `080D5C34` draws the item, called by the results of a battle without a mission at `080499FE`. It reads the address of the
 item records at `080D5C78` and `080D5CC0`; the pack gives it records of its own, so shops do not change. In a saved EUR game on Linux, the same

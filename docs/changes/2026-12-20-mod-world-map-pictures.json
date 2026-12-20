@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "date": "2026-12-20",
+  "slug": "mod-world-map-pictures",
+  "title": "Mods can redraw the world map and move its places",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`graphics/world_map/` has the pictures of the world map: the land with its roads, the relief over it, and the two parts that the story adds. Mods can paint over them.",
+    "`data/world_map.json` also has the position of the 30 places, the 45 roads with the way that the clan takes, and the three palettes of the map. Roads follow a place that moves. Part of mod API 2, not released yet, in the area `world_map`.",
+    "The build tells when a place cannot be reached, has too many roads, or when a picture has too many different squares or colors."
+  ],
+  "validation": [
+    "Saved EUR games on Linux, headless: a place moved with its sign, its name and the cursor, and the clan walked to it along a new road on a new picture. It also went straight between two places that had no road. Other palettes, a changed relief and a changed part of the story showed on the map.",
+    "The layouts of the two parts of the story match the original ROM. An unedited export builds an empty pack.",
+    "cargo test: gba-core 384 and recomp 590 passed."
+  ],
+  "limitations": [
+    "The part of Ambervale, Color Mode and a new game were not tried.",
+    "The lines of the roads are in the picture: the build does not draw them.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/gba-core/src/rom_data/world_map_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_picture_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_picture_assets_tests.rs",
+    "crates/gba-core/src/rom_data/world_map_route_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_route_assets_tests.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-world-map-1/data/world_map.json",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

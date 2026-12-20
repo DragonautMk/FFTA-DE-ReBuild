@@ -1,7 +1,9 @@
 //! Editable world map: the kind of each region, the treasures that regions placed side by side bring,
 //! and how often other clans appear. Format and rules: docs/asset_pack.md.
+use super::palette_assets::Palette;
 use super::record_assets::changed_runs;
 use super::selection_byte_tables::{self as clans, ByteTables};
+use super::world_map_route_assets::{Places as Positions, Roads};
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -61,6 +63,11 @@ pub struct WorldMap {
     pub two_and_two: BTreeMap<String, u16>,
     /// The game draws one of these for any other case.
     pub other_treasures: BTreeMap<String, u16>,
+    /// Where the 30 places are.
+    pub places: Positions,
+    pub roads: Roads,
+    /// Colors of the pictures of the map.
+    pub palettes: BTreeMap<String, Palette>,
 }
 
 /// Original bytes of the tables.
@@ -130,6 +137,7 @@ impl Tables {
             two_alike,
             two_and_two,
             other_treasures,
+            ..WorldMap::default()
         })
     }
 

@@ -26,13 +26,18 @@ use gba_core::rom_data::metadata12::Metadata12;
 use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::conditional_property_masks::Masks;
 use gba_core::rom_data::equipment_assets::{self, Equipment, Wearer};
+use gba_core::rom_data::job_requirement_assets::{self, Requirements};
+use gba_core::rom_data::metadata4::Metadata4;
 use gba_core::rom_data::law_assets::{self, Laws};
 use gba_core::rom_data::new_game_assets::{self, NewGame};
 use gba_core::rom_data::rule_assets::{self, Rules};
 use gba_core::rom_data::progress_assets::{self, Progress};
 use gba_core::rom_data::random_item_assets::{self, RandomItems};
 use gba_core::rom_data::recruit_assets::{self, Recruits};
+use gba_core::rom_data::observed_lz::ObservedLzBlock;
 use gba_core::rom_data::world_map_assets::{self, WorldMap};
+use gba_core::rom_data::world_map_picture_assets;
+use gba_core::rom_data::world_map_route_assets::Routes;
 use gba_core::rom_data::status_assets::{self, StatusRules};
 use gba_core::rom_data::white_flowers_isolated_values::WhiteFlowersIsolatedValues;
 use gba_core::rom_data::indexed_graphics::IndexedGraphics;
@@ -121,6 +126,7 @@ pub struct Dataset {
     maps: OnceCell<Maps>,
     map_pictures: OnceCell<Pictures>,
     interface: OnceCell<Interface>,
+    world_pictures: OnceCell<world_map_picture_assets::Pictures>,
     visual_effects: OnceCell<Effects>,
     audio: OnceCell<Audio>,
     /// The archive of the events, and the missions that start with each of them.
@@ -196,6 +202,13 @@ impl Dataset {
         }
         equipment_assets::export(&self.equipment()?, |set| names[set].clone())
     }
+    fn requirements(&self) -> Result<Metadata4, String> {
+        self.manifest.load(&self.directory, "gameplay.linked-metadata4")
+    }
+    pub fn export_requirements(&self) -> Result<Requirements, String> {
+        let jobs = &self.records[0];
+        job_requirement_assets::export(&self.requirements()?, jobs, |id| self.record_name(&JOBS, jobs, id))
+    }
     /// What `random_1` and the others give.
     pub fn random_items(&self) -> Result<random_item_assets::Table, String> {
         random_item_assets::Table::new(&self.span("gameplay.grouped-selection-tables", random_item_assets::SOURCE)?)
@@ -210,7 +223,22 @@ impl Dataset {
         self.sources().markup(Table::from_name("strings/names").unwrap(), 0, entry)
     }
     pub fn export_world_map(&self) -> Result<WorldMap, String> {
-        self.world_map()?.export(|entry| self.region_name(entry))
+        let map = self.world_map()?.export(|entry| self.region_name(entry))?;
+        let (places, roads) = self.world_routes()?.export();
+        Ok(WorldMap { places, roads, palettes: self.world_pictures()?.export_palettes(), ..map })
+    }
+    fn world_routes(&self) -> Result<Routes, String> {
+        Routes::new(self.manifest.load(&self.directory, "gameplay.world-nodes")?, self.manifest.load(&self.directory, "gameplay.world-roads")?)
+    }
+    pub fn world_pictures(&self) -> Result<&world_map_picture_assets::Pictures, String> {
+        if self.world_pictures.get().is_none() {
+            let blocks: ObservedLzBlock = self.manifest.load(&self.directory, "graphics.observed-lz-block")?;
+            let bank = blocks.vram_bank.ok_or("The dataset has no world map; extract the European ROM again")?;
+            let plain: gba_core::rom_data::ui_raw_transfers::RawTransfers = self.manifest.load(&self.directory, "graphics.ui-raw-transfers")?;
+            let pictures = world_map_picture_assets::Pictures::new(bank.blocks.each_ref().map(|block| &block.decoded[..]), |at| plain.byte_at(at))?;
+            let _ = self.world_pictures.set(pictures);
+        }
+        Ok(self.world_pictures.get().unwrap())
     }
     pub fn export_recruits(&self) -> Result<Recruits, String> {
         self.recruits()?.export(&self.ability_lists)
@@ -499,6 +527,7 @@ impl Dataset {
             maps: OnceCell::new(),
             map_pictures: OnceCell::new(),
             interface: OnceCell::new(),
+            world_pictures: OnceCell::new(),
             visual_effects: OnceCell::new(),
             audio: OnceCell::new(),
             events: OnceCell::new(),
@@ -766,6 +795,14 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     if edits.equipment != Equipment::default() {
         parts.push(dataset.equipment().map_err(|e| vec![e]).and_then(|masks| equipment_assets::build(&masks, &edits.equipment)));
     }
+    if edits.requirements != Requirements::default() {
+        let taken = |id: usize| match edits.records.get(JOBS.id).and_then(|jobs| jobs.get(&id)?.get("job_requirement")) {
+            Some(Value::Number(row)) => JOBS.changes(&dataset.records[0], id, "job_requirement", *row),
+            _ => false,
+        };
+        let build = |table: Metadata4| job_requirement_assets::build(&table, &dataset.records[0], &edits.requirements, taken, &mut extension);
+        parts.push(dataset.requirements().map_err(|e| vec![e]).and_then(build));
+    }
     if edits.rules != Rules::default() {
         parts.push(rule_assets::build(&edits.rules, &mut extension));
     }
@@ -774,6 +811,14 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     }
     if edits.world_map != WorldMap::default() {
         parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry), &mut extension)));
+    }
+    if !edits.world_map.places.is_empty() || !edits.world_map.roads.is_empty() {
+        let map = &edits.world_map;
+        parts.push(dataset.world_routes().map_err(|e| vec![e]).and_then(|routes| routes.build(&map.places, &map.roads, &mut extension)));
+    }
+    if !edits.world_images.is_empty() || !edits.world_map.palettes.is_empty() {
+        let pictures = dataset.world_pictures().map_err(|e| vec![e])?;
+        parts.push(pictures.build(&edits.world_images, &edits.world_map.palettes, &mut extension));
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };

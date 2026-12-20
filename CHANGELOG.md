@@ -5,9 +5,11 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-20 — Mods can redraw the world map and move its places ([record](docs/changes/2026-12-20-mod-world-map-pictures.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change the rules of the game ([record](docs/changes/2026-12-20-mod-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can put regions on the world map ([record](docs/changes/2026-12-20-mod-region-places.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — More rules for mods: damage, MP and judge points ([record](docs/changes/2026-12-20-mod-more-rules.json), [details](docs/changelog/2026-12.md))
+- 2026-12-20 — Mods can change what a job requires ([record](docs/changes/2026-12-20-mod-job-requirements.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change what jobs wear and what enemies throw ([record](docs/changes/2026-12-20-mod-equipment.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Improve the partial EUR facing dispatcher candidate ([record](docs/changes/2026-12-20-improve-eur-facing-dispatcher-candidate.json), [details](docs/changelog/2026-12.md))
 - 2026-12-19 — Survey the EUR facing dispatcher and synthetic cases ([record](docs/changes/2026-12-19-survey-eur-facing-dispatcher.json), [details](docs/changelog/2026-12.md))

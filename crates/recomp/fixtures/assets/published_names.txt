@@ -1318,6 +1318,9 @@ new game file: items
 equipment file: sets
 equipment set: name
 equipment set: types
+job requirements file: jobs
+job requirements: name
+job requirements: requires
 rules file: mission_gil
 rules file: mission_ap
 rules file: experience
@@ -1393,9 +1396,15 @@ region_kinds water = 3
 world map file: clan_chances
 world map file: four_alike
 world map file: other_treasures
+world map file: palettes
+world map file: places
 world map file: regions
+world map file: roads
 world map file: three_alike
 world map file: two_alike
 world map file: two_and_two
+world map place: position
+world map road: between
+world map road: path
 jobs.never_turns = flag at 31:1 width 1
 jobs.throws_snowballs = flag at 31:2 width 1

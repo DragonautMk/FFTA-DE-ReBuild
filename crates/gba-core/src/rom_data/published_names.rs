@@ -2,7 +2,7 @@
 //! name and its meaning. The list is `crates/recomp/fixtures/assets/published_names.txt`.
 use super::{ability_assets, battle_assets, event_assets, instrument_assets, item_assets, law_assets, map_assets, palette_assets};
 use super::{font_assets, icon_assets, map_motion_assets, portrait_assets, sprite_assets};
-use super::{equipment_assets, new_game_assets, progress_assets, random_item_assets, record_assets, recruit_assets, rule_assets, status_assets, text_assets, world_map_assets};
+use super::{equipment_assets, job_requirement_assets, new_game_assets, progress_assets, random_item_assets, record_assets, recruit_assets, rule_assets, status_assets, text_assets, world_map_assets, world_map_route_assets};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 
@@ -33,12 +33,16 @@ fn structures() -> Vec<String> {
         fields::<new_game_assets::NewGame>("new game file"),
         fields::<equipment_assets::Equipment>("equipment file"),
         fields::<equipment_assets::Set>("equipment set"),
+        fields::<job_requirement_assets::Requirements>("job requirements file"),
+        fields::<job_requirement_assets::Job>("job requirements"),
         fields::<rule_assets::Rules>("rules file"),
         fields::<recruit_assets::Recruits>("recruits file"),
         fields::<recruit_assets::Candidate>("recruit"),
         fields::<random_item_assets::RandomItems>("random items file"),
         fields::<world_map_assets::WorldMap>("world map file"),
         fields::<world_map_assets::Region>("region"),
+        fields::<world_map_route_assets::Place>("world map place"),
+        fields::<world_map_route_assets::Road>("world map road"),
         fields::<status_assets::StatusRules>("status rules file"),
         fields::<status_assets::Rule>("status rule"),
         fields::<ability_assets::ListEdits>("ability lists file"),

@@ -338,6 +338,9 @@ fn version_1_recruit_rules_and_new_game_mods_still_load() {
     assert_eq!((start.gil, start.items["0001"]), (Some(800), 3));
     let equipment = read_edits(&fixtures.join("ffta-equipment-1")).unwrap().equipment;
     assert_eq!((equipment.sets["01"].types["gun"], equipment.sets["01"].types["sword"]), (true, false));
+    let jobs = read_edits(&fixtures.join("ffta-job-requirements-1")).unwrap().requirements.jobs;
+    let paladin = jobs["0003"].requires.as_ref().unwrap();
+    assert_eq!((paladin["0002"], paladin["0005"], jobs["0004"].requires.as_ref().unwrap().len()), (1, 2, 0));
     let rules = read_edits(&fixtures.join("ffta-rules-1")).unwrap().rules;
     assert_eq!((rules.mission_gil, rules.mission_ap, rules.experience, rules.enemy_experience), (Some(150), Some(200), Some(0), Some(50)));
     assert_eq!((rules.hit_bonus, rules.enemy_hit_bonus, rules.critical_bonus), (Some(0), Some(5), Some(20)));
@@ -460,6 +463,9 @@ fn version_1_random_item_and_world_map_mods_still_load() {
     assert_eq!(map.regions["03"].place, Some(14));
     assert_eq!((map.clan_chances["0"], map.four_alike["town"], map.three_alike["town"]), (100, 1, 2));
     assert_eq!((map.two_alike["town"], map.two_and_two["town_forest"], map.other_treasures["21"]), (3, 376, 5));
+    assert_eq!(map.places["11"].position, Some([18, 16]));
+    assert_eq!((map.roads["16"].path.as_deref(), map.roads["19"].between), (Some("190,150 152,136"), Some([0, 0])));
+    assert_eq!(map.palettes["1"].all.as_ref().unwrap().len(), 16);
 }
 
 #[test]
