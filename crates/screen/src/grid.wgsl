@@ -35,6 +35,7 @@ struct Params {
     hd_on: f32,          // 1.0 = this frame has HD values
     hd_scale: f32,       // pixels of an HD cell per pixel of the game
     hd_per_row: f32,     // cells in a row of the atlas
+    hd_rows: f32,        // rows of cells in a layer of the atlas
 }
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -42,7 +43,7 @@ struct Params {
 // HD pictures (gba_core::hd): per frame pixel 0 or valid bit 31, atlas cell
 // from bit 6, texel row 3-5 and column 0-2; and the atlas of cells.
 @group(0) @binding(2) var hd_values: texture_2d<u32>;
-@group(0) @binding(3) var hd_atlas: texture_2d<f32>;
+@group(0) @binding(3) var hd_atlas: texture_2d_array<f32>;
 
 // The HD picture over the game pixel under p, mixed by its alpha.
 fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
@@ -52,11 +53,14 @@ fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     if ((value >> 31u) == 0u) { return base; }
     let cell = (value >> 6u) & 0xffffffu;
     let per_row = u32(P.hd_per_row);
+    let per_layer = per_row * u32(P.hd_rows);
+    let layer = cell / per_layer;
+    let at_layer = cell % per_layer;
     let side = 8.0 * P.hd_scale;
-    let origin = vec2f(f32(cell % per_row), f32(cell / per_row)) * side;
+    let origin = vec2f(f32(at_layer % per_row), f32(at_layer / per_row)) * side;
     let texel = vec2f(f32(value & 7u), f32((value >> 3u) & 7u)) + fract(p);
     let at = vec2i(origin + min(texel * P.hd_scale, vec2f(side - 0.5)));
-    let hd = textureLoad(hd_atlas, at, 0);
+    let hd = textureLoad(hd_atlas, at, i32(layer), 0);
     return mix(base, hd.rgb, hd.a);
 }
 

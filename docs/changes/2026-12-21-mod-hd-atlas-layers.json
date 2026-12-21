@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-hd-atlas-layers",
+  "title": "Large HD picture sets fit any graphics device",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The window keeps the cells of HD pictures in a texture array of layers up to 4096 pixels high instead of one texture, so sets taller than the 8192-pixel limit of the default graphics device still show. A set needing more layers than the device allows is refused with a message."
+  ],
+  "validation": [
+    "Screen tests passed, including the shader validation and the order of its parameters.",
+    "EUR game in a Linux window (Xvfb, llvmpipe, 3:2 screen) from a battle snapshot, with 20 unit sprites at 4x in 9 color sets each (37,627 cells, 3 layers): the units on the map show the HD sprites."
+  ],
+  "limitations": [
+    "The atlas of that set takes about 150 MB of graphics memory; every color mode is loaded, also those not in use.",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/screen/src/present.rs",
+    "crates/screen/src/grid.wgsl"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

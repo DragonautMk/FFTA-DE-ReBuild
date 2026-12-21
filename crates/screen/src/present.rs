@@ -225,7 +225,7 @@ pub struct Presenter {
     /// HD pictures: the cells, RGBA.
     hd_atlas: wgpu::Texture,
     /// Scale and cells per row of the atlas; zero scale: no atlas.
-    hd_layout: (u32, u32),
+    hd_layout: (u32, u32, u32),
     /// Values were uploaded for the frame being presented.
     hd_frame: bool,
     config: wgpu::SurfaceConfiguration,
@@ -397,7 +397,7 @@ impl Presenter {
             view_formats: &[],
         });
         let hd_values = hd_values_texture(&device, src_w, src_h);
-        let hd_atlas = hd_atlas_texture(&device, 1, 1);
+        let hd_atlas = hd_atlas_texture(&device, 1, 1, 1);
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen-params"),
             size: 96,
@@ -443,7 +443,7 @@ impl Presenter {
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
                     count: None,
@@ -499,7 +499,7 @@ impl Presenter {
             uniforms,
             hd_values,
             hd_atlas,
-            hd_layout: (0, 0),
+            hd_layout: (0, 0, 0),
             hd_frame: false,
             config,
             srgb_surface,
@@ -528,22 +528,38 @@ impl Presenter {
     pub fn set_hd_atlas(&mut self, atlas: Option<(&[[u8; 4]], (u32, u32), u32, u32)>) -> Result<(), String> {
         match atlas {
             Some((pixels, (width, height), scale, per_row)) => {
-                let limit = self.device.limits().max_texture_dimension_2d;
-                if width > limit || height > limit {
-                    return Err(format!("the HD pictures need an atlas of {width}x{height}; this graphics device allows {limit}"));
+                // Layers of whole rows of cells, so that a large atlas fits the texture limits.
+                let limits = self.device.limits();
+                let side = 8 * scale.max(1);
+                let rows = (limits.max_texture_dimension_2d.min(4096) / side).max(1);
+                let layer_height = rows * side;
+                let layers = height.div_ceil(layer_height).max(1);
+                if width > limits.max_texture_dimension_2d || layers > limits.max_texture_array_layers {
+                    return Err(format!(
+                        "the HD pictures need {layers} layers of {width}x{layer_height}; this graphics device allows {} of {}",
+                        limits.max_texture_array_layers, limits.max_texture_dimension_2d
+                    ));
                 }
-                self.hd_atlas = hd_atlas_texture(&self.device, width, height);
+                let whole = (width * layer_height * layers) as usize;
+                let padded: Vec<[u8; 4]>;
+                let pixels = if pixels.len() < whole {
+                    padded = pixels.iter().copied().chain(std::iter::repeat([0; 4])).take(whole).collect();
+                    &padded[..]
+                } else {
+                    pixels
+                };
+                self.hd_atlas = hd_atlas_texture(&self.device, width, layer_height, layers);
                 self.queue.write_texture(
                     wgpu::TexelCopyTextureInfo { texture: &self.hd_atlas, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
                     bytemuck_cast(pixels),
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(height) },
-                    wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(layer_height) },
+                    wgpu::Extent3d { width, height: layer_height, depth_or_array_layers: layers },
                 );
-                self.hd_layout = (scale, per_row);
+                self.hd_layout = (scale, per_row, rows);
             }
             None => {
-                self.hd_atlas = hd_atlas_texture(&self.device, 1, 1);
-                self.hd_layout = (0, 0);
+                self.hd_atlas = hd_atlas_texture(&self.device, 1, 1, 1);
+                self.hd_layout = (0, 0, 0);
             }
         }
         self.rebind();
@@ -766,7 +782,7 @@ impl Presenter {
             if self.hd_frame && self.hd_layout.0 > 0 { 1.0 } else { 0.0 },
             self.hd_layout.0 as f32,
             self.hd_layout.1 as f32,
-            0.0,
+            self.hd_layout.2 as f32,
             0.0,
         ];
         self.hd_frame = false;
@@ -1003,10 +1019,10 @@ mod tests {
     #[test]
     fn uniform_struct_matches_written_buffer() {
         // present() writes a [f32; 24] (96-byte buffer); the WGSL Params
-        // struct is 3 vec2f + 16 scalars = 22 floats (padded to 96 bytes),
+        // struct is 3 vec2f + 17 scalars = 23 floats (padded to 96 bytes),
         // and field ORDER is what the Rust array encodes — this guards the
         // count so a drifted struct fails loudly instead of misreading
-        // params. Slot 13 is srgb_surface, 18 scale_mode, 21 hd_per_row.
+        // params. Slot 13 is srgb_surface, 18 scale_mode, 22 hd_rows.
         let wgsl = include_str!("grid.wgsl");
         let fields = wgsl
             .split("struct Params {")
@@ -1018,7 +1034,7 @@ mod tests {
         let vec2s = fields.matches("vec2f").count();
         let scalars = fields.matches("f32").count();
         assert_eq!(vec2s, 3, "Params vec2 count drifted");
-        assert_eq!(vec2s * 2 + scalars, 22, "Params float count drifted");
+        assert_eq!(vec2s * 2 + scalars, 23, "Params float count drifted");
         let names: Vec<&str> = fields
             .lines()
             .filter_map(|l| {
@@ -1029,8 +1045,8 @@ mod tests {
             })
             .collect();
         assert_eq!(names[10], "srgb_surface", "slot 13");
-        assert_eq!(names[names.len() - 4], "scale_mode", "slot 18");
-        assert_eq!(names[names.len() - 1], "hd_per_row", "slot 21");
+        assert_eq!(names[names.len() - 5], "scale_mode", "slot 18");
+        assert_eq!(names[names.len() - 1], "hd_rows", "slot 22");
     }
 
     #[test]
@@ -1063,10 +1079,10 @@ fn hd_values_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
     })
 }
 
-fn hd_atlas_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+fn hd_atlas_texture(device: &wgpu::Device, width: u32, height: u32, layers: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("screen-hd-atlas"),
-        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: layers.max(1) },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -1092,7 +1108,13 @@ fn screen_bind_group(
             wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view(texture)) },
             wgpu::BindGroupEntry { binding: 1, resource: uniforms.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view(hd_values)) },
-            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&view(hd_atlas)) },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&hd_atlas.create_view(&wgpu::TextureViewDescriptor {
+                    dimension: Some(wgpu::TextureViewDimension::D2Array),
+                    ..Default::default()
+                })),
+            },
         ],
     })
 }
