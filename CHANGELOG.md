@@ -5,6 +5,7 @@ Unreleased development changes since 1.3.0 (2026-12-15), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-21 — Prepare the 1.4.0 release candidate ([record](docs/changes/2026-12-21-prepare-release-1-4-0.json), [details](docs/changelog/2026-12.md))
 - 2026-12-21 — Mods can add consumables ([record](docs/changes/2026-12-21-mod-new-consumables.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can redraw the world map and move its places ([record](docs/changes/2026-12-20-mod-world-map-pictures.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change healing, Regen, Poison and the cost of a turn ([record](docs/changes/2026-12-20-mod-turn-and-healing-rules.json), [details](docs/changelog/2026-12.md))
