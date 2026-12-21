@@ -7,6 +7,7 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-21 — Prepare the 1.4.0 release candidate ([record](docs/changes/2026-12-21-prepare-release-1-4-0.json), [details](docs/changelog/2026-12.md))
 - 2026-12-21 — Mods can add consumables ([record](docs/changes/2026-12-21-mod-new-consumables.json), [details](docs/changelog/2026-12.md))
+- 2026-12-21 — Run matching tool tests from the CI directory ([record](docs/changes/2026-12-21-fix-release-ci-test-imports.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can redraw the world map and move its places ([record](docs/changes/2026-12-20-mod-world-map-pictures.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change healing, Regen, Poison and the cost of a turn ([record](docs/changes/2026-12-20-mod-turn-and-healing-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-20 — Mods can change the rules of the game ([record](docs/changes/2026-12-20-mod-rules.json), [details](docs/changelog/2026-12.md))

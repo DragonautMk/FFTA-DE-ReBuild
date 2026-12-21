@@ -2,6 +2,9 @@
 
 Build a release from a Git worktree of the exact release commit, not from a
 separate clone or an untracked checkout inside the repository.
+Check the candidate's CI results before treating the draft as ready. The
+project-tooling tests run from `scripts/tests`; modules importing `scripts`
+must make the checkout root available to Python from that directory.
 
 1. Create the worktree outside the source tree:
    `git worktree add ../ffta-release-X.Y.Z <commit>`.
