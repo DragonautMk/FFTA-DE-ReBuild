@@ -4,6 +4,8 @@
 use super::icon_assets::Icons;
 use super::item_assets::{self, Item};
 use super::items::{Items, Record, RECORD_BYTES, RECORD_COUNT, SOURCE_OFFSET};
+use super::new_consumable_assets::{self, Consumable};
+use super::record_assets::Edit;
 use super::portrait_assets::Image;
 use super::text_assets::LOCALES;
 use crate::asset_pack::{Extension, Segment};
@@ -128,6 +130,9 @@ pub struct NewItem {
     pub translations: BTreeMap<String, Words>,
     /// Fields of data/items.json.
     pub values: Item,
+    /// For a consumable: fields of data/abilities.json for what it does.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub ability: Edit,
 }
 /// Content of the file.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -175,7 +180,28 @@ impl NewItems {
     }
 
     fn model(&self, item: &NewItem) -> Option<usize> {
-        item.like.parse().ok().filter(|id| (1..FIRST_CONSUMABLE).contains(id) && format!("{id:04}") == item.like)
+        item.like.parse().ok().filter(|id| (1..RECORD_COUNT).contains(id) && format!("{id:04}") == item.like)
+    }
+
+    /// The new consumables in order, with their place among all new items.
+    fn consumables(&self) -> impl Iterator<Item = (usize, &str, &NewItem)> {
+        let consumable = |item: &NewItem| self.model(item).is_some_and(|model| model >= FIRST_CONSUMABLE);
+        self.items.iter().enumerate().filter(move |(_, (_, item))| consumable(item)).map(|(at, (key, item))| (at, key.as_str(), item))
+    }
+
+    /// The names of the abilities of new consumables, in their order.
+    pub fn labels(&self) -> Lines {
+        let mut lines = Vec::new();
+        for (at, (_, _, item)) in self.consumables().enumerate() {
+            for (language, locale) in LOCALES.iter().enumerate() {
+                let own = item.translations.get(*locale).and_then(|own| own.name.clone());
+                lines.push((language, at, own.unwrap_or_else(|| item.name.clone())));
+            }
+        }
+        lines
+    }
+    pub fn consumable_count(&self) -> usize {
+        self.consumables().count()
     }
 
     /// The whole table of items, and the model of each new one.
@@ -190,14 +216,21 @@ impl NewItems {
         for (at, (key, item)) in self.items.iter().enumerate() {
             let mut add = || -> Result<(), String> {
                 let id = number(key).ok_or_else(|| format!("new items go from {:04} to {:04}", NUMBERS.start(), NUMBERS.end()))?;
-                let model = self.model(item).ok_or_else(|| format!("like {:?} must be one of the items 0001 to {:04}", item.like, FIRST_CONSUMABLE - 1))?;
+                let model = self.model(item).ok_or_else(|| format!("like {:?} must be one of the items 0001 to {:04}", item.like, RECORD_COUNT - 1))?;
                 if item.values.name.is_some() {
                     return Err("write the name beside values, not inside".into());
                 }
                 let mut bytes: [u8; RECORD_BYTES] = table[model * RECORD_BYTES..][..RECORD_BYTES].try_into().unwrap();
                 item_assets::apply(&item.values, &mut bytes, &highest)?;
-                if item.values.kind.as_deref() == Some("consumable") {
-                    return Err("a new item cannot be consumable".into());
+                let consumable = model >= FIRST_CONSUMABLE;
+                if consumable && item.values.kind.as_ref().is_some_and(|kind| kind != "consumable") {
+                    return Err("an item like a consumable stays consumable".into());
+                }
+                if !consumable && item.values.kind.as_deref() == Some("consumable") {
+                    return Err(format!("only an item like one of {FIRST_CONSUMABLE:04} to {:04} can be consumable", RECORD_COUNT - 1));
+                }
+                if !consumable && !item.ability.is_empty() {
+                    return Err("only consumables have an ability".into());
                 }
                 bytes[..2].copy_from_slice(&((first_name + at) as u16).to_le_bytes());
                 bytes[2..4].copy_from_slice(&((FIRST_HELP + at) as u16).to_le_bytes());
@@ -213,12 +246,15 @@ impl NewItems {
         if errors.is_empty() { Ok((table, models)) } else { Err(errors) }
     }
 
-    /// `first_lines` are the places of the first new name and description, `pictures` those that
-    /// replace the one of the model, and `done` all other changes, which the moved tables keep.
+    /// `first_lines` are the places of the first new name, description and name of an ability,
+    /// `pictures` those that replace the one of the model, and `done` all other changes, which the
+    /// moved tables keep.
+    #[allow(clippy::too_many_arguments)]
     pub fn build(
         &self,
         items: &Items,
-        [first_name, first_help]: [usize; 2],
+        [first_name, first_help, first_label]: [usize; 3],
+        abilities: &new_consumable_assets::Sources,
         icons: &Icons,
         pictures: &BTreeMap<usize, Image>,
         done: &[Segment],
@@ -263,6 +299,21 @@ impl NewItems {
             Ok(())
         };
         build().map_err(|error| vec![format!("data/new_items.json: {error}")])?;
+        let consumables: Vec<Consumable> = self
+            .consumables()
+            .enumerate()
+            .map(|(at, (place, key, item))| Consumable {
+                item: number(key).unwrap_or(0),
+                like: self.model(item).unwrap_or(0),
+                label: first_label + at,
+                help: FIRST_HELP + place,
+                ability: &item.ability,
+            })
+            .collect();
+        if !consumables.is_empty() {
+            let moved = segments.iter().find(|segment| segment.offset == TABLE_WORDS[0]).map(|segment| u32::from_le_bytes(segment.bytes[..4].try_into().unwrap()));
+            segments.extend(new_consumable_assets::build(&consumables, abilities, moved.unwrap_or(0), done, out)?);
+        }
         Ok(segments)
     }
 }

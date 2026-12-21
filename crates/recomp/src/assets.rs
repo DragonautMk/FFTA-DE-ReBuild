@@ -27,6 +27,8 @@ use gba_core::rom_data::indexed_records16::IndexedRecords16;
 use gba_core::rom_data::conditional_property_masks::Masks;
 use gba_core::rom_data::equipment_assets::{self, Equipment, Wearer};
 use gba_core::rom_data::job_requirement_assets::{self, Requirements};
+use gba_core::rom_data::conditional_descriptor_bank_zero::BankZero;
+use gba_core::rom_data::new_consumable_assets;
 use gba_core::rom_data::new_item_assets::{self, NewItems};
 use gba_core::rom_data::metadata4::Metadata4;
 use gba_core::rom_data::law_assets::{self, Laws};
@@ -875,8 +877,15 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     pictures.retain(|id, _| new_item_assets::NUMBERS.contains(id));
     if edits.new_items != NewItems::default() || !pictures.is_empty() {
         let sources = dataset.sources();
-        let places = [Table::Strings(text_assets::NAMES), Table::Archive(new_item_assets::HELP_ARCHIVE)].map(|table| sources.entry_count(table, 0));
-        segments.extend(edits.new_items.build(&dataset.items, places, icons, &pictures, &segments, &mut extension)?);
+        let places = [Table::Strings(text_assets::NAMES), Table::Archive(new_item_assets::HELP_ARCHIVE), Table::Strings(text_assets::MENU_LABELS)]
+            .map(|table| sources.entry_count(table, 0));
+        let rows: BankZero = dataset.manifest.load(&dataset.directory, "gameplay.conditional-descriptor-bank-zero").map_err(|e| vec![e])?;
+        rows.validate().map_err(|e| vec![e])?;
+        let abilities = new_consumable_assets::Sources {
+            abilities: dataset.records[1].clone(),
+            rows: rows.records.iter().flat_map(|row| row.bytes()).collect(),
+        };
+        segments.extend(edits.new_items.build(&dataset.items, places, &abilities, icons, &pictures, &segments, &mut extension)?);
     }
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
@@ -895,9 +904,14 @@ fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<
         None => sources.markup(help, language, entry),
     };
     let (names, descriptions) = edits.new_items.lines(model)?;
-    for (table, lines) in [(Table::Strings(text_assets::NAMES), names), (help, descriptions)] {
+    let labels = (Table::Strings(text_assets::MENU_LABELS), edits.new_items.labels(), edits.new_items.consumable_count());
+    let count = edits.new_items.items.len();
+    for (table, lines, count) in [(Table::Strings(text_assets::NAMES), names, count), (help, descriptions, count), labels] {
+        if count == 0 {
+            continue;
+        }
         let first = sources.entry_count(table, 0);
-        more.insert(table, edits.new_items.items.len());
+        more.insert(table, count);
         for (language, at, line) in lines {
             text.to_mut().entry((table, language)).or_default().insert(first + at, line);
         }

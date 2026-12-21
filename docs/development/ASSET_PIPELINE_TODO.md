@@ -148,7 +148,10 @@ in game.
 - [x] **New game:** `data/new_game.json`, gil and items; the units are battle `0028`. Seen in game. [Format](../asset_pack.md#a-new-game).
 - [x] **New items:** `data/new_items.json`, weapons and equipment 601 to 999 with names, help and pictures. Seen in the shop, worn, in a battle,
   and as reward of missions, clans, treasures and clan skills.
-- [ ] New consumables.
+- [x] **New consumables:** an item of `data/new_items.json` `like` 0362 to 0375, with its own row in the Item menu and its own
+  ability (347 and up), `ability` with fields of `data/abilities.json`. At most 7: 22 rows seen in battle. Seen in game: menu,
+  use and count, buying, selling, all sell tabs. [Format](../asset_pack.md#a-new-consumable).
+  - [ ] Not yet seen: stealing one, the law against items, auto-battle; Windows.
 - [x] **Equipment of jobs:** `data/equipment.json`, the types of items of 34 sets, and the lists of thrown items in `data/random_items.json`. Seen in
   game. [Format](../asset_pack.md#what-jobs-can-wear).
 - [x] **Requirements of jobs:** `data/job_requirements.json`. Seen in the menu Change Jobs. [Format](../asset_pack.md#what-a-job-requires).

@@ -50,7 +50,7 @@ impl Extension {
 
 /// Translated code looks for changes only where it comes from a call or goes to one. A change that
 /// it would not see from there has here, after its place, the function to interpret instead.
-const INTERPRETED: [(u32, std::ops::Range<u32>); 7] = [
+const INTERPRETED: [(u32, std::ops::Range<u32>); 10] = [
     (0x1_627e, 0x1_5e9c..0x1_6414),
     (0x1_a710, 0x1_a6bc..0x1_a740),
     (0x3_b85c, 0x3_b750..0x3_bb54),
@@ -58,6 +58,12 @@ const INTERPRETED: [(u32, std::ops::Range<u32>); 7] = [
     (0x4_0852, 0x4_00d4..0x4_13f0),
     (0x4_779c, 0x4_7670..0x4_789c),
     (0x4_7e06, 0x4_7bc0..0x4_7fa4),
+    // The last row that the Item command shows, see `new_consumable_assets`.
+    (0x2_7e46, 0x2_7d80..0x2_7f1c),
+    // Consumables in the lists of a shop, likewise.
+    (0x0c_f862, 0x0c_f820..0x0c_f98e),
+    // 080D0258 lists all places of the bag for selling, from item 1, for new consumables.
+    (0x0d_026a, 0x0d_0258..0x0d_02ca),
 ];
 
 #[derive(Clone, Copy, Debug)]

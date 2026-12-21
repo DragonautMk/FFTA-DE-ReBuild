@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-new-consumables",
+  "title": "Mods can add consumables",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "An item of `data/new_items.json` `like` one of 0362 to 0375 is a consumable: it gets its own row in the Item menu of battles, after the original ones and before Draw Weapon, and its own ability from number 347, a copy of the model's ability that the new field `ability` can change. At most 7.",
+    "The pack moves the ability table and the rows of the Item command to the extension area, and replaces the functions that turn a row or an ability into an item. 08027D80 shows the new rows, the shop lists them with the consumables, and the sell list (080D0258) reads all 375 places of the bag.",
+    "`strings/menu_labels` can grow, for the names of the new rows."
+  ],
+  "validation": [
+    "EUR game on Linux, headless: a new consumable with power 200 healed Cid by 200 in battle, and its count went from 5 to 4; a Potion still healed 25 and took one from its place.",
+    "In a shop the new consumables were listed and bought; in the sell list they appear with the original ones, and the other tabs still list their items.",
+    "Seven new consumables gave 22 rows in the Item menu, all shown, with Draw Weapon last.",
+    "Tests of gba-core (all, and those of the items, consumables, records, texts and packs with the ROM) and of the recomp assets, published names and mods passed."
+  ],
+  "limitations": [
+    "Enemies with the Item command use the new abilities too; one chose the new one in a test battle.",
+    "The room of the Item menu is not known: 7 follows menu template 3 and was seen working.",
+    "Stealing a new consumable, the law against items and auto-battle were not tried. No Windows run; the code is shared.",
+    "The full recomp test run fails in debug tools because the debug test binary is larger than 256 MiB; this is not related to the change."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/new_consumable_assets.rs",
+    "crates/gba-core/src/rom_data/new_consumable_assets_tests.rs",
+    "crates/gba-core/src/rom_data/new_item_assets.rs",
+    "crates/gba-core/src/rom_data/new_item_assets_tests.rs",
+    "crates/gba-core/src/rom_data/record_assets.rs",
+    "crates/gba-core/src/rom_data/text_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets.rs",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

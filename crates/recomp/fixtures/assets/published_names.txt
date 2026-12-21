@@ -1430,3 +1430,4 @@ new item: translations
 new item: values
 new item translation: name
 new item translation: description
+new item: ability

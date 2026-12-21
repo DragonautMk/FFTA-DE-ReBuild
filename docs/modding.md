@@ -14,7 +14,7 @@ that release: a mod that loads today keeps loading in later versions.
 | Text | 14,829 entries in each of five languages | Names, menus, help, shop and mission text, story dialogue |
 | Font | 3,175 letters | A new style, the letters of another alphabet, spacing |
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
-| New items | Up to 399 | Weapons, armor and accessories that the game does not have, with name, help and picture |
+| New items | Up to 399 | Weapons, armor, accessories and up to 7 consumables that the game does not have, with name, help and picture |
 | Jobs | 100 | Movement, starting statistics, growth, resistance to each element |
 | Abilities | 344 | MP and AP cost, power, element, range and area, stealable or not |
 | Effects of abilities | 209 | Whom an ability touches, what it does, how often and how much; 17 places for new effects; which statuses stop or end each action and reaction |
@@ -147,6 +147,9 @@ A sword that the shops sell from the start, in `data/new_items.json`, with its p
 
 It has everything else from item 1, the Short Sword. Choose a number from 601 to 999 that other mods do not use, and keep it, because saves
 remember the number. The file needs `api = 2`. [Fields and limits](asset_pack.md#add-an-item).
+
+An item `like` a potion, `0362` to `0375`, is a consumable with its own row in the Item menu of battles. `ability` changes what it does:
+`"ability": { "power": 200 }` heals more. [A new consumable](asset_pack.md#a-new-consumable).
 
 ### Jobs and abilities
 

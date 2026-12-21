@@ -906,6 +906,17 @@ impl RecordTable {
         }
         Ok(Some(Fields(fields)))
     }
+    /// Writes one field of an edit into the bytes of record `id`; `source` gives the values in use.
+    pub fn set(&self, source: &[u8], id: usize, record: &mut [u8], key: &str, value: &Value) -> Result<(), String> {
+        let field = self.fields.iter().find(|f| f.name == key).ok_or_else(|| format!("unknown field {key:?}"))?;
+        let used = || source.chunks_exact(self.record_bytes).map(|r| field.get(r)).collect();
+        match field.parse(value, &used) {
+            Ok(1) if matches!(field.kind, Row) => field.set(record, id as u32 + 1),
+            Ok(raw) => field.set(record, raw),
+            Err(error) => return Err(format!("{key} {error}")),
+        }
+        Ok(())
+    }
     /// Compile edits against the original table bytes. `name` gives a record's English name.
     pub fn build(
         &self,
@@ -949,15 +960,8 @@ impl RecordTable {
                     }
                     continue;
                 }
-                let Some(field) = self.fields.iter().find(|f| f.name == key) else {
-                    errors.push(format!("{place}: unknown field {key:?}"));
-                    continue;
-                };
-                let used = || source.chunks_exact(self.record_bytes).map(|r| field.get(r)).collect();
-                match field.parse(value, &used) {
-                    Ok(1) if matches!(field.kind, Row) => field.set(&mut record, id as u32 + 1),
-                    Ok(raw) => field.set(&mut record, raw),
-                    Err(error) => errors.push(format!("{place}: {key} {error}")),
+                if let Err(error) = self.set(source, id, &mut record, key, value) {
+                    errors.push(format!("{place}: {error}"));
                 }
             }
             if let Some(problem) = (self.id == RUMORS.id).then(|| rumor_problem(&record)).flatten() {

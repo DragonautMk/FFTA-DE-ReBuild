@@ -37,6 +37,23 @@ const NAME_WORDS: [&[u32]; 5] = [
     &[0x1_6624, 0x39_7db4],
     &[0x1_662c, 0x39_7db8],
 ];
+/// The table with the names of abilities, and the words with its address for each language.
+pub const MENU_LABELS: usize = 0;
+const MENU_LABEL_WORDS: [&[u32]; 5] = [
+    &[0x1_65e4, 0x3_ef04, 0x39_54d8, 0x39_54f4, 0x39_5510, 0x39_552c, 0x39_7dbc],
+    &[0x1_65d4, 0x39_7dc0],
+    &[0x1_65bc, 0x39_7dc4],
+    &[0x1_65c4, 0x39_7dc8],
+    &[0x1_65cc, 0x39_7dcc],
+];
+/// The words with the address of a string table that can grow.
+pub(crate) fn table_words(id: usize, language: usize) -> Option<&'static [u32]> {
+    match id {
+        NAMES => NAME_WORDS.get(language).copied(),
+        MENU_LABELS => MENU_LABEL_WORDS.get(language).copied(),
+        _ => None,
+    }
+}
 /// How many entries a table gets after the original ones.
 pub type More = BTreeMap<Table, usize>;
 pub(super) const SPACE: u8 = 0x73;
@@ -517,7 +534,7 @@ impl TextSources<'_> {
                     places.insert(entry, GUEST_ROM + moved);
                 }
                 if grows {
-                    let words = NAME_WORDS.get(language).filter(|_| id == NAMES).ok_or("no such entry")?;
+                    let words = table_words(id, language).ok_or("no such entry")?;
                     let pointer = |entry: usize| places.get(&entry).copied().or_else(|| Some(GUEST_ROM + self.string(id, language, entry.min(count - 1))?.source_offset));
                     let pointers: Option<Vec<u32>> = (0..=*changed.keys().last().unwrap()).map(pointer).collect();
                     let moved = out.relocate(pointers.ok_or("no such entry")?.into_iter().flat_map(u32::to_le_bytes).collect())?;

@@ -36,6 +36,7 @@ pub mod law_assets;
 pub mod equipment_assets;
 pub mod job_requirement_assets;
 pub mod new_game_assets;
+pub mod new_consumable_assets;
 pub mod new_item_assets;
 pub mod rule_assets;
 pub mod progress_assets;

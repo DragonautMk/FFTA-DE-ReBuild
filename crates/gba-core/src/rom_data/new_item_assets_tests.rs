@@ -54,9 +54,11 @@ fn names_and_help_come_in_every_language() {
 fn mistakes_are_reported() {
     for (json, expected) in [
         (json!({"0600": {"like": "0002", "name": "Fang"}}), "new items go from 0601 to 0999"),
-        (json!({"0601": {"like": "0362", "name": "Fang"}}), "must be one of the items 0001 to 0361"),
+        (json!({"0601": {"like": "0376", "name": "Fang"}}), "must be one of the items 0001 to 0375"),
         (json!({"0601": {"like": "0002", "name": "Fang", "values": {"name": "x"}}}), "beside values"),
-        (json!({"0601": {"like": "0002", "name": "Fang", "values": {"type": "consumable"}}}), "cannot be consumable"),
+        (json!({"0601": {"like": "0002", "name": "Fang", "values": {"type": "consumable"}}}), "only an item like one of 0362 to 0375 can be consumable"),
+        (json!({"0601": {"like": "0362", "name": "Fang", "values": {"type": "sword"}}}), "stays consumable"),
+        (json!({"0601": {"like": "0002", "name": "Fang", "ability": {"power": 9}}}), "only consumables have an ability"),
     ] {
         let error = table(&new_items(json), &[]).unwrap_err();
         assert!(error.contains(expected), "{expected} not in:\n{error}");
@@ -65,6 +67,17 @@ fn mistakes_are_reported() {
     assert!(error.contains("name is missing"), "{error}");
     let error = new_items(json!({"0601": {"like": "0002", "name": "Fang", "translations": {"en": {}}}})).lines(|_, _| Ok(String::new())).unwrap_err().remove(0);
     assert!(error.contains("unknown language"), "{error}");
+}
+
+#[test]
+fn consumables_have_names_of_abilities() {
+    let items = new_items(json!({
+        "0601": {"like": "0002", "name": "Fang"},
+        "0602": {"like": "0362", "name": "Big Potion", "translations": {"it": {"name": "Pozione grande"}}}
+    }));
+    assert_eq!(items.consumable_count(), 1);
+    let labels = items.labels();
+    assert_eq!(labels.iter().map(|(_, at, name)| (*at, &name[..])).collect::<Vec<_>>(), [(0, "Big Potion"), (0, "Big Potion"), (0, "Big Potion"), (0, "Pozione grande"), (0, "Big Potion")]);
 }
 
 #[test]

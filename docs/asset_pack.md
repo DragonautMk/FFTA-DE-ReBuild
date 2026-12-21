@@ -133,7 +133,7 @@ its original value.
 
 ## Add an item
 
-`data/new_items.json`, schema `ffta-new-items-1`, adds weapons, shields, clothes and accessories. A new item starts as a copy
+`data/new_items.json`, schema `ffta-new-items-1`, adds weapons, shields, clothes, accessories and consumables. A new item starts as a copy
 of an original one, `like`, and `values` has the [fields](#change-an-item) that differ.
 
 ```json
@@ -154,11 +154,12 @@ of an original one, `like`, and `values` has the [fields](#change-an-item) that 
 | Field | Meaning |
 |---|---|
 | key | The number of the item, `0601` to `0999`. Saves keep it, so never change it after you publish |
-| `like` | An original item, `0001` to `0361`. Required |
+| `like` | An original item, `0001` to `0375`. Required. Like one of `0362` to `0375` the new item is a [consumable](#a-new-consumable) |
 | `name` | Required, in English. Do not write it inside `values` |
 | `description` | The help in the menus, with the [markup](#markup) of the texts. Without it the item has that of its model |
 | `translations` | `name` and `description` in `de`, `fr`, `es` and `it`. A missing one is in English |
 | `values` | Fields of `data/items.json`. Without `type`, jobs that can wear the model can wear the new item |
+| `ability` | Only for a consumable: fields of an ability of [`data/abilities.json`](#change-a-job-ability-or-mission) that differ from those of its model. Not `name` |
 
 - `graphics/item_icons/0601.png` is its picture, with the rules of the [item icons](#change-an-item-icon). Without it the item has that of its model.
 - To sell it, give it a `buy_price` and the `shop_stage` flags. Those of the model count when `flags` is absent. A late save looks only at `shop_stage_3`.
@@ -167,8 +168,29 @@ of an original one, `like`, and `values` has the [fields](#change-an-item) that 
 - The bag has room for 361 different items. The original has exactly that many, so with new ones a clan cannot own one of each.
 - Missions, [random items](#random-items), the treasures of the [map](#the-world-map) and the gifts of clan skills can give it: write its number where they
   take an item. A battle with a clan leaves it like any item that shops sell at that moment, or with `random_any_stage`.
-- It cannot be consumable, and clans do not ask for it or offer it.
+- Clans do not ask for it or offer it.
 - Without the mod, its items leave the bag, the units and the rewards when a save is loaded. The file keeps them until the player saves.
+
+### A new consumable
+
+A new item like one of `0362` to `0375` is used with the Item command in battle. It gets its own row in that menu, after the
+original ones and before Draw Weapon, and its own ability, a copy of the model's: number 347 for the first one, 348 for the next,
+in the order of the item numbers. Its name in the menu is that of the item.
+
+```json
+"0601": {
+  "like": "0362",
+  "name": "Mega Potion",
+  "values": { "buy_price": 900, "sell_price": 450 },
+  "ability": { "power": 200 }
+}
+```
+
+- At most 7 new consumables: the Item menu then has 22 rows, which were seen in battle. The menu has no known room for more.
+- A use takes one from the bag. It sits among the 361 places of the other items, not in the 14 places of the original consumables.
+- Shops show it with the consumables, and the player can sell it there. `sell_price` is that of the model unless `values` has it.
+- Enemies with the Item command use the new abilities as well, as they use the original ones.
+- Not yet seen in game: stealing it, a law against items and the auto-battle of a unit that has it.
 
 ## Change a job, ability or mission
 
