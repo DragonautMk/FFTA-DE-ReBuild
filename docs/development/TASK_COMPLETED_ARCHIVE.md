@@ -31569,3 +31569,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: authenticated original USA ROM and official Windows v1.3.0 under leased Wine/llvmpipe; windowed 16:9 school snapshot DS-23 and separate USA dialogue DS-25 at zoom x1 and x2 showed no fully black top or bottom rows. In the sampled dialogue images, the 620-by-158 text/portrait region was pixel-identical across zoom.
 - Evidence: issue3-usa-school-preflight-bghel5co and issue3-usa-zoom-visual-e8j8nw_g, the latter containing screenshots, logs and protected-input receipts under stage/e614-validation/wine/target/validation/units/.
 - Limits: screenshots precede a developer benchmark exit error, 151/150 frames, in each run; the benchmark itself did not exit cleanly. The school sample had no visible dialogue; the separate dialogue was in a different scene. Issue 3's exact reporter environment, translated ROMs, fullscreen, physical GPU and native Windows remain unverified; this does not establish that the issue is fixed. Prior unit issue3-usa-zoom-xy3hwz5g failed and retains diagnostics.
+
+### RELEASE-140
+
+- Outcome: completed
+- Verified criteria: v1.4.0 is public and latest; tag resolves to 68a75ae6; all 19 uploaded asset sizes and SHA-256 digests, notes and public checksum manifest match the verified candidates.
+- Evidence: docs/changes/2026-12-21-verify-release-1-4-0.json; docs/changes/2026-12-21-publish-release-1-4-0.json; stage/release-1.4.0/public-release-verification.json; https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/tag/v1.4.0.
+- Limits: Windows was tested under Wine, not natively; physical Steam Deck and Android device gameplay and keyboard behavior remain unverified. Relevant unavailable tests were ignored.
