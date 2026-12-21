@@ -12,7 +12,7 @@ pub const MOD_API: i64 = 3;
 pub const OLDEST_MOD_API: i64 = 1;
 
 /// Files and folders that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 12] = [
+const LATER_FILES: [(&str, i64); 13] = [
     ("data/equipment.json", 2),
     ("data/job_requirements.json", 2),
     ("data/mission_items.json", 2),
@@ -25,6 +25,7 @@ const LATER_FILES: [(&str, i64); 12] = [
     ("data/rumors.json", 2),
     ("data/world_map.json", 2),
     ("graphics/world_map/", 2),
+    ("hd/", 3),
 ];
 
 /// The files of a language that a mod adds, `text/<code>/` of a code that is not one of the five.
@@ -51,13 +52,14 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 24] = [
+const AREAS: [(&str, &[&str]); 25] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json"]),
     ("clans", &["data/clans.json"]),
     ("events", &["data/events/", "data/scenes.json"]),
     ("font", &["data/font.json", "graphics/font/"]),
+    ("hd_pictures", &["hd/"]),
     ("interface", &["data/interface_icons.json", "graphics/"]),
     ("items", &["data/items.json", "data/new_items.json", "data/mission_items.json", "data/random_items.json", "data/item_icons.json", "graphics/item_icons/"]),
     ("jobs", &["data/jobs.json", "data/equipment.json", "data/job_requirements.json", "graphics/job_labels/"]),

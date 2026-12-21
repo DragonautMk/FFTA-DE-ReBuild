@@ -29,6 +29,7 @@ pub mod ffta_sprites;
 pub mod ffta_stage;
 pub mod ffta_units;
 pub mod gax;
+pub mod hd;
 pub mod hle;
 pub mod hostclock;
 pub mod interaction_grid;

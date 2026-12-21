@@ -14,6 +14,7 @@ mod asset_images;
 mod asset_schemas;
 mod asset_sounds;
 mod assets;
+mod hd_pack;
 mod mods;
 mod mod_info;
 mod mod_links;
@@ -349,12 +350,13 @@ image's sha256) instead of label files; mutually exclusive with --labels",
     ], "Translate a ROM image to a native shared library at out/<stem>.<dylib|so|dll> (host platform). \
 Emits C11 in bounded chunks and compiles them with cc. Label files (<rom>.labels \
 or the recorder's accumulator) contribute extra entry-point seeds automatically."),
-    ("play", "recomp play <rom> [--interp] [--stats] [--status] [--record-labels] [--bios file] [--no-bios] [--benchmark config.toml]", &[
+    ("play", "recomp play <rom> [--interp] [--stats] [--status] [--record-labels] [--bios file] [--no-bios] [--state file] [--benchmark config.toml]", &[
         "--debug-catalog FILE  select a private debug-save catalog for Debug > Debug catalog",
         "--debug-replay FILE   select replay.json for Debug > Replay case",
         "--rom-data        opt-in verified decoded game data (normal enablement awaits equivalence/cost gates)",
         "--assets PATH     use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders. Replaces the player's folder of mods",
         "--no-mods         ignore the player's folder of mods",
+        "--state FILE      start from a saved snapshot (.ffstate), e.g. to look at one scene with modified pictures",
         "--benchmark FILE   developer-only bounded GUI replay (TOML config; no cartridge writes)",
         "--interp           force the interpreter (skip/ignore native translation)",
         "--stats            print performance readouts (frame time, native vs fallback)",
@@ -4002,7 +4004,22 @@ fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
         let b = ((px >> 10) & 31) as u8;
         ppm.extend_from_slice(&[r << 3 | r >> 2, g << 3 | g >> 2, b << 3 | b >> 2]);
     }
-    std::fs::write(&path, ppm).map_err(|e| format!("{path}: {e}"))
+    std::fs::write(&path, &ppm).map_err(|e| format!("{path}: {e}"))?;
+    // With HD pictures, also the frame as they draw it.
+    if let Some(pack) = hd_pack::current().filter(|_| !m.bus.hd_sources.is_empty()) {
+        let height = 160;
+        let header = format!("P6\n{width} 160\n255\n").len();
+        let frame: Vec<[u8; 3]> = ppm[header..].chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+        let mut values = Vec::new();
+        let found = gba_core::hd::Resolver::default().resolve(&pack.tiles, &m.bus.vram, &m.bus.palette, &m.bus.hd_sources[..width * height], &mut values);
+        let big = hd_pack::compose_cpu(&pack, &frame, width, height, &values);
+        let mut out = format!("P6\n{} {}\n255\n", width * pack.scale, height * pack.scale).into_bytes();
+        out.extend(big.iter().flatten());
+        let hd_path = format!("{}.hd.ppm", path.trim_end_matches(".ppm"));
+        std::fs::write(&hd_path, out).map_err(|e| format!("{hd_path}: {e}"))?;
+        eprintln!("HD_FRAME {hd_path} pixels_with_tiles={} replaced={}", found.pixels, found.replaced);
+    }
+    Ok(())
 }
 
 fn configure_headless_widescreen() {

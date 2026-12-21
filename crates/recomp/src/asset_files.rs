@@ -783,7 +783,8 @@ pub fn read_folder(folder: &Path) -> Result<Files, Vec<String>> {
         let relative = path.strip_prefix(folder).unwrap_or(&path);
         let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
         let name = parts.join("/");
-        if not_content(&name) {
+        // HD pictures are read by the presenter, not built into the pack.
+        if not_content(&name) || name.starts_with("hd/") {
             continue;
         }
         match read_limited(&path) {

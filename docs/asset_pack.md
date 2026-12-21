@@ -1537,6 +1537,40 @@ Standing and walking repeat. Most other actions stop at their last step.
 
 Weapons have actions 00, 01 and 02, for the same three heights. The others are in story scenes or not identified.
 
+## HD pictures
+
+A mod can draw any picture of the game with more detail. The game keeps running with its own
+pictures; only the window shows yours over them, so a texture pack never changes the game or its saves.
+This needs [mod API level](modding.md#mod-api-level) 3.
+
+Put a PNG in `hd/`, at the path of the game picture it redraws, 1 to 8 times as large, the same
+in both directions. For example `hd/graphics/portraits/0001.png`, 256x416, is the face of
+`graphics/portraits/0001.png` drawn 4 times as large. Any colors and semi-transparent pixels are
+fine: a transparent pixel shows the game picture.
+
+The game finds the squares of 8x8 pixels of the original picture on the screen by their colors,
+also mirrored. A picture shown with other colors, such as a job of the enemy side or a unit with
+another palette, is a different picture: give it its own pair, with the game picture in those
+colors beside it under the same name ending in `.native.png`, for example:
+
+```text
+hd/portraits/judge-red.png          the detailed picture, 4 times as large
+hd/portraits/judge-red.native.png   the game picture in the colors shown on screen
+```
+
+A `.native.png` also works for pictures that are not exported files. Several mods may draw the
+same square: the later one in the list wins. A square of one color only is never replaced, so that a
+plain background is not redrawn everywhere.
+
+`recomp runc <rom> --assets <mod> --state <file> --frames N --out shot.ppm` also writes
+`shot.hd.ppm`, the frame with your pictures, and counts the pixels replaced. `recomp play --state <file>`
+opens the window at a saved moment. Pictures that cannot be used are listed when the game starts.
+
+Not yet drawn in HD: pixels blended with another layer or faded, rotated or scaled layers, the
+rows that a zoomed battle adds above and below the screen, and the panels that the wide screen
+moves to its edges, such as the statistics of a unit in battle. With the 3:2 screen those panels
+are drawn in HD.
+
 ## Change an event
 
 `data/events/0001.json` to `0233.json`, schema `ffta-events-1`, hold what happens in a story scene and at

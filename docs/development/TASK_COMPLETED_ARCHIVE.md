@@ -31576,3 +31576,5 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: v1.4.0 is public and latest; tag resolves to 68a75ae6; all 19 uploaded asset sizes and SHA-256 digests, notes and public checksum manifest match the verified candidates.
 - Evidence: docs/changes/2026-12-21-verify-release-1-4-0.json; docs/changes/2026-12-21-publish-release-1-4-0.json; stage/release-1.4.0/public-release-verification.json; https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/tag/v1.4.0.
 - Limits: Windows was tested under Wine, not natively; physical Steam Deck and Android device gameplay and keyboard behavior remain unverified. Relevant unavailable tests were ignored.
+
+- 2026-12-21 AP-HD first unit: HD pictures (`hd/`, API 3) drawn in the window shader; see docs/changes/2026-12-21-mod-hd-pictures.json.

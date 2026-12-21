@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-hd-pictures",
+  "title": "HD pictures for texture packs",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "When a mod has HD pictures, the PPU records for each pixel the tile, palette bank and texel it came from, when the pixel shows that tile's own color (not blended or faded). Backgrounds, sprites, the dialogue wide pass and the serial zoom path carry these sources.",
+    "Mods put PNG pictures in `hd/`, at the path of a game picture, 1 to 8 times its size. The game picture, or a `.native.png` beside it, gives the colors of each 8x8 square; a square is found on screen by its colors, also mirrored, so each set of colors needs its own pair. Later mods win; squares of one color are never replaced.",
+    "The window draws the pictures in the presenter shader from an atlas, after the scaling filter and before the grid; `runc --out` also writes the frame with the pictures (`.hd.ppm`) through a CPU compositor.",
+    "`recomp play --state FILE` starts the window from a saved snapshot.",
+    "The folder `hd/` needs mod API level 3 and is the area `hd_pictures`; the pack builder skips it."
+  ],
+  "validation": [
+    "Tests of gba-core ppu and hd (sources of backgrounds and sprites; a flipped tile found only with its palette), of the screen uniforms, and the recomp hd_pack, mods, mod_info and asset_files tests passed.",
+    "EUR game on Linux, headless: with 103 portraits redrawn 4x with stripes, `runc` at the name entry and in a battle replaced the portrait (2401 and 1800 pixels).",
+    "EUR game in a Linux window (Xvfb, llvmpipe, 3:2 screen) from a battle snapshot: the striped 4x portrait shows through the shader."
+  ],
+  "limitations": [
+    "Not drawn in HD: panels that the wide screen moves to its edges (as the unit statistics in battle), blended or faded pixels, affine and bitmap layers, rows that the zoom adds, the parallel zoom lanes.",
+    "A transparent texel of an HD picture shows the game pixel, not what lies beneath the tile.",
+    "No tool yet writes the native picture of what is on screen in other colors.",
+    "The CPU scaling fallback of the window does not draw HD pictures; no Windows run; cost per frame not measured.",
+    "The debug recording test refuses the 891 MB debug test executable (limit 256 MiB), independently of this change."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/save_state.rs",
+    "crates/gba-core/src/rom_data/palette_assets.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/grid.wgsl",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ]
+}

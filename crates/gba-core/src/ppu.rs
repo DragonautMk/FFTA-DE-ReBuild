@@ -30,6 +30,8 @@ struct ObjPixel {
     color: u16,
     priority: u8,
     semi: bool,
+    /// The tile of this pixel, see `crate::hd::source`.
+    source: u32,
 }
 
 const OBJ_EMPTY: ObjPixel = ObjPixel {
@@ -37,7 +39,35 @@ const OBJ_EMPTY: ObjPixel = ObjPixel {
     color: TRANSPARENT,
     priority: 0xFF,
     semi: false,
+    source: 0,
 };
+
+/// The tile of each pixel of a layer line, for HD packs; see `crate::hd::source`.
+type SrcLine = [u32; MAX_RENDER_WIDTH];
+
+thread_local! {
+    /// Sources of the four background lines of the scanline being drawn.
+    static BG_SOURCES: std::cell::RefCell<Option<Box<[SrcLine; 4]>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Empty source lines for a scanline when HD packs are on, to give back with `put_sources`.
+fn take_sources(mem: &MemMap) -> Option<Box<[SrcLine; 4]>> {
+    if mem.hd_sources.is_empty() {
+        return None;
+    }
+    let mut lines = BG_SOURCES.with(|cell| cell.borrow_mut().take()).unwrap_or_else(|| Box::new([[0; MAX_RENDER_WIDTH]; 4]));
+    let rw = render_width();
+    for line in lines.iter_mut() {
+        line[..rw].fill(0);
+    }
+    Some(lines)
+}
+
+fn put_sources(lines: Option<Box<[SrcLine; 4]>>) {
+    if lines.is_some() {
+        BG_SOURCES.with(|cell| *cell.borrow_mut() = lines);
+    }
+}
 
 fn io16(mem: &MemMap, off: usize) -> u16 {
     u16::from_le_bytes([mem.io[off], mem.io[off + 1]])
@@ -122,6 +152,13 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
     let _profile = crate::ppu_profile::zoom_timer();
     let rw = render_width();
     mem.wide_framebuffer.copy_within(0..160 * rw, ey * rw);
+    if !mem.hd_sources.is_empty() {
+        // The rows that the zoom adds get their sources below, or none.
+        mem.hd_sources.copy_within(0..160 * rw, ey * rw);
+        mem.hd_sources[..ey * rw].fill(0);
+        let end = rw * crate::mem::render_height();
+        mem.hd_sources[(160 + ey) * rw..end].fill(0);
+    }
     if mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         mem.ffta_dialogue.extra.background.copy_within(0..160*rw,ey*rw);
     }
@@ -148,11 +185,12 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
         let line = sy as usize;
         let mut backgrounds = [[TRANSPARENT; MAX_RENDER_WIDTH]; 4];
         let mut used = [false; 4];
+        let mut sources = take_sources(mem);
         for bg in 0..4 {
             // UI text planes belong to this scanline too: omitting them
             // leaves extended OBJ text without its panel background.
             if dispcnt & (0x100 << bg) != 0 {
-                render_text_bg(mem, bg, line, &mut backgrounds[bg]);
+                render_text_bg_src(mem, bg, line, &mut backgrounds[bg], sources.as_deref_mut().map(|lines| &mut lines[bg]));
                 used[bg] = true;
             }
         }
@@ -172,7 +210,9 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
             &objects,
             &window,
             semi,
+            sources.as_deref(),
         );
+        put_sources(sources);
     }
     mem.ffta_movement.zoom_output = false;
     mem.ffta_dialogue.wide_pass = false;
@@ -353,6 +393,7 @@ fn render_zoom_lane(
             0,
             row,
             &mut counts,
+            None,
         );
         if let Some(bg) = raw_background.as_deref_mut() {
             compose_background_raw(mem,dispcnt,line,&backgrounds,&used,&window,&mut bg[index*rw..(index+1)*rw]);
@@ -410,16 +451,20 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         mem.aff_dirty[1] = false;
     }
 
+    if line == 0 && !mem.hd_sources.is_empty() {
+        mem.hd_sources.fill(0);
+    }
     let mode = dispcnt & 7;
     let mut bg_lines = [[TRANSPARENT; MAX_RENDER_WIDTH]; 4];
     let mut bg_used = [false; 4];
+    let mut sources = take_sources(mem);
 
     let bg_timer = scanline_stage_timer(ScanlineStage::Backgrounds);
     match mode {
         0 => {
             for bg in 0..4 {
                 if dispcnt & (0x100 << bg) != 0 {
-                    render_text_bg(mem, bg, line, &mut bg_lines[bg]);
+                    render_text_bg_src(mem, bg, line, &mut bg_lines[bg], sources.as_deref_mut().map(|lines| &mut lines[bg]));
                     bg_used[bg] = true;
                 }
             }
@@ -427,7 +472,7 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         1 => {
             for bg in 0..2 {
                 if dispcnt & (0x100 << bg) != 0 {
-                    render_text_bg(mem, bg, line, &mut bg_lines[bg]);
+                    render_text_bg_src(mem, bg, line, &mut bg_lines[bg], sources.as_deref_mut().map(|lines| &mut lines[bg]));
                     bg_used[bg] = true;
                 }
             }
@@ -486,6 +531,7 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         &obj_line,
         &obj_window,
         line_has_semi,
+        sources.as_deref(),
     );
     drop(composition_timer);
     let ui_timer = scanline_stage_timer(ScanlineStage::UiCapture);
@@ -508,7 +554,7 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         let bg_timer = scanline_stage_timer(ScanlineStage::Backgrounds);
         for bg in 2..4 {
             if bg_used[bg] {
-                render_text_bg(mem, bg, line, &mut bg_lines[bg]);
+                render_text_bg_src(mem, bg, line, &mut bg_lines[bg], sources.as_deref_mut().map(|lines| &mut lines[bg]));
             }
         }
         drop(bg_timer);
@@ -524,9 +570,10 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
         };
         drop(obj_timer);
         let _composition = scanline_stage_timer(ScanlineStage::Composition);
-        compose(mem, dispcnt, line, &bg_lines, &bg_used, &obj_line, &obj_window, semi);
+        compose(mem, dispcnt, line, &bg_lines, &bg_used, &obj_line, &obj_window, semi, sources.as_deref());
         mem.ffta_dialogue.wide_pass = false;
     }
+    put_sources(sources);
 }
 
 /// Wide opaque warning window, identified by WIN0 and its four frame corners.
@@ -2607,6 +2654,18 @@ fn render_text_bg(mem: &MemMap, bg: usize, line: usize, out: &mut Line) {
     render_text_bg_extent(mem, bg, line, out, extra(), render_width());
 }
 
+/// `render_text_bg` with the tile of each pixel in `src`, when given.
+fn render_text_bg_src(mem: &MemMap, bg: usize, line: usize, out: &mut Line, src: Option<&mut SrcLine>) {
+    let rw = render_width();
+    match src {
+        Some(src) => {
+            src[..rw].fill(0);
+            render_text_bg_extent_src(mem, bg, line, out, extra(), rw, Some(src));
+        }
+        None => render_text_bg_extent(mem, bg, line, out, extra(), rw),
+    }
+}
+
 // Immutable row inputs are resolved once; one RAM map entry serves up to 8 pixels.
 #[allow(clippy::too_many_arguments)]
 fn render_host_tile_row(
@@ -2622,6 +2681,7 @@ fn render_host_tile_row(
     ox: i32,
     oy: i32,
     outside: Option<u16>,
+    mut src: Option<&mut SrcLine>,
 ) {
     let y = (line as isize + vofs as isize) as i32;
     let ty = y.div_euclid(8) + oy;
@@ -2658,6 +2718,9 @@ fn render_host_tile_row(
                 out[sx + i] = if index == 0 {
                     TRANSPARENT
                 } else {
+                    if let Some(src) = src.as_deref_mut() {
+                        src[sx + i] = crate::hd::source(tile - fy * 4, palette / 16, false, fx, fy);
+                    }
                     pal16(mem, palette + index as usize)
                 };
             }
@@ -2701,6 +2764,19 @@ fn render_text_bg_extent(
     ex: usize,
     rw: usize,
 ) {
+    render_text_bg_extent_src(mem, bg, line, out, ex, rw, None);
+}
+
+/// `render_text_bg_extent`, also writing the tile of each pixel into `src`, which starts empty.
+fn render_text_bg_extent_src(
+    mem: &MemMap,
+    bg: usize,
+    line: usize,
+    out: &mut Line,
+    ex: usize,
+    rw: usize,
+    src: Option<&mut SrcLine>,
+) {
     if mem.ffta_dialogue.wide_pass && bg >= 2 {
         if let Some(placement) = mem.ffta_dialogue.placement {
             if mem.ffta_dialogue.separate { out[..rw].fill(TRANSPARENT); return; }
@@ -2724,11 +2800,18 @@ fn render_text_bg_extent(
             return;
         }
     }
-    render_text_bg_hardware(mem,bg,line,out,ex,rw);
+    render_text_bg_hardware_src(mem,bg,line,out,ex,rw,src);
 }
 
 fn render_text_bg_hardware(
     mem: &MemMap, bg: usize, line: usize, out: &mut Line, ex: usize, rw: usize,
+) {
+    render_text_bg_hardware_src(mem, bg, line, out, ex, rw, None);
+}
+
+/// `render_text_bg_hardware`, also writing the tile of each opaque pixel into `src`.
+fn render_text_bg_hardware_src(
+    mem: &MemMap, bg: usize, line: usize, out: &mut Line, ex: usize, rw: usize, mut src: Option<&mut SrcLine>,
 ) {
     let cnt = io16(mem, 0x08 + bg * 2);
     let char_base = ((cnt >> 2) & 3) as usize * 0x4000;
@@ -2750,7 +2833,7 @@ fn render_text_bg_hardware(
             let (ox, oy) = mem.ffta_stage.origins[index].unwrap();
             let base = (mem.ffta_stage.bases[index].unwrap() - 0x02000000) as usize;
             render_host_tile_row(
-                mem, line, out, ex, rw, hofs, vofs, char_base, base, ox, oy, None,
+                mem, line, out, ex, rw, hofs, vofs, char_base, base, ox, oy, None, src,
             );
             return;
         }
@@ -2770,6 +2853,7 @@ fn render_text_bg_hardware(
                     ox,
                     oy,
                     Some(0),
+                    src,
                 );
                 return;
             }
@@ -2787,6 +2871,7 @@ fn render_text_bg_hardware(
                 0,
                 -10000,
                 Some(0),
+                src,
             );
             return;
         }
@@ -2912,6 +2997,9 @@ fn render_text_bg_hardware(
                 out[sx + i] = if color_idx == 0 {
                     TRANSPARENT
                 } else {
+                    if let Some(src) = src.as_deref_mut() {
+                        src[sx + i] = crate::hd::source(base - fy * 8, 0, true, fx, fy);
+                    }
                     pal16(mem, color_idx)
                 };
             }
@@ -2940,6 +3028,14 @@ fn render_text_bg_hardware(
                     let nib = (pixels >> ((px + i) * 4)) as usize & 0xF;
                     let color = u16::from_le_bytes([colors[nib * 2], colors[nib * 2 + 1]]) & 0x7FFF;
                     *cell = if nib == 0 { TRANSPARENT } else { color };
+                }
+                if let Some(src) = src.as_deref_mut() {
+                    for i in 0..span {
+                        if out[sx + i] != TRANSPARENT {
+                            let fx = if hflip { 7 - (px + i) } else { px + i };
+                            src[sx + i] = crate::hd::source(base - fy * 4, pal_base / 16, false, fx, fy);
+                        }
+                    }
                 }
             }
         }
@@ -2970,6 +3066,11 @@ fn render_text_bg_hardware(
             for i in (r + 1)..rw {
                 out[i] = cr;
             }
+        }
+        // A stretched column is no longer the tile's own picture.
+        if let Some(src) = src.as_deref_mut() {
+            src[..l].fill(0);
+            src[r + 1..rw].fill(0);
         }
     }
 }
@@ -3514,7 +3615,10 @@ fn render_row_sprites(
                         window[at] = true;
                     } else if out[at].priority == 0xFF || priority < out[at].priority {
                         let color = pal16(mem, 256 + index);
-                        out[at] = ObjPixel { owner, color, priority, semi: mode == 1 };
+                        let start = 0x1_0000 + if eight_bpp { (row + tu * 2) / 2 * 64 } else { (row + tu) * 32 };
+                        let bank = 16 + if eight_bpp { 0 } else { palette };
+                        let source = crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize);
+                        out[at] = ObjPixel { owner, color, priority, semi: mode == 1, source };
                         any_semi |= mode == 1;
                     }
                 }
@@ -3596,11 +3700,14 @@ fn render_row_sprites(
             if mode == 2 {
                 window[sx_usize] = true;
             } else if out[sx_usize].priority == 0xFF || priority < out[sx_usize].priority {
+                let start = 0x1_0000 + if eight_bpp { (tile / 2) * 64 } else { tile * 32 };
+                let bank = 16 + if eight_bpp { 0 } else { palette };
                 out[sx_usize] = ObjPixel {
                     owner,
                     color,
                     priority,
                     semi: mode == 1,
+                    source: crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize),
                 };
                 any_semi |= mode == 1;
             }
@@ -3622,6 +3729,7 @@ fn compose(
     obj_line: &[ObjPixel; MAX_RENDER_WIDTH],
     obj_window: &[bool; MAX_RENDER_WIDTH],
     line_has_semi: bool,
+    bg_sources: Option<&[SrcLine; 4]>,
 ) {
     let rw = render_width();
     let ex = extra();
@@ -3632,6 +3740,9 @@ fn compose(
     let columns = if replaced { ex..ex + VISIBLE_WIDTH } else { 0..rw };
     let mut output = [0u16; MAX_RENDER_WIDTH];
     let mut counts = std::collections::BTreeMap::new();
+    let mut sources = [0u32; MAX_RENDER_WIDTH];
+    let hd = bg_sources.filter(|_| !replaced && !mem.hd_sources.is_empty()).map(|lines| (lines, &mut sources[columns.clone()]));
+    let with_sources = hd.is_some();
     compose_into(
         mem,
         dispcnt,
@@ -3644,6 +3755,7 @@ fn compose(
         columns.start,
         &mut output[columns],
         &mut counts,
+        hd,
     );
     let zoom = mem.ffta_movement.zoom_output;
     let row = if zoom {
@@ -3653,6 +3765,9 @@ fn compose(
     };
     if !replaced {
         mem.wide_framebuffer[row * rw..(row + 1) * rw].copy_from_slice(&output[..rw]);
+        if with_sources {
+            mem.hd_sources[row * rw..(row + 1) * rw].copy_from_slice(&sources[..rw]);
+        }
     }
     if mem.ffta_dialogue.wide_pass && mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         let mut raw=[0u16;MAX_RENDER_WIDTH];
@@ -3698,6 +3813,7 @@ fn compose_into(
     first: usize, // buffer column of output[0]
     output: &mut [u16],
     counts: &mut std::collections::BTreeMap<u32, u32>,
+    hd: Option<(&[SrcLine; 4], &mut [u32])>,
 ) {
     let rw = render_width();
     let ex = extra();
@@ -3766,6 +3882,9 @@ fn compose_into(
             backdrop
         };
         output.fill(color);
+        if let Some((_, sources)) = hd {
+            sources.fill(0);
+        }
         return;
     }
     let trace =
@@ -3850,6 +3969,21 @@ fn compose_into(
     if alpha {
         let targets = if blend_mode == 1 { targets } else { 0 };
         blend_row(output, (top, top_id), (below, below_id), controls, targets, bldcnt >> 8 & 0x3f, (eva, evb));
+    }
+    // A pixel takes a picture only where it shows its tile's own color, not a blend or fade.
+    if let Some((bg_sources, sources)) = hd {
+        for x in 0..width {
+            let id = top_id[x];
+            sources[x] = if output[x] != top[x] {
+                0
+            } else if id & OBJ_BIT != 0 {
+                rows.objects[x].source
+            } else if id & 15 != 0 {
+                bg_sources[id.trailing_zeros() as usize][first + x]
+            } else {
+                0
+            };
+        }
     }
 }
 
@@ -4428,6 +4562,7 @@ mod optimized_composition_tests {
                     priority: if n & 7 == 0 { 255 } else { (n & 3) as u8 },
                     semi: n & 8 != 0,
                     owner: 0,
+                    source: 0,
                 };
                 windows[x] = next() & 1 != 0;
             }
@@ -4452,6 +4587,7 @@ mod optimized_composition_tests {
                 &objects,
                 &windows,
                 case & 2 != 0,
+                None,
             );
             compose_reference(
                 &mut reference,
@@ -4524,3 +4660,63 @@ mod parallel_zoom_tests {
     }
 }
 
+
+#[cfg(test)]
+mod hd_source_tests {
+    use super::*;
+    use crate::hd::{HdTiles, Resolver, CELL_SHIFT, CLEAR};
+
+    fn indices(seed: usize) -> [u8; 64] {
+        std::array::from_fn(|i| ((i * seed + 1) % 16) as u8)
+    }
+
+    fn put_tile(mem: &mut MemMap, at: usize, tile: &[u8; 64]) {
+        for i in 0..32 {
+            mem.vram[at + i] = tile[i * 2] | tile[i * 2 + 1] << 4;
+        }
+    }
+
+    fn colors(tile: &[u8; 64], palette: impl Fn(u8) -> u16) -> [u16; 64] {
+        std::array::from_fn(|i| if tile[i] == 0 { CLEAR } else { palette(tile[i]) })
+    }
+
+    #[test]
+    fn backgrounds_and_sprites_name_their_tiles() {
+        let mut mem = MemMap::new(vec![0; 192]);
+        mem.enable_hd(true);
+        let rw = render_width();
+        // BG0 from screen block 31, OBJ with 1D mapping.
+        mem.io[0..2].copy_from_slice(&(0x1140u16).to_le_bytes());
+        mem.io[8..10].copy_from_slice(&(31u16 << 8).to_le_bytes());
+        let (background, sprite) = (indices(5), indices(3));
+        put_tile(&mut mem, 0x20, &background);
+        put_tile(&mut mem, 0x1_0000, &sprite);
+        // Map entry (0, 0): tile 1, palette 2, flipped horizontally.
+        mem.vram[0xf800..0xf802].copy_from_slice(&0x2401u16.to_le_bytes());
+        for index in 1..16u16 {
+            mem.palette[(2 * 16 + index as usize) * 2..][..2].copy_from_slice(&(0x100 + index).to_le_bytes());
+            mem.palette[(256 + 16 + index as usize) * 2..][..2].copy_from_slice(&(0x200 + index).to_le_bytes());
+        }
+        // OBJ 0: 8x8 at (16, 0), tile 0, palette 1; the others are off.
+        for slot in 1..128 {
+            mem.oam[slot * 8..slot * 8 + 2].copy_from_slice(&0x0200u16.to_le_bytes());
+        }
+        mem.oam[0..6].copy_from_slice(&[0, 0, 16, 0, 0, 0x10]);
+        for line in 0..8 {
+            render_scanline(&mut mem, line);
+        }
+        let mut tiles = HdTiles::default();
+        // The picture is the tile as the screen shows it, flipped.
+        let shown: [u8; 64] = std::array::from_fn(|i| background[i / 8 * 8 + 7 - i % 8]);
+        assert_eq!(tiles.add(&colors(&shown, |i| 0x100 + i as u16)), Some(0));
+        assert_eq!(tiles.add(&colors(&sprite, |i| 0x200 + i as u16)), Some(1));
+        let mut out = Vec::new();
+        let found = Resolver::default().resolve(&tiles, &mem.vram, &mem.palette, &mem.hd_sources[..8 * rw], &mut out);
+        assert!(found.replaced > 0 && found.replaced == found.pixels, "{found:?}");
+        // The map flips the tile: screen column 0 shows its column 7, which the picture also has at 0.
+        let at = |x: usize, y: usize| out[y * rw + extra() + x];
+        assert_eq!(at(0, 2), 1 << 31 | 2 << 3);
+        assert_eq!(at(17, 1), 1 << 31 | 1 << CELL_SHIFT | 1 << 3 | 1);
+        assert_eq!(at(9, 1), 0);
+    }
+}

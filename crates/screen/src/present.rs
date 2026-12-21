@@ -220,6 +220,14 @@ pub struct Presenter {
     bind_group: wgpu::BindGroup,
     texture: wgpu::Texture,
     uniforms: wgpu::Buffer,
+    /// HD pictures: for each pixel of the frame, the cell of the atlas and texel (`gba_core::hd`).
+    hd_values: wgpu::Texture,
+    /// HD pictures: the cells, RGBA.
+    hd_atlas: wgpu::Texture,
+    /// Scale and cells per row of the atlas; zero scale: no atlas.
+    hd_layout: (u32, u32),
+    /// Values were uploaded for the frame being presented.
+    hd_frame: bool,
     config: wgpu::SurfaceConfiguration,
     /// True when the surface format is an sRGB view (only *Srgb formats
     /// were available): the shader must pre-decode its display-encoded
@@ -388,9 +396,11 @@ impl Presenter {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
+        let hd_values = hd_values_texture(&device, src_w, src_h);
+        let hd_atlas = hd_atlas_texture(&device, 1, 1);
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen-params"),
-            size: 80,
+            size: 96,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -418,24 +428,29 @@ impl Presenter {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("screen-bind"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(
-                        &texture.create_view(&wgpu::TextureViewDescriptor::default()),
-                    ),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: uniforms.as_entire_binding(),
-                },
-            ],
-        });
+        let bind_group = screen_bind_group(&device, &layout, &texture, &uniforms, &hd_values, &hd_atlas);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("screen-grid"),
@@ -482,6 +497,10 @@ impl Presenter {
             bind_group,
             texture,
             uniforms,
+            hd_values,
+            hd_atlas,
+            hd_layout: (0, 0),
+            hd_frame: false,
             config,
             srgb_surface,
             src_size: (src_w, src_h),
@@ -496,6 +515,59 @@ impl Presenter {
         configure_surface(&p.surface, &p.device, &p.config)?;
         p.device_result()?;
         Ok(p)
+    }
+
+    fn rebind(&mut self) {
+        self.bind_group = screen_bind_group(
+            &self.device, &self.pipeline.get_bind_group_layout(0), &self.texture, &self.uniforms, &self.hd_values, &self.hd_atlas,
+        );
+    }
+
+    /// Give the cells of HD pictures, `scale` times the size of a tile, `per_row` in each row
+    /// of the atlas; None to stop drawing them.
+    pub fn set_hd_atlas(&mut self, atlas: Option<(&[[u8; 4]], (u32, u32), u32, u32)>) -> Result<(), String> {
+        match atlas {
+            Some((pixels, (width, height), scale, per_row)) => {
+                let limit = self.device.limits().max_texture_dimension_2d;
+                if width > limit || height > limit {
+                    return Err(format!("the HD pictures need an atlas of {width}x{height}; this graphics device allows {limit}"));
+                }
+                self.hd_atlas = hd_atlas_texture(&self.device, width, height);
+                self.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo { texture: &self.hd_atlas, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                    bytemuck_cast(pixels),
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(height) },
+                    wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                );
+                self.hd_layout = (scale, per_row);
+            }
+            None => {
+                self.hd_atlas = hd_atlas_texture(&self.device, 1, 1);
+                self.hd_layout = (0, 0);
+            }
+        }
+        self.rebind();
+        self.device_result()
+    }
+
+    /// The HD values of the next frame to present, one per pixel of its `dims`.
+    pub fn set_hd_values(&mut self, values: &[u32], dims: (u32, u32)) {
+        let (tw, th) = self.src_size;
+        let (w, h) = (dims.0.min(tw), dims.1.min(th));
+        if self.hd_layout.0 == 0 || values.len() < (dims.0 * dims.1) as usize || w == 0 || h == 0 {
+            return;
+        }
+        if dims.0 > tw || dims.1 > th {
+            // The frame texture grows in `present`; skip this frame rather than misplace the values.
+            return;
+        }
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &self.hd_values, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            bytemuck_cast_u32(&values[..(w * h) as usize]),
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+        self.hd_frame = true;
     }
 
     fn device_result(&self) -> Result<(), String> {
@@ -633,24 +705,8 @@ impl Presenter {
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
             });
-            self.bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("screen-bind"),
-                layout: &self.pipeline.get_bind_group_layout(0),
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &self
-                                .texture
-                                .create_view(&wgpu::TextureViewDescriptor::default()),
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: self.uniforms.as_entire_binding(),
-                    },
-                ],
-            });
+            self.hd_values = hd_values_texture(&self.device, width, height);
+            self.rebind();
             self.src_size = (width, height);
             self.device_result()?;
         }
@@ -687,7 +743,7 @@ impl Presenter {
         let (scale, ox, oy) = letterbox_f((w, h), vw, vh);
         let dst = (vw * scale, vh * scale);
         let origin = (ox, oy);
-        let params: [f32; 20] = [
+        let params: [f32; 24] = [
             vw,
             vh,
             origin.0,
@@ -707,8 +763,13 @@ impl Presenter {
             sw as f32,
             sh as f32,
             grid.scale_mode as f32,
+            if self.hd_frame && self.hd_layout.0 > 0 { 1.0 } else { 0.0 },
+            self.hd_layout.0 as f32,
+            self.hd_layout.1 as f32,
+            0.0,
             0.0,
         ];
+        self.hd_frame = false;
         self.queue
             .write_buffer(&self.uniforms, 0, as_bytes(&params));
         if let (Some(times), Some(start)) = (self.cpu_timings.as_mut(), upload_start) {
@@ -799,8 +860,8 @@ fn bytemuck_cast(rgba: &[[u8; 4]]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(rgba.as_ptr().cast(), rgba.len() * 4) }
 }
 
-fn as_bytes(v: &[f32; 20]) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), 80) }
+fn as_bytes(v: &[f32; 24]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), 96) }
 }
 
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
@@ -941,11 +1002,11 @@ mod tests {
 
     #[test]
     fn uniform_struct_matches_written_buffer() {
-        // present() writes a [f32; 20] (80-byte buffer); the WGSL Params
-        // struct is 3 vec2f + 13 scalars = 19 floats (padded to 80 bytes),
+        // present() writes a [f32; 24] (96-byte buffer); the WGSL Params
+        // struct is 3 vec2f + 16 scalars = 22 floats (padded to 96 bytes),
         // and field ORDER is what the Rust array encodes — this guards the
         // count so a drifted struct fails loudly instead of misreading
-        // params. Slot 13 is srgb_surface; the last slot (18) is scale_mode.
+        // params. Slot 13 is srgb_surface, 18 scale_mode, 21 hd_per_row.
         let wgsl = include_str!("grid.wgsl");
         let fields = wgsl
             .split("struct Params {")
@@ -957,7 +1018,7 @@ mod tests {
         let vec2s = fields.matches("vec2f").count();
         let scalars = fields.matches("f32").count();
         assert_eq!(vec2s, 3, "Params vec2 count drifted");
-        assert_eq!(vec2s * 2 + scalars, 19, "Params float count drifted");
+        assert_eq!(vec2s * 2 + scalars, 22, "Params float count drifted");
         let names: Vec<&str> = fields
             .lines()
             .filter_map(|l| {
@@ -968,7 +1029,8 @@ mod tests {
             })
             .collect();
         assert_eq!(names[10], "srgb_surface", "slot 13");
-        assert_eq!(names[names.len() - 1], "scale_mode", "slot 18");
+        assert_eq!(names[names.len() - 4], "scale_mode", "slot 18");
+        assert_eq!(names[names.len() - 1], "hd_per_row", "slot 21");
     }
 
     #[test]
@@ -986,4 +1048,56 @@ mod tests {
         assert_eq!(s, 3.0);
         assert!((oy - 120.0).abs() < 1e-3);
     }
+}
+
+fn hd_values_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("screen-hd-values"),
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R32Uint,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn hd_atlas_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("screen-hd-atlas"),
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn screen_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    texture: &wgpu::Texture,
+    uniforms: &wgpu::Buffer,
+    hd_values: &wgpu::Texture,
+    hd_atlas: &wgpu::Texture,
+) -> wgpu::BindGroup {
+    let view = |texture: &wgpu::Texture| texture.create_view(&wgpu::TextureViewDescriptor::default());
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("screen-bind"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view(texture)) },
+            wgpu::BindGroupEntry { binding: 1, resource: uniforms.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view(hd_values)) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&view(hd_atlas)) },
+        ],
+    })
+}
+
+fn bytemuck_cast_u32(values: &[u32]) -> &[u8] {
+    // SAFETY: u32 has no padding and any byte view of it is valid.
+    unsafe { std::slice::from_raw_parts(values.as_ptr().cast(), std::mem::size_of_val(values)) }
 }

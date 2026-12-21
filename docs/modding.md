@@ -34,6 +34,7 @@ You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brough
 | Item icons | 521 pictures | New drawings or colors for items and mission items in the menus |
 | Other menu pictures | 62 icons, 44 job labels in five languages, 54 units | Tabs, marks, the short name of a job, the units of the party list |
 | Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
+| HD pictures | Every picture of the game | [Texture packs](asset_pack.md#hd-pictures): the same pictures with up to 8 times the detail, for each set of colors |
 | Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
 | Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |
@@ -756,7 +757,7 @@ It rises when the files or `mod.toml` gain something new.
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |
 | 2, from release 1.4.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), and [`data/new_items.json`](#a-new-item), in the area `items` |
-| 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts` |
+| 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts`; [HD pictures](asset_pack.md#hd-pictures): the folder `hd/` and the area `hd_pictures` |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
@@ -864,7 +865,7 @@ recomp mods profile                 # list; also: new <name>, use <id>, remove <
 The game finds the areas of each mod from its files and shows them. `changes` lets you declare them, and
 `recomp assets check` warns when the two do not match, which often means a file that you did not want to share.
 
-`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
+`abilities`, `battles`, `characters`, `clans`, `events`, `font`, `hd_pictures`, `interface`, `items`, `jobs`, `laws`, `maps`, `missions`, `progress`,
 `music`, `portraits`, `recruits`, `rules`, `rumors`, `sounds`, `sprites`, `status`, `texts`, `unit_colors`, `world_map`
 
 Two mods in one area usually work together. The list also says when two mods set **the same value differently**, and how

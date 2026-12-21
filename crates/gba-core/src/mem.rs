@@ -281,6 +281,10 @@ pub struct MemMap {
     pub wide_framebuffer: Vec<u16>,
     #[serde(skip)]
     pub(crate) zoom_scratch: Vec<u16>,
+    /// HD packs: the tile of each pixel of `wide_framebuffer`, see `hd::source`. Empty when no
+    /// pack asks for it; `enable_hd` allocates it.
+    #[serde(skip)]
+    pub hd_sources: Vec<u32>,
     pub ffta_dialogue: crate::ffta_dialogue::DialogueState,
     /// Affine BG reference-point accumulators (bg2x, bg2y, bg3x, bg3y),
     /// 19.8 fixed point. Latched from BG2X.. at frame start and whenever
@@ -359,6 +363,11 @@ pub const AUDIO_SAMPLE_CYCLES: u64 = 256;
 pub const AUDIO_RATE_HZ: u32 = ((1u64 << 24) / AUDIO_SAMPLE_CYCLES) as u32;
 
 impl MemMap {
+    /// Record the tile of each pixel from now on, for HD packs.
+    pub fn enable_hd(&mut self, on: bool) {
+        self.hd_sources = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
+    }
+
     pub(crate) fn validate_state(&self, current: &Self) -> Result<(), String> {
         let lengths = [(&self.ewram, 0x40000), (&self.iwram, 0x8000),
             (&self.io, 0x400), (&self.palette, 0x400), (&self.vram, 0x18000),
@@ -432,6 +441,7 @@ impl MemMap {
             framebuffer: vec![0; VISIBLE_WIDTH * VISIBLE_SCANLINES as usize],
             wide_framebuffer: vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT],
             zoom_scratch: Vec::new(),
+            hd_sources: Vec::new(),
             ffta_dialogue: Default::default(),
             aff_ref: [0; 4],
             aff_dirty: [true; 2],

@@ -132,7 +132,7 @@ pub(super) fn rgb(word: u16) -> [u8; 3] {
 }
 
 /// The screen has 32 levels per channel, so a color becomes the nearest one it can show.
-pub(super) fn nearest(rgb: [u8; 3]) -> u16 {
+pub fn nearest(rgb: [u8; 3]) -> u16 {
     let [red, green, blue] = rgb.map(|channel| (u16::from(channel) * 31 + 127) / 255);
     red | green << 5 | blue << 10
 }

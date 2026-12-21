@@ -1086,8 +1086,10 @@ pub fn attach(
     if paths.is_empty() {
         return Ok(String::new());
     }
+    let mut folders = Vec::new();
     let (pack, report) = if paths.iter().any(|path| path.is_dir()) {
         let mods = mods::resolve(paths)?;
+        folders = mods.layers.iter().map(|layer| layer.folder.clone()).collect();
         let entry = match (rom_data::storage_root(), mod_cache::program()) {
             (Ok(root), Some(program)) => mod_cache::Entry::new(&root, &program, &machine.bus.rom, &mods),
             _ => None,
@@ -1120,7 +1122,27 @@ pub fn attach(
     };
     println!("ASSET_PACK id={} segments={}", pack.id(), pack.segments().len());
     machine.bus.set_asset_pack(Some(pack))?;
-    Ok(report)
+    Ok(report + &attach_hd(machine, &folders, dataset))
+}
+
+/// Read the HD pictures of the mods, if any has them, and have the game record the tiles of its pixels.
+fn attach_hd(machine: &mut gba_core::Machine, folders: &[PathBuf], dataset: Option<&Path>) -> String {
+    if !folders.iter().any(|folder| folder.join(crate::hd_pack::FOLDER).is_dir()) {
+        crate::hd_pack::set_current(None);
+        machine.bus.enable_hd(false);
+        return String::new();
+    }
+    let directory = dataset.map(Path::to_path_buf).or_else(|| rom_data::published_directory(&machine.bus.rom).ok());
+    let dataset = directory.and_then(|directory| Dataset::open(&directory).ok());
+    let (pack, problems) = crate::hd_pack::load_with(dataset.as_ref(), folders);
+    let mut report: String = problems.iter().map(|problem| format!("HD picture not used: {problem}\n")).collect();
+    if let Some(pack) = &pack {
+        report += &format!("HD pictures: {}, {} tiles at {}x\n", pack.pictures, pack.tiles.cells(), pack.scale);
+    }
+    print!("{report}");
+    machine.bus.enable_hd(pack.is_some());
+    crate::hd_pack::set_current(pack.map(Arc::new));
+    report
 }
 
 pub fn report_usage(machine: &gba_core::Machine) {

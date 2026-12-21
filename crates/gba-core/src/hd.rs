@@ -1,0 +1,209 @@
+//! Pictures from outside the game, drawn over its tiles: HD packs.
+//!
+//! The PPU writes, beside each composed pixel, the tile that it comes from
+//! (`source`), when the pixel shows that tile's own color. At the end of a
+//! frame `resolve` looks up the colors of those tiles, with the palette bank
+//! that drew them, among the cells of the pictures that mods bring, and gives
+//! for each pixel the cell of the atlas and the texel inside it. A tile drawn
+//! with another palette is another picture. Docs: docs/asset_pack.md#hd-pictures.
+use std::collections::HashMap;
+
+/// Size of a tile, in pixels of the game.
+pub const TILE: usize = 8;
+
+/// Source of a pixel: 0 for none; otherwise valid bit 31, 8bpp bit 23, bank
+/// 18-22 (16 and more: OBJ), 32-byte unit of VRAM 6-17, texel row 3-5 and
+/// column 0-2 inside the stored tile.
+#[inline(always)]
+pub fn source(address: usize, bank: usize, eight: bool, u: usize, v: usize) -> u32 {
+    1 << 31 | (eight as u32) << 23 | (bank as u32) << 18 | ((address >> 5) as u32 & 0xfff) << 6 | (v as u32) << 3 | u as u32
+}
+
+/// Value for the presenter: 0 for none; otherwise valid bit 31, cell of the
+/// atlas from `CELL_SHIFT`, texel row 3-5 and column 0-2 inside the cell, as the
+/// picture shows it.
+pub const CELL_SHIFT: u32 = 6;
+/// Most cells an atlas can name.
+pub const MOST_CELLS: usize = 1 << 24;
+
+/// A transparent pixel of a cell.
+pub const CLEAR: u16 = 0x8000;
+/// One 8x8 cell of a picture, row by row: RGB555 colors, or `CLEAR`.
+pub type Colors = [u16; TILE * TILE];
+
+/// The cell as the stored tile holds it when it is drawn with a flip: bit 0 horizontal, bit 1 vertical.
+fn flipped(cell: &Colors, flip: u8) -> Colors {
+    std::array::from_fn(|i| {
+        let (u, v) = (i % TILE, i / TILE);
+        let su = if flip & 1 != 0 { TILE - 1 - u } else { u };
+        let sv = if flip & 2 != 0 { TILE - 1 - v } else { v };
+        cell[sv * TILE + su]
+    })
+}
+
+fn key(colors: &Colors) -> u64 {
+    // FNV-1a over the colors.
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &color in colors {
+        for byte in color.to_le_bytes() {
+            hash = (hash ^ byte as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Entry {
+    cell: u32,
+    flip: u8,
+}
+
+/// The cells that mods replace, by the colors of the tile they stand for.
+#[derive(Default, Debug)]
+pub struct HdTiles {
+    map: HashMap<u64, Entry>,
+    cells: u32,
+}
+
+impl HdTiles {
+    /// Number of cells, that is of pictures of tiles in the atlas.
+    pub fn cells(&self) -> u32 {
+        self.cells
+    }
+
+    /// Add a cell of the atlas for a tile of the game with these colors, and return its number.
+    /// Empty tiles and tiles of one color are left out, as are tiles that another picture has.
+    pub fn add(&mut self, colors: &Colors) -> Option<u32> {
+        if colors.iter().all(|&color| color == colors[0]) {
+            return None;
+        }
+        if self.map.contains_key(&key(colors)) || self.cells as usize >= MOST_CELLS {
+            return None;
+        }
+        let cell = self.cells;
+        self.cells += 1;
+        for flip in 0..4 {
+            self.map.entry(key(&flipped(colors, flip))).or_insert(Entry { cell, flip });
+        }
+        Some(cell)
+    }
+
+    fn find(&self, colors: &Colors) -> Option<Entry> {
+        self.map.get(&key(colors)).copied()
+    }
+}
+
+/// What a frame found, for the pack's author.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub pixels: usize,
+    pub replaced: usize,
+}
+
+/// The colors of the stored tile at this 32-byte unit of VRAM, with this bank.
+fn stored(vram: &[u8], palette: &[u8], unit: usize, bank: usize, eight: bool) -> Option<Colors> {
+    let start = unit * 32;
+    let base = if bank >= 16 { 256 } else { 0 };
+    let color = |index: usize| -> u16 {
+        let at = (base + index) * 2;
+        u16::from_le_bytes([palette[at], palette[at + 1]]) & 0x7fff
+    };
+    let mut out = [CLEAR; TILE * TILE];
+    if eight {
+        for (pixel, &index) in out.iter_mut().zip(vram.get(start..start + 64)?) {
+            if index != 0 {
+                *pixel = color(index as usize);
+            }
+        }
+    } else {
+        let first = (bank % 16) * 16;
+        for (i, &byte) in vram.get(start..start + 32)?.iter().enumerate() {
+            for (half, index) in [(0, byte & 15), (1, byte >> 4)] {
+                if index != 0 {
+                    out[i * 2 + half] = color(first + index as usize);
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Turns the sources of each frame into values for the presenter.
+#[derive(Default)]
+pub struct Resolver {
+    /// Per stored tile, bank and depth in this frame: 0 none, else 1 << 31 | cell << 2 | flip.
+    known: HashMap<u32, u32>,
+}
+
+impl Resolver {
+    /// Fill `out` with one value per source.
+    pub fn resolve(&mut self, tiles: &HdTiles, vram: &[u8], palette: &[u8], sources: &[u32], out: &mut Vec<u32>) -> Found {
+        out.clear();
+        out.resize(sources.len(), 0);
+        self.known.clear();
+        let mut found = Found::default();
+        if tiles.cells == 0 {
+            return found;
+        }
+        for (pixel, &source) in out.iter_mut().zip(sources) {
+            if source == 0 {
+                continue;
+            }
+            found.pixels += 1;
+            let answer = *self.known.entry(source >> 6).or_insert_with(|| {
+                let (eight, bank, unit) = (source & 1 << 23 != 0, (source >> 18 & 31) as usize, (source >> 6 & 0xfff) as usize);
+                stored(vram, palette, unit, bank, eight)
+                    .and_then(|colors| tiles.find(&colors))
+                    .map_or(0, |entry| 1 << 31 | entry.cell << 2 | entry.flip as u32)
+            });
+            if answer == 0 {
+                continue;
+            }
+            let (cell, flip) = (answer >> 2 & (MOST_CELLS as u32 - 1), answer & 3);
+            let (mut u, mut v) = (source & 7, source >> 3 & 7);
+            if flip & 1 != 0 {
+                u = 7 - u;
+            }
+            if flip & 2 != 0 {
+                v = 7 - v;
+            }
+            *pixel = 1 << 31 | cell << CELL_SHIFT | v << 3 | u;
+            found.replaced += 1;
+        }
+        found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flipped_tile_finds_its_cell_only_with_its_palette() {
+        // Palette: BG bank 5 has colors 1..15 = 0x100 + index, bank 6 others.
+        let mut palette = vec![0u8; 0x400];
+        for index in 1..16 {
+            palette[(5 * 16 + index) * 2..][..2].copy_from_slice(&(0x100 + index as u16).to_le_bytes());
+            palette[(6 * 16 + index) * 2..][..2].copy_from_slice(&(0x200 + index as u16).to_le_bytes());
+        }
+        let indices: [u8; 64] = std::array::from_fn(|i| (i as u8).wrapping_mul(7) % 16);
+        let picture: Colors = std::array::from_fn(|i| if indices[i] == 0 { CLEAR } else { 0x100 + indices[i] as u16 });
+        let mut tiles = HdTiles::default();
+        assert_eq!(tiles.add(&picture), Some(0));
+        assert_eq!(tiles.add(&[3; 64]), None, "one color");
+        assert_eq!(tiles.add(&picture), None, "already there");
+        // VRAM holds the tile flipped horizontally, at unit 2.
+        let mut vram = vec![0u8; 0x18000];
+        for v in 0..8 {
+            for u in 0..8 {
+                let index = indices[v * 8 + 7 - u];
+                vram[64 + v * 4 + u / 2] |= index << (u % 2 * 4);
+            }
+        }
+        let sources = [0, source(64, 5, false, 1, 2), source(64, 6, false, 1, 2), source(0, 5, false, 1, 2)];
+        let mut out = Vec::new();
+        let found = Resolver::default().resolve(&tiles, &vram, &palette, &sources, &mut out);
+        assert_eq!(found, Found { pixels: 3, replaced: 1 });
+        assert_eq!(out, [0, 1 << 31 | 2 << 3 | 6, 0, 0]);
+    }
+}

@@ -228,6 +228,23 @@ fn display_frame<'a>(bus: &'a gba_core::mem::MemMap, padding: &'a mut Vec<u16>) 
     padding
 }
 
+/// The tile of each pixel of `display_frame`, for HD pictures, in the same layout.
+fn display_sources<'a>(bus: &'a gba_core::mem::MemMap, padding: &'a mut Vec<u32>) -> &'a [u32] {
+    let width = wide_w();
+    let height = wide_h();
+    let ey = gba_core::mem::extra_y();
+    if ey == 0 || gba_core::ppu::ffta_zoom_rows_ready(bus) {
+        return &bus.hd_sources[..width * height];
+    }
+    padding.resize(width * height, 0);
+    let start = width * ey;
+    let end = start + width * 160;
+    padding[..start].fill(0);
+    padding[end..].fill(0);
+    padding[start..end].copy_from_slice(&bus.hd_sources[..width * 160]);
+    padding
+}
+
 /// Snapshots do not encode the global stride of their wide scratch framebuffer.
 /// Present the authoritative native image until a completed frame rebuilds the
 /// current view; never run or mutate the restored machine to manufacture a preview.
@@ -654,6 +671,10 @@ struct PlayApp {
     ui_pixels: crate::ui_pixels::Pixels,
     panel_pixels: crate::ui_pixels::Pixels,
     padded_frame: Vec<u16>,
+    /// HD pictures: the values of the frame for the presenter, and their working space.
+    hd_resolver: gba_core::hd::Resolver,
+    hd_values: Vec<u32>,
+    hd_padded: Vec<u32>,
 
     // Window + presentation (created in `resumed`).
     title: String,
@@ -1005,6 +1026,14 @@ impl PlayApp {
             if self.paused {
                 grid.strength = 0.;
                 grid.scale_mode = 1;
+            }
+            if !self.paused && !self.machine.bus.hd_sources.is_empty() {
+                if let Some(pack) = crate::hd_pack::current() {
+                    let bus = &self.machine.bus;
+                    let sources = display_sources(bus, &mut self.hd_padded);
+                    self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, sources, &mut self.hd_values);
+                    p.set_hd_values(&self.hd_values, frame_dims);
+                }
             }
             let result = p.present(&self.rgba, frame_dims, (size.width, size.height), &grid, self.view);
             if let Some(times) = p.cpu_timings() {
@@ -5407,7 +5436,15 @@ impl ApplicationHandler for PlayApp {
             self.av.video_vsync,
             self.profile.gpu_enabled(),
         ) {
-            Ok(p) => Some(p),
+            Ok(mut p) => {
+                if let Some(pack) = crate::hd_pack::current() {
+                    let layout = (pack.scale as u32, pack.cells_per_row() as u32);
+                    if let Err(error) = p.set_hd_atlas(Some((&pack.atlas, pack.atlas_size, layout.0, layout.1))) {
+                        eprintln!("video: HD pictures not shown: {error}");
+                    }
+                }
+                Some(p)
+            }
             Err(e) => {
                 eprintln!("video: GPU presenter unavailable ({e}); CPU scaling active");
                 None
@@ -5594,6 +5631,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     let mut catalog_arg: Option<std::path::PathBuf> = None;
     let mut replay_path: Option<std::path::PathBuf> = None;
     let mut benchmark = None;
+    let mut start_state: Option<std::path::PathBuf> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -5601,6 +5639,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
                 if benchmark.is_some() { return Err("--benchmark may only be supplied once".into()); }
                 benchmark = Some(benchmark::Benchmark::load(Path::new(it.next().ok_or("--benchmark needs a TOML config path")?))?);
             }
+            "--state" => start_state = Some(it.next().ok_or("--state needs a snapshot file")?.into()),
             "--interp" => interp_only = true,
             "--rom-data" => prepare_rom_data = true,
             "--no-mods" => use_mods_folder = false,
@@ -5619,6 +5658,9 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     }
     if benchmark.is_some() && std::env::var_os("RECOMP_RECORD_INPUT").is_some() {
         return Err("--benchmark cannot record input".into());
+    }
+    if start_state.is_some() && benchmark.is_some() {
+        return Err("--benchmark names its own state; remove --state".into());
     }
     if benchmark.is_some() && !assets.is_empty() {
         return Err("--benchmark measures the original assets; remove --assets".into());
@@ -6048,7 +6090,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
     let game_mouse=gba_core::ffta_mouse::LanguageMouse::new(&machine.bus.rom,icfg.mouse_keyboard || std::env::var("FFTA_MOUSE").as_deref()==Ok("1"));
     if icfg.mouse_keyboard {machine.bus.ffta_battle_mouse.set_enabled(true);}
     let boot_state = machine.save_state()?;
-    let debug_start_state = session.and_then(|s| s.state());
+    let debug_start_state = session.and_then(|s| s.state()).or(start_state);
     let mut cheat_history: crate::cheat_provenance::History = if let Some(state) = &debug_start_state { crate::save_state::load_with_history(&mut machine, state)? } else { Default::default() };
     let benchmark_zoom = benchmark.as_ref().map_or(0, |b| b.zoom);
     if benchmark_zoom > zoom_max { return Err("benchmark zoom exceeds the selected aspect's limit".into()); }
@@ -6152,6 +6194,9 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         ui_pixels: Default::default(),
         panel_pixels: Default::default(),
         padded_frame: Vec::new(),
+        hd_resolver: Default::default(),
+        hd_values: Vec::new(),
+        hd_padded: Vec::new(),
         title,
         status,
         window: None,
