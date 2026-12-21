@@ -29,6 +29,7 @@ use gba_core::rom_data::equipment_assets::{self, Equipment, Wearer};
 use gba_core::rom_data::job_requirement_assets::{self, Requirements};
 use gba_core::rom_data::conditional_descriptor_bank_zero::BankZero;
 use gba_core::rom_data::new_consumable_assets;
+use gba_core::rom_data::new_language_assets;
 use gba_core::rom_data::new_item_assets::{self, NewItems};
 use gba_core::rom_data::metadata4::Metadata4;
 use gba_core::rom_data::law_assets::{self, Laws};
@@ -725,6 +726,29 @@ pub fn load(path: &Path) -> Result<Arc<AssetPack>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// The chooser at the first start with the flags and names of the new languages.
+fn language_chooser(dataset: &Dataset, edits: &FolderEdits, extension: &mut Extension) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
+    let palettes: gba_core::rom_data::ui_palettes::Palettes = dataset.manifest.load(&dataset.directory, "graphics.ui-raw-palettes").map_err(|e| vec![e])?;
+    let bank = palettes.banks.iter().find(|bank| bank.source_offset == new_language_assets::CHOOSER_PALETTES && bank.colors.len() >= 64);
+    let colors = bank.ok_or_else(|| vec!["the palettes of the language chooser are missing from the extracted data".to_string()])?;
+    let palettes: [[u16; 16]; 4] = std::array::from_fn(|p| std::array::from_fn(|i| colors.colors[p * 16 + i]));
+    let (mut tiles, mut errors) = (Vec::new(), Vec::new());
+    for language in &edits.languages {
+        let name = format!("text/{}/language.png", language.code);
+        match edits.language_pictures.get(&language.code) {
+            Some(picture) => match new_language_assets::language_tiles(picture, &palettes) {
+                Ok(more) => tiles.extend(more),
+                Err(problems) => errors.extend(problems.into_iter().map(|error| format!("{name}: {error}"))),
+            },
+            None => errors.push(format!("{name} is missing: the flag and the name in the language chooser")),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    new_language_assets::add_chooser(&edits.languages, tiles, extension).map_err(|e| vec![e])
+}
+
 /// Compile edits. Every family reports its problems before the build stops.
 pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
@@ -746,6 +770,9 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
+    if !edits.languages.is_empty() {
+        parts.push(language_chooser(dataset, edits, &mut extension));
+    }
     for icons in &dataset.icons {
         let (pictures, details) = (edits.icon_pictures.get(&icons.folder), icons.set.details.and_then(|(file, _)| edits.icons.get(file)));
         if pictures.is_some() || details.is_some() {

@@ -168,19 +168,25 @@ in game.
     from `0814001A`: per language two `08001F6C` calls, the flag (`083ADFD2`, x `0x54`, y `0x1C + 18k`, frame `0x10k`,
     palette 2) and the name (`083ADFDA`, x `0x70`, y `0x24 + 18k`, frame `0xCk`, palette 1 when chosen). Flags use OBJ
     tiles below `0x50`, names `0x50` to `0x8B`, the quill `0x8C`/`0x90`.
-  - [ ] Facts: the title menu entry Language (same chooser or not), and where the OBJ tiles of the groups are loaded.
+  - [x] Facts: the chooser starts at `0813FE44`, which unpacks its tiles from `0840ED44` to OBJ VRAM `06010000` and
+    loads the palettes `0840FD90`; `0813FECC` runs it each frame, from the boot scene only while `030009C4` is 0.
+  - [ ] Facts: the title menu entry Language (same chooser or not).
   - [x] Facts: the saved byte `0x1F6F`, after the language byte and before the event flags, is 0 in the saves seen and no
     literal reaches it; the four reads of `0x1F6C` are u16. It holds the new language, 0 for none.
   - [ ] Facts: the 9 pointer-string selectors, the inline UI text directories (E649) and the short-string catalog:
     which ones need the new byte.
   - [x] Format: `text/<code>/language.json` (`ffta-language-1`: name, `like` one of the five), and the text files of
-    that code in the layout of the five. New languages are numbered in the order of their codes. Flag picture: open.
+    that code in the layout of the five. New languages are numbered in the order of their codes; `language.png`
+    is the flag and the name in the chooser.
   - [x] Build: each table of a new language that it or its base edits gets its own copy (the base, its edits, then the
     translation); a routine in place of the 9 string, 29 archive and dialogue readers gives it when `0x1F6F` names
     that language, and goes on with the original otherwise, also for a number that no mod has. Run on all 40 readers
     with the ROM; seen in a shop with `0x1F6F` set by hand.
-  - [ ] Chooser: the new groups (flag and name), the cursor over all of them, more than fit in a column; the commit
-    writes the base and the new byte.
+  - [x] Chooser: the new groups (flag and name from `text/<code>/language.png`), the cursor over all of them, five rows
+    that scroll; the commit writes the base and the new byte. Seen in game with six languages.
+  - [x] Saves: loading (`0813F588`, the save menu at `0813DD74`), a new game (`080097F0`) and the options
+    (`0813A6B4`) read and write the language as a halfword, so the new byte stays. Seen in game: a save loaded after
+    choosing a new language keeps it.
   - [ ] Font: letters that a new language needs, through `data/font.json` (exists).
   - [ ] In game: choose a new language at the first start and from the title, menus, help, dialogue, names keyboard,
     save and load, the mod removed; two mods with a language each.

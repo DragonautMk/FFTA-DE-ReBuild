@@ -11,7 +11,7 @@ that release: a mod that loads today keeps loading in later versions.
 
 | Area | Amount | Examples |
 |---|---|---|
-| Text | 14,829 entries in each of five languages | Names, menus, help, shop and mission text, story dialogue |
+| Text | 14,829 entries in each of five languages, and new languages | Names, menus, help, shop and mission text, story dialogue |
 | Font | 3,175 letters | A new style, the letters of another alphabet, spacing |
 | Items | 375 | Price, bonuses, element, shop stage, worn effects, abilities taught |
 | New items | Up to 399 | Weapons, armor, accessories and up to 7 consumables that the game does not have, with name, help and picture |
@@ -615,6 +615,10 @@ free. Replacing a used one removes the original requirement: read the original e
 
 The same works for a whole translation. If your language needs letters that the game lacks,
 [add them to the font](asset_pack.md#change-the-font).
+
+A mod can also add a whole new language, which the player picks at the first start after the five of the game:
+`text/pt/language.json` names it and says which language it starts from, `text/pt/language.png` is its flag and
+name in the chooser, and the files under `text/pt/` translate what you want. [How](asset_pack.md#new-languages).
 
 The words in braces are commands: `{wait}` waits for a button, `{clear}` starts a new page, `{insert:3}` is the name of the clan.
 You can add them, but keep those at the end of the original. [All commands](asset_pack.md#markup).

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-new-language-chooser",
+  "title": "New languages in the language chooser",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The language chooser at the first start lists the languages that mods add after the five of the game, up to 31, five rows at a time with scrolling. Each one shows `text/<code>/language.png`: its flag (32x16, flag colors) and its name (48x16, name colors), checked against the palettes of the chooser.",
+    "Choosing a new language writes its base to the language byte (`0x1F6E`) and its number to the next byte (`0x1F6F`), then goes on with the original commit.",
+    "Loading a save, the save menu, a new game and the options read and write the language as a halfword, so the new language survives the copy of the saved data; the five languages of the options clear it.",
+    "Several mods can each add a language: their language files and pictures have no original and merge whole, their text entry by entry.",
+    "A small Thumb assembler with labels builds the routines of mods.",
+    "The format is documented for modders."
+  ],
+  "validation": [
+    "With the ROM: the code and literals at each patched place are the expected ones; the chooser routine assembles and takes its tiles.",
+    "EUR game on Linux, headless, with a mod that adds `pt` based on Italian: the chooser shows six languages with scrolling and the flag and name of the new one; choosing it stores 3 and 1; loading the in04 save then keeps 3 and 1 and reaches the world map; the run went on to frame 3000 with both kept.",
+    "Tests of gba-core languages, assembler and asset pack, and of the recomp assets and mods passed, including a merge of two mods with new languages."
+  ],
+  "limitations": [
+    "Every new language needs its picture; the name is not drawn with the font.",
+    "The language in the options lists only the five; text read without the text readers (names keyboard, inline interface words, pictures) stays in the base language.",
+    "Not seen in game: the language entry of the title menu, the font for new letters, two mods with a language each, a save made in a new language loaded without the mod.",
+    "No Windows run; the code is shared."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/thumb_asm.rs",
+    "crates/gba-core/src/rom_data/new_language_assets.rs",
+    "crates/gba-core/src/rom_data/new_language_assets_tests.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ]
+}

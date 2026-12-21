@@ -931,7 +931,14 @@ fn merge(
                 }
                 continue;
             }
-            let original = original(&name)?;
+            // A new language has no original: its name and picture come whole, its text entry by entry.
+            let new_language = asset_files::of_new_language(&name);
+            if new_language && !name.ends_with(".json") || name.ends_with("/language.json") {
+                merger.claim(&name, &id, result.get(&name).map(|old| *old == bytes));
+                result.insert(name, bytes);
+                continue;
+            }
+            let original = if new_language { b"{}".to_vec() } else { original(&name)? };
             if name.ends_with(".png") {
                 let mut picture = asset_images::decode(&bytes)?;
                 let mut untouched = asset_images::decode(&original)?;

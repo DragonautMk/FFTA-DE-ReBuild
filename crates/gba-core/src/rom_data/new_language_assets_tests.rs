@@ -171,3 +171,46 @@ fn a_new_language_has_its_text_and_that_of_its_base() {
         }
     }
 }
+
+#[test]
+fn the_chooser_assembles_and_takes_its_tiles() {
+    let routine = chooser(&[0, 4], 0x0900_1000, 2 * LANGUAGE_TILES * 32).unwrap();
+    // The bases of the new languages are the last bytes.
+    assert_eq!(&routine[routine.len() - 4..], [0, 4, 0, 0]);
+    let words: Vec<u32> = (0..routine.len() / 4).map(|i| word(&routine, i * 4)).collect();
+    for expected in [0x0900_1000, (2 * LANGUAGE_TILES * 32 / 4) as u32, 0x0601_1280, LANGUAGE_BYTE, CHOOSER_COMMIT | 1, CHOOSER_DONE | 1, DRAW | 1] {
+        assert!(words.contains(&expected), "{expected:08x}");
+    }
+    assert!(chooser(&[0; MOST_IN_CHOOSER + 1], 0, 0).is_err());
+    let picture = Image { width: 48, height: 32, colors: vec![[0; 3]], pixels: vec![0; 48 * 32] };
+    assert_eq!(language_tiles(&picture, &[[0; 16]; 4]).unwrap(), vec![0; LANGUAGE_TILES * 32]);
+    let wide = Image { width: 40, ..picture };
+    assert!(language_tiles(&wide, &[[0; 16]; 4]).unwrap_err()[0].contains("must be 48x32"));
+}
+
+/// The places that the chooser and the saves change or go to.
+#[test]
+#[ignore = "requires the private EUR ROM (FFTA_STATE_TEST_ROM)"]
+fn the_chooser_and_the_saves_are_where_they_were() {
+    let rom = rom();
+    let at = |offset: u32| half(&rom, (offset & 0x01ff_ffff) as usize);
+    // ldrb r5, [r1, #2]; adds r0, r5, #0 then the call; movs r0, #0 at the end.
+    assert_eq!([at(CHOOSER_STATE), at(CHOOSER_COMMIT), at(CHOOSER_DONE)], [0x788d, 0x1c28, 0x2000]);
+    // strb r5 to 020021A0 - 0x232; the keys; down and up.
+    assert_eq!([at(0x13_ff64), at(0x13_ff3e) >> 8, at(0x13_ff8a), at(0x13_ffa8)], [0x7025, 0x4a, 0x2080, 0x2040]);
+    assert_eq!(word(&rom, 0x13_ff7c), KEYS);
+    // The groups: flag and name lists, quill.
+    assert_eq!([word(&rom, 0x14_0184), word(&rom, 0x14_0188), word(&rom, 0x14_018c)], [QUILL, FLAG, NAME]);
+    // The calls: sound and drawing at their entries, and the division, which starts with cmp r1, #0.
+    for function in [PLAY_SOUND, DRAW] {
+        assert_eq!(at(function) & 0xff00, 0xb500, "{function:08x}");
+    }
+    assert_eq!(at(DIVIDE), 0x2900);
+    for (offset, byte) in KEEP_LANGUAGE {
+        assert_eq!(at(offset), byte, "{offset:x}");
+    }
+    // Each takes 02000000 + 0x1F6E from literals.
+    for cell in [0x13_f688, 0x13_eb38, 0x13_ebe0, 0x00_98cc, 0x13_ab1c] {
+        assert_eq!([word(&rom, cell), word(&rom, cell + 4)], [0x0200_0000, 0x1f6e], "{cell:x}");
+    }
+}

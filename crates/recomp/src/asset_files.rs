@@ -56,6 +56,14 @@ struct LanguageFile {
 fn language_code(name: &str) -> Option<&str> {
     name.strip_prefix("text/")?.strip_suffix("/language.json")
 }
+/// True for the files of a language that a mod adds, which have no original.
+pub fn of_new_language(name: &str) -> bool {
+    name.strip_prefix("text/").and_then(|rest| rest.split_once('/')).is_some_and(|(code, _)| !LOCALES.contains(&code))
+}
+/// The code of `text/<code>/language.png`.
+fn language_picture(name: &str) -> Option<&str> {
+    name.strip_prefix("text/")?.strip_suffix("/language.png")
+}
 
 fn read_language_file(code: &str, bytes: &[u8]) -> Result<NewLanguage, String> {
     let file: LanguageFile = read_json(bytes)?;
@@ -303,6 +311,8 @@ pub struct FolderEdits {
     pub records: BTreeMap<&'static str, RecordEdits>,
     /// Languages after the five of the game, in the order of their codes. Their text is at `FIRST_NEW` and after.
     pub languages: Vec<NewLanguage>,
+    /// Flag and name of each new language in the chooser, by code.
+    pub language_pictures: BTreeMap<String, Image>,
 }
 
 /// Content of each file, by its name inside the folder, always with `/`.
@@ -816,7 +826,15 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
     }
     let codes: Vec<String> = edits.languages.iter().map(|language| language.code.clone()).collect();
     for (name, bytes) in files.iter().filter(|(name, _)| language_code(name).is_none()) {
-        let result = if let Some(table) = record_assets::TABLES.iter().find(|t| record_name(t) == *name) {
+        let result = if let Some(code) = language_picture(name) {
+            if codes.iter().any(|c| c == code) {
+                asset_images::decode(bytes).map(|picture| {
+                    edits.language_pictures.insert(code.into(), picture);
+                })
+            } else {
+                Err(format!("no text/{code}/language.json declares this language"))
+            }
+        } else if let Some(table) = record_assets::TABLES.iter().find(|t| record_name(t) == *name) {
             read_records_file(table, bytes).map(|records| {
                 edits.records.insert(table.id, records);
             })

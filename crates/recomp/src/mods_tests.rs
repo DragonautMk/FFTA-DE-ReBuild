@@ -291,6 +291,29 @@ fn files_of_one_song_do_not_mix() {
 }
 
 #[test]
+fn new_languages_of_several_mods_have_no_original() {
+    let language = |name: &str| format!(r#"{{"schema":"ffta-language-1","name":"{name}","like":"es"}}"#).into_bytes();
+    let names = |entries: &str| format!(r#"{{"schema":"ffta-text-1","locale":"pt","table":"strings/names","entries":{entries}}}"#).into_bytes();
+    let mods = vec![
+        ("one".to_string(), Files::from([
+            ("text/pt/language.json".into(), language("Portugues")),
+            ("text/pt/language.png".into(), vec![1]),
+            ("text/pt/strings/names.json".into(), names(r#"{"0485":"Pocao"}"#)),
+        ])),
+        ("two".to_string(), Files::from([
+            ("text/eo/language.json".into(), language("Esperanto")),
+            ("text/pt/strings/names.json".into(), names(r#"{"0490":"Antidoto"}"#)),
+        ])),
+    ];
+    let (files, conflicts) = merge(mods, |name| Err(format!("{name} has no original")), |_| Ok(None)).unwrap();
+    assert_eq!(conflicts, Vec::<String>::new());
+    assert_eq!((files["text/pt/language.json"].clone(), files["text/pt/language.png"].clone()), (language("Portugues"), vec![1]));
+    assert_eq!(files["text/eo/language.json"], language("Esperanto"));
+    let text: serde_json::Value = serde_json::from_slice(&files["text/pt/strings/names.json"]).unwrap();
+    assert_eq!((&text["locale"], &text["entries"]), (&"pt".into(), &serde_json::json!({"0485":"Pocao","0490":"Antidoto"})));
+}
+
+#[test]
 fn an_instrument_keeps_one_kind_of_sound() {
     let name = "data/instruments.json";
     let original = r#"{"schema":"s","instruments":{"songs":{"0002":{"sample":0,"attack":255}}}}"#;

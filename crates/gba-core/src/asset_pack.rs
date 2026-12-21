@@ -54,7 +54,7 @@ impl Extension {
 
 /// Translated code looks for changes only where it comes from a call or goes to one. A change that
 /// it would not see from there has here, after its place, the function to interpret instead.
-const INTERPRETED: [(u32, std::ops::Range<u32>); 10] = [
+const INTERPRETED: [(u32, std::ops::Range<u32>); 15] = [
     (0x1_627e, 0x1_5e9c..0x1_6414),
     (0x1_a710, 0x1_a6bc..0x1_a740),
     (0x3_b85c, 0x3_b750..0x3_bb54),
@@ -68,6 +68,13 @@ const INTERPRETED: [(u32, std::ops::Range<u32>); 10] = [
     (0x0c_f862, 0x0c_f820..0x0c_f98e),
     // 080D0258 lists all places of the bag for selling, from item 1, for new consumables.
     (0x0d_026a, 0x0d_0258..0x0d_02ca),
+    // The language chooser with new languages, see `new_language_assets`.
+    (0x13_ff3c, 0x13_fecc..0x14_01b8),
+    // Loading a save, the menu of the saves, a new game and the options keep the new language too.
+    (0x13_f5a2, 0x13_f588..0x13_f6a0),
+    (0x13_eb0e, 0x13_dd74..0x13_eee4),
+    (0x00_97fc, 0x00_97f0..0x00_9914),
+    (0x13_aad6, 0x13_a6b4..0x13_acfc),
 ];
 
 #[derive(Clone, Copy, Debug)]

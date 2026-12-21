@@ -1821,6 +1821,32 @@ without a title still work. The titles come from what the English entries say.
 | 27 | Mission items |
 | 28 | Goods not yet appraised |
 
+### New languages
+
+A mod can add languages after the five of the game: a sixth, a seventh and more, up to 31 in all mods together.
+Each one is a folder `text/<code>/` with a code of 2 to 12 lowercase letters, digits or `-`, such as `pt` or
+`pt-br`, and three kinds of file:
+
+- `language.json`, its name and the language of the game it starts from:
+
+  ```json
+  { "schema": "ffta-language-1", "name": "Português", "like": "es" }
+  ```
+
+- `language.png`, 48 x 32, what the chooser at the first start shows: the flag at the top left, 32 x 16, in the
+  15 colors of the flags of the game (palette 2 of `ui-raw-palettes` bank `0040FD90`), and the name below it, 48 x 16,
+  in the colors of the names (palette 0). The right 16 pixels of the top half stay transparent.
+- the text, in the same files as the five languages: `text/pt/strings/names.json` with `"locale": "pt"`, and so on.
+
+`like` is the *base*: the new language shows its pictures, panels and layouts, and every entry that it does not
+translate, including edits of other mods to the base. The chooser lists the five languages, then the new ones in
+the order of their codes, five rows at a time; it scrolls when there are more.
+
+The save keeps the base in its language byte (`0x1F6E`) and the new language in the next byte (`0x1F6F`, 1 for the
+first new language, 0 for none). Loading a save, starting a new game and the save menu keep both. Without the mod,
+or with a set of mods that numbers the languages differently, a save plays in its base or in another new language.
+The language in the options lists only the five: choosing one of them leaves the new language.
+
 ## Markup
 
 Ordinary characters are the letters, digits, accents and punctuation of the game font
