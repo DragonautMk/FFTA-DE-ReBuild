@@ -35,6 +35,10 @@ impl Default for Extension {
     }
 }
 impl Extension {
+    /// The ROM offset that the next `add` gives.
+    pub fn next(&self) -> u32 {
+        self.next
+    }
     /// Append a segment with `bytes` and give its ROM offset.
     pub fn add(&mut self, segments: &mut Vec<Segment>, bytes: Vec<u8>) -> Result<u32, String> {
         let offset = self.next;

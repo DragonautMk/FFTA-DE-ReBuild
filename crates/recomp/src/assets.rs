@@ -740,7 +740,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         // Without its letters, a text would only repeat the same mistakes.
         letters.and_then(|letters| {
             let (text, more) = with_new_lines(dataset, edits)?;
-            dataset.sources().build_more(&text, &more, &letters, &mut extension)
+            dataset.sources().build_more(&text, &more, &edits.languages, &letters, &mut extension)
         }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),

@@ -38,6 +38,7 @@ pub mod job_requirement_assets;
 pub mod new_game_assets;
 pub mod new_consumable_assets;
 pub mod new_item_assets;
+pub mod new_language_assets;
 pub mod rule_assets;
 pub mod progress_assets;
 pub mod random_item_assets;

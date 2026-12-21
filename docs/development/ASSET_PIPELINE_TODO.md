@@ -173,10 +173,12 @@ in game.
     literal reaches it; the four reads of `0x1F6C` are u16. It holds the new language, 0 for none.
   - [ ] Facts: the 9 pointer-string selectors, the inline UI text directories (E649) and the short-string catalog:
     which ones need the new byte.
-  - [ ] Format: `text/<code>/language.json` (name, `like` one of the five, flag picture), and the text files of that
-    code in the layout of the five. Codes of other mods may not clash; English is the fallback of the format.
-  - [ ] Build: text tables of each new language (the base language with the translated entries), and a routine in
-    place of each text selector: with a new language on, its table; otherwise the original.
+  - [x] Format: `text/<code>/language.json` (`ffta-language-1`: name, `like` one of the five), and the text files of
+    that code in the layout of the five. New languages are numbered in the order of their codes. Flag picture: open.
+  - [x] Build: each table of a new language that it or its base edits gets its own copy (the base, its edits, then the
+    translation); a routine in place of the 9 string, 29 archive and dialogue readers gives it when `0x1F6F` names
+    that language, and goes on with the original otherwise, also for a number that no mod has. Run on all 40 readers
+    with the ROM; seen in a shop with `0x1F6F` set by hand.
   - [ ] Chooser: the new groups (flag and name), the cursor over all of them, more than fit in a column; the commit
     writes the base and the new byte.
   - [ ] Font: letters that a new language needs, through `data/font.json` (exists).

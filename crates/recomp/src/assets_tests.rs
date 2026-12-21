@@ -54,6 +54,41 @@ fn every_bad_file_is_reported_with_its_path() {
     }
 }
 
+#[test]
+fn new_languages_are_read_in_the_order_of_their_codes() {
+    let language = |name: &str, like: &str| format!(r#"{{"schema":"ffta-language-1","name":"{name}","like":"{like}"}}"#);
+    let text = |locale: &str| NAMES.replace("\"it\"", &format!("\"{locale}\""));
+    let folder = folder_with(&[
+        ("text/pt/language.json", &language("Português", "es")),
+        ("text/ca/language.json", &language("Català", "en")),
+        ("text/pt/strings/names.json", &text("pt")),
+        ("text/ca/strings/names.json", &text("ca")),
+    ]);
+    let edits = read_edits(folder.path()).unwrap();
+    let codes: Vec<_> = edits.languages.iter().map(|l| (l.code.as_str(), l.name.as_str(), l.like)).collect();
+    assert_eq!(codes, [("ca", "Català", 0), ("pt", "Português", 4)]);
+    let spada = BTreeMap::from([(7, "Spada".to_string())]);
+    assert_eq!(edits.text, Edits::from([((Table::Strings(1), 5), spada.clone()), ((Table::Strings(1), 6), spada)]));
+
+    let folder = folder_with(&[
+        ("text/it/language.json", &language("Italiano", "en")),
+        ("text/x/language.json", &language("X", "en")),
+        ("text/gl/language.json", &language("Galego", "pt")),
+        ("text/eu/language.json", &language("", "en")),
+        ("text/oc/strings/names.json", &text("oc")),
+    ]);
+    let errors = read_edits(folder.path()).unwrap_err().join("\n").replace('\\', "/");
+    for expected in [
+        "text/it/language.json: \"it\" is a language of the game",
+        "text/x/language.json: the code of a language has 2 to 12",
+        "text/gl/language.json: like must be one of en, fr, de, it, es",
+        "text/eu/language.json: name is required",
+        "text/oc/strings/names.json: unknown locale \"oc\"; a new one needs text/oc/language.json",
+    ] {
+        assert!(errors.contains(expected), "{expected} not in:\n{errors}");
+    }
+}
+
 /// Published formats stay readable. This folder is frozen: when `ffta-text-2` appears, add
 /// a folder for it and convert this one, do not edit it.
 #[test]

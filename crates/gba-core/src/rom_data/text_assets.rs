@@ -3,6 +3,7 @@
 use super::script_text::{self, ScriptText, TopTarget};
 use super::text_catalogs::{Program, ProgramUnit, TextCatalogs, ARCHIVE_READERS};
 use super::text_commands::{self, Size};
+use super::new_language_assets::{self, NewLanguage, Roots, FIRST_NEW};
 use super::text_short::{self, Encoding, Text};
 use crate::asset_pack::{Extension, Segment};
 use std::borrow::Cow;
@@ -406,7 +407,7 @@ impl TextSources<'_> {
     pub fn warnings(&self, edits: &Edits, letters: &Letters, width: &dyn Fn(u16) -> usize) -> Vec<String> {
         let mut warnings = Vec::new();
         let mut sizes = BTreeMap::new();
-        for (&(table, language), entries) in edits {
+        for (&(table, language), entries) in edits.iter().filter(|((_, language), _)| *language < FIRST_NEW) {
             for (&entry, markup) in entries {
                 let Ok(units) = from_markup(markup, letters) else { continue };
                 let original = self.units(table, language, entry).ok();
@@ -449,20 +450,22 @@ impl TextSources<'_> {
     /// Compile edited entries. Entries equal to the original are ignored. Every problem is
     /// reported, each with its table, locale and entry.
     pub fn build(&self, edits: &Edits, letters: &Letters, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
-        self.build_more(edits, &More::new(), letters, extension)
+        self.build_more(edits, &More::new(), &[], letters, extension)
     }
 
-    /// The same, where some tables have more entries than in the original.
+    /// The same, where some tables have more entries than in the original, and with the languages that mods add:
+    /// their edits are at `FIRST_NEW` and after.
     pub fn build_more(
         &self,
         edits: &Edits,
         more: &More,
+        languages: &[NewLanguage],
         letters: &Letters,
         extension: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
         let mut errors = Vec::new();
         let mut out = Output { segments: Vec::new(), extension };
-        let mut dialogue_capacity = None;
+        let mut capacities = BTreeMap::new();
         // A new line appears in every language; where it is not translated, the first one counts.
         let mut edits = Cow::Borrowed(edits);
         let tables: BTreeSet<Table> = edits.keys().map(|(table, _)| *table).collect();
@@ -474,45 +477,164 @@ impl TextSources<'_> {
                 }
             }
         }
-        for (&(table, language), entries) in edits.iter() {
-            let place = format!("{}/{}", LOCALES.get(language).unwrap_or(&"?"), table.name());
-            let capacity = match table {
-                Table::Dialogue(_) => *dialogue_capacity.get_or_insert_with(|| self.capacity(table)),
-                _ => self.capacity(table),
-            };
-            let mut changed = BTreeMap::new();
-            for (&entry, markup) in entries {
-                let added = entry >= self.entry_count(table, language) && entry < self.line_limit(table, more);
-                let original = if added { Ok(None) } else { self.units(table, language, entry).map(Some) };
-                let units = original.and_then(|original| {
-                    let units = from_markup(markup, letters)?;
-                    if Some(&units) == original.as_ref() {
-                        return Ok(None);
-                    }
-                    text_commands::check(&units)?;
-                    let length = expanded_length(&units);
-                    if length > capacity {
-                        return Err(format!(
-                            "text takes {length} bytes; the longest original entry takes {capacity}"
-                        ));
-                    }
-                    Ok(Some(units))
-                });
-                match units {
-                    Ok(Some(units)) => {
-                        changed.insert(entry, units);
-                    }
-                    Ok(None) => {}
-                    Err(error) => errors.push(format!("{place} entry {entry:04}: {error}")),
-                }
-            }
+        for (&(table, language), entries) in edits.iter().filter(|((_, language), _)| *language < FIRST_NEW) {
+            let place = format!("{}/{}", LOCALES[language], table.name());
+            let changed = self.changed(table, language, &place, entries, more, letters, &mut capacities, &mut errors);
             if !changed.is_empty() {
                 if let Err(error) = self.build_table(table, language, &changed, &mut out) {
                     errors.push(format!("{place}: {error}"));
                 }
             }
         }
+        let mut roots = Vec::new();
+        for (k, language) in languages.iter().enumerate() {
+            roots.push(self.build_language(&edits, FIRST_NEW + k, language, more, letters, &mut capacities, &mut out, &mut errors));
+        }
+        if roots.iter().any(|roots| *roots != Roots::default()) {
+            match new_language_assets::readers(&roots, out.extension) {
+                Ok(segments) => out.segments.extend(segments),
+                Err(error) => errors.push(error),
+            }
+        }
         if errors.is_empty() { Ok(out.segments) } else { Err(errors) }
+    }
+
+    /// The entries of a table that differ from those of `language`, ready to encode.
+    #[allow(clippy::too_many_arguments)]
+    fn changed(
+        &self,
+        table: Table,
+        language: usize,
+        place: &str,
+        entries: &BTreeMap<usize, String>,
+        more: &More,
+        letters: &Letters,
+        capacities: &mut BTreeMap<Table, usize>,
+        errors: &mut Vec<String>,
+    ) -> BTreeMap<usize, Vec<ProgramUnit>> {
+        // Dialogue banks share one reader and buffer.
+        let key = if matches!(table, Table::Dialogue(_)) { Table::Dialogue(0) } else { table };
+        let capacity = *capacities.entry(key).or_insert_with(|| self.capacity(table));
+        let mut changed = BTreeMap::new();
+        for (&entry, markup) in entries {
+            let added = entry >= self.entry_count(table, language) && entry < self.line_limit(table, more);
+            let original = if added { Ok(None) } else { self.units(table, language, entry).map(Some) };
+            let units = original.and_then(|original| {
+                let units = from_markup(markup, letters)?;
+                if Some(&units) == original.as_ref() {
+                    return Ok(None);
+                }
+                text_commands::check(&units)?;
+                let length = expanded_length(&units);
+                if length > capacity {
+                    return Err(format!("text takes {length} bytes; the longest original entry takes {capacity}"));
+                }
+                Ok(Some(units))
+            });
+            match units {
+                Ok(Some(units)) => {
+                    changed.insert(entry, units);
+                }
+                Ok(None) => {}
+                Err(error) => errors.push(format!("{place} entry {entry:04}: {error}")),
+            }
+        }
+        changed
+    }
+
+    /// The tables of a new language at `index` that differ from its base: the edits of the base, then its own.
+    #[allow(clippy::too_many_arguments)]
+    fn build_language(
+        &self,
+        edits: &Edits,
+        index: usize,
+        language: &NewLanguage,
+        more: &More,
+        letters: &Letters,
+        capacities: &mut BTreeMap<Table, usize>,
+        out: &mut Output<'_>,
+        errors: &mut Vec<String>,
+    ) -> Roots {
+        let base = language.like;
+        let mut roots = Roots::default();
+        let mut banks = BTreeMap::new();
+        let tables: BTreeSet<Table> = edits.keys().filter(|(_, l)| *l == base || *l == index).map(|(table, _)| *table).collect();
+        for table in tables {
+            let place = format!("{}/{}", language.code, table.name());
+            let mut entries = edits.get(&(table, base)).cloned().unwrap_or_default();
+            entries.extend(edits.get(&(table, index)).into_iter().flatten().map(|(entry, text)| (*entry, text.clone())));
+            let changed = self.changed(table, base, &place, &entries, more, letters, capacities, errors);
+            if changed.is_empty() {
+                continue;
+            }
+            let built = match table {
+                Table::Strings(id) => self.string_table(id, base, &changed, out).map(|root| roots.strings[id] = Some(root)),
+                Table::Archive(id) => self.archive(table, base, &changed).and_then(|bytes| out.relocate(bytes)).map(|root| roots.archives[id] = Some(root)),
+                Table::Dialogue(id) => self.archive(table, base, &changed).and_then(|bytes| out.relocate(bytes)).map(|root| {
+                    banks.insert(id, root);
+                }),
+            };
+            if let Err(error) = built {
+                errors.push(format!("{place}: {error}"));
+            }
+        }
+        if !banks.is_empty() {
+            roots.dialogue = Some(self.dialogue_root(base, &banks, out).unwrap_or_else(|error| {
+                errors.push(format!("{}/dialogue: {error}", language.code));
+                0
+            }));
+        }
+        roots
+    }
+
+    /// The bytes that a build writes for a string.
+    #[cfg(test)]
+    pub(crate) fn encoded_string(&self, id: usize, language: usize, entry: usize, markup: &str, letters: &Letters) -> Vec<u8> {
+        let encoding = self.string(id, language, entry).map_or(Encoding::Extended, |text| text.encoding);
+        encode_string(&from_markup(markup, letters).unwrap(), encoding).unwrap()
+    }
+
+    /// A whole table of strings of `language` with the changed entries, and more entries if they need them.
+    fn string_table(&self, id: usize, language: usize, changed: &BTreeMap<usize, Vec<ProgramUnit>>, out: &mut Output<'_>) -> Result<u32, String> {
+        let count = self.entry_count(Table::Strings(id), language);
+        let last = changed.keys().last().map_or(0, |last| last + 1).max(count);
+        let mut pointers = Vec::new();
+        for entry in 0..last {
+            let pointer = match changed.get(&entry) {
+                Some(units) => {
+                    let encoding = self.string(id, language, entry).map_or(Encoding::Extended, |text| text.encoding);
+                    GUEST_ROM + out.relocate(encode_string(units, encoding).map_err(|e| format!("entry {entry:04}: {e}"))?)?
+                }
+                None => GUEST_ROM + self.string(id, language, entry.min(count - 1)).ok_or("no such entry")?.source_offset,
+            };
+            pointers.extend(pointer.to_le_bytes());
+        }
+        out.relocate(pointers)
+    }
+
+    /// The top index and the variants of the dialogue of a new language, relative to its new root, for the banks of
+    /// `language` and those in `banks`.
+    fn dialogue_root(&self, language: usize, banks: &BTreeMap<usize, u32>, out: &mut Output<'_>) -> Result<u32, String> {
+        let source = self.script.languages.get(language).ok_or("no such language")?;
+        let root = out.extension.next();
+        let bank = |index: usize| -> Result<u32, String> {
+            let at = banks.get(&index).copied().or_else(|| Some(source.banks.get(index)?.source_offset)).ok_or("no such bank")?;
+            Ok(at.wrapping_sub(root))
+        };
+        let variants = source.top.len() as u32 * 4;
+        let mut words = Vec::new();
+        for target in &source.top {
+            words.push(match target {
+                TopTarget::Bank { index } => bank(usize::from(*index))?,
+                TopTarget::Variants {} => variants,
+            });
+        }
+        for &index in &source.variants.bank_indices {
+            words.push(bank(usize::from(index))?);
+        }
+        let at = out.relocate(words.into_iter().flat_map(u32::to_le_bytes).collect())?;
+        assert_eq!(at, root);
+        Ok(root)
     }
 
     fn build_table(

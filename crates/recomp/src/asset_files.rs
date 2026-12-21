@@ -31,6 +31,7 @@ use gba_core::rom_data::palette_assets::{self, Palettes};
 use gba_core::rom_data::portrait_assets::{self, Details, Image, Images};
 use gba_core::rom_data::record_assets::{self, Edit, RecordEdits, RecordTable};
 use gba_core::rom_data::sprite_assets::{self, Actions, Animations, Sheets};
+use gba_core::rom_data::new_language_assets::{self, NewLanguage, FIRST_NEW};
 use gba_core::rom_data::text_assets::{Edits, Table, LOCALES};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
@@ -39,6 +40,40 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const TEXT_SCHEMA: &str = "ffta-text-1";
+const LANGUAGE_SCHEMA: &str = "ffta-language-1";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LanguageFile {
+    schema: String,
+    /// Its name, in that language, for the chooser.
+    name: String,
+    /// The language of the game that it starts from.
+    like: String,
+}
+
+/// The code of a language that a mod adds, from `text/<code>/language.json`.
+fn language_code(name: &str) -> Option<&str> {
+    name.strip_prefix("text/")?.strip_suffix("/language.json")
+}
+
+fn read_language_file(code: &str, bytes: &[u8]) -> Result<NewLanguage, String> {
+    let file: LanguageFile = read_json(bytes)?;
+    if file.schema != LANGUAGE_SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {LANGUAGE_SCHEMA:?}", file.schema));
+    }
+    if LOCALES.contains(&code) {
+        return Err(format!("{code:?} is a language of the game; give a new language a code of its own"));
+    }
+    if !(2..=12).contains(&code.len()) || !code.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+        return Err("the code of a language has 2 to 12 lowercase letters, digits or -, like pt or pt-br".into());
+    }
+    if file.name.trim().is_empty() {
+        return Err("name is required".into());
+    }
+    let like = LOCALES.iter().position(|l| *l == file.like).ok_or_else(|| format!("like must be one of {}", LOCALES.join(", ")))?;
+    Ok(NewLanguage { code: code.into(), name: file.name, like })
+}
 const ITEMS_SCHEMA: &str = "ffta-items-1";
 const ITEMS_FILE: &str = "data/items.json";
 const LISTS_FILE: &str = "data/ability_lists.json";
@@ -266,6 +301,8 @@ pub struct FolderEdits {
     pub audio: audio_assets::Edits,
     /// By table ID: jobs, abilities, missions, characters.
     pub records: BTreeMap<&'static str, RecordEdits>,
+    /// Languages after the five of the game, in the order of their codes. Their text is at `FIRST_NEW` and after.
+    pub languages: Vec<NewLanguage>,
 }
 
 /// Content of each file, by its name inside the folder, always with `/`.
@@ -767,6 +804,18 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
     let mut errors = Vec::new();
     let mut edits = FolderEdits::default();
     for (name, bytes) in files {
+        if let Some(code) = language_code(name) {
+            match read_language_file(code, bytes) {
+                Ok(language) => edits.languages.push(language),
+                Err(error) => errors.push(format!("{name}: {error}")),
+            }
+        }
+    }
+    if edits.languages.len() > new_language_assets::MOST {
+        errors.push(format!("at most {} new languages", new_language_assets::MOST));
+    }
+    let codes: Vec<String> = edits.languages.iter().map(|language| language.code.clone()).collect();
+    for (name, bytes) in files.iter().filter(|(name, _)| language_code(name).is_none()) {
         let result = if let Some(table) = record_assets::TABLES.iter().find(|t| record_name(t) == *name) {
             read_records_file(table, bytes).map(|records| {
                 edits.records.insert(table.id, records);
@@ -890,7 +939,7 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
                 edits.portrait_images.insert(id, image);
             })
         } else {
-            read_text_file(name, bytes).map(|(key, entries)| {
+            read_text_file(name, bytes, &codes).map(|(key, entries)| {
                 edits.text.insert(key, entries);
             })
         };
@@ -1056,6 +1105,7 @@ fn read_picture(number: Option<usize>, what: &str, bytes: &[u8]) -> Result<(usiz
 fn read_text_file(
     name: &str,
     bytes: &[u8],
+    codes: &[String],
 ) -> Result<((Table, usize), BTreeMap<usize, String>), String> {
     let file: TextFile = read_json(bytes)?;
     if file.schema != TEXT_SCHEMA {
@@ -1064,7 +1114,8 @@ fn read_text_file(
     let language = LOCALES
         .iter()
         .position(|l| *l == file.locale)
-        .ok_or_else(|| format!("unknown locale {:?}", file.locale))?;
+        .or_else(|| Some(FIRST_NEW + codes.iter().position(|code| *code == file.locale)?))
+        .ok_or_else(|| format!("unknown locale {:?}; a new one needs text/{}/language.json", file.locale, file.locale))?;
     let table = Table::from_name(&file.table).ok_or_else(|| format!("unknown table {:?}", file.table))?;
     let place = text_name(&file.locale, &file.table);
     if place != name {
