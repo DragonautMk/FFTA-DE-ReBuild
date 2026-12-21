@@ -152,6 +152,36 @@ in game.
   ability (347 and up), `ability` with fields of `data/abilities.json`. At most 7: 22 rows seen in battle. Seen in game: menu,
   use and count, buying, selling, all sell tabs. [Format](../asset_pack.md#a-new-consumable).
   - [ ] Not yet seen: stealing one, the law against items, auto-battle; Windows.
+- [ ] **New languages:** a mod adds any number of languages to the chooser, after the five of the game. Facts: the
+  saved language byte `02001F6E` is read through 197 literal cells (`02000000` + `0x1F6E`), by text selectors and by
+  many picture, layout and panel selectors; values above 4 fall back to English or skip the upload. The text goes
+  through 29 archive selectors (`08016588` and the next ones, each `table[language][n]`), 9 pointer-string selectors,
+  the dialogue selector `08009AB0` (values above 4 fall back to 0) and two name-keyboard roots. The chooser at the
+  first start is a column of five groups, a flag and two text OBJ pieces each, 18 pixels apart; its selection is the
+  byte at `+2` of the structure behind `0201C3D4` (`0200F3D6`), written at `0813FFCA`.
+  Design: the byte stays 0 to 4, the *base* of the new language (its pictures, layouts and every text it does not
+  translate). A second saved byte, 0 for none, says which new language is on; only the text selectors look at it.
+  Without the mod a save plays in the base language.
+  - [x] Facts: on A the chooser stores the selection at `0813FF64` (`020021A0 - 0x232` = `02001F6E`) and calls
+    `080CD820(language)`, which walks the units at `02000080`, probably for their names in that language. Down and Up
+    wrap over 0 to 4 at `0813FF92`/`0813FFB0`; the quill is at y `0x26 + 18 * selection`. The groups are drawn unrolled
+    from `0814001A`: per language two `08001F6C` calls, the flag (`083ADFD2`, x `0x54`, y `0x1C + 18k`, frame `0x10k`,
+    palette 2) and the name (`083ADFDA`, x `0x70`, y `0x24 + 18k`, frame `0xCk`, palette 1 when chosen). Flags use OBJ
+    tiles below `0x50`, names `0x50` to `0x8B`, the quill `0x8C`/`0x90`.
+  - [ ] Facts: the title menu entry Language (same chooser or not), and where the OBJ tiles of the groups are loaded.
+  - [x] Facts: the saved byte `0x1F6F`, after the language byte and before the event flags, is 0 in the saves seen and no
+    literal reaches it; the four reads of `0x1F6C` are u16. It holds the new language, 0 for none.
+  - [ ] Facts: the 9 pointer-string selectors, the inline UI text directories (E649) and the short-string catalog:
+    which ones need the new byte.
+  - [ ] Format: `text/<code>/language.json` (name, `like` one of the five, flag picture), and the text files of that
+    code in the layout of the five. Codes of other mods may not clash; English is the fallback of the format.
+  - [ ] Build: text tables of each new language (the base language with the translated entries), and a routine in
+    place of each text selector: with a new language on, its table; otherwise the original.
+  - [ ] Chooser: the new groups (flag and name), the cursor over all of them, more than fit in a column; the commit
+    writes the base and the new byte.
+  - [ ] Font: letters that a new language needs, through `data/font.json` (exists).
+  - [ ] In game: choose a new language at the first start and from the title, menus, help, dialogue, names keyboard,
+    save and load, the mod removed; two mods with a language each.
 - [x] **Equipment of jobs:** `data/equipment.json`, the types of items of 34 sets, and the lists of thrown items in `data/random_items.json`. Seen in
   game. [Format](../asset_pack.md#what-jobs-can-wear).
 - [x] **Requirements of jobs:** `data/job_requirements.json`. Seen in the menu Change Jobs. [Format](../asset_pack.md#what-a-job-requires).
