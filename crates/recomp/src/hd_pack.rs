@@ -249,8 +249,12 @@ pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize
                     if value != 0 {
                         let cell = (value >> gba_core::hd::CELL_SHIFT) as usize & (gba_core::hd::MOST_CELLS - 1);
                         let (u, v) = ((value & 7) as usize, (value >> 3 & 7) as usize);
-                        let ax = cell % per_row * side + u * scale + sx;
-                        let ay = cell / per_row * side + v * scale + sy;
+                        // A mirrored cell mirrors the detail inside each texel too.
+                        let mirror = value >> gba_core::hd::MIRROR_SHIFT & 3;
+                        let dx = if mirror & 1 != 0 { scale - 1 - sx } else { sx };
+                        let dy = if mirror & 2 != 0 { scale - 1 - sy } else { sy };
+                        let ax = cell % per_row * side + u * scale + dx;
+                        let ay = cell / per_row * side + v * scale + dy;
                         let [r, g, b, a] = pack.atlas[ay * ATLAS_WIDTH + ax];
                         let mix = |hd: u8, under: u8| ((hd as u32 * a as u32 + under as u32 * (255 - a as u32)) / 255) as u8;
                         color = [mix(r, native[0]), mix(g, native[1]), mix(b, native[2])];

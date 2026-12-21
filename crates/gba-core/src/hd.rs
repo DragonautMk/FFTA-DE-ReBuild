@@ -11,20 +11,24 @@ use std::collections::HashMap;
 /// Size of a tile, in pixels of the game.
 pub const TILE: usize = 8;
 
-/// Source of a pixel: 0 for none; otherwise valid bit 31, 8bpp bit 23, bank
-/// 18-22 (16 and more: OBJ), 32-byte unit of VRAM 6-17, texel row 3-5 and
-/// column 0-2 inside the stored tile.
+/// Source of a pixel: 0 for none; otherwise valid bit 31, flips of the tile on
+/// screen 24-25 (bit 24 horizontal), 8bpp bit 23, bank 18-22 (16 and more: OBJ),
+/// 32-byte unit of VRAM 6-17, texel row 3-5 and column 0-2 inside the stored tile.
 #[inline(always)]
-pub fn source(address: usize, bank: usize, eight: bool, u: usize, v: usize) -> u32 {
-    1 << 31 | (eight as u32) << 23 | (bank as u32) << 18 | ((address >> 5) as u32 & 0xfff) << 6 | (v as u32) << 3 | u as u32
+pub fn source(address: usize, bank: usize, eight: bool, u: usize, v: usize, hflip: bool, vflip: bool) -> u32 {
+    1 << 31 | (vflip as u32) << 25 | (hflip as u32) << 24 | (eight as u32) << 23 | (bank as u32) << 18
+        | ((address >> 5) as u32 & 0xfff) << 6 | (v as u32) << 3 | u as u32
 }
 
-/// Value for the presenter: 0 for none; otherwise valid bit 31, cell of the
-/// atlas from `CELL_SHIFT`, texel row 3-5 and column 0-2 inside the cell, as the
-/// picture shows it.
+/// Value for the presenter: 0 for none; otherwise valid bit 31, whether the
+/// screen shows the cell mirrored 28-29 (bit 28 horizontal), cell of the atlas
+/// from `CELL_SHIFT`, texel row 3-5 and column 0-2 inside the cell, as the
+/// picture shows it. A mirrored cell also mirrors the detail inside each texel.
 pub const CELL_SHIFT: u32 = 6;
 /// Most cells an atlas can name.
-pub const MOST_CELLS: usize = 1 << 24;
+pub const MOST_CELLS: usize = 1 << 22;
+/// First bit of the mirroring in a presenter value.
+pub const MIRROR_SHIFT: u32 = 28;
 
 /// A transparent pixel of a cell.
 pub const CLEAR: u16 = 0x8000;
@@ -167,7 +171,9 @@ impl Resolver {
             if flip & 2 != 0 {
                 v = 7 - v;
             }
-            *pixel = 1 << 31 | cell << CELL_SHIFT | v << 3 | u;
+            // The screen flips the stored tile, the cell is the stored tile flipped by `flip`.
+            let mirror = (source >> 24 & 3) ^ flip;
+            *pixel = 1 << 31 | mirror << MIRROR_SHIFT | cell << CELL_SHIFT | v << 3 | u;
             found.replaced += 1;
         }
         found
@@ -200,10 +206,13 @@ mod tests {
                 vram[64 + v * 4 + u / 2] |= index << (u % 2 * 4);
             }
         }
-        let sources = [0, source(64, 5, false, 1, 2), source(64, 6, false, 1, 2), source(0, 5, false, 1, 2)];
+        let sources = [0, source(64, 5, false, 1, 2, true, false), source(64, 6, false, 1, 2, false, false), source(0, 5, false, 1, 2, false, false),
+            source(64, 5, false, 1, 2, false, false)];
         let mut out = Vec::new();
         let found = Resolver::default().resolve(&tiles, &vram, &palette, &sources, &mut out);
-        assert_eq!(found, Found { pixels: 3, replaced: 1 });
-        assert_eq!(out, [0, 1 << 31 | 2 << 3 | 6, 0, 0]);
+        assert_eq!(found, Found { pixels: 4, replaced: 2 });
+        // Shown mirrored, from a tile that holds the cell mirrored: the screen shows the picture as drawn.
+        // Shown as stored: the screen shows the picture mirrored, also inside each texel.
+        assert_eq!(out, [0, 1 << 31 | 2 << 3 | 6, 0, 0, 1 << 31 | 1 << MIRROR_SHIFT | 2 << 3 | 6]);
     }
 }

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-hd-mirrored-tiles",
+  "title": "HD pictures of mirrored tiles keep their detail in place",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The source of each pixel also carries whether the screen mirrors its tile, and the value for the presenter whether the cell is shown mirrored. The window shader and the CPU compositor mirror the detail inside each game pixel of such a cell; before, a portrait shown mirrored had each 4x4 block of its HD picture turned the wrong way, which broke faces into stripes."
+  ],
+  "validation": [
+    "Tests of gba-core hd and ppu passed, with a new case of a tile stored mirrored and shown as stored; screen tests passed.",
+    "EUR game, headless and in a Linux window (Xvfb, llvmpipe, 3:2 screen): the hand-drawn 4x portraits of Marche and Ritz, shown mirrored in two dialogues, match the drawings."
+  ],
+  "limitations": [
+    "An atlas now names up to 4,194,304 cells instead of 16,777,216.",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/screen/src/grid.wgsl"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

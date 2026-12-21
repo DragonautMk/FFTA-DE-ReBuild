@@ -40,8 +40,8 @@ struct Params {
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> P: Params;
-// HD pictures (gba_core::hd): per frame pixel 0 or valid bit 31, atlas cell
-// from bit 6, texel row 3-5 and column 0-2; and the atlas of cells.
+// HD pictures (gba_core::hd): per frame pixel 0 or valid bit 31, mirroring
+// 28-29, atlas cell from bit 6, texel row 3-5 and column 0-2; and the atlas of cells.
 @group(0) @binding(2) var hd_values: texture_2d<u32>;
 @group(0) @binding(3) var hd_atlas: texture_2d_array<f32>;
 
@@ -51,14 +51,18 @@ fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     if (ip.x < 0 || ip.y < 0 || ip.x >= i32(P.tex_w) || ip.y >= i32(P.tex_h)) { return base; }
     let value = textureLoad(hd_values, ip, 0).r;
     if ((value >> 31u) == 0u) { return base; }
-    let cell = (value >> 6u) & 0xffffffu;
+    let cell = (value >> 6u) & 0x3fffffu;
+    // A mirrored cell mirrors the detail inside each game pixel too.
+    var inside = fract(p);
+    if (((value >> 28u) & 1u) != 0u) { inside.x = 1.0 - inside.x; }
+    if (((value >> 29u) & 1u) != 0u) { inside.y = 1.0 - inside.y; }
     let per_row = u32(P.hd_per_row);
     let per_layer = per_row * u32(P.hd_rows);
     let layer = cell / per_layer;
     let at_layer = cell % per_layer;
     let side = 8.0 * P.hd_scale;
     let origin = vec2f(f32(at_layer % per_row), f32(at_layer / per_row)) * side;
-    let texel = vec2f(f32(value & 7u), f32((value >> 3u) & 7u)) + fract(p);
+    let texel = vec2f(f32(value & 7u), f32((value >> 3u) & 7u)) + inside;
     let at = vec2i(origin + min(texel * P.hd_scale, vec2f(side - 0.5)));
     let hd = textureLoad(hd_atlas, at, i32(layer), 0);
     return mix(base, hd.rgb, hd.a);

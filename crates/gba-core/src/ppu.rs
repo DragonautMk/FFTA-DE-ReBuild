@@ -2719,7 +2719,7 @@ fn render_host_tile_row(
                     TRANSPARENT
                 } else {
                     if let Some(src) = src.as_deref_mut() {
-                        src[sx + i] = crate::hd::source(tile - fy * 4, palette / 16, false, fx, fy);
+                        src[sx + i] = crate::hd::source(tile - fy * 4, palette / 16, false, fx, fy, entry & 0x0400 != 0, entry & 0x0800 != 0);
                     }
                     pal16(mem, palette + index as usize)
                 };
@@ -2998,7 +2998,7 @@ fn render_text_bg_hardware_src(
                     TRANSPARENT
                 } else {
                     if let Some(src) = src.as_deref_mut() {
-                        src[sx + i] = crate::hd::source(base - fy * 8, 0, true, fx, fy);
+                        src[sx + i] = crate::hd::source(base - fy * 8, 0, true, fx, fy, hflip, vflip);
                     }
                     pal16(mem, color_idx)
                 };
@@ -3033,7 +3033,7 @@ fn render_text_bg_hardware_src(
                     for i in 0..span {
                         if out[sx + i] != TRANSPARENT {
                             let fx = if hflip { 7 - (px + i) } else { px + i };
-                            src[sx + i] = crate::hd::source(base - fy * 4, pal_base / 16, false, fx, fy);
+                            src[sx + i] = crate::hd::source(base - fy * 4, pal_base / 16, false, fx, fy, hflip, vflip);
                         }
                     }
                 }
@@ -3617,7 +3617,7 @@ fn render_row_sprites(
                         let color = pal16(mem, 256 + index);
                         let start = 0x1_0000 + if eight_bpp { (row + tu * 2) / 2 * 64 } else { (row + tu) * 32 };
                         let bank = 16 + if eight_bpp { 0 } else { palette };
-                        let source = crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize);
+                        let source = crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize, a1 & 0x1000 != 0, a1 & 0x2000 != 0);
                         out[at] = ObjPixel { owner, color, priority, semi: mode == 1, source };
                         any_semi |= mode == 1;
                     }
@@ -3707,7 +3707,7 @@ fn render_row_sprites(
                     color,
                     priority,
                     semi: mode == 1,
-                    source: crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize),
+                    source: crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize, !affine && a1 & 0x1000 != 0, !affine && a1 & 0x2000 != 0),
                 };
                 any_semi |= mode == 1;
             }
