@@ -30,7 +30,7 @@ Everything it exports and reads is mod API 1. The development version has level 
    gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
-6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,426 fields and words with
+6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,430 fields and words with
    what they stand for. A test fails if one disappears or changes meaning, and if a new one comes without a higher `MOD_API`.
    To add names, raise `MOD_API`, add a part for the new level at the end of the list, and tell it in the guide.
    Write new files, areas and releases also in `config.json` of the [index of mods](https://github.com/DragonautMk/ffta-mods).
@@ -1823,7 +1823,7 @@ without a title still work. The titles come from what the English entries say.
 
 ### New languages
 
-A mod can add languages after the five of the game: a sixth, a seventh and more, up to 31 in all mods together.
+A mod for [mod API 3](modding.md#mod-api-level) can add languages after the five of the game: a sixth, a seventh and more, up to 31 in all mods together.
 Each one is a folder `text/<code>/` with a code of 2 to 12 lowercase letters, digits or `-`, such as `pt` or
 `pt-br`, and three kinds of file:
 

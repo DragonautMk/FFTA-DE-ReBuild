@@ -1251,7 +1251,7 @@ battle_units.guest = flag at 2b:5 width 1
 battle_units.name_entry = number at 2c:0 width 8
 battle_units.title_entry = number x1 at 2d:0 width 8
 
-# Mod API 2, next release
+# Mod API 2, release 1.4.0
 progress file: clan_levels
 progress file: skill_gifts
 progress file: titles
@@ -1431,3 +1431,8 @@ new item: values
 new item translation: name
 new item translation: description
 new item: ability
+
+# Mod API 3, next release
+language file: schema
+language file: name
+language file: like

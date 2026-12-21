@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "mod-api-3-languages",
+  "title": "Mod API 3 for new languages",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`MOD_API` rises to 3: the files of a language that a mod adds (`text/<code>/` of a code that is not one of the five) need it, and `recomp assets check` warns a mod that declares less. Release 1.4.0 has level 2 and would not know these files.",
+    "The fields of `language.json` (`schema`, `name`, `like`) are published names of level 3; level 2 is marked as release 1.4.0. The structure of `language.json` moved to gba-core so that the published names test reads it.",
+    "A frozen sample of `ffta-language-1` keeps loading."
+  ],
+  "validation": [
+    "Tests of gba-core published names and languages, and of the recomp assets and mods, passed, including the sample and the level of new-language files."
+  ],
+  "limitations": [
+    "The index of mods knows level 3 only as a release that is not out yet."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/new_language_assets.rs",
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/fixtures/assets/ffta-language-1/text/pt/language.json",
+    "crates/recomp/fixtures/assets/ffta-language-1/text/pt/language.png",
+    "crates/recomp/fixtures/assets/ffta-language-1/text/pt/strings/names.json",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/asset_pack.md"
+  ]
+}

@@ -40,18 +40,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const TEXT_SCHEMA: &str = "ffta-text-1";
-const LANGUAGE_SCHEMA: &str = "ffta-language-1";
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LanguageFile {
-    schema: String,
-    /// Its name, in that language, for the chooser.
-    name: String,
-    /// The language of the game that it starts from.
-    like: String,
-}
-
 /// The code of a language that a mod adds, from `text/<code>/language.json`.
 fn language_code(name: &str) -> Option<&str> {
     name.strip_prefix("text/")?.strip_suffix("/language.json")
@@ -66,9 +54,9 @@ fn language_picture(name: &str) -> Option<&str> {
 }
 
 fn read_language_file(code: &str, bytes: &[u8]) -> Result<NewLanguage, String> {
-    let file: LanguageFile = read_json(bytes)?;
-    if file.schema != LANGUAGE_SCHEMA {
-        return Err(format!("schema {:?} is not supported; expected {LANGUAGE_SCHEMA:?}", file.schema));
+    let file: new_language_assets::LanguageFile = read_json(bytes)?;
+    if file.schema != new_language_assets::SCHEMA {
+        return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, new_language_assets::SCHEMA));
     }
     if LOCALES.contains(&code) {
         return Err(format!("{code:?} is a language of the game; give a new language a code of its own"));

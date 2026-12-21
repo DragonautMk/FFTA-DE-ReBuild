@@ -418,6 +418,20 @@ fn version_1_progress_mod_still_loads() {
 }
 
 /// Frozen like the others: every field once, and each kind of value.
+/// Frozen like the others: a language that a mod adds, with its picture and some text.
+#[test]
+fn version_1_language_mod_still_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-language-1");
+    let edits = read_edits(&folder).unwrap();
+    let language = &edits.languages[0];
+    assert_eq!((edits.languages.len(), language.code.as_str(), language.name.as_str(), language.like), (1, "pt", "Sample", 4));
+    let picture = &edits.language_pictures["pt"];
+    assert_eq!((picture.width, picture.height), (48, 32));
+    let folder = folder_with(&[("text/pt/language.json", r#"{"schema":"ffta-language-9","name":"x","like":"es"}"#)]);
+    let error = read_edits(folder.path()).unwrap_err().join("\n");
+    assert!(error.contains("expected \"ffta-language-1\""), "{error}");
+}
+
 #[test]
 fn version_1_law_mod_still_loads() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/assets/ffta-laws-1");

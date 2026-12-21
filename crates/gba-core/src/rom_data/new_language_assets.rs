@@ -7,6 +7,21 @@ use super::palette_assets::rgb;
 use super::portrait_assets::Image;
 use super::sprite_assets::numbers;
 use crate::asset_pack::{Extension, Segment};
+use serde::Deserialize;
+
+/// The schema of `text/<code>/language.json`.
+pub const SCHEMA: &str = "ffta-language-1";
+
+/// `text/<code>/language.json`: a language that a mod adds.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LanguageFile {
+    pub schema: String,
+    /// Its name, in that language, for the chooser.
+    pub name: String,
+    /// The language of the game that it starts from.
+    pub like: String,
+}
 
 /// Where a new language is in `text_assets::Edits`: the first one after the five of the game.
 pub const FIRST_NEW: usize = 5;

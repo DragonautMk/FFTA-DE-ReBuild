@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = 2;
+pub const MOD_API: i64 = 3;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 
@@ -27,9 +27,15 @@ const LATER_FILES: [(&str, i64); 12] = [
     ("graphics/world_map/", 2),
 ];
 
+/// The files of a language that a mod adds, `text/<code>/` of a code that is not one of the five.
+const NEW_LANGUAGES: (&str, i64) = ("text/<new language>/", 3);
+
 /// A file that needs a higher level than the mod declares, for its author.
 pub fn later_file<'a>(api: i64, mut files: impl Iterator<Item = &'a String>) -> Option<(&'static str, i64)> {
-    let needs = |name: &String| LATER_FILES.into_iter().find(|(file, level)| (file == name || file.ends_with('/') && name.starts_with(file)) && *level > api);
+    let needs = |name: &String| {
+        let found = LATER_FILES.into_iter().find(|(file, _)| file == name || file.ends_with('/') && name.starts_with(file));
+        found.or_else(|| asset_files::of_new_language(name).then_some(NEW_LANGUAGES)).filter(|(_, level)| *level > api)
+    };
     files.find_map(needs)
 }
 

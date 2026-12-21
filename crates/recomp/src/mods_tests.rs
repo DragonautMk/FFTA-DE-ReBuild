@@ -487,6 +487,9 @@ fn a_file_of_a_later_level_needs_that_level() {
     let names = ["data/items.json".to_string(), "data/progress.json".to_string()];
     assert_eq!(mod_info::later_file(1, names.iter()), Some(("data/progress.json", 2)));
     assert_eq!((mod_info::later_file(2, names.iter()), mod_info::later_file(1, names[..1].iter())), (None, None));
+    let language = ["text/it/strings/names.json".to_string(), "text/nap/language.json".to_string()];
+    assert_eq!(mod_info::later_file(2, language.iter()), Some(("text/<new language>/", 3)));
+    assert_eq!((mod_info::later_file(3, language.iter()), mod_info::later_file(1, language[..1].iter())), (None, None));
 }
 
 /// `published_names.txt` has one part for each level, so new names cannot come without a new level.
