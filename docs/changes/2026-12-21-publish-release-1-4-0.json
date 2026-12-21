@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "slug": "publish-release-1-4-0",
+  "title": "Publish the 1.4.0 release",
+  "kind": "changed",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "Android"
+  ],
+  "changes": [
+    "Publish the 1.4.0 desktop, Linux and Steam Deck installer, and unchanged signed Android preview assets; update the current release metadata and installation guidance."
+  ],
+  "validation": [
+    "The public latest release and v1.4.0 tag resolve to 68a75ae6; the release notes and all 19 uploaded asset sizes and SHA-256 digests match the verified candidates. The anonymously downloaded public checksum manifest matches the local copy."
+  ],
+  "limitations": [
+    "Native Windows gameplay, physical Steam Deck and Android device gameplay and physical-keyboard behavior remain unverified. Relevant private-data and other unavailable tests were ignored."
+  ],
+  "files": [
+    "README.md",
+    "docs/releases/latest.json"
+  ],
+  "references": [
+    "docs/releases/v1.4.0.md"
+  ]
+}

@@ -223,14 +223,15 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Viewer unit `9ax5_huz` was interrupted on external target; its lease is retained. Do not restart or clear it.
 
 - Preserve unit owners and locks.
+- Retain RELEASE-140 Windows leases `release140-windows-414o9_zm` and `release140-final-windows-ws1outyc`.
 - [History](TASK_COMPLETED_ARCHIVE.md#legacy-handoff-snapshot), TASK_HANDOFF_MIGRATION.json.
 - AndroidPort is separate. Keep ROM/BIOS, catalogs, saves and recordings private.
 
 ## Final handover
 
-- Task: ISSUE3-USA-ZOOM completed; user requested a USA ROM test.
-- Last verified result: original USA, Windows v1.3.0 under Wine, 16:9 school and separate dialogue at x1/x2: no black bands; dialog text region unchanged.
-- Remaining work: issue 3 as reported, translated ROMs, fullscreen and native Windows remain unverified.
-- Errors or blockers: GUI benchmark exits 1 after frame 151/150; screenshots precede the error. No conclusion that the issue is fixed.
-- Next action: none without a new request; compare the reporter's ROM and display settings if available.
-- References: issue3-usa-zoom-visual-e8j8nw_g; ISSUE3-USA-ZOOM archive entry.
+- Task: RELEASE-140 completed; public v1.4.0.
+- Last verified result: latest release and tag 68a75ae6; 19 asset hashes and public checksum manifest match.
+- Remaining work: native Windows, physical Deck and Android device testing remain unverified.
+- Errors or blockers: interrupted unit leases remain in blockers.
+- Next action: none without a new request.
+- References: docs/changes/2026-12-21-publish-release-1-4-0.json; stage/release-1.4.0/public-release-verification.json.
