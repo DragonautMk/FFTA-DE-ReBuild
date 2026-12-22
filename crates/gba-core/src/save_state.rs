@@ -88,6 +88,7 @@ impl Machine {
         state.bus.zoom_hd_scratch = std::mem::take(&mut self.bus.zoom_hd_scratch);
         state.bus.hd_sources = std::mem::take(&mut self.bus.hd_sources);
         state.bus.hd_effects = std::mem::take(&mut self.bus.hd_effects);
+        state.bus.hd_below = std::mem::take(&mut self.bus.hd_below);
         self.cpu = state.cpu;
         self.bus = state.bus;
         // Cached RAM decodes must never reference instructions from the old timeline.

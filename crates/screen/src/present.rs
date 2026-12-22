@@ -228,7 +228,7 @@ pub struct Presenter {
     hd_layout: (u32, u32, u32),
     /// Values were uploaded for the frame being presented.
     hd_frame: bool,
-    /// Values and effects of the next frame, interleaved for the two channels of `hd_values`.
+    /// Values, effects and lower values of the next frame, interleaved for the channels of `hd_values`.
     hd_pairs: Vec<u32>,
     config: wgpu::SurfaceConfiguration,
     /// True when the surface format is an sRGB view (only *Srgb formats
@@ -569,9 +569,10 @@ impl Presenter {
         self.device_result()
     }
 
-    /// The HD values of the next frame to present, one per pixel of its `dims`, and how a blend
-    /// or a fade changed each pixel (`gba_core::hd::effect`); `effects` may be empty.
-    pub fn set_hd_values(&mut self, values: &[u32], effects: &[u32], dims: (u32, u32)) {
+    /// The HD values of the next frame to present, one per pixel of its `dims`, how a blend
+    /// or a fade changed each pixel (`gba_core::hd::effect`) and, in a blend where both layers
+    /// have a picture, the value of the lower one; `effects` and `below` may be empty.
+    pub fn set_hd_values(&mut self, values: &[u32], effects: &[u32], below: &[u32], dims: (u32, u32)) {
         let (tw, th) = self.src_size;
         let (w, h) = (dims.0.min(tw), dims.1.min(th));
         if self.hd_layout.0 == 0 || values.len() < (dims.0 * dims.1) as usize || w == 0 || h == 0 {
@@ -586,10 +587,11 @@ impl Presenter {
             {
                 let count = (w * h) as usize;
                 self.hd_pairs.clear();
-                self.hd_pairs.extend(values[..count].iter().enumerate().flat_map(|(i, v)| [*v, effects.get(i).copied().unwrap_or(0)]));
+                let at = |values: &[u32], i: usize| values.get(i).copied().unwrap_or(0);
+                self.hd_pairs.extend(values[..count].iter().enumerate().flat_map(|(i, v)| [*v, at(effects, i), at(below, i), 0]));
                 bytemuck_cast_u32(&self.hd_pairs)
             },
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 8), rows_per_image: Some(h) },
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 16), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
         self.hd_frame = true;
@@ -621,16 +623,20 @@ impl Presenter {
 
     /// Independent UI passes in stable layer order; absent slots clear immediately.
     pub fn set_ui_layers(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>]) {
-        self.set_ui_layers_hd(frames, &[]);
+        self.set_ui_layers_hd(frames, &[], &[]);
     }
 
     /// Like `set_ui_layers`, with the HD values of each layer's pixels (see `set_hd_atlas`).
-    pub fn set_ui_layers_hd(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>],hd_values:&[Option<&[u32]>]) {
+    /// `world_layers` says for each layer whether its world colors are the screen of this frame,
+    /// whose HD values (`set_hd_values`, called before) it then mixes see-through pixels with.
+    pub fn set_ui_layers_hd(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>],hd_values:&[Option<&[u32]>],world_layers:&[bool]) {
         if self.failure.get().is_some() { self.ui_uploaded_bytes = 0; return; }
         let hd = crate::ui_layer::Hd {
             atlas: (self.hd_layout.0 > 0).then_some(&self.hd_atlas),
             layout: [self.hd_layout.0 as f32, self.hd_layout.1 as f32, self.hd_layout.2 as f32],
             values: hd_values,
+            world: (self.hd_frame && self.hd_layout.0 > 0).then_some(&self.hd_values),
+            world_layers,
         };
         self.ui_uploaded_bytes = crate::ui_layer::update_layers(
             &mut self.ui_layer, &self.device, &self.queue,
@@ -1092,8 +1098,8 @@ fn hd_values_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // The value of the pixel, then its effect.
-        format: wgpu::TextureFormat::Rg32Uint,
+        // The value of the pixel, its effect and the value of the lower layer of a blend.
+        format: wgpu::TextureFormat::Rgba32Uint,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     })

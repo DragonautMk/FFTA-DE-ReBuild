@@ -45,6 +45,25 @@ const OBJ_EMPTY: ObjPixel = ObjPixel {
 /// The tile of each pixel of a layer line, for HD packs; see `crate::hd::source`.
 type SrcLine = [u32; MAX_RENDER_WIDTH];
 
+/// Where `compose_into` writes, for each pixel of a row, the HD source, its effect (see
+/// `crate::hd::effect`) and, in a blend of two layers that both have one, the lower source.
+struct HdRow<'a> {
+    sources: &'a mut [u32],
+    effects: &'a mut [u32],
+    below: &'a mut [u32],
+}
+/// Planes of `HdRow`, in that order, in the buffers that keep them.
+const HD_PLANES: usize = 3;
+fn hd_planes(mem: &mut MemMap) -> [&mut Vec<u32>; HD_PLANES] {
+    [&mut mem.hd_sources, &mut mem.hd_effects, &mut mem.hd_below]
+}
+/// The `range` of each of the planes that follow one another, `size` values apart, in `planes`.
+fn plane_rows(planes: &mut [u32], size: usize, range: std::ops::Range<usize>) -> [&mut [u32]; HD_PLANES] {
+    let (sources, rest) = planes.split_at_mut(size);
+    let (effects, below) = rest.split_at_mut(size);
+    [&mut sources[range.clone()], &mut effects[range.clone()], &mut below[range]]
+}
+
 thread_local! {
     /// Sources of the four background lines of the scanline being drawn.
     static BG_SOURCES: std::cell::RefCell<Option<Box<[SrcLine; 4]>>> = const { std::cell::RefCell::new(None) };
@@ -155,7 +174,7 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
     if !mem.hd_sources.is_empty() {
         // The rows that the zoom adds get their sources below, or none.
         let end = rw * crate::mem::render_height();
-        for values in [&mut mem.hd_sources, &mut mem.hd_effects] {
+        for values in hd_planes(mem) {
             values.copy_within(0..160 * rw, ey * rw);
             values[..ey * rw].fill(0);
             values[(160 + ey) * rw..end].fill(0);
@@ -246,10 +265,10 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
     // With HD packs, each lane also writes the tile and the effect of its pixels.
     let hd = !mem.hd_sources.is_empty();
     let mut hd_scratch = std::mem::take(&mut mem.zoom_hd_scratch);
-    hd_scratch.resize(if hd { 4 * ey * rw } else { 0 }, 0);
+    hd_scratch.resize(if hd { 2 * HD_PLANES * ey * rw } else { 0 }, 0);
     let (hd_even, hd_odd) = if hd {
-        let (even, odd) = hd_scratch.split_at_mut(2 * ey * rw);
-        (Some(even.split_at_mut(ey * rw)), Some(odd.split_at_mut(ey * rw)))
+        let (even, odd) = hd_scratch.split_at_mut(HD_PLANES * ey * rw);
+        (Some(even), Some(odd))
     } else {
         (None, None)
     };
@@ -305,11 +324,12 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
             .copy_from_slice(&world[source..source + rw]);
         if stats {mem.ffta_dialogue.extra.background[destination*rw..(destination+1)*rw].copy_from_slice(&background[source..source+rw]);}
         if hd {
-            // Lane `l` keeps its sources at `2 * l * ey * rw` and its effects right after.
-            let lane = (row & 1) * 2 * ey * rw + (row / 2) * rw;
-            let range = destination * rw..(destination + 1) * rw;
-            mem.hd_sources[range.clone()].copy_from_slice(&hd_scratch[lane..lane + rw]);
-            mem.hd_effects[range].copy_from_slice(&hd_scratch[lane + ey * rw..lane + ey * rw + rw]);
+            // Lane `l` keeps its planes one after the other from `HD_PLANES * l * ey * rw`.
+            let lane = (row & 1) * HD_PLANES * ey * rw + (row / 2) * rw;
+            for (plane, values) in hd_planes(mem).into_iter().enumerate() {
+                let from = lane + plane * ey * rw;
+                values[destination * rw..(destination + 1) * rw].copy_from_slice(&hd_scratch[from..from + rw]);
+            }
         }
     }
     mem.zoom_scratch = scratch;
@@ -373,7 +393,7 @@ fn render_zoom_lane(
     lane: usize,
     output: &mut [u16],
     mut raw_background: Option<&mut [u16]>,
-    mut hd: Option<(&mut [u32], &mut [u32])>,
+    mut hd: Option<&mut [u32]>,
 ) {
     let mut counts = std::collections::BTreeMap::new();
     let mut sources: Option<Box<[SrcLine; 4]>> = hd.as_ref().map(|_| Box::new([[0; MAX_RENDER_WIDTH]; 4]));
@@ -419,12 +439,12 @@ fn render_zoom_lane(
             0,
             row,
             &mut counts,
-            match (sources.as_deref(), hd.as_mut()) {
-                (Some(lines), Some((tiles, effects))) => Some((
-                    lines,
-                    &mut tiles[index * rw..(index + 1) * rw],
-                    &mut effects[index * rw..(index + 1) * rw],
-                )),
+            match (sources.as_deref(), hd.as_deref_mut()) {
+                (Some(lines), Some(planes)) => {
+                    let size = planes.len() / HD_PLANES;
+                    let [sources, effects, below] = plane_rows(planes, size, index * rw..(index + 1) * rw);
+                    Some((lines, HdRow { sources, effects, below }))
+                }
                 _ => None,
             },
         );
@@ -485,8 +505,9 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
     }
 
     if line == 0 && !mem.hd_sources.is_empty() {
-        mem.hd_sources.fill(0);
-        mem.hd_effects.fill(0);
+        for values in hd_planes(mem) {
+            values.fill(0);
+        }
     }
     let mode = dispcnt & 7;
     let mut bg_lines = [[TRANSPARENT; MAX_RENDER_WIDTH]; 4];
@@ -3902,9 +3923,15 @@ fn compose(
     let mut counts = std::collections::BTreeMap::new();
     let mut sources = [0u32; MAX_RENDER_WIDTH];
     let mut effects = [0u32; MAX_RENDER_WIDTH];
-    let hd = bg_sources
-        .filter(|_| !replaced && !mem.hd_sources.is_empty())
-        .map(|lines| (lines, &mut sources[columns.clone()], &mut effects[columns.clone()]));
+    let mut below = [0u32; MAX_RENDER_WIDTH];
+    let hd = bg_sources.filter(|_| !replaced && !mem.hd_sources.is_empty()).map(|lines| {
+        let row = HdRow {
+            sources: &mut sources[columns.clone()],
+            effects: &mut effects[columns.clone()],
+            below: &mut below[columns.clone()],
+        };
+        (lines, row)
+    });
     let with_sources = hd.is_some();
     compose_into(
         mem,
@@ -3929,8 +3956,9 @@ fn compose(
     if !replaced {
         mem.wide_framebuffer[row * rw..(row + 1) * rw].copy_from_slice(&output[..rw]);
         if with_sources {
-            mem.hd_sources[row * rw..(row + 1) * rw].copy_from_slice(&sources[..rw]);
-            mem.hd_effects[row * rw..(row + 1) * rw].copy_from_slice(&effects[..rw]);
+            for (values, line) in hd_planes(mem).into_iter().zip([&sources, &effects, &below]) {
+                values[row * rw..(row + 1) * rw].copy_from_slice(&line[..rw]);
+            }
         }
     }
     if mem.ffta_dialogue.wide_pass && mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
@@ -3977,7 +4005,7 @@ fn compose_into(
     first: usize, // buffer column of output[0]
     output: &mut [u16],
     counts: &mut std::collections::BTreeMap<u32, u32>,
-    hd: Option<(&[SrcLine; 4], &mut [u32], &mut [u32])>,
+    hd: Option<(&[SrcLine; 4], HdRow<'_>)>,
 ) {
     let rw = render_width();
     let ex = extra();
@@ -4046,9 +4074,10 @@ fn compose_into(
             backdrop
         };
         output.fill(color);
-        if let Some((_, sources, effects)) = hd {
-            sources.fill(0);
-            effects.fill(0);
+        if let Some((_, row)) = hd {
+            row.sources.fill(0);
+            row.effects.fill(0);
+            row.below.fill(0);
         }
         return;
     }
@@ -4138,7 +4167,7 @@ fn compose_into(
     // A pixel takes the picture of its tile, with the blend or fade that changed its color.
     // A blend shows the picture of the upper layer, or of the lower one when the upper has none;
     // the other layer keeps its game color.
-    if let Some((bg_sources, sources, effects)) = hd {
+    if let Some((bg_sources, HdRow { sources, effects, below: lower_sources })) = hd {
         let source_of = |id: u16, x: usize| {
             if id & OBJ_BIT != 0 {
                 rows.objects[x].source
@@ -4156,6 +4185,7 @@ fn compose_into(
         for x in 0..width {
             let (shown, upper) = (output[x], top[x]);
             let source = source_of(top_id[x], x);
+            lower_sources[x] = 0;
             (sources[x], effects[x]) = if shown == upper {
                 (source, 0)
             } else if let Some((kind, _)) = fade.filter(|(_, apply)| shown == apply(upper, evy)) {
@@ -4163,6 +4193,7 @@ fn compose_into(
             } else if alpha && shown == alpha_blend(upper, below[x], eva, evb) {
                 let lower = source_of(below_id[x], x);
                 if source != 0 {
+                    lower_sources[x] = lower;
                     (source, crate::hd::effect(crate::hd::EFFECT_BLEND, eva, evb, below[x]))
                 } else if lower != 0 {
                     (lower, crate::hd::effect(crate::hd::EFFECT_BLEND, evb, eva, upper))
@@ -4834,19 +4865,19 @@ mod parallel_zoom_tests {
             mem.io[0x52..0x54].copy_from_slice(&0x0808u16.to_le_bytes());
             mem.io[0x54..0x56].copy_from_slice(&7u16.to_le_bytes());
             mem.wide_framebuffer.copy_from_slice(&original);
-            let before = (mem.hd_sources.clone(), mem.hd_effects.clone());
+            let before = (mem.hd_sources.clone(), mem.hd_effects.clone(), mem.hd_below.clone());
             set_parallel_zoom(false);
             render_ffta_zoom_rows(&mut mem);
             let expected = mem.wide_framebuffer.clone();
-            let (sources, effects) = (mem.hd_sources.clone(), mem.hd_effects.clone());
+            let (sources, effects, below) = (mem.hd_sources.clone(), mem.hd_effects.clone(), mem.hd_below.clone());
             let hardware = mem.framebuffer.clone();
             let oam = mem.oam.clone();
             mem.wide_framebuffer.copy_from_slice(&original);
-            (mem.hd_sources, mem.hd_effects) = before;
+            (mem.hd_sources, mem.hd_effects, mem.hd_below) = before;
             set_parallel_zoom(true);
             render_ffta_zoom_rows(&mut mem);
             assert_eq!(mem.wide_framebuffer, expected, "blend {blend:04x}");
-            assert!(mem.hd_sources == sources && mem.hd_effects == effects, "HD of blend {blend:04x}");
+            assert!(mem.hd_sources == sources && mem.hd_effects == effects && mem.hd_below == below, "HD of blend {blend:04x}");
             if hd {
                 assert!(sources.iter().any(|&s| s != 0), "the zoom rows have tiles");
             }
@@ -4998,10 +5029,14 @@ mod hd_source_tests {
         let under = 0x100 + u16::from(background[i]);
         assert_ne!(mem.hd_sources[at], 0);
         assert_eq!(mem.hd_effects[at], effect(EFFECT_BLEND, 10, 6, under));
+        // Both layers have a tile: the lower one is kept too, that of BG0's tile 1 at screen block 31.
+        assert_eq!(mem.hd_below[at], crate::hd::source(0x20, 2, false, i % 8, i / 8, false, false));
+
         // A pixel of the sprite alone shows its own color.
         let alone = (0..64).find(|i| sprite[*i] != 0 && background[*i] == 0);
         if let Some(i) = alone {
             assert_eq!(mem.hd_effects[(i / 8) * rw + extra() + i % 8], 0);
+            assert_eq!(mem.hd_below[(i / 8) * rw + extra() + i % 8], 0);
         }
         // The effect on a color as the presenter applies it.
         let half = crate::hd::apply_effect(effect(EFFECT_BRIGHTEN, 8, 0, 0), [0.0, 0.5, 1.0]);

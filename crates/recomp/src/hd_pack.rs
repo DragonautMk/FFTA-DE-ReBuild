@@ -232,34 +232,68 @@ mod tests {
         let (_, problems) = load(&[folder.path().to_path_buf()], &game);
         assert!(problems.len() == 1 && problems[0].contains("1 to 8 times"), "{problems:?}");
     }
+
+    #[test]
+    fn a_blend_of_two_pictures_mixes_both() {
+        // Two cells at scale 1: white, and black.
+        let mut atlas = vec![[0u8; 4]; ATLAS_WIDTH * 8];
+        for y in 0..8 {
+            for x in 0..8 {
+                atlas[y * ATLAS_WIDTH + x] = [255, 255, 255, 255];
+                atlas[y * ATLAS_WIDTH + 8 + x] = [0, 0, 0, 255];
+            }
+        }
+        let pack = HdPack { tiles: Default::default(), scale: 1, atlas, atlas_size: (ATLAS_WIDTH as u32, 8), pictures: 2 };
+        let (white, black) = (1u32 << 31, 1u32 << 31 | 1 << gba_core::hd::CELL_SHIFT);
+        // Half of the white picture over half of a game color that is white too.
+        let effect = gba_core::hd::effect(gba_core::hd::EFFECT_BLEND, 8, 8, 0x7fff);
+        let frame = [[9u8; 3]];
+        // Without the lower picture the game color counts; with it, the black picture does.
+        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[]), vec![[255; 3]]);
+        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[black]), vec![[128; 3]]);
+    }
 }
 
 /// Draw a frame with its HD pictures on the CPU, `scale` times larger: for headless runs and
 /// for screens without the GPU presenter. `frame`, `values` and `effects` have `width` x `height`
 /// pixels; `effects` may be empty.
-pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32], effects: &[u32]) -> Vec<[u8; 3]> {
+/// `below` holds, where both layers of a blend have a picture, the value of the lower one.
+pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32], effects: &[u32], below: &[u32]) -> Vec<[u8; 3]> {
     let scale = pack.scale;
     let (side, per_row) = (TILE * scale, pack.cells_per_row());
+    // The texel of the picture at (sx, sy) inside the game pixel of `value`.
+    let texel = |value: u32, sx: usize, sy: usize| {
+        let cell = (value >> gba_core::hd::CELL_SHIFT) as usize & (gba_core::hd::MOST_CELLS - 1);
+        let (u, v) = ((value & 7) as usize, (value >> 3 & 7) as usize);
+        // A mirrored cell mirrors the detail inside each texel too.
+        let mirror = value >> gba_core::hd::MIRROR_SHIFT & 3;
+        let dx = if mirror & 1 != 0 { scale - 1 - sx } else { sx };
+        let dy = if mirror & 2 != 0 { scale - 1 - sy } else { sy };
+        let ax = cell % per_row * side + u * scale + dx;
+        let ay = cell / per_row * side + v * scale + dy;
+        pack.atlas[ay * ATLAS_WIDTH + ax]
+    };
+    let unit = |c: u8| c as f32 / 255.0;
     let mut out = vec![[0; 3]; width * scale * height * scale];
     for y in 0..height {
         for x in 0..width {
             let (native, value) = (frame[y * width + x], values[y * width + x]);
             let effect = effects.get(y * width + x).copied().unwrap_or(0);
+            let lower = below.get(y * width + x).copied().unwrap_or(0);
             for sy in 0..scale {
                 for sx in 0..scale {
                     let mut color = native;
                     if value != 0 {
-                        let cell = (value >> gba_core::hd::CELL_SHIFT) as usize & (gba_core::hd::MOST_CELLS - 1);
-                        let (u, v) = ((value & 7) as usize, (value >> 3 & 7) as usize);
-                        // A mirrored cell mirrors the detail inside each texel too.
-                        let mirror = value >> gba_core::hd::MIRROR_SHIFT & 3;
-                        let dx = if mirror & 1 != 0 { scale - 1 - sx } else { sx };
-                        let dy = if mirror & 2 != 0 { scale - 1 - sy } else { sy };
-                        let ax = cell % per_row * side + u * scale + dx;
-                        let ay = cell / per_row * side + v * scale + dy;
-                        let [r, g, b, a] = pack.atlas[ay * ATLAS_WIDTH + ax];
+                        let [r, g, b, a] = texel(value, sx, sy);
+                        // The other layer of a blend: its picture over its game color.
+                        let mut other = gba_core::hd::effect_color(effect);
+                        if lower != 0 {
+                            let [lr, lg, lb, la] = texel(lower, sx, sy).map(unit);
+                            let hd = [lr, lg, lb];
+                            other = std::array::from_fn(|i| hd[i] * la + other[i] * (1.0 - la));
+                        }
                         // The blend or fade of the game, on the picture.
-                        let [r, g, b] = gba_core::hd::apply_effect(effect, [r, g, b].map(|c| c as f32 / 255.0))
+                        let [r, g, b] = gba_core::hd::apply_effect_over(effect, [r, g, b].map(unit), other)
                             .map(|c| (c * 255.0).round().clamp(0.0, 255.0) as u8);
                         let mix = |hd: u8, under: u8| ((hd as u32 * a as u32 + under as u32 * (255 - a as u32)) / 255) as u8;
                         color = [mix(r, native[0]), mix(g, native[1]), mix(b, native[2])];

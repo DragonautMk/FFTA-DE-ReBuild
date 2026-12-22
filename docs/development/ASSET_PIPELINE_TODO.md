@@ -328,6 +328,7 @@ Here the GBA limits go away. Choose each one when its assets exist.
         seen in a Linux window with a 4x portrait.
   - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
   - [x] Blended or faded pixels, with the same fade or blend applied to the HD picture.
+  - [x] Blends of two HD pictures, and see-through panels over the HD world (seen in a game panel).
   - [x] Rows added by the battle zoom, on the serial and the parallel (Android) path.
   - [x] Window frames of moved panels, with their lengthened backing and fades or blends (letters cannot be matched).
   - [x] Affine layers: sprites and backgrounds name the texel they sample (detail inside a texel not transformed).

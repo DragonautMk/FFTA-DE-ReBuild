@@ -50,12 +50,24 @@ struct Params {
 fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     let ip = vec2i(floor(p));
     if (ip.x < 0 || ip.y < 0 || ip.x >= i32(P.tex_w) || ip.y >= i32(P.tex_h)) { return base; }
-    let pair = textureLoad(hd_values, ip, 0);
-    let value = pair.r;
+    let values = textureLoad(hd_values, ip, 0);
+    let value = values.r;
     if ((value >> 31u) == 0u) { return base; }
+    let hd = hd_texel(value, fract(p));
+    // The other layer of a blend: its own picture, where it has one, over its game color.
+    var other = vec3f(f32(values.g & 31u), f32((values.g >> 5u) & 31u), f32((values.g >> 10u) & 31u)) / 31.0;
+    if ((values.b >> 31u) != 0u) {
+        let lower = hd_texel(values.b, fract(p));
+        other = mix(other, lower.rgb, lower.a);
+    }
+    return mix(base, hd_effect(values.g, hd.rgb, other), hd.a);
+}
+
+// The texel of the picture for presenter value `value`, at `inside_in` within its game pixel.
+fn hd_texel(value: u32, inside_in: vec2f) -> vec4f {
     let cell = (value >> 6u) & 0x3fffffu;
     // A mirrored cell mirrors the detail inside each game pixel too.
-    var inside = fract(p);
+    var inside = inside_in;
     if (((value >> 28u) & 1u) != 0u) { inside.x = 1.0 - inside.x; }
     if (((value >> 29u) & 1u) != 0u) { inside.y = 1.0 - inside.y; }
     let per_row = u32(P.hd_per_row);
@@ -66,15 +78,14 @@ fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     let origin = vec2f(f32(at_layer % per_row), f32(at_layer / per_row)) * side;
     let texel = vec2f(f32(value & 7u), f32((value >> 3u) & 7u)) + inside;
     let at = vec2i(origin + min(texel * P.hd_scale, vec2f(side - 0.5)));
-    let hd = textureLoad(hd_atlas, at, i32(layer), 0);
-    return mix(base, hd_effect(pair.g, hd.rgb), hd.a);
+    return textureLoad(hd_atlas, at, i32(layer), 0);
 }
 
-// The blend or fade of the game, on a color of the picture; see gba_core::hd::apply_effect.
-fn hd_effect(effect: u32, rgb: vec3f) -> vec3f {
+// The blend or fade of the game, on a color of the picture, with `other` for the other layer
+// of a blend; see gba_core::hd::apply_effect_over.
+fn hd_effect(effect: u32, rgb: vec3f, other: vec3f) -> vec3f {
     let weight = f32((effect >> 15u) & 31u) / 16.0;
     let other_weight = f32((effect >> 20u) & 31u) / 16.0;
-    let other = vec3f(f32(effect & 31u), f32((effect >> 5u) & 31u), f32((effect >> 10u) & 31u)) / 31.0;
     switch ((effect >> 25u) & 3u) {
         case 1u: { return min(rgb * weight + other * other_weight, vec3f(1.0)); }
         case 2u: { return rgb + (vec3f(1.0) - rgb) * weight; }

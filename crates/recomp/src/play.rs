@@ -677,6 +677,9 @@ struct PlayApp {
     hd_values: Vec<u32>,
     hd_padded: Vec<u32>,
     hd_padded_effects: Vec<u32>,
+    /// Sources and values of the lower layers of blends where both layers have a picture.
+    hd_padded_below: Vec<u32>,
+    hd_below_values: Vec<u32>,
     /// HD values and effects of the two UI layers (dialogue and panel), interleaved, and
     /// their moved sources, effects and resolved values.
     hd_ui_values: [Vec<u32>; 2],
@@ -1015,6 +1018,21 @@ impl PlayApp {
         };
         if let Some(mut p) = self.presenter.take() {
             p.enable_cpu_profiling(self.profile.enabled() && !self.paused);
+            // Before the UI layers, whose see-through pixels mix with these pictures.
+            if !self.paused && !self.machine.bus.hd_sources.is_empty() {
+                if let Some(pack) = crate::hd_pack::current() {
+                    let bus = &self.machine.bus;
+                    let sources = display_sources(bus, &bus.hd_sources, &mut self.hd_padded);
+                    self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, sources, &mut self.hd_values);
+                    let effects = display_sources(bus, &bus.hd_effects, &mut self.hd_padded_effects);
+                    let below = display_sources(bus, &bus.hd_below, &mut self.hd_padded_below);
+                    self.hd_below_values.clear();
+                    if below.iter().any(|&s| s != 0) {
+                        self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, below, &mut self.hd_below_values);
+                    }
+                    p.set_hd_values(&self.hd_values, effects, &self.hd_below_values, frame_dims);
+                }
+            }
             if !self.paused {
                 let ui_start = self.profile.start();
                 let hd = self.resolve_ui_hd();
@@ -1025,7 +1043,9 @@ impl PlayApp {
                     crate::fps::cheat_frame(!self.cheat_armed.is_empty(), phys, window.scale_factor()),
                 ];
                 let values = [0, 1].map(|i| (hd[i] && layers[i].is_some()).then_some(self.hd_ui_values[i].as_slice()));
-                p.set_ui_layers_hd(&layers, &values);
+                // The statistics panel mixes with its own copy of the background, not the screen.
+                let stats = self.machine.bus.ffta_dialogue.extra.kind == gba_core::ffta_dialogue::PanelKind::Stats;
+                p.set_ui_layers_hd(&layers, &values, &[true, !stats]);
                 self.profile.record_ui_upload(p.ui_uploaded_bytes());
                 self.profile.finish(Phase::UiUpload, ui_start);
             } else {
@@ -1036,15 +1056,6 @@ impl PlayApp {
             if self.paused {
                 grid.strength = 0.;
                 grid.scale_mode = 1;
-            }
-            if !self.paused && !self.machine.bus.hd_sources.is_empty() {
-                if let Some(pack) = crate::hd_pack::current() {
-                    let bus = &self.machine.bus;
-                    let sources = display_sources(bus, &bus.hd_sources, &mut self.hd_padded);
-                    self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, sources, &mut self.hd_values);
-                    let effects = display_sources(bus, &bus.hd_effects, &mut self.hd_padded_effects);
-                    p.set_hd_values(&self.hd_values, effects, frame_dims);
-                }
             }
             let result = p.present(&self.rgba, frame_dims, (size.width, size.height), &grid, self.view);
             if let Some(times) = p.cpu_timings() {
@@ -6249,6 +6260,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         hd_values: Vec::new(),
         hd_padded: Vec::new(),
         hd_padded_effects: Vec::new(),
+        hd_padded_below: Vec::new(),
+        hd_below_values: Vec::new(),
         hd_ui_values: Default::default(),
         hd_ui_sources: Vec::new(),
         hd_ui_effects: Vec::new(),

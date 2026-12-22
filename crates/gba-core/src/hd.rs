@@ -46,9 +46,18 @@ pub fn effect(kind: u32, weight: u32, other_weight: u32, other: u16) -> u32 {
 
 /// `effect` applied to a color of 0.0 to 1.0 per channel, as the GBA blends.
 pub fn apply_effect(effect: u32, rgb: [f32; 3]) -> [f32; 3] {
+    apply_effect_over(effect, rgb, effect_color(effect))
+}
+
+/// The game color of the other layer of a blend, 0.0 to 1.0 per channel.
+pub fn effect_color(effect: u32) -> [f32; 3] {
+    [0, 5, 10].map(|shift| (effect >> shift & 31) as f32 / 31.0)
+}
+
+/// `apply_effect` with `other` for the other layer of a blend, such as its own HD picture.
+pub fn apply_effect_over(effect: u32, rgb: [f32; 3], other: [f32; 3]) -> [f32; 3] {
     let weight = (effect >> 15 & 31) as f32 / 16.0;
     let other_weight = (effect >> 20 & 31) as f32 / 16.0;
-    let other = [0, 5, 10].map(|shift| (effect >> shift & 31) as f32 / 31.0);
     std::array::from_fn(|i| match effect >> 25 & 3 {
         EFFECT_BLEND => (rgb[i] * weight + other[i] * other_weight).min(1.0),
         EFFECT_BRIGHTEN => rgb[i] + (1.0 - rgb[i]) * weight,

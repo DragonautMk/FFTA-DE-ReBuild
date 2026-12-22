@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-two-layer-blends",
+  "title": "Blends of two HD pictures, and see-through panels over the HD world",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows",
+    "Android"
+  ],
+  "changes": [
+    "Where a blend mixes two layers that both have a tile, the PPU also keeps the tile of the lower one. runc frames and the window mix the two HD pictures by the game's weights; before, the lower layer kept its game color. The window texture of HD values now holds value, effect and lower value per pixel.",
+    "A see-through pixel of a wide-screen dialogue or panel mixes with the HD picture of the world below it, with that picture's own fade or blend. The main screen's HD values are now set before the UI layers, which read them. The statistics panel of a battle keeps mixing with its own copy of the background."
+  ],
+  "validation": [
+    "PPU test: a sprite blended over BG0 keeps the BG0 tile as lower source and a sprite pixel alone has none; the parallel zoom test also compares the lower sources; new runc composition test: a blend of a white over a black picture gives grey, and white without the lower picture. gba-core ppu, hd and dialogue tests, recomp HD tests and screen tests (with the WGSL checks) passed.",
+    "EUR game in a Linux window (Xvfb, llvmpipe, 16:9) from a saved battle with every map picture striped: through the see-through body of the ability list at the right edge the striped map shows, where before it showed the map's game colors."
+  ],
+  "limitations": [
+    "The statistics panel of a battle still mixes with game colors, as it uses its own copy of the background.",
+    "A blend of two HD pictures on the main screen was checked by tests only.",
+    "The window HD texture doubles in size per pixel (16 bytes).",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/save_state.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/grid.wgsl",
+    "crates/screen/src/ui_layer.rs",
+    "crates/screen/src/ui_layer.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}
