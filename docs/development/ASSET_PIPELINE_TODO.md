@@ -327,9 +327,9 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Tile sources per pixel in the PPU, `hd/` pictures keyed by colors, atlas in the window shader and in `runc` frames;
         seen in a Linux window with a 4x portrait.
   - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
-  - [ ] Blended or faded pixels, affine layers, rows added by the zoom; frames and letters of moved panels.
+  - [x] Blended or faded pixels, with the same fade or blend applied to the HD picture.
+  - [ ] Affine layers, rows added by the zoom; frames and letters of moved panels.
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
-  - [ ] HD on faded pixels (the game fades with the screen brightness, not the palettes); letters cannot be matched.
   - [ ] Windows window, CPU scaling fallback, cost per frame.
 - [ ] Measure before and after, when the user asks for performance work.

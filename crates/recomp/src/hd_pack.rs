@@ -235,14 +235,16 @@ mod tests {
 }
 
 /// Draw a frame with its HD pictures on the CPU, `scale` times larger: for headless runs and
-/// for screens without the GPU presenter. `frame` and `values` have `width` x `height` pixels.
-pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32]) -> Vec<[u8; 3]> {
+/// for screens without the GPU presenter. `frame`, `values` and `effects` have `width` x `height`
+/// pixels; `effects` may be empty.
+pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32], effects: &[u32]) -> Vec<[u8; 3]> {
     let scale = pack.scale;
     let (side, per_row) = (TILE * scale, pack.cells_per_row());
     let mut out = vec![[0; 3]; width * scale * height * scale];
     for y in 0..height {
         for x in 0..width {
             let (native, value) = (frame[y * width + x], values[y * width + x]);
+            let effect = effects.get(y * width + x).copied().unwrap_or(0);
             for sy in 0..scale {
                 for sx in 0..scale {
                     let mut color = native;
@@ -256,6 +258,9 @@ pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize
                         let ax = cell % per_row * side + u * scale + dx;
                         let ay = cell / per_row * side + v * scale + dy;
                         let [r, g, b, a] = pack.atlas[ay * ATLAS_WIDTH + ax];
+                        // The blend or fade of the game, on the picture.
+                        let [r, g, b] = gba_core::hd::apply_effect(effect, [r, g, b].map(|c| c as f32 / 255.0))
+                            .map(|c| (c * 255.0).round().clamp(0.0, 255.0) as u8);
                         let mix = |hd: u8, under: u8| ((hd as u32 * a as u32 + under as u32 * (255 - a as u32)) / 255) as u8;
                         color = [mix(r, native[0]), mix(g, native[1]), mix(b, native[2])];
                     }

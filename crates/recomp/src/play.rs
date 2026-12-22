@@ -228,20 +228,21 @@ fn display_frame<'a>(bus: &'a gba_core::mem::MemMap, padding: &'a mut Vec<u16>) 
     padding
 }
 
-/// The tile of each pixel of `display_frame`, for HD pictures, in the same layout.
-fn display_sources<'a>(bus: &'a gba_core::mem::MemMap, padding: &'a mut Vec<u32>) -> &'a [u32] {
+/// Per pixel values of the wide frame, such as the tile of each pixel for HD pictures, in the
+/// layout of `display_frame`.
+fn display_sources<'a>(bus: &gba_core::mem::MemMap, values: &'a [u32], padding: &'a mut Vec<u32>) -> &'a [u32] {
     let width = wide_w();
     let height = wide_h();
     let ey = gba_core::mem::extra_y();
     if ey == 0 || gba_core::ppu::ffta_zoom_rows_ready(bus) {
-        return &bus.hd_sources[..width * height];
+        return &values[..width * height];
     }
     padding.resize(width * height, 0);
     let start = width * ey;
     let end = start + width * 160;
     padding[..start].fill(0);
     padding[end..].fill(0);
-    padding[start..end].copy_from_slice(&bus.hd_sources[..width * 160]);
+    padding[start..end].copy_from_slice(&values[..width * 160]);
     padding
 }
 
@@ -675,6 +676,7 @@ struct PlayApp {
     hd_resolver: gba_core::hd::Resolver,
     hd_values: Vec<u32>,
     hd_padded: Vec<u32>,
+    hd_padded_effects: Vec<u32>,
     /// HD values of the two UI layers (dialogue and panel), and their moved sources.
     hd_ui_values: [Vec<u32>; 2],
     hd_ui_sources: Vec<u32>,
@@ -1035,9 +1037,10 @@ impl PlayApp {
             if !self.paused && !self.machine.bus.hd_sources.is_empty() {
                 if let Some(pack) = crate::hd_pack::current() {
                     let bus = &self.machine.bus;
-                    let sources = display_sources(bus, &mut self.hd_padded);
+                    let sources = display_sources(bus, &bus.hd_sources, &mut self.hd_padded);
                     self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, sources, &mut self.hd_values);
-                    p.set_hd_values(&self.hd_values, frame_dims);
+                    let effects = display_sources(bus, &bus.hd_effects, &mut self.hd_padded_effects);
+                    p.set_hd_values(&self.hd_values, effects, frame_dims);
                 }
             }
             let result = p.present(&self.rgba, frame_dims, (size.width, size.height), &grid, self.view);
@@ -6239,6 +6242,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         hd_resolver: Default::default(),
         hd_values: Vec::new(),
         hd_padded: Vec::new(),
+        hd_padded_effects: Vec::new(),
         hd_ui_values: Default::default(),
         hd_ui_sources: Vec::new(),
         title,

@@ -1,7 +1,7 @@
 //! Pictures from outside the game, drawn over its tiles: HD packs.
 //!
 //! The PPU writes, beside each composed pixel, the tile that it comes from
-//! (`source`), when the pixel shows that tile's own color. At the end of a
+//! (`source`), and how a blend or a fade changed its color (`effect`). At the end of a
 //! frame `resolve` looks up the colors of those tiles, with the palette bank
 //! that drew them, among the cells of the pictures that mods bring, and gives
 //! for each pixel the cell of the atlas and the texel inside it. A tile drawn
@@ -29,6 +29,33 @@ pub const CELL_SHIFT: u32 = 6;
 pub const MOST_CELLS: usize = 1 << 22;
 /// First bit of the mirroring in a presenter value.
 pub const MIRROR_SHIFT: u32 = 28;
+
+/// How the screen changed the color of a pixel's tile, kept beside its source so that the
+/// presenter changes the HD picture the same way: 0 when the pixel shows the tile's own color.
+/// Kind in bits 25-26 (`EFFECT_BLEND`, `EFFECT_BRIGHTEN`, `EFFECT_DARKEN`), weight of the tile
+/// 15-19, weight of the other color 20-24, both in sixteenths, and the other color, RGB555, 0-14.
+/// A fade has only the weight of the tile, its brightness step.
+pub const EFFECT_BLEND: u32 = 1;
+pub const EFFECT_BRIGHTEN: u32 = 2;
+pub const EFFECT_DARKEN: u32 = 3;
+
+#[inline(always)]
+pub fn effect(kind: u32, weight: u32, other_weight: u32, other: u16) -> u32 {
+    kind << 25 | other_weight.min(16) << 20 | weight.min(16) << 15 | u32::from(other & 0x7fff)
+}
+
+/// `effect` applied to a color of 0.0 to 1.0 per channel, as the GBA blends.
+pub fn apply_effect(effect: u32, rgb: [f32; 3]) -> [f32; 3] {
+    let weight = (effect >> 15 & 31) as f32 / 16.0;
+    let other_weight = (effect >> 20 & 31) as f32 / 16.0;
+    let other = [0, 5, 10].map(|shift| (effect >> shift & 31) as f32 / 31.0);
+    std::array::from_fn(|i| match effect >> 25 & 3 {
+        EFFECT_BLEND => (rgb[i] * weight + other[i] * other_weight).min(1.0),
+        EFFECT_BRIGHTEN => rgb[i] + (1.0 - rgb[i]) * weight,
+        EFFECT_DARKEN => rgb[i] - rgb[i] * weight,
+        _ => rgb[i],
+    })
+}
 
 /// A transparent pixel of a cell.
 pub const CLEAR: u16 = 0x8000;

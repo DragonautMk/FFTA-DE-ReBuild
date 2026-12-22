@@ -86,6 +86,7 @@ impl Machine {
         state.bus.ffta_battle_mouse.cancel();
         state.bus.zoom_scratch = std::mem::take(&mut self.bus.zoom_scratch);
         state.bus.hd_sources = std::mem::take(&mut self.bus.hd_sources);
+        state.bus.hd_effects = std::mem::take(&mut self.bus.hd_effects);
         self.cpu = state.cpu;
         self.bus = state.bus;
         // Cached RAM decodes must never reference instructions from the old timeline.

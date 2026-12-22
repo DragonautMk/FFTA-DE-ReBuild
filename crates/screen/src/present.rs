@@ -228,6 +228,8 @@ pub struct Presenter {
     hd_layout: (u32, u32, u32),
     /// Values were uploaded for the frame being presented.
     hd_frame: bool,
+    /// Values and effects of the next frame, interleaved for the two channels of `hd_values`.
+    hd_pairs: Vec<u32>,
     config: wgpu::SurfaceConfiguration,
     /// True when the surface format is an sRGB view (only *Srgb formats
     /// were available): the shader must pre-decode its display-encoded
@@ -501,6 +503,7 @@ impl Presenter {
             hd_atlas,
             hd_layout: (0, 0, 0),
             hd_frame: false,
+            hd_pairs: Vec::new(),
             config,
             srgb_surface,
             src_size: (src_w, src_h),
@@ -566,8 +569,9 @@ impl Presenter {
         self.device_result()
     }
 
-    /// The HD values of the next frame to present, one per pixel of its `dims`.
-    pub fn set_hd_values(&mut self, values: &[u32], dims: (u32, u32)) {
+    /// The HD values of the next frame to present, one per pixel of its `dims`, and how a blend
+    /// or a fade changed each pixel (`gba_core::hd::effect`); `effects` may be empty.
+    pub fn set_hd_values(&mut self, values: &[u32], effects: &[u32], dims: (u32, u32)) {
         let (tw, th) = self.src_size;
         let (w, h) = (dims.0.min(tw), dims.1.min(th));
         if self.hd_layout.0 == 0 || values.len() < (dims.0 * dims.1) as usize || w == 0 || h == 0 {
@@ -579,8 +583,13 @@ impl Presenter {
         }
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo { texture: &self.hd_values, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            bytemuck_cast_u32(&values[..(w * h) as usize]),
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
+            {
+                let count = (w * h) as usize;
+                self.hd_pairs.clear();
+                self.hd_pairs.extend(values[..count].iter().enumerate().flat_map(|(i, v)| [*v, effects.get(i).copied().unwrap_or(0)]));
+                bytemuck_cast_u32(&self.hd_pairs)
+            },
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 8), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
         self.hd_frame = true;
@@ -1083,7 +1092,8 @@ fn hd_values_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::R32Uint,
+        // The value of the pixel, then its effect.
+        format: wgpu::TextureFormat::Rg32Uint,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     })

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-blends-fades",
+  "title": "HD pictures follow the fades and blends of the screen",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Beside the tile of each pixel the PPU keeps how a fade or a blend changed it: the brightness step, or the two weights and the game color of the other layer. Before, such pixels lost their HD picture. The window shader and the CPU compositor of runc frames apply the same change to the HD picture. A blend shows the picture of the upper layer, or of the lower one when the upper has none."
+  ],
+  "validation": [
+    "New PPU test: a brightened sprite keeps its tile with the fade step, a sprite blended over BG0 keeps its tile with both weights and the BG color, and a sprite alone has no effect; gba-core hd and ppu tests (60), screen tests with the WGSL check and recomp HD tests passed.",
+    "EUR game headless, leaving a pub: during the fade to black the striped test pictures keep replacing 1760 pixels while the screen goes from 271 to 107 of brightness, and the HD frame darkens with it.",
+    "Linux window (Xvfb, llvmpipe), same scene with the B key: mid-fade the striped barkeeper and clan funds panel darken in step with the scene."
+  ],
+  "limitations": [
+    "Blends were checked by the test only, not in a game scene.",
+    "Where two blended layers both have HD pictures, the lower one keeps its game color.",
+    "The dialogue and panel layers of the wide screen keep their own blending, without effects for HD pictures.",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/save_state.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/grid.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

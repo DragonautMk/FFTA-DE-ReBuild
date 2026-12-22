@@ -285,6 +285,9 @@ pub struct MemMap {
     /// pack asks for it; `enable_hd` allocates it.
     #[serde(skip)]
     pub hd_sources: Vec<u32>,
+    /// Beside each source, how a blend or a fade changed the pixel: see `crate::hd::effect`.
+    #[serde(skip)]
+    pub hd_effects: Vec<u32>,
     pub ffta_dialogue: crate::ffta_dialogue::DialogueState,
     /// Affine BG reference-point accumulators (bg2x, bg2y, bg3x, bg3y),
     /// 19.8 fixed point. Latched from BG2X.. at frame start and whenever
@@ -366,6 +369,7 @@ impl MemMap {
     /// Record the tile of each pixel from now on, for HD packs.
     pub fn enable_hd(&mut self, on: bool) {
         self.hd_sources = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
+        self.hd_effects = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
     }
 
     pub(crate) fn validate_state(&self, current: &Self) -> Result<(), String> {
@@ -442,6 +446,7 @@ impl MemMap {
             wide_framebuffer: vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT],
             zoom_scratch: Vec::new(),
             hd_sources: Vec::new(),
+            hd_effects: Vec::new(),
             ffta_dialogue: Default::default(),
             aff_ref: [0; 4],
             aff_dirty: [true; 2],

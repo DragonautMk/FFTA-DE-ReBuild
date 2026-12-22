@@ -154,10 +154,12 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
     mem.wide_framebuffer.copy_within(0..160 * rw, ey * rw);
     if !mem.hd_sources.is_empty() {
         // The rows that the zoom adds get their sources below, or none.
-        mem.hd_sources.copy_within(0..160 * rw, ey * rw);
-        mem.hd_sources[..ey * rw].fill(0);
         let end = rw * crate::mem::render_height();
-        mem.hd_sources[(160 + ey) * rw..end].fill(0);
+        for values in [&mut mem.hd_sources, &mut mem.hd_effects] {
+            values.copy_within(0..160 * rw, ey * rw);
+            values[..ey * rw].fill(0);
+            values[(160 + ey) * rw..end].fill(0);
+        }
     }
     if mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         mem.ffta_dialogue.extra.background.copy_within(0..160*rw,ey*rw);
@@ -453,6 +455,7 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
 
     if line == 0 && !mem.hd_sources.is_empty() {
         mem.hd_sources.fill(0);
+        mem.hd_effects.fill(0);
     }
     let mode = dispcnt & 7;
     let mut bg_lines = [[TRANSPARENT; MAX_RENDER_WIDTH]; 4];
@@ -3763,7 +3766,10 @@ fn compose(
     let mut output = [0u16; MAX_RENDER_WIDTH];
     let mut counts = std::collections::BTreeMap::new();
     let mut sources = [0u32; MAX_RENDER_WIDTH];
-    let hd = bg_sources.filter(|_| !replaced && !mem.hd_sources.is_empty()).map(|lines| (lines, &mut sources[columns.clone()]));
+    let mut effects = [0u32; MAX_RENDER_WIDTH];
+    let hd = bg_sources
+        .filter(|_| !replaced && !mem.hd_sources.is_empty())
+        .map(|lines| (lines, &mut sources[columns.clone()], &mut effects[columns.clone()]));
     let with_sources = hd.is_some();
     compose_into(
         mem,
@@ -3789,6 +3795,7 @@ fn compose(
         mem.wide_framebuffer[row * rw..(row + 1) * rw].copy_from_slice(&output[..rw]);
         if with_sources {
             mem.hd_sources[row * rw..(row + 1) * rw].copy_from_slice(&sources[..rw]);
+            mem.hd_effects[row * rw..(row + 1) * rw].copy_from_slice(&effects[..rw]);
         }
     }
     if mem.ffta_dialogue.wide_pass && mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
@@ -3835,7 +3842,7 @@ fn compose_into(
     first: usize, // buffer column of output[0]
     output: &mut [u16],
     counts: &mut std::collections::BTreeMap<u32, u32>,
-    hd: Option<(&[SrcLine; 4], &mut [u32])>,
+    hd: Option<(&[SrcLine; 4], &mut [u32], &mut [u32])>,
 ) {
     let rw = render_width();
     let ex = extra();
@@ -3904,8 +3911,9 @@ fn compose_into(
             backdrop
         };
         output.fill(color);
-        if let Some((_, sources)) = hd {
+        if let Some((_, sources, effects)) = hd {
             sources.fill(0);
+            effects.fill(0);
         }
         return;
     }
@@ -3992,18 +4000,42 @@ fn compose_into(
         let targets = if blend_mode == 1 { targets } else { 0 };
         blend_row(output, (top, top_id), (below, below_id), controls, targets, bldcnt >> 8 & 0x3f, (eva, evb));
     }
-    // A pixel takes a picture only where it shows its tile's own color, not a blend or fade.
-    if let Some((bg_sources, sources)) = hd {
-        for x in 0..width {
-            let id = top_id[x];
-            sources[x] = if output[x] != top[x] {
-                0
-            } else if id & OBJ_BIT != 0 {
+    // A pixel takes the picture of its tile, with the blend or fade that changed its color.
+    // A blend shows the picture of the upper layer, or of the lower one when the upper has none;
+    // the other layer keeps its game color.
+    if let Some((bg_sources, sources, effects)) = hd {
+        let source_of = |id: u16, x: usize| {
+            if id & OBJ_BIT != 0 {
                 rows.objects[x].source
             } else if id & 15 != 0 {
                 bg_sources[id.trailing_zeros() as usize][first + x]
             } else {
                 0
+            }
+        };
+        let fade = match blend_mode {
+            2 => Some((crate::hd::EFFECT_BRIGHTEN, brighten as fn(u16, u32) -> u16)),
+            3 => Some((crate::hd::EFFECT_DARKEN, darken as fn(u16, u32) -> u16)),
+            _ => None,
+        };
+        for x in 0..width {
+            let (shown, upper) = (output[x], top[x]);
+            let source = source_of(top_id[x], x);
+            (sources[x], effects[x]) = if shown == upper {
+                (source, 0)
+            } else if let Some((kind, _)) = fade.filter(|(_, apply)| shown == apply(upper, evy)) {
+                (source, crate::hd::effect(kind, evy, 0, 0))
+            } else if alpha && shown == alpha_blend(upper, below[x], eva, evb) {
+                let lower = source_of(below_id[x], x);
+                if source != 0 {
+                    (source, crate::hd::effect(crate::hd::EFFECT_BLEND, eva, evb, below[x]))
+                } else if lower != 0 {
+                    (lower, crate::hd::effect(crate::hd::EFFECT_BLEND, evb, eva, upper))
+                } else {
+                    (0, 0)
+                }
+            } else {
+                (0, 0)
             };
         }
     }
@@ -4740,5 +4772,61 @@ mod hd_source_tests {
         assert_eq!(at(0, 2), 1 << 31 | 2 << 3);
         assert_eq!(at(17, 1), 1 << 31 | 1 << CELL_SHIFT | 1 << 3 | 1);
         assert_eq!(at(9, 1), 0);
+    }
+
+    /// BG0 at the top left with palette 2, and over it an 8x8 sprite with OBJ palette 1.
+    fn blended_scene(bldcnt: u16, bldalpha: u16, bldy: u16) -> (MemMap, [u8; 64], [u8; 64]) {
+        let mut mem = MemMap::new(vec![0; 192]);
+        mem.enable_hd(true);
+        mem.io[0..2].copy_from_slice(&(0x1140u16).to_le_bytes());
+        mem.io[8..10].copy_from_slice(&(31u16 << 8).to_le_bytes());
+        mem.io[0x50..0x52].copy_from_slice(&bldcnt.to_le_bytes());
+        mem.io[0x52..0x54].copy_from_slice(&bldalpha.to_le_bytes());
+        mem.io[0x54..0x56].copy_from_slice(&bldy.to_le_bytes());
+        let (background, sprite) = (indices(5), indices(3));
+        put_tile(&mut mem, 0x20, &background);
+        put_tile(&mut mem, 0x1_0000, &sprite);
+        mem.vram[0xf800..0xf802].copy_from_slice(&0x2001u16.to_le_bytes());
+        for index in 1..16u16 {
+            mem.palette[(2 * 16 + index as usize) * 2..][..2].copy_from_slice(&(0x100 + index).to_le_bytes());
+            mem.palette[(256 + 16 + index as usize) * 2..][..2].copy_from_slice(&(0x200 + index).to_le_bytes());
+        }
+        for slot in 1..128 {
+            mem.oam[slot * 8..slot * 8 + 2].copy_from_slice(&0x0200u16.to_le_bytes());
+        }
+        mem.oam[0..6].copy_from_slice(&[0, 0, 0, 0, 0, 0x10]);
+        for line in 0..8 {
+            render_scanline(&mut mem, line);
+        }
+        (mem, background, sprite)
+    }
+
+    #[test]
+    fn faded_and_blended_pixels_keep_their_tile_and_say_how() {
+        use crate::hd::{effect, EFFECT_BLEND, EFFECT_BRIGHTEN};
+        let rw = render_width();
+        // Brighten the sprite by 8/16: it keeps its source, with the fade beside it.
+        let (mem, _, sprite) = blended_scene(0x0090, 0, 8);
+        let i = (0..64).find(|i| sprite[*i] != 0).unwrap();
+        let at = (i / 8) * rw + extra() + i % 8;
+        assert_ne!(mem.hd_sources[at], 0);
+        assert_eq!(mem.hd_effects[at], effect(EFFECT_BRIGHTEN, 8, 0, 0));
+        // Blend the sprite, 10/16, over BG0, 6/16.
+        let (mem, background, sprite) = blended_scene(0x0150, 10 | 6 << 8, 0);
+        let i = (0..64).find(|i| sprite[*i] != 0 && background[*i] != 0).unwrap();
+        let at = (i / 8) * rw + extra() + i % 8;
+        let under = 0x100 + u16::from(background[i]);
+        assert_ne!(mem.hd_sources[at], 0);
+        assert_eq!(mem.hd_effects[at], effect(EFFECT_BLEND, 10, 6, under));
+        // A pixel of the sprite alone shows its own color.
+        let alone = (0..64).find(|i| sprite[*i] != 0 && background[*i] == 0);
+        if let Some(i) = alone {
+            assert_eq!(mem.hd_effects[(i / 8) * rw + extra() + i % 8], 0);
+        }
+        // The effect on a color as the presenter applies it.
+        let half = crate::hd::apply_effect(effect(EFFECT_BRIGHTEN, 8, 0, 0), [0.0, 0.5, 1.0]);
+        assert_eq!(half, [0.5, 0.75, 1.0]);
+        let mixed = crate::hd::apply_effect(effect(EFFECT_BLEND, 8, 8, 0x7fff), [0.0, 0.0, 0.0]);
+        assert_eq!(mixed, [0.5, 0.5, 0.5]);
     }
 }

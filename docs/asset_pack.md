@@ -1586,8 +1586,7 @@ pictures and 8043 variants, about 77 MB:
 
 Variants that look the same as another on screen are written once: in `window_titles`, `lcd_b`
 shows the colors of `lcd_a`. Fades and flashes change the brightness of the whole screen, not the
-colors of the pictures, so they need no variant; the window does not yet draw HD pictures on
-faded pixels. `recomp runc ... --palettes FILE` writes the palette memory of the last frame, to
+colors of the pictures, so they need no variant. `recomp runc ... --palettes FILE` writes the palette memory of the last frame, to
 compare the colors of a scene with a variant.
 
 Several mods may draw the
@@ -1603,8 +1602,13 @@ show the HD pictures of their sprites, portraits included, in the window. Their 
 and letters stay at game resolution there, and `runc` frames show those panels as the 3:2 screen
 does.
 
-Not yet drawn in HD: pixels blended with another layer or faded, rotated or scaled layers, and
-the rows that a zoomed battle adds above and below the screen.
+Fades and see-through layers apply to your pictures as to the game's: a fade lightens or
+darkens your picture by the same step, and a blend mixes it with the game color of the other
+layer, by the same weights. Where both layers have an HD picture, the upper one shows it and the
+lower one gives its game color.
+
+Not yet drawn in HD: rotated or scaled layers, and the rows that a zoomed battle adds above and
+below the screen.
 
 ## Change an event
 

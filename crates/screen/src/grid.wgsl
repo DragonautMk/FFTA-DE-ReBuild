@@ -41,7 +41,8 @@ struct Params {
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> P: Params;
 // HD pictures (gba_core::hd): per frame pixel 0 or valid bit 31, mirroring
-// 28-29, atlas cell from bit 6, texel row 3-5 and column 0-2; and the atlas of cells.
+// 28-29, atlas cell from bit 6, texel row 3-5 and column 0-2, then the blend or
+// fade that changed the pixel (gba_core::hd::effect); and the atlas of cells.
 @group(0) @binding(2) var hd_values: texture_2d<u32>;
 @group(0) @binding(3) var hd_atlas: texture_2d_array<f32>;
 
@@ -49,7 +50,8 @@ struct Params {
 fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     let ip = vec2i(floor(p));
     if (ip.x < 0 || ip.y < 0 || ip.x >= i32(P.tex_w) || ip.y >= i32(P.tex_h)) { return base; }
-    let value = textureLoad(hd_values, ip, 0).r;
+    let pair = textureLoad(hd_values, ip, 0);
+    let value = pair.r;
     if ((value >> 31u) == 0u) { return base; }
     let cell = (value >> 6u) & 0x3fffffu;
     // A mirrored cell mirrors the detail inside each game pixel too.
@@ -65,7 +67,20 @@ fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     let texel = vec2f(f32(value & 7u), f32((value >> 3u) & 7u)) + inside;
     let at = vec2i(origin + min(texel * P.hd_scale, vec2f(side - 0.5)));
     let hd = textureLoad(hd_atlas, at, i32(layer), 0);
-    return mix(base, hd.rgb, hd.a);
+    return mix(base, hd_effect(pair.g, hd.rgb), hd.a);
+}
+
+// The blend or fade of the game, on a color of the picture; see gba_core::hd::apply_effect.
+fn hd_effect(effect: u32, rgb: vec3f) -> vec3f {
+    let weight = f32((effect >> 15u) & 31u) / 16.0;
+    let other_weight = f32((effect >> 20u) & 31u) / 16.0;
+    let other = vec3f(f32(effect & 31u), f32((effect >> 5u) & 31u), f32((effect >> 10u) & 31u)) / 31.0;
+    switch ((effect >> 25u) & 3u) {
+        case 1u: { return min(rgb * weight + other * other_weight, vec3f(1.0)); }
+        case 2u: { return rgb + (vec3f(1.0) - rgb) * weight; }
+        case 3u: { return rgb - rgb * weight; }
+        default: { return rgb; }
+    }
 }
 
 struct VsOut {
