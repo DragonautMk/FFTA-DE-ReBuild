@@ -1607,8 +1607,8 @@ darkens your picture by the same step, and a blend mixes it with the game color 
 layer, by the same weights. Where both layers have an HD picture, the upper one shows it and the
 lower one gives its game color.
 
-Not yet drawn in HD: rotated or scaled layers, and the rows that a zoomed battle adds above and
-below the screen.
+The rows that a zoomed battle adds above and below the screen get HD pictures as well. Not yet
+drawn in HD: rotated or scaled layers.
 
 ## Change an event
 

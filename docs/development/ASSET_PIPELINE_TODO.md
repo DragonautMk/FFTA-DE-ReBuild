@@ -328,7 +328,8 @@ Here the GBA limits go away. Choose each one when its assets exist.
         seen in a Linux window with a 4x portrait.
   - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
   - [x] Blended or faded pixels, with the same fade or blend applied to the HD picture.
-  - [ ] Affine layers, rows added by the zoom; frames and letters of moved panels.
+  - [x] Rows added by the battle zoom, on the serial and the parallel (Android) path.
+  - [ ] Affine layers; frames and letters of moved panels.
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
   - [ ] Windows window, CPU scaling fallback, cost per frame.

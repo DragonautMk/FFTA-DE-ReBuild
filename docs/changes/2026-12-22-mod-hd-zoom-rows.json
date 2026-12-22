@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-zoom-rows",
+  "title": "HD pictures in the rows that the battle zoom adds",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows",
+    "Android"
+  ],
+  "changes": [
+    "The parallel zoom lanes (Android) now record the tile and the effect of each pixel of the added rows, like the serial path, so HD pictures also cover the rows above and below the screen there.",
+    "runc --out writes the whole zoomed frame, added rows included, so the HD frame of a zoomed battle can be checked headless."
+  ],
+  "validation": [
+    "The parallel-versus-serial zoom test now also compares tiles and effects with HD on, for four blend settings, with and without the parallel-ppu feature; gba-core HD tests passed.",
+    "EUR game headless, zoomed battle (FFTA_ZOOM_LEVEL=3, 340x228 frame) with every map picture striped: the added top rows are replaced like the rest of the map (52827 of 55619 tiled pixels)."
+  ],
+  "limitations": [
+    "The parallel path was checked by the test only, not on an Android device.",
+    "Rotated or scaled layers still have no HD pictures."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/save_state.rs",
+    "crates/recomp/src/main.rs",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

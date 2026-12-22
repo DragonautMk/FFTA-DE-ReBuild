@@ -243,6 +243,16 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
     let (world, background) = scratch.split_at_mut(2*ey*rw);
     let (even, odd) = world.split_at_mut(ey * rw);
     let (bg_even,bg_odd) = if stats {let (a,b)=background.split_at_mut(ey*rw);(Some(a),Some(b))}else{(None,None)};
+    // With HD packs, each lane also writes the tile and the effect of its pixels.
+    let hd = !mem.hd_sources.is_empty();
+    let mut hd_scratch = std::mem::take(&mut mem.zoom_hd_scratch);
+    hd_scratch.resize(if hd { 4 * ey * rw } else { 0 }, 0);
+    let (hd_even, hd_odd) = if hd {
+        let (even, odd) = hd_scratch.split_at_mut(2 * ey * rw);
+        (Some(even.split_at_mut(ey * rw)), Some(odd.split_at_mut(ey * rw)))
+    } else {
+        (None, None)
+    };
     #[cfg(feature = "parallel-ppu")]
     {
         static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
@@ -265,13 +275,13 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
         if let Some(pool) = pool {
             pool.install(|| {
                 rayon::join(
-                    || render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even),
-                    || render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd),
+                    || render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even, hd_even),
+                    || render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd, hd_odd),
                 )
             });
         } else {
-            render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even);
-            render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd);
+            render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even, hd_even);
+            render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd, hd_odd);
         }
     }
     #[cfg(not(feature = "parallel-ppu"))]
@@ -284,9 +294,9 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
             if let Some(cpu) = worker_cpu {
                 pin_zoom_worker(cpu);
             }
-            render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even)
+            render_zoom_lane(snapshot, dispcnt, ey, rw, 0, even, bg_even, hd_even)
         });
-        render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd);
+        render_zoom_lane(snapshot, dispcnt, ey, rw, 1, odd, bg_odd, hd_odd);
     });
     for row in 0..2 * ey {
         let source = ((row & 1) * ey + row / 2) * rw;
@@ -294,8 +304,16 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
         mem.wide_framebuffer[destination * rw..(destination + 1) * rw]
             .copy_from_slice(&world[source..source + rw]);
         if stats {mem.ffta_dialogue.extra.background[destination*rw..(destination+1)*rw].copy_from_slice(&background[source..source+rw]);}
+        if hd {
+            // Lane `l` keeps its sources at `2 * l * ey * rw` and its effects right after.
+            let lane = (row & 1) * 2 * ey * rw + (row / 2) * rw;
+            let range = destination * rw..(destination + 1) * rw;
+            mem.hd_sources[range.clone()].copy_from_slice(&hd_scratch[lane..lane + rw]);
+            mem.hd_effects[range].copy_from_slice(&hd_scratch[lane + ey * rw..lane + ey * rw + rw]);
+        }
     }
     mem.zoom_scratch = scratch;
+    mem.zoom_hd_scratch = hd_scratch;
 }
 // Newly spawned short tasks can otherwise finish on an efficiency core before
 // Android's scheduler has time to migrate them. Use one of the two fastest
@@ -355,8 +373,10 @@ fn render_zoom_lane(
     lane: usize,
     output: &mut [u16],
     mut raw_background: Option<&mut [u16]>,
+    mut hd: Option<(&mut [u32], &mut [u32])>,
 ) {
     let mut counts = std::collections::BTreeMap::new();
+    let mut sources: Option<Box<[SrcLine; 4]>> = hd.as_ref().map(|_| Box::new([[0; MAX_RENDER_WIDTH]; 4]));
     let mut backgrounds = [[TRANSPARENT; MAX_RENDER_WIDTH]; 4];
     let mut objects = [OBJ_EMPTY; MAX_RENDER_WIDTH];
     let mut window = [false; MAX_RENDER_WIDTH];
@@ -372,7 +392,11 @@ fn render_zoom_lane(
         for bg in 0..4 {
             if dispcnt & (0x100 << bg) != 0 {
                 backgrounds[bg][..rw].fill(TRANSPARENT);
-                render_text_bg(mem, bg, line, &mut backgrounds[bg]);
+                let source = sources.as_deref_mut().map(|lines| {
+                    lines[bg][..rw].fill(0);
+                    &mut lines[bg]
+                });
+                render_text_bg_src(mem, bg, line, &mut backgrounds[bg], source);
                 used[bg] = true;
             }
         }
@@ -395,7 +419,14 @@ fn render_zoom_lane(
             0,
             row,
             &mut counts,
-            None,
+            match (sources.as_deref(), hd.as_mut()) {
+                (Some(lines), Some((tiles, effects))) => Some((
+                    lines,
+                    &mut tiles[index * rw..(index + 1) * rw],
+                    &mut effects[index * rw..(index + 1) * rw],
+                )),
+                _ => None,
+            },
         );
         if let Some(bg) = raw_background.as_deref_mut() {
             compose_background_raw(mem,dispcnt,line,&backgrounds,&used,&window,&mut bg[index*rw..(index+1)*rw]);
@@ -4691,22 +4722,33 @@ mod parallel_zoom_tests {
             }
         }
         let original = mem.wide_framebuffer.clone();
-        for blend in [0u16, 0x3f41, 0x3fff, 0x3f9f] {
+        // Without and with HD packs: the lanes must also give the same tiles and effects.
+        for hd in [false, true] {
+          mem.enable_hd(hd);
+          for blend in [0u16, 0x3f41, 0x3fff, 0x3f9f] {
             mem.io[0x50..0x52].copy_from_slice(&blend.to_le_bytes());
             mem.io[0x52..0x54].copy_from_slice(&0x0808u16.to_le_bytes());
             mem.io[0x54..0x56].copy_from_slice(&7u16.to_le_bytes());
             mem.wide_framebuffer.copy_from_slice(&original);
+            let before = (mem.hd_sources.clone(), mem.hd_effects.clone());
             set_parallel_zoom(false);
             render_ffta_zoom_rows(&mut mem);
             let expected = mem.wide_framebuffer.clone();
+            let (sources, effects) = (mem.hd_sources.clone(), mem.hd_effects.clone());
             let hardware = mem.framebuffer.clone();
             let oam = mem.oam.clone();
             mem.wide_framebuffer.copy_from_slice(&original);
+            (mem.hd_sources, mem.hd_effects) = before;
             set_parallel_zoom(true);
             render_ffta_zoom_rows(&mut mem);
             assert_eq!(mem.wide_framebuffer, expected, "blend {blend:04x}");
+            assert!(mem.hd_sources == sources && mem.hd_effects == effects, "HD of blend {blend:04x}");
+            if hd {
+                assert!(sources.iter().any(|&s| s != 0), "the zoom rows have tiles");
+            }
             assert_eq!(mem.framebuffer, hardware);
             assert_eq!(mem.oam, oam);
+          }
         }
         set_parallel_zoom(cfg!(target_os = "android"));
         crate::mem::set_extra(0);

@@ -4000,11 +4000,13 @@ fn write_wav(path: &str, samples: &[i16], rate: u32, channels: u16) -> Result<()
 fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
     let Some(path) = path else { return Ok(()) };
     let width = gba_core::mem::render_width();
-    let mut ppm = format!("P6\n{width} 160\n255\n").into_bytes();
-    let pixels = if gba_core::mem::extra() == 0 {
+    // With a zoomed battle, also the rows that the zoom adds above and below.
+    let height = if gba_core::ppu::ffta_zoom_rows_ready(&m.bus) { gba_core::mem::render_height() } else { 160 };
+    let mut ppm = format!("P6\n{width} {height}\n255\n").into_bytes();
+    let pixels = if gba_core::mem::extra() == 0 && height == 160 {
         &m.bus.framebuffer[..]
     } else {
-        &m.bus.wide_framebuffer[..width * 160]
+        &m.bus.wide_framebuffer[..width * height]
     };
     for &px in pixels {
         let r = (px & 31) as u8;
@@ -4015,8 +4017,7 @@ fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
     std::fs::write(&path, &ppm).map_err(|e| format!("{path}: {e}"))?;
     // With HD pictures, also the frame as they draw it.
     if let Some(pack) = hd_pack::current().filter(|_| !m.bus.hd_sources.is_empty()) {
-        let height = 160;
-        let header = format!("P6\n{width} 160\n255\n").len();
+        let header = format!("P6\n{width} {height}\n255\n").len();
         let frame: Vec<[u8; 3]> = ppm[header..].chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
         let mut values = Vec::new();
         let found = gba_core::hd::Resolver::default().resolve(&pack.tiles, &m.bus.vram, &m.bus.palette, &m.bus.hd_sources[..width * height], &mut values);

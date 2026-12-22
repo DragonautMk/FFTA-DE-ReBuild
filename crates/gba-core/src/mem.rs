@@ -281,6 +281,9 @@ pub struct MemMap {
     pub wide_framebuffer: Vec<u16>,
     #[serde(skip)]
     pub(crate) zoom_scratch: Vec<u16>,
+    /// Tiles and effects of the zoom rows that the parallel lanes draw, with HD packs.
+    #[serde(skip)]
+    pub(crate) zoom_hd_scratch: Vec<u32>,
     /// HD packs: the tile of each pixel of `wide_framebuffer`, see `hd::source`. Empty when no
     /// pack asks for it; `enable_hd` allocates it.
     #[serde(skip)]
@@ -445,6 +448,7 @@ impl MemMap {
             framebuffer: vec![0; VISIBLE_WIDTH * VISIBLE_SCANLINES as usize],
             wide_framebuffer: vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT],
             zoom_scratch: Vec::new(),
+            zoom_hd_scratch: Vec::new(),
             hd_sources: Vec::new(),
             hd_effects: Vec::new(),
             ffta_dialogue: Default::default(),
