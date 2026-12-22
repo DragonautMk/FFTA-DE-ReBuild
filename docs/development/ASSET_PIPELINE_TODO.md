@@ -330,7 +330,7 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Blended or faded pixels, with the same fade or blend applied to the HD picture.
   - [x] Rows added by the battle zoom, on the serial and the parallel (Android) path.
   - [x] Window frames of moved panels, with their lengthened backing and fades or blends (letters cannot be matched).
-  - [ ] Affine layers.
+  - [x] Affine layers: sprites and backgrounds name the texel they sample (detail inside a texel not transformed).
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
   - [ ] Windows window, CPU scaling fallback, cost per frame.

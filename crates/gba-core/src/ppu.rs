@@ -511,14 +511,14 @@ pub fn render_scanline(mem: &mut MemMap, line: usize) {
                 }
             }
             if dispcnt & 0x400 != 0 {
-                render_affine_bg(mem, 2, &mut bg_lines[2]);
+                render_affine_bg(mem, 2, &mut bg_lines[2], sources.as_deref_mut().map(|lines| &mut lines[2]));
                 bg_used[2] = true;
             }
         }
         2 => {
             for bg in 2..4 {
                 if dispcnt & (0x100 << bg) != 0 {
-                    render_affine_bg(mem, bg, &mut bg_lines[bg]);
+                    render_affine_bg(mem, bg, &mut bg_lines[bg], sources.as_deref_mut().map(|lines| &mut lines[bg]));
                     bg_used[bg] = true;
                 }
             }
@@ -3229,7 +3229,9 @@ fn render_text_bg_hardware_src(
 
 // ---- affine backgrounds ----
 
-fn render_affine_bg(mem: &MemMap, bg: usize, out: &mut Line) {
+/// A rotated or scaled background line; with `src`, also the tile of each pixel. The HD
+/// picture then shows the texel that the pixel samples, its detail not turned with the layer.
+fn render_affine_bg(mem: &MemMap, bg: usize, out: &mut Line, mut src: Option<&mut SrcLine>) {
     let cnt = io16(mem, 0x08 + bg * 2);
     let char_base = ((cnt >> 2) & 3) as usize * 0x4000;
     let screen_base = ((cnt >> 8) & 0x1F) as usize * 0x800;
@@ -3255,7 +3257,10 @@ fn render_affine_bg(mem: &MemMap, bg: usize, out: &mut Line) {
     let mut fx = mem.aff_ref[ref_base].wrapping_sub(pa.wrapping_mul(extra() as i32));
     let mut fy = mem.aff_ref[ref_base + 1].wrapping_sub(pc.wrapping_mul(extra() as i32));
 
-    for out_px in out[..render_width()].iter_mut() {
+    if let Some(src) = src.as_deref_mut() {
+        src[..render_width()].fill(0);
+    }
+    for (x, out_px) in out[..render_width()].iter_mut().enumerate() {
         let mut tx = fx >> 8;
         let mut ty = fy >> 8;
         fx = fx.wrapping_add(pa);
@@ -3281,6 +3286,9 @@ fn render_affine_bg(mem: &MemMap, bg: usize, out: &mut Line) {
         *out_px = if color_idx == 0 {
             TRANSPARENT
         } else {
+            if let Some(src) = src.as_deref_mut() {
+                src[x] = crate::hd::source(char_base + tile * 64, 0, true, tx % 8, ty % 8, false, false);
+            }
             pal16(mem, color_idx)
         };
     }
@@ -4910,6 +4918,40 @@ mod hd_source_tests {
         assert_eq!(at(0, 2), 1 << 31 | 2 << 3);
         assert_eq!(at(17, 1), 1 << 31 | 1 << CELL_SHIFT | 1 << 3 | 1);
         assert_eq!(at(9, 1), 0);
+    }
+
+    #[test]
+    fn rotated_and_scaled_backgrounds_name_the_texel_they_sample() {
+        for pa in [0x100u16, 0x80] {
+            let mut mem = MemMap::new(vec![0; 192]);
+            mem.enable_hd(true);
+            let rw = render_width();
+            // Mode 2 with BG2: 8bpp tiles from 0, map of 16x16 bytes at screen block 31.
+            mem.io[0..2].copy_from_slice(&0x0402u16.to_le_bytes());
+            mem.io[0x0c..0x0e].copy_from_slice(&(31u16 << 8).to_le_bytes());
+            for (offset, value) in [(0x20, pa), (0x22, 0), (0x24, 0), (0x26, 0x100)] {
+                mem.io[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+            }
+            let tile: [u8; 64] = std::array::from_fn(|i| (i % 15 + 1) as u8);
+            mem.vram[64..128].copy_from_slice(&tile);
+            mem.vram[0xf800..0xf800 + 256].fill(1);
+            for index in 1..16u16 {
+                mem.palette[index as usize * 2..][..2].copy_from_slice(&(0x300 + index).to_le_bytes());
+            }
+            for line in 0..8 {
+                render_scanline(&mut mem, line);
+            }
+            let mut tiles = HdTiles::default();
+            assert_eq!(tiles.add(&colors(&tile, |i| 0x300 + i as u16)), Some(0));
+            let mut out = Vec::new();
+            let found = Resolver::default().resolve(&tiles, &mem.vram, &mem.palette, &mem.hd_sources[..8 * rw], &mut out);
+            assert!(found.replaced > 0 && found.replaced == found.pixels, "{found:?}");
+            // Screen column x samples texel x * pa / 256 of the tile.
+            for (x, y) in [(0, 0), (3, 2), (7, 5), (12, 6)] {
+                let u = (x * pa as usize / 256) % 8;
+                assert_eq!(out[y * rw + extra() + x], 1 << 31 | (y as u32) << 3 | u as u32, "pa {pa:x} at ({x}, {y})");
+            }
+        }
     }
 
     /// BG0 at the top left with palette 2, and over it an 8x8 sprite with OBJ palette 1.

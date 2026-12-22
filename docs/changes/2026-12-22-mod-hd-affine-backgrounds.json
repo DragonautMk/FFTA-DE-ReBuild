@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-affine-backgrounds",
+  "title": "HD pictures on rotated or scaled backgrounds",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows",
+    "Android"
+  ],
+  "changes": [
+    "Rotated or scaled backgrounds (modes 1 and 2) now record the 8bpp tile and texel of each pixel, as rotated or scaled sprites already did, so HD pictures replace them too. The detail inside a texel is drawn upright and at the screen pixel's size."
+  ],
+  "validation": [
+    "New PPU test: an affine BG2 at scale 1 and 2 names, for each screen column, the texel that it samples, and every pixel resolves to the picture of its tile; gba-core ppu and hd tests passed.",
+    "Survey of 37 saved EUR scenes (battles, menus, towns, world map): all use mode 0 backgrounds and one has an affine sprite, a shrunk orb, which the striped test pack already replaces."
+  ],
+  "limitations": [
+    "No game scene with an affine background was found to check it in game.",
+    "The detail inside each texel is not turned or scaled with the layer."
+  ],
+  "files": [
+    "crates/gba-core/src/ppu.rs",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

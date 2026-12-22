@@ -1608,8 +1608,10 @@ darkens your picture by the same step, and a blend mixes it with the game color 
 layer, by the same weights. Where both layers have an HD picture, the upper one shows it and the
 lower one gives its game color.
 
-The rows that a zoomed battle adds above and below the screen get HD pictures as well. Not yet
-drawn in HD: rotated or scaled layers.
+The rows that a zoomed battle adds above and below the screen get HD pictures as well, and so do
+rotated or scaled sprites and backgrounds: each pixel shows the part of your picture for the texel
+that it samples. The detail inside a texel is not turned or scaled with the layer, which shows on
+a picture shrunk or turned a lot; the game rarely does either.
 
 ## Change an event
 
