@@ -855,12 +855,25 @@ fn begin_dialogue_frame(mem: &mut MemMap) {
 }
 
 /// Immutable native planes shared only within a scanline, never across guest writes.
-struct UiBgRow<'a> { text: Line, backing: Line, sprites: Option<&'a [RowSprite]> }
+struct UiBgRow<'a> {
+    text: Line, backing: Line, sprites: Option<&'a [RowSprite]>,
+    /// With HD pictures, the tiles of `text` and `backing`.
+    sources: Option<Box<[SrcLine; 2]>>,
+}
 impl UiBgRow<'_> {
+    fn empty()->Self {
+        Self {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None,sources:None}
+    }
     fn new(mem:&MemMap,line:usize,used:&[bool;4],enabled:bool)->Self {
-        let mut rows=Self {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
-        if enabled && used[2] {render_text_bg_hardware(mem,2,line,&mut rows.text,0,240);}
-        if enabled && used[3] {render_text_bg_hardware(mem,3,line,&mut rows.backing,0,240);}
+        let mut rows=Self::empty();
+        let mut sources=(enabled && !mem.hd_sources.is_empty()).then(||Box::new([[0;MAX_RENDER_WIDTH];2]));
+        let [text,backing]=match sources.as_deref_mut() {
+            Some([a,b])=>[Some(a),Some(b)],
+            None=>[None,None],
+        };
+        if enabled && used[2] {render_text_bg_hardware_src(mem,2,line,&mut rows.text,0,240,text);}
+        if enabled && used[3] {render_text_bg_hardware_src(mem,3,line,&mut rows.backing,0,240,backing);}
+        rows.sources=sources;
         rows
     }
 }
@@ -954,8 +967,14 @@ static CLEAR_UI_ROW:[crate::ffta_dialogue::UiPixel;crate::ffta_dialogue::LAYER_W
 /// flat part repeated over the gap.
 fn place_backing(backing:&Line,placement:&crate::ffta_dialogue::Placement,stretch:bool)
     ->[u16;crate::ffta_dialogue::LAYER_WIDTH] {
+    place_row(backing,placement,stretch,TRANSPARENT)
+}
+
+/// `place_backing` for any value of each column, such as the tiles of HD pictures.
+fn place_row<T:Copy>(backing:&[T;MAX_RENDER_WIDTH],placement:&crate::ffta_dialogue::Placement,stretch:bool,empty:T)
+    ->[T;crate::ffta_dialogue::LAYER_WIDTH] {
     use crate::ffta_dialogue::{LAYER_WIDTH,LAYER_INSET};
-    let mut placed=[TRANSPARENT;LAYER_WIDTH];
+    let mut placed=[empty;LAYER_WIDTH];
     let length=placement.length_pixels;
     let shift=if placement.right {length}else{-length};
     // Layer columns which show backing columns `from..to`.
@@ -1030,8 +1049,8 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
             if extra_panel {&mut mem.ffta_dialogue.extra.backing}else{&mut mem.ffta_dialogue.backing}
         }else if extra_panel {&mut mem.ffta_dialogue.extra.pixels}else{&mut mem.ffta_dialogue.pixels};
         dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(&CLEAR_UI_ROW);
-        if !background_only && !mem.hd_sources.is_empty() {
-            put_ui_sources(mem,extra_panel,line,&[0;LAYER_WIDTH]);
+        if !mem.hd_sources.is_empty() {
+            put_ui_sources(mem,extra_panel,background_only,line,&[0;LAYER_WIDTH],&[0;LAYER_WIDTH]);
         }
         return;
     }
@@ -1052,6 +1071,13 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
     let stretch=!mem.ffta_dialogue.town_layout && !mem.ffta_dialogue.shop_layout
         && mem.ffta_dialogue.extra.kind!=crate::ffta_dialogue::PanelKind::Notice;
     let placed=if ui_mask!=0 {place_backing(backing,&placement,stretch)}else{[TRANSPARENT;LAYER_WIDTH]};
+    // With HD pictures: the tiles of the text and of the placed backing.
+    let hd=!mem.hd_sources.is_empty();
+    let no_tiles=[0u32;MAX_RENDER_WIDTH];
+    let (text_tiles,placed_tiles)=match rows.sources.as_deref() {
+        Some([text,backing]) if hd && ui_mask!=0=>(text,place_row(backing,&placement,stretch,0)),
+        _=>(&no_tiles,[0;LAYER_WIDTH]),
+    };
     let dst=match (background_only,extra_panel) {
         (true,true)=>&mut mem.ffta_dialogue.extra.backing,
         (true,false)=>&mut mem.ffta_dialogue.backing,
@@ -1059,9 +1085,9 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
         (false,false)=>&mut mem.ffta_dialogue.pixels,
     };
     let mut dst=std::mem::take(dst);
-    // With HD pictures: the tile of each portrait pixel that the layer shows as it is.
-    let hd=!background_only && !mem.hd_sources.is_empty();
+    // With HD pictures: the tile of each pixel and how a fade or blend changed it.
     let mut sources=[0u32;LAYER_WIDTH];
+    let mut effects=[0u32;LAYER_WIDTH];
     let row=&mut dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH];
     if SKIP_EMPTY {row.copy_from_slice(&CLEAR_UI_ROW);}
     // Text and backing stay within the native columns plus the dialogue length.
@@ -1119,6 +1145,11 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
                 3 if effect=>UiPixel::opaque(darken(fc,evy)),
                 _=>UiPixel::opaque(fc),
             };
+            let mut change=match mode {
+                2 if effect=>crate::hd::effect(crate::hd::EFFECT_BRIGHTEN,evy,0,0),
+                3 if effect=>crate::hd::effect(crate::hd::EFFECT_DARKEN,evy,0,0),
+                _=>0,
+            };
             if semi || (effect && mode==1) {
                 let below=if obj_first {front}else{front.and_then(|(_,_,_,next)|visible(next))};
                 let before=|priority:u8| below.is_none_or(|(_,_,other,_)|priority<=other);
@@ -1129,10 +1160,18 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
                 if bld&(0x100<<sl)!=0 {
                     pixel=if ours {UiPixel::opaque(alpha_blend(fc,sc,eva as u32,evb as u32))}
                         else {UiPixel {color:fc,eva,evb}};
+                    // Blended with the world, the layer keeps the weights in the pixel.
+                    change=if ours {crate::hd::effect(crate::hd::EFFECT_BLEND,eva as u32,evb as u32,sc)}else{0};
                 }
             }
-            if hd && obj_first && pixel==UiPixel::opaque(obj.color) {
-                sources[cx]=obj.source;
+            if hd {
+                sources[cx]=match fl {
+                    4=>obj.source,
+                    2=>text_tiles[x as usize],
+                    3=>placed_tiles[cx],
+                    _=>0,
+                };
+                if sources[cx]!=0 {effects[cx]=change;}
             }
             row[cx]=pixel;
             continue;
@@ -1197,17 +1236,22 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
         (false,false)=>&mut mem.ffta_dialogue.pixels,
     }=dst;
     if hd {
-        put_ui_sources(mem,extra_panel,line,&sources);
+        put_ui_sources(mem,extra_panel,background_only,line,&sources,&effects);
     }
 }
 
-/// Store one row of HD sources of a UI layer.
-fn put_ui_sources(mem:&mut MemMap,extra_panel:bool,line:usize,row:&[u32;crate::ffta_dialogue::LAYER_WIDTH]) {
+/// Store one row of HD tiles and effects of a UI layer, or of its backing.
+fn put_ui_sources(mem:&mut MemMap,extra_panel:bool,background_only:bool,line:usize,
+    row:&[u32;crate::ffta_dialogue::LAYER_WIDTH],effects:&[u32;crate::ffta_dialogue::LAYER_WIDTH]) {
     use crate::ffta_dialogue::{LAYER_WIDTH,LAYER_HEIGHT};
-    let sources=if extra_panel {&mut mem.ffta_dialogue.extra.sources}else{&mut mem.ffta_dialogue.sources};
-    sources.resize(LAYER_WIDTH*LAYER_HEIGHT,0);
-    if line<LAYER_HEIGHT {
-        sources[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(row);
+    let tiles=if extra_panel {&mut mem.ffta_dialogue.extra.hd}else{&mut mem.ffta_dialogue.hd};
+    let (sources,changes)=if background_only {(&mut tiles.backing_sources,&mut tiles.backing_effects)}
+        else {(&mut tiles.sources,&mut tiles.effects)};
+    for (values,row) in [(sources,row),(changes,effects)] {
+        values.resize(LAYER_WIDTH*LAYER_HEIGHT,0);
+        if line<LAYER_HEIGHT {
+            values[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(row);
+        }
     }
 }
 
@@ -1278,7 +1322,7 @@ mod ui_window_row_tests {
         actual.bus.ffta_dialogue.pixels.resize(LAYER_WIDTH*160,Default::default());
         let mut reference=crate::Machine::new(vec![0;192]);reference.load_state(&actual.save_state().unwrap()).unwrap();
         let backgrounds=[[TRANSPARENT;MAX_RENDER_WIDTH];4];let objects=[OBJ_EMPTY;MAX_RENDER_WIDTH];
-        let window=[false;MAX_RENDER_WIDTH];let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
+        let window=[false;MAX_RENDER_WIDTH];let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None,sources:None};
         capture_dialogue_part::<false,true>(&mut actual.bus,0,37,&backgrounds,&[false;4],&objects,&window,false,false,&rows);
         capture_dialogue_part::<false,false>(&mut reference.bus,0,37,&backgrounds,&[false;4],&objects,&window,false,false,&rows);
         assert!(actual.save_state().unwrap()==reference.save_state().unwrap());
@@ -1362,12 +1406,64 @@ mod dialogue_layout_tests {
         m
     }
     #[test]
+    fn ui_text_and_backing_keep_their_tiles_and_effects_for_hd_pictures() {
+        use crate::ffta_dialogue::{LAYER_WIDTH,LAYER_INSET,PanelKind,UiPixel};
+        use crate::hd::{effect,EFFECT_BLEND,EFFECT_DARKEN};
+        crate::mem::set_extra(164);crate::mem::set_extra_y(0);
+        let backgrounds=[[TRANSPARENT;MAX_RENDER_WIDTH];4];
+        let window=[false;MAX_RENDER_WIDTH];
+        let objects=[OBJ_EMPTY;MAX_RENDER_WIDTH];
+        // Tiles say which plane and column they come from.
+        const TEXT:u32=0x8001_0000;const BACKING:u32=0x8002_0000;
+        let mut rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None,
+            sources:Some(Box::new([[0;MAX_RENDER_WIDTH];2]))};
+        let tiles=rows.sources.as_deref_mut().unwrap();
+        for x in 0..240 {
+            rows.backing[x]=0x03e0;tiles[1][x]=BACKING|x as u32;
+            if x%5==0 {rows.text[x]=31;tiles[0][x]=TEXT|x as u32;}
+        }
+        for (mode,blend_target) in [(3u16,0u16),(1,0x0800)] {
+            for backing in [false,true] {
+                let mut m=stats_scene();m.enable_hd(true);
+                m.ffta_dialogue.extra.kind=PanelKind::Actions;
+                for (offset,value) in [(8,3u16),(10,3),(12,0),(14,1),(0x48,0x3f3f),(0x4a,0x3f3f),
+                    (0x50,0x000c|(mode<<6)|blend_target),(0x52,0x0808),(0x54,8)] {
+                    m.io[offset..offset+2].copy_from_slice(&value.to_le_bytes());
+                }
+                for pixels in [&mut m.ffta_dialogue.pixels,&mut m.ffta_dialogue.backing] {pixels.resize(LAYER_WIDTH*160,UiPixel::default());}
+                capture_dialogue_part::<true,true>(&mut m,0x0f40,104,&backgrounds,&[true;4],&objects,&window,false,backing,&rows);
+                let (pixels,tiles,effects)=if backing {(&m.ffta_dialogue.backing,&m.ffta_dialogue.hd.backing_sources,&m.ffta_dialogue.hd.backing_effects)}
+                    else {(&m.ffta_dialogue.pixels,&m.ffta_dialogue.hd.sources,&m.ffta_dialogue.hd.effects)};
+                let at=104*LAYER_WIDTH;
+                let mut seen=[0;2];
+                for cx in 0..LAYER_WIDTH {
+                    let (pixel,tile,change)=(pixels[at+cx],tiles[at+cx],effects[at+cx]);
+                    if tile==0 {continue;}
+                    let text=tile&!0xffff==TEXT;
+                    seen[usize::from(!text)]+=1;
+                    let color=if text {31}else{0x03e0};
+                    if text {assert_eq!(tile&0xffff,(cx as i32-LAYER_INSET) as u32);}
+                    let expected=match mode {
+                        3=>(UiPixel::opaque(darken(color,8)),effect(EFFECT_DARKEN,8,0,0)),
+                        // Text blends with the backing below it, in the same layer.
+                        _ if text=>(UiPixel::opaque(alpha_blend(31,0x03e0,8,8)),effect(EFFECT_BLEND,8,8,0x03e0)),
+                        _=>(pixel,0),
+                    };
+                    assert_eq!((pixel,change),expected,"mode {mode} backing {backing} column {cx}");
+                }
+                assert!(seen[1]>0,"backing tiles, mode {mode} backing {backing}");
+                assert!(backing || seen[0]>0,"text tiles, mode {mode}");
+            }
+        }
+        crate::mem::set_extra(0);
+    }
+    #[test]
     fn mixed_ui_rows_clear_world_only_pixels_and_preserve_portraits_and_blending() {
         use crate::ffta_dialogue::{LAYER_WIDTH,PanelKind,UiPixel};
         crate::mem::set_extra(164);crate::mem::set_extra_y(0);
         let backgrounds=[[0x7c00u16;MAX_RENDER_WIDTH];4];
         let window=std::array::from_fn(|x|x%11==0);
-        let mut rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
+        let mut rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None,sources:None};
         for x in 0..240 {
             if x%17==0 {rows.text[x]=31;}
             if x%29==0 {rows.backing[x]=0x03e0;}
@@ -1411,7 +1507,7 @@ mod dialogue_layout_tests {
         let backgrounds=[[0x03e0u16;MAX_RENDER_WIDTH];4];
         let objects=[ObjPixel {color:31,priority:0,semi:true,..OBJ_EMPTY};MAX_RENDER_WIDTH];
         let window=std::array::from_fn(|x|x%5==0);
-        let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None};
+        let rows=UiBgRow {text:[TRANSPARENT;MAX_RENDER_WIDTH],backing:[TRANSPARENT;MAX_RENDER_WIDTH],sprites:None,sources:None};
         for kind in [PanelKind::Stats,PanelKind::Actions,PanelKind::Notice] {
             for extra in [false,true] {for backing in [false,true] {for mode in 0..4u16 {
                 let mut actual=crate::Machine::new(vec![0;192]);actual.bus=scene(false);

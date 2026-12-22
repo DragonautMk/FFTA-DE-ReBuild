@@ -84,9 +84,9 @@ pub struct DialogueState {
     pub laws_layout: bool,
     pub extra: Panel,
     pub pixels: Vec<UiPixel>,
-    /// With HD pictures, the tile of each pixel of `pixels` (`crate::hd::source`), or 0.
+    /// With HD pictures, the tile and the effect of each pixel of `pixels` and `backing`.
     #[serde(skip)]
-    pub sources: Vec<u32>,
+    pub hd: UiTiles,
     pub(crate) anchor_bounds: Option<(usize, usize)>,
     /// Exact desktop crop zoom; zero uses render-height fallback for other runners.
     pub view_zoom: f32,
@@ -160,6 +160,17 @@ mod tests {
 pub const LAYER_WIDTH: usize = 480;
 pub const LAYER_HEIGHT: usize = 160;
 pub const LAYER_INSET: i32 = 120;
+
+/// With HD pictures, for each pixel of a UI layer and of its backing: the tile
+/// (`crate::hd::source`) and the fade or blend applied to it (`crate::hd::effect`), or 0.
+/// A pixel blended with the world below keeps its weights in its `UiPixel` instead.
+#[derive(Default, Clone, Debug)]
+pub struct UiTiles {
+    pub sources: Vec<u32>,
+    pub effects: Vec<u32>,
+    pub backing_sources: Vec<u32>,
+    pub backing_effects: Vec<u32>,
+}
 
 /// PPU arithmetic, including its rounding and six-bit green lane.
 /// Transparent pixels have eva=0, evb=16. No encoded-color alpha approximation.
@@ -292,9 +303,9 @@ pub struct Panel {
     pub kind: PanelKind,
     pub bounds: Option<[i32; 4]>,
     pub pixels: Vec<UiPixel>,
-    /// With HD pictures, the tile of each pixel of `pixels` (`crate::hd::source`), or 0.
+    /// With HD pictures, the tile and the effect of each pixel of `pixels` and `backing`.
     #[serde(skip)]
-    pub sources: Vec<u32>,
+    pub hd: UiTiles,
 }
 impl Panel {
     pub fn active(&self) -> bool {
@@ -371,21 +382,49 @@ fn panel_distance(pixels:&[UiPixel],backing:&[UiPixel],length:f32)->Option<i32> 
     Some(((bounds[2]-bounds[0]) as f32*(length.clamp(1.,2.)-1.)).round() as i32)
 }
 
-/// The HD sources of a panel's pixels, moved as `pack_panel` moves the pixels.
-pub fn pack_panel_sources(pixels:&[UiPixel],backing:&[UiPixel],sources:&[u32],length:f32,right:bool,out:&mut Vec<u32>) {
-    out.clear();
-    out.resize(pixels.len(),0);
+/// The HD tiles and effects of a panel's pixels, moved as `pack_panel` moves the pixels:
+/// `out` gets the sources and `effects` the effects.
+pub fn pack_panel_sources(pixels:&[UiPixel],backing:&[UiPixel],tiles:&UiTiles,length:f32,right:bool,out:&mut Vec<u32>,effects:&mut Vec<u32>) {
+    for v in [&mut *out,&mut *effects] {v.clear();v.resize(pixels.len(),0);}
+    let sources=&tiles.sources;
     if sources.len()!=pixels.len() {return;}
-    let Some(distance)=panel_distance(pixels,backing,length) else {return;};
-    if distance==0 || backing.len()!=pixels.len() {out.copy_from_slice(sources);return;}
+    let own_effects=tiles.effects.len()==pixels.len();
+    let (Some(bounds),Some(distance))=(panel_bounds(pixels,backing),panel_distance(pixels,backing,length)) else {return;};
+    if distance==0 || backing.len()!=pixels.len() {
+        out.copy_from_slice(sources);
+        if own_effects {effects.copy_from_slice(&tiles.effects);}
+        return;
+    }
     let shift=if right {-distance}else{distance};
+    let backing_bounds=pixel_bounds(backing).unwrap_or(bounds);
+    let flat=if right {backing_bounds[2]-1}else{backing_bounds[0]}+LAYER_INSET;
+    let width=backing_bounds[2]-backing_bounds[0];
+    let inset=8.min(width/2);
+    let pivot=flat+if right {-inset}else{inset};
+    let backing_tiles=tiles.backing_sources.len()==pixels.len();
+    let backing_effects=tiles.backing_effects.len()==pixels.len();
     for y in 0..LAYER_HEIGHT {
+        if backing_tiles {
+            for x in 0..LAYER_WIDTH as i32 {
+                let sx=if right {if x>pivot {x}else if x<pivot-distance {x+distance}else{pivot}}
+                       else {if x<pivot {x}else if x>pivot+distance {x-distance}else{pivot}};
+                if (0..LAYER_WIDTH as i32).contains(&sx) {
+                    let (d,s)=(y*LAYER_WIDTH+x as usize,y*LAYER_WIDTH+sx as usize);
+                    out[d]=tiles.backing_sources[s];
+                    if backing_effects {effects[d]=tiles.backing_effects[s];}
+                }
+            }
+        }
         for x in 0..LAYER_WIDTH {
             let i=y*LAYER_WIDTH+x;
             let p=pixels[i];
-            if sources[i]!=0 && p.visible() && p!=backing[i] {
+            if p.visible() && p!=backing[i] {
                 let dx=x as i32+shift;
-                if (0..LAYER_WIDTH as i32).contains(&dx) {out[y*LAYER_WIDTH+dx as usize]=sources[i];}
+                if (0..LAYER_WIDTH as i32).contains(&dx) {
+                    let d=y*LAYER_WIDTH+dx as usize;
+                    out[d]=sources[i];
+                    effects[d]=if own_effects {tiles.effects[i]}else{0};
+                }
             }
         }
     }
@@ -585,33 +624,39 @@ mod panel_extension_tests {
         }
     }
     #[test]
-    fn hd_sources_move_with_the_foreground_they_belong_to() {
+    fn hd_sources_move_with_the_pixels_they_belong_to() {
         let blue=UiPixel{color:0x7c00,eva:8,evb:8};let glyph=UiPixel::opaque(31);
         let mut backing=vec![UiPixel::default();LAYER_WIDTH*LAYER_HEIGHT];
-        for y in 10..30 {for x in 140..180 {backing[y*LAYER_WIDTH+x]=blue;}}
+        // A backing whose color tells its column, so that each moved pixel says where it came from.
+        for y in 10..30 {for x in 140..180 {backing[y*LAYER_WIDTH+x]=UiPixel{color:x as u16,..blue};}}
         let mut pixels=backing.clone();
-        let mut sources=vec![0u32;pixels.len()];
-        for y in 12..20 {for x in 153..157 {let i=y*LAYER_WIDTH+x;pixels[i]=glyph;sources[i]=0x8000_0000|i as u32;}}
-        // A source on a backing pixel is not foreground and must not move.
-        sources[25*LAYER_WIDTH+150]=0x8000_0001;
+        let mut tiles=UiTiles{sources:vec![0;pixels.len()],effects:vec![0;pixels.len()],
+            backing_sources:vec![0;pixels.len()],backing_effects:vec![0;pixels.len()]};
+        // Tile values encode the pixel they belong to: 0x8000_0000 foreground, 0x4000_0000 backing.
+        for y in 10..30 {for x in 140..180 {let i=y*LAYER_WIDTH+x;tiles.backing_sources[i]=0x4000_0000|i as u32;tiles.backing_effects[i]=1;}}
+        for y in 12..20 {for x in 153..157 {let i=y*LAYER_WIDTH+x;pixels[i]=glyph;tiles.sources[i]=0x8000_0000|i as u32;tiles.effects[i]=2;}}
+        let mut out=Vec::new();let mut effects=Vec::new();
         for right in [false,true] {
-            let mut out=Vec::new();
-            pack_panel_sources(&pixels,&backing,&sources,1.,right,&mut out);
-            assert_eq!(out,sources);
+            pack_panel_sources(&pixels,&backing,&tiles,1.,right,&mut out,&mut effects);
+            assert_eq!(out,tiles.sources);
             for length in [1.25,1.5,2.] {
                 let mut packed=Vec::new();pack_panel(&pixels,&backing,length,right,&mut packed);
-                pack_panel_sources(&pixels,&backing,&sources,length,right,&mut out);
-                let distance=(40.*(length-1.))as i32;let shift=if right{-distance}else{distance};
-                assert_eq!(out.iter().filter(|s|**s!=0).count(),32);
-                for y in 12..20 {for x in 153..157 {
-                    let d=y*LAYER_WIDTH+(x as i32+shift)as usize;
-                    assert_eq!(out[d],sources[y*LAYER_WIDTH+x]);
-                    assert_eq!(packed[d],glyph.packed());
-                }}
+                pack_panel_sources(&pixels,&backing,&tiles,length,right,&mut out,&mut effects);
+                assert_eq!(out.iter().filter(|s|*s>>31==1).count(),32);
+                let mut stretched=0;
+                for (d,&tile) in out.iter().enumerate() {
+                    if tile==0 {assert!(!UiPixel::visible(UiPixel{color:0,eva:packed[d][2],evb:packed[d][3]}));continue;}
+                    let from=(tile&0xfffff) as usize;
+                    if tile>>31==1 {assert_eq!((packed[d],effects[d]),(pixels[from].packed(),2));}
+                    else {
+                        assert_eq!((packed[d],effects[d]),(backing[from].packed(),1));
+                        stretched+=usize::from(from%LAYER_WIDTH!=d%LAYER_WIDTH);
+                    }
+                }
+                assert!(stretched>0);
             }
         }
-        let mut out=vec![7];
-        pack_panel_sources(&pixels,&backing,&[],2.,false,&mut out);
-        assert!(out.iter().all(|s|*s==0));
+        pack_panel_sources(&pixels,&backing,&UiTiles::default(),2.,false,&mut out,&mut effects);
+        assert!(out.iter().chain(&effects).all(|s|*s==0));
     }
 }

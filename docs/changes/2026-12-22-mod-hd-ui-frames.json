@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-ui-frames",
+  "title": "HD window frames and effects in the panels that the wide screen moves",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The dialogue and panel layers of the wide screen now record the tile of their background pixels (text plane and backing plane) as well as of their sprites, both for the layer and for the backing that fills a lengthened panel. The lengthening moves these tiles exactly as it moves the pixels.",
+    "Each pixel of these layers also records its fade or blend, and the UI shader applies it to the HD picture. A pixel blended with the world below mixes the HD picture with the world color by the same weights."
+  ],
+  "validation": [
+    "New PPU test: text and backing pixels of a dialogue row keep their tiles, with the darken step or the blend of the text over the backing, for the layer and for its backing; the panel test now checks that every moved tile, backing or foreground, lands with its own pixel and effect; gba-core dialogue, ppu and hd tests and screen tests (with the WGSL check) passed.",
+    "EUR game in a Linux window (Xvfb, llvmpipe, 16:9) from a saved battle with the striped test pack: the header and bottom bars of the ability list at the right edge and the see-through body of Cid's statistics panel at the left edge are drawn with the striped pictures, the body mixed with the world below."
+  ],
+  "limitations": [
+    "Letters stay at game resolution: the game writes them at any place inside the squares, so no picture can match them.",
+    "Fades and blends of these layers were checked by the test only.",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_dialogue.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/ui_layer.rs",
+    "crates/screen/src/ui_layer.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

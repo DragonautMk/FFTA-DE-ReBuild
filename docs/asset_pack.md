@@ -1598,9 +1598,10 @@ plain background is not redrawn everywhere.
 opens the window at a saved moment. Pictures that cannot be used are listed when the game starts.
 
 The panels that the wide screen moves to its edges, such as the statistics of a unit in battle,
-show the HD pictures of their sprites, portraits included, in the window. Their window frames
-and letters stay at game resolution there, and `runc` frames show those panels as the 3:2 screen
-does.
+show the HD pictures of their sprites, portraits and window frames in the window, also where the
+panel is lengthened, and with the same fades and blends. Letters stay at game resolution, as
+everywhere: the game writes them at any place inside the squares. `runc` frames show those
+panels as the 3:2 screen does.
 
 Fades and see-through layers apply to your pictures as to the game's: a fade lightens or
 darkens your picture by the same step, and a blend mixes it with the game color of the other

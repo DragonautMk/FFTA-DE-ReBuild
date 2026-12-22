@@ -677,9 +677,12 @@ struct PlayApp {
     hd_values: Vec<u32>,
     hd_padded: Vec<u32>,
     hd_padded_effects: Vec<u32>,
-    /// HD values of the two UI layers (dialogue and panel), and their moved sources.
+    /// HD values and effects of the two UI layers (dialogue and panel), interleaved, and
+    /// their moved sources, effects and resolved values.
     hd_ui_values: [Vec<u32>; 2],
     hd_ui_sources: Vec<u32>,
+    hd_ui_effects: Vec<u32>,
+    hd_ui_resolved: Vec<u32>,
 
     // Window + presentation (created in `resumed`).
     title: String,
@@ -1863,12 +1866,12 @@ impl PlayApp {
         }
         let state = &bus.ffta_dialogue;
         for (index, found) in found.iter_mut().enumerate() {
-            let (pixels, backing, sources, length, right): (&[gba_core::ffta_dialogue::UiPixel], &[_], &[u32], f32, bool) = if index == 0 {
+            let (pixels, backing, tiles, length, right): (&[gba_core::ffta_dialogue::UiPixel], &[_], &gba_core::ffta_dialogue::UiTiles, f32, bool) = if index == 0 {
                 let Some((pixels, _)) = state.layer() else { continue };
                 if state.action_layout {
-                    (pixels, &state.backing, &state.sources, state.style.length, false)
+                    (pixels, &state.backing, &state.hd, state.style.length, false)
                 } else {
-                    (pixels, &[], &state.sources, 1., true)
+                    (pixels, &[], &state.hd, 1., true)
                 }
             } else {
                 let extra = &state.extra;
@@ -1877,13 +1880,16 @@ impl PlayApp {
                 }
                 let b = gba_core::ffta_dialogue::panel_bounds(&extra.pixels, &extra.backing).unwrap_or([0; 4]);
                 let length = if state.town_layout || extra.kind == gba_core::ffta_dialogue::PanelKind::Notice { 1. } else { state.style.length };
-                (&extra.pixels, &extra.backing, &extra.sources, length, state.town_layout || b[0] + b[2] >= 240)
+                (&extra.pixels, &extra.backing, &extra.hd, length, state.town_layout || b[0] + b[2] >= 240)
             };
-            if sources.iter().all(|&s| s == 0) {
+            if tiles.sources.iter().chain(&tiles.backing_sources).all(|&s| s == 0) {
                 continue;
             }
-            gba_core::ffta_dialogue::pack_panel_sources(pixels, backing, sources, length, right, &mut self.hd_ui_sources);
-            let result = self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, &self.hd_ui_sources, &mut self.hd_ui_values[index]);
+            gba_core::ffta_dialogue::pack_panel_sources(pixels, backing, tiles, length, right, &mut self.hd_ui_sources, &mut self.hd_ui_effects);
+            let result = self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, &self.hd_ui_sources, &mut self.hd_ui_resolved);
+            let values = &mut self.hd_ui_values[index];
+            values.clear();
+            values.extend(self.hd_ui_resolved.iter().zip(&self.hd_ui_effects).flat_map(|(&v, &e)| [v, e]));
             *found = result.replaced > 0;
         }
         found
@@ -6245,6 +6251,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         hd_padded_effects: Vec::new(),
         hd_ui_values: Default::default(),
         hd_ui_sources: Vec::new(),
+        hd_ui_effects: Vec::new(),
+        hd_ui_resolved: Vec::new(),
         title,
         status,
         window: None,

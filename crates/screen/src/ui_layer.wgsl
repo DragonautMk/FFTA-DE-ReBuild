@@ -12,9 +12,23 @@ struct Params {
 @group(0) @binding(4) var coordinates:texture_2d<u32>;
 @group(0) @binding(5) var hd_values:texture_2d<u32>;
 @group(0) @binding(6) var hd_atlas:texture_2d_array<f32>;
-// The HD picture over the UI texel `texel`; `inside` is the position inside it.
-fn hd_over(texel:vec2i, inside_in:vec2f, base:vec3f)->vec3f {
-    let value=textureLoad(hd_values,texel,0).r;
+// The fade or blend of `effect` (gba_core::hd::effect) applied to an HD color.
+fn hd_effect(effect:u32, rgb:vec3f)->vec3f {
+    let weight=f32((effect>>15u)&31u)/16.;
+    let other_weight=f32((effect>>20u)&31u)/16.;
+    let other=vec3f(f32(effect&31u),f32((effect>>5u)&31u),f32((effect>>10u)&31u))/31.;
+    switch((effect>>25u)&3u) {
+        case 1u: {return min(rgb*weight+other*other_weight,vec3f(1.));}
+        case 2u: {return rgb+(vec3f(1.)-rgb)*weight;}
+        case 3u: {return rgb-rgb*weight;}
+        default: {return rgb;}
+    }
+}
+// The HD picture over the UI texel `texel`; `inside` is the position inside it. `data`
+// holds the weights of a pixel blended with the world color `raw` below the layer.
+fn hd_over(texel:vec2i, inside_in:vec2f, base:vec3f, data:vec4u, raw:u32)->vec3f {
+    let pair=textureLoad(hd_values,texel,0).rg;
+    let value=pair.x;
     if((value>>31u)==0u) {return base;}
     let cell=(value>>6u)&0x3fffffu;
     var inside=inside_in;
@@ -28,7 +42,12 @@ fn hd_over(texel:vec2i, inside_in:vec2f, base:vec3f)->vec3f {
     let t=vec2f(f32(value&7u),f32((value>>3u)&7u))+inside;
     let at=vec2i(origin+min(t*P.hd.y,vec2f(side-0.5)));
     let hd=textureLoad(hd_atlas,at,i32(cell/per_layer),0);
-    return mix(base,hd.rgb,hd.a);
+    var rgb=hd_effect(pair.y,hd.rgb);
+    if(data.z!=16u || data.w!=0u) {
+        let world=vec3f(f32(raw&31u),f32((raw>>5u)&31u),f32((raw>>10u)&31u))/31.;
+        rgb=min(rgb*f32(data.z)/16.+world*f32(data.w)/16.,vec3f(1.));
+    }
+    return mix(base,rgb,hd.a);
 }
 @vertex fn vs_main(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
     var p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
@@ -67,7 +86,7 @@ fn fetch(x:i32, y:i32)->vec3f {
     let scale=P.rect.zw/vec2f(480.,160.);
     let p=(pos.xy-P.rect.xy)/scale;
     var color=mixed_color(data,raw);
-    if(P.hd.x>0.5) {color=hd_over(vec2i(i32(xc.x),i32(yc.x)),fract(p),color);}
+    if(P.hd.x>0.5) {color=hd_over(vec2i(i32(xc.x),i32(yc.x)),fract(p),color,data,raw);}
     var rgb=apply_grid(color,p,scale);
     if(P.flags.x>0.5) {
         rgb=select(pow((rgb+vec3f(0.055))/1.055,vec3f(2.4)),rgb/12.92,rgb<=vec3f(0.04045));

@@ -205,6 +205,7 @@ pub(super) fn update_layers(
 pub struct Hd<'a> {
     pub atlas: Option<&'a wgpu::Texture>,
     pub layout: [f32; 3],
+    /// For each layer, the HD value and the effect of each of its 480x160 pixels, interleaved.
     pub values: &'a [Option<&'a [u32]>],
 }
 
@@ -358,7 +359,7 @@ impl Gpu {
         );
         let lut = tex(device, "ui-lut", 256, 128, wgpu::TextureFormat::Rgba8Unorm);
         let coordinates = tex(device, "ui-coordinates", 1, 2, wgpu::TextureFormat::Rg32Uint);
-        let hd_values = tex(device, "ui-hd-values", 480, 160, wgpu::TextureFormat::R32Uint);
+        let hd_values = tex(device, "ui-hd-values", 480, 160, wgpu::TextureFormat::Rg32Uint);
         let hd_none = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ui-hd-none"),
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
@@ -556,10 +557,10 @@ impl Gpu {
             grid.stripe_halfwidth, grid.row_halfwidth,
             if grid.bgr { 1. } else { 0. }, grid.scale_mode as f32,
         ]);
-        let hd = hd.filter(|values| values.len() == 480 * 160);
+        let hd = hd.filter(|values| values.len() == 2 * 480 * 160);
         if let Some(hd) = hd {
             let raw = unsafe { std::slice::from_raw_parts(hd.as_ptr().cast(), hd.len() * 4) };
-            write(queue, &self.hd_values, raw, 480, 160, 4);
+            write(queue, &self.hd_values, raw, 480, 160, 8);
             uploaded += raw.len();
         }
         values[24] = if hd.is_some() { 1. } else { 0. };
