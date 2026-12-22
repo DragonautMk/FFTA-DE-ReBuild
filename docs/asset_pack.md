@@ -1607,8 +1607,8 @@ Fades and see-through layers apply to your pictures as to the game's: a fade lig
 darkens your picture by the same step, and a blend mixes it with the other layer by the same
 weights. Where both layers have an HD picture, the blend mixes the two pictures; a transparent
 part of the lower picture shows its game color. A see-through panel of the wide screen mixes
-with the HD pictures of the world below it, except the statistics panel of a battle, which
-mixes with its own copy of the background.
+with the HD pictures of the world below it; the statistics panel of a battle, which mixes with
+its own copy of the background, uses the pictures of that copy.
 
 The rows that a zoomed battle adds above and below the screen get HD pictures as well, and so do
 rotated or scaled sprites and backgrounds: each pixel shows the part of your picture for the texel

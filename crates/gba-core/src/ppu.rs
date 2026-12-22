@@ -182,6 +182,10 @@ pub fn render_ffta_zoom_rows(mem: &mut MemMap) {
     }
     if mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         mem.ffta_dialogue.extra.background.copy_within(0..160*rw,ey*rw);
+        let sources = &mut mem.ffta_dialogue.extra.hd.world_sources;
+        if sources.len() >= rw * crate::mem::render_height() {
+            sources.copy_within(0..160 * rw, ey * rw);
+        }
     }
     mem.ffta_movement.zoom_output = true;
     mem.ffta_dialogue.wide_pass = true;
@@ -265,9 +269,11 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
     // With HD packs, each lane also writes the tile and the effect of its pixels.
     let hd = !mem.hd_sources.is_empty();
     let mut hd_scratch = std::mem::take(&mut mem.zoom_hd_scratch);
-    hd_scratch.resize(if hd { 2 * HD_PLANES * ey * rw } else { 0 }, 0);
+    // One plane more: the tiles of the statistics panel's copy of the background.
+    const LANE_PLANES: usize = HD_PLANES + 1;
+    hd_scratch.resize(if hd { 2 * LANE_PLANES * ey * rw } else { 0 }, 0);
     let (hd_even, hd_odd) = if hd {
-        let (even, odd) = hd_scratch.split_at_mut(HD_PLANES * ey * rw);
+        let (even, odd) = hd_scratch.split_at_mut(LANE_PLANES * ey * rw);
         (Some(even), Some(odd))
     } else {
         (None, None)
@@ -324,11 +330,17 @@ fn render_zoom_parallel(mem: &mut MemMap, dispcnt: u16, ey: usize, rw: usize) {
             .copy_from_slice(&world[source..source + rw]);
         if stats {mem.ffta_dialogue.extra.background[destination*rw..(destination+1)*rw].copy_from_slice(&background[source..source+rw]);}
         if hd {
-            // Lane `l` keeps its planes one after the other from `HD_PLANES * l * ey * rw`.
-            let lane = (row & 1) * HD_PLANES * ey * rw + (row / 2) * rw;
+            // Lane `l` keeps its planes one after the other from `LANE_PLANES * l * ey * rw`.
+            let lane = (row & 1) * LANE_PLANES * ey * rw + (row / 2) * rw;
+            let range = destination * rw..(destination + 1) * rw;
             for (plane, values) in hd_planes(mem).into_iter().enumerate() {
                 let from = lane + plane * ey * rw;
-                values[destination * rw..(destination + 1) * rw].copy_from_slice(&hd_scratch[from..from + rw]);
+                values[range.clone()].copy_from_slice(&hd_scratch[from..from + rw]);
+            }
+            let sources = &mut mem.ffta_dialogue.extra.hd.world_sources;
+            if stats && sources.len() >= range.end {
+                let from = lane + HD_PLANES * ey * rw;
+                sources[range].copy_from_slice(&hd_scratch[from..from + rw]);
             }
         }
     }
@@ -441,15 +453,21 @@ fn render_zoom_lane(
             &mut counts,
             match (sources.as_deref(), hd.as_deref_mut()) {
                 (Some(lines), Some(planes)) => {
-                    let size = planes.len() / HD_PLANES;
-                    let [sources, effects, below] = plane_rows(planes, size, index * rw..(index + 1) * rw);
+                    let [sources, effects, below] = plane_rows(planes, ey * rw, index * rw..(index + 1) * rw);
                     Some((lines, HdRow { sources, effects, below }))
                 }
                 _ => None,
             },
         );
         if let Some(bg) = raw_background.as_deref_mut() {
-            compose_background_raw(mem,dispcnt,line,&backgrounds,&used,&window,&mut bg[index*rw..(index+1)*rw]);
+            let tiles = match (sources.as_deref(), hd.as_deref_mut()) {
+                (Some(lines), Some(planes)) => {
+                    let at = HD_PLANES * ey * rw + index * rw;
+                    Some((lines, &mut planes[at..at + rw]))
+                }
+                _ => None,
+            };
+            compose_background_raw(mem,dispcnt,line,&backgrounds,&used,&window,&mut bg[index*rw..(index+1)*rw],tiles);
         }
     }
 }
@@ -1674,6 +1692,33 @@ mod dialogue_layout_tests {
         begin_dialogue_frame(&mut m);assert!(!m.ffta_dialogue.extra.active());
         m=stats_scene();m.ffta_movement.enabled=false;
         begin_dialogue_frame(&mut m);assert!(!m.ffta_dialogue.extra.active());
+        crate::mem::set_extra(0);crate::mem::set_extra_y(0);
+    }
+    #[test]
+    fn stats_background_keeps_its_tiles_for_hd_pictures_in_both_zoom_paths() {
+        crate::mem::set_extra(164);crate::mem::set_extra_y(80);
+        let mut m=stats_scene();
+        m.enable_hd(true);
+        // BG0 (map at 0x5000, tiles at 0x8000): tile 1 on a few rows.
+        for entry in 0..32*8 {m.vram[0x5000+entry*2..0x5002+entry*2].copy_from_slice(&1u16.to_le_bytes());}
+        for y in 0..160 {render_scanline(&mut m,y);}
+        set_parallel_zoom(false);render_ffta_zoom_rows(&mut m);
+        let serial=m.ffta_dialogue.extra.hd.world_sources.clone();
+        assert_eq!(serial.len(),m.ffta_dialogue.extra.background.len());
+        // Where the copy shows what the screen shows, it has the screen's tile.
+        let tiled=serial.iter().filter(|&&s|s!=0).count();
+        assert!(tiled>0);
+        let mut same=0;
+        for (i,&s) in serial.iter().enumerate().take(568*320) {
+            if m.ffta_dialogue.extra.background[i]==m.wide_framebuffer[i] && m.hd_effects[i]==0 {
+                assert_eq!(s,m.hd_sources[i],"{i}");same+=usize::from(s!=0);
+            }
+        }
+        assert!(same>0);
+        for y in 0..160 {render_scanline(&mut m,y);}
+        set_parallel_zoom(true);render_ffta_zoom_rows(&mut m);
+        assert_eq!(m.ffta_dialogue.extra.hd.world_sources,serial);
+        set_parallel_zoom(cfg!(target_os = "android"));
         crate::mem::set_extra(0);crate::mem::set_extra_y(0);
     }
     #[test]
@@ -3963,8 +4008,16 @@ fn compose(
     }
     if mem.ffta_dialogue.wide_pass && mem.ffta_dialogue.extra.kind == crate::ffta_dialogue::PanelKind::Stats {
         let mut raw=[0u16;MAX_RENDER_WIDTH];
-        compose_background_raw(mem,dispcnt,line,bg_lines,bg_used,obj_window,&mut raw[..rw]);
+        let mut tiles=[0u32;MAX_RENDER_WIDTH];
+        let hd=bg_sources.filter(|_| !mem.hd_sources.is_empty());
+        compose_background_raw(mem,dispcnt,line,bg_lines,bg_used,obj_window,&mut raw[..rw],hd.map(|lines|(lines,&mut tiles[..rw])));
         mem.ffta_dialogue.extra.background[row*rw..(row+1)*rw].copy_from_slice(&raw[..rw]);
+        if hd.is_some() {
+            let size=mem.ffta_dialogue.extra.background.len();
+            let sources=&mut mem.ffta_dialogue.extra.hd.world_sources;
+            sources.resize(size,0);
+            sources[row*rw..(row+1)*rw].copy_from_slice(&tiles[..rw]);
+        }
     }
     if !zoom && !mem.ffta_dialogue.wide_pass {
         mem.framebuffer[line * VISIBLE_WIDTH..(line + 1) * VISIBLE_WIDTH]
@@ -3979,7 +4032,9 @@ fn compose(
 
 // A semitransparent OBJ blends against the first raw BG, never another OBJ
 // or a BG which has already received its own color effect.
-fn compose_background_raw(mem:&MemMap,dispcnt:u16,line:usize,bg_lines:&[Line;4],used:&[bool;4],obj_window:&[bool;MAX_RENDER_WIDTH],out:&mut[u16]) {
+/// With `tiles`, also the HD source of each pixel, from the source lines of the backgrounds.
+fn compose_background_raw(mem:&MemMap,dispcnt:u16,line:usize,bg_lines:&[Line;4],used:&[bool;4],obj_window:&[bool;MAX_RENDER_WIDTH],out:&mut[u16],
+    mut tiles:Option<(&[SrcLine;4],&mut [u32])>) {
     let backdrop=if mem.ffta_movement.zoom_output {let [a,b]=mem.ffta_movement.sky_edges;extend_sky(a,b,line as i32)}else{pal16(mem,0)};
     let mut order=[0,1,2,3];order.sort_unstable_by_key(|&bg|(io16(mem,8+bg*2)&3,bg));
     let wy=if mem.ffta_movement.zoom_output {(line as isize).clamp(0,159) as u8}else{line as u8};
@@ -3988,7 +4043,12 @@ fn compose_background_raw(mem:&MemMap,dispcnt:u16,line:usize,bg_lines:&[Line;4],
         let inside=|h:usize,v:usize| {let a=io16(mem,h);let b=io16(mem,v);in_window_range((a>>8)as u8,a as u8,wx)&&in_window_range((b>>8)as u8,b as u8,wy)};
         let control=if dispcnt&0xe000==0 {0x3f}else if dispcnt&0x2000!=0&&inside(0x40,0x44){io16(mem,0x48)&63}else if dispcnt&0x4000!=0&&inside(0x42,0x46){(io16(mem,0x48)>>8)&63}else if dispcnt&0x8000!=0&&obj_window[x]{(io16(mem,0x4a)>>8)&63}else{io16(mem,0x4a)&63};
         *pixel=backdrop;
-        for bg in order {if used[bg]&&control&(1<<bg)!=0&&bg_lines[bg][x]!=TRANSPARENT {*pixel=bg_lines[bg][x];break;}}
+        if let Some((_,out))=tiles.as_mut() {out[x]=0;}
+        for bg in order {if used[bg]&&control&(1<<bg)!=0&&bg_lines[bg][x]!=TRANSPARENT {
+            *pixel=bg_lines[bg][x];
+            if let Some((lines,out))=tiles.as_mut() {out[x]=lines[bg][x];}
+            break;
+        }}
     }
 }
 

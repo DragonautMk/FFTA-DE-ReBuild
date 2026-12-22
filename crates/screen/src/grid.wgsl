@@ -36,6 +36,7 @@ struct Params {
     hd_scale: f32,       // pixels of an HD cell per pixel of the game
     hd_per_row: f32,     // cells in a row of the atlas
     hd_rows: f32,        // rows of cells in a layer of the atlas
+    hd_below_on: f32,    // 1.0 = this frame has values of lower layers of blends
 }
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -45,6 +46,8 @@ struct Params {
 // fade that changed the pixel (gba_core::hd::effect); and the atlas of cells.
 @group(0) @binding(2) var hd_values: texture_2d<u32>;
 @group(0) @binding(3) var hd_atlas: texture_2d_array<f32>;
+// In a blend where both layers have a picture, the value of the lower one.
+@group(0) @binding(4) var hd_below: texture_2d<u32>;
 
 // The HD picture over the game pixel under p, mixed by its alpha.
 fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
@@ -56,8 +59,10 @@ fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
     let hd = hd_texel(value, fract(p));
     // The other layer of a blend: its own picture, where it has one, over its game color.
     var other = vec3f(f32(values.g & 31u), f32((values.g >> 5u) & 31u), f32((values.g >> 10u) & 31u)) / 31.0;
-    if ((values.b >> 31u) != 0u) {
-        let lower = hd_texel(values.b, fract(p));
+    var lower_value = 0u;
+    if (P.hd_below_on > 0.5) { lower_value = textureLoad(hd_below, ip, 0).r; }
+    if ((lower_value >> 31u) != 0u) {
+        let lower = hd_texel(lower_value, fract(p));
         other = mix(other, lower.rgb, lower.a);
     }
     return mix(base, hd_effect(values.g, hd.rgb, other), hd.a);

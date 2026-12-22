@@ -192,10 +192,19 @@ pub(super) fn update_layers(
             uploaded += upload_world(queue, &world, frame);
         }
         let layer = slot.get_or_insert_with(|| Gpu::with_world(device, format, world.clone()));
-        let screen = hd.world.filter(|_| hd.atlas.is_some() && hd.world_layers.get(i).copied().unwrap_or(false));
-        layer.bind_inputs(device, world, frame, hd.atlas, screen);
+        // The HD values of the world below this layer, and how much the shader reads of them.
+        let (below_world, mode) = match (hd.atlas.and(hd.world_layers.get(i)), hd.world) {
+            (Some(World::Screen), Some((values, below))) => (Some((values.clone(), below.cloned())), if below.is_some() { 2. } else { 1. }),
+            (Some(World::Own(values)), _) if values.len() >= frame.world_dims.0 as usize * frame.world_dims.1 as usize => {
+                uploaded += layer.upload_own_world(device, queue, values, frame.world_dims);
+                (layer.hd_world_own.clone().map(|own| (own, None)), 1.)
+            }
+            _ => (None, 0.),
+        };
+        let mode = if below_world.is_some() { mode } else { 0. };
+        layer.bind_inputs(device, world, frame, hd.atlas, below_world);
         let values = hd.values.get(i).copied().flatten().filter(|_| hd.atlas.is_some());
-        uploaded += layer.update_ui(queue, frame, srgb, values, hd.layout, screen.is_some());
+        uploaded += layer.update_ui(queue, frame, srgb, values, hd.layout, mode);
     }
     uploaded
 }
@@ -208,11 +217,22 @@ pub struct Hd<'a> {
     pub layout: [f32; 3],
     /// For each layer, the HD value and the effect of each of its 480x160 pixels, interleaved.
     pub values: &'a [Option<&'a [u32]>],
-    /// The presenter's HD values of this frame's screen (value, effect, lower value per pixel),
-    /// when it has them; and for each layer whether its world colors are that screen, so that a
-    /// see-through pixel mixes with the screen's HD picture below it.
-    pub world: Option<&'a wgpu::Texture>,
-    pub world_layers: &'a [bool],
+    /// The presenter's HD values of this frame's screen (value and effect per pixel, and the
+    /// lower values of blends when the frame has any), when it has them; and for each layer
+    /// what its world colors are, so that a see-through pixel mixes with the HD picture below.
+    pub world: Option<(&'a wgpu::Texture, Option<&'a wgpu::Texture>)>,
+    pub world_layers: &'a [World<'a>],
+}
+
+/// The world colors of a UI layer, for its see-through pixels with HD pictures.
+#[derive(Clone, Copy, Debug)]
+pub enum World<'a> {
+    /// Game colors only.
+    Game,
+    /// The screen of this frame, whose HD values the presenter has.
+    Screen,
+    /// Its own copy of the world, with the resolved HD value of each pixel (`gba_core::hd`).
+    Own(&'a [u32]),
 }
 
 fn world_texture(device: &wgpu::Device, dims: (u32, u32)) -> wgpu::Texture {
@@ -294,6 +314,7 @@ fn bind_group(
     hd_values: &wgpu::Texture,
     hd_atlas: &wgpu::Texture,
     hd_world: &wgpu::Texture,
+    hd_world_below: &wgpu::Texture,
 ) -> wgpu::BindGroup {
     let views = [
         ui.create_view(&Default::default()),
@@ -322,6 +343,8 @@ fn bind_group(
     bindings.push(wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&hd_atlas) });
     let hd_world = hd_world.create_view(&Default::default());
     bindings.push(wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&hd_world) });
+    let hd_world_below = hd_world_below.create_view(&Default::default());
+    bindings.push(wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&hd_world_below) });
     let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("native-ui"),
         layout,
@@ -342,8 +365,15 @@ pub(super) struct Gpu {
     hd_values: wgpu::Texture,
     hd_atlas: wgpu::Texture,
     hd_none: wgpu::Texture,
+    /// HD values (value, effect) of the world below and lower values of its blends, as bound;
+    /// placeholders when there are none.
     hd_world: wgpu::Texture,
+    hd_world_below: wgpu::Texture,
     hd_world_none: wgpu::Texture,
+    hd_below_none: wgpu::Texture,
+    /// This layer's own world values, for `World::Own`, and their upload.
+    hd_world_own: Option<wgpu::Texture>,
+    own_pairs: Vec<u32>,
     coordinate_map: coords::Map,
     coordinates_dirty: bool,
     visible_bounds: Option<[u32; 4]>,
@@ -381,7 +411,8 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
-        let hd_world_none = tex(device, "ui-hd-world-none", 1, 1, wgpu::TextureFormat::Rgba32Uint);
+        let hd_world_none = tex(device, "ui-hd-world-none", 1, 1, wgpu::TextureFormat::Rg32Uint);
+        let hd_below_none = tex(device, "ui-hd-below-none", 1, 1, wgpu::TextureFormat::R32Uint);
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ui-layout"),
             size: PARAMS_BYTES,
@@ -417,6 +448,7 @@ impl Gpu {
             (5, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D2),
             (6, wgpu::TextureSampleType::Float { filterable: false }, wgpu::TextureViewDimension::D2Array),
             (7, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D2),
+            (8, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D2),
         ] {
             entries.push(wgpu::BindGroupLayoutEntry {
                 binding,
@@ -439,7 +471,7 @@ impl Gpu {
             label: Some("ui-layout"),
             entries: &entries,
         });
-        let bind = bind_group(device, &layout, &ui, &world, &lut, &params, &coordinates, &hd_values, &hd_none, &hd_world_none);
+        let bind = bind_group(device, &layout, &ui, &world, &lut, &params, &coordinates, &hd_values, &hd_none, &hd_world_none, &hd_below_none);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("native-ui"),
             source: wgpu::ShaderSource::Wgsl(super::present::grid_shader(include_str!("ui_layer.wgsl")).into()),
@@ -487,7 +519,11 @@ impl Gpu {
             hd_atlas: hd_none.clone(),
             hd_none,
             hd_world: hd_world_none.clone(),
+            hd_world_below: hd_below_none.clone(),
             hd_world_none,
+            hd_below_none,
+            hd_world_own: None,
+            own_pairs: Vec::new(),
             coordinate_map: Default::default(),
             coordinates_dirty: true,
             visible_bounds: None,
@@ -504,24 +540,26 @@ impl Gpu {
     #[cfg(test)]
     pub fn update(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool) -> usize {
         self.bind_inputs(device, self.world.clone(), frame, None, None);
-        upload_world(queue, &self.world, frame) + self.update_ui(queue, frame, srgb, None, [0.; 3], false)
+        upload_world(queue, &self.world, frame) + self.update_ui(queue, frame, srgb, None, [0.; 3], 0.)
     }
 
     fn bind_inputs(&mut self, device: &wgpu::Device, world: wgpu::Texture, frame: &Frame<'_>, atlas: Option<&wgpu::Texture>,
-        screen: Option<&wgpu::Texture>) {
+        below_world: Option<(wgpu::Texture, Option<wgpu::Texture>)>) {
         self.coordinates_dirty |= self.coordinate_map.update(frame, device.limits().max_texture_dimension_2d);
         let resized = self.coordinates.width() != self.coordinate_map.width;
         if resized {
             self.coordinates = tex(device, "ui-coordinates", self.coordinate_map.width, 2, wgpu::TextureFormat::Rg32Uint);
         }
         let atlas = atlas.unwrap_or(&self.hd_none).clone();
-        let screen = screen.unwrap_or(&self.hd_world_none).clone();
-        if self.world != world || resized || self.hd_atlas != atlas || self.hd_world != screen {
+        let (values, below) = below_world.unwrap_or_else(|| (self.hd_world_none.clone(), None));
+        let below = below.unwrap_or_else(|| self.hd_below_none.clone());
+        if self.world != world || resized || self.hd_atlas != atlas || self.hd_world != values || self.hd_world_below != below {
             self.hd_atlas = atlas;
-            self.hd_world = screen;
+            self.hd_world = values;
+            self.hd_world_below = below;
             self.bind = bind_group(
                 device, &self.bind_layout, &self.ui, &world, &self.lut, &self.params, &self.coordinates,
-                &self.hd_values, &self.hd_atlas, &self.hd_world,
+                &self.hd_values, &self.hd_atlas, &self.hd_world, &self.hd_world_below,
             );
             self.dims = (world.width(), world.height());
             self.world = world;
@@ -529,7 +567,22 @@ impl Gpu {
     }
 
     /// World content is uploaded once per distinct source by update_layers.
-    fn update_ui(&mut self, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool, hd: Option<&[u32]>, hd_layout: [f32; 3], world_hd: bool) -> usize {
+    /// Upload this layer's own world HD values (`World::Own`) of `dims` pixels; the bytes sent.
+    fn upload_own_world(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, values: &[u32], dims: (u32, u32)) -> usize {
+        let own = match self.hd_world_own.take() {
+            Some(own) if (own.width(), own.height()) == dims => own,
+            _ => tex(device, "ui-hd-world-own", dims.0, dims.1, wgpu::TextureFormat::Rg32Uint),
+        };
+        self.own_pairs.clear();
+        self.own_pairs.extend(values[..(dims.0 * dims.1) as usize].iter().flat_map(|&v| [v, 0]));
+        let raw = unsafe { std::slice::from_raw_parts(self.own_pairs.as_ptr().cast(), self.own_pairs.len() * 4) };
+        write(queue, &own, raw, dims.0, dims.1, 8);
+        self.hd_world_own = Some(own);
+        raw.len()
+    }
+
+    /// `world_hd`: 0 when the world below has no HD values, 1 when it has, 2 with lower values too.
+    fn update_ui(&mut self, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool, hd: Option<&[u32]>, hd_layout: [f32; 3], world_hd: f32) -> usize {
         // POD slices: packed UI bytes and native u16 world colors.
         let ui = unsafe {
             std::slice::from_raw_parts(frame.pixels.as_ptr().cast(), frame.pixels.len() * 4)
@@ -569,8 +622,8 @@ impl Gpu {
         values[12] = if srgb { 1. } else { 0. };
         values[13] = self.coordinate_map.origin[0] as f32;
         values[14] = self.coordinate_map.origin[1] as f32;
-        // Whether the world below has HD pictures in the screen's values.
-        values[15] = if world_hd { 1. } else { 0. };
+        // Whether the world below has HD values, and lower values of blends.
+        values[15] = world_hd;
         let grid = frame.grid.unwrap_or_else(|| super::present::GridParams::with_strength(0.));
         values[16..24].copy_from_slice(&[
             grid.strength, grid.gain, grid.gamma, grid.tint,

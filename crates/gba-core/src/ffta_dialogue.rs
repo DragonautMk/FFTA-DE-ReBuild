@@ -170,6 +170,9 @@ pub struct UiTiles {
     pub effects: Vec<u32>,
     pub backing_sources: Vec<u32>,
     pub backing_effects: Vec<u32>,
+    /// For the statistics panel: the tile of each pixel of its copy of the background
+    /// (`Panel::background`), which its see-through pixels mix with.
+    pub world_sources: Vec<u32>,
 }
 
 /// PPU arithmetic, including its rounding and six-bit green lane.
@@ -631,7 +634,7 @@ mod panel_extension_tests {
         for y in 10..30 {for x in 140..180 {backing[y*LAYER_WIDTH+x]=UiPixel{color:x as u16,..blue};}}
         let mut pixels=backing.clone();
         let mut tiles=UiTiles{sources:vec![0;pixels.len()],effects:vec![0;pixels.len()],
-            backing_sources:vec![0;pixels.len()],backing_effects:vec![0;pixels.len()]};
+            backing_sources:vec![0;pixels.len()],backing_effects:vec![0;pixels.len()],world_sources:Vec::new()};
         // Tile values encode the pixel they belong to: 0x8000_0000 foreground, 0x4000_0000 backing.
         for y in 10..30 {for x in 140..180 {let i=y*LAYER_WIDTH+x;tiles.backing_sources[i]=0x4000_0000|i as u32;tiles.backing_effects[i]=1;}}
         for y in 12..20 {for x in 153..157 {let i=y*LAYER_WIDTH+x;pixels[i]=glyph;tiles.sources[i]=0x8000_0000|i as u32;tiles.effects[i]=2;}}

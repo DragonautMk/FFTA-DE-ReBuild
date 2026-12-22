@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-stats-panel-world",
+  "title": "HD world under the statistics panel, and a lighter HD texture",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows",
+    "Android"
+  ],
+  "changes": [
+    "The statistics panel of a battle keeps the tile of each pixel of its own copy of the background, in both zoom paths, and its see-through pixels mix with the HD pictures of that copy instead of game colors.",
+    "The window HD texture is back to 8 bytes per pixel (value, effect). The lower pictures of blends go in a separate texture that is sent only on frames that have such blends.",
+    "runc reports how many pixels mix two pictures (blends_of_two on the HD_FRAME line)."
+  ],
+  "validation": [
+    "New PPU test: the statistics panel's copy of the background has the screen's tile wherever it shows what the screen shows, and the same tiles in the serial and parallel zoom paths; gba-core ppu, hd and dialogue tests, recomp HD tests and screen tests (with the uniform layout and WGSL checks) passed.",
+    "EUR game, 72 saved scenes headless with striped test packs: 26 have blends of two pictures, up to 17966 pixels on the world map, where the land and sea layers both show their stripes through each other, in runc frames and in a Linux window (Xvfb, llvmpipe).",
+    "Linux window, 16:9, saved battle with striped maps: the striped map shows through Cid's statistics panel and through the ability list."
+  ],
+  "limitations": [
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_dialogue.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/grid.wgsl",
+    "crates/screen/src/ui_layer.rs",
+    "crates/screen/src/ui_layer.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

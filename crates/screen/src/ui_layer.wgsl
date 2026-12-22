@@ -14,6 +14,8 @@ struct Params {
 @group(0) @binding(6) var hd_atlas:texture_2d_array<f32>;
 // The screen's HD values below the layer: value, effect, lower value (see grid.wgsl).
 @group(0) @binding(7) var screen_hd:texture_2d<u32>;
+// When P.flags.w is 2: in a blend where both layers have a picture, the value of the lower one.
+@group(0) @binding(8) var screen_below:texture_2d<u32>;
 // The fade or blend of `effect` (gba_core::hd::effect) applied to an HD color, with `other`
 // for the other layer of a blend.
 fn hd_effect(effect:u32, rgb:vec3f, other:vec3f)->vec3f {
@@ -53,8 +55,10 @@ fn world_color(texel:vec2i, inside:vec2f, raw:u32)->vec3f {
     if((values.r>>31u)==0u) {return game;}
     let hd=hd_texel(values.r,inside);
     var other=rgb555(values.g);
-    if((values.b>>31u)!=0u) {
-        let lower=hd_texel(values.b,inside);
+    var lower_value=0u;
+    if(P.flags.w>1.5) {lower_value=textureLoad(screen_below,texel,0).r;}
+    if((lower_value>>31u)!=0u) {
+        let lower=hd_texel(lower_value,inside);
         other=mix(other,lower.rgb,lower.a);
     }
     return mix(game,hd_effect(values.g,hd.rgb,other),hd.a);

@@ -222,13 +222,17 @@ pub struct Presenter {
     uniforms: wgpu::Buffer,
     /// HD pictures: for each pixel of the frame, the cell of the atlas and texel (`gba_core::hd`).
     hd_values: wgpu::Texture,
+    /// In a blend where both layers have a picture, the value of the lower one; uploaded only
+    /// on frames that have any (`hd_below_frame`).
+    hd_below: wgpu::Texture,
+    hd_below_frame: bool,
     /// HD pictures: the cells, RGBA.
     hd_atlas: wgpu::Texture,
     /// Scale and cells per row of the atlas; zero scale: no atlas.
     hd_layout: (u32, u32, u32),
     /// Values were uploaded for the frame being presented.
     hd_frame: bool,
-    /// Values, effects and lower values of the next frame, interleaved for the channels of `hd_values`.
+    /// Values and effects of the next frame, interleaved for the two channels of `hd_values`.
     hd_pairs: Vec<u32>,
     config: wgpu::SurfaceConfiguration,
     /// True when the surface format is an sRGB view (only *Srgb formats
@@ -399,6 +403,7 @@ impl Presenter {
             view_formats: &[],
         });
         let hd_values = hd_values_texture(&device, src_w, src_h);
+        let hd_below = hd_below_texture(&device, src_w, src_h);
         let hd_atlas = hd_atlas_texture(&device, 1, 1, 1);
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen-params"),
@@ -450,9 +455,19 @@ impl Presenter {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
-        let bind_group = screen_bind_group(&device, &layout, &texture, &uniforms, &hd_values, &hd_atlas);
+        let bind_group = screen_bind_group(&device, &layout, &texture, &uniforms, &hd_values, &hd_atlas, &hd_below);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("screen-grid"),
@@ -500,6 +515,8 @@ impl Presenter {
             texture,
             uniforms,
             hd_values,
+            hd_below,
+            hd_below_frame: false,
             hd_atlas,
             hd_layout: (0, 0, 0),
             hd_frame: false,
@@ -523,6 +540,7 @@ impl Presenter {
     fn rebind(&mut self) {
         self.bind_group = screen_bind_group(
             &self.device, &self.pipeline.get_bind_group_layout(0), &self.texture, &self.uniforms, &self.hd_values, &self.hd_atlas,
+            &self.hd_below,
         );
     }
 
@@ -587,14 +605,23 @@ impl Presenter {
             {
                 let count = (w * h) as usize;
                 self.hd_pairs.clear();
-                let at = |values: &[u32], i: usize| values.get(i).copied().unwrap_or(0);
-                self.hd_pairs.extend(values[..count].iter().enumerate().flat_map(|(i, v)| [*v, at(effects, i), at(below, i), 0]));
+                self.hd_pairs.extend(values[..count].iter().enumerate().flat_map(|(i, v)| [*v, effects.get(i).copied().unwrap_or(0)]));
                 bytemuck_cast_u32(&self.hd_pairs)
             },
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 16), rows_per_image: Some(h) },
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 8), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
         self.hd_frame = true;
+        // Most frames have no blend of two pictures: then nothing more to send.
+        self.hd_below_frame = below.len() >= (dims.0 * dims.1) as usize;
+        if self.hd_below_frame {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture: &self.hd_below, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                bytemuck_cast_u32(&below[..(w * h) as usize]),
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
+                wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            );
+        }
     }
 
     fn device_result(&self) -> Result<(), String> {
@@ -629,13 +656,13 @@ impl Presenter {
     /// Like `set_ui_layers`, with the HD values of each layer's pixels (see `set_hd_atlas`).
     /// `world_layers` says for each layer whether its world colors are the screen of this frame,
     /// whose HD values (`set_hd_values`, called before) it then mixes see-through pixels with.
-    pub fn set_ui_layers_hd(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>],hd_values:&[Option<&[u32]>],world_layers:&[bool]) {
+    pub fn set_ui_layers_hd(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>],hd_values:&[Option<&[u32]>],world_layers:&[crate::ui_layer::World<'_>]) {
         if self.failure.get().is_some() { self.ui_uploaded_bytes = 0; return; }
         let hd = crate::ui_layer::Hd {
             atlas: (self.hd_layout.0 > 0).then_some(&self.hd_atlas),
             layout: [self.hd_layout.0 as f32, self.hd_layout.1 as f32, self.hd_layout.2 as f32],
             values: hd_values,
-            world: (self.hd_frame && self.hd_layout.0 > 0).then_some(&self.hd_values),
+            world: (self.hd_frame && self.hd_layout.0 > 0).then_some((&self.hd_values, self.hd_below_frame.then_some(&self.hd_below))),
             world_layers,
         };
         self.ui_uploaded_bytes = crate::ui_layer::update_layers(
@@ -747,6 +774,7 @@ impl Presenter {
                 view_formats: &[],
             });
             self.hd_values = hd_values_texture(&self.device, width, height);
+            self.hd_below = hd_below_texture(&self.device, width, height);
             self.rebind();
             self.src_size = (width, height);
             self.device_result()?;
@@ -808,9 +836,10 @@ impl Presenter {
             self.hd_layout.0 as f32,
             self.hd_layout.1 as f32,
             self.hd_layout.2 as f32,
-            0.0,
+            if self.hd_frame && self.hd_below_frame { 1.0 } else { 0.0 },
         ];
         self.hd_frame = false;
+        self.hd_below_frame = false;
         self.queue
             .write_buffer(&self.uniforms, 0, as_bytes(&params));
         if let (Some(times), Some(start)) = (self.cpu_timings.as_mut(), upload_start) {
@@ -1059,7 +1088,7 @@ mod tests {
         let vec2s = fields.matches("vec2f").count();
         let scalars = fields.matches("f32").count();
         assert_eq!(vec2s, 3, "Params vec2 count drifted");
-        assert_eq!(vec2s * 2 + scalars, 23, "Params float count drifted");
+        assert_eq!(vec2s * 2 + scalars, 24, "Params float count drifted");
         let names: Vec<&str> = fields
             .lines()
             .filter_map(|l| {
@@ -1070,8 +1099,9 @@ mod tests {
             })
             .collect();
         assert_eq!(names[10], "srgb_surface", "slot 13");
-        assert_eq!(names[names.len() - 5], "scale_mode", "slot 18");
-        assert_eq!(names[names.len() - 1], "hd_rows", "slot 22");
+        assert_eq!(names[names.len() - 6], "scale_mode", "slot 18");
+        assert_eq!(names[names.len() - 2], "hd_rows", "slot 22");
+        assert_eq!(names[names.len() - 1], "hd_below_on", "slot 23");
     }
 
     #[test]
@@ -1098,8 +1128,21 @@ fn hd_values_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // The value of the pixel, its effect and the value of the lower layer of a blend.
-        format: wgpu::TextureFormat::Rgba32Uint,
+        // The value of the pixel, then its effect.
+        format: wgpu::TextureFormat::Rg32Uint,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn hd_below_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("screen-hd-below"),
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R32Uint,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     })
@@ -1125,6 +1168,7 @@ fn screen_bind_group(
     uniforms: &wgpu::Buffer,
     hd_values: &wgpu::Texture,
     hd_atlas: &wgpu::Texture,
+    hd_below: &wgpu::Texture,
 ) -> wgpu::BindGroup {
     let view = |texture: &wgpu::Texture| texture.create_view(&wgpu::TextureViewDescriptor::default());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1134,6 +1178,7 @@ fn screen_bind_group(
             wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view(texture)) },
             wgpu::BindGroupEntry { binding: 1, resource: uniforms.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view(hd_values)) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&view(hd_below)) },
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(&hd_atlas.create_view(&wgpu::TextureViewDescriptor {

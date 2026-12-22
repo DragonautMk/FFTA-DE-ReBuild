@@ -4028,7 +4028,9 @@ fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
         out.extend(big.iter().flatten());
         let hd_path = format!("{}.hd.ppm", path.trim_end_matches(".ppm"));
         std::fs::write(&hd_path, out).map_err(|e| format!("{hd_path}: {e}"))?;
-        eprintln!("HD_FRAME {hd_path} pixels_with_tiles={} replaced={}", found.pixels, found.replaced);
+        // Pixels where a blend mixes two pictures.
+        let both = values.iter().zip(&below).filter(|(v, b)| **v != 0 && **b != 0).count();
+        eprintln!("HD_FRAME {hd_path} pixels_with_tiles={} replaced={} blends_of_two={both}", found.pixels, found.replaced);
     }
     Ok(())
 }
