@@ -34,7 +34,7 @@ You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brough
 | Item icons | 521 pictures | New drawings or colors for items and mission items in the menus |
 | Other menu pictures | 62 icons, 44 job labels in five languages, 54 units | Tabs, marks, the short name of a job, the units of the party list |
 | Portraits | 103 pictures | A new face for a job or a character, drawn in any editor |
-| HD pictures | Every picture of the game | [Texture packs](asset_pack.md#hd-pictures): the same pictures with up to 8 times the detail, for each set of colors |
+| HD pictures | Every picture of the game | [Texture packs](asset_pack.md#hd-pictures): the same pictures with up to 8 times the detail, for each set of colors; `recomp assets hd-template` writes them all to start from |
 | Characters | 93 | Job, name, sprite, colors and portrait of the people of the story |
 | Ability lists | 661 places, 87 jobs, 216 item sets | What each job can learn, its AP, what each weapon teaches |
 | Battles | 2,850 units in 442 battles | Job, level, equipment, abilities, name, side and place of every enemy and guest, more enemies, the map, the judge, how many units you bring |

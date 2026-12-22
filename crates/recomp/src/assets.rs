@@ -75,7 +75,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const USAGE: &str =
-    "recomp assets export <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | schemas <dataset> <mod folder> | inspect <pack>";
+    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | schemas <dataset> <mod folder> | inspect <pack>";
 /// "Magic Trophy", in the numbers shared by all items.
 const FIRST_MISSION_ITEM: usize = 395;
 
@@ -1165,6 +1165,10 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
         ["export", dataset, folder] => {
             let count = asset_files::export(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;
             println!("Exported {count} entries to {folder}");
+        }
+        ["hd-template", dataset, folder] => {
+            let (pictures, variants) = crate::hd_template::write_template(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;
+            println!("Wrote {pictures} pictures and {variants} in other colors to {folder}; see {folder}/README.md");
         }
         ["build", dataset, ref folders @ .., output] if !folders.is_empty() => {
             let result = compile(dataset, folders)?;

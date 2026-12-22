@@ -161,9 +161,13 @@ impl Pictures {
     }
 
     pub fn export(&self, file: &str) -> Option<Image> {
+        self.export_in_mode(file, 0)
+    }
+    /// A picture in the colors of a value of Color Mode, 0 to 2.
+    pub fn export_in_mode(&self, file: &str, mode: usize) -> Option<Image> {
         let sheet = self.sheets.iter().find(|sheet| sheet.file() == file)?;
         let mut seen = BTreeSet::new();
-        let banks = &self.modes[0];
+        let banks = self.modes.get(mode)?;
         let table: Vec<u16> = banks.iter().flat_map(|bank| &bank[1..]).map(|word| word & 0x7fff).filter(|word| seen.insert(*word)).collect();
         let (width, height) = sheet.size();
         let mut pixels = vec![0; width * height];

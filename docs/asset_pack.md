@@ -1558,7 +1558,37 @@ hd/portraits/judge-red.png          the detailed picture, 4 times as large
 hd/portraits/judge-red.native.png   the game picture in the colors shown on screen
 ```
 
-A `.native.png` also works for pictures that are not exported files. Several mods may draw the
+A `.native.png` also works for pictures that are not exported files.
+
+### Start from the template
+
+```sh
+recomp assets hd-template <dataset> hd-template
+```
+
+writes every picture of the game by category, `graphics/sprites/`, `graphics/portraits/`,
+`graphics/maps/` and so on, with beside each one a `.native.png` for every other set of colors the
+screen can show it in, already named for `hd/`. Draw a picture, put it in your mod's `hd/` with
+the name of the `.native.png` without `.native`, and copy that `.native.png` beside it.
+`README.md` and `hd-template.json` in the folder list the variants. The European ROM gives 2380
+pictures and 7323 variants, about 74 MB:
+
+| Category | Other colors |
+|---|---|
+| `sprites` | Blue, red and green side, zombie, poison, berserk and grey, in each Color Mode. Sheets of special characters: their own palette in each Color Mode |
+| `menu_units` | The three sides in each Color Mode |
+| `portraits` | Every palette of the picture, for example clan and enemy, in each Color Mode |
+| `maps`, `world_map` | Each Color Mode, from the colors of the map |
+| `item_icons`, `interface_icons`, `job_labels`, `status_signs`, `window_titles`, `objectives` | Their own palette in each Color Mode |
+| `interface` | The squares of the first palette of each sheet in each Color Mode; the other palettes are not extracted |
+| `font`, `effects` | None: only the colors of the export |
+
+Variants that look the same as another on screen are written once: in `window_titles`, `lcd_b`
+shows the colors of `lcd_a`. Not in the template: the darker faces of the units not selected in
+the party list, and colors that the game changes while it runs, such as map animations, fades and
+the colors of letters.
+
+Several mods may draw the
 same square: the later one in the list wins. A square of one color only is never replaced, so that a
 plain background is not redrawn everywhere.
 

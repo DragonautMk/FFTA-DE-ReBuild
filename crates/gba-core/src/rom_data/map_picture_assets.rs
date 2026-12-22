@@ -547,6 +547,16 @@ impl Pictures {
     pub fn export_moving(&self, (id, animation, picture): Place) -> Result<Image, String> {
         Ok(self.look(id / 2)?.export(id % 2, Some((animation, picture))))
     }
+    /// A layer, or with `moving` one of its moving pictures, in the colors of another value of
+    /// Color Mode, 0 to 2. None when the map has colors only for the first.
+    pub fn export_in_mode(&self, id: usize, moving: Option<Place>, mode: usize) -> Result<Option<Image>, String> {
+        let mut look = self.look(id / 2)?;
+        if mode >= look.modes.len() {
+            return Ok(None);
+        }
+        look.modes.swap(0, mode);
+        Ok(Some(look.export(id % 2, moving.map(|(_, animation, picture)| (animation, picture)))))
+    }
     /// Only the maps with something that moves.
     pub fn export_motions(&self) -> Result<BTreeMap<String, Motions>, String> {
         let export = |map: usize| {

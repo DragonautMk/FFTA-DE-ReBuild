@@ -328,6 +328,8 @@ Here the GBA limits go away. Choose each one when its assets exist.
         seen in a Linux window with a 4x portrait.
   - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
   - [ ] Blended or faded pixels, affine layers, rows added by the zoom; frames and letters of moved panels.
-  - [ ] A tool that writes the `.native.png` of what is on screen, for pictures in other colors.
+  - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
+  - [ ] Colors the template cannot know: other interface palettes, party-list dim faces, palettes changed at run time
+        (a tool that writes the `.native.png` of what is on screen).
   - [ ] Windows window, CPU scaling fallback, cost per frame.
 - [ ] Measure before and after, when the user asks for performance work.

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-template",
+  "title": "A template with every picture and its colors for HD texture packs",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "`recomp assets hd-template <dataset> <folder>` writes every picture of the game by category and, beside each, a `.native.png` for every other set of colors the screen can show it in, named as `hd/` expects, with README.md and hd-template.json listing them. Sprites get the seven unit palettes, party-list faces the three sides and portraits each of their palettes, all in each Color Mode; maps and the world map are drawn again from their colors of each Color Mode; icons, labels, signs and titles get their own palette in each Color Mode. Variants that the screen shows alike are written once.",
+    "Map layers, their moving pictures and world map pictures can be exported in the colors of any Color Mode."
+  ],
+  "validation": [
+    "EUR dataset: 2380 pictures and 7323 variants in 11 s, 74 MB.",
+    "The 160 sprite variants of the earlier hand-checked sprite pack are identical to the template's.",
+    "Map variants for lcd_b and tv checked against map_palettes.json on 7854 squares whose palette is certain from their colors: all equal.",
+    "EUR game headless from a saved battle in lcd_a: a test mod with striped pictures for the lcd_a variants of other sides and portrait palettes replaces 688 pixels; the two enemy units show the stripes.",
+    "New tests of the variants (sides, modes, identical modes, partial sheets, portraits, unknown colors); gba-core map and world map picture tests passed."
+  ],
+  "limitations": [
+    "Variants in lcd_b and tv were not seen in game: the saved states keep the palettes loaded before a change of Color Mode.",
+    "Interface sheets get only their first palette in other modes; fonts and effects none; dim party-list faces and palettes changed at run time are not covered.",
+    "Job labels, status signs and icons get only their own palette; other sides were not seen."
+  ],
+  "files": [
+    "crates/recomp/src/hd_template.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/main.rs",
+    "crates/gba-core/src/rom_data/map_picture_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_picture_assets.rs",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

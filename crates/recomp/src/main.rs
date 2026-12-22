@@ -15,6 +15,7 @@ mod asset_schemas;
 mod asset_sounds;
 mod assets;
 mod hd_pack;
+mod hd_template;
 mod mods;
 mod mod_info;
 mod mod_links;
