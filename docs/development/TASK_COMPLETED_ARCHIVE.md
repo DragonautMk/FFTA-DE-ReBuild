@@ -31578,3 +31578,94 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Limits: Windows was tested under Wine, not natively; physical Steam Deck and Android device gameplay and keyboard behavior remain unverified. Relevant unavailable tests were ignored.
 
 - 2026-12-21 AP-HD first unit: HD pictures (`hd/`, API 3) drawn in the window shader; see docs/changes/2026-12-21-mod-hd-pictures.json.
+
+### MATCH-EUR-SPRITE-LEAVES-26
+
+- Outcome: completed
+- Verified criteria: EUR 08022F54, 08022F98 and 08022FD4 independently match all 18, 20 and 4 function bytes; the dispatcher comparison passed 14,660 cases with those three original helpers and their observed sprite writes.
+- Evidence: match-eur-sprite-leaves26-final-qbzgwog1 and match-eur-facing-real-sprites26-proof-p3t76kjt; 18 tests and six negative controls passed.
+- Limits: dispatcher remains unmatched at +0x12a; remaining helpers are stubbed, and real gameplay, port, other regions and devices remain open.
+
+### MATCH-MODE11-C89-27
+
+- Outcome: completed
+- Verified criteria: the historical compiler rejects a declaration after an inline asm statement; all 256 corrected raw-facing variants compiled, but the best matches only 24 initial bytes versus 298 for the retained candidate.
+- Evidence: match-mode11-compiler-syntax27-z915pi9b and match-eur-facing-mode11-c89-27-y17lce9s.
+- Limits: no variant was adopted or behaviorally proven; the complete dispatcher, real helper effects and gameplay remain open.
+
+### MATCH-MODE11-SOL28
+
+- Outcome: completed
+- Verified criteria: read-only consultation isolated the observed item/facing register swap before the switch; the shorter fallback and missing alignment follow it. The saved-register prologue and frame size stayed unchanged.
+- Evidence: /root/sol_mode11_c89 requested gpt-6.1-sol xhigh, effective settings unconfirmed; match-eur-facing-mode11-c89-27-y17lce9s and match-eur-facing-mode11-24-dif8ow0y.
+- Limits: the allocator cause remains a hypothesis; Sol recommended comparing compiler local/global allocation dumps before more source variants. Exact dispatcher and gameplay remain open.
+
+### MATCH-MODE11-RTL29
+
+- Outcome: completed
+- Verified criteria: pinned -dlg dumps preserve the 1600/298 baseline and 1584/24 regressed result. The facing pseudo has 10 references over 186 instructions in the baseline and 12 over 184 in the variant; the item pseudo remains 6 over 74, with the same preferred class. Global allocation orders item before facing in the baseline and after it in the variant.
+- Evidence: match-eur-facing-rtl29-v6eh94dd; /root/sol_mode11_c89 requested gpt-6.1-sol xhigh, effective settings unconfirmed.
+- Limits: the allocator order explains the observed register swap but does not prove a source fix or full matching; the proposed empty input constraint still needs compilation and behavioral comparison.
+
+### MATCH-MODE11-ITEM30
+
+- Outcome: completed
+- Verified criteria: two empty item inputs restored the allocation order and the 1,600-byte candidate now has a 306-byte identical prefix and 1,390 equal positions.
+- Evidence: match-eur-facing-item30-g297zmz5 and match-eur-facing-item30-proof-r61iiusz; 14,660 synthetic cases with stubs and with three real sprite helpers, 18 tests and six negative controls passed.
+- Limits: the full dispatcher does not match; the extra compiler constraints do not recover original source and other helpers, gameplay, port, regions and devices remain open.
+
+### MATCH-MODE11-EXTRA31
+
+- Outcome: completed
+- Verified criteria: increasing sprite-base allocation priority aligns mode 11 through 0809BC2F; the 1,600-byte candidate has a 428-byte identical prefix and 1,395 equal positions.
+- Evidence: match-eur-facing-extra31-9oqc4fzq and match-eur-facing-extra31-proof-vox9t2uq; 14,660 synthetic cases with stubs and with three real sprite helpers, 18 tests and six negative controls passed.
+- Limits: the full dispatcher does not match; the empty constraints do not recover original source and other helpers, gameplay, port, regions and devices remain open.
+
+### MATCH-MODE1-32
+
+- Outcome: completed
+- Verified criteria: increasing shifted-facing allocation priority aligns mode 1 through 0809BC8F; the 1,600-byte candidate has a 524-byte identical prefix and 1,419 equal positions.
+- Evidence: match-eur-facing-mode1-32-cjh1t45d, match-eur-facing-mode1-shift32-9dja2z0g and match-eur-facing-mode1-32-proof-w__rv52y; 14,660 synthetic cases with stubs and with three real sprite helpers, 18 tests and six negative controls passed.
+- Limits: the full dispatcher does not match; empty constraints do not recover original source and other helpers, gameplay, port, regions and devices remain open.
+
+### MATCH-MODE2-33
+
+- Outcome: completed
+- Verified criteria: mode-2 span 0809BC90..0809BCF0 matches; 628-byte dispatcher prefix.
+- Evidence: match-eur-facing-mode2-33-proof-nr0ecn2q; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS.
+- Limits: dispatcher not exact; helpers, port and gameplay remain open.
+
+### MATCH-MODE4-34
+
+- Outcome: completed
+- Verified criteria: mode-4 span 0809BCF0..0809BD1E matches; 666-byte dispatcher prefix.
+- Evidence: match-eur-facing-mode4-34-proof-tkkbfoz9; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS.
+- Limits: dispatcher not exact; helpers, port and gameplay remain open.
+
+### MATCH-MODE3-35
+
+- Outcome: completed
+- Verified criteria: mode-3 span 0809BD1E..0809BD4C matches; 712-byte dispatcher prefix.
+- Evidence: match-eur-facing-mode3-35-proof-sfhuuy8y; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS.
+- Limits: dispatcher not exact; helpers, port and gameplay remain open.
+
+### MATCH-MODE5-36
+
+- Outcome: completed
+- Verified criteria: mode-5 span 0809BD4C..0809BDCA matches; 866-byte dispatcher prefix.
+- Evidence: match-eur-facing-mode5-36-proof-40ldi6e8; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS.
+- Limits: dispatcher not exact; helpers, port and gameplay remain open.
+
+### MATCH-STACK-37
+
+- Outcome: completed
+- Verified criteria: corrected stack allocation extends the dispatcher prefix to 1,337 bytes; exact comparison remains false.
+- Evidence: match-eur-facing-stack-combined37-7n6pcd3u and match-eur-facing-stack-37-proof-one-thread-fblfsnzn; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS. Sol /root/sol_stack37_ram requested xhigh, effective settings unconfirmed.
+- Limits: proof ef3z0ial failed in the multithreaded linker under the 1 GiB per-process address-space cap; retry used one thread and retained the cap. Other helpers, port and gameplay remain open.
+
+### MATCH-ARG-38
+
+- Outcome: completed
+- Verified criteria: argument setup at 0809BFBC..0809BFCE matches; 1,354-byte dispatcher prefix. Compatible integer caller/callee declarations retain the helper's exact 292-byte match and 11 call targets.
+- Evidence: match-eur-facing-arg-38-proof-y0lie4hh; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS. Sol /root/sol_arg38_ram requested xhigh, effective settings unconfirmed. Guarded single-thread proof peak RSS 192676 KiB.
+- Limits: dispatcher not exact; target-specific empty constraints do not establish original C. Other helpers, port and gameplay remain open. Width u_qpgdx6, global ABI fiqpot1y, paired r_wi30s5 and callee 8536k6ee probes regressed; retained only as diagnostics.

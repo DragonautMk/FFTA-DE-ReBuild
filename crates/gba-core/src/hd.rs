@@ -36,6 +36,9 @@ pub const MIRROR_SHIFT: u32 = 28;
 /// 15-19, weight of the other color 20-24, both in sixteenths, and the other color, RGB555, 0-14.
 /// A fade has only the weight of the tile, its brightness step.
 pub const EFFECT_BLEND: u32 = 1;
+/// Set in an effect for a pixel that shows the backdrop, the color behind every layer: where
+/// wide pictures of mods (docs/asset_pack.md#wide-pictures) may draw. Its fade, if any, beside it.
+pub const BACKDROP: u32 = 1 << 27;
 pub const EFFECT_BRIGHTEN: u32 = 2;
 pub const EFFECT_DARKEN: u32 = 3;
 
@@ -130,6 +133,12 @@ impl HdTiles {
 
     fn find(&self, colors: &Colors) -> Option<Entry> {
         self.map.get(&key(colors)).copied()
+    }
+
+    /// The cell for a tile with these colors, and how the cell is flipped to show it
+    /// (bit 0 horizontally, bit 1 vertically); None when no picture has the tile.
+    pub fn cell_of(&self, colors: &Colors) -> Option<(u32, u8)> {
+        self.find(colors).map(|entry| (entry.cell, entry.flip))
     }
 }
 

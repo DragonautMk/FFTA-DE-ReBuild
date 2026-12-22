@@ -228,6 +228,10 @@ pub struct Presenter {
     hd_below_frame: bool,
     /// HD pictures: the cells, RGBA.
     hd_atlas: wgpu::Texture,
+    /// Wide pictures of mods (`set_wide`): the picture in each slot, by the key it came with,
+    /// and their places for the next frame.
+    wide: [(Option<u64>, wgpu::Texture); 2],
+    wide_params: [f32; 12],
     /// Scale and cells per row of the atlas; zero scale: no atlas.
     hd_layout: (u32, u32, u32),
     /// Values were uploaded for the frame being presented.
@@ -405,9 +409,10 @@ impl Presenter {
         let hd_values = hd_values_texture(&device, src_w, src_h);
         let hd_below = hd_below_texture(&device, src_w, src_h);
         let hd_atlas = hd_atlas_texture(&device, 1, 1, 1);
+        let wide = [(None, wide_texture(&device, 1, 1)), (None, wide_texture(&device, 1, 1))];
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen-params"),
-            size: 96,
+            size: PARAMS_BYTES,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -465,9 +470,11 @@ impl Presenter {
                     },
                     count: None,
                 },
+                wide_layout_entry(5),
+                wide_layout_entry(6),
             ],
         });
-        let bind_group = screen_bind_group(&device, &layout, &texture, &uniforms, &hd_values, &hd_atlas, &hd_below);
+        let bind_group = screen_bind_group(&device, &layout, &texture, &uniforms, &hd_values, &hd_atlas, &hd_below, [&wide[0].1, &wide[1].1]);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("screen-grid"),
@@ -518,6 +525,8 @@ impl Presenter {
             hd_below,
             hd_below_frame: false,
             hd_atlas,
+            wide,
+            wide_params: [0.0; 12],
             hd_layout: (0, 0, 0),
             hd_frame: false,
             hd_pairs: Vec::new(),
@@ -540,8 +549,40 @@ impl Presenter {
     fn rebind(&mut self) {
         self.bind_group = screen_bind_group(
             &self.device, &self.pipeline.get_bind_group_layout(0), &self.texture, &self.uniforms, &self.hd_values, &self.hd_atlas,
-            &self.hd_below,
+            &self.hd_below, [&self.wide[0].1, &self.wide[1].1],
         );
+    }
+
+    /// The wide pictures of mods to draw on the next frame where it shows only its backdrop,
+    /// at most two, bottom first. A picture is sent again only when its key changes.
+    pub fn set_wide(&mut self, draws: &[WideDraw<'_>]) {
+        let mut rebind = false;
+        let most = self.device.limits().max_texture_dimension_2d;
+        self.wide_params = [0.0; 12];
+        let mut count = 0;
+        for draw in draws.iter().filter(|draw| draw.size.0 <= most && draw.size.1 <= most).take(2) {
+            let slot = &mut self.wide[count];
+            if slot.0 != Some(draw.key) {
+                let texture = wide_texture(&self.device, draw.size.0, draw.size.1);
+                self.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo { texture: &texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                    bytemuck_cast(draw.pixels),
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(draw.size.0 * 4), rows_per_image: Some(draw.size.1) },
+                    wgpu::Extent3d { width: draw.size.0, height: draw.size.1, depth_or_array_layers: 1 },
+                );
+                *slot = (Some(draw.key), texture);
+                rebind = true;
+            }
+            let scale = draw.scale.max(1) as f32;
+            self.wide_params[count * 4..count * 4 + 4]
+                .copy_from_slice(&[draw.corner.0, draw.corner.1, draw.size.0 as f32 / scale, draw.size.1 as f32 / scale]);
+            self.wide_params[9 + count] = scale;
+            count += 1;
+        }
+        self.wide_params[8] = count as f32;
+        if rebind {
+            self.rebind();
+        }
     }
 
     /// Give the cells of HD pictures, `scale` times the size of a tile, `per_row` in each row
@@ -812,7 +853,7 @@ impl Presenter {
         let (scale, ox, oy) = letterbox_f((w, h), vw, vh);
         let dst = (vw * scale, vh * scale);
         let origin = (ox, oy);
-        let params: [f32; 24] = [
+        let params: [f32; PARAMS_FLOATS] = [
             vw,
             vh,
             origin.0,
@@ -837,9 +878,14 @@ impl Presenter {
             self.hd_layout.1 as f32,
             self.hd_layout.2 as f32,
             if self.hd_frame && self.hd_below_frame { 1.0 } else { 0.0 },
+            // Wide pictures, only with this frame's HD values, which tell where the backdrop is.
+            self.wide_params[0], self.wide_params[1], self.wide_params[2], self.wide_params[3],
+            self.wide_params[4], self.wide_params[5], self.wide_params[6], self.wide_params[7],
+            if self.hd_frame { self.wide_params[8] } else { 0.0 }, self.wide_params[9], self.wide_params[10], 0.0,
         ];
         self.hd_frame = false;
         self.hd_below_frame = false;
+        self.wide_params[8] = 0.0;
         self.queue
             .write_buffer(&self.uniforms, 0, as_bytes(&params));
         if let (Some(times), Some(start)) = (self.cpu_timings.as_mut(), upload_start) {
@@ -930,8 +976,49 @@ fn bytemuck_cast(rgba: &[[u8; 4]]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(rgba.as_ptr().cast(), rgba.len() * 4) }
 }
 
-fn as_bytes(v: &[f32; 24]) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), 96) }
+/// Floats of the shader's `Params`, and their bytes.
+const PARAMS_FLOATS: usize = 36;
+const PARAMS_BYTES: u64 = PARAMS_FLOATS as u64 * 4;
+
+fn as_bytes(v: &[f32; PARAMS_FLOATS]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), PARAMS_BYTES as usize) }
+}
+
+/// A wide picture of a mod for `Presenter::set_wide`: RGBA `pixels` of `size`, `scale` of its
+/// pixels for one of the game, and `corner`, where the frame shows its top left pixel, in
+/// pixels of the frame. `key` names the picture, so that it is sent only once.
+pub struct WideDraw<'a> {
+    pub key: u64,
+    pub pixels: &'a [[u8; 4]],
+    pub size: (u32, u32),
+    pub scale: u32,
+    pub corner: (f32, f32),
+}
+
+fn wide_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("screen-wide-picture"),
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn wide_layout_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
 }
 
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
@@ -1072,8 +1159,8 @@ mod tests {
 
     #[test]
     fn uniform_struct_matches_written_buffer() {
-        // present() writes a [f32; 24] (96-byte buffer); the WGSL Params
-        // struct is 3 vec2f + 17 scalars = 23 floats (padded to 96 bytes),
+        // present() writes a [f32; PARAMS_FLOATS] buffer; the WGSL Params
+        // struct is 3 vec2f + 30 scalars,
         // and field ORDER is what the Rust array encodes — this guards the
         // count so a drifted struct fails loudly instead of misreading
         // params. Slot 13 is srgb_surface, 18 scale_mode, 22 hd_rows.
@@ -1088,7 +1175,7 @@ mod tests {
         let vec2s = fields.matches("vec2f").count();
         let scalars = fields.matches("f32").count();
         assert_eq!(vec2s, 3, "Params vec2 count drifted");
-        assert_eq!(vec2s * 2 + scalars, 24, "Params float count drifted");
+        assert_eq!(vec2s * 2 + scalars, super::PARAMS_FLOATS, "Params float count drifted");
         let names: Vec<&str> = fields
             .lines()
             .filter_map(|l| {
@@ -1099,9 +1186,11 @@ mod tests {
             })
             .collect();
         assert_eq!(names[10], "srgb_surface", "slot 13");
-        assert_eq!(names[names.len() - 6], "scale_mode", "slot 18");
-        assert_eq!(names[names.len() - 2], "hd_rows", "slot 22");
-        assert_eq!(names[names.len() - 1], "hd_below_on", "slot 23");
+        assert_eq!(names[names.len() - 18], "scale_mode", "slot 18");
+        assert_eq!(names[names.len() - 14], "hd_rows", "slot 22");
+        assert_eq!(names[names.len() - 13], "hd_below_on", "slot 23");
+        assert_eq!(names[names.len() - 12], "wide0_x", "slot 24");
+        assert_eq!(names[names.len() - 4], "wide_count", "slot 32");
     }
 
     #[test]
@@ -1169,6 +1258,7 @@ fn screen_bind_group(
     hd_values: &wgpu::Texture,
     hd_atlas: &wgpu::Texture,
     hd_below: &wgpu::Texture,
+    wide: [&wgpu::Texture; 2],
 ) -> wgpu::BindGroup {
     let view = |texture: &wgpu::Texture| texture.create_view(&wgpu::TextureViewDescriptor::default());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1179,6 +1269,8 @@ fn screen_bind_group(
             wgpu::BindGroupEntry { binding: 1, resource: uniforms.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view(hd_values)) },
             wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&view(hd_below)) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&view(wide[0])) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&view(wide[1])) },
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(&hd_atlas.create_view(&wgpu::TextureViewDescriptor {

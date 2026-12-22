@@ -97,13 +97,14 @@ class FacingLayoutTests(unittest.TestCase):
                 survey.inspect_item_getter(changed)
 
     def test_source_mutation_accepts_one_known_form(self):
-        name, alternatives = survey.MUTATIONS[1]
-        for previous, changed in alternatives:
-            self.assertEqual(survey.mutate_source(previous, name, alternatives), changed)
-        with self.assertRaises(ValueError):
-            survey.mutate_source(b'not present', name, alternatives)
-        with self.assertRaises(ValueError):
-            survey.mutate_source(b' '.join(before for before, _ in alternatives), name, alternatives)
+        for name, alternatives in survey.MUTATIONS:
+            for previous, changed in alternatives:
+                with self.subTest(name=name, previous=previous):
+                    self.assertEqual(survey.mutate_source(previous, name, alternatives), changed)
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                survey.mutate_source(b'not present', name, alternatives)
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                survey.mutate_source(b' '.join(before for before, _ in alternatives), name, alternatives)
 
     def test_receipt_must_not_overwrite_source(self):
         with tempfile.TemporaryDirectory() as name:

@@ -65,7 +65,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-CANCEL-ORIGINAL partial; six EUR matches (q4txsgvj), dispatcher synthetic only (6whfuve3).
+- Selection: GODOT-CANCEL-ORIGINAL partial; nine EUR matches (q4txsgvj/qbzgwog1), dispatcher synthetic (y0lie4hh).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
 - Resume: match facing dispatcher and compare port; 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
@@ -104,14 +104,15 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### MATCH-EUR-CANCEL-FACING
 
-- State: suspended
+- State: active
 - Outcome: partial
-- Request: continue EUR matching decomp.
-- Verified: 0809ACF8 exact (q4txsgvj); dispatcher 14,660 synthetic cases, 17 tests, 3 negative controls (6whfuve3).
-- Candidate: 1,600 bytes; +0x12a first diff; 1,368 equal positions, not exact. Two empty compiler constraints.
+- Request: continue EUR matching decomp; serialize and limit RAM.
+- Verified: 0809ACF8 exact (q4txsgvj); three sprite leaves exact (qbzgwog1); dispatcher 14,660 cases with three real helpers, 18 tests (y0lie4hh).
+- Candidate: 1,600 bytes; +0x54a first diff; 1,555 equal positions, not exact. Sixteen empty compiler constraints.
 - Missing: exact span 0809BA84..0809C0C4, helpers/context, port, gameplay, regions, devices and other cancel states.
-- Risks: private ROM; Sol xhigh unconfirmed; union/item reuse rejected.
-- Resume: paused by user; resume only on request. Mode-liveness survey jaw0b6r_ rejected; seek a new mode-11 lead.
+- Risks: private ROM; Sol xhigh unconfirmed; union/item reuse rejected. Full memory check awaits concurrent main.rs record.
+- Unit: MATCH-LOOP-39; 18qe39pl probe 1,372 prefix, 1,592 equal; proof pending.
+- Resume: /tmp/ffta_loop_args39.py; >=8 GiB RAM, >=1 GiB swap; cap at 1 GiB.
 
 ### E684
 
@@ -230,9 +231,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-140 completed; public v1.4.0.
-- Last verified result: latest release and tag 68a75ae6; 19 asset hashes and public checksum manifest match.
-- Remaining work: native Windows, physical Deck and Android device testing remain unverified.
-- Errors or blockers: interrupted unit leases remain in blockers.
-- Next action: none without a new request.
-- References: docs/changes/2026-12-21-publish-release-1-4-0.json; stage/release-1.4.0/public-release-verification.json.
+- Task: RITZ-PORTRAIT for local mod testing.
+- Last verified result: EUR 0058 identified in stage/hdwork/export.
+- Remaining work: aligned HD PNG and ZIP, native fallback. No engine work.
+- Errors or blockers: v1.4.0 lacks HD. Watch tile edges.
+- Next action: redraw and stop after format and loader checks.
+- References: docs/asset_pack.md, docs/modding.md, stage/ritz-portrait.

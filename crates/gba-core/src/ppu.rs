@@ -4135,8 +4135,13 @@ fn compose_into(
         };
         output.fill(color);
         if let Some((_, row)) = hd {
+            let fade = match blend_mode {
+                2 if !any_window && bldcnt & 0x20 != 0 => crate::hd::effect(crate::hd::EFFECT_BRIGHTEN, evy, 0, 0),
+                3 if !any_window && bldcnt & 0x20 != 0 => crate::hd::effect(crate::hd::EFFECT_DARKEN, evy, 0, 0),
+                _ => 0,
+            };
             row.sources.fill(0);
-            row.effects.fill(0);
+            row.effects.fill(crate::hd::BACKDROP | fade);
             row.below.fill(0);
         }
         return;
@@ -4263,6 +4268,10 @@ fn compose_into(
             } else {
                 (0, 0)
             };
+            // Only the backdrop shows here: wide pictures may draw over it.
+            if top_id[x] & BACKDROP_BIT != 0 {
+                effects[x] |= crate::hd::BACKDROP;
+            }
         }
     }
 }

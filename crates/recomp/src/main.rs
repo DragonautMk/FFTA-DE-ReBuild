@@ -4023,7 +4023,12 @@ fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
         let found = gba_core::hd::Resolver::default().resolve(&pack.tiles, &m.bus.vram, &m.bus.palette, &m.bus.hd_sources[..width * height], &mut values);
         let mut below = Vec::new();
         gba_core::hd::Resolver::default().resolve(&pack.tiles, &m.bus.vram, &m.bus.palette, &m.bus.hd_below[..width * height], &mut below);
-        let big = hd_pack::compose_cpu(&pack, &frame, width, height, &values, &m.bus.hd_effects[..width * height], &below);
+        let wide = pack.place(&values, width, height);
+        let big = hd_pack::compose_cpu(&pack, &frame, width, height, &values, &m.bus.hd_effects[..width * height], &below, &wide);
+        for placed in &wide {
+            let group = &pack.wide[placed.group];
+            eprintln!("HD_WIDE {} {} at {:?}", group.name, group.variants[placed.variant].file, placed.origin);
+        }
         let mut out = format!("P6\n{} {}\n255\n", width * pack.scale, height * pack.scale).into_bytes();
         out.extend(big.iter().flatten());
         let hd_path = format!("{}.hd.ppm", path.trim_end_matches(".ppm"));

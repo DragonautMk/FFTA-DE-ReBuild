@@ -37,6 +37,20 @@ struct Params {
     hd_per_row: f32,     // cells in a row of the atlas
     hd_rows: f32,        // rows of cells in a layer of the atlas
     hd_below_on: f32,    // 1.0 = this frame has values of lower layers of blends
+    // Wide pictures of mods (docs/asset_pack.md#wide-pictures): for each, the frame
+    // position of its top left pixel and its size, in pixels of the game.
+    wide0_x: f32,
+    wide0_y: f32,
+    wide0_w: f32,
+    wide0_h: f32,
+    wide1_x: f32,
+    wide1_y: f32,
+    wide1_w: f32,
+    wide1_h: f32,
+    wide_count: f32,     // wide pictures this frame, 0 to 2, bottom first
+    wide0_scale: f32,    // pixels of the picture per pixel of the game
+    wide1_scale: f32,
+    wide_pad: f32,
 }
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -48,6 +62,31 @@ struct Params {
 @group(0) @binding(3) var hd_atlas: texture_2d_array<f32>;
 // In a blend where both layers have a picture, the value of the lower one.
 @group(0) @binding(4) var hd_below: texture_2d<u32>;
+@group(0) @binding(5) var wide0: texture_2d<f32>;
+@group(0) @binding(6) var wide1: texture_2d<f32>;
+
+// Wide pictures over the pixels that show only the game's backdrop (gba_core::hd::BACKDROP),
+// with the game's fade on them.
+fn wide_sample(p: vec2f, base: vec3f) -> vec3f {
+    let ip = vec2i(floor(p));
+    if (ip.x < 0 || ip.y < 0 || ip.x >= i32(P.tex_w) || ip.y >= i32(P.tex_h)) { return base; }
+    let values = textureLoad(hd_values, ip, 0);
+    if ((values.r >> 31u) != 0u || (values.g & 0x8000000u) == 0u) { return base; }
+    var rgb = base;
+    if (P.wide_count > 0.5) {
+        rgb = wide_over(wide0, p - vec2f(P.wide0_x, P.wide0_y), vec2f(P.wide0_w, P.wide0_h), P.wide0_scale, values.g, rgb);
+    }
+    if (P.wide_count > 1.5) {
+        rgb = wide_over(wide1, p - vec2f(P.wide1_x, P.wide1_y), vec2f(P.wide1_w, P.wide1_h), P.wide1_scale, values.g, rgb);
+    }
+    return rgb;
+}
+
+fn wide_over(picture: texture_2d<f32>, at: vec2f, size: vec2f, scale: f32, effect: u32, base: vec3f) -> vec3f {
+    if (at.x < 0.0 || at.y < 0.0 || at.x >= size.x || at.y >= size.y) { return base; }
+    let texel = textureLoad(picture, vec2i(floor(at * scale)), 0);
+    return mix(base, hd_effect(effect, texel.rgb, vec3f(0.0)), texel.a);
+}
 
 // The HD picture over the game pixel under p, mixed by its alpha.
 fn hd_sample(p: vec2f, base: vec3f) -> vec3f {
@@ -237,6 +276,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
         }
         if (P.hd_on > 0.5) {
             flat = hd_sample(p, flat);
+            flat = wide_sample(p, flat);
         }
         rgb = apply_grid(flat, p, scale);
     }

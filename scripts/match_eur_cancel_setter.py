@@ -78,6 +78,12 @@ ROUTINES = {
                          None, None, 'ffta_eur_map_position_flags', None,
                          literals=(Literal(0x0801DE7E, 0x0801DE94, 0x02007F10,
                                            'ffta_eur_map_context'),), symbol_size=32),
+    'sprite-flags': Routine(ROOT / 'matching/eur_sprite_flags.c', 0x08022F54, 18,
+                            None, None, 'ffta_eur_set_sprite_flags', None),
+    'sprite-mode': Routine(ROOT / 'matching/eur_sprite_mode.c', 0x08022F98, 20,
+                           None, None, 'ffta_eur_set_sprite_mode', None),
+    'sprite-palette': Routine(ROOT / 'matching/eur_sprite_palette.c', 0x08022FD4, 4,
+                              None, None, 'ffta_eur_set_sprite_palette', None),
     'animation': Routine(
         ROOT / 'matching/eur_cancel_animation.c', 0x0809ACF8, 292,
         0x0809AD0E, 0x080221C4, 'ffta_eur_apply_figure_animation',
@@ -170,6 +176,18 @@ def inspect_calls(code, routine):
     return calls
 
 
+def require_call_free_leaf(code, routine):
+    """Reject undeclared BL instructions in routines treated as call-free leaves."""
+    if routine.calls or routine.literals:
+        return
+    for offset in range(0, len(code) - 2, 2):
+        try:
+            thumb_bl_target(code, offset, routine.entry + offset)
+        except ValueError:
+            continue
+        raise ValueError(f'Undeclared Thumb call in leaf at 0x{routine.entry + offset:08X}')
+
+
 def inspect_literals(code, section, routine):
     literals = []
     for literal in routine.literals:
@@ -239,6 +257,7 @@ def compare(rom_path, source, compiler, tool_bin, routine=ROUTINES['setter']):
     if len(rom) != ROM_SIZE or sha256(rom) != ROM_SHA256:
         raise ValueError('The selected EUR ROM size or SHA-256 does not match')
     original = rom[routine.entry - 0x08000000:routine.entry - 0x08000000 + routine.size]
+    require_call_free_leaf(original, routine)
     for call in routine.calls:
         if thumb_bl_target(original, call.site - routine.entry, call.site) != call.target:
             raise ValueError(f'The original call at 0x{call.site:08X} has an unexpected target')
@@ -297,6 +316,7 @@ def compare(rom_path, source, compiler, tool_bin, routine=ROUTINES['setter']):
         raise ValueError('An ARM build tool changed during comparison')
 
     difference = first_difference(original, candidate)
+    require_call_free_leaf(candidate, routine)
     calls = inspect_calls(candidate, routine)
     literals = inspect_literals(candidate, section, routine)
     original_section = rom[routine.entry - 0x08000000:routine.entry - 0x08000000 + len(section)]

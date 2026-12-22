@@ -29,6 +29,128 @@ pub struct HdPack {
     pub atlas_size: (u32, u32),
     /// Pictures read and tiles that they gave, for the report.
     pub pictures: usize,
+    /// Wide pictures: game pictures with more around them, for the parts of a wider screen
+    /// where the game shows only its backdrop.
+    pub wide: Vec<WideGroup>,
+    /// For each cell, where it lies in a game picture with wide pictures: see `place_of`.
+    pub places: Vec<u32>,
+}
+
+/// Folder of a mod with its wide pictures.
+pub const WIDE_FOLDER: &str = "wide";
+/// Most wide pictures drawn in one frame.
+pub const MOST_WIDE: usize = 2;
+/// A cell found in more than one place, which cannot tell where its picture is.
+const AMBIGUOUS: u32 = u32::MAX;
+
+/// The wide pictures of one game picture, one for each size of screen.
+pub struct WideGroup {
+    /// The game picture, as `graphics/world_map/0000.png`, and its size in pixels.
+    pub name: String,
+    pub native: (usize, usize),
+    /// Groups with a higher order are drawn over the others.
+    pub order: i32,
+    pub variants: Vec<WideVariant>,
+}
+
+/// One wide picture: the game picture at `scale` times its size, `left` and `top` pixels of
+/// the game from the picture's left and top edges, with more drawn around it.
+pub struct WideVariant {
+    pub file: String,
+    pub scale: usize,
+    pub left: i32,
+    pub top: i32,
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<[u8; 4]>,
+}
+
+impl WideVariant {
+    /// Its size in pixels of the game.
+    pub fn game_size(&self) -> (i32, i32) {
+        ((self.width / self.scale) as i32, (self.height / self.scale) as i32)
+    }
+}
+
+/// A wide picture to draw on a frame: `origin` is where the frame shows the top left pixel of
+/// its game picture, in pixels of the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placed {
+    pub group: usize,
+    pub variant: usize,
+    pub origin: (i32, i32),
+}
+
+impl Placed {
+    /// Where the frame shows the top left pixel of the wide picture.
+    pub fn corner(&self, pack: &HdPack) -> (i32, i32) {
+        let variant = &pack.wide[self.group].variants[self.variant];
+        (self.origin.0 - variant.left, self.origin.1 - variant.top)
+    }
+}
+
+fn place_of(group: usize, column: usize, row: usize) -> u32 {
+    ((group as u32 + 1) << 20) | (column as u32) << 10 | row as u32
+}
+
+impl HdPack {
+    /// The wide pictures to draw on a frame of `width` x `height` pixels with these presenter
+    /// values (`gba_core::hd`): those whose game picture the frame shows, placed where the
+    /// frame shows it, in the order to draw them. Each takes the smallest of its sizes that
+    /// covers the frame, or else the largest.
+    pub fn place(&self, values: &[u32], width: usize, height: usize) -> Vec<Placed> {
+        if self.wide.is_empty() {
+            return Vec::new();
+        }
+        let mut votes: std::collections::HashMap<(usize, i32, i32), u32> = Default::default();
+        for y in (0..height).step_by(2) {
+            for x in (0..width).step_by(2) {
+                let value = values[y * width + x];
+                // Mirrored cells cannot tell where they are.
+                if value >> 31 == 0 || value >> gba_core::hd::MIRROR_SHIFT & 3 != 0 {
+                    continue;
+                }
+                let cell = (value >> gba_core::hd::CELL_SHIFT) as usize & (gba_core::hd::MOST_CELLS - 1);
+                let place = self.places.get(cell).copied().unwrap_or(0);
+                if place == 0 || place == AMBIGUOUS {
+                    continue;
+                }
+                let (group, column, row) = ((place >> 20) as usize - 1, (place >> 10 & 1023) as i32, (place & 1023) as i32);
+                let (px, py) = (column * TILE as i32 + (value & 7) as i32, row * TILE as i32 + (value >> 3 & 7) as i32);
+                *votes.entry((group, x as i32 - px, y as i32 - py)).or_default() += 1;
+            }
+        }
+        let mut best: std::collections::HashMap<usize, ((i32, i32), u32)> = Default::default();
+        for ((group, ox, oy), count) in votes {
+            let entry = best.entry(group).or_insert(((ox, oy), 0));
+            if count > entry.1 || (count == entry.1 && (ox, oy) < entry.0) {
+                *entry = ((ox, oy), count);
+            }
+        }
+        let mut out: Vec<Placed> = best
+            .into_iter()
+            .filter(|(_, (_, count))| *count >= 4)
+            .map(|(group, (origin, _))| {
+                // The frame shows the game picture's pixels from -origin to size - origin.
+                let wide = &self.wide[group];
+                let covers = |v: &WideVariant| {
+                    let (w, h) = v.game_size();
+                    v.left >= origin.0 && v.top >= origin.1
+                        && w - v.left >= width as i32 - origin.0 && h - v.top >= height as i32 - origin.1
+                };
+                let area = |v: &WideVariant| v.width / v.scale * (v.height / v.scale);
+                let variant = (0..wide.variants.len())
+                    .filter(|&i| covers(&wide.variants[i]))
+                    .min_by_key(|&i| area(&wide.variants[i]))
+                    .or_else(|| (0..wide.variants.len()).max_by_key(|&i| area(&wide.variants[i])))
+                    .unwrap_or(0);
+                Placed { group, variant, origin }
+            })
+            .collect();
+        out.sort_by_key(|placed| (self.wide[placed.group].order, placed.group));
+        out.truncate(MOST_WIDE);
+        out
+    }
 }
 
 impl HdPack {
@@ -125,7 +247,12 @@ fn pair(folder: &Path, name: &str, game: &dyn Fn(&str) -> Option<Vec<u8>>) -> Re
 }
 
 fn pictures(folder: &Path) -> Vec<String> {
-    let root = folder.join(FOLDER);
+    pictures_in(&folder.join(FOLDER))
+}
+
+/// The PNG files under `root`, as paths from it, without the game pictures beside them.
+fn pictures_in(root: &Path) -> Vec<String> {
+    let root = root.to_path_buf();
     let mut out = Vec::new();
     let mut stack = vec![root.clone()];
     while let Some(directory) = stack.pop() {
@@ -146,6 +273,90 @@ fn pictures(folder: &Path) -> Vec<String> {
     out
 }
 
+/// One wide picture file under `wide/`: the name of its game picture, that picture, the order
+/// of its group, and the picture. Its JSON beside it gives `scale`, and `left`, `top` and
+/// `order` when they are not 0.
+fn wide_variant(folder: &Path, file: &str, game: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<(String, Image, i32, WideVariant), String> {
+    let at = folder.join(WIDE_FOLDER).join(file);
+    let read = |path: &Path| std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
+    let settings = at.with_extension("json");
+    let settings: serde_json::Value = serde_json::from_slice(&read(&settings)?)
+        .map_err(|e| format!("{}: {e}", settings.display()))?;
+    let number = |key: &str, default: i64| match settings.get(key) {
+        None => Ok(default),
+        Some(value) => value.as_i64().ok_or_else(|| format!("\"{key}\" in its JSON must be a whole number")),
+    };
+    let (scale, left, top, order) = (number("scale", 0)?, number("left", 0)?, number("top", 0)?, number("order", 0)?);
+    if !(1..=MOST_SCALE as i64).contains(&scale) {
+        return Err(format!("its JSON needs \"scale\", from 1 to {MOST_SCALE}: how many pixels of the picture stand for one of the game"));
+    }
+    if left < 0 || top < 0 || left > 4096 || top > 4096 {
+        return Err("\"left\" and \"top\" in its JSON must be 0 or more pixels of the game".into());
+    }
+    let (directory, name) = file.rsplit_once('/').unwrap_or(("", file));
+    let base = name.trim_end_matches(".png").split('.').next().unwrap_or_default();
+    let group = if directory.is_empty() { format!("{base}.png") } else { format!("{directory}/{base}.png") };
+    let beside = at.with_file_name(format!("{base}{NATIVE}"));
+    let native = if beside.exists() {
+        read(&beside)?
+    } else {
+        game(&group).ok_or_else(|| format!("no {base}{NATIVE} beside it, and the game has no picture {group}"))?
+    };
+    let native = asset_images::decode(&native)?;
+    let picture = decode_rgba(&read(&at)?)?;
+    let (scale, left, top) = (scale as usize, left as usize, top as usize);
+    if picture.width % scale != 0 || picture.height % scale != 0
+        || (left + native.width) * scale > picture.width || (top + native.height) * scale > picture.height
+    {
+        return Err(format!(
+            "it is {}x{}: at scale {scale} it must hold the {}x{} game picture {left} pixels from its left and {top} from its top, in whole pixels of the game",
+            picture.width, picture.height, native.width, native.height
+        ));
+    }
+    let variant = WideVariant {
+        file: file.to_string(),
+        scale,
+        left: left as i32,
+        top: top as i32,
+        width: picture.width,
+        height: picture.height,
+        pixels: picture.pixels,
+    };
+    Ok((group, native, order as i32, variant))
+}
+
+/// Read the wide pictures of these mod folders, a later folder winning for a game picture
+/// that two of them widen; with each group its game picture.
+fn wide_groups(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>, problems: &mut Vec<String>) -> Vec<(WideGroup, Image)> {
+    let mut groups: Vec<(WideGroup, Image, usize)> = Vec::new();
+    for (index, folder) in folders.iter().enumerate().rev() {
+        for file in pictures_in(&folder.join(WIDE_FOLDER)) {
+            match wide_variant(folder, &file, game) {
+                Ok((name, native, order, variant)) => match groups.iter_mut().find(|(group, ..)| group.name == name) {
+                    Some((group, _, from)) if *from == index => group.variants.push(variant),
+                    Some(_) => {}
+                    None => groups.push((
+                        WideGroup { name, native: (native.width, native.height), order, variants: vec![variant] },
+                        native,
+                        index,
+                    )),
+                },
+                Err(problem) => problems.push(format!("{}: {WIDE_FOLDER}/{file}: {problem}", folder.display())),
+            }
+        }
+    }
+    groups.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+    groups.into_iter().map(|(group, native, _)| (group, native)).collect()
+}
+
+/// The part of a wide picture that shows its game picture: its HD picture.
+fn center(variant: &WideVariant, native: &Image) -> Rgba {
+    let (width, height) = (native.width * variant.scale, native.height * variant.scale);
+    let (x0, y0) = (variant.left as usize * variant.scale, variant.top as usize * variant.scale);
+    let pixels = (0..width * height).map(|i| variant.pixels[(y0 + i / width) * variant.width + x0 + i % width]).collect();
+    Rgba { width, height, pixels }
+}
+
 /// Read the HD pictures of these mod folders. A later folder wins for a tile that two of them draw.
 /// Returns None when none has any, and the problems of the pictures that cannot be used.
 pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Option<HdPack>, Vec<String>) {
@@ -158,6 +369,12 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
                 Err(problem) => problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display())),
             }
         }
+    }
+    // The game pictures inside wide pictures are HD pictures too, after those of `hd/`.
+    let wide = wide_groups(folders, game, &mut problems);
+    for (group, native) in &wide {
+        let variant = &group.variants[0];
+        pairs.push(Pair { native: native.clone(), hd: center(variant, native), scale: variant.scale });
     }
     let Some(scale) = pairs.iter().map(|pair| pair.scale).max() else { return (None, problems) };
     let side = TILE * scale;
@@ -187,7 +404,19 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
         return (None, problems);
     }
     let height = atlas.len() / ATLAS_WIDTH;
-    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len() };
+    // Where each cell lies in a game picture with wide pictures, when only one place has it.
+    let mut places = vec![0u32; tiles.cells() as usize];
+    for (index, (_, native)) in wide.iter().enumerate() {
+        let columns = native.width / TILE;
+        for (at, colors) in cells(native).iter().enumerate() {
+            let Some((cell, flip)) = tiles.cell_of(colors) else { continue };
+            let place = &mut places[cell as usize];
+            let here = place_of(index, at % columns, at / columns);
+            *place = if flip != 0 || (*place != 0 && *place != here) { AMBIGUOUS } else { here };
+        }
+    }
+    let wide = wide.into_iter().map(|(group, _)| group).collect();
+    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len(), wide, places };
     (Some(pack), problems)
 }
 
@@ -234,6 +463,60 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_picture_finds_its_place_and_fills_the_backdrop() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("wide/graphics/maps")).unwrap();
+        // The game picture: 16x8, two tiles of two colors each, different from each other.
+        let native: Vec<[u8; 4]> = (0..16 * 8)
+            .map(|i| match (i % 16 < 8, i % 2 == 0) {
+                (true, true) => [255, 0, 0, 255],
+                (true, false) => [0, 0, 255, 255],
+                (false, true) => [0, 255, 0, 255],
+                (false, false) => [255, 255, 0, 255],
+            })
+            .collect();
+        // The wide picture at scale 1: grey, with the game picture 8 pixels from its left.
+        let mut wide = vec![[50u8, 60, 70, 255]; 32 * 8];
+        for y in 0..8 {
+            for x in 0..16 {
+                wide[y * 32 + 8 + x] = native[y * 16 + x];
+            }
+        }
+        std::fs::write(folder.path().join("wide/graphics/maps/0001.16x9.png"), png(32, 8, &wide)).unwrap();
+        std::fs::write(folder.path().join("wide/graphics/maps/0001.16x9.json"), r#"{"scale": 1, "left": 8}"#).unwrap();
+        let game = |name: &str| (name == "graphics/maps/0001.png").then(|| png(16, 8, &native));
+        let (pack, problems) = load(&[folder.path().to_path_buf()], &game);
+        assert!(problems.is_empty(), "{problems:?}");
+        let pack = pack.unwrap();
+        assert_eq!((pack.wide.len(), pack.wide[0].name.as_str(), pack.tiles.cells()), (1, "graphics/maps/0001.png", 2));
+        // A 24x8 frame showing the game picture from its column 4: the left 12 pixels show the backdrop.
+        let (width, height) = (24, 8);
+        let mut values = vec![0u32; width * height];
+        let mut effects = vec![gba_core::hd::BACKDROP; width * height];
+        for y in 0..height {
+            for x in 12..width {
+                let column = x - 12 + 4;
+                let cell = column / 8;
+                values[y * width + x] = 1 << 31 | (cell as u32) << gba_core::hd::CELL_SHIFT | (y as u32) << 3 | (column % 8) as u32;
+                effects[y * width + x] = 0;
+            }
+        }
+        let placed = pack.place(&values, width, height);
+        assert_eq!(placed, vec![Placed { group: 0, variant: 0, origin: (8, 0) }]);
+        let frame = vec![[1u8, 2, 3]; width * height];
+        let out = compose_cpu(&pack, &frame, width, height, &values, &effects, &[], &placed);
+        // Frame column 0 is wide column 0 - 8 + 8 = 0: grey. Column 7 is wide column 7: grey too;
+        // column 8 is the game picture's first column inside the wide one, here still backdrop.
+        assert_eq!(out[0], [50, 60, 70]);
+        assert_eq!(out[8], wide[8]);
+        assert_eq!(out[12], [native[4][0], native[4][1], native[4][2]]);
+        // Without the backdrop flag nothing is drawn there.
+        effects.fill(0);
+        let out = compose_cpu(&pack, &frame, width, height, &vec![0; width * height], &effects, &[], &placed);
+        assert_eq!(out[0], [1, 2, 3]);
+    }
+
+    #[test]
     fn a_blend_of_two_pictures_mixes_both() {
         // Two cells at scale 1: white, and black.
         let mut atlas = vec![[0u8; 4]; ATLAS_WIDTH * 8];
@@ -243,14 +526,14 @@ mod tests {
                 atlas[y * ATLAS_WIDTH + 8 + x] = [0, 0, 0, 255];
             }
         }
-        let pack = HdPack { tiles: Default::default(), scale: 1, atlas, atlas_size: (ATLAS_WIDTH as u32, 8), pictures: 2 };
+        let pack = HdPack { tiles: Default::default(), scale: 1, atlas, atlas_size: (ATLAS_WIDTH as u32, 8), pictures: 2, wide: Vec::new(), places: Vec::new() };
         let (white, black) = (1u32 << 31, 1u32 << 31 | 1 << gba_core::hd::CELL_SHIFT);
         // Half of the white picture over half of a game color that is white too.
         let effect = gba_core::hd::effect(gba_core::hd::EFFECT_BLEND, 8, 8, 0x7fff);
         let frame = [[9u8; 3]];
         // Without the lower picture the game color counts; with it, the black picture does.
-        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[]), vec![[255; 3]]);
-        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[black]), vec![[128; 3]]);
+        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[], &[]), vec![[255; 3]]);
+        assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[black], &[]), vec![[128; 3]]);
     }
 }
 
@@ -258,7 +541,9 @@ mod tests {
 /// for screens without the GPU presenter. `frame`, `values` and `effects` have `width` x `height`
 /// pixels; `effects` may be empty.
 /// `below` holds, where both layers of a blend have a picture, the value of the lower one.
-pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32], effects: &[u32], below: &[u32]) -> Vec<[u8; 3]> {
+/// `wide` are the wide pictures to draw where the frame shows its backdrop (`HdPack::place`).
+#[allow(clippy::too_many_arguments)]
+pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize, values: &[u32], effects: &[u32], below: &[u32], wide: &[Placed]) -> Vec<[u8; 3]> {
     let scale = pack.scale;
     let (side, per_row) = (TILE * scale, pack.cells_per_row());
     // The texel of the picture at (sx, sy) inside the game pixel of `value`.
@@ -297,6 +582,22 @@ pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize
                             .map(|c| (c * 255.0).round().clamp(0.0, 255.0) as u8);
                         let mix = |hd: u8, under: u8| ((hd as u32 * a as u32 + under as u32 * (255 - a as u32)) / 255) as u8;
                         color = [mix(r, native[0]), mix(g, native[1]), mix(b, native[2])];
+                    } else if effect & gba_core::hd::BACKDROP != 0 {
+                        // Wide pictures over the backdrop, with the backdrop's fade.
+                        for placed in wide {
+                            let variant = &pack.wide[placed.group].variants[placed.variant];
+                            let corner = placed.corner(pack);
+                            let wx = (x as i32 - corner.0) * variant.scale as i32 + (sx * variant.scale / scale) as i32;
+                            let wy = (y as i32 - corner.1) * variant.scale as i32 + (sy * variant.scale / scale) as i32;
+                            if wx < 0 || wy < 0 || wx as usize >= variant.width || wy as usize >= variant.height {
+                                continue;
+                            }
+                            let [r, g, b, a] = variant.pixels[wy as usize * variant.width + wx as usize];
+                            let [r, g, b] = gba_core::hd::apply_effect(effect, [r, g, b].map(unit))
+                                .map(|c| (c * 255.0).round().clamp(0.0, 255.0) as u8);
+                            let mix = |hd: u8, under: u8| ((hd as u32 * a as u32 + under as u32 * (255 - a as u32)) / 255) as u8;
+                            color = [mix(r, color[0]), mix(g, color[1]), mix(b, color[2])];
+                        }
                     }
                     out[(y * scale + sy) * width * scale + x * scale + sx] = color;
                 }

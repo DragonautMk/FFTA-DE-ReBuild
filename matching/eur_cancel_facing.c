@@ -27,10 +27,10 @@ struct ffta_figure {
 
 extern void ffta_eur_reset_figure(struct ffta_figure *figure);
 extern void ffta_eur_remove_sprite(void *manager, void *sprite);
-extern void ffta_eur_apply_figure_animation(struct ffta_figure *figure, u16 animation,
-                                            s8 facing, int use_flags);
-extern void ffta_eur_set_sprite_flags(void *sprite, u16 value, u16 mask);
-extern void ffta_eur_set_sprite_mode(void *sprite, u16 mode);
+extern void ffta_eur_apply_figure_animation(struct ffta_figure *figure, int animation,
+                                            int facing, int use_flags);
+extern void ffta_eur_set_sprite_flags(void *sprite, u16 clear_bits, u16 set_bits);
+extern void ffta_eur_set_sprite_mode(void *sprite, int mode);
 extern void ffta_eur_finish_sprite(void *sprite);
 extern int ffta_eur_item_property(u16 item, u16 property);
 extern void *ffta_eur_create_sprite(void *manager, void *sprite, int mode, u16 frame,
@@ -57,10 +57,10 @@ extern const u8 ffta_eur_extra_sprite_other_frames[];
         }                                                                       \
     }
 
-#define SET_EXTRA_FLAGS(value, mask)                                            \
+#define SET_EXTRA_FLAGS(clear_bits, set_bits)                                   \
     for (work.sprite = extra, i = 1; i >= 0; work.sprite++, i--) {              \
         if (*work.sprite)                                                       \
-            ffta_eur_set_sprite_flags(*work.sprite, value, mask);               \
+            ffta_eur_set_sprite_flags(*work.sprite, clear_bits, set_bits);      \
     }
 
 void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
@@ -69,16 +69,16 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
     /* These uses do not overlap; sharing them affects the matching build. */
     union { void **sprite; int animation; } work;
     int palette;
-    int sprite_animation;
     int sprite_id;
+    int sprite_animation;
     int i;
 
     if (facing < 0)
         facing = figure->facing;
 
     palette = 0;
-    sprite_animation = 0;
     sprite_id = 0;
+    sprite_animation = 0;
     work.animation = 0;
 
     switch (mode) {
@@ -115,60 +115,143 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
         break;
     }
     case 11: {
-        void **extra;
-        CLEAR_EXTRA_SPRITES();
+        register void **extra;
+        register void **cursor;
+        register u32 zero;
+        int local_animation;
+        register u32 raw_facing = (u8)facing;
+        register u32 shifted_facing;
+        /* Keep these temporaries live for the pinned compiler; emit no instructions. */
+        __asm__ volatile("" : "+r"(raw_facing));
+        shifted_facing = raw_facing << 24;
+        __asm__ volatile("" : "+r"(shifted_facing));
+        extra = figure->extra_sprites;
+        cursor = extra;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
         switch (figure->unit->appearance) {
         case 29:
         case 32:
         case 72:
         case 73:
-            work.animation = 4;
+            local_animation = 4;
             break;
         default:
-            work.animation = 0;
+            local_animation = 0;
         }
-        ffta_eur_apply_figure_animation(figure, work.animation, facing, 0);
-        ffta_eur_set_sprite_flags(figure->sprite, 0, 0x102);
+        ffta_eur_apply_figure_animation(figure, (u16)local_animation, (int)shifted_facing >> 24, 0);
+        ffta_eur_set_sprite_flags(figure->sprite, zero, 0x102);
+        /* Keep the sprite-base allocation priority for the pinned compiler. */
+        __asm__ volatile("" : : "r"(extra), "r"(extra));
         SET_EXTRA_FLAGS(0, 0x102);
         break;
     }
     case 1: {
-        void **extra;
-        CLEAR_EXTRA_SPRITES();
-        ffta_eur_apply_figure_animation(figure, 4, facing, 1);
-        ffta_eur_set_sprite_flags(figure->sprite, 0, 0x102);
+        register void **extra;
+        register void **cursor;
+        register u32 zero;
+        register u32 shifted_facing = (u32)(u8)facing << 24;
+        /* These empty constraints guide the pinned compiler; they emit no instructions. */
+        __asm__ volatile("" : : "r"(shifted_facing));
+        extra = figure->extra_sprites;
+        cursor = extra;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
+        __asm__ volatile("" : : "r"(shifted_facing), "r"(shifted_facing));
+        ffta_eur_apply_figure_animation(figure, 4, (int)shifted_facing >> 24, 1);
+        ffta_eur_set_sprite_flags(figure->sprite, zero, 0x102);
+        __asm__ volatile("" : : "r"(extra), "r"(extra));
         SET_EXTRA_FLAGS(0, 0x102);
         break;
     }
     case 2: {
-        void **extra;
-        CLEAR_EXTRA_SPRITES();
-        ffta_eur_apply_figure_animation(figure, 64, facing, 1);
-        ffta_eur_set_sprite_flags(figure->sprite, 0, 0x102);
+        register void **extra;
+        register void **cursor;
+        register u32 zero;
+        register u32 shifted_facing = (u32)(u8)facing << 24;
+        /* These empty constraints guide the pinned compiler; they emit no instructions. */
+        __asm__ volatile("" : : "r"(shifted_facing));
+        extra = figure->extra_sprites;
+        cursor = extra;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
+        __asm__ volatile("" : : "r"(shifted_facing), "r"(shifted_facing));
+        ffta_eur_apply_figure_animation(figure, 64, (int)shifted_facing >> 24, 1);
+        ffta_eur_set_sprite_flags(figure->sprite, zero, 0x102);
+        __asm__ volatile("" : : "r"(extra), "r"(extra));
         SET_EXTRA_FLAGS(0, 0x102);
         break;
     }
     case 4: {
+        register void **cursor;
+        register u32 zero;
         register u32 shifted_facing = (u32)(u8)facing << 24;
         __asm__ volatile("" : : "r"(shifted_facing));
-        CLEAR_SIMPLE();
+        cursor = figure->extra_sprites;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
         ffta_eur_apply_figure_animation(figure, 68, (int)shifted_facing >> 24, 1);
         break;
     }
-    case 3:
-        CLEAR_SIMPLE();
-        ffta_eur_apply_figure_animation(figure, 72, facing, 1);
+    case 3: {
+        register void **cursor;
+        register u32 zero;
+        register u32 shifted_facing = (u32)(u8)facing << 24;
+        __asm__ volatile("" : : "r"(shifted_facing));
+        cursor = figure->extra_sprites;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
+        ffta_eur_apply_figure_animation(figure, 72, (int)shifted_facing >> 24, 1);
         break;
+    }
     case 5: {
-        void **extra;
-        CLEAR_EXTRA_SPRITES();
+        register void **extra;
+        register void **cursor;
+        register u32 zero;
+        register u32 shifted_facing = (u32)(u8)facing << 24;
+        __asm__ volatile("" : : "r"(shifted_facing));
+        extra = figure->extra_sprites;
+        cursor = extra;
+        zero = 0;
+        for (i = 1; i >= 0; cursor++, i--) {
+            if (*cursor) {
+                ffta_eur_remove_sprite(figure->manager, *cursor);
+                *cursor = (void *)zero;
+            }
+        }
         if (figure->flags & 0x40) {
-            ffta_eur_apply_figure_animation(figure, 8, facing, 1);
-            ffta_eur_set_sprite_flags(figure->sprite, 0, 0x8000);
+            ffta_eur_apply_figure_animation(figure, 8, (int)shifted_facing >> 24, 1);
+            ffta_eur_set_sprite_flags(figure->sprite, zero, 0x8000);
+            __asm__ volatile("" : : "r"(extra), "r"(extra));
             SET_EXTRA_FLAGS(0, 0x8000);
             ffta_eur_finish_sprite(figure->sprite);
         } else {
-            ffta_eur_apply_figure_animation(figure, 8, facing, 1);
+            ffta_eur_apply_figure_animation(figure, 8, (int)shifted_facing >> 24, 1);
         }
         break;
     }
@@ -178,6 +261,8 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
         } else {
             i = ffta_eur_item_property(item, 3);
             sprite_id = ffta_eur_item_property(item, 9);
+            /* Keep the item allocation priority for the pinned compiler. */
+            __asm__ volatile("" : : "r"((u32)item), "r"((u32)item));
             palette = ffta_eur_item_property(item, 8);
         }
         switch (i) {
@@ -271,7 +356,13 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
                 sprite_id = 124;
             break;
         }
-        ffta_eur_apply_figure_animation(figure, work.animation, facing, 1);
+        {
+            /* Match the original argument registers in the pinned Thumb build. */
+            register int animation_arg __asm__("r1") = work.animation;
+            register int facing_arg __asm__("r2") = facing;
+            __asm__ volatile("" : "+r"(animation_arg) : "r"(facing_arg));
+            ffta_eur_apply_figure_animation(figure, animation_arg, facing_arg, 1);
+        }
         {
             int sprite_sum = work.animation + facing;
 

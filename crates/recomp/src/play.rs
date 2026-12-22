@@ -1033,6 +1033,26 @@ impl PlayApp {
                         self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, below, &mut self.hd_below_values);
                     }
                     p.set_hd_values(&self.hd_values, effects, &self.hd_below_values, frame_dims);
+                    if !pack.wide.is_empty() {
+                        // Wide pictures of mods over the backdrop, where their screen is shown.
+                        let placed = pack.place(&self.hd_values, frame_dims.0 as usize, frame_dims.1 as usize);
+                        let key = (Arc::as_ptr(&pack) as u64) << 16;
+                        let draws: Vec<_> = placed
+                            .iter()
+                            .map(|placed| {
+                                let variant = &pack.wide[placed.group].variants[placed.variant];
+                                let corner = placed.corner(&pack);
+                                screen::present::WideDraw {
+                                    key: key | ((placed.group as u64) << 4) | placed.variant as u64,
+                                    pixels: &variant.pixels,
+                                    size: (variant.width as u32, variant.height as u32),
+                                    scale: variant.scale as u32,
+                                    corner: (corner.0 as f32, corner.1 as f32),
+                                }
+                            })
+                            .collect();
+                        p.set_wide(&draws);
+                    }
                 }
             }
             if !self.paused {

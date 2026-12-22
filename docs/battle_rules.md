@@ -334,33 +334,51 @@ animation 0, the saved direction and a nonzero flag. The dispatcher spans `0809B
 
 The independently written [figure-animation helper](../matching/eur_cancel_animation.c) at `0809ACF8..0809AE1C`
 locally rebuilds all 292 linked bytes exactly, including its 11 direct calls to ten resolved helper addresses.
-It stores the requested animation at figure `+36` and the incoming direction at `+1F`. For a flagged zero-animation
+Its integer arguments are narrowed at entry to the low halfword and signed low byte, matching the observed behavior;
+the original C parameter types are not established. It stores the requested animation at figure `+36` and the incoming direction at `+1F`. For a flagged zero-animation
 request, figure flags select possible animation overrides. If bit `0x02` of the effective job flags is set, the
 signed figure byte at `+20` replaces the incoming direction in the animation offset, while the stored byte at `+1F`
 remains the incoming direction. The helper also updates a sprite and may initialize an effect. Field and helper
 names are descriptive rather than original symbols; the called helpers and their wider effects are not independently
 matched here. The static job-flag trace is described [separately](rom_data_gameplay.md#job-flags-in-animation-and-targeting-eur).
 
+### Matched EUR sprite helpers
+
+Three independent C routines called by the facing dispatcher rebuild exactly against EUR ROM SHA-256
+`8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, using the pinned agbcc and ARM tools in
+`match-eur-sprite-leaves26-final-qbzgwog1`. Each selected function has no direct calls or literal pool:
+
+- [Sprite flags](../matching/eur_sprite_flags.c), `08022F54..08022F66` (18 bytes): its two 16-bit arguments clear
+  selected bits and then set selected bits in the word at sprite `+00`.
+- [Sprite mode](../matching/eur_sprite_mode.c), `08022F98..08022FAC` (20 bytes): it stores the low halfword of the
+  mode at `+0C`, clears the halfword at `+0A`, and writes the pointer from `+34` plus `20 * mode` to `+38`.
+- [Sprite palette](../matching/eur_sprite_palette.c), `08022FD4..08022FD8` (4 bytes): it stores the low byte of
+  its second argument at sprite `+1D`.
+
+The field and function names describe the observed accesses; they are not claims about the original source names.
+The pointer calculation is a GBA matching candidate, not a proven portable host implementation.
+
 ### EUR facing dispatcher candidate (partial)
 
 The independent [dispatcher candidate](../matching/eur_cancel_facing.c) covers the observed modes of
 `0809BA84`. Its original span contains 1,596 code and inline-data bytes followed by a four-byte literal at
 `0809C0C0`; the selected layout has six jump tables, eight literal loads and 37 direct calls. Some modes beyond the
-first 12-entry table enter a second dispatch. The current candidate compiles to 1,600 bytes; its first 298 bytes
-match and 1,368 bytes are equal at the same offsets in the selected span. The latter is a progress metric, not a
-claim that those bytes form independently matched functions. The full dispatcher is **not** a byte match. Two
-empty compiler-specific assembly constraints keep shifted facing values live; they emit no instructions and do
-not establish what the original C source looked like. The candidate also converts a shared integer zero to a
-pointer for the pinned ARM build; this conversion is not asserted to be portable.
+first 12-entry table enter a second dispatch. The current candidate compiles to 1,600 bytes; its first 1,354 bytes
+match and 1,555 bytes are equal at the same offsets in the selected span. The latter is a progress metric, not a
+claim that those bytes form independently matched functions. The full dispatcher is **not** a byte match. Sixteen
+empty compiler-specific assembly constraints affect temporary and item register allocation; they emit no
+instructions and do not establish what the original C source looked like. The candidate also converts a shared
+integer zero to a pointer for the pinned ARM build; this conversion is not asserted to be portable.
 
 The local [survey](../scripts/survey_eur_facing_dispatcher.py) checks this layout and compares the original and
-candidate in synthetic ARM execution with deterministic helper stubs. Unit
-`match-eur-facing-draft23-proof-6whfuve3` passed 14,660 synthetic cases and 17 comparator tests. Two
-deliberate source changes and a truncated simulated getter result were detected. The original item getter's
-selectors 3 and 8 load bytes at record offsets 8 and 13, and selector 9 loads a halfword at offset 14; the survey
-checks those loads and their shared return before using the corresponding boundary values. The test does not execute
-the real helpers or prove gameplay, the Godot port, other regions or devices. The helper and field names remain
-descriptive hypotheses.
+candidate in synthetic ARM execution. Unit `match-eur-facing-arg-38-proof-y0lie4hh` passed 14,660 cases
+with deterministic helper stubs and the same 14,660 cases with the three sprite helpers above executed from the ROM
+on both sides. It compares helper calls, figure bytes, observed sprite bytes and preserved registers; all other
+helpers remain stubs. Eighteen comparator tests passed, and separate mutations of each real sprite helper, two source
+changes and a truncated simulated getter were detected. The original item getter's selectors 3 and 8 load bytes at
+record offsets 8 and 13, and selector 9 loads a halfword at offset 14; the survey checks those loads and their shared
+return before using the corresponding boundary values. It does not prove other helper effects, gameplay, the Godot
+port, other regions or devices.
 
 To repeat it, set `MATCH_AGBCC`, `MATCH_ARM_BIN` and `MATCH_ROM` as below, `MATCH_RUSTC` to a compiler compatible
 with an existing `MATCH_GBA_CORE_RLIB`, and protect the inputs in the validation runner:

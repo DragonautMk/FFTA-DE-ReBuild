@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "match-eur-sprite-helpers",
+  "title": "Match three EUR sprite helpers",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Independently match the EUR sprite flags, mode and palette helpers used by the facing dispatcher, and correct the candidate helper argument descriptions.",
+    "Extend the synthetic dispatcher comparison to execute the three original sprite helpers and compare their observed sprite writes; reject undeclared direct calls in call-free leaf matches."
+  ],
+  "validation": [
+    "Unit match-eur-sprite-leaves26-final-qbzgwog1 rebuilt all 18, 20 and 4 selected bytes exactly against the pinned EUR ROM; 12 comparator tests passed.",
+    "Unit match-eur-facing-real-sprites26-proof-p3t76kjt passed 14660 cases with stubbed helpers and 14660 with the three real sprite helpers, plus 18 tests and six negative controls.",
+    "The real-helper cases executed 5052 flag, 1360 mode and 9419 palette calls; separate mutations of all three helper bodies were detected."
+  ],
+  "limitations": [
+    "The facing dispatcher is still not an exact match; other helper effects remain stubbed, and gameplay, the Godot port, other regions and devices are unverified."
+  ],
+  "files": [
+    "matching/eur_cancel_facing.c",
+    "matching/eur_sprite_flags.c",
+    "matching/eur_sprite_mode.c",
+    "matching/eur_sprite_palette.c",
+    "scripts/eur_facing_differential.rs",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/survey_eur_facing_dispatcher.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/battle_rules.md"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

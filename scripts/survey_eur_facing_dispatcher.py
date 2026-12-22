@@ -2,8 +2,9 @@
 """Survey an independently written EUR facing dispatcher and its synthetic behavior.
 
 A successful survey does not imply a byte match. The input ROM is only read, and
-candidate code is inserted into a private emulator image in memory. All external
-calls are deterministic stubs, so this is not a gameplay or port comparison.
+candidate code is inserted into a private emulator image in memory. The survey
+also runs three original sprite helpers; other calls remain deterministic stubs,
+so this is not a gameplay or port comparison.
 """
 
 import argparse
@@ -99,7 +100,9 @@ CODE_SPANS = (
 )
 MUTATIONS = (
     ('case_1_animation', ((b'ffta_eur_apply_figure_animation(figure, 4, facing, 1);',
-                           b'ffta_eur_apply_figure_animation(figure, 5, facing, 1);'),)),
+                           b'ffta_eur_apply_figure_animation(figure, 5, facing, 1);'),
+                          (b'ffta_eur_apply_figure_animation(figure, 4, (int)shifted_facing >> 24, 1);',
+                           b'ffta_eur_apply_figure_animation(figure, 5, (int)shifted_facing >> 24, 1);'))),
     ('item_category_animation', ((b'case 1: animation = 80; break;',
                                   b'case 1: animation = 81; break;'),
                                  (b'case 1: work.animation = 80; break;',
@@ -233,14 +236,26 @@ def compile_candidate(source, work, compiler, tools):
     return candidate
 
 
-def run_harness(work, rom, truncate_item_sprite=False):
+def run_harness(work, rom, truncate_item_sprite=False, real_sprite_helpers=False,
+                mutate_sprite_helper=None):
     command = [work / 'facing-differential', rom, 'candidate.bin']
     if truncate_item_sprite:
         command.append('--truncate-item-sprite')
+    if real_sprite_helpers:
+        command.append('--real-sprite-helpers')
+    if mutate_sprite_helper is not None:
+        if mutate_sprite_helper not in {'flags', 'mode', 'palette'}:
+            raise ValueError('Unknown sprite-helper mutation')
+        command.append(f'--mutate-sprite-{mutate_sprite_helper}')
     result = execute(command, work)
     report = json.loads(result.stdout)
-    if report.get('status') != 'PASS' or report.get('cases') != 14660:
+    if (report.get('status') != 'PASS' or report.get('cases') != 14660
+            or report.get('real_sprite_helpers') is not real_sprite_helpers):
         raise ValueError('The synthetic harness returned an unexpected result')
+    if real_sprite_helpers:
+        calls = report.get('real_helper_calls', {})
+        if set(calls) != {'flags', 'mode', 'palette'} or any(calls[name] <= 0 for name in calls):
+            raise ValueError('The synthetic cases did not exercise all three real sprite helpers')
     return report, result.stderr
 
 
@@ -289,6 +304,19 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
             if result.get('equivalent_in_cases') or result.get('mismatches', 0) <= 0:
                 raise ValueError(f'Negative control was not detected: {name}')
             controls.append({'mutation': name, 'kind': 'source', 'mismatches': result['mismatches']})
+        # Restore the selected candidate after the source mutations. Execute only
+        # the three matched leaves from ROM; all other helpers remain stubs.
+        (work / 'candidate.bin').write_bytes(candidate)
+        real_helpers, diagnostic = run_harness(work, rom, real_sprite_helpers=True)
+        if not real_helpers.get('equivalent_in_cases') or real_helpers.get('mismatches') != 0:
+            raise ValueError(f'Candidate differs with real sprite helpers: {diagnostic[:2000]}')
+        helper_controls = []
+        for name in ('flags', 'mode', 'palette'):
+            mutated_helper, _ = run_harness(work, rom, real_sprite_helpers=True, mutate_sprite_helper=name)
+            if mutated_helper.get('equivalent_in_cases') or mutated_helper.get('mismatches', 0) <= 0:
+                raise ValueError(f'The real sprite-{name} helper negative control was not detected')
+            helper_controls.append({'mutation': f'sprite_{name}', 'kind': 'helper',
+                                    'mismatches': mutated_helper['mismatches']})
 
     if any(digest(path.read_bytes()) != before[name] for name, path in inputs.items()):
         raise ValueError('An input or tool changed during the survey')
@@ -310,10 +338,16 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
                             'candidate_sha256': digest(candidate)},
         'synthetic': {'cases': baseline['cases'], 'mismatches': baseline['mismatches'],
                       'helper_model': 'deterministic stubs', 'negative_controls': controls},
+        'real_sprite_helpers': {
+            'cases': real_helpers['cases'], 'mismatches': real_helpers['mismatches'],
+            'calls': real_helpers['real_helper_calls'],
+            'other_helper_model': 'deterministic stubs',
+            'negative_controls': helper_controls,
+        },
         'compiler_version': compiler_version,
         'rustc_version': rust_version,
         'input_sha256': {name: value for name, value in before.items() if name not in ('rom', 'source')},
-        'limitations': ['External helper effects, gameplay, port behavior and other regions are not proven.'],
+        'limitations': ['Other external helper effects, gameplay, port behavior and other regions are not proven.'],
     }
 
 

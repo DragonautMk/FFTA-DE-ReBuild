@@ -38,9 +38,12 @@ static inline u8 ffta_eur_fixed_animation_direction(void *unit)
     return 0;
 }
 
-void ffta_eur_apply_figure_animation(struct ffta_figure *figure, u16 animation,
-                                     s8 facing, int use_flags)
+void ffta_eur_apply_figure_animation(struct ffta_figure *figure, int input_animation,
+                                     int input_facing, int use_flags)
 {
+    /* The original helper narrows these incoming values at entry. */
+    u16 animation = (u16)input_animation;
+    s8 facing = (s8)input_facing;
     u16 frame = ffta_eur_animation_frame(figure->animation_id);
 
     figure->requested_animation = animation;

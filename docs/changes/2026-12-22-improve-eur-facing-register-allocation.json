@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "improve-eur-facing-register-allocation",
+  "title": "Improve the partial EUR facing dispatcher match",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Refine modes 1 to 5 and 11, item and sprite-base liveness, item stack-slot allocation and animation-call arguments in the independent dispatcher candidate.",
+    "Keep the case-1 negative control valid for both supported candidate source forms.",
+    "Keep the matched animation helper and dispatcher declarations compatible while preserving the original helper entry conversions."
+  ],
+  "validation": [
+    "Unit match-eur-facing-arg-38-proof-y0lie4hh passed 14660 synthetic cases with stubbed helpers and 14660 with three original sprite helpers, 18 tests and six negative controls; one-thread linker and a 1 GiB per-process address-space limit were used.",
+    "The linked 1600-byte dispatcher candidate has a 1354-byte identical prefix and 1555 equal same-position bytes; exact comparison remains false. The revised animation helper still matches all 292 bytes and all 11 direct call targets.",
+    "The earlier bounded proof ef3z0ial failed in the multithreaded linker under the 1 GiB address-space cap; the single-threaded retry passed. The latest proof recorded a 192676 KiB maximum resident set size, at least 12884984 KiB available RAM and 2775460 KiB free swap."
+  ],
+  "limitations": [
+    "The constraints emit no instructions and do not establish original source. Other helpers, gameplay, the Godot port, other regions and devices remain unverified."
+  ],
+  "files": [
+    "matching/eur_cancel_facing.c",
+    "matching/eur_cancel_animation.c",
+    "docs/battle_rules.md",
+    "scripts/survey_eur_facing_dispatcher.py",
+    "scripts/tests/test_survey_eur_facing_dispatcher.py"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

@@ -1,5 +1,6 @@
 //! Compare the original EUR dispatcher with an independently compiled candidate.
-//! Helper calls are replaced by deterministic stubs; no ROM is written to disk.
+//! Helpers are stubbed by default. An optional mode executes three original
+//! sprite helpers; no ROM is written to disk.
 use gba_core::{Machine, bus::Bus};
 use std::{env, fs};
 
@@ -7,6 +8,8 @@ const FIG: u32 = 0x0200_1000;
 const UNIT: u32 = 0x0200_2000;
 const ENTRY: u32 = 0x0809_ba84;
 const RETURN: u32 = 0x0800_0000;
+const SPRITES: [u32; 7] = [0x0200_4000, 0x0200_4200, 0x0200_4300,
+                            0x0200_5100, 0x0200_5200, 0x0200_5300, 0x0200_5400];
 
 #[derive(Clone, Copy, Debug)]
 struct Case {
@@ -26,9 +29,10 @@ struct Case {
 #[derive(Debug, PartialEq, Eq)]
 struct Event { target: u32, args: Vec<u32> }
 #[derive(Debug, PartialEq, Eq)]
-struct Outcome { events: Vec<Event>, figure: Vec<u8>, callee_saved: Vec<u32> }
+struct Outcome { events: Vec<Event>, figure: Vec<u8>, sprites: Vec<u8>, callee_saved: Vec<u32> }
 
-fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<Outcome, String> {
+fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool,
+       real_sprite_helpers: bool) -> Result<Outcome, String> {
     for i in 0..0x100 { machine.bus.write8(FIG + i, 0); }
     for i in 0..0x20 { machine.bus.write8(UNIT + i, 0); }
     for i in 0..0x200 { machine.bus.write8(0x0300_7c00 + i, 0); }
@@ -47,6 +51,14 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<
             machine.bus.write32(FIG + 0x4c + i * 4, 0x0200_4200 + i * 0x100);
         }
     }
+    if real_sprite_helpers {
+        for (index, sprite) in SPRITES.iter().copied().enumerate() {
+            for offset in 0..0x3c { machine.bus.write8(sprite + offset, 0); }
+            machine.bus.write32(sprite, 0xa5a5_5ac3 ^ index as u32);
+            machine.bus.write8(sprite + 0x1d, 0x55);
+            machine.bus.write32(sprite + 0x34, 0x0200_6000 + index as u32 * 0x100);
+        }
+    }
     machine.cpu.set_cpsr(0xff); // System mode, Thumb, IRQ and FIQ disabled.
     machine.cpu.regs = [0; 16];
     for i in 4..12 { machine.cpu.regs[i] = 0x4400_0000 + i as u32; }
@@ -63,12 +75,16 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<
         let pc = machine.cpu.regs[15];
         if pc == RETURN {
             let figure = (0..0x80).map(|i| machine.bus.read8(FIG + i)).collect();
+            let sprites = if real_sprite_helpers {
+                SPRITES.iter().flat_map(|&sprite| (0..0x3c).map(move |offset| sprite + offset))
+                    .map(|address| machine.bus.read8(address)).collect()
+            } else { Vec::new() };
             let callee_saved: Vec<_> = (4..12).map(|i| machine.cpu.regs[i])
                 .chain([machine.cpu.regs[13]]).collect();
             let expected: Vec<_> = (4..12).map(|i| 0x4400_0000 + i)
                 .chain([0x0300_7d80]).collect();
             if callee_saved != expected { return Err("callee-saved registers changed".into()); }
-            return Ok(Outcome { events, figure, callee_saved });
+            return Ok(Outcome { events, figure, sprites, callee_saved });
         }
         let n_args = match pc {
             0x0809_b848 | 0x0802_2fd8 => 1,
@@ -84,6 +100,14 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<
                 args.push(if i < 4 { machine.cpu.regs[i] } else {
                     machine.bus.read32(machine.cpu.regs[13] + 4 * (i as u32 - 4))
                 });
+            }
+            if real_sprite_helpers && matches!(pc, 0x0802_2f54 | 0x0802_2f98 | 0x0802_2fd4) {
+                if !SPRITES.contains(&args[0]) {
+                    return Err(format!("real sprite helper received unobserved pointer {:08x}", args[0]));
+                }
+                events.push(Event { target: pc, args });
+                machine.step();
+                continue;
             }
             let ret = match pc {
                 0x0809_acf8 => {
@@ -121,19 +145,37 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool) -> Result<
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let paths: Vec<String> = env::args().collect();
-    if !(3..=4).contains(&paths.len()) {
-        return Err("usage: facing-differential ROM CANDIDATE [--truncate-item-sprite]".into());
+    if paths.len() < 3 {
+        return Err("usage: facing-differential ROM CANDIDATE [--truncate-item-sprite] [--real-sprite-helpers] [--mutate-sprite-flags|--mutate-sprite-mode|--mutate-sprite-palette]".into());
     }
-    let truncate_item_sprite = match paths.get(3).map(String::as_str) {
-        None => false,
-        Some("--truncate-item-sprite") => true,
-        Some(_) => return Err("unknown negative control".into()),
-    };
+    let mut truncate_item_sprite = false;
+    let mut real_sprite_helpers = false;
+    let mut mutate_sprite_helper = None;
+    for option in paths.iter().skip(3).map(String::as_str) {
+        match option {
+            "--truncate-item-sprite" if !truncate_item_sprite => truncate_item_sprite = true,
+            "--real-sprite-helpers" if !real_sprite_helpers => real_sprite_helpers = true,
+            "--mutate-sprite-flags" | "--mutate-sprite-mode" | "--mutate-sprite-palette"
+                if mutate_sprite_helper.is_none() => mutate_sprite_helper = Some(option),
+            _ => return Err("unknown or repeated option".into()),
+        }
+    }
+    if mutate_sprite_helper.is_some() && !real_sprite_helpers {
+        return Err("a sprite-helper mutation requires real sprite helpers".into());
+    }
     let original = fs::read(&paths[1])?;
     let candidate = fs::read(&paths[2])?;
     let mut patched = original.clone();
     let offset = (ENTRY - 0x0800_0000) as usize;
     patched[offset..offset + candidate.len()].copy_from_slice(&candidate);
+    match mutate_sprite_helper {
+        // Change one candidate-side helper operation in memory only.
+        Some("--mutate-sprite-flags") => patched[0x0002_2f61] ^= 0x03,
+        Some("--mutate-sprite-mode") => patched[0x0002_2f9a] ^= 0x40,
+        Some("--mutate-sprite-palette") => patched[0x0002_2fd4] ^= 0x40,
+        None => (),
+        _ => unreachable!(),
+    }
     let mut left = Machine::new(original);
     let mut right = Machine::new(patched);
     let mut cases = Vec::new();
@@ -177,9 +219,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let mut mismatches = 0usize;
+    let mut helper_calls = [0usize; 3];
     for &case in &cases {
-        let a = run(&mut left, case, false)?;
-        let b = run(&mut right, case, truncate_item_sprite)?;
+        let a = run(&mut left, case, false, real_sprite_helpers)?;
+        let b = run(&mut right, case, truncate_item_sprite, real_sprite_helpers)?;
+        if real_sprite_helpers {
+            for event in &a.events {
+                match event.target {
+                    0x0802_2f54 => helper_calls[0] += 1,
+                    0x0802_2f98 => helper_calls[1] += 1,
+                    0x0802_2fd4 => helper_calls[2] += 1,
+                    _ => (),
+                }
+            }
+        }
         if a != b {
             mismatches += 1;
             if mismatches <= 3 {
@@ -188,11 +241,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Some(a.events.len().min(b.events.len()))
                     } else { None });
                 let byte = a.figure.iter().zip(&b.figure).position(|(x, y)| x != y);
-                eprintln!("case {:?}: first differing event {:?}, figure byte {:?}", case, event, byte);
+                let sprite_byte = a.sprites.iter().zip(&b.sprites).position(|(x, y)| x != y);
+                eprintln!("case {:?}: first differing event {:?}, figure byte {:?}, sprite byte {:?}",
+                          case, event, byte, sprite_byte);
             }
         }
     }
-    println!("{{\"status\":\"PASS\",\"scope\":\"synthetic ARM execution with stubbed helpers\",\"cases\":{},\"mismatches\":{},\"equivalent_in_cases\":{}}}",
-        cases.len(), mismatches, mismatches == 0);
+    println!("{{\"status\":\"PASS\",\"scope\":\"synthetic ARM execution\",\"cases\":{},\"mismatches\":{},\"equivalent_in_cases\":{},\"real_sprite_helpers\":{},\"real_helper_calls\":{{\"flags\":{},\"mode\":{},\"palette\":{}}}}}",
+        cases.len(), mismatches, mismatches == 0, real_sprite_helpers,
+        helper_calls[0], helper_calls[1], helper_calls[2]);
     Ok(())
 }
