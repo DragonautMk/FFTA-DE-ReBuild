@@ -164,11 +164,21 @@ impl Interface {
     }
 
     pub fn export(&self, file: &str) -> Option<Image> {
+        self.export_recolored(file, &|_| None)
+    }
+    /// ROM offsets of the palettes of a sheet, in the order of their blocks of colors.
+    pub fn palette_offsets(&self, file: &str) -> Option<Vec<u32>> {
+        let (_, _, palettes) = self.sheets.iter().find(|(sheet, ..)| sheet.file() == file)?;
+        Some(palettes.keys().copied().collect())
+    }
+    /// A sheet with the 15 colors of some palettes, by ROM offset, taken from `colors`.
+    pub fn export_recolored(&self, file: &str, colors: &dyn Fn(u32) -> Option<[[u8; 3]; COLORS]>) -> Option<Image> {
         let (sheet, tiles, palettes) = self.sheets.iter().find(|(sheet, ..)| sheet.file() == file)?;
         // A block of 15 colors for each palette, the greys last.
         let blocks: Vec<u32> = palettes.keys().copied().collect();
-        let mut colors = vec![[0; 3]];
-        colors.extend(palettes.values().flatten().chain(&grey()));
+        let mut table = vec![[0; 3]];
+        table.extend(palettes.iter().flat_map(|(offset, own)| colors(*offset).unwrap_or(*own)).chain(grey()));
+        let colors = table;
         let (places, high) = sheet.places();
         let width = WIDE * SQUARE;
         let mut pixels = vec![0; width * high * SQUARE];

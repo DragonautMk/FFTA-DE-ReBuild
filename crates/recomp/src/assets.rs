@@ -284,6 +284,19 @@ impl Dataset {
         }
         Ok(self.interface.get().unwrap())
     }
+    /// Reads bytes of the extracted palettes by ROM offset: the Color Mode books, the raw
+    /// interface banks and the raw transfers, which hold the banks of each Color Mode with their
+    /// tables. None where the dataset has nothing.
+    pub fn palette_reader(&self) -> Result<impl Fn(u32) -> Option<u8> + '_, String> {
+        let banks: gba_core::rom_data::ui_palettes::Palettes = self.manifest.load(&self.directory, "graphics.ui-raw-palettes")?;
+        let plain: gba_core::rom_data::ui_raw_transfers::RawTransfers = self.manifest.load(&self.directory, "graphics.ui-raw-transfers")?;
+        Ok(move |at: u32| {
+            self.palettes.byte_at(at).or_else(|| plain.byte_at(at)).or_else(|| {
+                let bank = banks.banks.iter().find(|bank| (bank.source_offset..bank.source_offset + bank.colors.len() as u32 * 2).contains(&at))?;
+                Some(bank.colors[(at - bank.source_offset) as usize / 2].to_le_bytes()[at as usize % 2])
+            })
+        })
+    }
     pub fn visual_effects(&self) -> Result<&Effects, String> {
         if self.visual_effects.get().is_none() {
             let programs = self.manifest.load(&self.directory, "graphics.blend-programs")?;

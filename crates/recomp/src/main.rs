@@ -382,6 +382,7 @@ input.cfg/av.cfg from the shared config directory."),
         "                   frames/input/zoom/warm-up are relative to the loaded frame",
         "--poke F:ADDR:HEX  write bytes in EWRAM (02000000 to 0203FFFF) before frame F; separate more with commas.",
         "                   For experiments: the run is no longer ordinary play",
+        "--palettes FILE    write the palette memory at the end: 512 BG then 512 OBJ bytes",
         "--record-labels    record fallback entry points as labels (headless soak runs)",
         "--bios FILE     run a real-BIOS build (loads out/<stem>-bios.<dylib|so|dll>; no BIOS HLE)",
     ], "Run the recompiled output from out/<stem>.<dylib|so|dll> headless (build first); \
@@ -3481,6 +3482,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     let mut sav: Option<String> = None;
     let mut state: Option<String> = None;
     let mut pokes = Vec::new();
+    let mut palettes_out: Option<String> = None;
     let mut bios: Option<Vec<u8>> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -3504,6 +3506,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
             "--sav" => sav = Some(it.next().ok_or("--sav needs a value")?.to_string()),
             "--state" => state = Some(it.next().ok_or("--state needs a value")?.to_string()),
             "--poke" => pokes.extend(parse_pokes(it.next().ok_or("--poke needs a value")?)?),
+            "--palettes" => palettes_out = Some(it.next().ok_or("--palettes needs a value")?.to_string()),
             "--bios" => bios = Some(load_bios_file(it.next().ok_or("--bios needs a value")?)?),
             other if rom_path.is_none() => rom_path = Some(other.to_string()),
             other => return Err(format!("unexpected argument {other:?}")),
@@ -3708,6 +3711,10 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     }
     frame_times.report();
     ppu_profile.report();
+    if let Some(path) = &palettes_out {
+        // BG then OBJ palettes, 256 little-endian colors each, as the screen shows them.
+        std::fs::write(path, &m.bus.palette).map_err(|e| format!("{path}: {e}"))?;
+    }
     // Snapshot hashing is opt-in and outside the measured interval. It covers
     // serialized CPU/hardware/save state, unlike a final framebuffer hash.
     if verify_state {

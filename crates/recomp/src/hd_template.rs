@@ -5,6 +5,8 @@ use crate::asset_files;
 use crate::asset_images;
 use crate::assets::{write, Dataset};
 use crate::hd_pack::NATIVE;
+use gba_core::rom_data::interface_assets;
+use gba_core::rom_data::visual_effect_assets;
 use gba_core::rom_data::map_motion_assets;
 use gba_core::rom_data::map_picture_assets;
 use gba_core::rom_data::palette_assets::nearest;
@@ -25,6 +27,75 @@ const UNIT_PALETTES: [&str; 7] =
 /// The faces in the party list follow the side of the job.
 const SIDE_PALETTES: [&str; 3] = ["units/blue", "units/red", "units/green"];
 
+/// The books of palettes chosen by 080CF49C (OBJ), 080CF4E4 (companion BG, whose LCD B is the
+/// LCD A book), 080CF51C (supplemental) and 080CF5DC (special units): the rows of the first
+/// Color Mode, and how far the same row is for LCD B and for TV.
+/// See docs/rom_data_color_palettes.md.
+const BOOKS: [(u32, u32, u32, u32); 4] = [
+    (0x40F290, 0x40F490, 0x1660, 0xB80),
+    (0x40F490, 0x40F690, 0, 0xB80),
+    (0x40F690, 0x40FA90, 0x1660, 0xB80),
+    (0x40FA90, 0x40FBB0, 0x1660, 0xB80),
+];
+/// Tables of the banks of 32 palettes (BG then OBJ) for the menus, the world map and the bank
+/// that 08139A80 copies: a BG and an OBJ pointer for each value of the option at 02002FC2.
+const BANK_TABLES: [u32; 3] = [0x397DD0, 0x395644, 0x3ADC88];
+const BANK_BYTES: u32 = 0x400;
+/// The three sides in the party list, then the darker rows of the units not selected: rows 16
+/// to 21 of the menu bank.
+const PARTY_ROW: u32 = 16;
+const PARTY_DIM_ROW: u32 = 19;
+
+type Row = [u16; 15];
+type Reader<'a> = dyn Fn(u32) -> Option<u8> + 'a;
+
+/// Colors 1 to 15 of the palette at a ROM offset.
+fn row(read: &Reader, at: u32) -> Option<Row> {
+    let mut out = [0; 15];
+    for (i, color) in out.iter_mut().enumerate() {
+        let at = at + 2 + 2 * i as u32;
+        *color = u16::from_le_bytes([read(at)?, read(at + 1)?]) & 0x7fff;
+    }
+    Some(out)
+}
+
+/// The colors of the palette at `offset` in LCD B and in TV: every version that a copy of it
+/// has there. A palette outside the books and banks, such as the flags of the languages, keeps
+/// its colors. A list stays empty when the dataset has none of the versions.
+fn mode_rows(read: &Reader, offset: u32) -> Option<[Vec<Row>; 2]> {
+    let own = row(read, offset)?;
+    let mut out: [Vec<Row>; 2] = Default::default();
+    let mut copies = 0;
+    for (start, end, lcd_b, tv) in BOOKS.into_iter().chain(BANK_TABLES.iter().filter_map(|t| bank(read, *t))) {
+        for at in (start..end).step_by(32).filter(|at| row(read, *at) == Some(own)) {
+            copies += 1;
+            for (list, delta) in out.iter_mut().zip([lcd_b, tv]) {
+                if let Some(other) = row(read, at.wrapping_add(delta)) {
+                    if !list.contains(&other) {
+                        list.push(other);
+                    }
+                }
+            }
+        }
+    }
+    Some(if copies == 0 { [vec![own], vec![own]] } else { out })
+}
+
+fn word(read: &Reader, at: u32) -> Option<u32> {
+    Some(u32::from_le_bytes([read(at)?, read(at + 1)?, read(at + 2)?, read(at + 3)?]))
+}
+
+/// The bank of a table as (first row, end, distance to LCD B, distance to TV).
+fn bank(read: &Reader, table: u32) -> Option<(u32, u32, u32, u32)> {
+    let mode = |m: u32| word(read, table + 8 * m)?.checked_sub(0x0800_0000);
+    let (lcd_a, lcd_b, tv) = (mode(0)?, mode(1)?, mode(2)?);
+    Some((lcd_a, lcd_a + BANK_BYTES, lcd_b.wrapping_sub(lcd_a), tv.wrapping_sub(lcd_a)))
+}
+
+fn palette_of(row: &Row) -> Vec<Option<u16>> {
+    std::iter::once(None).chain(row.iter().map(|c| Some(*c))).collect()
+}
+
 /// One other way the screen shows a picture.
 pub struct Variant {
     pub name: String,
@@ -35,6 +106,8 @@ pub struct Variant {
 pub struct Found {
     pub variants: Vec<Variant>,
     pub how: &'static str,
+    /// ROM offsets of palettes whose other versions are unknown.
+    pub unknown: Vec<u32>,
 }
 
 /// Colors of a palette in each Color Mode, as the screen shows them. Missing modes use the first.
@@ -117,11 +190,13 @@ fn shown(image: &Image) -> Vec<Option<u16>> {
 }
 
 /// The other sets of colors of a picture of the export, `base` as exported.
-/// Map pictures need the dataset; the others only `palettes`.
+/// Maps, interface sheets and party faces need the dataset; the others only `palettes`.
 pub fn variants(dataset: Option<&Dataset>, palettes: &Palettes, name: &str, base: &Image) -> Result<Found, String> {
-    let dataset = || dataset.ok_or_else(|| "map pictures need the dataset".to_string());
+    let need = || dataset.ok_or_else(|| "map pictures need the dataset".to_string());
     let stem = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".png");
     let mut candidates: Vec<(String, Image)> = Vec::new();
+    // Palettes whose colors in the other modes are not known; their squares keep the export's.
+    let mut unknown = Vec::new();
     let how;
     if let Some(id) = name.strip_prefix("graphics/portraits/").and_then(|rest| rest.strip_suffix(".png")) {
         how = "portrait palettes x Color Mode";
@@ -133,22 +208,49 @@ pub fn variants(dataset: Option<&Dataset>, palettes: &Palettes, name: &str, base
     } else if let Some(id) = map_picture_assets::layer_number(name) {
         how = "Color Mode";
         for (mode, label) in MODES.iter().enumerate().skip(1) {
-            if let Some(image) = dataset()?.map_pictures()?.export_in_mode(id, None, mode)? {
+            if let Some(image) = need()?.map_pictures()?.export_in_mode(id, None, mode)? {
                 candidates.push((format!("{stem}-{label}"), image));
             }
         }
     } else if let Some(place) = map_motion_assets::picture_place(name) {
         how = "Color Mode";
         for (mode, label) in MODES.iter().enumerate().skip(1) {
-            if let Some(image) = dataset()?.map_pictures()?.export_in_mode(place.0, Some(place), mode)? {
+            if let Some(image) = need()?.map_pictures()?.export_in_mode(place.0, Some(place), mode)? {
                 candidates.push((format!("{stem}-{label}"), image));
             }
         }
     } else if name.starts_with(world_map_picture_assets::FOLDER) {
         how = "Color Mode";
         for (mode, label) in MODES.iter().enumerate().skip(1) {
-            if let Some(image) = dataset()?.world_pictures()?.export_in_mode(name, mode) {
+            if let Some(image) = need()?.world_pictures()?.export_in_mode(name, mode) {
                 candidates.push((format!("{stem}-{label}"), image));
+            }
+        }
+    } else if name.starts_with(interface_assets::FOLDER) {
+        let dataset = need()?;
+        let read = dataset.palette_reader()?;
+        let interface = dataset.interface()?;
+        let offsets = interface.palette_offsets(name).ok_or("no such sheet")?;
+        let mut rows = BTreeMap::new();
+        for offset in offsets {
+            match mode_rows(&read, offset) {
+                Some(found) if found.iter().all(|list| !list.is_empty()) => {
+                    rows.insert(offset, found);
+                }
+                _ => unknown.push(offset),
+            }
+        }
+        how = "Color Mode, every copy of its palettes";
+        for (mode, label) in MODES.iter().enumerate().skip(1) {
+            let most = rows.values().map(|found| found[mode - 1].len()).max().unwrap_or(0);
+            for k in 0..most {
+                let colors = |offset: u32| {
+                    let list = &rows.get(&offset)?[mode - 1];
+                    list.get(k).or(list.last()).map(|row| row.map(rgb))
+                };
+                let image = interface.export_recolored(name, &colors).ok_or("no such sheet")?;
+                let suffix = if k == 0 { String::new() } else { format!("-{}", k + 1) };
+                candidates.push((format!("{stem}-{label}{suffix}"), image));
             }
         }
     } else if let Some(own) = palettes.unit_palette(base) {
@@ -161,21 +263,32 @@ pub fn variants(dataset: Option<&Dataset>, palettes: &Palettes, name: &str, base
         } else {
             vec![own]
         };
-        // Interface sheets hold several palettes in blocks of 15 colors; only the first is known.
-        let partial = base.colors.len() > palettes.units[own].get(MODES[0]).map_or(0, Vec::len) + 1;
-        how = if partial {
-            "Color Mode, first palette of the sheet only"
-        } else if targets.len() > 1 {
-            "unit palettes x Color Mode"
-        } else {
-            "Color Mode"
-        };
+        how = if targets.len() > 1 { "unit palettes x Color Mode" } else { "Color Mode" };
         for target in targets {
             let short = target.rsplit('/').next().unwrap_or(target);
             for (mode, colors) in palettes.units.get(target).into_iter().flatten() {
                 candidates.push((format!("{stem}-{short}-{mode}"), recolor(base, colors)));
             }
         }
+        // The party list has its own copies of the sides, and darker ones for the units not selected.
+        if let (true, Some(dataset)) = (name.starts_with("graphics/menu_units/"), dataset) {
+            let read = dataset.palette_reader()?;
+            let (menu, _, lcd_b, tv) = bank(&read, BANK_TABLES[0]).ok_or("the dataset lacks the table of the menu palettes")?;
+            for (first, kind) in [(PARTY_ROW, "party"), (PARTY_DIM_ROW, "dim")] {
+                for (side, short) in ["blue", "red", "green"].into_iter().enumerate() {
+                    let at = menu + 32 * (first + side as u32);
+                    for (label, delta) in MODES.into_iter().zip([0, lcd_b, tv]) {
+                        let colors = row(&read, at + delta).ok_or_else(|| format!("the dataset lacks the party palette {:06X}", at + delta))?;
+                        candidates.push((format!("{stem}-{short}-{kind}-{label}"), recolor(base, &palette_of(&colors))));
+                    }
+                }
+            }
+        }
+    } else if name.starts_with(visual_effect_assets::FOLDER) {
+        // The effect brings its own colors; Color Mode does not choose them.
+        how = "the same in every Color Mode";
+    } else if name.starts_with("graphics/font/") {
+        how = "none: letters are drawn at any place inside the squares";
     } else {
         how = "none known";
     }
@@ -189,7 +302,7 @@ pub fn variants(dataset: Option<&Dataset>, palettes: &Palettes, name: &str, base
             variants.push(Variant { name, image });
         }
     }
-    Ok(Found { variants, how })
+    Ok(Found { variants, how, unknown })
 }
 
 /// Write the template into a new folder. Returns the numbers of pictures and of variants.
@@ -221,7 +334,11 @@ pub fn write_template(dataset: &Dataset, folder: &Path) -> Result<(usize, usize)
         entry.2.insert(found.how);
         pictures += 1;
         total += names.len();
-        index.insert(name, json!({ "colors": found.how, "variants": names }));
+        let mut entry = json!({ "colors": found.how, "variants": names });
+        if !found.unknown.is_empty() {
+            entry["palettes_unknown_in_other_modes"] = json!(found.unknown.iter().map(|o| format!("{o:06X}")).collect::<Vec<_>>());
+        }
+        index.insert(name, entry);
     }
     let summary: BTreeMap<_, _> = categories
         .iter()
@@ -281,10 +398,13 @@ you leave out shows the game picture.
 {table}
 ## Not covered
 
-- Letters and effects come only in the colors of the export, and interface sheets only with
-  their first palette in the other Color Modes: the other palettes are not extracted yet.
-- The darker faces of units not selected in the party list, palettes that the game changes
-  while it runs (map animations, fades, flashes) and the colors of letters.
+- Letters: the game writes text into squares a pixel at a time, at any place, so the squares
+  on the screen are never the squares of the font pictures and cannot be found.
+- Effects bring their own colors, the same in every Color Mode: draw them once.
+- Moving parts of maps change the drawing, not the colors: their pictures, such as
+  `0040_back_a2.png`, have their own variants.
+- Fades and the flashes of the screen change the brightness of the whole screen, not the
+  colors of the pictures: nothing to draw for them.
 - Job labels, status signs and icons come in their own palette only; other sides were not seen.
 "
     )
@@ -352,9 +472,7 @@ mod tests {
         assert_eq!(names(&found), ["0000-window-lcd_b"], "tv shows what the export shows");
 
         let wide = sheet(&palettes.units["units/blue"]["lcd_a"], 20);
-        let found = variants(None, &palettes, "graphics/interface/en/unit_menu.png", &wide).unwrap();
-        assert_eq!(found.how, "Color Mode, first palette of the sheet only");
-        assert_eq!(found.variants.len(), 2);
+        assert!(variants(None, &palettes, "graphics/interface/en/unit_menu.png", &wide).is_err());
 
         let face = sheet(&palettes.portraits["0000"]["lcd_a"], 0);
         let found = variants(None, &palettes, "graphics/portraits/0005.png", &face).unwrap();
@@ -362,9 +480,44 @@ mod tests {
         assert!(names(&found).contains(&"0005-0001-lcd_a"));
 
         let other = sheet(&palette(500), 0);
-        let found = variants(None, &palettes, "graphics/font/0000.png", &other).unwrap();
+        let found = variants(None, &palettes, "graphics/other/0000.png", &other).unwrap();
         assert!(found.variants.is_empty());
         assert_eq!(found.how, "none known");
         assert!(variants(None, &palettes, "graphics/maps/0000_back.png", &other).is_err());
+    }
+
+    #[test]
+    fn copies_of_a_palette_give_each_version_of_the_other_modes() {
+        let mut memory = BTreeMap::new();
+        let mut put = |at: u32, seed: u16| {
+            for i in 0..16u32 {
+                let word = if i == 0 { 0 } else { seed + i as u16 };
+                memory.insert(at + 2 * i, word.to_le_bytes()[0]);
+                memory.insert(at + 2 * i + 1, word.to_le_bytes()[1]);
+            }
+        };
+        // The same row in a book and in a menu bank, whose LCD B versions differ.
+        put(0x40F290, 100);
+        put(0x40F290 + 0x1660, 200);
+        put(0x40F290 + 0xB80, 300);
+        put(0xB4BF80, 100);
+        put(0xB4BF80 + 0x800, 250);
+        put(0xB4BF80 + 0x400, 300);
+        // A palette in no bank, and one whose copies were not extracted.
+        put(0x40FD90, 700);
+        put(0x40F2D0, 800);
+        // The table of the menu bank, as the game has it: LCD A, LCD B, TV.
+        for (mode, bank) in [0xB4BD80u32, 0xB4C580, 0xB4C180].into_iter().enumerate() {
+            for (i, byte) in (0x0800_0000 + bank).to_le_bytes().into_iter().enumerate() {
+                memory.insert(0x397DD0 + 8 * mode as u32 + i as u32, byte);
+            }
+        }
+        let read = |at: u32| memory.get(&at).copied();
+        let [lcd_b, tv] = mode_rows(&read, 0x40F290).unwrap();
+        assert_eq!(lcd_b.iter().map(|r| r[0]).collect::<Vec<_>>(), [201, 251]);
+        assert_eq!(tv.iter().map(|r| r[0]).collect::<Vec<_>>(), [301]);
+        let [lcd_b, tv] = mode_rows(&read, 0x40FD90).unwrap();
+        assert_eq!((lcd_b[0][0], tv[0][0]), (701, 701));
+        assert_eq!(mode_rows(&read, 0x40F2D0).unwrap(), [Vec::<Row>::new(), Vec::new()]);
     }
 }

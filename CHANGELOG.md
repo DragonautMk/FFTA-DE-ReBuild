@@ -7,3 +7,4 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-22 — HD pictures in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-layers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — A template with every picture and its colors for HD texture packs ([record](docs/changes/2026-12-22-mod-hd-template.json), [details](docs/changelog/2026-12.md))
+- 2026-12-22 — The HD template covers every interface palette and the party list in each Color Mode ([record](docs/changes/2026-12-22-mod-hd-template-palettes.json), [details](docs/changelog/2026-12.md))

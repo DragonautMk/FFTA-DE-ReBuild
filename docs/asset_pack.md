@@ -1571,22 +1571,24 @@ writes every picture of the game by category, `graphics/sprites/`, `graphics/por
 screen can show it in, already named for `hd/`. Draw a picture, put it in your mod's `hd/` with
 the name of the `.native.png` without `.native`, and copy that `.native.png` beside it.
 `README.md` and `hd-template.json` in the folder list the variants. The European ROM gives 2380
-pictures and 7323 variants, about 74 MB:
+pictures and 8043 variants, about 77 MB:
 
 | Category | Other colors |
 |---|---|
 | `sprites` | Blue, red and green side, zombie, poison, berserk and grey, in each Color Mode. Sheets of special characters: their own palette in each Color Mode |
-| `menu_units` | The three sides in each Color Mode |
+| `menu_units` | The three sides in each Color Mode, also with the copies of the party list (`-party-`) and their darker rows for the units not selected (`-dim-`) |
 | `portraits` | Every palette of the picture, for example clan and enemy, in each Color Mode |
-| `maps`, `world_map` | Each Color Mode, from the colors of the map |
+| `maps`, `world_map` | Each Color Mode, from the colors of the map. Moving parts, such as `0040_back_a2.png`, too |
 | `item_icons`, `interface_icons`, `job_labels`, `status_signs`, `window_titles`, `objectives` | Their own palette in each Color Mode |
-| `interface` | The squares of the first palette of each sheet in each Color Mode; the other palettes are not extracted |
-| `font`, `effects` | None: only the colors of the export |
+| `interface` | Each Color Mode with every palette of the sheet. A palette that several banks of the game copy, with different colors in another mode, gives a variant for each, `-tv` and `-tv-2` |
+| `effects` | None: an effect has its own colors, the same in every Color Mode |
+| `font` | None: the game writes letters into squares a pixel at a time, at any place, so the squares of the font pictures never show on screen |
 
 Variants that look the same as another on screen are written once: in `window_titles`, `lcd_b`
-shows the colors of `lcd_a`. Not in the template: the darker faces of the units not selected in
-the party list, and colors that the game changes while it runs, such as map animations, fades and
-the colors of letters.
+shows the colors of `lcd_a`. Fades and flashes change the brightness of the whole screen, not the
+colors of the pictures, so they need no variant; the window does not yet draw HD pictures on
+faded pixels. `recomp runc ... --palettes FILE` writes the palette memory of the last frame, to
+compare the colors of a scene with a variant.
 
 Several mods may draw the
 same square: the later one in the list wins. A square of one color only is never replaced, so that a

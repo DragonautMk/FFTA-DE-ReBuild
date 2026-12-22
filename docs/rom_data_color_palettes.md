@@ -73,6 +73,26 @@ already classified. They are not exported as palette data. Guest copies,
 publication, fades, allocation, final palette RAM and save/native ABI remain
 separate from this immutable source model.
 
+## Banks of 32 palettes for each mode
+
+December 22, 2026. Read in the EUR code; the TV and LCD B results seen on the world map after
+setting `02002FC2` before leaving a pub.
+
+Three tables hold a BG and an OBJ pointer, 512 bytes each, for each value of the option at
+`02002FC2`; mode 3 repeats mode 0. The readers take the low two bits of the option times 8.
+
+| Table | Readers | LCD A | LCD B | TV |
+|---|---|---|---|---|
+| `397DD0`, copy at `3ADF48` | `08070F80`, `0808C466` | `B4BD80` | `B4C580` | `B4C180` |
+| `395644` | `08032940`, `08059D28` | `B537A8` | `B53FA8` | `B53BA8` |
+| `3ADC88` | `08139A80`, `08139B60`, `08139BEA` | `B56734` | `B56F34` | `B56B34` |
+
+The first is the bank of the menus: rows 16 to 18 are the three sides of the party list and rows 19
+to 21 their darker copies. The second is the world map's. The tables and banks are already in the
+dataset, in `graphics.ui-raw-transfers`. In the books, the companion BG book has no LCD B copy:
+`080CF4E4` gives LCD A there. The other three books keep LCD B `0x1660` and TV `0xB80` after
+LCD A.
+
 ## Portraits
 
 December 12, 2026. Read in the EUR code and confirmed by [edited portraits](asset_pack.md#change-a-portrait)
