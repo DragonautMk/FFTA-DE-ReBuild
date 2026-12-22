@@ -65,7 +65,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Selection: GODOT-CANCEL-ORIGINAL partial; nine EUR matches (q4txsgvj/qbzgwog1), dispatcher synthetic (y0lie4hh).
+- Selection: GODOT-CANCEL-ORIGINAL partial; eleven EUR matches (q4txsgvj/qbzgwog1/ylwax6l6/xzeq3yci), four real helpers (aw2ybd_8).
 - Verified: saves, clan, movement, abilities, AI, checkpoint (as1nvw9o), integration, bridge, input/undo.
 - Missing: other cancel cases/regions/timing, physical input, camera/remapping, RB-05/06, items, laws, judge, checkpoint recovery, real play and Windows.
 - Resume: match facing dispatcher and compare port; 29/30 mapped. Teleport, paths and battles remain open. [Workflow](ORIGINAL_CODE_WORKFLOW.md).
@@ -107,12 +107,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - State: active
 - Outcome: partial
 - Request: continue EUR matching decomp; serialize and limit RAM.
-- Verified: 0809ACF8 exact (q4txsgvj); three sprite leaves exact (qbzgwog1); dispatcher 14,660 cases with three real helpers, 18 tests (y0lie4hh).
-- Candidate: 1,600 bytes; +0x54a first diff; 1,555 equal positions, not exact. Sixteen empty compiler constraints.
-- Missing: exact span 0809BA84..0809C0C4, helpers/context, port, gameplay, regions, devices and other cancel states.
-- Risks: private ROM; Sol xhigh unconfirmed; union/item reuse rejected. Full memory check awaits concurrent main.rs record.
-- Unit: MATCH-LOOP-39; 18qe39pl probe 1,372 prefix, 1,592 equal; proof pending.
-- Resume: /tmp/ffta_loop_args39.py; >=8 GiB RAM, >=1 GiB swap; cap at 1 GiB.
+- Verified: dispatcher 0809BA84..0809C0C4 exact, 14,660 stub/four-real-helper cases, 19 tests (aw2ybd_8); animation and four sprite leaves exact (xzeq3yci).
+- Missing: other helpers/context, port, gameplay, regions, devices and other cancel states.
+- Risks: private ROM; compiler constraints; Sol xhigh unconfirmed; cpptools previously ~19 GiB RSS.
+- Unit: MATCH-EUR-EFFECT-ENABLE-42; i2tu5lyv exact under -fno-prologue-bugfix; integration pending.
+- Resume: guarded matcher proof; Sol /root/sol_effect42 xhigh unconfirmed; RAM >=8 GiB, swap >=1 GiB.
 
 ### E684
 

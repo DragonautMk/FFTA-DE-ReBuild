@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "match-eur-sprite-finish",
+  "title": "Match the EUR sprite finish helper",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an independent matching C candidate for the EUR sprite finish helper and its literal pool.",
+    "Check call-free routines for undeclared direct calls even when they use literal pools.",
+    "Execute the matched finish helper in the dispatcher survey and require a detected helper mutation."
+  ],
+  "validation": [
+    "Unit match-eur-sprite-finish40-proof-xzeq3yci matched 16 code bytes and the four-byte literal, passed 18 comparator tests and detected a changed flag value.",
+    "The existing map-value and map-flags literal-pool routines still matched. The serial proof used a 1 GiB per-process address-space cap and recorded a 43356 KiB maximum resident set size.",
+    "Unit match-eur-sprite-finish41-real-proof-aw2ybd_8 preserved the exact 1600-byte dispatcher and passed 14660 stubbed and 14660 four-real-helper cases, 19 tests and seven negative controls; 320 finish calls and 320 mutation mismatches were observed. Its maximum recorded resident set size was 196384 KiB under the 1 GiB per-process address-space cap."
+  ],
+  "limitations": [
+    "Other helper effects, gameplay, the Godot port, other regions and devices remain unverified."
+  ],
+  "files": [
+    "matching/eur_sprite_finish.c",
+    "scripts/match_eur_cancel_setter.py",
+    "scripts/tests/test_match_eur_cancel_setter.py",
+    "docs/battle_rules.md",
+    "scripts/eur_facing_differential.rs",
+    "scripts/survey_eur_facing_dispatcher.py",
+    "scripts/tests/test_survey_eur_facing_dispatcher.py"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

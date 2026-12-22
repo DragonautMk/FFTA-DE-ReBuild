@@ -1,8 +1,11 @@
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts import survey_eur_facing_dispatcher as survey
@@ -60,6 +63,17 @@ def synthetic_getter():
 
 
 class FacingLayoutTests(unittest.TestCase):
+    def test_real_sprite_helper_coverage_includes_finish(self):
+        report = {'status': 'PASS', 'cases': 14660, 'real_sprite_helpers': True,
+                  'real_helper_calls': {'flags': 1, 'mode': 1, 'palette': 1, 'finish': 1}}
+        with patch.object(survey, 'execute', return_value=SimpleNamespace(stdout=json.dumps(report), stderr='')):
+            result, _ = survey.run_harness(Path('.'), Path('rom'), real_sprite_helpers=True)
+            self.assertEqual(result['real_helper_calls']['finish'], 1)
+        report['real_helper_calls']['finish'] = 0
+        with patch.object(survey, 'execute', return_value=SimpleNamespace(stdout=json.dumps(report), stderr='')):
+            with self.assertRaisesRegex(ValueError, 'all four'):
+                survey.run_harness(Path('.'), Path('rom'), real_sprite_helpers=True)
+
     def test_synthetic_layout_and_call_inventory(self):
         result = survey.inspect_original(synthetic_image())
         self.assertEqual(result['jump_tables'], 6)

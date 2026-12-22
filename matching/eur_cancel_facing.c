@@ -1,4 +1,4 @@
-/* Independent, not-yet-matched EUR candidate for 0x0809BA84. */
+/* Independent, byte-matched EUR candidate for 0x0809BA84. */
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -364,12 +364,22 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
             ffta_eur_apply_figure_animation(figure, animation_arg, facing_arg, 1);
         }
         {
-            int sprite_sum = work.animation + facing;
-
             if (i == 0) {
-                for (i = 1, work.sprite = figure->extra_sprites; i < 3; work.sprite++, i++) {
-                    void *created = ffta_eur_create_sprite(figure->manager, *work.sprite, 1,
-                        ffta_eur_extra_sprite_other_frames[i - 1], figure->animation_id,
+                /* Keep the original loop bound in the pinned Thumb build. */
+                register int limit __asm__("r8") = 3;
+                int sprite_sum;
+                __asm__ volatile("" : "+r"(limit));
+                i = 1;
+                sprite_sum = work.animation + facing;
+                work.sprite = figure->extra_sprites;
+                do {
+                    /* Preserve the original argument setup order for this build. */
+                    register void *manager_arg __asm__("r0") = figure->manager;
+                    register int frame_index __asm__("r3") = i - 1;
+                    void *created;
+                    __asm__ volatile("" : "+r"(manager_arg), "+r"(frame_index));
+                    created = ffta_eur_create_sprite(manager_arg, *work.sprite, 1,
+                        ffta_eur_extra_sprite_other_frames[frame_index], figure->animation_id,
                         sprite_sum, i);
                     if (created != (void *)-1) {
                         *work.sprite = created;
@@ -380,7 +390,9 @@ void ffta_eur_set_figure_facing_mode(struct ffta_figure *figure, u16 mode,
                             palette = 2;
                         ffta_eur_set_sprite_palette(created, palette);
                     }
-                }
+                    work.sprite++;
+                    i++;
+                } while (i < limit);
             } else {
                 int count = 2;
                 if (figure->flags & 2)

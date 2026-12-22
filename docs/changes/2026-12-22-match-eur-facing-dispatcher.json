@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "match-eur-facing-dispatcher",
+  "title": "Match the EUR facing dispatcher exactly",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Rework the extra-sprite loop and its argument allocation so the EUR facing dispatcher reproduces the selected original span byte for byte."
+  ],
+  "validation": [
+    "Unit match-eur-facing-loop-39-exact-proof-ylwax6l6 matched all 1600 dispatcher bytes, 37 calls and all checked tables and literals; it passed 14660 synthetic cases with stubbed helpers and 14660 with three original sprite helpers, 18 tests and six negative controls.",
+    "The 292-byte animation helper and 11 call targets remained exact. Unit match-eur-facing-loop-39-promote-6ommkqb8 confirmed that the promoted source preprocesses identically to the exact-tested candidate.",
+    "The serial proof used a 1 GiB per-process address-space cap and recorded a 192844 KiB maximum resident set size; at least 22523608 KiB of RAM and 2764940 KiB of swap remained available."
+  ],
+  "limitations": [
+    "Other helper effects, gameplay, the Godot port, other regions and devices remain unverified. Empty compiler constraints do not recover the original C source."
+  ],
+  "files": [
+    "matching/eur_cancel_facing.c",
+    "docs/battle_rules.md"
+  ],
+  "references": [
+    "docs/battle_rules.md"
+  ]
+}

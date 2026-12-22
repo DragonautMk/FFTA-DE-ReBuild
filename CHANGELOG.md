@@ -15,4 +15,6 @@ Each line links its record and the full text in the monthly history
 - 2026-12-22 — HD pictures follow the fades and blends of the screen ([record](docs/changes/2026-12-22-mod-hd-blends-fades.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures on rotated or scaled backgrounds ([record](docs/changes/2026-12-22-mod-hd-affine-backgrounds.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — Match three EUR sprite helpers ([record](docs/changes/2026-12-22-match-eur-sprite-helpers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-22 — Match the EUR sprite finish helper ([record](docs/changes/2026-12-22-match-eur-sprite-finish.json), [details](docs/changelog/2026-12.md))
+- 2026-12-22 — Match the EUR facing dispatcher exactly ([record](docs/changes/2026-12-22-match-eur-facing-dispatcher.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — Improve the partial EUR facing dispatcher match ([record](docs/changes/2026-12-22-improve-eur-facing-register-allocation.json), [details](docs/changelog/2026-12.md))

@@ -31669,3 +31669,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: argument setup at 0809BFBC..0809BFCE matches; 1,354-byte dispatcher prefix. Compatible integer caller/callee declarations retain the helper's exact 292-byte match and 11 call targets.
 - Evidence: match-eur-facing-arg-38-proof-y0lie4hh; 14,660 stub and 14,660 real-helper cases, 18 tests, six negative controls PASS. Sol /root/sol_arg38_ram requested xhigh, effective settings unconfirmed. Guarded single-thread proof peak RSS 192676 KiB.
 - Limits: dispatcher not exact; target-specific empty constraints do not establish original C. Other helpers, port and gameplay remain open. Width u_qpgdx6, global ABI fiqpot1y, paired r_wi30s5 and callee 8536k6ee probes regressed; retained only as diagnostics.
+
+### MATCH-LOOP-39
+
+- Outcome: completed
+- Verified criteria: EUR dispatcher 0809BA84..0809C0C4 matches all 1,600 bytes including final literal, 37 calls, six tables and eight literal loads; 14,660 stub and 14,660 real-helper cases, 18 tests and six negative controls PASS. Animation helper remains exact.
+- Evidence: match-eur-facing-loop-39-exact-proof-ylwax6l6; promoted-source preprocessing match-6ommkqb8; record 2026-12-22-match-eur-facing-dispatcher.
+- Limits: compiler-specific constraints do not establish original C. Other helper effects, port, gameplay, regions and devices remain open.
+
+### MATCH-EUR-SPRITE-FINISH-40
+
+- Outcome: completed
+- Verified criteria: EUR 08022FD8..08022FE8 matches 16 code bytes and its four-byte literal at 08022FE8; no direct calls. Comparator rejects undeclared calls in literal-pool leaves and detects a changed flag value.
+- Evidence: match-eur-sprite-finish40-proof-xzeq3yci; 18 tests, map-value/map-flags regression matches; peak RSS 43356 KiB.
+- Limits: helper remains stubbed in dispatcher survey; other helpers, port, gameplay, regions and devices remain open.
+
+### MATCH-SPRITE-FINISH-EXEC-41
+
+- Outcome: completed
+- Verified criteria: dispatcher remains byte exact; 14,660 stubbed and 14,660 four-real-helper cases PASS, including 320 original finish calls. Its mutation caused 320 mismatches; 19 tests and seven negative controls PASS.
+- Evidence: match-eur-sprite-finish41-real-proof-aw2ybd_8; peak RSS 196384 KiB under the 1 GiB per-process address-space cap.
+- Limits: other helpers remain stubbed; gameplay, port, other regions and devices remain open.

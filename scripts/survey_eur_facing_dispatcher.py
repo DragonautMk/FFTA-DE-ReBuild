@@ -3,7 +3,7 @@
 
 A successful survey does not imply a byte match. The input ROM is only read, and
 candidate code is inserted into a private emulator image in memory. The survey
-also runs three original sprite helpers; other calls remain deterministic stubs,
+also runs four original sprite helpers; other calls remain deterministic stubs,
 so this is not a gameplay or port comparison.
 """
 
@@ -244,7 +244,7 @@ def run_harness(work, rom, truncate_item_sprite=False, real_sprite_helpers=False
     if real_sprite_helpers:
         command.append('--real-sprite-helpers')
     if mutate_sprite_helper is not None:
-        if mutate_sprite_helper not in {'flags', 'mode', 'palette'}:
+        if mutate_sprite_helper not in {'flags', 'mode', 'palette', 'finish'}:
             raise ValueError('Unknown sprite-helper mutation')
         command.append(f'--mutate-sprite-{mutate_sprite_helper}')
     result = execute(command, work)
@@ -254,8 +254,8 @@ def run_harness(work, rom, truncate_item_sprite=False, real_sprite_helpers=False
         raise ValueError('The synthetic harness returned an unexpected result')
     if real_sprite_helpers:
         calls = report.get('real_helper_calls', {})
-        if set(calls) != {'flags', 'mode', 'palette'} or any(calls[name] <= 0 for name in calls):
-            raise ValueError('The synthetic cases did not exercise all three real sprite helpers')
+        if set(calls) != {'flags', 'mode', 'palette', 'finish'} or any(calls[name] <= 0 for name in calls):
+            raise ValueError('The synthetic cases did not exercise all four real sprite helpers')
     return report, result.stderr
 
 
@@ -305,13 +305,13 @@ def survey(rom, source, compiler, tool_bin, rustc, rlib):
                 raise ValueError(f'Negative control was not detected: {name}')
             controls.append({'mutation': name, 'kind': 'source', 'mismatches': result['mismatches']})
         # Restore the selected candidate after the source mutations. Execute only
-        # the three matched leaves from ROM; all other helpers remain stubs.
+        # the four matched leaves from ROM; all other helpers remain stubs.
         (work / 'candidate.bin').write_bytes(candidate)
         real_helpers, diagnostic = run_harness(work, rom, real_sprite_helpers=True)
         if not real_helpers.get('equivalent_in_cases') or real_helpers.get('mismatches') != 0:
             raise ValueError(f'Candidate differs with real sprite helpers: {diagnostic[:2000]}')
         helper_controls = []
-        for name in ('flags', 'mode', 'palette'):
+        for name in ('flags', 'mode', 'palette', 'finish'):
             mutated_helper, _ = run_harness(work, rom, real_sprite_helpers=True, mutate_sprite_helper=name)
             if mutated_helper.get('equivalent_in_cases') or mutated_helper.get('mismatches', 0) <= 0:
                 raise ValueError(f'The real sprite-{name} helper negative control was not detected')

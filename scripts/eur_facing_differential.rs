@@ -1,5 +1,5 @@
 //! Compare the original EUR dispatcher with an independently compiled candidate.
-//! Helpers are stubbed by default. An optional mode executes three original
+//! Helpers are stubbed by default. An optional mode executes four original
 //! sprite helpers; no ROM is written to disk.
 use gba_core::{Machine, bus::Bus};
 use std::{env, fs};
@@ -101,7 +101,7 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool,
                     machine.bus.read32(machine.cpu.regs[13] + 4 * (i as u32 - 4))
                 });
             }
-            if real_sprite_helpers && matches!(pc, 0x0802_2f54 | 0x0802_2f98 | 0x0802_2fd4) {
+            if real_sprite_helpers && matches!(pc, 0x0802_2f54 | 0x0802_2f98 | 0x0802_2fd4 | 0x0802_2fd8) {
                 if !SPRITES.contains(&args[0]) {
                     return Err(format!("real sprite helper received unobserved pointer {:08x}", args[0]));
                 }
@@ -146,7 +146,7 @@ fn run(machine: &mut Machine, case: Case, truncate_item_sprite: bool,
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let paths: Vec<String> = env::args().collect();
     if paths.len() < 3 {
-        return Err("usage: facing-differential ROM CANDIDATE [--truncate-item-sprite] [--real-sprite-helpers] [--mutate-sprite-flags|--mutate-sprite-mode|--mutate-sprite-palette]".into());
+        return Err("usage: facing-differential ROM CANDIDATE [--truncate-item-sprite] [--real-sprite-helpers] [--mutate-sprite-flags|--mutate-sprite-mode|--mutate-sprite-palette|--mutate-sprite-finish]".into());
     }
     let mut truncate_item_sprite = false;
     let mut real_sprite_helpers = false;
@@ -155,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match option {
             "--truncate-item-sprite" if !truncate_item_sprite => truncate_item_sprite = true,
             "--real-sprite-helpers" if !real_sprite_helpers => real_sprite_helpers = true,
-            "--mutate-sprite-flags" | "--mutate-sprite-mode" | "--mutate-sprite-palette"
+            "--mutate-sprite-flags" | "--mutate-sprite-mode" | "--mutate-sprite-palette" | "--mutate-sprite-finish"
                 if mutate_sprite_helper.is_none() => mutate_sprite_helper = Some(option),
             _ => return Err("unknown or repeated option".into()),
         }
@@ -173,6 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--mutate-sprite-flags") => patched[0x0002_2f61] ^= 0x03,
         Some("--mutate-sprite-mode") => patched[0x0002_2f9a] ^= 0x40,
         Some("--mutate-sprite-palette") => patched[0x0002_2fd4] ^= 0x40,
+        Some("--mutate-sprite-finish") => patched[0x0002_2fe8] ^= 0x01,
         None => (),
         _ => unreachable!(),
     }
@@ -219,7 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let mut mismatches = 0usize;
-    let mut helper_calls = [0usize; 3];
+    let mut helper_calls = [0usize; 4];
     for &case in &cases {
         let a = run(&mut left, case, false, real_sprite_helpers)?;
         let b = run(&mut right, case, truncate_item_sprite, real_sprite_helpers)?;
@@ -229,6 +230,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     0x0802_2f54 => helper_calls[0] += 1,
                     0x0802_2f98 => helper_calls[1] += 1,
                     0x0802_2fd4 => helper_calls[2] += 1,
+                    0x0802_2fd8 => helper_calls[3] += 1,
                     _ => (),
                 }
             }
@@ -247,8 +249,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    println!("{{\"status\":\"PASS\",\"scope\":\"synthetic ARM execution\",\"cases\":{},\"mismatches\":{},\"equivalent_in_cases\":{},\"real_sprite_helpers\":{},\"real_helper_calls\":{{\"flags\":{},\"mode\":{},\"palette\":{}}}}}",
+    println!("{{\"status\":\"PASS\",\"scope\":\"synthetic ARM execution\",\"cases\":{},\"mismatches\":{},\"equivalent_in_cases\":{},\"real_sprite_helpers\":{},\"real_helper_calls\":{{\"flags\":{},\"mode\":{},\"palette\":{},\"finish\":{}}}}}",
         cases.len(), mismatches, mismatches == 0, real_sprite_helpers,
-        helper_calls[0], helper_calls[1], helper_calls[2]);
+        helper_calls[0], helper_calls[1], helper_calls[2], helper_calls[3]);
     Ok(())
 }

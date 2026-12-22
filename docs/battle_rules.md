@@ -329,8 +329,8 @@ The initial work before dispatch can also have effects; this description covers 
 ### Matched EUR figure-animation helper
 
 The facing restore enters the `0809BA84` dispatcher in mode 0. Its case 0 calls `0809ACF8` with the figure,
-animation 0, the saved direction and a nonzero flag. The dispatcher spans `0809BA84..0809C0C0`, including its
-12-case jump table and embedded data, and is not yet matched as a whole.
+animation 0, the saved direction and a nonzero flag. The dispatcher and its final literal span
+`0809BA84..0809C0C4`, including the 12-case jump table and embedded data.
 
 The independently written [figure-animation helper](../matching/eur_cancel_animation.c) at `0809ACF8..0809AE1C`
 locally rebuilds all 292 linked bytes exactly, including its 11 direct calls to ten resolved helper addresses.
@@ -344,9 +344,9 @@ matched here. The static job-flag trace is described [separately](rom_data_gamep
 
 ### Matched EUR sprite helpers
 
-Three independent C routines called by the facing dispatcher rebuild exactly against EUR ROM SHA-256
-`8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, using the pinned agbcc and ARM tools in
-`match-eur-sprite-leaves26-final-qbzgwog1`. Each selected function has no direct calls or literal pool:
+Four independent C routines called by the facing dispatcher rebuild exactly against EUR ROM SHA-256
+`8fab1e390cb9d5e695bfdb86e81246892e1aa8c0cb4014db8235ff76538ea632`, using the pinned agbcc and ARM tools. The
+first three have no direct calls or literal pools (`match-eur-sprite-leaves26-final-qbzgwog1`):
 
 - [Sprite flags](../matching/eur_sprite_flags.c), `08022F54..08022F66` (18 bytes): its two 16-bit arguments clear
   selected bits and then set selected bits in the word at sprite `+00`.
@@ -354,31 +354,36 @@ Three independent C routines called by the facing dispatcher rebuild exactly aga
   mode at `+0C`, clears the halfword at `+0A`, and writes the pointer from `+34` plus `20 * mode` to `+38`.
 - [Sprite palette](../matching/eur_sprite_palette.c), `08022FD4..08022FD8` (4 bytes): it stores the low byte of
   its second argument at sprite `+1D`.
+- [Sprite finish](../matching/eur_sprite_finish.c), `08022FD8..08022FE8` (16 code bytes) plus the four-byte literal
+  at `08022FE8`: it clears bits `0x00020080` and sets `0x00090000` in the word at sprite `+00`. Its code and
+  literal match and it has no direct calls (`match-eur-sprite-finish40-proof-xzeq3yci`).
 
 The field and function names describe the observed accesses; they are not claims about the original source names.
 The pointer calculation is a GBA matching candidate, not a proven portable host implementation.
 
-### EUR facing dispatcher candidate (partial)
+### Matched EUR facing dispatcher
 
-The independent [dispatcher candidate](../matching/eur_cancel_facing.c) covers the observed modes of
-`0809BA84`. Its original span contains 1,596 code and inline-data bytes followed by a four-byte literal at
-`0809C0C0`; the selected layout has six jump tables, eight literal loads and 37 direct calls. Some modes beyond the
-first 12-entry table enter a second dispatch. The current candidate compiles to 1,600 bytes; its first 1,354 bytes
-match and 1,555 bytes are equal at the same offsets in the selected span. The latter is a progress metric, not a
-claim that those bytes form independently matched functions. The full dispatcher is **not** a byte match. Sixteen
-empty compiler-specific assembly constraints affect temporary and item register allocation; they emit no
-instructions and do not establish what the original C source looked like. The candidate also converts a shared
-integer zero to a pointer for the pinned ARM build; this conversion is not asserted to be portable.
+The independent [dispatcher candidate](../matching/eur_cancel_facing.c), linked at `0809BA84`, matches all 1,600
+bytes of the selected EUR span through `0809C0C4`, including the four-byte literal at `0809C0C0`. The selected
+layout contains six jump tables with 58 entries, eight literal loads and 37 direct calls to ten targets. The
+original layout is independently checked before the entire linked candidate is compared; matching bytes at the
+same address also preserve those call and literal targets. The linked candidate has no unresolved relocations.
 
-The local [survey](../scripts/survey_eur_facing_dispatcher.py) checks this layout and compares the original and
-candidate in synthetic ARM execution. Unit `match-eur-facing-arg-38-proof-y0lie4hh` passed 14,660 cases
-with deterministic helper stubs and the same 14,660 cases with the three sprite helpers above executed from the ROM
-on both sides. It compares helper calls, figure bytes, observed sprite bytes and preserved registers; all other
-helpers remain stubs. Eighteen comparator tests passed, and separate mutations of each real sprite helper, two source
-changes and a truncated simulated getter were detected. The original item getter's selectors 3 and 8 load bytes at
-record offsets 8 and 13, and selector 9 loads a halfword at offset 14; the survey checks those loads and their shared
-return before using the corresponding boundary values. It does not prove other helper effects, gameplay, the Godot
-port, other regions or devices.
+The matching source uses 18 empty compiler-specific assembly constraints and fixed-register hints to reproduce the
+pinned Thumb compiler output. They emit no instructions and do not establish the original C source. The candidate
+also converts a shared integer zero to a pointer for the pinned ARM build; this conversion is not asserted to be
+portable. Source and field names remain descriptive hypotheses.
+
+The local [survey](../scripts/survey_eur_facing_dispatcher.py) checks this layout and compares original and candidate
+in synthetic ARM execution. Unit `match-eur-sprite-finish41-real-proof-aw2ybd_8` passed 14,660 cases with
+deterministic helper stubs and the same 14,660 cases with the sprite flags, mode, palette and finish helpers executed
+from the ROM on both sides. It compares helper calls, figure bytes, observed sprite bytes and preserved registers;
+all other helpers remain stubs. The finish helper ran 320 times. Nineteen comparator tests passed, and separate
+mutations of each real sprite helper, two source changes and a truncated simulated getter were detected. The proof also reconfirmed all 292 animation-helper bytes and its
+11 direct call targets. The promoted source differs from the tested source only in its header comment and preprocesses
+identically (`match-eur-facing-loop-39-promote-6ommkqb8`). Other helper effects, gameplay, the Godot port, other
+regions and devices remain unverified. The item getter selectors 3 and 8 load bytes at record offsets 8 and 13,
+while selector 9 loads a halfword at offset 14; the survey checks these fields before testing boundary values.
 
 To repeat it, set `MATCH_AGBCC`, `MATCH_ARM_BIN` and `MATCH_ROM` as below, `MATCH_RUSTC` to a compiler compatible
 with an existing `MATCH_GBA_CORE_RLIB`, and protect the inputs in the validation runner:

@@ -84,6 +84,10 @@ ROUTINES = {
                            None, None, 'ffta_eur_set_sprite_mode', None),
     'sprite-palette': Routine(ROOT / 'matching/eur_sprite_palette.c', 0x08022FD4, 4,
                               None, None, 'ffta_eur_set_sprite_palette', None),
+    'sprite-finish': Routine(ROOT / 'matching/eur_sprite_finish.c', 0x08022FD8, 16,
+                             None, None, 'ffta_eur_finish_sprite', None,
+                             literals=(Literal(0x08022FDA, 0x08022FE8, 0xFFFDFF7F,
+                                               'ffta_eur_finish_sprite_mask'),), symbol_size=20),
     'animation': Routine(
         ROOT / 'matching/eur_cancel_animation.c', 0x0809ACF8, 292,
         0x0809AD0E, 0x080221C4, 'ffta_eur_apply_figure_animation',
@@ -178,7 +182,7 @@ def inspect_calls(code, routine):
 
 def require_call_free_leaf(code, routine):
     """Reject undeclared BL instructions in routines treated as call-free leaves."""
-    if routine.calls or routine.literals:
+    if routine.calls:
         return
     for offset in range(0, len(code) - 2, 2):
         try:

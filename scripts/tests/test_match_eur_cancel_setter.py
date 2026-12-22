@@ -26,11 +26,16 @@ class MatchingComparisonTests(unittest.TestCase):
                 match.thumb_literal_target(data, offset, address)
 
     def test_leaf_rejects_an_undeclared_direct_call(self):
-        spec = match.Routine(match.ROOT / 'unused.c', 0x1000, 8, None, None,
-                             'selected', None)
-        match.require_call_free_leaf(bytes.fromhex('c046c046c0467047'), spec)
-        with self.assertRaisesRegex(ValueError, 'Undeclared Thumb call'):
-            match.require_call_free_leaf(bytes.fromhex('c04600f002f87047'), spec)
+        plain = match.Routine(match.ROOT / 'unused.c', 0x1000, 8, None, None,
+                              'selected', None)
+        with_pool = match.Routine(match.ROOT / 'unused.c', 0x1000, 8, None, None,
+                                  'selected', None,
+                                  literals=(match.Literal(0x1000, 0x1008, 0, 'pool'),))
+        for spec in (plain, with_pool):
+            with self.subTest(literal_pool=bool(spec.literals)):
+                match.require_call_free_leaf(bytes.fromhex('c046c046c0467047'), spec)
+                with self.assertRaisesRegex(ValueError, 'Undeclared Thumb call'):
+                    match.require_call_free_leaf(bytes.fromhex('c04600f002f87047'), spec)
 
     def test_length_mismatch_is_not_a_match(self):
         self.assertIsNone(match.first_difference(b'abc', b'abc'))
