@@ -675,6 +675,9 @@ struct PlayApp {
     hd_resolver: gba_core::hd::Resolver,
     hd_values: Vec<u32>,
     hd_padded: Vec<u32>,
+    /// HD values of the two UI layers (dialogue and panel), and their moved sources.
+    hd_ui_values: [Vec<u32>; 2],
+    hd_ui_sources: Vec<u32>,
 
     // Window + presentation (created in `resumed`).
     title: String,
@@ -1009,13 +1012,15 @@ impl PlayApp {
             p.enable_cpu_profiling(self.profile.enabled() && !self.paused);
             if !self.paused {
                 let ui_start = self.profile.start();
+                let hd = self.resolve_ui_hd();
                 let layers = [
                     self.ui_layout(phys, 0).map(|layout| self.ui_frame(layout, 0)),
                     self.ui_layout(phys, 1).map(|layout| self.ui_frame(layout, 1)),
                     self.fps.frame(phys, window.scale_factor()),
                     crate::fps::cheat_frame(!self.cheat_armed.is_empty(), phys, window.scale_factor()),
                 ];
-                p.set_ui_layers(&layers);
+                let values = [0, 1].map(|i| (hd[i] && layers[i].is_some()).then_some(self.hd_ui_values[i].as_slice()));
+                p.set_ui_layers_hd(&layers, &values);
                 self.profile.record_ui_upload(p.ui_uploaded_bytes());
                 self.profile.finish(Phase::UiUpload, ui_start);
             } else {
@@ -1842,6 +1847,43 @@ impl PlayApp {
             })
             .collect();
         self.key_pairs = pairs;
+    }
+
+    /// Resolve the HD pictures of the two UI layers, moved as `refresh_ui_layers` moves
+    /// their pixels; for each, whether it has any.
+    fn resolve_ui_hd(&mut self) -> [bool; 2] {
+        let mut found = [false; 2];
+        let Some(pack) = crate::hd_pack::current() else { return found };
+        let bus = &self.machine.bus;
+        if bus.hd_sources.is_empty() {
+            return found;
+        }
+        let state = &bus.ffta_dialogue;
+        for (index, found) in found.iter_mut().enumerate() {
+            let (pixels, backing, sources, length, right): (&[gba_core::ffta_dialogue::UiPixel], &[_], &[u32], f32, bool) = if index == 0 {
+                let Some((pixels, _)) = state.layer() else { continue };
+                if state.action_layout {
+                    (pixels, &state.backing, &state.sources, state.style.length, false)
+                } else {
+                    (pixels, &[], &state.sources, 1., true)
+                }
+            } else {
+                let extra = &state.extra;
+                if !(state.separate && extra.active()) {
+                    continue;
+                }
+                let b = gba_core::ffta_dialogue::panel_bounds(&extra.pixels, &extra.backing).unwrap_or([0; 4]);
+                let length = if state.town_layout || extra.kind == gba_core::ffta_dialogue::PanelKind::Notice { 1. } else { state.style.length };
+                (&extra.pixels, &extra.backing, &extra.sources, length, state.town_layout || b[0] + b[2] >= 240)
+            };
+            if sources.iter().all(|&s| s == 0) {
+                continue;
+            }
+            gba_core::ffta_dialogue::pack_panel_sources(pixels, backing, sources, length, right, &mut self.hd_ui_sources);
+            let result = self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, &self.hd_ui_sources, &mut self.hd_ui_values[index]);
+            *found = result.replaced > 0;
+        }
+        found
     }
 
     fn refresh_ui_layers(&mut self) {
@@ -6197,6 +6239,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         hd_resolver: Default::default(),
         hd_values: Vec::new(),
         hd_padded: Vec::new(),
+        hd_ui_values: Default::default(),
+        hd_ui_sources: Vec::new(),
         title,
         status,
         window: None,

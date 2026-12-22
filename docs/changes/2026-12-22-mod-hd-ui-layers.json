@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-22",
+  "slug": "mod-hd-ui-layers",
+  "title": "HD pictures in the panels that the wide screen moves",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "When HD pictures are loaded, the PPU keeps the tile source of each sprite pixel of the dialogue and panel layers that the wide screen draws apart. The sources move with the panel content, as its pixels do, and the window's UI shader draws the HD picture over each such pixel. The statistics of a unit in battle now show an HD portrait in 16:9 too."
+  ],
+  "validation": [
+    "Tests of gba-core ffta_dialogue, ppu and hd passed, with a new case that the sources move with the foreground of a lengthened panel and stay off its backing; screen tests passed, including the WGSL check of the UI shader.",
+    "EUR game in a Linux window (Xvfb, llvmpipe, 16:9) from a saved battle with a test pack of striped 4x portraits: the portrait in Cid's statistics panel at the left edge is drawn with the HD picture."
+  ],
+  "limitations": [
+    "Only sprite pixels of these layers, which hold the portraits, get HD pictures; window frames and letters stay at game resolution.",
+    "runc frames do not draw these layers apart, so they show the panels as the 3:2 screen does.",
+    "No Windows run."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_dialogue.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/ui_layer.rs",
+    "crates/screen/src/ui_layer.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

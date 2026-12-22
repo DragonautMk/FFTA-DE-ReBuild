@@ -152,6 +152,7 @@ pub(super) fn update_layers(
     format: wgpu::TextureFormat,
     srgb: bool,
     frames: &[Option<Frame<'_>>],
+    hd: &Hd<'_>,
 ) -> usize {
     if layers.len() < frames.len() {
         layers.resize_with(frames.len(), || None);
@@ -191,10 +192,20 @@ pub(super) fn update_layers(
             uploaded += upload_world(queue, &world, frame);
         }
         let layer = slot.get_or_insert_with(|| Gpu::with_world(device, format, world.clone()));
-        layer.bind_inputs(device, world, frame);
-        uploaded += layer.update_ui(queue, frame, srgb);
+        layer.bind_inputs(device, world, frame, hd.atlas);
+        let values = hd.values.get(i).copied().flatten().filter(|_| hd.atlas.is_some());
+        uploaded += layer.update_ui(queue, frame, srgb, values, hd.layout);
     }
     uploaded
+}
+
+/// HD pictures for the UI layers: the presenter's atlas and its layout (scale, cells per
+/// row, rows per layer), and for each layer the values of its 480x160 pixels (`gba_core::hd`).
+#[derive(Default)]
+pub struct Hd<'a> {
+    pub atlas: Option<&'a wgpu::Texture>,
+    pub layout: [f32; 3],
+    pub values: &'a [Option<&'a [u32]>],
 }
 
 fn world_texture(device: &wgpu::Device, dims: (u32, u32)) -> wgpu::Texture {
@@ -261,6 +272,10 @@ fn write(queue: &wgpu::Queue, tex: &wgpu::Texture, data: &[u8], w: u32, h: u32, 
     );
 }
 
+/// Size of the uniforms: four rectangles, eight grid values and the HD values.
+const PARAMS_BYTES: u64 = 112;
+
+#[allow(clippy::too_many_arguments)]
 fn bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -269,6 +284,8 @@ fn bind_group(
     lut: &wgpu::Texture,
     params: &wgpu::Buffer,
     coordinates: &wgpu::Texture,
+    hd_values: &wgpu::Texture,
+    hd_atlas: &wgpu::Texture,
 ) -> wgpu::BindGroup {
     let views = [
         ui.create_view(&Default::default()),
@@ -288,6 +305,13 @@ fn bind_group(
         binding: 3,
         resource: params.as_entire_binding(),
     });
+    let hd_values = hd_values.create_view(&Default::default());
+    let hd_atlas = hd_atlas.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    });
+    bindings.push(wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&hd_values) });
+    bindings.push(wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&hd_atlas) });
     let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("native-ui"),
         layout,
@@ -305,6 +329,9 @@ pub(super) struct Gpu {
     lut: wgpu::Texture,
     params: wgpu::Buffer,
     coordinates: wgpu::Texture,
+    hd_values: wgpu::Texture,
+    hd_atlas: wgpu::Texture,
+    hd_none: wgpu::Texture,
     coordinate_map: coords::Map,
     coordinates_dirty: bool,
     visible_bounds: Option<[u32; 4]>,
@@ -331,9 +358,20 @@ impl Gpu {
         );
         let lut = tex(device, "ui-lut", 256, 128, wgpu::TextureFormat::Rgba8Unorm);
         let coordinates = tex(device, "ui-coordinates", 1, 2, wgpu::TextureFormat::Rg32Uint);
+        let hd_values = tex(device, "ui-hd-values", 480, 160, wgpu::TextureFormat::R32Uint);
+        let hd_none = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ui-hd-none"),
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ui-layout"),
-            size: 96,
+            size: PARAMS_BYTES,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -362,6 +400,17 @@ impl Gpu {
                 multisampled: false,
             }, count: None,
         });
+        for (binding, sample_type, view_dimension) in [
+            (5, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D2),
+            (6, wgpu::TextureSampleType::Float { filterable: false }, wgpu::TextureViewDimension::D2Array),
+        ] {
+            entries.push(wgpu::BindGroupLayoutEntry {
+                binding,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture { sample_type, view_dimension, multisampled: false },
+                count: None,
+            });
+        }
         entries.push(wgpu::BindGroupLayoutEntry {
             binding: 3,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -376,7 +425,7 @@ impl Gpu {
             label: Some("ui-layout"),
             entries: &entries,
         });
-        let bind = bind_group(device, &layout, &ui, &world, &lut, &params, &coordinates);
+        let bind = bind_group(device, &layout, &ui, &world, &lut, &params, &coordinates, &hd_values, &hd_none);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("native-ui"),
             source: wgpu::ShaderSource::Wgsl(super::present::grid_shader(include_str!("ui_layer.wgsl")).into()),
@@ -420,6 +469,9 @@ impl Gpu {
             lut,
             params,
             coordinates,
+            hd_values,
+            hd_atlas: hd_none.clone(),
+            hd_none,
             coordinate_map: Default::default(),
             coordinates_dirty: true,
             visible_bounds: None,
@@ -435,25 +487,30 @@ impl Gpu {
     }
     #[cfg(test)]
     pub fn update(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool) -> usize {
-        self.bind_inputs(device, self.world.clone(), frame);
-        upload_world(queue, &self.world, frame) + self.update_ui(queue, frame, srgb)
+        self.bind_inputs(device, self.world.clone(), frame, None);
+        upload_world(queue, &self.world, frame) + self.update_ui(queue, frame, srgb, None, [0.; 3])
     }
 
-    fn bind_inputs(&mut self, device: &wgpu::Device, world: wgpu::Texture, frame: &Frame<'_>) {
+    fn bind_inputs(&mut self, device: &wgpu::Device, world: wgpu::Texture, frame: &Frame<'_>, atlas: Option<&wgpu::Texture>) {
         self.coordinates_dirty |= self.coordinate_map.update(frame, device.limits().max_texture_dimension_2d);
         let resized = self.coordinates.width() != self.coordinate_map.width;
         if resized {
             self.coordinates = tex(device, "ui-coordinates", self.coordinate_map.width, 2, wgpu::TextureFormat::Rg32Uint);
         }
-        if self.world != world || resized {
-            self.bind = bind_group(device, &self.bind_layout, &self.ui, &world, &self.lut, &self.params, &self.coordinates);
+        let atlas = atlas.unwrap_or(&self.hd_none).clone();
+        if self.world != world || resized || self.hd_atlas != atlas {
+            self.hd_atlas = atlas;
+            self.bind = bind_group(
+                device, &self.bind_layout, &self.ui, &world, &self.lut, &self.params, &self.coordinates,
+                &self.hd_values, &self.hd_atlas,
+            );
             self.dims = (world.width(), world.height());
             self.world = world;
         }
     }
 
     /// World content is uploaded once per distinct source by update_layers.
-    fn update_ui(&mut self, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool) -> usize {
+    fn update_ui(&mut self, queue: &wgpu::Queue, frame: &Frame<'_>, srgb: bool, hd: Option<&[u32]>, hd_layout: [f32; 3]) -> usize {
         // POD slices: packed UI bytes and native u16 world colors.
         let ui = unsafe {
             std::slice::from_raw_parts(frame.pixels.as_ptr().cast(), frame.pixels.len() * 4)
@@ -486,7 +543,7 @@ impl Gpu {
             self.lut_shadow.extend_from_slice(frame.lut);
             uploaded += lut.len();
         }
-        let mut values = [0f32; 24];
+        let mut values = [0f32; PARAMS_BYTES as usize / 4];
         values[..4].copy_from_slice(&frame.layout.rect);
         values[4..8].copy_from_slice(&frame.layout.clip);
         values[8..12].copy_from_slice(&frame.world_view);
@@ -494,12 +551,20 @@ impl Gpu {
         values[13] = self.coordinate_map.origin[0] as f32;
         values[14] = self.coordinate_map.origin[1] as f32;
         let grid = frame.grid.unwrap_or_else(|| super::present::GridParams::with_strength(0.));
-        values[16..].copy_from_slice(&[
+        values[16..24].copy_from_slice(&[
             grid.strength, grid.gain, grid.gamma, grid.tint,
             grid.stripe_halfwidth, grid.row_halfwidth,
             if grid.bgr { 1. } else { 0. }, grid.scale_mode as f32,
         ]);
-        let bytes = unsafe { std::slice::from_raw_parts(values.as_ptr().cast(), 96) };
+        let hd = hd.filter(|values| values.len() == 480 * 160);
+        if let Some(hd) = hd {
+            let raw = unsafe { std::slice::from_raw_parts(hd.as_ptr().cast(), hd.len() * 4) };
+            write(queue, &self.hd_values, raw, 480, 160, 4);
+            uploaded += raw.len();
+        }
+        values[24] = if hd.is_some() { 1. } else { 0. };
+        values[25..28].copy_from_slice(&hd_layout);
+        let bytes = unsafe { std::slice::from_raw_parts(values.as_ptr().cast(), PARAMS_BYTES as usize) };
         queue.write_buffer(&self.params, 0, bytes);
         // Active means this call claimed the world source, even if no pixel
         // draws. The sharing planner must not reuse that destination for a
@@ -697,7 +762,7 @@ mod tests {
                 let worlds = usize::from(sources.contains(&Some(0))) + usize::from(sources.contains(&Some(1)));
                 let active = sources.iter().flatten().count();
                 let expected = worlds * a.len() * 2 + active * 96 + fresh * (pixels[0].len() * 4 + lut.len() * 4) + if step == 0 { active * 5120 } else { fresh * 5120 };
-                let uploaded = update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &frames);
+                let uploaded = update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &frames, &Hd::default());
                 assert_eq!(uploaded, expected, "dims={dims:?} step={step}");
                 for (i, frame) in frames.iter().enumerate() {
                     if let Some(frame) = frame {
@@ -747,7 +812,7 @@ mod tests {
                 layout: Layout::new(window, 284., true, if window.0 == 853 { 1.25 } else { 1. }, [0., 0.]),
                 world_view: [(dims.0 as f32 - vw) / 2., (dims.1 as f32 - vh) / 2., vw, vh],
             };
-            update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &[Some(frame)]);
+            update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &[Some(frame)], &Hd::default());
             let actual = gpu_layer_pixels_at(&device, &queue, layers[0].as_ref().unwrap(), window);
             let mut differences = 0;
             for y in 0..window.1 as usize { for x in 0..window.0 as usize {
@@ -894,7 +959,7 @@ mod tests {
                         layout: Layout::centered_panel(window,base_width,size,bounds),
                         world_view: [0.,0.,284.,160.],
                     };
-                    update_layers(&mut layers,&device,&queue,wgpu::TextureFormat::Rgba8Unorm,false,&[Some(frame)]);
+                    update_layers(&mut layers,&device,&queue,wgpu::TextureFormat::Rgba8Unorm,false,&[Some(frame)],&Hd::default());
                     let actual = gpu_layer_pixels_at(&device,&queue,layers[0].as_ref().unwrap(),window);
                     for y in 0..window.1 as usize { for x in 0..window.0 as usize {
                         let expected = frame.sample(x as f32+0.5,y as f32+0.5).unwrap_or([0,0,0,255]);

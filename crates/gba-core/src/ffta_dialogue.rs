@@ -84,6 +84,9 @@ pub struct DialogueState {
     pub laws_layout: bool,
     pub extra: Panel,
     pub pixels: Vec<UiPixel>,
+    /// With HD pictures, the tile of each pixel of `pixels` (`crate::hd::source`), or 0.
+    #[serde(skip)]
+    pub sources: Vec<u32>,
     pub(crate) anchor_bounds: Option<(usize, usize)>,
     /// Exact desktop crop zoom; zero uses render-height fallback for other runners.
     pub view_zoom: f32,
@@ -289,6 +292,9 @@ pub struct Panel {
     pub kind: PanelKind,
     pub bounds: Option<[i32; 4]>,
     pub pixels: Vec<UiPixel>,
+    /// With HD pictures, the tile of each pixel of `pixels` (`crate::hd::source`), or 0.
+    #[serde(skip)]
+    pub sources: Vec<u32>,
 }
 impl Panel {
     pub fn active(&self) -> bool {
@@ -359,10 +365,35 @@ pub(crate) fn laws_cursor(attrs: [u16; 3], x: i32, y: i32, bounds: Option<[i32; 
 
 /// Extend only the backing at its outer edge; translate foreground rigidly inward.
 /// Coordinates and scale remain native, so glyphs and portraits are never stretched.
+/// How far `pack_panel` moves the foreground of a panel; None for an empty panel.
+fn panel_distance(pixels:&[UiPixel],backing:&[UiPixel],length:f32)->Option<i32> {
+    let bounds=panel_bounds(pixels,backing)?;
+    Some(((bounds[2]-bounds[0]) as f32*(length.clamp(1.,2.)-1.)).round() as i32)
+}
+
+/// The HD sources of a panel's pixels, moved as `pack_panel` moves the pixels.
+pub fn pack_panel_sources(pixels:&[UiPixel],backing:&[UiPixel],sources:&[u32],length:f32,right:bool,out:&mut Vec<u32>) {
+    out.clear();
+    out.resize(pixels.len(),0);
+    if sources.len()!=pixels.len() {return;}
+    let Some(distance)=panel_distance(pixels,backing,length) else {return;};
+    if distance==0 || backing.len()!=pixels.len() {out.copy_from_slice(sources);return;}
+    let shift=if right {-distance}else{distance};
+    for y in 0..LAYER_HEIGHT {
+        for x in 0..LAYER_WIDTH {
+            let i=y*LAYER_WIDTH+x;
+            let p=pixels[i];
+            if sources[i]!=0 && p.visible() && p!=backing[i] {
+                let dx=x as i32+shift;
+                if (0..LAYER_WIDTH as i32).contains(&dx) {out[y*LAYER_WIDTH+dx as usize]=sources[i];}
+            }
+        }
+    }
+}
+
 pub fn pack_panel(pixels:&[UiPixel],backing:&[UiPixel],length:f32,right:bool,out:&mut Vec<[u8;4]>) {
     out.resize(pixels.len(),[0;4]);
-    let Some(bounds)=panel_bounds(pixels,backing) else {out.fill(UiPixel::default().packed());return;};
-    let distance=((bounds[2]-bounds[0]) as f32*(length.clamp(1.,2.)-1.)).round() as i32;
+    let (Some(bounds),Some(distance))=(panel_bounds(pixels,backing),panel_distance(pixels,backing,length)) else {out.fill(UiPixel::default().packed());return;};
     if distance==0 || backing.len()!=pixels.len() {
         for (dst,p) in out.iter_mut().zip(pixels) {*dst=p.packed();} return;
     }
@@ -552,5 +583,35 @@ mod panel_extension_tests {
                 assert_eq!(packed.iter().filter(|p|**p==blue.packed()).count(),(38+distance as usize)*20-32);
             }
         }
+    }
+    #[test]
+    fn hd_sources_move_with_the_foreground_they_belong_to() {
+        let blue=UiPixel{color:0x7c00,eva:8,evb:8};let glyph=UiPixel::opaque(31);
+        let mut backing=vec![UiPixel::default();LAYER_WIDTH*LAYER_HEIGHT];
+        for y in 10..30 {for x in 140..180 {backing[y*LAYER_WIDTH+x]=blue;}}
+        let mut pixels=backing.clone();
+        let mut sources=vec![0u32;pixels.len()];
+        for y in 12..20 {for x in 153..157 {let i=y*LAYER_WIDTH+x;pixels[i]=glyph;sources[i]=0x8000_0000|i as u32;}}
+        // A source on a backing pixel is not foreground and must not move.
+        sources[25*LAYER_WIDTH+150]=0x8000_0001;
+        for right in [false,true] {
+            let mut out=Vec::new();
+            pack_panel_sources(&pixels,&backing,&sources,1.,right,&mut out);
+            assert_eq!(out,sources);
+            for length in [1.25,1.5,2.] {
+                let mut packed=Vec::new();pack_panel(&pixels,&backing,length,right,&mut packed);
+                pack_panel_sources(&pixels,&backing,&sources,length,right,&mut out);
+                let distance=(40.*(length-1.))as i32;let shift=if right{-distance}else{distance};
+                assert_eq!(out.iter().filter(|s|**s!=0).count(),32);
+                for y in 12..20 {for x in 153..157 {
+                    let d=y*LAYER_WIDTH+(x as i32+shift)as usize;
+                    assert_eq!(out[d],sources[y*LAYER_WIDTH+x]);
+                    assert_eq!(packed[d],glyph.packed());
+                }}
+            }
+        }
+        let mut out=vec![7];
+        pack_panel_sources(&pixels,&backing,&[],2.,false,&mut out);
+        assert!(out.iter().all(|s|*s==0));
     }
 }

@@ -1566,10 +1566,13 @@ plain background is not redrawn everywhere.
 `shot.hd.ppm`, the frame with your pictures, and counts the pixels replaced. `recomp play --state <file>`
 opens the window at a saved moment. Pictures that cannot be used are listed when the game starts.
 
-Not yet drawn in HD: pixels blended with another layer or faded, rotated or scaled layers, the
-rows that a zoomed battle adds above and below the screen, and the panels that the wide screen
-moves to its edges, such as the statistics of a unit in battle. With the 3:2 screen those panels
-are drawn in HD.
+The panels that the wide screen moves to its edges, such as the statistics of a unit in battle,
+show the HD pictures of their sprites, portraits included, in the window. Their window frames
+and letters stay at game resolution there, and `runc` frames show those panels as the 3:2 screen
+does.
+
+Not yet drawn in HD: pixels blended with another layer or faded, rotated or scaled layers, and
+the rows that a zoomed battle adds above and below the screen.
 
 ## Change an event
 

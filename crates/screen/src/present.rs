@@ -612,10 +612,20 @@ impl Presenter {
 
     /// Independent UI passes in stable layer order; absent slots clear immediately.
     pub fn set_ui_layers(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>]) {
+        self.set_ui_layers_hd(frames, &[]);
+    }
+
+    /// Like `set_ui_layers`, with the HD values of each layer's pixels (see `set_hd_atlas`).
+    pub fn set_ui_layers_hd(&mut self,frames:&[Option<crate::ui_layer::Frame<'_>>],hd_values:&[Option<&[u32]>]) {
         if self.failure.get().is_some() { self.ui_uploaded_bytes = 0; return; }
+        let hd = crate::ui_layer::Hd {
+            atlas: (self.hd_layout.0 > 0).then_some(&self.hd_atlas),
+            layout: [self.hd_layout.0 as f32, self.hd_layout.1 as f32, self.hd_layout.2 as f32],
+            values: hd_values,
+        };
         self.ui_uploaded_bytes = crate::ui_layer::update_layers(
             &mut self.ui_layer, &self.device, &self.queue,
-            self.config.format, self.srgb_surface, frames,
+            self.config.format, self.srgb_surface, frames, &hd,
         );
         if self.failure.get().is_some() { self.ui_uploaded_bytes = 0; }
         if self.ui_uploaded_bytes != 0 { self.pending_uploads.mark(); }

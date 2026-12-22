@@ -996,6 +996,9 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
             if extra_panel {&mut mem.ffta_dialogue.extra.backing}else{&mut mem.ffta_dialogue.backing}
         }else if extra_panel {&mut mem.ffta_dialogue.extra.pixels}else{&mut mem.ffta_dialogue.pixels};
         dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(&CLEAR_UI_ROW);
+        if !background_only && !mem.hd_sources.is_empty() {
+            put_ui_sources(mem,extra_panel,line,&[0;LAYER_WIDTH]);
+        }
         return;
     }
     let placement=mem.ffta_dialogue.placement.unwrap_or_else(||crate::ffta_dialogue::Placement::new(true,render_width(),0,Default::default()));
@@ -1022,6 +1025,9 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
         (false,false)=>&mut mem.ffta_dialogue.pixels,
     };
     let mut dst=std::mem::take(dst);
+    // With HD pictures: the tile of each portrait pixel that the layer shows as it is.
+    let hd=!background_only && !mem.hd_sources.is_empty();
+    let mut sources=[0u32;LAYER_WIDTH];
     let row=&mut dst[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH];
     if SKIP_EMPTY {row.copy_from_slice(&CLEAR_UI_ROW);}
     // Text and backing stay within the native columns plus the dialogue length.
@@ -1091,6 +1097,9 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
                         else {UiPixel {color:fc,eva,evb}};
                 }
             }
+            if hd && obj_first && pixel==UiPixel::opaque(obj.color) {
+                sources[cx]=obj.source;
+            }
             row[cx]=pixel;
             continue;
         }
@@ -1153,6 +1162,19 @@ fn capture_dialogue_part<const SKIP_EMPTY:bool,const CACHE_PANEL:bool>(mem:&mut 
         (false,true)=>&mut mem.ffta_dialogue.extra.pixels,
         (false,false)=>&mut mem.ffta_dialogue.pixels,
     }=dst;
+    if hd {
+        put_ui_sources(mem,extra_panel,line,&sources);
+    }
+}
+
+/// Store one row of HD sources of a UI layer.
+fn put_ui_sources(mem:&mut MemMap,extra_panel:bool,line:usize,row:&[u32;crate::ffta_dialogue::LAYER_WIDTH]) {
+    use crate::ffta_dialogue::{LAYER_WIDTH,LAYER_HEIGHT};
+    let sources=if extra_panel {&mut mem.ffta_dialogue.extra.sources}else{&mut mem.ffta_dialogue.sources};
+    sources.resize(LAYER_WIDTH*LAYER_HEIGHT,0);
+    if line<LAYER_HEIGHT {
+        sources[line*LAYER_WIDTH..(line+1)*LAYER_WIDTH].copy_from_slice(row);
+    }
 }
 
 #[cfg(test)]

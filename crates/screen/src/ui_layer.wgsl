@@ -2,12 +2,34 @@ struct Params {
     rect:vec4f, clip:vec4f, world_view:vec4f, flags:vec4f,
     grid_strength:f32, gain:f32, gamma:f32, tint:f32,
     stripe_d:f32, row_d:f32, bgr:f32, scale_mode:f32,
+    // HD pictures (gba_core::hd): on, scale, cells per row, rows per layer of the atlas.
+    hd:vec4f,
 }
 @group(0) @binding(0) var ui:texture_2d<u32>;
 @group(0) @binding(1) var world:texture_2d<u32>;
 @group(0) @binding(2) var colors:texture_2d<f32>;
 @group(0) @binding(3) var<uniform> P:Params;
 @group(0) @binding(4) var coordinates:texture_2d<u32>;
+@group(0) @binding(5) var hd_values:texture_2d<u32>;
+@group(0) @binding(6) var hd_atlas:texture_2d_array<f32>;
+// The HD picture over the UI texel `texel`; `inside` is the position inside it.
+fn hd_over(texel:vec2i, inside_in:vec2f, base:vec3f)->vec3f {
+    let value=textureLoad(hd_values,texel,0).r;
+    if((value>>31u)==0u) {return base;}
+    let cell=(value>>6u)&0x3fffffu;
+    var inside=inside_in;
+    if(((value>>28u)&1u)!=0u) {inside.x=1.-inside.x;}
+    if(((value>>29u)&1u)!=0u) {inside.y=1.-inside.y;}
+    let per_row=u32(P.hd.z);
+    let per_layer=per_row*u32(P.hd.w);
+    let at_layer=cell%per_layer;
+    let side=8.*P.hd.y;
+    let origin=vec2f(f32(at_layer%per_row),f32(at_layer/per_row))*side;
+    let t=vec2f(f32(value&7u),f32((value>>3u)&7u))+inside;
+    let at=vec2i(origin+min(t*P.hd.y,vec2f(side-0.5)));
+    let hd=textureLoad(hd_atlas,at,i32(cell/per_layer),0);
+    return mix(base,hd.rgb,hd.a);
+}
 @vertex fn vs_main(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
     var p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
     return vec4f(p[i],0.,1.);
@@ -44,7 +66,9 @@ fn fetch(x:i32, y:i32)->vec3f {
     let raw=textureLoad(world,vec2i(i32(xc.y),i32(yc.y)),0).r;
     let scale=P.rect.zw/vec2f(480.,160.);
     let p=(pos.xy-P.rect.xy)/scale;
-    var rgb=apply_grid(mixed_color(data,raw),p,scale);
+    var color=mixed_color(data,raw);
+    if(P.hd.x>0.5) {color=hd_over(vec2i(i32(xc.x),i32(yc.x)),fract(p),color);}
+    var rgb=apply_grid(color,p,scale);
     if(P.flags.x>0.5) {
         rgb=select(pow((rgb+vec3f(0.055))/1.055,vec3f(2.4)),rgb/12.92,rgb<=vec3f(0.04045));
     }

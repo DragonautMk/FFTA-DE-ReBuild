@@ -326,7 +326,8 @@ Here the GBA limits go away. Choose each one when its assets exist.
 - [ ] Graphics: draw higher-resolution replacements ([HD pictures](../asset_pack.md#hd-pictures), mod API 3).
   - [x] Tile sources per pixel in the PPU, `hd/` pictures keyed by colors, atlas in the window shader and in `runc` frames;
         seen in a Linux window with a 4x portrait.
-  - [ ] Panels moved to the edges by the wide screen, blended or faded pixels, affine layers, rows added by the zoom.
+  - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
+  - [ ] Blended or faded pixels, affine layers, rows added by the zoom; frames and letters of moved panels.
   - [ ] A tool that writes the `.native.png` of what is on screen, for pictures in other colors.
   - [ ] Windows window, CPU scaling fallback, cost per frame.
 - [ ] Measure before and after, when the user asks for performance work.
