@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-link-string-sources",
+  "title": "Inventory European link protocol strings",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Census all seven direct calls and ten argument paths of the original link protocol string consumer."
+  ],
+  "validation": [
+    "Wine readers a6gt0wju, nf_emsbt, 2z6135yr and k_0c4bfw passed. Wine proof 117ylii3 found 308 unowned bytes against e397, and the server drained."
+  ],
+  "limitations": [
+    "Indirect calls, ordinary link sessions, runtime publication, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e693.py",
+    "scripts/stage_specs/e693_readers.py",
+    "scripts/stage_specs/e693_consumer.py",
+    "scripts/stage_specs/e693_helpers.py",
+    "docs/rom_data_runtime.md"
+  ],
+  "references": ["docs/rom_data_runtime.md"]
+}

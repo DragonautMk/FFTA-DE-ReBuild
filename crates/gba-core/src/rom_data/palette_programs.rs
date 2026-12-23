@@ -33,6 +33,28 @@ pub const PROGRAM_OFFSETS: [u32; 230] = [
     0xb4a010, 0xb4a038, 0xb4a084, 0xb4a0ac, 0xb4a5b0, 0xb4a5dc, 0xb4a608, 0xb4a634, 0xb4a660,
     0xb4a68c, 0xb4a6b8, 0xb4a6e4, 0xb4a710, 0xb4a73c,
 ];
+/// Additional programs selected by the original branches in E689.
+pub const BRANCH_PROGRAM_OFFSETS: [u32; 13] = [
+    0xb45f14, 0xb46438, 0xb465c0, 0xb46684, 0xb46830, 0xb469d4, 0xb46eec,
+    0xb479c0, 0xb48144, 0xb48ab8, 0xb49248, 0xb4971c, 0xb499bc,
+];
+/// Literal load, source word and constructor call for each branch path.
+pub const BRANCH_PRODUCERS: [(u32, u32, u32); 14] = [
+    (0x0e8082, 0x0e8090, 0x0e8098),
+    (0x0e86ec, 0x0e86f4, 0x0e86fc),
+    (0x0e9b6a, 0x0e9b78, 0x0e9b8c),
+    (0x0e9b80, 0x0e9b84, 0x0e9b8c),
+    (0x0eb310, 0x0eb31c, 0x0eb324),
+    (0x0eb358, 0x0eb368, 0x0eb370),
+    (0x0eb3da, 0x0eb3e0, 0x0eb400),
+    (0x0eb3e4, 0x0eb3e8, 0x0eb400),
+    (0x0eb3f2, 0x0eb3f8, 0x0eb400),
+    (0x0edb08, 0x0edb0c, 0x0edb14),
+    (0x0f6888, 0x0f6898, 0x0f68bc),
+    (0x0f68aa, 0x0f68b4, 0x0f68c6),
+    (0x0f7510, 0x0f7518, 0x0f7520),
+    (0x120458, 0x120464, 0x120476),
+];
 pub const PRODUCER_LAYOUTS: [(u32, usize, bool); 25] = [
     (0x39dee4, 3, true),
     (0x3a0990, 3, true),
@@ -448,12 +470,13 @@ impl PalettePrograms {
         Ok(out)
     }
     fn validate_shape(&self) -> Result<(), String> {
-        if self.programs.len() != PROGRAM_OFFSETS.len()
-            || self.producers.len() != PRODUCER_LAYOUTS.len()
-        {
+        let branches = self.programs.len() == PROGRAM_OFFSETS.len() + BRANCH_PROGRAM_OFFSETS.len();
+        if (!branches && self.programs.len() != PROGRAM_OFFSETS.len())
+            || self.producers.len() != PRODUCER_LAYOUTS.len() + if branches { BRANCH_PRODUCERS.len() } else { 0 } {
             return Err("Palette program/producer catalog count mismatch".into());
         }
-        for (p, expected) in self.programs.iter().zip(PROGRAM_OFFSETS) {
+        let extra = &BRANCH_PROGRAM_OFFSETS[..if branches { BRANCH_PROGRAM_OFFSETS.len() } else { 0 }];
+        for (p, expected) in self.programs.iter().zip(PROGRAM_OFFSETS.into_iter().chain(extra.iter().copied())) {
             if p.source_offset != expected
                 || p.header.command_count == 0
                 || p.commands.len() != usize::from(p.header.command_count)
@@ -464,7 +487,9 @@ impl PalettePrograms {
                 );
             }
         }
-        for (p, (offset, count, list)) in self.producers.iter().zip(PRODUCER_LAYOUTS) {
+        let extra = &BRANCH_PRODUCERS[..if branches { BRANCH_PRODUCERS.len() } else { 0 }];
+        let layouts = PRODUCER_LAYOUTS.into_iter().chain(extra.iter().map(|&(_, pool, _)| (pool, 1, false)));
+        for (p, (offset, count, list)) in self.producers.iter().zip(layouts) {
             if p.source_offset != offset {
                 return Err("Palette producer source/order mismatch".into());
             }
@@ -534,7 +559,8 @@ impl PalettePrograms {
         Ok(spans)
     }
     pub fn verify_source(&self, rom: &[u8]) -> Result<(), String> {
-        if self != &Catalog::from_rom(rom)?.decoded {
+        let branches = self.programs.len() == PROGRAM_OFFSETS.len() + BRANCH_PROGRAM_OFFSETS.len();
+        if self != &Catalog::from_rom_with_branches(rom, branches)?.decoded {
             return Err("Decoded palette programs differ from authenticated source".into());
         }
         Ok(())
@@ -546,6 +572,10 @@ pub struct Catalog {
 }
 impl Catalog {
     pub fn from_rom(rom: &[u8]) -> Result<Self, String> {
+        Self::from_rom_with_branches(rom, false)
+    }
+
+    pub fn from_rom_with_branches(rom: &[u8], branches: bool) -> Result<Self, String> {
         if rom.len() != 0x1000000 || ffta_rom::digest(rom) != ffta_rom::EUROPE_SHA256 {
             return Err("Palette programs require exact European source ROM".into());
         }
@@ -557,8 +587,31 @@ impl Catalog {
                 return Err("Palette original reader/producer contract mismatch".into());
             }
         }
+        if branches {
+            for &(pc, pool, call) in &BRANCH_PRODUCERS {
+                let ldr = u16_at(pc as usize);
+                let branch = u16_at((pc + 2) as usize);
+                let displacement = ((branch & 0x7ff) << 1) as i32;
+                let signed = (displacement ^ 0x800) - 0x800;
+                let destination = (i64::from(pc) + 6 + i64::from(signed)) as u32;
+                let setup = u16_at((call - 2) as usize);
+                let hi = u16_at(call as usize);
+                let lo = u16_at((call + 2) as usize);
+                let target = ((u32::from(hi & 0x7ff) << 12) | (u32::from(lo & 0x7ff) << 1)) as i32;
+                let target = i64::from(call) + 4 + i64::from((target ^ 0x400000) - 0x400000);
+                if ldr & 0xff00 != 0x4800 || ((pc + 4) & !3) + 4 * u32::from(ldr & 255) != pool
+                    || branch & 0xf800 != 0xe000 || destination != call - 2
+                    || (setup & 0xfe07 != 0x1c01 && setup & 0xff00 != 0x9900)
+                    || hi & 0xf800 != 0xf000 || lo & 0xf800 != 0xf800
+                    || ![0xd8214, 0xd8234].contains(&target)
+                {
+                    return Err("Palette branch producer contract mismatch".into());
+                }
+            }
+        }
         let mut programs = Vec::new();
-        for source_offset in PROGRAM_OFFSETS {
+        let extra = &BRANCH_PROGRAM_OFFSETS[..if branches { BRANCH_PROGRAM_OFFSETS.len() } else { 0 }];
+        for source_offset in PROGRAM_OFFSETS.into_iter().chain(extra.iter().copied()) {
             let at = source_offset as usize;
             let header = Header {
                 first: rom[at],
@@ -636,14 +689,16 @@ impl Catalog {
             });
         }
         let id_for = |word: u32| -> Result<u16, String> {
-            PROGRAM_OFFSETS
+            programs
                 .iter()
-                .position(|a| *a + 0x08000000 == word)
+                .position(|a| a.source_offset + 0x08000000 == word)
                 .map(|i| i as u16)
                 .ok_or_else(|| "Unknown palette producer program pointer".into())
         };
         let mut producers = Vec::new();
-        for (source_offset, count, list) in PRODUCER_LAYOUTS {
+        let extra = &BRANCH_PRODUCERS[..if branches { BRANCH_PRODUCERS.len() } else { 0 }];
+        let layouts = PRODUCER_LAYOUTS.into_iter().chain(extra.iter().map(|&(_, pool, _)| (pool, 1, false)));
+        for (source_offset, count, list) in layouts {
             let at = source_offset as usize;
             let data = if list {
                 let entries = (0..count)

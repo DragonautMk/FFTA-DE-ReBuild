@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-effect-table-sources",
+  "title": "Inventory European effect records and scanline runs",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Census the 17 direct calls to two effect constructors and their original fixed-record and scanline-run readers."
+  ],
+  "validation": [
+    "Wine reader units wcirxsb3, 7n0kyzt6, p5idinbr and pozvw7hm passed. Audit _o2rijqo found 350 unowned bytes against e396, with all protected inputs matched and the server drained."
+  ],
+  "limitations": [
+    "Indirect calls, ordinary scene reachability, publication, runtime use, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e691.py",
+    "scripts/stage_specs/e691_readers.py",
+    "scripts/stage_specs/e691_callbacks.py",
+    "scripts/stage_specs/e691_callers.py",
+    "scripts/stage_specs/e691_pools.py",
+    "docs/rom_data_graphics.md"
+  ],
+  "references": [
+    "docs/rom_data_graphics.md"
+  ]
+}

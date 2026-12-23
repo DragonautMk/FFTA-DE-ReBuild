@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-branch-palette-runtime",
+  "title": "Publish branch-selected European palette programs",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Extend the decoded EUR palette catalog with the E689 branch-selected programs and literal producers as e396-d395 while preserving earlier program IDs and previous revisions."
+  ],
+  "validation": [
+    "E689 source audit 0k0cva12 passed. Windows build uw14nt6l and Wine unit z062bnol passed the e396 CLI lifecycle, previous catalog, original branch and program readers, attachment guards and full state and clock.",
+    "Test-only build j9mh5hsi changed only the two test inputs. Wine unit jfao0_vg reused the verified dataset and passed all seven original queued-color copies as well as the expanded reader check. Both Wine servers drained."
+  ],
+  "limitations": [
+    "Live scene reachability, ordinary and translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/palette_programs.rs",
+    "crates/gba-core/src/rom_data/runtime/palette_programs.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/palette_program_runtime_tests.rs",
+    "crates/recomp/src/rom_data/branch_palette_tests.rs",
+    "scripts/stage_specs/e690.py",
+    "scripts/stage_specs/e690_confirm.py",
+    "docs/rom_data_graphics.md",
+    "docs/rom_data.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_graphics.md"
+  ]
+}

@@ -45,6 +45,28 @@ changing another agent's selected goal.
 
 ## Whole-bank extraction priority
 
+- [ ] **ROMDATA-02-EUR-LINK-STRINGS-DECODED:** expose the protocol strings
+  as editable values with their aligned source bytes preserved losslessly.
+- [ ] **ROMDATA-04-EUR-LINK-STRINGS-ORDINARY:** establish live link-session
+  and indirect caller domains, then verify ordinary and translated paths.
+- [ ] **ROMDATA-05-EUR-LINK-STRINGS-LINUX:** repeat the E693 source audit and
+  the affected publication and original reader checks on Linux.
+- [ ] **ROMDATA-05-LINK-STRINGS-USA:** authenticate regional callers, source
+  bounds and owners before USA validation.
+- [ ] **ROMDATA-02-EUR-EFFECT-TABLE-DECODED:** expose the four-byte records
+  and scanline runs as editable fields with a verified lossless roundtrip.
+- [ ] **ROMDATA-04-EUR-EFFECT-TABLE-SOURCES-ORDINARY:** establish live scene
+  and indirect caller domains, then verify ordinary and translated paths.
+- [ ] **ROMDATA-05-EUR-EFFECT-TABLE-SOURCES-LINUX:** repeat the E691 source
+  audit and E692 publication and original reader checks.
+- [ ] **ROMDATA-05-EFFECT-TABLE-SOURCES-USA:** authenticate regional callers,
+  source bounds and owners before USA validation.
+- [ ] **ROMDATA-04-EUR-BRANCH-PALETTES-ORDINARY:** establish live scene and
+  branch producers for the E689 programs and verify translated execution.
+- [ ] **ROMDATA-05-EUR-BRANCH-PALETTES-LINUX:** repeat the E689 source audit
+  and E690 typed publication and original reader checks.
+- [ ] **ROMDATA-05-BRANCH-PALETTES-USA:** authenticate regional producer
+  branches, program shapes and ownership before USA validation.
 - [ ] **ROMDATA-04-EUR-EFFECT-GROUP-SOURCES-ORDINARY:** establish live selector
   domains and exercise the group callback in ordinary and translated scenes.
   Keep indices outside the two physical selector slots on their original path.

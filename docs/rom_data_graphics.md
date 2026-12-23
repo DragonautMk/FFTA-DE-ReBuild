@@ -4916,3 +4916,96 @@ the dataset. Result SHA-256
 The test supplies sprite indices and task context to the original
 readers. Ordinary triggers, task timing, the live second sprite index
 range, translated paths, Linux, USA and native Windows remain in recovery.
+
+## E689 European branch-selected palette programs
+
+Thirteen additional palette programs are passed to the original constructors
+at `080d8214` and `080d8234`. Fourteen literal loads each take an
+unconditional branch to the argument setup immediately before a constructor
+call. Two paths share one program. These paths explain why the earlier
+straight-line producer inventory did not include them. They establish the
+source arguments and leave ordinary scene reachability open.
+
+The 13 programs contain 67 commands. Their headers, commands and referenced
+parameters occupy 1,080 distinct bytes. The 14 addressing literals occupy
+56 more. E689 checked all 308 direct constructor calls, reconstructed the
+new fields with the existing palette grammar and audited the resulting
+1,136 bytes against `e395-d394`. Wine units `mshz2x3x` and `0k0cva12`
+passed with all 20 protected inputs unchanged and a drained server. The
+source result SHA-256 is
+`04eea89214c471233c778dfa8cd9015cea22e666596e0da226daf3124ae63acd`.
+The existing 230-program catalog was unchanged by this audit. Ordinary and
+translated paths, Linux, USA and native Windows remain separate.
+
+## E690 European branch-selected palette runtime
+
+The EUR `e396-d395` dataset extends `graphics.palette-programs` with the
+13 E689 programs and 14 literal producers. The original 230 programs and 25
+producers retain their data, order and IDs. The two literals that address the
+same program retain that shared ID. The earlier `e395-d394` dataset stays
+attachable.
+
+Windows build `uw14nt6l` and Wine unit `z062bnol` verified creation,
+verification and unchanged reuse of 189 files. The other 187 resources remain
+byte-identical. With the new backing bytes inverted, the original code
+executed all 14 literal-and-branch paths, all 13 headers, 67 commands and 139
+cycle-color reads. The test matched 2,592 mixed and mirrored boundary reads,
+rejected two invalid attachments and compared the full guest state and clock.
+
+The initial command probe stopped before queued colors were copied. A
+test-only build `j9mh5hsi` changed only the two test files, confirmed by
+comparing the build-input fingerprints. Wine unit `jfao0_vg` reused the
+verified dataset and exercised all seven original queued-color copies. Their
+destination values and full guest state matched. Both Wine units drained
+their servers and released their leases.
+
+Stage `k2yi2htr` retains the dataset with manifest SHA-256
+`0acff295d7ab9faf432f533830a6cd9c9210d91f6fd44adb81161725b82d961b`
+and palette catalog SHA-256
+`7204ce2ed4623304397285038e9c603478118bad7b5b6e30cf997af9d4837899`.
+Live scene selection, translated execution, Linux, USA and native Windows
+remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E691 European effect record and scanline sources
+
+Two original constructors at `080dd2ac` and `080dd3e4` have 17 direct EUR
+call sites. The first forwards a ROM pointer and a type to callback
+`080dc910`. Types zero, one and two copy one, two or four four-byte records.
+Eleven call sites supply those sources. The second forwards a ROM pointer to
+callback `080dce60`. Its six call sites supply run lengths that the callback
+expands until it has written 160 scanlines. The six authenticated streams
+contain 202 bytes, including the final count in each stream.
+
+Wine source unit `_o2rijqo` checks all 17 calls, the two callbacks and the
+original reader instructions. It audits 350 bytes against `e396-d395`,
+including the record and run sources and 19 literals. None had an earlier
+owner. All 27 protected inputs matched and the Wine server drained. The
+result SHA-256 is
+`5572284f7e32794d94887491742e61552862c57a4e56538b012512731a10a04c`.
+The static source proof does not establish ordinary scene reachability or
+cover indirect constructor calls. Other platforms remain separate.
+
+## E692 European effect table runtime
+
+The EUR `e397-d396` dataset appends `graphics.effect-table-sources`,
+containing the E691 records, scanline runs and literals. The previous
+`e396-d395` dataset remains attachable. Existing owners and original guest
+addresses are unchanged.
+
+Windows build `pk0trq6d` and Wine unit `t03s7342` pass. With all new ROM
+backing inverted, the original readers copied 18 four-byte records, expanded
+960 scanlines from the six run streams and loaded all 19 literals. The
+3,264 mixed and mirrored boundary reads matched, as did full guest state and
+clock. Two invalid attachments were rejected without replacing the active
+dataset. The CLI created, verified and reused 190 files while preserving all
+188 earlier resources. All ten Wine input guards matched and the server
+drained.
+
+Stage `7p7l0kod` retains the dataset with manifest SHA-256
+`eea275afca85f4b0236b044872596296d11eb2c229eb76724bb1e5544a911626`
+and resource SHA-256
+`b5cf42eebf213bdd7442c673faea8fc8ec0438bbd88ade7e7da0067982e1fdeb`.
+A lossless editable representation, indirect and ordinary paths, translated
+execution, Linux, USA and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).

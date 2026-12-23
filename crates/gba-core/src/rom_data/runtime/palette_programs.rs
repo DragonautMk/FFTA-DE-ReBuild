@@ -33,7 +33,8 @@ pub(super) struct PaletteProgramResources {
 }
 impl PaletteProgramResources {
     pub(super) fn source_page(index: usize) -> bool {
-        matches!(index >> 12, 0x14d | 0x39a..=0x3a1 | 0x3a4..=0x3a6 | 0x3ac | 0xb45..=0xb4a)
+        matches!(index >> 12, 0xe8..=0xe9 | 0xeb | 0xed | 0xf6..=0xf7 | 0x120 | 0x14d
+            | 0x39a..=0x3a1 | 0x3a4..=0x3a6 | 0x3ac | 0xb45..=0xb4a)
     }
     pub(super) fn new(
         data: model::PalettePrograms,

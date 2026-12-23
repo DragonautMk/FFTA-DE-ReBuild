@@ -31734,3 +31734,41 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: e395-d394 publishes the EUR effect groups. CLI lifecycle, original element and literal reads, indexed and conditional selectors, transactional attachments, state and clock passed on Wine.
 - Evidence: [effect group runtime](../rom_data_compact_catalog.md#e688-european-effect-group-runtime), [record](../changes/2026-12-23-eur-effect-group-runtime.json), 3zrafv9t, 066i_yw8 and lun6mhc1.
 - Limits: live selection, out-of-range indices, ordinary and translated paths, Linux, USA and native Windows remain separate.
+
+### E689
+
+- Outcome: completed
+- Verified criteria: 13 EUR branch-selected palette programs, 67 commands and 14 literals identified. Wine readers and ownership audit passed with guarded inputs and drained server.
+- Evidence: [palette programs](../rom_data_graphics.md#e689-european-branch-selected-palette-programs), [record](../changes/2026-12-23-eur-branch-palette-sources.json), mshz2x3x and 0k0cva12.
+- Limits: source proof only. Runtime, ordinary and deferred platforms remain separate.
+
+### E690
+
+- Outcome: completed
+- Verified criteria: e396-d395 extends the EUR decoded palette catalog without changing previous programs or IDs. CLI lifecycle, branch and program readers, queued colors, transactional attachments, state and clock passed on Wine.
+- Evidence: [palette runtime](../rom_data_graphics.md#e690-european-branch-selected-palette-runtime), [record](../changes/2026-12-23-eur-branch-palette-runtime.json), uw14nt6l, k2yi2htr, z062bnol, j9mh5hsi and jfao0_vg.
+- Limits: live scene selection, ordinary and translated paths, Linux, USA and native Windows remain separate.
+
+### E691
+
+- Outcome: completed
+- Verified criteria: 17 EUR effect table calls classified; fixed records, scanline runs and literals audited against e396. Wine readers and ownership audit passed with guarded inputs and drained server.
+- Evidence: [effect table sources](../rom_data_graphics.md#e691-european-effect-record-and-scanline-sources), [record](../changes/2026-12-23-eur-effect-table-sources.json), _o2rijqo.
+- Limits: source proof only. Indirect, ordinary, runtime and deferred platforms remain separate.
+
+### E692
+
+- Outcome: completed
+- Verified criteria: e397-d396 publishes EUR effect records, scanline runs and literals. CLI lifecycle, original readers, transactional attachments, state and clock passed on Wine.
+- Evidence: [effect table runtime](../rom_data_graphics.md#e692-european-effect-table-runtime), [record](../changes/2026-12-23-eur-effect-table-runtime.json), pk0trq6d, 7p7l0kod and t03s7342.
+- Limits: editable representation, indirect, ordinary and translated paths, Linux, USA and native Windows remain separate.
+
+### E693
+
+- Completed 2026-12-23. Wine source proof `117ylii3` PASS: seven direct calls, ten paths, 20 roots, 308 unowned bytes against e397; Wine drained. Readers `a6gt0wju`, `nf_emsbt`, `2z6135yr` and `k_0c4bfw` authenticated the original code.
+- Runtime publication, ordinary/indirect and translated paths, Linux and USA remain open under E694 and the parent. See `docs/rom_data_runtime.md#e693-european-link-protocol-string-sources`.
+
+### E694
+
+- Completed 2026-12-23. Windows build `aw1upl4p`, Wine `evzdxq81` and stage `nqsk2nm5` PASS for e398-d397: 20 literals, 20 lengths, 20 sends, 40 comparisons, 1,152 boundaries and full state/clock. All 189 earlier resources unchanged; 191 files; Wine drained.
+- Build `ecq0ya7x` failed on a missing test `Bus` import, corrected and retained. Editable fields, ordinary/indirect and translated paths, Linux and USA remain open. See `docs/rom_data_runtime.md#e694-european-link-protocol-string-runtime`.

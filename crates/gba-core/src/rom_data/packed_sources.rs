@@ -37,7 +37,7 @@ use super::{
     UNIT_OBJ_SCRIPT_OVERRIDE_ID, UNIT_OBJ_SCRIPT_REGISTRY_GENERIC_ID,
     UNIT_OBJ_SCRIPT_REGISTRY_SPECIAL_ID, UNIT_OBJ_SCRIPT_SPECIAL_ALTERNATE_ID,
     UNIT_OBJ_SCRIPT_SPECIAL_NORMAL_ID,
-    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, configuration_callback_sources, menu_selection_banks, queued_matrix_sources, effect_parameter_sources, effect_group_sources,
+    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, configuration_callback_sources, menu_selection_banks, queued_matrix_sources, effect_parameter_sources, effect_group_sources, effect_table_sources, link_string_sources,
     BLEND_PROGRAMS_ID, COMPACT_OBJ_CATALOG_ID, COPIED_HALFWORD_LOOKUPS_ID, DIRECT_RECTANGLE_DIRECTORY_ID, FIRAGA_COPIED_MATRICES_ID, FIRAGA_PALETTE_ROWS_ID, FIRAGA_QUEUED_TRANSFER_ID, FONT_BANK_ID, INDEXED_GRAPHICS_ID, LAYERED_OBJ_ANIMATIONS_ID, OBSERVED_TILEMAP_ID, RECORDS4_ID, SOIL_REMAINING_RECTANGLES_ID, THUMB_PC_LITERALS_ID, TILEMAP_TYPE2_ID, UI_CUSTOM_GRAPHICS_ID, UI_RAW_PALETTES_ID, WHITE_FLOWERS_ISOLATED_VALUES_ID,
 };
 
@@ -516,8 +516,30 @@ pub const EFFECT_GROUP_SOURCES: PackedSourceSpec = PackedSourceSpec {
     after_revision: super::PRE_EFFECT_GROUP_SOURCES_REVISION,
 };
 
+pub const EFFECT_TABLE_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::EFFECT_TABLE_SOURCES_ID,
+    file: super::EFFECT_TABLE_SOURCES_FILE,
+    format: super::EFFECT_TABLE_SOURCES_FORMAT,
+    label: "Effect table sources",
+    max_file_bytes: super::MAX_EFFECT_TABLE_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&effect_table_sources::SOURCES),
+    dependencies: &[],
+    after_revision: super::PRE_EFFECT_TABLE_SOURCES_REVISION,
+};
+
+pub const LINK_STRING_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::LINK_STRING_SOURCES_ID,
+    file: super::LINK_STRING_SOURCES_FILE,
+    format: super::LINK_STRING_SOURCES_FORMAT,
+    label: "Link protocol string sources",
+    max_file_bytes: super::MAX_LINK_STRING_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&link_string_sources::SOURCES),
+    dependencies: &[],
+    after_revision: super::PRE_LINK_STRING_SOURCES_REVISION,
+};
+
 /// All packed-source resources, in manifest order.
-pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 35] = [
+pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 37] = [
     &TILEMAP_TYPE2,
     &TILEMAP_DIRECT,
     &COMPACT_CELL_BANK,
@@ -553,6 +575,8 @@ pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 35] = [
     &AUDIO_TRACK_TAILS,
     &EFFECT_PARAMETER_SOURCES,
     &EFFECT_GROUP_SOURCES,
+    &EFFECT_TABLE_SOURCES,
+    &LINK_STRING_SOURCES,
 ];
 
 /// An empty set, for callers without packed-source files.

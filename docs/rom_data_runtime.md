@@ -824,8 +824,8 @@ To add a fixed table (E670 `fdb21621` is the reference diff):
 7. Memory: a feature section (`docs/rom_data_*.md`), the recovery TODO, one
    `docs/changes` record, and the registry count below.
 
-The registry holds 35 resources in manifest order, 24 with fixed `SOURCES`
-(revisions 360–395) and 11 computed ones (type-2 and direct tilemap
+The registry holds 36 resources in manifest order, 25 with fixed `SOURCES`
+(revisions 360–397) and 11 computed ones (type-2 and direct tilemap
 transfers, compact cells, background effect graphics and screen banks,
 localized OBJ animation banks, physical tone banks, physical compact OBJ
 region, counted effect tables, physical unit OBJ bank and M4A track tails).
@@ -9992,3 +9992,45 @@ e386 dataset. Result SHA-256
 These are controlled original-reader checks: live index domains, field
 meaning, ordinary and translated execution, Linux, USA and native
 Windows remain in the recovery checklist.
+
+## E693 European link protocol string sources
+
+The seven direct Thumb calls to `08003b80` have ten argument pairs,
+including three branch-selected alternatives. They reference 20 distinct
+aligned strings at `14d3a4..14d480` through 20 literal words. The original
+protocol routine passes these arguments to `08003eec` and `08005058`.
+The former copies at most 12 bytes, while both use `08147e7c` to measure
+the full string. That helper reads aligned words through the terminator,
+so the source ranges include the entire final word. Its two mask literals
+are also required. This is a census of direct callers, not a proof of
+indirect callers or ordinary link-session reachability.
+
+Wine readers `a6gt0wju`, `nf_emsbt` and `2z6135yr` authenticate the
+original instructions. Wine source proof `117ylii3` checks the seven-call
+census, ten argument paths, source boundaries and ownership against
+e397. The 308 previously unowned bytes consist of 220 aligned string
+bytes, 80 caller literals and eight helper literals. The server drained.
+Wine reader `k_0c4bfw` additionally covers the helper return. Publication,
+runtime consumption and their limits are recorded under E694 below.
+
+## E694 European link protocol string runtime
+
+EUR `e398-d397` publishes `gameplay.link-string-sources` as
+`link-string-sources.bin`, covering the 308 authenticated E693 bytes in
+12 spans. The original guest reads those bytes through the resource overlay.
+The representation is packed source data and does not yet expose editable
+string fields. The previous `e397-d396` dataset remains attachable.
+
+Wine unit `evzdxq81` passes 20 original caller literal loads, 20 aligned
+length reads, 20 original send-helper copies and 40 matching and mismatching
+receive comparisons with the backing ROM bytes changed. It exercises
+1,152 mixed-width and mirror boundary checks and rejects two invalid
+attachments while preserving the active owner. Guest state and clock match.
+The CLI creates, verifies and reuses 191 files; the 189 preceding resources
+are byte-identical. Stage `nqsk2nm5` retains the new generation, manifest
+SHA-256 `06d66841760dfbeac7d8c17c2983695d8d145f630129464c539b894574c4f369`,
+and the Wine server drained.
+
+The checks cover the directly identified strings and controlled original
+helpers. Indirect calls, live link sessions, translated execution, editable
+fields, Linux, USA and native Windows remain open in the recovery checklist.

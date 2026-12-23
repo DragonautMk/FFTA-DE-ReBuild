@@ -1,0 +1,41 @@
+//! EUR effect records, scanline runs and their addressing literals.
+//! Source bounds and ownership are established by scripts/stage_specs/e691.py.
+use std::ops::Range;
+
+pub(super) const PACKED_BYTES: u64 = 350;
+pub(super) const SOURCES: [(Range<u32>, &str); 34] = [
+    (0x0dd2e0..0x0dd2e4, "effect-table-literal"),
+    (0x0dd420..0x0dd424, "effect-table-literal"),
+    (0x0e8ee0..0x0e8ee4, "effect-table-literal"),
+    (0x0ec988..0x0ec98c, "effect-table-literal"),
+    (0x0edf78..0x0edf7c, "effect-table-literal"),
+    (0x0ee124..0x0ee128, "effect-table-literal"),
+    (0x0eea14..0x0eea18, "effect-table-literal"),
+    (0x0f280c..0x0f2810, "effect-table-literal"),
+    (0x0f5bd8..0x0f5bdc, "effect-table-literal"),
+    (0x0f5dfc..0x0f5e00, "effect-table-literal"),
+    (0x0f601c..0x0f6020, "effect-table-literal"),
+    (0x0f645c..0x0f6460, "effect-table-literal"),
+    (0x1010cc..0x1010d0, "effect-table-literal"),
+    (0x101440..0x101444, "effect-table-literal"),
+    (0x10922c..0x109230, "effect-table-literal"),
+    (0x10d3bc..0x10d3c0, "effect-table-literal"),
+    (0x11f330..0x11f334, "effect-table-literal"),
+    (0x11f86c..0x11f870, "effect-table-literal"),
+    (0x11fc4c..0x11fc50, "effect-table-literal"),
+    (0x39bf40..0x39bf68, "effect-scanline-runs"),
+    (0x39d348..0x39d34c, "effect-records"),
+    (0x39da50..0x39da68, "effect-records"),
+    (0x39dd60..0x39dd88, "effect-scanline-runs"),
+    (0x39e928..0x39e929, "effect-scanline-runs"),
+    (0x39f6c4..0x39f6cc, "effect-records"),
+    (0x39f724..0x39f774, "effect-scanline-runs"),
+    (0x39f80c..0x39f80d, "effect-scanline-runs"),
+    (0x3a26ac..0x3a26b0, "effect-records"),
+    (0x3a2718..0x3a271c, "effect-records"),
+    (0x3a4da4..0x3a4da8, "effect-records"),
+    (0x3a67e4..0x3a67e8, "effect-records"),
+    (0x3abaa4..0x3abacc, "effect-scanline-runs"),
+    (0x3abb9c..0x3abba0, "effect-records"),
+    (0x3abbc8..0x3abbd8, "effect-records"),
+];

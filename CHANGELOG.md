@@ -6,10 +6,16 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-23 — Verify the European M4A track tails and restore the Windows validation build ([record](docs/changes/2026-12-23-eur-m4a-track-tails.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Inventory European link protocol strings ([record](docs/changes/2026-12-23-eur-link-string-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Serve European link protocol strings from extracted resources ([record](docs/changes/2026-12-23-eur-link-string-runtime.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Inventory European effect records and scanline runs ([record](docs/changes/2026-12-23-eur-effect-table-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Publish European effect records and scanline runs ([record](docs/changes/2026-12-23-eur-effect-table-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Inventory European effect parameter sources ([record](docs/changes/2026-12-23-eur-effect-parameter-sources.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Publish European effect parameter sources ([record](docs/changes/2026-12-23-eur-effect-parameter-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Inventory European effect group sources ([record](docs/changes/2026-12-23-eur-effect-group-sources.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Publish European effect group sources ([record](docs/changes/2026-12-23-eur-effect-group-runtime.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Inventory branch-selected European palette programs ([record](docs/changes/2026-12-23-eur-branch-palette-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Publish branch-selected European palette programs ([record](docs/changes/2026-12-23-eur-branch-palette-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the rows that the battle zoom adds ([record](docs/changes/2026-12-22-mod-hd-zoom-rows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-layers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD window frames and effects in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-frames.json), [details](docs/changelog/2026-12.md))

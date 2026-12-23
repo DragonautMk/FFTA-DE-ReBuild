@@ -241,8 +241,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 395;
-pub const DECODER_REV: u32 = 394;
+pub const EXTRACTOR_REV: u32 = 398;
+pub const DECODER_REV: u32 = 397;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -341,6 +341,19 @@ pub const EFFECT_PARAMETER_SOURCES_FILE: &str = "effect-parameter-sources.bin";
 pub const EFFECT_PARAMETER_SOURCES_FORMAT: &str = "effect-parameter-sources-v1-bin";
 pub const MAX_EFFECT_PARAMETER_SOURCES_FILE_BYTES: u64 = effect_parameter_sources::PACKED_BYTES;
 const PRE_EFFECT_GROUP_SOURCES_REVISION: (u32, u32) = (394, 393);
+const PRE_BRANCH_PALETTE_PROGRAMS_REVISION: (u32, u32) = (395, 394);
+const PRE_EFFECT_TABLE_SOURCES_REVISION: (u32, u32) = (396, 395);
+const PRE_LINK_STRING_SOURCES_REVISION: (u32, u32) = (397, 396);
+mod link_string_sources;
+pub const LINK_STRING_SOURCES_ID: &str = "gameplay.link-string-sources";
+pub const LINK_STRING_SOURCES_FILE: &str = "link-string-sources.bin";
+pub const LINK_STRING_SOURCES_FORMAT: &str = "link-string-sources-v1-bin";
+pub const MAX_LINK_STRING_SOURCES_FILE_BYTES: u64 = link_string_sources::PACKED_BYTES;
+mod effect_table_sources;
+pub const EFFECT_TABLE_SOURCES_ID: &str = "graphics.effect-table-sources";
+pub const EFFECT_TABLE_SOURCES_FILE: &str = "effect-table-sources.bin";
+pub const EFFECT_TABLE_SOURCES_FORMAT: &str = "effect-table-sources-v1-bin";
+pub const MAX_EFFECT_TABLE_SOURCES_FILE_BYTES: u64 = effect_table_sources::PACKED_BYTES;
 mod effect_group_sources;
 pub const EFFECT_GROUP_SOURCES_ID: &str = "graphics.effect-group-sources";
 pub const EFFECT_GROUP_SOURCES_FILE: &str = "effect-group-sources.bin";
@@ -1657,7 +1670,10 @@ impl Extraction {
             | PRE_CONDITIONAL_M4A_NOTE_REVISION
             | PRE_AUDIO_TRACK_TAILS_REVISION
             | PRE_EFFECT_PARAMETER_SOURCES_REVISION
-            | PRE_EFFECT_GROUP_SOURCES_REVISION) => previous,
+            | PRE_EFFECT_GROUP_SOURCES_REVISION
+            | PRE_BRANCH_PALETTE_PROGRAMS_REVISION
+            | PRE_EFFECT_TABLE_SOURCES_REVISION
+            | PRE_LINK_STRING_SOURCES_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -1999,7 +2015,9 @@ impl Extraction {
                 sha256: String::new(), dependencies: vec![], sources: metadata.sources.clone(),
             });
             result.palette_effect_dispatch = Some(metadata);
-            let metadata = palette_programs::Catalog::from_rom(rom)?;
+            let metadata = palette_programs::Catalog::from_rom_with_branches(
+                rom, revision > PRE_BRANCH_PALETTE_PROGRAMS_REVISION,
+            )?;
             result.manifest.coverage.push(PALETTE_PROGRAMS_ID.into());
             result.manifest.resources.push(Resource {
                 id: PALETTE_PROGRAMS_ID.into(), path: PALETTE_PROGRAMS_FILE.into(), format: PALETTE_PROGRAMS_FORMAT.into(),
@@ -3068,6 +3086,8 @@ impl Extraction {
             }
             emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_PARAMETER_SOURCES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_GROUP_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_TABLE_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::LINK_STRING_SOURCES);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {

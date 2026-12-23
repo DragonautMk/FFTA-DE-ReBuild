@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-link-string-runtime",
+  "title": "Serve European link protocol strings from extracted resources",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Publish the E693 string and literal sources as a revisioned packed resource and serve the original guest reads from it."
+  ],
+  "validation": [
+    "Windows build aw1upl4p and Wine unit evzdxq81 passed 20 literal loads, 20 length reads, 20 send copies, 40 comparisons, 1152 mixed and mirror boundaries, previous revision attachment, two invalid candidate guards, and full guest state and clock comparison.",
+    "Stage nqsk2nm5 created, verified and reused 191 files, preserving all 189 preceding resources. Wine drained. Build ecq0ya7x failed on a missing Bus import and was retained after correction."
+  ],
+  "limitations": [
+    "Editable string fields, indirect calls, ordinary link sessions, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/link_string_sources.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/link_string_tests.rs",
+    "scripts/stage_specs/e694.py",
+    "docs/rom_data.md",
+    "docs/rom_data_runtime.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": ["docs/rom_data_runtime.md"]
+}

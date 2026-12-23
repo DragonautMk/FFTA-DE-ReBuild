@@ -76,9 +76,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: suspended
 - Outcome: partial
-- Verified: EUR e395-d394, 188 families. E688 Wine lun6mhc1 PASS, stage 066i_yw8. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
+- Verified: EUR e398-d397, 190 families. E694 Wine evzdxq81 PASS, stage nqsk2nm5. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
 - Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
-- Resume: await user resumption. EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
+- Resume: only on user request. Whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
 
 ### ROMDATA-05-WINE-DBUS-PENDING-CALL
 
@@ -221,9 +221,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROM-DATA-FULL-EUR paused by user after E688.
-- Last verified result: e395-d394 Wine lun6mhc1 PASS, stage 066i_yw8.
+- Task: ROM-DATA-FULL-EUR suspended by user, E694 closed.
+- Last verified result: e398-d397 Wine evzdxq81 PASS, stage nqsk2nm5.
 - Remaining work: further reader-backed banks and deferred checks.
 - Errors or blockers: none. Wine drained.
-- Next action: await user resumption before selecting work.
-- References: docs/rom_data_compact_catalog.md.
+- Next action: wait for user authorization before selecting further work.
+- References: docs/rom_data_runtime.md.

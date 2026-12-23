@@ -10,10 +10,11 @@ const CONTEXT: u32 = 0x02010000;
 const MESSAGE: u32 = 0x02011000;
 const OBJECT: u32 = 0x02012000;
 #[derive(Clone, Debug)]
-enum Probe {
+pub(super) enum Probe {
     Header(u16),
     Count(u16),
     Command(u16, u8),
+    QueuedColor(u16, u8),
     Color(u16, u8, u16),
     Indexed(u8),
     RawCommand,
@@ -23,6 +24,7 @@ impl Probe {
         match *self {
             Self::Header(_) => (0x080d7fac, 0x080d80d8),
             Self::Count(_) => (0x080d80b2, 0x080d80b4),
+            Self::QueuedColor(..) => (0x080d7f54, 0x0814b744),
             Self::Command(p, c) => {
                 let cmd = &d.programs[usize::from(p)].commands[usize::from(c)];
                 let queued = cmd.mode != 0 || matches!(cmd.opcode, 10 | 11);
@@ -105,7 +107,7 @@ impl Probe {
                 m.cpu.regs[2] = CONTEXT;
             }
             Self::Count(p) => m.cpu.regs[1] = 0x08000000 + d.programs[usize::from(p)].source_offset,
-            Self::Command(p, c) => {
+            Self::Command(p, c) | Self::QueuedColor(p, c) => {
                 let p = &d.programs[usize::from(p)];
                 put32(m, CONTEXT, 0x08000000 + p.source_offset);
                 put16(m, CONTEXT + 4, p.header.first_color());
@@ -148,7 +150,7 @@ impl Probe {
         }
     }
 }
-fn original(m: &mut Machine, p: &Probe, d: &PalettePrograms, pcs: &mut BTreeSet<u32>) -> usize {
+pub(super) fn original(m: &mut Machine, p: &Probe, d: &PalettePrograms, pcs: &mut BTreeSet<u32>) -> usize {
     p.setup(m, d);
     let mut n = 0;
     while m.cpu.regs[15] != p.bounds(d).1 {

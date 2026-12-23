@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-branch-palette-sources",
+  "title": "Inventory branch-selected European palette programs",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Census palette constructor callers with branch-selected source arguments and reconstruct the missing program fields and literals."
+  ],
+  "validation": [
+    "Wine reader mshz2x3x and source audit 0k0cva12 passed. Thirteen programs, 67 commands and fourteen literals cover 1,136 bytes unowned in e395; all input guards matched and the Wine server drained."
+  ],
+  "limitations": [
+    "Live scene reachability, publication, runtime use, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e689.py",
+    "scripts/stage_specs/e689_readers.py",
+    "docs/rom_data_graphics.md"
+  ],
+  "references": [
+    "docs/rom_data_graphics.md"
+  ]
+}

@@ -189,6 +189,10 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
    then `SPEC retry WINE_UNIT TEST_BUILD_UNIT`. Supply the nested Wine unit.
    The runner checks the retained dataset against the proof and predecessor
    before acquiring a new lease. A change to extraction requires a new CLI run.
+   When a CLI lifecycle passed but an additional reader proof is needed,
+   [E690's confirmation driver](../../scripts/stage_specs/e690_confirm.py)
+   shows how to reuse the dataset with a test-only build. It checks both build
+   receipts and requires that only the named test inputs changed.
 3. If the receipt reports a retained lease, compare its `wine_lease` with
    `<wine_prefix>/.debug-artifacts-lease/owner.json`. Manual recovery of your
    own lease requires a matching owner and host-visible confirmation that the

@@ -836,6 +836,8 @@ mod audio_driver_runtime_tests;
 mod palette_effect_dispatch_runtime_tests;
 #[cfg(test)]
 mod palette_program_runtime_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod branch_palette_tests;
 #[cfg(test)]
 mod blend_program_runtime_tests;
 #[cfg(test)]
@@ -1074,6 +1076,10 @@ mod audio_track_tail_tests;
 mod effect_parameter_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod effect_group_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod effect_table_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod link_string_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod physical_compact_obj_region_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
