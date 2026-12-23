@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-branch-timed-sound-sources",
+  "title": "Trace European branch-selected timed sounds",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Trace seven original timed-sound calls through branch-selected and indexed record sources, preserving previously owned alternatives."
+  ],
+  "validation": [
+    "Wine readers nep07qad and kwi83ja9 and source audit 1oq95_ko passed against e400. The audit found 108 unowned bytes and the Wine server drained."
+  ],
+  "limitations": [
+    "Only indices zero through two are controlled for the indexed path. Runtime publication, ordinary playback, other index producers, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": ["scripts/stage_specs/e699.py", "scripts/stage_specs/e699_readers.py", "scripts/stage_specs/e699_callback.py", "docs/rom_data_audio.md"],
+  "references": ["docs/rom_data_audio.md"]
+}

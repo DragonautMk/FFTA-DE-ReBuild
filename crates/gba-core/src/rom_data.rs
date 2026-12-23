@@ -241,8 +241,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 398;
-pub const DECODER_REV: u32 = 397;
+pub const EXTRACTOR_REV: u32 = 401;
+pub const DECODER_REV: u32 = 400;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -344,6 +344,24 @@ const PRE_EFFECT_GROUP_SOURCES_REVISION: (u32, u32) = (394, 393);
 const PRE_BRANCH_PALETTE_PROGRAMS_REVISION: (u32, u32) = (395, 394);
 const PRE_EFFECT_TABLE_SOURCES_REVISION: (u32, u32) = (396, 395);
 const PRE_LINK_STRING_SOURCES_REVISION: (u32, u32) = (397, 396);
+const PRE_RESIDUAL_OBJ_SOURCES_REVISION: (u32, u32) = (398, 397);
+const PRE_SINGLE_EFFECT_GROUP_SOURCES_REVISION: (u32, u32) = (399, 398);
+const PRE_BRANCH_TIMED_SOUND_SOURCES_REVISION: (u32, u32) = (400, 399);
+mod branch_timed_sound_sources;
+pub const BRANCH_TIMED_SOUND_SOURCES_ID: &str = "audio.branch-timed-sound-sources";
+pub const BRANCH_TIMED_SOUND_SOURCES_FILE: &str = "branch-timed-sound-sources.bin";
+pub const BRANCH_TIMED_SOUND_SOURCES_FORMAT: &str = "branch-timed-sound-sources-v1-bin";
+pub const MAX_BRANCH_TIMED_SOUND_SOURCES_FILE_BYTES: u64 = branch_timed_sound_sources::PACKED_BYTES;
+mod single_effect_group_sources;
+pub const SINGLE_EFFECT_GROUP_SOURCES_ID: &str = "graphics.single-effect-group-sources";
+pub const SINGLE_EFFECT_GROUP_SOURCES_FILE: &str = "single-effect-group-sources.bin";
+pub const SINGLE_EFFECT_GROUP_SOURCES_FORMAT: &str = "single-effect-group-sources-v1-bin";
+pub const MAX_SINGLE_EFFECT_GROUP_SOURCES_FILE_BYTES: u64 = single_effect_group_sources::PACKED_BYTES;
+mod residual_obj_sources;
+pub const RESIDUAL_OBJ_SOURCES_ID: &str = "graphics.residual-obj-sources";
+pub const RESIDUAL_OBJ_SOURCES_FILE: &str = "residual-obj-sources.bin";
+pub const RESIDUAL_OBJ_SOURCES_FORMAT: &str = "residual-obj-sources-v1-bin";
+pub const MAX_RESIDUAL_OBJ_SOURCES_FILE_BYTES: u64 = residual_obj_sources::PACKED_BYTES;
 mod link_string_sources;
 pub const LINK_STRING_SOURCES_ID: &str = "gameplay.link-string-sources";
 pub const LINK_STRING_SOURCES_FILE: &str = "link-string-sources.bin";
@@ -1673,7 +1691,10 @@ impl Extraction {
             | PRE_EFFECT_GROUP_SOURCES_REVISION
             | PRE_BRANCH_PALETTE_PROGRAMS_REVISION
             | PRE_EFFECT_TABLE_SOURCES_REVISION
-            | PRE_LINK_STRING_SOURCES_REVISION) => previous,
+            | PRE_LINK_STRING_SOURCES_REVISION
+            | PRE_RESIDUAL_OBJ_SOURCES_REVISION
+            | PRE_SINGLE_EFFECT_GROUP_SOURCES_REVISION
+            | PRE_BRANCH_TIMED_SOUND_SOURCES_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -3088,6 +3109,9 @@ impl Extraction {
             emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_GROUP_SOURCES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_TABLE_SOURCES);
             emit_packed_source(&mut result, rom, revision, &packed_sources::LINK_STRING_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::RESIDUAL_OBJ_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::SINGLE_EFFECT_GROUP_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::BRANCH_TIMED_SOUND_SOURCES);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {

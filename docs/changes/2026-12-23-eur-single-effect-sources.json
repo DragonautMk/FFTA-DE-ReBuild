@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-single-effect-sources",
+  "title": "Inventory European single-element effect producers",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Census all ten direct calls to the original single-element effect helper and trace them to the shared effect group callback."
+  ],
+  "validation": [
+    "Wine reader y9j8vi0m and source audit efg2e60d passed against e399, finding 84 previously unowned bytes. The Wine server drained."
+  ],
+  "limitations": [
+    "Runtime publication, indirect calls, ordinary scenes, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": ["scripts/stage_specs/e696.py", "scripts/stage_specs/e696_readers.py", "docs/rom_data_compact_catalog.md"],
+  "references": ["docs/rom_data_compact_catalog.md"]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-single-effect-runtime",
+  "title": "Serve European single-element effect groups",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Publish the E696 effect-group elements and literals as a packed resource linked to the earlier effect-group bank."
+  ],
+  "validation": [
+    "Windows build fjxcvesz and Wine unit p3jc1hu6 passed ten caller, constructor and callback cases, 2016 boundary checks, two invalid candidate guards, previous revision attachment, and full guest state and clock comparison.",
+    "Stage cvy0aa3y created, verified and reused 193 files, preserving all 191 earlier resources. Wine drained."
+  ],
+  "limitations": [
+    "Editable fields, indirect calls, ordinary scenes, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/single_effect_group_sources.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/single_effect_group_tests.rs",
+    "scripts/stage_specs/e697.py",
+    "docs/rom_data.md",
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": ["docs/rom_data_compact_catalog.md"]
+}

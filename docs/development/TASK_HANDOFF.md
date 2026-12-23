@@ -74,11 +74,13 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
-- State: suspended
+- State: active
 - Outcome: partial
-- Verified: EUR e398-d397, 190 families. E694 Wine evzdxq81 PASS, stage nqsk2nm5. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
+- Verified: EUR e401-d400, 193 families. E700 Wine 36jhsg6t PASS, stage mvk4jrxs. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
 - Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
-- Resume: only on user request. Whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
+- Resume: user resumed whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
+- E681 partial: Wine `56x2ujno` proves six calls, 204 unowned bytes and four owned child banks. E613 historical census receipt unavailable with target offline; completeness remains open.
+- E698 partial: seven Wine readers PASS; `056cec` reads a byte and a setter may turn zero into 255. Input, alias and writer bounds remain open for the 212-byte table. `docs/rom_data_gameplay.md#e698-adjacent-halfword-selector-paths`.
 
 ### ROMDATA-05-WINE-DBUS-PENDING-CALL
 
@@ -221,9 +223,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROM-DATA-FULL-EUR suspended by user, E694 closed.
-- Last verified result: e398-d397 Wine evzdxq81 PASS, stage nqsk2nm5.
+- Task: ROM-DATA-FULL-EUR active, E700 closed.
+- Last verified result: e401-d400 Wine 36jhsg6t PASS, stage mvk4jrxs.
 - Remaining work: further reader-backed banks and deferred checks.
 - Errors or blockers: none. Wine drained.
-- Next action: wait for user authorization before selecting further work.
-- References: docs/rom_data_runtime.md.
+- Next action: select remaining EUR payloads against e401.
+- References: docs/rom_data_audio.md.

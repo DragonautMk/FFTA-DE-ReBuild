@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-six-obj-sources",
+  "title": "Trace six European compact OBJ producers",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Independently join six original producer calls to their static descriptor and RAM input paths and four existing physical animation banks."
+  ],
+  "validation": [
+    "Wine source unit 56x2ujno checked retained original reader windows and found 204 previously unowned bytes against e398. The four owned child banks contain 165 lists, 795 objects, 18 sequences and 285 frames. The server drained."
+  ],
+  "limitations": [
+    "The E613 historical census receipt is unavailable while target is offline, so this independent proof does not establish completeness of that census. Runtime publication, live selectors, ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": ["scripts/stage_specs/e681_current.py", "docs/rom_data_compact_catalog.md"],
+  "references": ["docs/rom_data_compact_catalog.md"]
+}

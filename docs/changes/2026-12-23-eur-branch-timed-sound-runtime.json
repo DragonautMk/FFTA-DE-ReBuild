@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-branch-timed-sound-runtime",
+  "title": "Serve European branch-selected timed sounds",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Publish the E699 timed-sound record and literal sources as a packed resource linked to the existing M4A directory."
+  ],
+  "validation": [
+    "Windows build bm65yus8 and Wine unit 36jhsg6t passed 16 caller cases, 19 record cases, 1344 boundary checks, two invalid candidate guards, previous revision attachment, and full guest state and clock comparison.",
+    "Stage mvk4jrxs created, verified and reused 194 files, preserving all 192 previous resources. Wine drained."
+  ],
+  "limitations": [
+    "Editable fields, other index values and callers, ordinary playback, translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/branch_timed_sound_sources.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/branch_timed_sound_tests.rs",
+    "scripts/stage_specs/e700.py",
+    "docs/rom_data.md",
+    "docs/rom_data_audio.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": ["docs/rom_data_audio.md"]
+}

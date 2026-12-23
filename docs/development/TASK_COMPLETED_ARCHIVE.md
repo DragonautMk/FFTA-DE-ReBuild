@@ -31772,3 +31772,28 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 
 - Completed 2026-12-23. Windows build `aw1upl4p`, Wine `evzdxq81` and stage `nqsk2nm5` PASS for e398-d397: 20 literals, 20 lengths, 20 sends, 40 comparisons, 1,152 boundaries and full state/clock. All 189 earlier resources unchanged; 191 files; Wine drained.
 - Build `ecq0ya7x` failed on a missing test `Bus` import, corrected and retained. Editable fields, ordinary/indirect and translated paths, Linux and USA remain open. See `docs/rom_data_runtime.md#e694-european-link-protocol-string-runtime`.
+
+### E695
+
+- Completed 2026-12-23. Windows build `upqlec7k`, Wine `7ndpqkv4` and stage `sc76g7zh` PASS for e399-d398: ten producer cases, eight descriptors, 672 boundary checks and full guest state/clock. All 190 prior resources unchanged; 192 files; Wine drained.
+- E681 historical census remains partial because E613 evidence is offline; editable fields, live/indirect and translated paths, Linux and USA remain open. See `docs/rom_data_compact_catalog.md#e695-european-six-producer-compact-obj-runtime`.
+
+### E696
+
+- Completed 2026-12-23. Wine `y9j8vi0m` and source audit `efg2e60d` PASS for all ten direct calls to `080e2004`: ten four-byte elements, eleven literals and 84 previously unowned bytes against e399; Wine drained.
+- Runtime publication is E697. Indirect callers, ordinary scenes, translated execution, Linux and USA remain open. See `docs/rom_data_compact_catalog.md#e696-european-single-element-effect-producers`.
+
+### E697
+
+- Completed 2026-12-23. Windows build `fjxcvesz`, Wine `p3jc1hu6` and stage `cvy0aa3y` PASS for e400-d399: ten caller, constructor and callback cases, 2,016 boundary checks and full guest state/clock. All 191 prior resources unchanged; 193 files; Wine drained.
+- Editable fields, indirect and ordinary paths, translated execution, Linux and USA remain open. See `docs/rom_data_compact_catalog.md#e697-european-single-element-effect-runtime`.
+
+### E699
+
+- Completed 2026-12-23. Wine readers `nep07qad`/`kwi83ja9` and source audit `1oq95_ko` PASS: seven branch/indexed calls, 108 unowned bytes against e400, prior alternatives preserved and Wine drained.
+- Runtime publication is E700. Other indices and calls, ordinary playback, translated execution, Linux and USA remain open. See `docs/rom_data_audio.md#e699-european-branch-selected-timed-sounds`.
+
+### E700
+
+- Completed 2026-12-23. Windows build `bm65yus8`, Wine `36jhsg6t` and stage `mvk4jrxs` PASS for e401-d400: 16 caller cases, 19 records, 1,344 boundary checks and full guest state/clock. All 192 prior resources unchanged; 194 files; Wine drained.
+- Editable fields, other index values and callers, ordinary playback, translated execution, Linux and USA remain open. See `docs/rom_data_audio.md#e700-european-branch-selected-timed-sound-runtime`.

@@ -1931,6 +1931,31 @@ created from numeric patterns or the neighboring boundary. Reopen this partial
 inventory only when a producer bound or another ownership proof is available.
 Private static evidence stays under `target/rom-data-adjacent-halfword/`.
 
+### E698 Adjacent halfword selector paths
+
+The four original readers at `05386e`, `056ce6`, `05b2d6` and `05c68e`
+use UI selector bytes to index intermediate halfword tables, then access
+the table rooted at `6e9cb6`. The second path reads a byte from the final
+address, while the other three read a halfword. A fifth path at `06b84e`
+uses another intermediate halfword table. The accesses do not clamp the
+UI selector to the physical length of those tables.
+
+The generic setter at `0190f4` stores its byte argument at object offset
+`11`. In the first UI context, `054168` writes zero and `054228` writes six.
+The path at `0541d4..0541ea` accepts an input byte at most seven, subtracts
+one and narrows it to a byte. A zero input can therefore produce 255 unless
+an earlier producer excludes it. The refresh helper at `054694` copies its
+second argument back through the setter. Its three direct callers pass zero
+or the existing selector byte. These observations do not establish all
+initialization, aliases or live input bounds.
+
+Wine readers `u70tp8tt`, `o5t0diz5`, `1x1yn19e`, `9g55fmpl`, `qkckzm1f`,
+`ax6utkcj` and `iafhbldm` authenticate the relevant original instructions
+against `e400`; all Wine servers drained. The 212-byte candidate remains
+unowned. Proving the upstream input domain and remaining writers is required
+before claiming the whole table. Ordinary scenes, translated execution,
+Linux, USA and native Windows remain open.
+
 ### E662 European localized text ID table
 
 The separate table at `6e9d8a..6ea048` contains 351 little-endian

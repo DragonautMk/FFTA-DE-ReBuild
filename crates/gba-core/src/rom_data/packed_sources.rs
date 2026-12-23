@@ -37,7 +37,7 @@ use super::{
     UNIT_OBJ_SCRIPT_OVERRIDE_ID, UNIT_OBJ_SCRIPT_REGISTRY_GENERIC_ID,
     UNIT_OBJ_SCRIPT_REGISTRY_SPECIAL_ID, UNIT_OBJ_SCRIPT_SPECIAL_ALTERNATE_ID,
     UNIT_OBJ_SCRIPT_SPECIAL_NORMAL_ID,
-    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, configuration_callback_sources, menu_selection_banks, queued_matrix_sources, effect_parameter_sources, effect_group_sources, effect_table_sources, link_string_sources,
+    screen_update_tables, grouped_selection_tables, fixed_screen_maps, localized_layout_tables, direct_rectangle_directory, indexed_ui_tilemaps, map_height_digits, queued_ui_maps, screen_palette_bank, indexed_tile_attributes, screen_curve_bank, full_screen_map, save_crc32_table, screen_effect_motion, localized_inline_ui, direct_rectangle_bank, flash_and_division_tables, indexed_pair_membership_tables, tiered_draw_rows, configuration_callback_sources, menu_selection_banks, queued_matrix_sources, effect_parameter_sources, effect_group_sources, effect_table_sources, link_string_sources, residual_obj_sources, single_effect_group_sources, branch_timed_sound_sources,
     BLEND_PROGRAMS_ID, COMPACT_OBJ_CATALOG_ID, COPIED_HALFWORD_LOOKUPS_ID, DIRECT_RECTANGLE_DIRECTORY_ID, FIRAGA_COPIED_MATRICES_ID, FIRAGA_PALETTE_ROWS_ID, FIRAGA_QUEUED_TRANSFER_ID, FONT_BANK_ID, INDEXED_GRAPHICS_ID, LAYERED_OBJ_ANIMATIONS_ID, OBSERVED_TILEMAP_ID, RECORDS4_ID, SOIL_REMAINING_RECTANGLES_ID, THUMB_PC_LITERALS_ID, TILEMAP_TYPE2_ID, UI_CUSTOM_GRAPHICS_ID, UI_RAW_PALETTES_ID, WHITE_FLOWERS_ISOLATED_VALUES_ID,
 };
 
@@ -538,8 +538,41 @@ pub const LINK_STRING_SOURCES: PackedSourceSpec = PackedSourceSpec {
     after_revision: super::PRE_LINK_STRING_SOURCES_REVISION,
 };
 
+pub const RESIDUAL_OBJ_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::RESIDUAL_OBJ_SOURCES_ID,
+    file: super::RESIDUAL_OBJ_SOURCES_FILE,
+    format: super::RESIDUAL_OBJ_SOURCES_FORMAT,
+    label: "Residual compact OBJ sources",
+    max_file_bytes: super::MAX_RESIDUAL_OBJ_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&residual_obj_sources::SOURCES),
+    dependencies: &[super::PHYSICAL_COMPACT_OBJ_REGION_ID],
+    after_revision: super::PRE_RESIDUAL_OBJ_SOURCES_REVISION,
+};
+
+pub const SINGLE_EFFECT_GROUP_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::SINGLE_EFFECT_GROUP_SOURCES_ID,
+    file: super::SINGLE_EFFECT_GROUP_SOURCES_FILE,
+    format: super::SINGLE_EFFECT_GROUP_SOURCES_FORMAT,
+    label: "Single-element effect group sources",
+    max_file_bytes: super::MAX_SINGLE_EFFECT_GROUP_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&single_effect_group_sources::SOURCES),
+    dependencies: &[super::EFFECT_GROUP_SOURCES_ID],
+    after_revision: super::PRE_SINGLE_EFFECT_GROUP_SOURCES_REVISION,
+};
+
+pub const BRANCH_TIMED_SOUND_SOURCES: PackedSourceSpec = PackedSourceSpec {
+    id: super::BRANCH_TIMED_SOUND_SOURCES_ID,
+    file: super::BRANCH_TIMED_SOUND_SOURCES_FILE,
+    format: super::BRANCH_TIMED_SOUND_SOURCES_FORMAT,
+    label: "Branch-selected timed-sound sources",
+    max_file_bytes: super::MAX_BRANCH_TIMED_SOUND_SOURCES_FILE_BYTES,
+    sources: PackedSpans::Fixed(&branch_timed_sound_sources::SOURCES),
+    dependencies: &[super::AUDIO_DIRECTORY_ID],
+    after_revision: super::PRE_BRANCH_TIMED_SOUND_SOURCES_REVISION,
+};
+
 /// All packed-source resources, in manifest order.
-pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 37] = [
+pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 40] = [
     &TILEMAP_TYPE2,
     &TILEMAP_DIRECT,
     &COMPACT_CELL_BANK,
@@ -577,6 +610,9 @@ pub static PACKED_SOURCE_RESOURCES: [&PackedSourceSpec; 37] = [
     &EFFECT_GROUP_SOURCES,
     &EFFECT_TABLE_SOURCES,
     &LINK_STRING_SOURCES,
+    &RESIDUAL_OBJ_SOURCES,
+    &SINGLE_EFFECT_GROUP_SOURCES,
+    &BRANCH_TIMED_SOUND_SOURCES,
 ];
 
 /// An empty set, for callers without packed-source files.

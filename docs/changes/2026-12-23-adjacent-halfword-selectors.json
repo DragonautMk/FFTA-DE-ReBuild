@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "adjacent-halfword-selectors",
+  "title": "Trace European adjacent halfword selector paths",
+  "kind": "changed",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Trace five original UI table paths and the first context's selector initialization, setter and refresh calls without assigning an unproved table extent."
+  ],
+  "validation": [
+    "Wine instruction readers u70tp8tt, o5t0diz5, 1x1yn19e, 9g55fmpl, qkckzm1f, ax6utkcj and iafhbldm passed against e400. All servers drained."
+  ],
+  "limitations": [
+    "Upstream input bounds and remaining writers are unproved, including a possible zero-to-255 selector conversion. The 212-byte candidate remains unowned; ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e698_readers.py",
+    "scripts/stage_specs/e698_producers.py",
+    "scripts/stage_specs/e698_widget.py",
+    "scripts/stage_specs/e698_widget_moves.py",
+    "scripts/stage_specs/e698_selector_calls.py",
+    "scripts/stage_specs/e698_selector_origin.py",
+    "scripts/stage_specs/e698_refresh_calls.py",
+    "docs/rom_data_gameplay.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

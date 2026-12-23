@@ -45,6 +45,42 @@ changing another agent's selected goal.
 
 ## Whole-bank extraction priority
 
+- [ ] **ROMDATA-02-EUR-BRANCH-TIMED-SOUND-DECODED:** expose the added
+  eight-byte records as editable fields with a verified lossless roundtrip.
+- [ ] **ROMDATA-04-EUR-BRANCH-TIMED-SOUND-ORDINARY:** establish live selector
+  bounds and other callers, then verify ordinary and translated playback.
+- [ ] **ROMDATA-05-EUR-BRANCH-TIMED-SOUND-LINUX:** repeat the E699 source
+  audit and affected publication and original reader checks on Linux.
+- [ ] **ROMDATA-05-BRANCH-TIMED-SOUND-USA:** authenticate regional callers,
+  record bounds and owners before USA validation.
+- [ ] **ROMDATA-01-EUR-ADJACENT-HALFWORD-SELECTORS:** trace the upstream
+  byte at `0541d0` and all writers and aliases of the UI selector. E698
+  shows that zero can narrow to 255 after subtraction, and `056cec` reads
+  a byte where related paths read halfwords. Establish live bounds before
+  claiming the 212-byte candidate rooted at `6e9cb6`.
+- [ ] **ROMDATA-05-EUR-ADJACENT-HALFWORD-LINUX:** repeat the E698 original
+  instruction checks and any resulting runtime validation on Linux.
+- [ ] **ROMDATA-05-ADJACENT-HALFWORD-USA:** authenticate regional selectors
+  and table bounds before USA validation.
+- [ ] **ROMDATA-02-EUR-SINGLE-EFFECT-GROUPS-DECODED:** expose the ten
+  four-byte elements as editable fields with a verified lossless roundtrip.
+- [ ] **ROMDATA-04-EUR-SINGLE-EFFECT-GROUPS-ORDINARY:** establish indirect
+  caller and live scene domains, then verify ordinary and translated paths.
+- [ ] **ROMDATA-05-EUR-SINGLE-EFFECT-GROUPS-LINUX:** repeat the E696 source
+  audit and affected publication and original reader checks on Linux.
+- [ ] **ROMDATA-05-SINGLE-EFFECT-GROUPS-USA:** authenticate regional callers,
+  source bounds and owners before USA validation.
+- [ ] **ROMDATA-01-EUR-SIX-OBJ-CENSUS:** recover the E613 source receipt
+  when the target filesystem is available and reconcile all remaining producer
+  calls with E681's independently verified six-call subset.
+- [ ] **ROMDATA-02-EUR-SIX-OBJ-DECODED:** expose the eight descriptor rows
+  as editable fields with a verified lossless roundtrip.
+- [ ] **ROMDATA-04-EUR-SIX-OBJ-ORDINARY:** establish live selector domains,
+  RAM descriptor provenance and ordinary and translated paths.
+- [ ] **ROMDATA-05-EUR-SIX-OBJ-LINUX:** repeat the E681 source audit and the
+  affected publication and original reader checks on Linux.
+- [ ] **ROMDATA-05-SIX-OBJ-USA:** authenticate regional producer paths,
+  descriptor bounds and child-bank ownership before USA validation.
 - [ ] **ROMDATA-02-EUR-LINK-STRINGS-DECODED:** expose the protocol strings
   as editable values with their aligned source bytes preserved losslessly.
 - [ ] **ROMDATA-04-EUR-LINK-STRINGS-ORDINARY:** establish live link-session

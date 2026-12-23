@@ -1081,6 +1081,12 @@ mod effect_table_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod link_string_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
+mod residual_obj_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod single_effect_group_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod branch_timed_sound_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
 mod physical_compact_obj_region_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod compact_obj_setup_tests;

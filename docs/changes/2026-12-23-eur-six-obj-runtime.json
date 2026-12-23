@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-six-obj-runtime",
+  "title": "Serve six European compact OBJ producer sources",
+  "kind": "added",
+  "platforms": ["Windows GNU under Wine"],
+  "changes": [
+    "Publish the seven E681 source spans as a packed resource linked to the existing physical compact OBJ bank."
+  ],
+  "validation": [
+    "Windows build upqlec7k and Wine unit 7ndpqkv4 passed ten original producer cases, eight descriptor readers, 672 boundary checks, two invalid candidate guards, previous revision attachment, and full guest state and clock comparison.",
+    "Stage sc76g7zh created, verified and reused 192 files, preserving all 190 preceding resources. Wine drained."
+  ],
+  "limitations": [
+    "Historical census reconciliation, editable descriptor fields, live selector and RAM provenance, ordinary and translated paths, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/residual_obj_sources.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/residual_obj_tests.rs",
+    "scripts/stage_specs/e695.py",
+    "docs/rom_data.md",
+    "docs/rom_data_compact_catalog.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": ["docs/rom_data_compact_catalog.md"]
+}

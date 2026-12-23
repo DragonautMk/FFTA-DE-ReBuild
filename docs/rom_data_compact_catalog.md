@@ -1648,6 +1648,47 @@ Live producer domains, other constructor families, ordinary and
 translated execution, Linux, USA and native Windows remain in the
 [recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
 
+## E681 Six European compact OBJ producer sources
+
+Wine unit `56x2ujno` reuses the authenticated reader windows for six
+original `080d9ba8` calls and audits their sources against `e398-d397`.
+Four calls select eight static 24-byte descriptors, which point into four
+previously owned physical animation banks. Those banks contain 165 lists,
+795 objects, 18 sequences and 285 frames. Two other calls receive their
+descriptor inputs from RAM. The proof checks their instruction signatures
+and does not claim that their runtime contents are ROM data.
+
+The audit identifies 204 unowned bytes in seven spans, consisting of the
+static descriptors, one pointer-directory slot and two original literals.
+All referenced child-bank bytes and the other examined directory slots
+retain prior owners. The server drained. The earlier E613 census receipt is
+unavailable with the external `target` mount offline, so this independent
+proof does not claim completeness over the historical caller census. Live
+index domains, ordinary and translated paths, Linux, USA and native Windows
+remain open. E695 publishes the verified source subset.
+
+## E695 European six-producer compact OBJ runtime
+
+EUR `e399-d398` adds `graphics.residual-obj-sources`, with the seven E681
+spans and a dependency on the existing physical compact OBJ bank resource.
+The original producer and descriptor readers consume these bytes at their
+original addresses. The previous `e398-d397` dataset remains attachable.
+
+Windows build `upqlec7k` and Wine unit `7ndpqkv4` pass ten original
+producer cases, including six indexed slots and two RAM-input paths, and
+eight descriptor readers. The tests alter the new backing bytes and four
+existing child-bank headers. They also cover 672 mixed-width mirror and
+boundary reads, reject two invalid attachments and compare the complete
+guest state and clock. The CLI creates, verifies and reuses 192 files; all
+190 preceding resources are byte-identical. Stage `sc76g7zh` retains the
+dataset with manifest SHA-256
+`927203184bfc2a394ee4716735e0b19b43871c2ad6a7145a04f12029997078a9`.
+The Wine server drained.
+
+These are controlled reader checks. The historical producer census,
+editable descriptors, live index and RAM provenance, ordinary and
+translated execution, Linux, USA and native Windows remain open.
+
 ## E685 European effect parameter sources
 
 The effect helper at `080e0af4` passes its second argument to the
@@ -1736,6 +1777,38 @@ literals, exercised eight indexed and four conditional cases, and matched
 Two invalid attachments were rejected without replacing the active dataset.
 The CLI created, verified and reused 189 files while preserving all 187
 preceding resources. All ten Wine input guards matched and the server drained.
+
+## E696 European single-element effect producers
+
+All ten direct calls to `080e2004` pass a count of one and distinct source
+addresses. The helper forwards each address and count to the same `080e1728`
+callback used by the earlier effect-group bank. The callback reads a
+four-byte element. Wine reader `y9j8vi0m` and source audit `efg2e60d`
+authenticate the ten caller paths and helper against `e399-d398`, reusing
+the previously attested callback. The ten elements, ten caller literals
+and callback literal comprise 84 previously unowned bytes. The Wine server
+drained. E697 publishes these sources. Indirect callers, ordinary scenes,
+translated execution, Linux, USA and native Windows remain open.
+
+## E697 European single-element effect runtime
+
+EUR `e400-d399` adds `graphics.single-effect-group-sources`, with the 21
+E696 spans and a dependency on the earlier effect-group bank. The original
+guest uses the extracted data at its original addresses. The previous
+`e399-d398` dataset remains attachable.
+
+Windows build `fjxcvesz` and Wine unit `p3jc1hu6` pass ten original caller,
+constructor and callback cases with altered ROM backing. The test also
+covers 2,016 mixed-width and mirror boundary reads, rejects two invalid
+attachments and matches complete guest state and clock. The CLI creates,
+verifies and reuses 193 files, preserving all 191 earlier resources. Stage
+`cvy0aa3y` retains the generation with manifest SHA-256
+`3afbae841bd6d96977bac9c1f82a52a7aa34ab7fa332658e9163851e075ce280`.
+The Wine server drained.
+
+The checks cover the directly identified callers and controlled callback
+paths. Editable fields, indirect calls, ordinary scenes, translated
+execution, Linux, USA and native Windows remain open.
 
 Stage `066i_yw8` retains the dataset with manifest SHA-256
 `287131d8a778279c9ac2570859539ce273d7cc6c08d2158144e4ba3ce9867042`

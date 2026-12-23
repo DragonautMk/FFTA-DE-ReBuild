@@ -1115,3 +1115,39 @@ The manifest SHA-256 is
 `cba76b87466e699ab9053e0cab725ef4f2add689ca713e3d3168c5b9e3262441`.
 The track file SHA-256 is
 `26cc40fd62caaa0af5bdd1a35df1cb4d00363a7e77e14c9c96e1177ed9617550`.
+
+## E699 European branch-selected timed sounds
+
+Seven original calls to `080e389c` select timed-sound records through
+branches or an indexed source. The original callback uses eight-byte
+records. The indexed path has controlled cases for indices zero, one and
+two; other index values retain their original unbounded behavior. Several
+selected records and alternative literals already have owners.
+
+Wine readers `nep07qad` and `kwi83ja9` authenticate the caller paths and
+callback. Wine source audit `1oq95_ko` checks the resulting source and
+ownership plan against `e400`. It finds 108 unowned bytes in seven record
+spans and seven caller literals; the previously owned alternatives retain
+their existing owners. The server drained. E700 publishes these sources.
+Ordinary playback, unbounded index producers, translated execution, Linux,
+USA and native Windows remain open.
+
+## E700 European branch-selected timed-sound runtime
+
+EUR `e401-d400` adds `audio.branch-timed-sound-sources` with the 14 E699
+spans and a dependency on the existing M4A directory. The original guest
+reads the extracted records and literals at their original addresses. The
+previous `e400-d399` dataset remains attachable.
+
+Windows build `bm65yus8` and Wine unit `36jhsg6t` pass 16 original caller
+cases and reads of 19 selected records with altered ROM backing. The test
+covers 1,344 mixed-width and mirror boundary reads, rejects two invalid
+attachments and matches complete guest state and clock. The CLI creates,
+verifies and reuses 194 files, preserving all 192 previous resources.
+Stage `mvk4jrxs` retains the generation with manifest SHA-256
+`7c78880ff87a3441a49403f9c09a5bbd5d29c9d8ce3d968a0e587b77edc69941`.
+The Wine server drained.
+
+These are controlled reader checks. Editable fields, other index values
+and callers, ordinary playback, translated execution, Linux, USA and native
+Windows remain open.
