@@ -61,6 +61,18 @@ class FingerprintTests(unittest.TestCase):
         (self.root / "assets/data.bin").write_text("embedded, changed")
         self.assertNotEqual(self.fingerprint()[0]["inputs_sha256"], baseline)
 
+    def test_cargo_directory_watches_cover_only_snapshotted_crate_files(self):
+        baseline = self.fingerprint()
+        self.dep_info(["crates/a/../", "crates/a/src"], name="watches")
+        self.assertEqual(self.fingerprint(), baseline)
+        before = build_inputs.snapshot(self.root)
+        (self.root / "crates/a/src/new.rs").write_text("pub fn b() {}\n")
+        with self.assertRaisesRegex(ValueError, "missing from the snapshot.*crates/a/src/new.rs"):
+            build_inputs.fingerprint(before, self.root, self.target, exclude=[self.work])
+        self.dep_info(["assets"], name="outside")
+        with self.assertRaisesRegex(ValueError, "missing from the snapshot.*assets"):
+            self.fingerprint()
+
     def test_changed_or_unlisted_inputs_fail(self):
         before = build_inputs.snapshot(self.root)
         (self.root / "assets/data.bin").write_text("edited during the build")

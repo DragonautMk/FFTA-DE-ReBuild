@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-m4a-track-tails",
+  "title": "Verify the European M4A track tails and restore the Windows validation build",
+  "kind": "changed",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "E683 and E684 use the authenticated track directory and sequence graph to collect complete post-jump command runs. The packed file supplies the guest bus and MP2K without extending normal control flow.",
+    "Resolve the current Windows toolchain recipe locally and use the same immutable Docker image ID for both executables and the receipt. Protect the recipe and lookup code during the build.",
+    "Account for Cargo directory watches through their individual crate files in the input fingerprint. Reject newly added build inputs and keep the fingerprint helper under the build guard. Document how to retry just the reader after successful CLI checks.",
+    "Compare the three RGB output channels to the corresponding channels of the opaque RGBA fixture in the wide backdrop test. The renderer is unchanged."
+  ],
+  "validation": [
+    "The E683 Wine source audit yu5pnrs4 passed against the e392 predecessor. The original build urtl952z rejected an experimental pattern, corrected in c88dc3c5. The next attempts stopped on a retired Docker image (phcylg1c), the RGB/RGBA test mismatch (0cla_i_l) and Cargo directory watches in the input report (te_7cg05).",
+    "Windows build v3c1ikz9 passed with 1,375 fingerprinted files including both language catalogs. The receipt digest and both executable hashes were checked.",
+    "E684 stage uvfgf7xc and Wine s7l5aat7 passed the e393 lifecycle, predecessor comparison, attachment rejections, original M4A and MP2K reads with altered backing, mixed boundaries, guest state and clock. The exact wide backdrop test passed in z2poua_b. Both Wine servers drained and released the lease."
+  ],
+  "limitations": [
+    "The normal jump bypasses each suffix. Ordinary playback, translated execution, Linux including the host fingerprint regression, USA and native Windows remain open. No performance measurements."
+  ],
+  "files": [
+    "scripts/stage_validation.py",
+    "scripts/build_inputs.py",
+    "scripts/tests/test_build_inputs.py",
+    "scripts/stage_specs/e683.py",
+    "scripts/stage_specs/e684.py",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/audio_track_tails.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/runtime.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/audio_track_tail_tests.rs",
+    "crates/recomp/src/rom_data/conditional_audio_note_tests.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "scripts/extract_rom_data.py",
+    "docs/rom_data.md",
+    "docs/rom_data_audio.md",
+    "docs/rom_data_runtime.md",
+    "docs/development/AGENT_QUICKSTART.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_audio.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ]
+}

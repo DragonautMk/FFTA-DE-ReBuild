@@ -5,6 +5,11 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-23 — Verify the European M4A track tails and restore the Windows validation build ([record](docs/changes/2026-12-23-eur-m4a-track-tails.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Inventory European effect parameter sources ([record](docs/changes/2026-12-23-eur-effect-parameter-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Publish European effect parameter sources ([record](docs/changes/2026-12-23-eur-effect-parameter-runtime.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Inventory European effect group sources ([record](docs/changes/2026-12-23-eur-effect-group-sources.json), [details](docs/changelog/2026-12.md))
+- 2026-12-23 — Publish European effect group sources ([record](docs/changes/2026-12-23-eur-effect-group-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the rows that the battle zoom adds ([record](docs/changes/2026-12-22-mod-hd-zoom-rows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-layers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD window frames and effects in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-frames.json), [details](docs/changelog/2026-12.md))

@@ -50,6 +50,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ASSET-PIPELINE
 
+[RITZ-PORTRAIT handover](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-23-ritz-portrait).
+
 [Previous handover with tools and next actions](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-15-asset-pipeline).
 
 - State: active
@@ -72,11 +74,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ROM-DATA-FULL-EUR
 
-- State: active
+- State: suspended
 - Outcome: partial
-- Verified: EUR extraction e392-d391: all 185 identified families served at runtime, 180 read in play (ROM_COVERAGE.md). User accepted the existing Wine validation as sufficient on 2026-12-12.
+- Verified: EUR e395-d394, 188 families. E688 Wine lun6mhc1 PASS, stage 066i_yw8. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
 - Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
-- Resume: user resumed whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and the retained failures; do not repeat locator `l4i2lrcu`.
+- Resume: await user resumption. EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
 
 ### ROMDATA-05-WINE-DBUS-PENDING-CALL
 
@@ -112,17 +114,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Risks: private ROM; compiler constraints; Sol xhigh unconfirmed; cpptools previously ~19 GiB RSS.
 - Unit: MATCH-EUR-EFFECT-ENABLE-42; i2tu5lyv exact under -fno-prologue-bugfix; integration pending.
 - Resume: guarded matcher proof; Sol /root/sol_effect42 xhigh unconfirmed; RAM >=8 GiB, swap >=1 GiB.
-
-### E684
-
-- State: active
-- Outcome: partial
-- Selection: E684 EUR M4A track tails, publish e393-d392 and bind original guest and MP2K reads. User requested Wine only without performance or space limits.
-- Verified: E683 yu5pnrs4 PASS, 46,942 unowned bytes in 401 tails. Baseline e392-d391 from E680 7m5bxhu9.
-- Missing: keep 185 resources unchanged, verify Wine CLI create/verify/reuse, predecessor, failed attachment, original jumps and suffix reads with altered backing, host and mixed edges, exact state and clock. Ordinary, native, Linux and USA separate.
-- Risks: protect first FINE boundary and avoid changing reachable instructions. No ordinary claim.
-- Resume: after checking owner and terminal results, derive the new packed owner from directory and sequence metadata, stop after the focused Wine proof or record the prerequisite.
-- References: docs/rom_data_audio.md, scripts/stage_specs/e683.py, scripts/stage_validation.py.
 
 ### ANDROID-KEYBOARD-REMAP
 
@@ -230,9 +221,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RITZ-PORTRAIT for local mod testing.
-- Last verified result: EUR 0058 identified in stage/hdwork/export.
-- Remaining work: aligned HD PNG and ZIP, native fallback. No engine work.
-- Errors or blockers: v1.4.0 lacks HD. Watch tile edges.
-- Next action: redraw and stop after format and loader checks.
-- References: docs/asset_pack.md, docs/modding.md, stage/ritz-portrait.
+- Task: ROM-DATA-FULL-EUR paused by user after E688.
+- Last verified result: e395-d394 Wine lun6mhc1 PASS, stage 066i_yw8.
+- Remaining work: further reader-backed banks and deferred checks.
+- Errors or blockers: none. Wine drained.
+- Next action: await user resumption before selecting work.
+- References: docs/rom_data_compact_catalog.md.

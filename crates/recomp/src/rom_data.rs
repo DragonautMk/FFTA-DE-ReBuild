@@ -1071,6 +1071,10 @@ mod conditional_audio_note_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod audio_track_tail_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
+mod effect_parameter_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
+mod effect_group_tests;
+#[cfg(all(test, feature = "rom-data-read-audit"))]
 mod physical_compact_obj_region_tests;
 #[cfg(all(test, feature = "rom-data-read-audit"))]
 mod compact_obj_setup_tests;

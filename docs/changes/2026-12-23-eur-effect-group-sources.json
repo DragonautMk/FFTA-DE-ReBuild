@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-effect-group-sources",
+  "title": "Inventory European effect group sources",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Census the 85 direct calls to the effect group helper, their counted four-byte elements, selector arrays and literals, preserving shared element aliases."
+  ],
+  "validation": [
+    "Wine reader units dc7hu2t6, 0cptufhp, sbr2t3b4, w_g1btlv and n19i0ypt passed. Ownership audit nxkcrob0 found 912 unowned bytes against e394, with all protected inputs matched and the server drained."
+  ],
+  "limitations": [
+    "Live producer domains and out-of-range selectors, extraction, runtime use, ordinary and translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e687.py",
+    "scripts/stage_specs/e687_readers.py",
+    "scripts/stage_specs/e687_callback.py",
+    "scripts/stage_specs/e687_preserve.py",
+    "scripts/stage_specs/e687_preserve_callee.py",
+    "scripts/stage_specs/e687_preserve_leaf.py",
+    "docs/rom_data_compact_catalog.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md"
+  ]
+}

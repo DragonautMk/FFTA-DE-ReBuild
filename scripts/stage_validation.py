@@ -75,6 +75,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from artifact_coordinator import NAME as LEASE  # noqa: E402
 import build_inputs  # noqa: E402
 import cold_storage  # noqa: E402
+from docker_toolchain_prune import RECIPES, current_tag  # noqa: E402
 from validation_unit import run_unit  # noqa: E402
 
 EUR_ROM = ROOT / "rom/1194 - Final Fantasy Tactics Advance (E)(Surplus).gba"
@@ -87,18 +88,16 @@ HANDOFF = ROOT / "docs/development/TASK_HANDOFF.md"
 SPACE_EXCEPTION = "User requested no disk-space floor for European validation."
 WINDOWS_TARGET = "x86_64-pc-windows-gnu"
 LINUX_TARGET = "x86_64-unknown-linux-gnu"
-# Offline Rust + MinGW image of the E672-E680 build units (local Docker digest).
-TOOLCHAIN_IMAGE = "sha256:3a242d0f2189c2fdbc89da5e7e7e3af06e38df4a3575d034b68b1f0640ce45c5"
 # ffta-toolchain-linux:4d03ce78575926c3227a: Rust 1.100.0 on Debian Bookworm
 # with the ALSA and udev headers that `recomp` links (local Docker digest).
 LINUX_IMAGE = "sha256:0d01808a3be2e4748f3e88d83381621458f52b9f50c7290da5f17264eb54498e"
 MINGW = "/usr/bin/x86_64-w64-mingw32-"
-# Per target: toolchain image, Cargo environment, executable suffix and magic.
+# Per target: Cargo environment, executable suffix and magic.
 TARGETS = {
-    WINDOWS_TARGET: dict(image=TOOLCHAIN_IMAGE, suffix=".exe", magic=b"MZ", env=[
+    WINDOWS_TARGET: dict(suffix=".exe", magic=b"MZ", env=[
         f"CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER={MINGW}gcc", f"CC_x86_64_pc_windows_gnu={MINGW}gcc",
         f"AR_x86_64_pc_windows_gnu={MINGW}ar"]),
-    LINUX_TARGET: dict(image=LINUX_IMAGE, suffix="", magic=b"\x7fELF", env=[]),
+    LINUX_TARGET: dict(suffix="", magic=b"\x7fELF", env=[]),
 }
 CARGO_REGISTRY = Path.home() / ".cargo/registry"
 
@@ -460,7 +459,20 @@ def drive(spec, script, *executables):
     ), root=staging)
 
 
-def compile_binary(work, name, audit, target=WINDOWS_TARGET):
+def toolchain_image(target):
+    """Resolve the current local Windows recipe once for both artifacts."""
+    if target == LINUX_TARGET:
+        return LINUX_IMAGE
+    require(target == WINDOWS_TARGET, f"Unknown toolchain target {target}")
+    tag = f"ffta-toolchain-windows:{current_tag(RECIPES['windows'])}"
+    image = subprocess.check_output(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", tag], text=True,
+    ).strip()
+    require(re.fullmatch(r"sha256:[0-9a-f]{64}", image), f"Invalid local image ID for {tag}")
+    return image
+
+
+def compile_binary(work, name, audit, target=WINDOWS_TARGET, *, image=None):
     """Build recomp (or its audit test executable) for target offline in the
     pinned toolchain image; return its artifact row."""
     config = TARGETS[target]
@@ -473,7 +485,7 @@ def compile_binary(work, name, audit, target=WINDOWS_TARGET):
         "--workdir", str(ROOT), "--env", f"CARGO_HOME={cargo_home}",
         "--env", f"CARGO_TARGET_DIR={output_dir}", "--env", f"CARGO_BUILD_BUILD_DIR={output_dir}",
         *(arg for variable in config["env"] for arg in ("--env", variable)),
-        config["image"], "cargo", "test" if audit else "build", "--offline", "--locked", "--release",
+        image or toolchain_image(target), "cargo", "test" if audit else "build", "--offline", "--locked", "--release",
         "--target", target, "-p", "recomp", "--bin", "recomp", "--message-format=json-render-diagnostics",
     ]
     if audit:
@@ -505,14 +517,17 @@ def compile_executables(script):
     target = os.environ.get("FFTA_STAGE_TARGET", WINDOWS_TARGET)
     shutil.copyfile(script, work / "driver.py")
     before = build_inputs.snapshot(ROOT)
-    artifacts = {} if os.environ.get("FFTA_STAGE_TEST_ONLY") == "1" else {"cli": compile_binary(work, "cli", False, target)}
-    artifacts["test"] = compile_binary(work, "test", True, target)
+    image = toolchain_image(target)
+    artifacts = {}
+    if os.environ.get("FFTA_STAGE_TEST_ONLY") != "1":
+        artifacts["cli"] = compile_binary(work, "cli", False, target, image=image)
+    artifacts["test"] = compile_binary(work, "test", True, target, image=image)
     try:
         inputs, files = build_inputs.fingerprint(before, ROOT, work / "cargo-target", exclude=[work])
     except ValueError as error:
         raise CheckFailed(str(error)) from None
     save(work / "inputs.json", files)
-    save(work / "result.json", dict(status="PASS", target=target, toolchain_image=TARGETS[target]["image"],
+    save(work / "result.json", dict(status="PASS", target=target, toolchain_image=image,
                                     **inputs, artifacts=artifacts))
 
 
@@ -522,9 +537,11 @@ def build(spec, script, test_only=False, target=WINDOWS_TARGET):
     sources protected for the whole build."""
     output = spec.stage / "build"
     output.mkdir(parents=True, exist_ok=True)
-    protected = [script, Path(__file__).resolve(), ROOT / "Cargo.toml", ROOT / "Cargo.lock",
-                 ROOT / "rust-toolchain.toml", ROOT / "crates"]
+    protected = [script, Path(__file__).resolve(), ROOT / "scripts/build_inputs.py",
+                 ROOT / "Cargo.toml", ROOT / "Cargo.lock", ROOT / "rust-toolchain.toml", ROOT / "crates"]
     linux = target == LINUX_TARGET
+    if not linux:
+        protected.extend([RECIPES["windows"], ROOT / "scripts/docker_toolchain_prune.py"])
     platform = "Linux" if linux else "Wine"
     what = "test executable" if test_only else "CLI and test executables"
     # e680-conditional-audio-{windows-build,test-rebuild,linux-build,linux-test-rebuild}

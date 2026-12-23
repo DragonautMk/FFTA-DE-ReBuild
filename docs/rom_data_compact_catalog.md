@@ -1647,3 +1647,100 @@ The Wine result SHA-256 is
 Live producer domains, other constructor families, ordinary and
 translated execution, Linux, USA and native Windows remain in the
 [recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E685 European effect parameter sources
+
+The effect helper at `080e0af4` passes its second argument to the
+initializer at `080e006c` when object flag bit 7 is set. The initializer
+copies 20 bytes from that pointer through the existing IWRAM copy helper.
+A null argument skips this path. The ordinary producer domain and other
+branches of the helper remain separate questions.
+
+The census identifies 197 direct calls. They include 139 direct source
+loads, 30 indexed arrays, five templates copied into task RAM, four
+arguments saved in registers, one existing pointer directory and 18 null
+arguments. Existing owners cover ten records and five literals. The new
+plan contains 222 distinct 20-byte records and 179 four-byte literals,
+5,156 bytes in 401 spans. Array ends use a separately loaded next object or
+the boundary of an existing timed-sound schedule. These physical bounds do
+not clamp the guest's dynamic indices.
+
+Wine reader units `5xd6b67z` and `hgka4p0v` checked the original code
+against the EUR ROM. The ownership audit `nuf1f9h3` checked the whole
+plan against e393, including 244 previously owned bytes. All 17 protected
+inputs matched and the Wine server drained. The result SHA-256 is
+`df53ae11bfd40303105ed5db9a540a31c19c82ede2082ecb6d190898839e29ad`.
+Live selection, other helper branches, translated execution, Linux, USA and
+native Windows remain open.
+
+## E686 European effect parameter runtime
+
+The EUR `e394-d393` dataset appends `graphics.effect-parameter-sources`.
+The packed file contains the 222 E685 records and 179 literals in source
+order. Existing resources continue to serve the ten previously owned records
+and five literals. The original guest pointers and unrestricted index behavior
+are unchanged. The prior `e393-d392` dataset remains attachable.
+
+Windows build `37wanpva` and Wine unit `xhnnb5qd` pass. The original
+initializer copies all 232 records, including the ten previously owned ones,
+and 184 original literal loads supply the expected pointers. With every new
+source span inverted in the backing ROM, the resulting bytes, 38,496 mixed
+and mirrored boundary checks, final guest state and clock match the raw ROM.
+The new resource served 6,084 bytes during those original reads. Both invalid
+dataset candidates were rejected without replacing the active attachment.
+
+The CLI created, verified and reused 188 files. The preceding 186 resources
+remained byte-identical. All ten Wine input guards matched and the server
+drained. Stage `q9g55uyc` retains the dataset with manifest SHA-256
+`bb4c46a1644c71f9aa124d6958e09e03013af5ed52f0bdfc3c7c5cf7fa21edf4`
+and resource SHA-256
+`dddc1faac7d8e2ea73793c4e4298293cd3f630f5e829b1c9d4d045c97a2efc41`.
+The controlled reads do not establish which records are reached in normal
+play. Live selection, other helper branches and deferred platforms remain in
+the [recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).
+
+## E687 European effect groups
+
+The helper at `080e1a78` forwards an element count and a source pointer to
+callback `080e1728`. When the scheduled callback advances, it reads four
+bytes per element and passes their fields to a child constructor. Among the
+85 direct helper calls, 79 select a fixed source and count of one or two,
+four use paired count and pointer arrays, and two select between two sources.
+The paired arrays have two physical slots with counts one and two. Their
+second source begins at the second element of the first source, so the two
+selections contain three distinct elements. The guest byte index remains
+unrestricted.
+
+The complete census has 126 distinct elements, eight selector spans and 92
+PC-relative literals, including the callback literal. Wine source unit
+`nxkcrob0` audited all 912 bytes in 226 spans as previously unowned against
+`e394-d393`. It checked 31 protected inputs and drained the Wine server.
+Its result SHA-256 is
+`fa315c0827e244fd6d8f5cacfd934b8328128305d6551677b76f0e666640622f`.
+The reader units include the intermediate call and its selected switch arm
+that preserve the conditional pointer and count registers. Ordinary producer
+domains, dynamic out-of-range indices, translated execution and other
+platforms remain open.
+
+## E688 European effect group runtime
+
+The EUR `e395-d394` dataset appends `graphics.effect-group-sources`,
+containing the 126 E687 elements, eight selector spans and 92 literals. The
+previous `e394-d393` dataset remains attachable. Source addresses and
+unrestricted guest indices retain their original behavior.
+
+Windows build `3zrafv9t` and Wine unit `lun6mhc1` pass. With all new ROM
+backing inverted, the original readers consumed the 126 elements and 92
+literals, exercised eight indexed and four conditional cases, and matched
+21,696 mixed and mirrored boundary reads. Final guest state and clock matched.
+Two invalid attachments were rejected without replacing the active dataset.
+The CLI created, verified and reused 189 files while preserving all 187
+preceding resources. All ten Wine input guards matched and the server drained.
+
+Stage `066i_yw8` retains the dataset with manifest SHA-256
+`287131d8a778279c9ac2570859539ce273d7cc6c08d2158144e4ba3ce9867042`
+and resource SHA-256
+`78b76669094356a9fcede12589176417ead1319820fd59c4772604010c99ebae`.
+Ordinary paths, out-of-range selector cases, translated execution, Linux, USA
+and native Windows remain in the
+[recovery checklist](development/ROM_DATA_VALIDATION_RECOVERY_TODO.md).

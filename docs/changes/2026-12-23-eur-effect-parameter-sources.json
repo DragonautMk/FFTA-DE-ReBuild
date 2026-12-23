@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-effect-parameter-sources",
+  "title": "Inventory European effect parameter sources",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Census the 197 direct callers of the effect initializer, classify their source arguments and retain a source-backed plan for the 20-byte records and pointer literals."
+  ],
+  "validation": [
+    "Wine reader units 5xd6b67z and hgka4p0v and ownership audit nuf1f9h3 passed against the e393 manifest. The audited plan has 5,156 unowned bytes and 244 bytes with prior owners."
+  ],
+  "limitations": [
+    "Live producer domains and other helper branches, extraction, runtime use, ordinary and translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "scripts/stage_specs/e685.py",
+    "scripts/stage_specs/e685_readers.py",
+    "scripts/stage_specs/e685_callback.py",
+    "docs/rom_data_compact_catalog.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md"
+  ]
+}

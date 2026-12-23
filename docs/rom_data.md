@@ -788,7 +788,10 @@ This revision directory contains a persistent `prepare.lock`, immutable
 `generation-*` directories and a small `current` file containing only the
 selected generation's relative name. The previously documented EUR
 `v1/e40-d39` generation had 33 files; USA `v1/e8-d7` had six. The current EUR
-extractor and decoder revisions in this checkout are `e392-d391`. Previous
+extractor and decoder revisions in this checkout are
+`e395-d394`. The previous
+[`e394-d393`](rom_data_compact_catalog.md#e686-european-effect-parameter-runtime)
+has passed its Wine lifecycle and reader checks. Previous
 revision directories are retained. Each generation contains the files produced
 by offline extraction for its revision. Source identity is rehashed from
 the selected ROM contents at every preparation; file name or mtime cannot

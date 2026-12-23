@@ -31690,3 +31690,47 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: dispatcher remains byte exact; 14,660 stubbed and 14,660 four-real-helper cases PASS, including 320 original finish calls. Its mutation caused 320 mismatches; 19 tests and seven negative controls PASS.
 - Evidence: match-eur-sprite-finish41-real-proof-aw2ybd_8; peak RSS 196384 KiB under the 1 GiB per-process address-space cap.
 - Limits: other helpers remain stubbed; gameplay, port, other regions and devices remain open.
+
+### Handoff evidence moved 2026-12-23 RITZ-PORTRAIT
+
+- Task: RITZ-PORTRAIT for local mod testing.
+- Last verified result: EUR 0058 identified in stage/hdwork/export.
+- Remaining work: aligned HD PNG and ZIP, native fallback. No engine work.
+- Errors or blockers: v1.4.0 lacks HD. Watch tile edges.
+- Next action: redraw and stop after format and loader checks.
+- References: docs/asset_pack.md, docs/modding.md, stage/ritz-portrait.
+
+### E684
+
+- Outcome: completed
+- Verified criteria: e393-d392 appends the EUR M4A track tail bank. Windows build provenance, Wine CLI lifecycle, unchanged predecessor files, guest and MP2K reads, transactional failures, full state and clock, and the affected RGB test passed. Both servers drained.
+- Evidence: [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime), [record](../changes/2026-12-23-eur-m4a-track-tails.json), v3c1ikz9, uvfgf7xc, s7l5aat7 and z2poua_b.
+- Limits: normal jumps skip the suffixes. Ordinary, translated, Linux, USA and native Windows remain separate.
+
+### E685
+
+- Outcome: completed
+- Verified criteria: 197 EUR effect helper calls classified and 5,156 unowned bytes audited against e393. Reader units and ownership audit passed with guarded inputs and Wine drained.
+- Evidence: [effect parameter sources](../rom_data_compact_catalog.md#e685-european-effect-parameter-sources), 5xd6b67z, hgka4p0v, nuf1f9h3.
+- Limits: source proof only. Dynamic domains, other branches, runtime, ordinary use and deferred platforms remain separate.
+
+### E686
+
+- Outcome: completed
+- Verified criteria: e394-d393 publishes the EUR effect parameter sources. CLI lifecycle, previous owners, original copies and literals, transactional attachments, state and clock passed on Wine.
+- Evidence: [effect parameter runtime](../rom_data_compact_catalog.md#e686-european-effect-parameter-runtime), [record](../changes/2026-12-23-eur-effect-parameter-runtime.json), 37wanpva, q9g55uyc and xhnnb5qd.
+- Limits: live selection, other branches, ordinary and translated paths, Linux, USA and native Windows remain separate.
+
+### E687
+
+- Outcome: completed
+- Verified criteria: 85 EUR effect group calls classified; 126 elements and selectors audited, 912 bytes unowned in e394. Wine readers and audit passed with guarded inputs and drained server.
+- Evidence: [effect groups](../rom_data_compact_catalog.md#e687-european-effect-groups), [record](../changes/2026-12-23-eur-effect-group-sources.json), nxkcrob0.
+- Limits: source proof only. Dynamic, ordinary, runtime and deferred platforms remain separate.
+
+### E688
+
+- Outcome: completed
+- Verified criteria: e395-d394 publishes the EUR effect groups. CLI lifecycle, original element and literal reads, indexed and conditional selectors, transactional attachments, state and clock passed on Wine.
+- Evidence: [effect group runtime](../rom_data_compact_catalog.md#e688-european-effect-group-runtime), [record](../changes/2026-12-23-eur-effect-group-runtime.json), 3zrafv9t, 066i_yw8 and lun6mhc1.
+- Limits: live selection, out-of-range indices, ordinary and translated paths, Linux, USA and native Windows remain separate.

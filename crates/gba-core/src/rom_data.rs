@@ -241,8 +241,8 @@ mod custom_lz;
 pub mod lz77;
 
 pub const SCHEMA: u32 = 1;
-pub const EXTRACTOR_REV: u32 = 393;
-pub const DECODER_REV: u32 = 392;
+pub const EXTRACTOR_REV: u32 = 395;
+pub const DECODER_REV: u32 = 394;
 const PRE_INDEXED_TILEMAP_REVISION: (u32, u32) = (302, 301);
 const PRE_TILEMAP_STREAM_FILE_REVISION: (u32, u32) = (303, 302);
 const PRE_TILEMAP_LZ77_FILE_REVISION: (u32, u32) = (304, 303);
@@ -334,6 +334,18 @@ const PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION: (u32, u32) = (389, 388);
 const PRE_REMAINING_COMPACT_OBJ_REVISION: (u32, u32) = (390, 389);
 const PRE_CONDITIONAL_M4A_NOTE_REVISION: (u32, u32) = (391, 390);
 const PRE_AUDIO_TRACK_TAILS_REVISION: (u32, u32) = (392, 391);
+const PRE_EFFECT_PARAMETER_SOURCES_REVISION: (u32, u32) = (393, 392);
+mod effect_parameter_sources;
+pub const EFFECT_PARAMETER_SOURCES_ID: &str = "graphics.effect-parameter-sources";
+pub const EFFECT_PARAMETER_SOURCES_FILE: &str = "effect-parameter-sources.bin";
+pub const EFFECT_PARAMETER_SOURCES_FORMAT: &str = "effect-parameter-sources-v1-bin";
+pub const MAX_EFFECT_PARAMETER_SOURCES_FILE_BYTES: u64 = effect_parameter_sources::PACKED_BYTES;
+const PRE_EFFECT_GROUP_SOURCES_REVISION: (u32, u32) = (394, 393);
+mod effect_group_sources;
+pub const EFFECT_GROUP_SOURCES_ID: &str = "graphics.effect-group-sources";
+pub const EFFECT_GROUP_SOURCES_FILE: &str = "effect-group-sources.bin";
+pub const EFFECT_GROUP_SOURCES_FORMAT: &str = "effect-group-sources-v1-bin";
+pub const MAX_EFFECT_GROUP_SOURCES_FILE_BYTES: u64 = effect_group_sources::PACKED_BYTES;
 pub const METADATA16_ID: &str = "gameplay.linked-metadata16";
 pub const METADATA16_FILE: &str = "linked-metadata16.json";
 pub const METADATA16_FORMAT: &str = "linked-metadata16-v1-json";
@@ -1643,7 +1655,9 @@ impl Extraction {
             | PRE_SHARED_INDEXED_COMPACT_OBJ_REVISION
             | PRE_REMAINING_COMPACT_OBJ_REVISION
             | PRE_CONDITIONAL_M4A_NOTE_REVISION
-            | PRE_AUDIO_TRACK_TAILS_REVISION) => previous,
+            | PRE_AUDIO_TRACK_TAILS_REVISION
+            | PRE_EFFECT_PARAMETER_SOURCES_REVISION
+            | PRE_EFFECT_GROUP_SOURCES_REVISION) => previous,
             _ => (EXTRACTOR_REV, DECODER_REV),
         };
         Self::from_rom_with_revision(rom, revision)
@@ -3052,6 +3066,8 @@ impl Extraction {
                 )?;
                 emit_computed_packed_source(&mut result, rom, spec, ranges, spec.dependencies);
             }
+            emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_PARAMETER_SOURCES);
+            emit_packed_source(&mut result, rom, revision, &packed_sources::EFFECT_GROUP_SOURCES);
             result.tilemap_transfer_directory = Some(metadata);
             (result.manifest.extractor_revision, result.manifest.decoder_revision) = revision;
         } else {

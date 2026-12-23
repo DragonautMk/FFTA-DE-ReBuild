@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "slug": "eur-effect-parameter-runtime",
+  "title": "Publish European effect parameter sources",
+  "kind": "added",
+  "platforms": [
+    "Windows GNU under Wine"
+  ],
+  "changes": [
+    "Append the E685 effect record and literal sources to the EUR packed-source registry as e394-d393. Preserve all earlier owners and the previous revision."
+  ],
+  "validation": [
+    "E685 source audit nuf1f9h3 passed. The first Windows build h71r1vva passed; inspection found that the single-instruction test needed two loop iterations to observe its stop, so build 37wanpva includes that correction.",
+    "Wine unit xhnnb5qd and stage q9g55uyc passed the e394 CLI lifecycle, unchanged predecessor, 232 original copies, 184 literal loads, mixed boundaries, invalid attachments, full guest state and clock. Ten protected inputs matched and the server drained."
+  ],
+  "limitations": [
+    "Live producer domains, other helper branches, ordinary and translated execution, Linux, USA and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/packed_sources.rs",
+    "crates/gba-core/src/rom_data/effect_parameter_sources.rs",
+    "crates/recomp/src/rom_data.rs",
+    "crates/recomp/src/rom_data/effect_parameter_tests.rs",
+    "scripts/stage_specs/e686.py",
+    "docs/rom_data_compact_catalog.md",
+    "docs/rom_data.md",
+    "docs/rom_data_runtime.md",
+    "docs/development/ROM_DATA_VALIDATION_RECOVERY_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_compact_catalog.md"
+  ]
+}

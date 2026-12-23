@@ -80,8 +80,14 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
 - Drivers reuse helpers from earlier ones via `runpy.run_path`, for example
   `binaries`, `cli`, `wine`, `win` and `inventory` from
   `stage/e633-validation/validate.py`. They pin inputs by SHA-256.
-- **Windows build:** pinned Docker image, offline, into a stage cargo target
-  (see `stage/e667-validation/build-container.py`).
+- **Windows build:** for a tracked publish spec, use
+  `python3 scripts/stage_specs/e684.py build` with the selected spec filename.
+  The runner hashes the toolchain part of `Dockerfile.windows`, looks up
+  `ffta-toolchain-windows:<recipe hash>` locally and pins the same image ID
+  for the CLI and the audit executable. The build receipt records that ID.
+  If the tag is missing, prepare the matching image with the project builder.
+  An older receipt can refer to an image retired after a recipe change.
+  For a manual build the equivalent offline command is
   ```sh
   docker run --rm --network none --user $(id -u):$(id -g) \
     --mount type=bind,src=$PWD,dst=$PWD \
@@ -106,6 +112,11 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   historical binaries. For a new build in an existing task directory, the
   [stage build helper](../../scripts/build_windows_stage.py) records both
   executables in `<stage>/bin/build.json`.
+  - A compiled binary alone does not establish a successful build. Check the
+    terminal receipt and its `inputs_sha256`. Cargo watches `crates/` and
+    `crates/input-config/languages/` as directories. Their files contribute
+    to the digest, including new non-ignored files present before the build.
+    If a source changes during compilation, resolve the change before rebuilding.
   - Don't overwrite another agent's canonical binary while its work may use it.
   - Use your own `stage/<task>/cargo-target`. Copying another cache didn't
     avoid a full rebuild in practice. Afterwards keep only the executable you
@@ -125,10 +136,11 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
   For a stage receipt, resolve its `dataset` path under that unit's `work/`.
   A successful reader retry can reference a dataset retained by an earlier
   unit. Follow the path recorded by that retry. In both cases check the
-  manifest SHA-256 against the passing receipt before reuse. For a new
-  fixed registry table, copy `stage/e670-validation/spec_driver.py`: it only
-  declares a `Spec` for `scripts/stage_validation.py`, which runs the CLI
-  lifecycle, predecessor comparison and ROM-gated reader test under Wine.
+  manifest SHA-256 against the passing receipt before reuse.
+  [E684](../../scripts/stage_specs/e684.py) appends a resource using a
+  pinned proof. [E680](../../scripts/stage_specs/e680.py) extends an existing
+  resource. Pass the successful build unit directory to the spec to run
+  the CLI lifecycle, predecessor comparison and selected reader under Wine.
   Only the current dataset, named keeps and datasets the handoff cites stay
   hot; older ones are packed into the stage's cold storage, and
   `retired-dataset.json` gives the restore command.
@@ -172,6 +184,11 @@ Each task has `stage/eNNN-validation/` with small Python drivers:
 2. If the Wine receipt records `wine_server_drained: true` and
    `leases_retained: false`, the runner released that attempt's lease.
    Diagnose the failed phase. A later owner can already be using the prefix.
+   If only the reader test needs a correction and `work/cli-result.json`
+   confirms creation, verification and reuse, use `SPEC build --test-only`
+   then `SPEC retry WINE_UNIT TEST_BUILD_UNIT`. Supply the nested Wine unit.
+   The runner checks the retained dataset against the proof and predecessor
+   before acquiring a new lease. A change to extraction requires a new CLI run.
 3. If the receipt reports a retained lease, compare its `wine_lease` with
    `<wine_prefix>/.debug-artifacts-lease/owner.json`. Manual recovery of your
    own lease requires a matching owner and host-visible confirmation that the

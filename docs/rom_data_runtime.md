@@ -806,7 +806,9 @@ To add a fixed table (E670 `fdb21621` is the reference diff):
    `#[cfg(all(test, feature = "rom-data-read-audit"))]`.
 6. Write the unit's `Spec` as a tracked file in `scripts/stage_specs/`: copy
    `e680.py` when a proof unit's `new_ranges` extend an existing resource
-   (`mode="extend"`), or declare `sources` for a new resource. Then
+   (`mode="extend"`), or declare `sources` for a new resource. The
+   [E684 spec](../scripts/stage_specs/e684.py) derives them from its pinned
+   proof when adding a computed resource. Then run
    `python3 scripts/stage_specs/eNNN.py build` (offline Docker toolchain, a
    build unit in `stage/eNNN-validation/build`) and
    `python3 scripts/stage_specs/eNNN.py BUILD_UNIT` (CLI lifecycle,
@@ -822,12 +824,13 @@ To add a fixed table (E670 `fdb21621` is the reference diff):
 7. Memory: a feature section (`docs/rom_data_*.md`), the recovery TODO, one
    `docs/changes` record, and the registry count below.
 
-The registry holds 31 resources in manifest order: 21 with fixed `SOURCES`
-(revisions 360–387) and 10 computed ones (type-2 and direct tilemap
+The registry holds 35 resources in manifest order, 24 with fixed `SOURCES`
+(revisions 360–395) and 11 computed ones (type-2 and direct tilemap
 transfers, compact cells, background effect graphics and screen banks,
 localized OBJ animation banks, physical tone banks, physical compact OBJ
-region, counted effect tables and physical unit OBJ bank). Host audio reads
-reach the physical tone banks through their registry entry. The tilemap stream
+region, counted effect tables, physical unit OBJ bank and M4A track tails).
+Host audio reads combine the packed tone banks and track tails with the
+typed audio resources at byte boundaries. The tilemap stream
 bank, tilemap transfer LZ77 inputs and type-3 transfers keep explicit fields,
 because their runtime models do more than serve packed bytes. Disjointness of
 computed spans cannot be checked statically; the refactor proof checked it

@@ -45,6 +45,20 @@ changing another agent's selected goal.
 
 ## Whole-bank extraction priority
 
+- [ ] **ROMDATA-04-EUR-EFFECT-GROUP-SOURCES-ORDINARY:** establish live selector
+  domains and exercise the group callback in ordinary and translated scenes.
+  Keep indices outside the two physical selector slots on their original path.
+- [ ] **ROMDATA-05-EUR-EFFECT-GROUP-SOURCES-LINUX:** repeat the E687 ownership
+  audit and E688 publication and original reader checks.
+- [ ] **ROMDATA-05-EFFECT-GROUP-SOURCES-USA:** authenticate the regional
+  readers, source bounds and owners before USA validation.
+- [ ] **ROMDATA-04-EUR-EFFECT-PARAMETER-SOURCES-ORDINARY:** establish live
+  producer domains, exercise the bit-7 path in ordinary and translated
+  execution, and investigate the other branches of `080e0af4`.
+- [ ] **ROMDATA-05-EUR-EFFECT-PARAMETER-SOURCES-LINUX:** repeat the E685
+  ownership audit and E686 publication and original reader checks.
+- [ ] **ROMDATA-05-EFFECT-PARAMETER-SOURCES-USA:** authenticate the regional
+  readers, source bounds and owners before USA validation.
 - [ ] **ROMDATA-04-EUR-BACKGROUND-EFFECT-GRAPHICS-ORDINARY:** identify
   the live message producer, establish the selector domain, and
   verify ordinary and generated execution for the two transfer paths.
@@ -73,6 +87,19 @@ changing another agent's selected goal.
   pointers, sizes and readers before verifying USA behavior. Native
   Windows remains separate.
 
+- [ ] **ROMDATA-04-EUR-M4A-TRACK-TAILS-ORDINARY:** the normal backward jumps
+  bypass the suffixes. Require an independent live cursor producer before
+  attempting ordinary playback or a translated read. Keep the extra FINE at
+  `36fd2c` outside ownership without a separate consumer.
+- [ ] **ROMDATA-05-EUR-M4A-TRACK-TAILS-LINUX:** repeat the E683 reader and
+  ownership proof and E684 lifecycle and interpreter/MP2K checks on Linux.
+- [ ] **ROMDATA-05-STAGE-INPUTS-LINUX:** run the host regression in
+  `scripts/tests/test_build_inputs.py` for Cargo directory watches, newly
+  discovered files and directories outside the protected crate tree.
+  Include the RGB backdrop assertion in the next native test build.
+- [ ] **ROMDATA-05-M4A-TRACK-TAILS-USA:** establish the regional track roots,
+  jump targets, command grammar, extents and ownership before testing USA.
+  Native Windows remains separate.
 - [ ] **ROMDATA-01-EUR-M4A-KEYMAP-RHYTHM-REMAINDER:** establish physical
   key bounds from the biased table pointers and the original note
   reader. Resolve the rhythm tone's key layout and check for wave

@@ -508,7 +508,7 @@ mod tests {
         // Frame column 0 is wide column 0 - 8 + 8 = 0: grey. Column 7 is wide column 7: grey too;
         // column 8 is the game picture's first column inside the wide one, here still backdrop.
         assert_eq!(out[0], [50, 60, 70]);
-        assert_eq!(out[8], wide[8]);
+        assert_eq!(&out[8], &wide[8][..3]);
         assert_eq!(out[12], [native[4][0], native[4][1], native[4][2]]);
         // Without the backdrop flag nothing is drawn there.
         effects.fill(0);

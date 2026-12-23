@@ -1077,3 +1077,41 @@ with `rom-data audit-ownership`. Source result SHA-256
 `5bce8db700659597012b0cbb9c6034adb4584db18787c2d84e2fc3f54ccb742c`.
 This establishes physical layout. It does not show that normal playback
 reaches these bytes or expand the set of produced notes.
+
+## E684 European M4A track tail runtime
+
+The European `e393-d392` extractor appends `audio.m4a-track-tails`
+(`audio-track-tails.bin`). It uses the decoded directory for track limits
+and resolves each jump through the existing sequence graph. It requires a
+local backward target, the tail grammar above and no overlap with earlier
+resources. The manifest orders the ranges by cartridge offset and labels
+each by its first command. Concatenating the ranges in that order gives
+the packed file. The ordinary sequence graph, program selection and guest
+control flow stay unchanged.
+
+The guest bus and MP2K host view read those ranges through the packed
+registry. Mixed reads combine bytes from the tail, earlier audio owners
+and the original backing at unowned offsets. The previous revision
+`e392-d391` retains its original layout.
+
+The [E684 spec](../scripts/stage_specs/e684.py) used Windows build
+`v3c1ikz9`. Wine unit `s7l5aat7` created, verified and reused 187 files
+without changing any of the 185 preceding resources. Attaching e392 still
+works. The runtime rejected a missing file entry and altered data with a
+recomputed hash, preserving the active attachment in both cases.
+
+All 401 original jumps skipped the tail. With the raw tail bytes inverted,
+controlled entry into the original dispatch and handlers read 46,948 bytes
+(six extra lookaheads for note extensions). MP2K read all 46,942 bytes.
+The 50,526 mixed and mirrored boundary comparisons passed. The second FINE
+still came from the cartridge. Final guest state and clock matched the raw
+run. All ten Wine input guards passed and the server drained. Ordinary
+playback and translated reads of the suffixes remain unproved.
+
+The retained stage is
+`stage/e684-validation/staging/target/validation/units/e684-e393-stage-uvfgf7xc`.
+Resolve `evidence/result.json`'s dataset path under its `work/` directory.
+The manifest SHA-256 is
+`cba76b87466e699ab9053e0cab725ef4f2add689ca713e3d3168c5b9e3262441`.
+The track file SHA-256 is
+`26cc40fd62caaa0af5bdd1a35df1cb4d00363a7e77e14c9c96e1177ed9617550`.

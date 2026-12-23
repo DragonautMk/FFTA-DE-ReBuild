@@ -35,12 +35,15 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def repository_files(root):
+def repository_files(root, *paths):
     """Tracked and untracked files that git does not ignore, plus the local
     Cargo configuration; symbolic links are not followed."""
-    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others",
+                             "--exclude-standard", "--", *paths],
                             check=True, capture_output=True).stdout.decode()
-    names = {name for name in listed.split("\0") if name} | {".cargo/config.toml"}
+    names = {name for name in listed.split("\0") if name}
+    if not paths:
+        names.add(".cargo/config.toml")
     return sorted(name for name in names if not (root / name).is_symlink() and (root / name).is_file())
 
 
@@ -72,20 +75,29 @@ def fingerprint(before, root, target_dir, exclude=()):
     finished build whose snapshot was `before`."""
     root = Path(root).resolve()
     excluded = [Path(os.path.abspath(path)) for path in exclude]
-    inputs = {name for name in before if name in MANIFESTS or name.startswith("crates/")}
+    crates = {name for name in before if name.startswith("crates/")}
+    inputs = crates | set(MANIFESTS).intersection(before)
+    # Cargo also lists rerun-if-changed directories (crates/ and languages/).
+    # Only their snapshotted descendants belong in the file digest. Check
+    # membership again so a newly discovered module or locale cannot slip in.
+    covered_dirs = {root / parent for name in crates for parent in Path(name).parents[:-1]}
     extra, unlisted = set(), set()
+    unlisted.update(set(repository_files(root, "crates/")) - crates)
     for path in dep_info_paths(target_dir, root):
         if not path.is_relative_to(root) or any(path.is_relative_to(directory) for directory in excluded):
             continue
         name = path.relative_to(root).as_posix()
         if name in inputs or name.startswith(".git/"):
             continue
+        if path in covered_dirs and path.is_dir() and not path.is_symlink():
+            continue
         (extra if name in before else unlisted).add(name)
     if unlisted:
         raise ValueError("the build read repository files missing from the snapshot (ignored or created "
                          "during the build): " + ", ".join(sorted(unlisted)[:10]))
     inputs |= extra
-    changed = sorted(name for name in inputs if not (root / name).is_file() or sha256(root / name) != before[name])
+    changed = sorted(name for name in inputs if (root / name).is_symlink() or not (root / name).is_file()
+                     or sha256(root / name) != before[name])
     if changed:
         raise ValueError(f"{len(changed)} build inputs changed during the build: " + ", ".join(changed[:10]))
     files = {name: before[name] for name in sorted(inputs)}
