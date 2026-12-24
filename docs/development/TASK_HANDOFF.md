@@ -9,9 +9,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item dependencies and diagnostics (7ao_iw2d, 65bti55t); save-path audit.
+- Verified: item dependencies and diagnostics (7ao_iw2d, 65bti55t); owner reports (waww9_bq); save-path audit.
 - Missing: remaining ID inventory, named references, saved ownership, UI and Windows.
-- Resume: expose actual item owners in compiled result and report; verify skip, overrides and cache. Save integration stays open.
+- Resume: design saved ownership across startup, slots and restores; standalone packs lack owner metadata. Keep legacy saves safe.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -229,9 +229,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ROM-DATA-FULL-EUR active, E700 closed.
-- Last verified result: e401-d400 Wine 36jhsg6t PASS, stage mvk4jrxs.
-- Remaining work: further reader-backed banks and deferred checks.
-- Errors or blockers: none. Wine drained.
-- Next action: select remaining EUR payloads against e401.
-- References: docs/rom_data_audio.md.
+- Task: MOD-ID-INVENTORY active.
+- Last verified result: item-owner reports, overrides, skips, winners and cached start PASS (waww9_bq).
+- Remaining work: other ID types, named references, saved ownership, UI and Windows.
+- Errors or blockers: standalone packs lack owner metadata; existing saves have unknown owners.
+- Next action: design ownership across save lifecycle without risking old saves.
+- References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

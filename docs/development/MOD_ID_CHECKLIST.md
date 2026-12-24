@@ -20,6 +20,9 @@ ID, report the collision before their data can merge.
   dependencies, including transitive dependencies and selected options.
   Leave an unrelated mod out of that validation.
   [Linux validation](../changes/2026-12-24-mod-item-dependency-references.json).
+- [x] Report accepted new item owners for mod folders, preserving the original
+  owner through overrides and excluding items removed by a selected winner.
+  [Linux validation](../changes/2026-12-24-mod-item-owner-report.json).
 
 ## Define ownership and references
 

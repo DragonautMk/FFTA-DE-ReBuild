@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-24 — Reject conflicting new item IDs in mods ([record](docs/changes/2026-12-24-mod-new-item-id-collisions.json), [details](docs/changelog/2026-12.md))
+- 2026-12-24 — Report ownership of active new item IDs ([record](docs/changes/2026-12-24-mod-item-owner-report.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Clarify references to missing mod items ([record](docs/changes/2026-12-24-mod-item-missing-diagnostic.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Validate references to items from required mods ([record](docs/changes/2026-12-24-mod-item-dependency-references.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Reusable HD portrait workflow for FFTA mods ([record](docs/changes/2026-12-24-hd-portrait-skill.json), [details](docs/changelog/2026-12.md))

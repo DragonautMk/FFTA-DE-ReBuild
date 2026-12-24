@@ -150,6 +150,8 @@ pub struct Compiled {
     conflicts: Vec<String>,
     /// The numbers that new content with a name got.
     names: Vec<String>,
+    /// The original defining mod for each accepted new item number.
+    pub item_owners: BTreeMap<usize, String>,
 }
 impl Compiled {
     pub fn warning_list(&self) -> String {
@@ -169,6 +171,9 @@ impl Compiled {
         }
         for line in &self.names {
             text += &format!("New in {line}\n");
+        }
+        for (number, owner) in &self.item_owners {
+            text += &format!("New item {number:04}: owner {owner}\n");
         }
         if !self.conflicts.is_empty() {
             text += &format!("{} value(s) changed by more than one mod; the later mod wins:\n", self.conflicts.len());
@@ -864,7 +869,7 @@ fn dependency_items(
 pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
     let mut warnings = Vec::new();
     let mut names;
-    let mut files = loop {
+    let (mut files, item_owners) = loop {
         warnings.clear();
         names = mod_names::Names::default();
         let mut contents = Vec::new();
@@ -908,7 +913,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             }
         }
         let Some((at, reasons)) = broken else {
-            break mods.layers.iter().map(|layer| layer.manifest.id.clone()).zip(contents).collect::<Vec<_>>();
+            let owners = item_owners.into_iter().map(|(number, owner)| (number, owner.to_string())).collect();
+            break (mods.layers.iter().map(|layer| layer.manifest.id.clone()).zip(contents).collect::<Vec<_>>(), owners);
         };
         if mods.layers[at].required {
             let lines = reasons.join("\n  ");
@@ -931,6 +937,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         used: mods.layers.iter().map(Layer::title).collect(),
         skipped: mods.skipped,
         warnings,
+        item_owners,
         names: mods.layers.iter().enumerate().flat_map(|(at, layer)| numbers(at).map(move |line| format!("{}: {line}", layer.manifest.id))).collect(),
         ..Default::default()
     };
@@ -943,9 +950,12 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         result.conflicts = conflicts;
         files
     };
-    result.pack = asset_files::parse(&files)
-        .and_then(|edits| assets::build(dataset, &edits))
-        .map_err(|reasons| format!("the mods do not work together:\n  {}", reasons.join("\n  ")))?;
+    let explain = |reasons: Vec<String>| format!("the mods do not work together:\n  {}", reasons.join("\n  "));
+    let edits = asset_files::parse(&files).map_err(&explain)?;
+    // A selected winner may remove a whole file or entry after claims were checked.
+    let present = edits.new_items.numbers();
+    result.item_owners.retain(|number, _| present.contains(number));
+    result.pack = assets::build(dataset, &edits).map_err(explain)?;
     Ok(result)
 }
 

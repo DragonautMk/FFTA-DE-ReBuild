@@ -156,6 +156,12 @@ individual mod folders fails on the collision. If both mods are already publishe
 use only one until their authors provide compatible versions. Changing an item's
 ID in an update would change what existing saves refer to.
 
+The check, pack build and game startup reports for mod folders list each accepted new item as
+`New item 0601: owner mod-id`. The owner is the first valid defining mod; a
+dependent override does not become the owner. Skipped and disabled mods are not
+listed as owners. This report describes the current set of mods; it is not
+embedded in a standalone pack and does not record or protect ownership in a save.
+
 To edit another mod's new item on purpose, include its mod ID in
 [`requires`](#need-another-mod) and supply a valid item entry with the same
 number. Fields then combine by the usual load-order rules. An `after` entry

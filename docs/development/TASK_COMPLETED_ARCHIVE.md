@@ -31818,3 +31818,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: New item ownership checks preserve declared overrides and reject independent duplicate definitions. CLI pack comparisons and headless startup with and without a cached result passed.
 - Evidence: docs/changes/2026-12-24-mod-new-item-id-collisions.json. Validation units mod-item-ids-eqznd90s and mod-item-startup-6m9h8elw under stage/mod-item-id.
 - Limits: Active sets only. Save IDs stay fixed. Windows and gameplay checks remain outside this unit.
+
+### MOD-ITEM-OWNER-REPORT
+
+- Outcome: completed
+- Verified criteria: accepted item-owner report reflects skips, overrides, selected winners and cached startup on Linux.
+- Evidence: docs/changes/2026-12-24-mod-item-owner-report.json; unit mod-item-owners-final-waww9_bq.
+- Limits: standalone packs and saves have no recorded ownership; other ID types, UI and Windows remain open.

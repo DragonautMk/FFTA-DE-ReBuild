@@ -231,6 +231,15 @@ fn the_report_tells_why_a_mod_is_not_in_use() {
 }
 
 #[test]
+fn the_report_lists_item_owners_in_numeric_order() {
+    let result = Compiled {
+        item_owners: BTreeMap::from([(602, "patch".into()), (601, "base".into())]),
+        ..Default::default()
+    };
+    assert_eq!(result.report(), "New item 0601: owner base\nNew item 0602: owner patch\n");
+}
+
+#[test]
 fn a_game_with_mods_has_its_own_save() {
     let save = |name: &str| save_path(Path::new(name), "");
     assert_eq!(save("saves/ffta.sav"), Path::new("saves/ffta-mods.sav"));
