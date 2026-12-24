@@ -50,8 +50,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### ASSET-PIPELINE
 
-[RITZ-PORTRAIT handover](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-23-ritz-portrait).
-
 [Previous handover with tools and next actions](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-15-asset-pipeline).
 
 - State: active

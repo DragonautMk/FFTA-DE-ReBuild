@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-24",
+  "slug": "hd-portrait-skill",
+  "title": "Reusable HD portrait workflow for FFTA mods",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "The ffta-hd-upscale skill includes art direction for consistent character variants and a local helper to prepare reference crops and package approved artwork. Only the manifest and selected replacement PNGs enter each ZIP."
+  ],
+  "validation": [
+    "Skill validation passed. On Linux, Python 3.14 and OpenJDK 21 reproduced all three Ritz reference crops, six replacement PNGs and three comparison previews byte for byte from the saved illustrations. HD-only and combined runs produced identical HD ZIPs.",
+    "Both extracted mods passed mods list and assets check with EUR e393-d392 on the corresponding API 3 development and API 2 v1.4.0 loaders. Ten failure cases covered invalid selections, artwork, metadata, source changes and existing output. Local evidence is in portrait-nrdv_e3m."
+  ],
+  "limitations": [
+    "A fresh ImageGen redraw can differ from an approved master. The helper targets still portraits in the exported colors. No new gameplay, other regions or Windows runs."
+  ],
+  "files": [
+    ".cursor/skills/ffta-hd-upscale/SKILL.md",
+    ".cursor/skills/ffta-hd-upscale/agents/openai.yaml",
+    ".cursor/skills/ffta-hd-upscale/references/portrait-prompts.md",
+    ".cursor/skills/ffta-hd-upscale/scripts/Portraits.java",
+    ".cursor/skills/ffta-hd-upscale/scripts/portraits.py",
+    "AGENTS.md",
+    "docs/development/MEMORY_WORKFLOW.md",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    ".cursor/skills/ffta-hd-upscale/SKILL.md",
+    "docs/asset_pack.md"
+  ]
+}

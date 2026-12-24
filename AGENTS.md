@@ -92,6 +92,8 @@ listed it in its skill catalog:
 
 - [ffta-development](.cursor/skills/ffta-development/SKILL.md): runtime, menu,
   input, rendering and recompilation changes.
+- [ffta-hd-upscale](.cursor/skills/ffta-hd-upscale/SKILL.md) remasters still
+  portraits in the Ritz style and packages HD or native portrait mods.
 - [ffta-windows-validation](.cursor/skills/ffta-windows-validation/SKILL.md):
   Windows builds, runtime checks, performance comparisons and packaging.
 - [ffta-project-memory](.cursor/skills/ffta-project-memory/SKILL.md): recording

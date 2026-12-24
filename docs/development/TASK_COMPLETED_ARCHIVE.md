@@ -31797,3 +31797,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 
 - Completed 2026-12-23. Windows build `bm65yus8`, Wine `36jhsg6t` and stage `mvk4jrxs` PASS for e401-d400: 16 caller cases, 19 records, 1,344 boundary checks and full guest state/clock. All 192 prior resources unchanged; 194 files; Wine drained.
 - Editable fields, other index values and callers, ordinary playback, translated execution, Linux and USA remain open. See `docs/rom_data_audio.md#e700-european-branch-selected-timed-sound-runtime`.
+
+### RITZ-PORTRAIT
+
+- Outcome: completed
+- Verified criteria: the earlier local EUR portrait test produced three 8x redraws and an optional native pack. Both archives passed their respective loader checks. The saved Linux frame shows the mirrored 0071 portrait in the snowball battle with 2,387 replaced pixels.
+- Evidence: stage/ritz-portrait/download, ritz-art-_987pae3/evidence/result.json and hd.hd.ppm. Archive digests rechecked against the receipt.
+- Limits: local art only. No in-game claim for 0058 or 0085, Windows or other color modes. The older moved checkpoint is superseded.
+
+### HD-PORTRAIT-SKILL
+
+- Outcome: completed
+- Verified criteria: reusable skill, portrait prompt templates, reference preparation, aligned PNGs, isolated ZIPs and reproducibility against the approved Ritz art.
+- Evidence: docs/changes/2026-12-24-hd-portrait-skill.json, stage/hd-skill/target/validation/units/portrait-nrdv_e3m/evidence/summary.json.
+- Limits: new illustrations may vary. Sprite sheets, engine work and other ASSET-PIPELINE criteria remain separate.

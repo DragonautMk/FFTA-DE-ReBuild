@@ -1539,6 +1539,12 @@ Weapons have actions 00, 01 and 02, for the same three heights. The others are i
 
 ## HD pictures
 
+For an 8x portrait, the [FFTA HD Upscale skill](../.cursor/skills/ffta-hd-upscale/SKILL.md)
+can select the appearances by name, fit transparent redraws to their original
+positions and build a mod ZIP. The side-by-side previews stay outside the ZIP.
+The optional native pack uses the same artwork at 64x104. Enable one pack at a time
+so the HD layer can match the original colors.
+
 A mod can draw any picture of the game with more detail. The game keeps running with its own
 pictures; only the window shows yours over them, so a texture pack never changes the game or its saves.
 This needs [mod API level](modding.md#mod-api-level) 3.

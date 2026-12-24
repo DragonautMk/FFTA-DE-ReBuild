@@ -4,6 +4,8 @@ The repository contains local skills, routed by [AGENTS.md](../../AGENTS.md):
 
 - [ffta-development](../../.cursor/skills/ffta-development/SKILL.md) identifies
   code entry points and implementation checks.
+- [ffta-hd-upscale](../../.cursor/skills/ffta-hd-upscale/SKILL.md) prepares
+  portrait references, fits approved redraws and packages mod ZIPs.
 - [ffta-windows-validation](../../.cursor/skills/ffta-windows-validation/SKILL.md)
   guides builds, realistic validation and packaging.
 - [ffta-project-memory](../../.cursor/skills/ffta-project-memory/SKILL.md)

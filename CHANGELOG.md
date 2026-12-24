@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-24 — Reusable HD portrait workflow for FFTA mods ([record](docs/changes/2026-12-24-hd-portrait-skill.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Trace six European compact OBJ producers ([record](docs/changes/2026-12-23-eur-six-obj-sources.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Serve six European compact OBJ producer sources ([record](docs/changes/2026-12-23-eur-six-obj-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-23 — Inventory European single-element effect producers ([record](docs/changes/2026-12-23-eur-single-effect-sources.json), [details](docs/changelog/2026-12.md))
