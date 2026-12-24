@@ -16,6 +16,10 @@ ID, report the collision before their data can merge.
   `data/new_items.json`, including identical definitions. Keep the first
   valid owner and allow an override by a mod that directly requires it.
   [Linux validation](../changes/2026-12-24-mod-new-item-id-collisions.json).
+- [x] Check a mod's numeric references to new items against its required
+  dependencies, including transitive dependencies and selected options.
+  Leave an unrelated mod out of that validation.
+  [Linux validation](../changes/2026-12-24-mod-item-dependency-references.json).
 
 ## Define ownership and references
 
@@ -24,7 +28,7 @@ ID, report the collision before their data can merge.
   (global or local to a table, sheet or map), its limits and whether it is
   written to a save. Start with new items, songs, samples, effects, instrument
   programs, dialogue entries and sprite frames. Check the remaining formats
-  against the [asset guide](../asset_pack.md).
+  against the [asset guide](../asset_pack.md). See the [partial inventory](MOD_ID_INVENTORY.md).
 - [ ] Give new assets an identity that includes their type, owning mod and
   local name or ID. Define how another mod refers to that identity and which
   supported file formats can express the reference. Keep existing unqualified

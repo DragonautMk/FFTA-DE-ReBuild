@@ -161,6 +161,13 @@ To edit another mod's new item on purpose, include its mod ID in
 number. Fields then combine by the usual load-order rules. An `after` entry
 only changes load order.
 
+To use a new item from a required mod in a battle, reward, starting inventory
+or another item list, use its number and declare the owning mod in
+`requires`. A dependency of a required mod can supply the item as well.
+The loader checks the item against the choices active in that dependency.
+If the dependency no longer supplies the number, the referencing mod is
+skipped with an error. Verify version ranges when publishing.
+
 An item `like` a potion, `0362` to `0375`, is a consumable with its own row in the Item menu of battles. `ability` changes what it does:
 `"ability": { "power": 200 }` heals more. [A new consumable](asset_pack.md#a-new-consumable).
 

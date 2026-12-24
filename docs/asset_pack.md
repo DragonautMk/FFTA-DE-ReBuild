@@ -26,8 +26,8 @@ Everything it exports and reads is mod API 1. The development version has level 
    [the guide](modding.md#mod-api-level) tells what it brought. `OLDEST_MOD_API` only rises if a format is dropped.
    `id`, `api`, `name`, `version` and `description` are required, so that mods can name exact versions of each other.
 4. **Names are permanent.** Locale codes, table names and entry numbers do not change after
-   publication. A better title is added beside the name. New content has a name chosen by its author; the number it
-   gets is not permanent and can differ at each start. We know of nothing in a cartridge save that holds one.
+   publication. A better title is added beside the name. Named songs, samples and effects receive numbers when mods
+   are combined. New item numbers are fixed in cartridge saves. New language selections are also saved as numbers.
 5. **One frozen sample mod per version** stays in `crates/recomp/fixtures/assets/` and must
    keep loading. The samples contain original text only. `crates/recomp/fixtures/mods/` has the same for `mod.toml`.
 6. **Tests keep the list of published names.** `crates/recomp/fixtures/assets/published_names.txt` has 1,430 fields and words with

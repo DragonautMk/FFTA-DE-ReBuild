@@ -99,7 +99,7 @@ pub struct Profile {
 }
 
 /// One folder of asset files in the load order.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     manifest: Manifest,
     pub folder: PathBuf,
@@ -131,7 +131,7 @@ impl Layer {
     }
 }
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Resolved {
     pub layers: Vec<Layer>,
     /// Title of each mod left out, and why.
@@ -272,10 +272,19 @@ fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files:
 /// What is wrong with the choices that are not in use, for authors. The others are compiled anyway.
 pub fn check_options(dataset: &Dataset, mods: &Resolved) -> Vec<String> {
     let mut problems = Vec::new();
-    for layer in &mods.layers {
+    for (at, layer) in mods.layers.iter().enumerate() {
         for chosen in &mod_options::variants(&layer.manifest.options)[1..] {
-            let result = check_choices(layer, chosen, |edits| assets::build(dataset, edits).map(|_| ()));
-            problems.extend(result.err().into_iter().flatten().map(|reason| format!("{}: {reason}", layer.title())));
+            let mut selected = mods.clone();
+            selected.layers[at].chosen = chosen.clone();
+            let context = format!("{} with {}", layer.title(), mod_options::explain(chosen));
+            match compile(dataset, selected) {
+                Err(reason) => problems.push(format!("{context}: {reason}")),
+                Ok(result) => {
+                    for (title, reasons) in result.skipped.iter().filter(|(title, _)| !mods.skipped.iter().any(|(old, _)| old == title)) {
+                        problems.push(format!("{context}: {title}: {}", reasons.join("; ")));
+                    }
+                }
+            }
         }
     }
     problems
@@ -821,6 +830,35 @@ fn claim_new_items<'a>(
     Ok(())
 }
 
+/// Include the items supplied by required mods when checking a mod's references.
+/// The dependency graph is already sorted and checked by `sort`.
+fn dependency_items(
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    edits: &mut asset_files::FolderEdits,
+) -> Result<(), Vec<String>> {
+    let mut needed = BTreeSet::new();
+    let mut pending = vec![at];
+    while let Some(index) = pending.pop() {
+        for need in &mods.layers[index].manifest.requires {
+            if let Some(other) = mods.layers.iter().position(|layer| layer.manifest.id == need.id) {
+                if needed.insert(other) {
+                    pending.push(other);
+                }
+            }
+        }
+    }
+    let mut items = BTreeMap::new();
+    for other in needed {
+        let dependency = asset_files::parse(&contents[other])?;
+        items.extend(dependency.new_items.items);
+    }
+    items.append(&mut edits.new_items.items);
+    edits.new_items.items = items;
+    Ok(())
+}
+
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
 pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
@@ -853,9 +891,11 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             }
             // Alone first, so that a mistake is reported with the name of its mod.
             let mut check = || {
-                let edits = asset_files::parse(&contents[at])?;
+                let mut edits = asset_files::parse(&contents[at])?;
+                let own_items = edits.new_items.clone();
+                dependency_items(&mods, &contents, at, &mut edits)?;
                 assets::build(dataset, &edits)?;
-                claim_new_items(&mut item_owners, &layer.manifest, &edits.new_items)?;
+                claim_new_items(&mut item_owners, &layer.manifest, &own_items)?;
                 let mut found = manifest_warnings(layer);
                 found.extend(assets::warnings(dataset, &edits));
                 Ok(found)

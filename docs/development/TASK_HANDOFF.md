@@ -5,6 +5,14 @@
 English-first. [Resume](MEMORY_WORKFLOW.md).
 
 
+### MOD-ID-INVENTORY
+
+- State: active
+- Outcome: partial
+- Verified: item dependencies resolve transitively, options checked (7ao_iw2d); partial ID inventory.
+- Missing: remaining ID inventory, named cross-mod references, stable saved ownership, UI and Windows.
+- Resume: audit saved item ownership before removal or ID reuse; see MOD_ID_CHECKLIST.md and MOD_ID_INVENTORY.md.
+
 ### ROMDATA-VIEWER-PALETTE
 
 - State: active

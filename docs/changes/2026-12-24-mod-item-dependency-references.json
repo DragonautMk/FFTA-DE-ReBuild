@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-24",
+  "slug": "mod-item-dependency-references",
+  "title": "Validate references to items from required mods",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Validation of a mod includes new items supplied by its required dependencies, including transitive requirements, before checking its numeric item references. Alternate choices are checked with the selected dependency set.",
+    "Document the currently known ID scopes and correct the save-persistence description for items and languages."
+  ],
+  "validation": [
+    "107 focused Rust tests passed. Linux CLI checks with EUR e401-d400 covered transitive ownership, an unrelated mod, a removed item, a valid alternate option and an invalid alternate option. Receipt mod-item-dependencies-7ao_iw2d."
+  ],
+  "limitations": [
+    "Names for songs, samples and effects remain local to each mod. Cross-mod references, other asset types, stable ownership across save transitions, GUI and Windows runtime validation remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ]
+}

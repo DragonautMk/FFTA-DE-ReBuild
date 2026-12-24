@@ -113,6 +113,26 @@ fn new_item_ids_keep_their_owner_through_patches_and_collisions() {
     assert_eq!(owners, BTreeMap::from([(601, "base"), (602, "patch")]));
 }
 
+#[test]
+fn item_references_see_only_required_mods_and_their_dependencies() {
+    let json = |number: &str| format!(r#"{{"schema":"ffta-new-items-1","items":{{"{number}":{{"like":"0001","name":"Test"}}}}}}"#);
+    let folder = folders(&[
+        ("base/mod.toml", "id = \"base\""),
+        ("base/data/new_items.json", &json("0601")),
+        ("middle/mod.toml", "id = \"middle\"\nrequires = [\"base\"]"),
+        ("other/mod.toml", "id = \"other\""),
+        ("other/data/new_items.json", &json("0602")),
+        ("user/mod.toml", "id = \"user\"\nrequires = [\"middle\"]\nafter = [\"other\"]"),
+        ("user/data/new_items.json", &json("0603")),
+    ]);
+    let mods = resolve(&[folder.path().into()]).unwrap();
+    let contents: Vec<_> = mods.layers.iter().map(|layer| layer.read().unwrap()).collect();
+    let at = mods.layers.iter().position(|layer| layer.manifest.id == "user").unwrap();
+    let mut edits = asset_files::parse(&contents[at]).unwrap();
+    dependency_items(&mods, &contents, at, &mut edits).unwrap();
+    assert_eq!(edits.new_items.numbers(), BTreeSet::from([601, 603]));
+}
+
 const ORIGINAL: &str = r#"{"schema":"s","items":{"0001":{"price":10,"attack":1},"0002":{"price":20}}}"#;
 fn combine(original: &str, name: &str, mods: &[(&str, &str)]) -> (Option<Value>, Vec<String>) {
     let mods = mods
