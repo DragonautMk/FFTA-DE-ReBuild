@@ -298,6 +298,8 @@ Mod handling:
 - [x] Show conflicts value by value in the menu, and what a mod is before it is installed.
 - [x] `requires` with exact versions and ranges, and a link to install the missing mod. Updates that another mod
   does not accept are held back. [Rules](../modding.md#need-another-mod).
+- [ ] Track ownership of new asset IDs and resolve references through mod dependencies.
+  [Checklist and verified cases](MOD_ID_CHECKLIST.md).
 - [x] Complete `mod.toml` required, with strict IDs and versions, before the first public mods.
 - [x] Names instead of fixed numbers for new songs, samples and effects. [Use](../modding.md#new-songs-sounds-and-effects).
 - [x] `recomp mods new`.

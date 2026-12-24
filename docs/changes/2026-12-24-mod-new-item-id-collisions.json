@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-24",
+  "slug": "mod-new-item-id-collisions",
+  "title": "Reject conflicting new item IDs in mods",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Two independent mods can no longer merge their definitions of the same new item. A mod that directly requires the owner can still override its item. Skipped mods are also left out of the HD layer on startup."
+  ],
+  "validation": [
+    "Linux release build and 106 focused Rust tests passed. Synthetic CLI cases with EUR e401-d400 verified skip and dependent handling, explicit-folder failure, valid overrides, unrelated IDs and disabled mods. The surviving pack and the intentional override each matched an independently built expected pack byte for byte. Receipt mod-item-ids-eqznd90s.",
+    "Linux headless startup excluded the skipped mod from HD loading with a fresh and a cached pack. The same synthetic PNG reached the loader when the mod was assigned an unused item ID. Receipt mod-item-startup-6m9h8elw."
+  ],
+  "limitations": [
+    "This guards newly defined item IDs in the active set. Save-stored numbers are not remapped. Native Windows and gameplay with edited items were not tested."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/assets.rs",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

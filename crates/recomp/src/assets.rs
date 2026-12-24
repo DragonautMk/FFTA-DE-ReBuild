@@ -1102,7 +1102,7 @@ pub fn attach(
     let mut folders = Vec::new();
     let (pack, report) = if paths.iter().any(|path| path.is_dir()) {
         let mods = mods::resolve(paths)?;
-        folders = mods.layers.iter().map(|layer| layer.folder.clone()).collect();
+        let layers: Vec<_> = mods.layers.iter().map(|layer| (layer.title(), layer.folder.clone())).collect();
         let entry = match (rom_data::storage_root(), mod_cache::program()) {
             (Ok(root), Some(program)) => mod_cache::Entry::new(&root, &program, &machine.bus.rom, &mods),
             _ => None,
@@ -1126,6 +1126,10 @@ pub fn attach(
                 (AssetPack::decode(&result.pack)?, report)
             }
         };
+        folders = layers.into_iter()
+            .filter(|(title, _)| mods::skipped(&report, title).is_none())
+            .map(|(_, folder)| folder)
+            .collect();
         print!("{report}");
         (Arc::new(pack), report)
     } else if let [path] = paths {

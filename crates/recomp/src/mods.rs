@@ -8,7 +8,7 @@ use crate::mod_names;
 use crate::mod_options::{self, Chosen, ModOption};
 use crate::mod_versions::{self, Need};
 use crate::mod_winners::{self, Winners};
-use gba_core::rom_data::{audio_assets, instrument_assets};
+use gba_core::rom_data::{audio_assets, instrument_assets, new_item_assets::NewItems};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
@@ -798,6 +798,29 @@ fn sort(mut found: Resolved) -> Result<Resolved, String> {
     Ok(found)
 }
 
+/// New item numbers are stored in saves. Keep the first definition as the owner
+/// and allow another mod to edit its fields only through a declared dependency.
+fn claim_new_items<'a>(
+    owners: &mut BTreeMap<usize, &'a str>,
+    manifest: &'a Manifest,
+    items: &NewItems,
+) -> Result<(), Vec<String>> {
+    let numbers = items.numbers();
+    let mut errors = Vec::new();
+    for (number, owner) in numbers.iter().filter_map(|number| owners.get(number).map(|owner| (number, owner))) {
+        if !manifest.requires.iter().any(|need| need.id == *owner) {
+            errors.push(format!("data/new_items.json item {number:04}: {:?} and {owner:?} both define this ID. Use a different ID for a new item, or require {owner:?} to edit its item.", manifest.id));
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    for number in numbers {
+        owners.entry(number).or_insert(&manifest.id);
+    }
+    Ok(())
+}
+
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
 pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
@@ -823,14 +846,16 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 Err(error) => broken = Some(error),
             }
         }
+        let mut item_owners = BTreeMap::new();
         for (at, layer) in mods.layers.iter().enumerate() {
             if broken.is_some() {
                 break;
             }
             // Alone first, so that a mistake is reported with the name of its mod.
-            let check = || {
+            let mut check = || {
                 let edits = asset_files::parse(&contents[at])?;
                 assets::build(dataset, &edits)?;
+                claim_new_items(&mut item_owners, &layer.manifest, &edits.new_items)?;
                 let mut found = manifest_warnings(layer);
                 found.extend(assets::warnings(dataset, &edits));
                 Ok(found)

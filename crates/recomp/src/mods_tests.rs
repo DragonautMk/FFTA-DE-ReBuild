@@ -93,6 +93,26 @@ fn circles_and_repeated_mods_are_refused() {
     assert!(resolve(&[plain.clone(), plain]).unwrap_err().contains("given twice"));
 }
 
+#[test]
+fn new_item_ids_keep_their_owner_through_patches_and_collisions() {
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let patch = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let other = Manifest { after: vec!["base".into()], ..manifest("other") };
+    let items = |json| serde_json::from_value::<NewItems>(json).unwrap();
+    let one = items(serde_json::json!({"items": {"0601": {"name": "Sword"}}}));
+    let two = items(serde_json::json!({"items": {"0601": {"values": {"attack": 9}}, "0602": {"name": "Shield"}}}));
+    let mut owners = BTreeMap::new();
+    claim_new_items(&mut owners, &base, &one).unwrap();
+    // Load order alone does not permit a second claim, even with identical content.
+    let errors = claim_new_items(&mut owners, &other, &one).unwrap_err();
+    assert!(errors[0].contains(r#"item 0601: "other" and "base""#));
+    assert!(claim_new_items(&mut owners, &other, &two).is_err());
+    assert!(!owners.contains_key(&602));
+    claim_new_items(&mut owners, &patch, &two).unwrap();
+    assert_eq!(owners, BTreeMap::from([(601, "base"), (602, "patch")]));
+}
+
 const ORIGINAL: &str = r#"{"schema":"s","items":{"0001":{"price":10,"attack":1},"0002":{"price":20}}}"#;
 fn combine(original: &str, name: &str, mods: &[(&str, &str)]) -> (Option<Value>, Vec<String>) {
     let mods = mods

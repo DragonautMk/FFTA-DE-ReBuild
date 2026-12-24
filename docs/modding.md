@@ -149,6 +149,18 @@ A sword that the shops sell from the start, in `data/new_items.json`, with its p
 It has everything else from item 1, the Short Sword. Choose a number from 601 to 999 that other mods do not use, and keep it, because saves
 remember the number. The file needs `api = 2`. [Fields and limits](asset_pack.md#add-an-item).
 
+When two active mods define the same new item ID independently, the first valid
+mod in load order keeps the ID. The game skips the later mod and any mods that
+require it. `recomp assets check` names both mods and the ID. An explicit list of
+individual mod folders fails on the collision. If both mods are already published,
+use only one until their authors provide compatible versions. Changing an item's
+ID in an update would change what existing saves refer to.
+
+To edit another mod's new item on purpose, include its mod ID in
+[`requires`](#need-another-mod) and supply a valid item entry with the same
+number. Fields then combine by the usual load-order rules. An `after` entry
+only changes load order.
+
 An item `like` a potion, `0362` to `0375`, is a consumable with its own row in the Item menu of battles. `ability` changes what it does:
 `"ability": { "power": 200 }` heals more. [A new consumable](asset_pack.md#a-new-consumable).
 
