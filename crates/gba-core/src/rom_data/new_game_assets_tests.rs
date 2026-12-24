@@ -29,6 +29,7 @@ fn impossible_values_are_reported() {
     for (edit, expected) in [
         (json!({"gil": 100_000_000}), "0 to 99999999"),
         (json!({"items": {"0376": 1}}), "items go from 0001 to 0375"),
+        (json!({"items": {"0602": 1}}), "new items 0601 to 0999 defined by the mod or a required mod"),
         (json!({"items": {"1": 1}}), "items go from"),
         (json!({"items": {"0001": 100}}), "0 to 99"),
     ] {

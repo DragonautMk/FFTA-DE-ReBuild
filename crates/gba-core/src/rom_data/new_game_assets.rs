@@ -52,7 +52,9 @@ pub fn build(edits: &NewGame, added: &BTreeSet<usize>, out: &mut Extension) -> R
             Some(item) => {
                 items.insert(item, count);
             }
-            None => errors.push(format!("items has {key:?}; items go from 0001 to {LAST_ITEM:04}")),
+            None => errors.push(format!(
+                "items has {key:?}; items go from 0001 to {LAST_ITEM:04}, or can be new items 0601 to 0999 defined by the mod or a required mod"
+            )),
         }
     }
     items.retain(|_, count| *count != 0);

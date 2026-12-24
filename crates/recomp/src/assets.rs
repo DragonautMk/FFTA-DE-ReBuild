@@ -967,7 +967,7 @@ fn unknown_items(edits: &FolderEdits) -> Result<Vec<asset_pack::Segment>, Vec<St
         // Missions and treasures give mission items too, and their builders know the last one.
         let new = if place.starts_with("data/battles") { item >= items::RECORD_COUNT } else { new_item_assets::NUMBERS.contains(&item) };
         if new && !added.contains(&item) {
-            errors.push(format!("{place}: data/new_items.json has no item {item:04}"));
+            errors.push(format!("{place}: data/new_items.json has no item {item:04} in this mod or its required mods"));
         }
     };
     let mut fields = |place: String, fields: &record_assets::Edit, start: &str| {

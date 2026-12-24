@@ -54,7 +54,7 @@ ID, report the collision before their data can merge.
   Report how to resolve exhausted ID space or an unsupported reference.
 - [ ] Keep published IDs recorded in saves stable across updates, load order
   changes and mod removal or reinstallation. Verify existing saves on copies
-  before introducing any persistent allocation or migration.
+  before introducing any persistent allocation or migration. See the [save-path audit](MOD_ID_SAVE_AUDIT.md).
 - [ ] Use the same ownership checks in `recomp assets check`, pack builds and
   game startup. Show what blocks a new mod or update in **System > Mods**
   before applying it. If a mod is skipped, leave its assets and dependent

@@ -9,9 +9,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item dependencies resolve transitively, options checked (7ao_iw2d); partial ID inventory.
-- Missing: remaining ID inventory, named cross-mod references, stable saved ownership, UI and Windows.
-- Resume: audit saved item ownership before removal or ID reuse; see MOD_ID_CHECKLIST.md and MOD_ID_INVENTORY.md.
+- Verified: item dependencies and diagnostics (7ao_iw2d, 65bti55t); save-path audit.
+- Missing: remaining ID inventory, named references, saved ownership, UI and Windows.
+- Resume: expose actual item owners in compiled result and report; verify skip, overrides and cache. Save integration stays open.
 
 ### ROMDATA-VIEWER-PALETTE
 

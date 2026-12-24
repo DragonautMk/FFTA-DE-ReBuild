@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-24",
+  "slug": "mod-item-missing-diagnostic",
+  "title": "Clarify references to missing mod items",
+  "kind": "fixed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Missing new-item references identify the supported new-item range and point to the current mod or its required mods. Document the present save and backup ownership limits."
+  ],
+  "validation": [
+    "Three new-game asset tests passed and the EUR e401-d400 CLI rejected an undeclared new item with the new explanation. Unit item-missing-diagnostic-retry-65bti55t passed after the first test used an already declared fixture ID."
+  ],
+  "limitations": [
+    "This does not record item ownership in saves or resolve every asset type. Runtime GUI and Windows remain unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/new_game_assets.rs",
+    "crates/gba-core/src/rom_data/new_game_assets_tests.rs",
+    "crates/recomp/src/assets.rs",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_SAVE_AUDIT.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_SAVE_AUDIT.md"
+  ]
+}
