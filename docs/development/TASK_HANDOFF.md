@@ -9,7 +9,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: rumor PASS (x5r2hdtu, kr3soy43); fixed-ID resolvers use namespace contracts; mod suite 45 PASS, catalog 8 PASS.
+- Verified: rumor PASS (x5r2hdtu, kr3soy43); fixed-ID resolvers and named effect/song/sample allocation use namespace contracts; mod 45, mod_names 12, catalog 8 PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
@@ -232,7 +232,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY.
-- Last verified result: rumor PASS; namespace test/CLI; fixed-ID resolver contract test and 45 mod tests PASS.
+- Last verified result: rumor PASS; namespace test/CLI; fixed-ID/named-allocation contracts, mod 45/mod_names 12/catalog 8 PASS.
 - Remaining work: category integration, IDs/references, saves, UI, Windows.
 - Errors or blockers: play.rs owner; legacy save ownership unknown.
 - Next action: remaining category ID/reference checks/catalog, then MOD-FIXED-REF.

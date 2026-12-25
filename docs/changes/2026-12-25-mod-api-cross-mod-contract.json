@@ -13,7 +13,8 @@
     "The modding and asset-pack contracts document the same checklist and require tests plus index/catalog synchronization for each new API level.",
     "The runtime has an API namespace inventory and recomp mods api-contracts prints declaration, scope, identity, collision and save behavior for known namespaces.",
     "Manifest namespace fields are checked against the runtime inventory, and the mods catalog carries matching namespace contracts.",
-    "Fixed-ID category resolvers consult the registered namespace contract for items, battle units, sprite frames, instruments, dialogue and rumors."
+    "Fixed-ID category resolvers consult the registered namespace contract for items, battle units, sprite frames, instruments, dialogue and rumors.",
+    "Named effect, song and sample allocation consults the registered namespace API contract."
   ],
   "validation": [
     "Reviewed the edited skill and documentation sections.",
@@ -21,6 +22,7 @@
     "recomp mods api-contracts built and completed successfully; CLI output includes the namespace inventory.",
     "The runtime manifest namespace test passed.",
     "The category resolver namespace test passed.",
+    "The allocated-name namespace API test passed.",
     "The mods catalog Python syntax check and all eight index tests passed."
   ],
   "limitations": [
@@ -33,6 +35,7 @@
     "crates/recomp/src/mods_cmd.rs",
     "crates/recomp/src/mods.rs",
     "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/mod_names.rs",
     "docs/development/MOD_ID_CHECKLIST.md",
     "docs/modding.md",
     "docs/asset_pack.md"

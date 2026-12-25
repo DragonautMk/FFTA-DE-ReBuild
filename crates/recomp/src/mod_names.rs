@@ -3,6 +3,7 @@
 //! Rules for authors: docs/modding.md.
 use crate::asset_files::Files;
 use crate::mod_versions;
+use crate::mod_info;
 use gba_core::rom_data::{audio_assets, event_assets, instrument_assets, song_assets};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -287,6 +288,22 @@ pub fn number_scoped(mods: &mut [Files], scopes: Option<&[Scope]>) -> Result<Nam
         return Err((0, vec!["invalid mod dependency context".into()]));
     }
     let found: Vec<_> = mods.iter().map(brought).collect();
+    if let Some(scopes) = scopes {
+        for (owner, (wanted, _)) in found.iter().enumerate() {
+            for (kind, _) in wanted {
+                let namespace = match kind {
+                    Kind::Effect => "effect",
+                    Kind::Song => "song",
+                    Kind::Sample => "sample",
+                };
+                if let Some(contract) = mod_info::api_namespace(namespace) {
+                    if scopes[owner].api < contract.introduced_api {
+                        return Err((owner, vec![format!("{namespace} namespace needs mod API {} or later, but this mod declares {}", contract.introduced_api, scopes[owner].api)]));
+                    }
+                }
+            }
+        }
+    }
     let taken: BTreeSet<(Kind, usize)> = found.iter().flat_map(|(_, numbers)| numbers.iter().copied()).collect();
     let mut free: BTreeMap<Kind, _> =
         KINDS.iter().map(|kind| (*kind, kind.free().into_iter().filter(|number| !taken.contains(&(*kind, *number))).collect::<Vec<_>>().into_iter())).collect();
@@ -695,6 +712,20 @@ mod tests {
         assert!(reasons[0].contains("new effect \"venom\" has no action"));
         let many: Map<String, Value> = (0..18).map(|i| (format!("e{i}"), effect())).collect();
         assert!(problem(&[("data/effects.json", json!({"effects": many}))]).1[0].contains("more than the 17 new effects"));
+    }
+
+    #[test]
+    fn allocated_names_check_their_namespace_api() {
+        let mut mods = [files(&[("data/effects.json", json!({"effects": {"venom": effect()}}))])];
+        let scopes = [Scope {
+            id: "low".into(), api: 0, required: BTreeSet::new(),
+            direct: BTreeSet::new(), defer_dependencies: false,
+        }];
+        let error = match number_scoped(&mut mods, Some(&scopes)) {
+            Err(error) => error,
+            Ok(_) => panic!("low API namespace was accepted"),
+        };
+        assert_eq!(error.1, ["effect namespace needs mod API 1 or later, but this mod declares 0"]);
     }
 
     #[test]
