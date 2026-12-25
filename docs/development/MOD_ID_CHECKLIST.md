@@ -53,6 +53,14 @@ ID, report the collision before their data can merge.
       scope, identity, collision policy and save behavior.
       [Runtime inventory](../../crates/recomp/src/mod_info.rs),
       [CLI](../../crates/recomp/src/mods_cmd.rs).
+- [x] Reconcile the `mod` namespace: strict lowercase/digit/hyphen/underscore
+      IDs, duplicate active-ID refusal, version constraints and load
+      dependencies are already the mod-identity infrastructure. Profiles own
+      separate enabled/mod/winner state. Save-bound mod provenance and
+      long-term UI/update parity remain separate open work.
+      [ID validation](../../crates/recomp/src/mod_versions.rs),
+      [resolution](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
 - [x] Make manifest namespace fields consume the runtime contract:
       `claims.rumors` and `requires_assets` are checked against namespace/API
       registrations; runtime manifest tests cover valid and low-API forms.

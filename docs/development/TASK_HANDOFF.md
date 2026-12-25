@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: mod 50/mod_names 12/catalog 8 PASS. Namespace/new-language/HD/font/animation/event guards PASS.
+- Verified: mod 50/mod_names 12/catalog 8 PASS. Mod namespace reconciled; other namespace guards PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: remaining IDs/references/catalog, then Windows/Wine; save/local namespace details and event-task semantics open.
+- Resume: remaining IDs/references/catalog, then Windows/Wine; save/mod provenance and local namespace details open.
 
 ### ROMDATA-VIEWER-PALETTE
 

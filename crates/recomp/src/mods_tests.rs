@@ -758,6 +758,9 @@ fn category_resolvers_use_namespace_contracts() {
 
     let language = Manifest { id: "low-language".into(), api: 2, ..Default::default() };
     assert_eq!(namespace_contract(&language, "new-language"), Err(vec![String::from("new-language namespace needs mod API 3 or later, but this mod declares 2")]));
+
+    let mod_manifest = Manifest { id: "mod-id".into(), api: 1, ..Default::default() };
+    assert_eq!(namespace_contract(&mod_manifest, "mod"), Ok(()));
 }
 
 #[test]
