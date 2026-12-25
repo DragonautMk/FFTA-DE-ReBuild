@@ -946,6 +946,13 @@ fn namespace_contract(manifest: &Manifest, namespace: &str) -> Result<(), Vec<St
     Ok(())
 }
 
+fn hd_namespace_contract(layer: &Layer) -> Result<(), Vec<String>> {
+    if mod_options::names(&layer.folder).iter().any(|name| name.starts_with("hd/")) {
+        namespace_contract(&layer.manifest, "hd-texture-square")?;
+    }
+    Ok(())
+}
+
 fn new_language_codes(files: &Files) -> BTreeSet<String> {
     files.keys().filter_map(|name| {
         if !asset_files::of_new_language(name) { return None; }
@@ -1936,6 +1943,10 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut contents = Vec::new();
         let mut broken = None;
         for (at, layer) in mods.layers.iter().enumerate() {
+            if let Err(error) = hd_namespace_contract(layer) {
+                broken = Some((at, error));
+                break;
+            }
             match layer.read() {
                 Ok(files) => {
                     if files.keys().any(|name| asset_files::of_new_language(name)) {

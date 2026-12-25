@@ -761,6 +761,16 @@ fn category_resolvers_use_namespace_contracts() {
 }
 
 #[test]
+fn hd_namespace_requires_api_3() {
+    let folder = folders(&[
+        ("hd/mod.toml", "id = \"hd\"\napi = 2\nname = \"HD\"\nversion = \"1\"\ndescription = \"Test\"\n"),
+        ("hd/hd/graphics/portraits/0001.png", "png"),
+    ]);
+    let layer = layer(&folder.path().join("hd"), true).unwrap();
+    assert_eq!(hd_namespace_contract(&layer), Err(vec![String::from("hd-texture-square namespace needs mod API 3 or later, but this mod declares 2")]));
+}
+
+#[test]
 fn new_language_codes_have_one_owner_and_required_overrides() {
     let manifest = |id: &str| Manifest { id: id.into(), api: 3, ..Default::default() };
     let base = manifest("base");

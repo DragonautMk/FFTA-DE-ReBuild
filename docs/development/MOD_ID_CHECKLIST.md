@@ -74,6 +74,14 @@ ID, report the collision before their data can merge.
       options/selected sets and numeric save selection remain open.
       [Runtime block](../../crates/recomp/src/mods.rs),
       [test](../../crates/recomp/src/mods_tests.rs).
+- [x] The `hd-texture-square` namespace block consults API 3 before pack
+      compilation when a mod contains `hd/`. The low-API case is tested.
+      Tile/palette identity and matching-tile ownership are not an asset-ID
+      collision system in this block: existing HD behavior says a later folder
+      wins for a matching tile. Detailed tile/palette claims, option choices
+      and save/pack persistence remain open.
+      [Runtime block](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
 - [x] Synchronize the `ffta-mods` catalog namespace metadata and manifest
       namespace checks with the runtime inventory. The catalog test suite
       covers namespace/API levels and low-API `claims`/`requires_assets`.
@@ -169,8 +177,9 @@ ID, report the collision before their data can merge.
 - [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
       fixed-ID resolvers, named allocations and the new-language block have
       focused tests. Catalog namespace/API checks have a focused test suite.
-      Current remaining namespace work is category ownership/references,
-      new-language selected options/save persistence and other save persistence,
+      HD API 3 also has a focused guard. Current remaining namespace work is
+      category ownership/references, new-language/HD selected options/save
+      persistence and other save persistence,
       not basic API registration.
 - [ ] Test two independent mods with the same local name, two mods that claim
       one fixed ID, and the same number in unrelated asset types or tables.
