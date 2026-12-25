@@ -9,9 +9,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item dependencies and diagnostics (7ao_iw2d, 65bti55t); owner reports (waww9_bq); save-path audit.
+- Verified: item dependency, owner pack and save ledger; qualified effects CLI/cache (223o7n7w, dq9k8piv).
 - Missing: remaining ID inventory, named references, saved ownership, UI and Windows.
-- Resume: design saved ownership across startup, slots and restores; standalone packs lack owner metadata. Keep legacy saves safe.
+- Resume: qualified songs/samples and save integration (startup, slots, backups, consent); legacy owners unknown.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -230,8 +230,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY active.
-- Last verified result: item-owner reports, overrides, skips, winners and cached start PASS (waww9_bq).
+- Last verified result: API 4 qualified effects and cache PASS on Linux (223o7n7w, dq9k8piv).
 - Remaining work: other ID types, named references, saved ownership, UI and Windows.
-- Errors or blockers: standalone packs lack owner metadata; existing saves have unknown owners.
-- Next action: design ownership across save lifecycle without risking old saves.
+- Errors or blockers: legacy packs and saves have unknown owners; play.rs has another owner.
+- Next action: qualified songs/samples; integrate ledger through save routes with explicit consent.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

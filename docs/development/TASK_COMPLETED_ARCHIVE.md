@@ -31825,3 +31825,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: accepted item-owner report reflects skips, overrides, selected winners and cached startup on Linux.
 - Evidence: docs/changes/2026-12-24-mod-item-owner-report.json; unit mod-item-owners-final-waww9_bq.
 - Limits: standalone packs and saves have no recorded ownership; other ID types, UI and Windows remain open.
+
+### MOD-ITEM-OWNER-PACK
+
+- Outcome: completed
+- Verified criteria: version 2 packs carry accepted item owners, version 1 stays readable, and nonempty ownership protects snapshot identity.
+- Evidence: docs/changes/2026-12-25-mod-item-owner-pack.json; unit item-owner-pack-final-retry-ji10q50p.
+- Limits: old packs and saves have unknown ownership; cartridge save enforcement, other IDs, UI and Windows remain open.
+
+### MOD-ITEM-SAVE-LEDGER
+
+- Outcome: completed backend only
+- Verified criteria: byte-bound ownership, conflict handling, unknown provenance, journal recovery, lock and source-aware copy on synthetic saves.
+- Evidence: docs/changes/2026-12-25-mod-item-owner-save-ledger.json; unit owner-ledger-copy-rbh8vx1d.
+- Limits: not connected to gameplay, save slots, backups, restore or consent UI; Windows and non-cooperating writers remain unverified.
+
+### MOD-QUALIFIED-EFFECTS
+
+- Outcome: completed
+- Verified criteria: API 4 named effect references honor required dependency chains, selected options and winners; fresh and cached Linux starts passed.
+- Evidence: docs/changes/2026-12-25-mod-qualified-effects.json; units named-effect-final-223o7n7w and named-effect-cache-dq9k8piv.
+- Limits: songs, samples, overrides, save integration, UI, Windows and gameplay remain open.

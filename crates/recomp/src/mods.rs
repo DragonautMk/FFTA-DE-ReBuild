@@ -266,7 +266,12 @@ pub fn check_new(folder: &Path) -> Result<New, String> {
 fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files::FolderEdits) -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
     let read = || {
         let mut files = [mod_options::read(&layer.folder, &layer.manifest.options, chosen)?];
-        let names = mod_names::number(&mut files).map_err(|(_, reasons)| reasons)?;
+        let scope = mod_names::Scope {
+            id: layer.manifest.id.clone(), api: layer.manifest.api,
+            required: layer.manifest.requires.iter().map(|need| need.id.clone()).collect(),
+            defer_dependencies: true,
+        };
+        let names = mod_names::number_scoped(&mut files, Some(&[scope])).map_err(|(_, reasons)| reasons)?;
         let result = asset_files::parse(&files[0]).and_then(|edits| more(&edits));
         result.map_err(|reasons| reasons.iter().map(|reason| names.explain(0, reason)).collect::<Vec<_>>())
     };
@@ -835,14 +840,8 @@ fn claim_new_items<'a>(
     Ok(())
 }
 
-/// Include the items supplied by required mods when checking a mod's references.
 /// The dependency graph is already sorted and checked by `sort`.
-fn dependency_items(
-    mods: &Resolved,
-    contents: &[Files],
-    at: usize,
-    edits: &mut asset_files::FolderEdits,
-) -> Result<(), Vec<String>> {
+fn dependency_layers(mods: &Resolved, at: usize) -> BTreeSet<usize> {
     let mut needed = BTreeSet::new();
     let mut pending = vec![at];
     while let Some(index) = pending.pop() {
@@ -854,8 +853,18 @@ fn dependency_items(
             }
         }
     }
+    needed
+}
+
+/// Include the items supplied by required mods when checking a mod's references.
+fn dependency_items(
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    edits: &mut asset_files::FolderEdits,
+) -> Result<(), Vec<String>> {
     let mut items = BTreeMap::new();
-    for other in needed {
+    for other in dependency_layers(mods, at) {
         let dependency = asset_files::parse(&contents[other])?;
         items.extend(dependency.new_items.items);
     }
@@ -884,10 +893,26 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             }
         }
         if broken.is_none() {
-            match mod_names::number(&mut contents) {
+            let scopes: Vec<_> = mods.layers.iter().enumerate().map(|(at, layer)| mod_names::Scope {
+                id: layer.manifest.id.clone(), api: layer.manifest.api,
+                required: dependency_layers(&mods, at).into_iter().map(|other| mods.layers[other].manifest.id.clone()).collect(),
+                defer_dependencies: false,
+            }).collect();
+            match mod_names::number_scoped(&mut contents, Some(&scopes)) {
                 Ok(given) => names = given,
                 Err(error) => broken = Some(error),
             }
+        }
+        if broken.is_none() {
+            // Only the two relevant files are needed to see whether a selected
+            // winner removed a definition or its referencing ability.
+            let mut selected: Vec<_> = mods.layers.iter().zip(&contents).map(|(layer, files)| {
+                let files = files.iter().filter(|(name, _)| matches!(name.as_str(), "data/abilities.json" | "data/effects.json"))
+                    .map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
+                (layer.manifest.id.clone(), files)
+            }).collect();
+            mod_winners::settle(&mut selected, &mods.winners);
+            broken = names.selected_effects(&selected);
         }
         let mut item_owners = BTreeMap::new();
         for (at, layer) in mods.layers.iter().enumerate() {
@@ -955,7 +980,10 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     // A selected winner may remove a whole file or entry after claims were checked.
     let present = edits.new_items.numbers();
     result.item_owners.retain(|number, _| present.contains(number));
-    result.pack = assets::build(dataset, &edits).map_err(explain)?;
+    let built = assets::build(dataset, &edits).map_err(explain)?;
+    let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
+    let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
+    result.pack = gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?;
     Ok(result)
 }
 

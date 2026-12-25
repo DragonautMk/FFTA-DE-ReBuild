@@ -65,3 +65,32 @@ the remaining ownership work in [the checklist](MOD_ID_CHECKLIST.md).
 The present audit does not claim that save ownership is enforced. The
 [existing change record](../changes/2026-12-24-mod-new-item-id-collisions.json)
 covers collisions within one active set and its stated Linux tests.
+
+## Save-bound ownership backend
+
+The host backend in `save_item_owners.rs` keeps a separate versioned record
+beside a cartridge save. It binds ownership to the hash of the exact save bytes,
+and stores both the previous and pending associations before publishing new
+bytes. Either association can be recognized after an interrupted write. A
+separate retained lock file coordinates cooperating writers. The backend refuses
+malformed records, unexpected bytes and conflicting known owners. It preserves
+reservations after a mod disappears, including when provenance becomes unknown.
+For copying or restoring from another file, the backend can lock the source and
+publish its byte-bound provenance with the destination. It refuses to replace
+identical bytes with different provenance, because an interrupted write could
+not distinguish the two. A caller must preserve any overwritten destination
+backup together with its ownership separately.
+
+An existing save without a record is unknown, never automatically assigned to
+the currently active mods. The API requires explicit caller consent before
+writing unknown provenance and keeps it unknown afterwards. A new file can be
+known only when its caller can establish that the supplied bytes are new progress.
+An unknown pack similarly requires consent and taints the save's provenance;
+previously known reservations are retained. The API must not be used to claim
+that externally supplied bytes are a new save.
+
+This backend is not connected to gameplay yet. Startup, autosave, slot changes,
+copies, backups, restore, imports and confirmation UI need coordinated integration.
+A writer that ignores the lock can race a publication; future integration must
+guard external changes and refuse stale associations. Older executables do not
+honor the record. These limitations leave the save-protection checklist open.

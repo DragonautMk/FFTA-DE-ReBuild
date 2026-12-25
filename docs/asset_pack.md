@@ -304,8 +304,9 @@ An ability with `"effect_1": "gravity"` and `"effect_2": "recoil"` takes half of
 
 - **Abilities share effects.** `abilities` is a label with the first six that use one, and how many more there are. Effect 0063 is
   the plain damage of 89 abilities, so to change one ability, give it another effect.
-- **New effects get a name** instead of a number, and need all four fields, as above. Only abilities
-  of the same mod can choose it. [How names work](modding.md#new-songs-sounds-and-effects).
+- **New effects get a name** instead of a number, and need all four fields, as above. Abilities
+  in the same mod use the local name; with Mod API 4, a dependent mod can use
+  `mod-id:effect-name`. [How names work](modding.md#new-songs-sounds-and-effects).
   They go to the 17 places that no ability uses: 0209 and 0210, which are empty, and the 15 with an empty label.
 - The animation stays that of the ability, with the words it shows. Abate with another effect still says "Stop".
 - The computer-controlled units judge an ability by its actions, so they should know how to use a new mix. We have not seen it in game.
@@ -2064,8 +2065,26 @@ Little-endian. Implementation: `crates/gba-core/src/asset_pack.rs`.
 | end | 32 | SHA-256 of everything before it; also the pack ID |
 
 Segments are sorted, non-empty and do not overlap. They end at or before guest offset 32 MiB.
-The same edits always give the same file. A pack with a bad checksum, another version or a
+The same edits always give the same file. A pack with a bad checksum, an unsupported version or a
 different ROM is refused.
+
+## Pack file, version 2
+
+Packs compiled from mod folders use version 2. They retain the version 1 fields through
+offset 83, add a 4-byte metadata length at offset 84, and move the segment table to
+offset 88. After the payload, the file stores exactly that many bytes of UTF-8 JSON,
+followed by the checksum of all preceding bytes. The JSON has schema
+`{"schema":1,"items":[[601,"mod-id"]]}`: entries are in increasing item-number order,
+from 601 to 999, with the original defining mod ID. An empty list means no new items;
+a version 1 pack has unknown ownership. A declared override retains the original owner.
+The metadata is limited to 64 KiB and is validated before a pack is accepted.
+
+The reader still accepts version 1. Older versions of the game cannot load version 2
+and require an updated executable. The ownership metadata changes the pack file ID
+without changing guest bytes. When new items are present, their owners are also part
+of snapshot identity: a snapshot from a legacy pack with unknown owners or from a
+different ownership map cannot silently load against the new one. An empty map keeps
+the previous snapshot identity. This metadata alone does not protect cartridge saves.
 
 ## Evidence
 

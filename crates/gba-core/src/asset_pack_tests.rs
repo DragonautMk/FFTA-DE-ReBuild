@@ -24,6 +24,79 @@ fn encoding_is_order_independent_and_round_trips() {
 }
 
 #[test]
+fn ownership_round_trips_and_protects_snapshot_identity() {
+    let segments = vec![segment(EXTENSION_START, &[1, 2, 3])];
+    let rom_hash = Sha256::digest(rom()).into();
+    let v1 = encode(rom_hash, [2; 32], segments.clone()).unwrap();
+    let owners = BTreeMap::from([(601, "sword-mod".to_string()), (999, "armour".to_string())]);
+    let v2 = encode_with_item_owners(rom_hash, [2; 32], segments, &owners).unwrap();
+    let old = AssetPack::decode(&v1).unwrap();
+    let new = AssetPack::decode(&v2).unwrap();
+    assert_eq!(old.item_owners(), None);
+    assert_eq!(new.item_owners(), Some(&owners));
+    assert_eq!(new.file().unwrap(), v2);
+    assert_eq!(old.file().unwrap(), v1);
+    assert_ne!(old.content_sha256, new.content_sha256);
+    assert_eq!(old.byte(EXTENSION_START as usize), new.byte(EXTENSION_START as usize));
+    let mut before = crate::Machine::new(rom());
+    before.bus.set_asset_pack(Some(Arc::new(old))).unwrap();
+    let state = before.save_state().unwrap();
+    let mut after = crate::Machine::new(rom());
+    after.bus.set_asset_pack(Some(Arc::new(new))).unwrap();
+    assert!(after.load_state(&state).unwrap_err().contains("other modified assets"));
+    let owned_state = after.save_state().unwrap();
+    let differently_formatted = encode_raw(rom_hash, [2; 32], vec![segment(EXTENSION_START, &[1, 2, 3])],
+        Some(br#"{ "items": [[601,"sword-mod"], [999,"armour"]], "schema": 1 }"#)).unwrap();
+    let mut same = crate::Machine::new(rom());
+    same.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&differently_formatted).unwrap()))).unwrap();
+    same.load_state(&owned_state).unwrap();
+    let different = BTreeMap::from([(601, "another-mod".to_string()), (999, "armour".to_string())]);
+    let changed = encode_with_item_owners(rom_hash, [2; 32], vec![segment(EXTENSION_START, &[1, 2, 3])], &different).unwrap();
+    let mut incompatible = crate::Machine::new(rom());
+    incompatible.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&changed).unwrap()))).unwrap();
+    assert!(incompatible.load_state(&owned_state).unwrap_err().contains("other modified assets"));
+    let no_items = encode_with_item_owners(rom_hash, [2; 32], vec![segment(EXTENSION_START, &[1, 2, 3])], &BTreeMap::new()).unwrap();
+    let mut unchanged = crate::Machine::new(rom());
+    unchanged.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&no_items).unwrap()))).unwrap();
+    unchanged.load_state(&state).unwrap();
+    let empty = encode_with_item_owners(rom_hash, [2; 32], vec![], &BTreeMap::new()).unwrap();
+    assert_eq!(AssetPack::decode(&empty).unwrap().item_owners(), Some(&BTreeMap::new()));
+    let alternative = encode_raw(rom_hash, [2; 32], vec![], Some(br#"{ "items": [ [ 601, "sword-mod" ] ], "schema": 1 }"#)).unwrap();
+    assert_eq!(AssetPack::decode(&alternative).unwrap().file().unwrap(), alternative);
+}
+
+#[test]
+fn ownership_rejects_bad_schema_order_bounds_and_length() {
+    let owners = BTreeMap::from([(601, "owner".to_string())]);
+    let data = encode_with_item_owners([0; 32], [0; 32], vec![], &owners).unwrap();
+    let invalid = |metadata: &[u8]| {
+        let mut bad = data[..OWNERS_HEADER].to_vec();
+        bad[84..88].copy_from_slice(&(metadata.len() as u32).to_le_bytes());
+        bad.extend_from_slice(metadata);
+        let digest = Sha256::digest(&bad);
+        bad.extend_from_slice(&digest);
+        AssetPack::decode(&bad).unwrap_err()
+    };
+    for metadata in [
+        &br#"{"schema":2,"items":[]}"#[..],
+        &br#"{"schema":1,"items":[[601,"a"],[601,"b"]]}"#[..],
+        &br#"{"schema":1,"items":[[600,"a"]]}"#[..],
+        &br#"{"schema":1,"items":[[601,"bad/id"]]}"#[..],
+        &br#"{"schema":1,"items":[],"unknown":true}"#[..],
+        &br#"not json"#[..],
+    ] {
+        assert!(invalid(metadata).contains("ownership"));
+    }
+    assert!(encode_with_item_owners([0; 32], [0; 32], vec![], &BTreeMap::from([(1000, "owner".into())])).is_err());
+    let mut truncated = data.clone();
+    truncated[84..88].copy_from_slice(&(MAX_OWNERS_BYTES as u32 + 1).to_le_bytes());
+    let end = truncated.len() - DIGEST;
+    let digest = Sha256::digest(&truncated[..end]);
+    truncated[end..].copy_from_slice(&digest);
+    assert!(AssetPack::decode(&truncated).unwrap_err().contains("size limit"));
+}
+
+#[test]
 fn bad_packs_are_refused() {
     let error = |segments| encode([0; 32], [0; 32], segments).unwrap_err();
     assert!(error(vec![segment(0, &[1, 2]), segment(1, &[3])]).contains("out of order"));

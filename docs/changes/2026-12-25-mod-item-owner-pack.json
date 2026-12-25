@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-item-owner-pack",
+  "title": "Carry item ownership in compiled packs",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Store the accepted new-item owner map in version 2 asset packs, including empty maps. Read version 1 as unknown and preserve original metadata bytes on pack copies.",
+    "Use nonempty item ownership in snapshot identity so a snapshot cannot silently change the defining mod when guest bytes match."
+  ],
+  "validation": [
+    "Linux: 7 asset-pack tests passed, including legacy packs, metadata validation and snapshots. CLI build, skipped/dependent mods, selected winners, fresh/cached startup and standalone pack metadata passed on EUR e401-d400 (item-owner-pack-final-retry-ji10q50p).",
+    "108 focused mod tests passed, 45 ignored before the subsequent snapshot-identity-only change (item-owner-pack-retry-8c5xgsvo)."
+  ],
+  "limitations": [
+    "Existing version 1 packs have unknown item owners; version 2 packs require a compatible executable. Cartridge-save ownership enforcement, other ID types, UI, Windows and AndroidPort are not validated."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/asset_pack_tests.rs",
+    "crates/recomp/src/mods.rs",
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

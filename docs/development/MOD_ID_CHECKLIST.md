@@ -23,6 +23,14 @@ ID, report the collision before their data can merge.
 - [x] Report accepted new item owners for mod folders, preserving the original
   owner through overrides and excluding items removed by a selected winner.
   [Linux validation](../changes/2026-12-24-mod-item-owner-report.json).
+- [x] Carry those item owners in a standalone pack and distinguish a known
+  empty map from unknown ownership in a legacy pack. Tie modified snapshots
+  to nonempty ownership maps.
+  [Linux validation](../changes/2026-12-25-mod-item-owner-pack.json).
+- [x] Allow an ability to reference a named effect from a required mod,
+  including a transitive dependency, with API 4. Check selected choices and
+  chosen winners before using it.
+  [Linux validation](../changes/2026-12-25-mod-qualified-effects.json).
 
 ## Define ownership and references
 

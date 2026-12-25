@@ -4,7 +4,7 @@ Status on December 17, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and the release after it for level 3. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3 and 4. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
 1.3.0: a mod that loads today keeps loading in later versions.
 
 ## What you can change
@@ -159,8 +159,10 @@ ID in an update would change what existing saves refer to.
 The check, pack build and game startup reports for mod folders list each accepted new item as
 `New item 0601: owner mod-id`. The owner is the first valid defining mod; a
 dependent override does not become the owner. Skipped and disabled mods are not
-listed as owners. This report describes the current set of mods; it is not
-embedded in a standalone pack and does not record or protect ownership in a save.
+listed as owners. The compiled pack carries the same ownership map, including
+when it is empty; older packs have unknown ownership. The map does not record
+or protect ownership in a save. Packs with this metadata require a version of
+the game that supports [pack format 2](asset_pack.md#pack-file-version-2).
 
 To edit another mod's new item on purpose, include its mod ID in
 [`requires`](#need-another-mod) and supply a valid item entry with the same
@@ -361,7 +363,16 @@ choose it by that name in `data/battles.json`:
 - A name begins with a letter and has `a-z`, `0-9`, `-` and `_`.
 - The game chooses a free number for each name when it puts the mods together, so two mods can both have a `night-market`.
   `recomp assets check` prints the numbers.
-- A name counts only inside its own mod. Other mods cannot choose it.
+- Unqualified names belong to their own mod. For an effect from another mod,
+  use `mod-id:effect-name` in an ability's `effect_1` through `effect_4` and
+  declare `api = 4`. The defining mod must be in the `requires` dependency
+  graph; `after` alone is not enough. For example, `base-effects:venom` refers
+  to `venom` in `base-effects`, even if another mod has its own `venom`.
+  If the dependency or effect is missing for the selected choices, including
+  when a chosen winner removes the effect, the referencing mod is skipped with
+  a reason. Installation checks syntax first;
+  the complete dependency and choice checks run when the mods are combined.
+  Qualified references do not yet apply to songs, samples or effect overrides.
 - All active mods together can have 55 new songs and 17 new effects. The mod that goes over is skipped, with the reason.
 - New instruments have numbers instead, because MIDI files name them by number. If two mods bring different instruments with the same new number in
   `songs`, the later mod gets another free number by itself, in its songs too. It replaces the instrument instead if its `mod.toml` names the other mod in
@@ -775,7 +786,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This version has level 3, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This version has level 4, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 | Level | What it brought |
@@ -783,6 +794,7 @@ It rises when the files or `mod.toml` gain something new.
 | 1, from release 1.3.0 | Everything in this guide except what follows |
 | 2, from release 1.4.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), and [`data/new_items.json`](#a-new-item), in the area `items` |
 | 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts`; [HD pictures](asset_pack.md#hd-pictures): the folder `hd/` and the area `hd_pictures` |
+| 4 | Dependency-qualified [effect references](#new-songs-sounds-and-effects) in abilities |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

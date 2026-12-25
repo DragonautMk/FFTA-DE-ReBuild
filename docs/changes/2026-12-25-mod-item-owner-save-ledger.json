@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-item-owner-save-ledger",
+  "title": "Prepare transactional item ownership records for saves",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Add a save-bound ownership backend that retains item reservations across removals, validates conflicts and distinguishes known from unknown provenance.",
+    "Journal previous and pending ownership against exact save bytes, coordinate cooperating writers and refuse invalid or mismatched records. Copy from another locked save with source provenance and reject ambiguous same-byte replacements."
+  ],
+  "validation": [
+    "Seven focused Rust tests passed on Linux with synthetic saves. They cover conflict, legacy and unknown ownership, interrupted update and copy, malformed records, stale bytes, ambiguous copies and lock contention (owner-ledger-copy-rbh8vx1d)."
+  ],
+  "limitations": [
+    "The backend is not connected to gameplay, autosave, slot selection, backups, restore or consent UI; cartridge saves remain unprotected. Windows behavior and non-cooperating writers are unverified."
+  ],
+  "files": [
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/save_item_owners.rs",
+    "crates/recomp/src/save_item_owners_tests.rs",
+    "docs/development/MOD_ID_SAVE_AUDIT.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

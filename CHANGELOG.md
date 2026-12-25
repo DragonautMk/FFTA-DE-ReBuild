@@ -5,6 +5,9 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-25 — Allow qualified effect references across required mods ([record](docs/changes/2026-12-25-mod-qualified-effects.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Prepare transactional item ownership records for saves ([record](docs/changes/2026-12-25-mod-item-owner-save-ledger.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Carry item ownership in compiled packs ([record](docs/changes/2026-12-25-mod-item-owner-pack.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Reject conflicting new item IDs in mods ([record](docs/changes/2026-12-24-mod-new-item-id-collisions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Report ownership of active new item IDs ([record](docs/changes/2026-12-24-mod-item-owner-report.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Clarify references to missing mod items ([record](docs/changes/2026-12-24-mod-item-missing-diagnostic.json), [details](docs/changelog/2026-12.md))

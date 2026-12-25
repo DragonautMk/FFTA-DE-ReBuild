@@ -133,6 +133,22 @@ fn item_references_see_only_required_mods_and_their_dependencies() {
     assert_eq!(edits.new_items.numbers(), BTreeSet::from([601, 603]));
 }
 
+#[test]
+fn qualified_effect_install_check_defers_dependency_contents() {
+    let ability = r#"{"schema":"ffta-abilities-1","abilities":{"0005":{"effect_1":"base:venom"}}}"#;
+    let folder = folders(&[
+        ("user/mod.toml", "id = \"user\"\napi = 4\nrequires = [\"base\"]"),
+        ("user/data/abilities.json", ability),
+        ("old/mod.toml", "id = \"old\"\napi = 3\nrequires = [\"base\"]"),
+        ("old/data/abilities.json", ability),
+        ("unrelated/mod.toml", "id = \"unrelated\"\napi = 4"),
+        ("unrelated/data/abilities.json", ability),
+    ]);
+    assert!(check_new(&folder.path().join("user")).is_ok());
+    assert!(check_new(&folder.path().join("old")).err().unwrap().contains("API 4"));
+    assert!(check_new(&folder.path().join("unrelated")).err().unwrap().contains("without a required mod"));
+}
+
 const ORIGINAL: &str = r#"{"schema":"s","items":{"0001":{"price":10,"attack":1},"0002":{"price":20}}}"#;
 fn combine(original: &str, name: &str, mods: &[(&str, &str)]) -> (Option<Value>, Vec<String>) {
     let mods = mods

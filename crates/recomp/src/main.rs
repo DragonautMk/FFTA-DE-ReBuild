@@ -25,6 +25,9 @@ mod mod_options;
 mod mod_pace;
 mod mod_plan;
 mod mod_progress;
+// Used by the pending cartridge-save ownership integration.
+#[allow(dead_code)]
+mod save_item_owners;
 mod mod_versions;
 mod mod_winners;
 mod mod_archive;

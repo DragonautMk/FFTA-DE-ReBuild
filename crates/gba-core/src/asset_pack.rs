@@ -2,16 +2,22 @@
 //! serves ahead of the decoded dataset and the cartridge image. Layout and rules:
 //! docs/asset_pack.md.
 use sha2::{Digest, Sha256};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const MAGIC: &[u8; 8] = b"FFTAPACK";
 pub const VERSION: u32 = 1;
+/// Adds item ownership metadata; version 1 remains readable.
+pub const OWNERS_VERSION: u32 = 2;
 /// Guest ROM offset where relocated data starts. The cartridge ends here; the bus decodes
 /// up to [`GUEST_END`].
 pub const EXTENSION_START: u32 = 0x0100_0000;
 pub const GUEST_END: u32 = 0x0200_0000;
 pub const MAX_PACK_BYTES: usize = 64 * 1024 * 1024;
 const HEADER: usize = 8 + 4 + 32 + 32 + 4 + 4;
+const OWNERS_HEADER: usize = HEADER + 4;
+const MAX_OWNERS_BYTES: usize = 64 * 1024;
 const SEGMENT: usize = 12;
 const DIGEST: usize = 32;
 const PAGE_SHIFT: u32 = 12;
@@ -90,6 +96,8 @@ pub struct AssetPack {
     dataset_sha256: [u8; 32],
     id: String,
     content_sha256: [u8; 32],
+    item_owners: Option<BTreeMap<usize, String>>,
+    ownership_bytes: Option<Vec<u8>>,
     spans: Vec<Span>,
     payload: Vec<u8>,
     pages: Box<[u64; PAGE_WORDS]>,
@@ -102,21 +110,81 @@ pub struct AssetPack {
 pub fn encode(
     rom_sha256: [u8; 32],
     dataset_sha256: [u8; 32],
-    mut segments: Vec<Segment>,
+    segments: Vec<Segment>,
 ) -> Result<Vec<u8>, String> {
+    encode_inner(rom_sha256, dataset_sha256, segments, None)
+}
+
+/// A complete map, including an empty one, distinguishes known ownership from a legacy pack.
+pub fn encode_with_item_owners(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    owners: &BTreeMap<usize, String>,
+) -> Result<Vec<u8>, String> {
+    encode_inner(rom_sha256, dataset_sha256, segments, Some(owners))
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ownership {
+    schema: u32,
+    items: Vec<(usize, String)>,
+}
+
+fn validate_owners(owners: &[(usize, String)]) -> Result<(), String> {
+    let mut previous = 600;
+    for (number, id) in owners {
+        if *number <= previous || *number > 999 || id.is_empty() || id.len() > 64
+            || !id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'_')
+            || id.starts_with(['-', '_'])
+        {
+            return Err("Asset pack has invalid item ownership".into());
+        }
+        previous = *number;
+    }
+    Ok(())
+}
+
+fn encode_inner(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    owners: Option<&BTreeMap<usize, String>>,
+) -> Result<Vec<u8>, String> {
+    let metadata = owners.map(|owners| {
+        let items: Vec<_> = owners.iter().map(|(number, owner)| (*number, owner.clone())).collect();
+        validate_owners(&items)?;
+        serde_json::to_vec(&Ownership { schema: 1, items }).map_err(|e| e.to_string())
+    }).transpose()?;
+    encode_raw(rom_sha256, dataset_sha256, segments, metadata.as_deref())
+}
+
+fn encode_raw(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    mut segments: Vec<Segment>,
+    metadata: Option<&[u8]>,
+) -> Result<Vec<u8>, String> {
+    if metadata.is_some_and(|bytes| bytes.len() > MAX_OWNERS_BYTES) {
+        return Err("Asset pack item ownership exceeds the size limit".into());
+    }
     segments.sort_by_key(|s| s.offset);
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&VERSION.to_le_bytes());
+    out.extend_from_slice(&if metadata.is_some() { OWNERS_VERSION } else { VERSION }.to_le_bytes());
     out.extend_from_slice(&rom_sha256);
     out.extend_from_slice(&dataset_sha256);
     out.extend_from_slice(&(segments.len() as u32).to_le_bytes());
     let total: usize = segments.iter().map(|s| s.bytes.len()).sum();
-    let size = HEADER + segments.len() * SEGMENT + total + DIGEST;
+    let size = HEADER + segments.len() * SEGMENT + total + DIGEST + metadata.map_or(0, |bytes| 4 + bytes.len());
     if size > MAX_PACK_BYTES {
         return Err(format!("Asset pack would take {size} bytes; the limit is {MAX_PACK_BYTES}"));
     }
     out.extend_from_slice(&(total as u32).to_le_bytes());
+    if let Some(bytes) = metadata {
+        out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+    }
     let mut start = 0u32;
     for segment in &segments {
         for value in [segment.offset, segment.bytes.len() as u32, start] {
@@ -126,6 +194,9 @@ pub fn encode(
     }
     for segment in &segments {
         out.extend_from_slice(&segment.bytes);
+    }
+    if let Some(bytes) = metadata {
+        out.extend_from_slice(bytes);
     }
     let digest = Sha256::digest(&out);
     out.extend_from_slice(&digest);
@@ -143,8 +214,9 @@ impl AssetPack {
             return Err("Asset pack exceeds the size limit".into());
         }
         let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
-        if word(8) != VERSION {
-            return Err(format!("Asset pack version {} is not supported; rebuild it", word(8)));
+        let version = word(8);
+        if version != VERSION && version != OWNERS_VERSION {
+            return Err(format!("Asset pack version {version} is not supported; rebuild it"));
         }
         let body = &data[..data.len() - DIGEST];
         let digest = Sha256::digest(body);
@@ -152,16 +224,28 @@ impl AssetPack {
             return Err("Asset pack is damaged (checksum mismatch)".into());
         }
         let (count, total) = (word(76) as usize, word(80) as usize);
+        let (header, metadata_len) = if version == OWNERS_VERSION {
+            if body.len() < OWNERS_HEADER { return Err("Asset pack metadata length is missing".into()); }
+            (OWNERS_HEADER, word(84) as usize)
+        } else { (HEADER, 0) };
+        if metadata_len > MAX_OWNERS_BYTES { return Err("Asset pack item ownership exceeds the size limit".into()); }
         let payload_at = count
             .checked_mul(SEGMENT)
-            .and_then(|n| n.checked_add(HEADER))
-            .filter(|&at| at.checked_add(total) == Some(body.len()))
+            .and_then(|n| n.checked_add(header))
+            .filter(|&at| at.checked_add(total).and_then(|end| end.checked_add(metadata_len)) == Some(body.len()))
             .ok_or("Asset pack length does not match its segment table")?;
+        let payload_end = payload_at + total;
+        let item_owners: Option<BTreeMap<usize, String>> = if version == OWNERS_VERSION {
+            let metadata: Ownership = serde_json::from_slice(&body[payload_end..]).map_err(|e| format!("Invalid asset pack item ownership: {e}"))?;
+            if metadata.schema != 1 { return Err(format!("Unsupported asset pack item ownership schema {}", metadata.schema)); }
+            validate_owners(&metadata.items)?;
+            Some(metadata.items.into_iter().collect())
+        } else { None };
         let mut pages = Box::new([0u64; PAGE_WORDS]);
         let mut spans = Vec::with_capacity(count);
         let (mut next_offset, mut next_start) = (0u32, 0u32);
         for i in 0..count {
-            let at = HEADER + i * SEGMENT;
+            let at = header + i * SEGMENT;
             let span = Span { offset: word(at), length: word(at + 4), start: word(at + 8) };
             let end = span.offset.checked_add(span.length).filter(|&end| end <= GUEST_END);
             let (Some(end), true, true, true) = (
@@ -182,6 +266,18 @@ impl AssetPack {
         if next_start as usize != total {
             return Err("Asset pack payload does not match its segments".into());
         }
+        // A state may contain item IDs even if the same guest bytes are supplied by
+        // another mod. Include semantic ownership, not its JSON formatting.
+        let mut content = Sha256::new();
+        content.update(&body[header..payload_end]);
+        if let Some(owners) = item_owners.as_ref().filter(|owners| !owners.is_empty()) {
+            content.update(b"\0FFTAPACK-ITEM-OWNERS-v1\0");
+            for (number, owner) in owners {
+                content.update((*number as u16).to_le_bytes());
+                content.update([owner.len() as u8]);
+                content.update(owner.as_bytes());
+            }
+        }
         let changes = |at: u32| spans.iter().any(|span| (span.offset..span.offset + span.length).contains(&at));
         let interpreted = INTERPRETED.into_iter().filter(|(at, _)| changes(*at)).map(|(_, function)| function).collect();
         Ok(Self {
@@ -189,9 +285,11 @@ impl AssetPack {
             rom_sha256: data[12..44].try_into().unwrap(),
             dataset_sha256: data[44..76].try_into().unwrap(),
             id: digest.iter().map(|b| format!("{b:02x}")).collect(),
-            content_sha256: Sha256::digest(&body[HEADER..]).into(),
+            content_sha256: content.finalize().into(),
+            item_owners,
+            ownership_bytes: (version == OWNERS_VERSION).then(|| body[payload_end..].to_vec()),
             spans,
-            payload: body[payload_at..].to_vec(),
+            payload: body[payload_at..payload_end].to_vec(),
             pages,
             bytes_read: AtomicU64::new(0),
         })
@@ -200,8 +298,11 @@ impl AssetPack {
     /// The file this pack was read from.
     pub fn file(&self) -> Result<Vec<u8>, String> {
         let segments = self.segments().map(|(offset, bytes)| Segment { offset, bytes: bytes.to_vec() });
-        encode(self.rom_sha256, self.dataset_sha256, segments.collect())
+        encode_raw(self.rom_sha256, self.dataset_sha256, segments.collect(), self.ownership_bytes.as_deref())
     }
+
+    /// `None` means the pack predates ownership records; an empty map is known empty.
+    pub fn item_owners(&self) -> Option<&BTreeMap<usize, String>> { self.item_owners.as_ref() }
 
     /// SHA-256 of the whole pack; identifies the file in logs and caches.
     pub fn id(&self) -> &str {
@@ -259,13 +360,13 @@ impl AssetPack {
 
 impl crate::MemMap {
     /// What a snapshot of this machine depends on: the ROM, plus the bytes served by an
-    /// active pack. Guest RAM can point at relocated assets, so a snapshot is only valid
-    /// where those bytes exist. A pack without changes counts as no pack, and dataset or
-    /// tool revisions that build the same bytes keep the same identity.
+    /// active pack. Guest RAM can point at relocated assets, and saved item IDs need the
+    /// same owners. A pack without segments or owners counts as no pack; dataset or
+    /// tool revisions with the same bytes and owners keep the same identity.
     pub(crate) fn snapshot_identity(&self) -> [u8; 32] {
         let rom = Sha256::digest(&self.rom);
         match &self.asset_pack {
-            Some(pack) if !pack.spans.is_empty() => {
+            Some(pack) if !pack.spans.is_empty() || pack.item_owners.as_ref().is_some_and(|owners| !owners.is_empty()) => {
                 Sha256::new().chain_update(rom).chain_update(pack.content_sha256).finalize().into()
             }
             _ => rom.into(),

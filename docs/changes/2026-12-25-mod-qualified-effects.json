@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-qualified-effects",
+  "title": "Allow qualified effect references across required mods",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Mod API 4 allows abilities to refer to named effects from direct or transitive required mods as mod-id:effect-name. Local names retain their existing scope; installation defers dependency content checks until compilation.",
+    "Skip referencing mods when the selected dependency, effect or winning value does not supply the effect; preserve explicit diagnostics for old API and undeclared dependencies."
+  ],
+  "validation": [
+    "110 focused Rust tests passed (45 ignored), and Linux EUR CLI cases covered transitive dependencies, colliding local names, pack equivalence, missing or disabled dependencies, API gate, options and selected winners (named-effect-final-223o7n7w).",
+    "Linux headless fresh and confirmed cached startups passed; removing the required effect invalidated the cache and skipped its user (named-effect-cache-dq9k8piv)."
+  ],
+  "limitations": [
+    "Qualified cross-mod references for songs, samples and effect overrides remain unsupported. Cartridge save ownership integration, UI preview, native Windows and real gameplay remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mod_names.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

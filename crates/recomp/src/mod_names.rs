@@ -2,6 +2,7 @@
 //! chosen when the mods are put together, so that two mods never want the same one.
 //! Rules for authors: docs/modding.md.
 use crate::asset_files::Files;
+use crate::mod_versions;
 use gba_core::rom_data::{audio_assets, event_assets, instrument_assets, song_assets};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,6 +10,15 @@ use std::collections::{BTreeMap, BTreeSet};
 const EFFECTS_FILE: &str = "data/effects.json";
 const EFFECT_FIELDS: [&str; 4] = ["target", "action", "chance", "amount"];
 const INTRO: &str = "_intro";
+
+/// Identity and dependency visibility for one selected mod layer.
+pub struct Scope {
+    pub id: String,
+    pub api: i64,
+    pub required: BTreeSet<String>,
+    /// Installation checks cannot inspect the dependency's selected files yet.
+    pub defer_dependencies: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
@@ -93,16 +103,27 @@ struct Given {
 
 /// The number of each name, by the place of its mod.
 #[derive(Default)]
-pub struct Names(Vec<Given>);
+pub struct Names {
+    given: Vec<Given>,
+    effect_refs: Vec<EffectRef>,
+}
+
+struct EffectRef {
+    consumer: usize,
+    owner: usize,
+    number: usize,
+    name: String,
+    pointer: String,
+}
 
 impl Names {
     fn find(&self, owner: usize, kind: Kind, name: &str) -> Option<usize> {
-        self.0.iter().find(|given| (given.owner, given.kind, given.name.as_str()) == (owner, kind, name)).map(|given| given.number)
+        self.given.iter().find(|given| (given.owner, given.kind, given.name.as_str()) == (owner, kind, name)).map(|given| given.number)
     }
     /// Put the author's names back in a message about one mod.
     pub fn explain(&self, owner: usize, text: &str) -> String {
         let mut text = text.to_string();
-        for given in self.0.iter().filter(|given| given.owner == owner) {
+        for given in self.given.iter().filter(|given| given.owner == owner) {
             let place = given.kind.place();
             text = text.replace(&format!("{place}{:04}", given.number), &format!("{place}{}", given.name));
         }
@@ -111,7 +132,23 @@ impl Names {
     /// What each name became, for authors.
     pub fn list(&self, owner: usize) -> Vec<String> {
         let one = |given: &Given| format!("{} {:?} is number {:04}", given.kind.word(), given.name, given.number);
-        self.0.iter().filter(|given| given.owner == owner).map(one).collect()
+        self.given.iter().filter(|given| given.owner == owner).map(one).collect()
+    }
+
+    /// Check the selected values after winner choices have been applied.
+    pub fn selected_effects(&self, files: &[(String, Files)]) -> Option<(usize, Vec<String>)> {
+        for reference in &self.effect_refs {
+            let Some((_, consumer)) = files.get(reference.consumer) else { continue };
+            let used = consumer.get("data/abilities.json").and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+                .and_then(|value| value.pointer(&reference.pointer).and_then(Value::as_u64)) == Some(reference.number as u64);
+            if !used { continue; }
+            let supplied = files.get(reference.owner).and_then(|(_, files)| effects(files))
+                .is_some_and(|effects| effects.contains_key(&format!("{:04}", reference.number)));
+            if !supplied {
+                return Some((reference.consumer, vec![format!("data/abilities.json: required effect {:?} was removed by the selected winner", reference.name)]));
+            }
+        }
+        None
     }
 }
 
@@ -131,7 +168,15 @@ fn brought(files: &Files) -> (BTreeSet<(Kind, String)>, BTreeSet<(Kind, usize)>)
 
 /// Give a number to everything that the mods call by a name, in their order. On an error, the
 /// place of the mod and what is wrong with it.
+#[cfg(test)]
 pub fn number(mods: &mut [Files]) -> Result<Names, (usize, Vec<String>)> {
+    number_scoped(mods, None)
+}
+
+pub fn number_scoped(mods: &mut [Files], scopes: Option<&[Scope]>) -> Result<Names, (usize, Vec<String>)> {
+    if scopes.is_some_and(|scopes| scopes.len() != mods.len()) {
+        return Err((0, vec!["invalid mod dependency context".into()]));
+    }
     let found: Vec<_> = mods.iter().map(brought).collect();
     let taken: BTreeSet<(Kind, usize)> = found.iter().flat_map(|(_, numbers)| numbers.iter().copied()).collect();
     let mut free: BTreeMap<Kind, _> =
@@ -142,20 +187,22 @@ pub fn number(mods: &mut [Files]) -> Result<Names, (usize, Vec<String>)> {
             let Some(number) = free.get_mut(&kind).and_then(Iterator::next) else {
                 return Err((owner, vec![format!("the active mods have more than the {} new {}s that the game can hold; turn one off", kind.free().len(), kind.word())]));
             };
-            names.0.push(Given { owner, kind, name, number });
+            names.given.push(Given { owner, kind, name, number });
         }
     }
+    let mut effect_refs = Vec::new();
     for (owner, files) in mods.iter_mut().enumerate() {
         let mut errors = Vec::new();
-        *files = std::mem::take(files).into_iter().map(|(file, bytes)| rewrite(&names, owner, file, bytes, &mut errors)).collect();
+        *files = std::mem::take(files).into_iter().map(|(file, bytes)| rewrite(&names, scopes, owner, file, bytes, &mut errors, &mut effect_refs)).collect();
         if !errors.is_empty() {
             return Err((owner, errors));
         }
     }
+    names.effect_refs = effect_refs;
     Ok(names)
 }
 
-fn rewrite(names: &Names, owner: usize, file: String, bytes: Vec<u8>, errors: &mut Vec<String>) -> (String, Vec<u8>) {
+fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, bytes: Vec<u8>, errors: &mut Vec<String>, effect_refs: &mut Vec<EffectRef>) -> (String, Vec<u8>) {
     if let Some((kind, name, rest)) = sound_file(&file) {
         let number = names.find(owner, kind, name);
         return (number.map_or(file.clone(), |number| format!("{}{number:04}{rest}", kind.place())), bytes);
@@ -168,14 +215,55 @@ fn rewrite(names: &Names, owner: usize, file: String, bytes: Vec<u8>, errors: &m
     let Ok(mut content) = serde_json::from_slice::<Value>(&bytes) else { return (file, bytes) };
     let mut changed = false;
     if let Some((kind, fields)) = fields {
-        let mut replace = |field: &str, value: &mut Value| {
+        let mut replace = |field: &str, value: &mut Value, pointer: &str| {
             let Some(name) = value.as_str() else { return };
+            if kind == Kind::Effect && name.contains(':') {
+                let Some(scope) = scopes.and_then(|scopes| scopes.get(owner)) else {
+                    errors.push(format!("{file}: {field} uses a qualified effect without dependency context"));
+                    return;
+                };
+                let Some((id, local)) = name.split_once(':').filter(|(id, local)| mod_versions::check_id(id).is_ok() && is_name(local)) else {
+                    errors.push(format!("{file}: {field} has invalid effect reference {name:?}; use mod-id:effect-name"));
+                    return;
+                };
+                if scope.api < 4 {
+                    errors.push(format!("{file}: {field} uses {name:?}; qualified effects need mod API 4"));
+                    return;
+                }
+                if id == scope.id {
+                    errors.push(format!("{file}: {field} names this mod; use the local effect name {local:?}"));
+                    return;
+                }
+                if scope.defer_dependencies {
+                    if scope.required.is_empty() {
+                        errors.push(format!("{file}: {field} uses {name:?} without a required mod"));
+                    } else {
+                        // This pass checks syntax only; active choices and dependencies are checked when compiled.
+                        (*value, changed) = (209.into(), true);
+                    }
+                    return;
+                }
+                if !scope.required.contains(id) {
+                    errors.push(format!("{file}: {field} uses {name:?}, but {id:?} is not a required dependency"));
+                    return;
+                }
+                let target = scopes.and_then(|scopes| scopes.iter().position(|other| other.id == id));
+                let number = target.and_then(|at| names.find(at, kind, local));
+                match (target, number) {
+                    (Some(target), Some(number)) => {
+                        effect_refs.push(EffectRef { consumer: owner, owner: target, number, name: name.into(), pointer: pointer.into() });
+                        (*value, changed) = (number.into(), true);
+                    }
+                    _ => errors.push(format!("{file}: {field} uses {name:?}, but the required mod does not supply that effect in its selected choices")),
+                }
+                return;
+            }
             match names.find(owner, kind, name) {
                 Some(number) => (*value, changed) = (number.into(), true),
                 None => errors.push(format!("{file}: {field} is {name:?}, but this mod has no {} with that name", kind.word())),
             }
         };
-        visit(&mut content, fields, &mut replace);
+        visit_paths(&mut content, fields, "", &mut replace);
     } else if let Some(effects) = content.get_mut("effects").and_then(Value::as_object_mut) {
         *effects = std::mem::take(effects)
             .into_iter()
@@ -281,6 +369,25 @@ fn visit(value: &mut Value, fields: &[&str], act: &mut impl FnMut(&str, &mut Val
     }
 }
 
+fn visit_paths(value: &mut Value, fields: &[&str], path: &str, act: &mut impl FnMut(&str, &mut Value, &str)) {
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                let part = key.replace('~', "~0").replace('/', "~1");
+                let next = format!("{path}/{part}");
+                if fields.contains(&key.as_str()) { act(key, value, &next); }
+                visit_paths(value, fields, &next, act);
+            }
+        }
+        Value::Array(values) => {
+            for (index, value) in values.iter_mut().enumerate() {
+                visit_paths(value, fields, &format!("{path}/{index}"), act);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,6 +474,45 @@ mod tests {
         assert!(reasons[0].contains("new effect \"venom\" has no action"));
         let many: Map<String, Value> = (0..18).map(|i| (format!("e{i}"), effect())).collect();
         assert!(problem(&[("data/effects.json", json!({"effects": many}))]).1[0].contains("more than the 17 new effects"));
+    }
+
+    #[test]
+    fn qualified_effects_use_the_declared_dependency_and_its_own_name() {
+        let scope = |id: &str, required: &[&str], api| Scope {
+            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+        };
+        let effect_file = |name: &str| files(&[("data/effects.json", json!({"effects": {(name): effect()}}))]);
+        let ability = |name: &str| files(&[("data/abilities.json", json!({"abilities": {"0005": {"effect_1": name}}}))]);
+        let scopes = [scope("base", &[], 3), scope("other", &[], 3), scope("user", &["base"], 4)];
+        let mut mods = [effect_file("venom"), effect_file("venom"), ability("base:venom")];
+        number_scoped(&mut mods, Some(&scopes)).unwrap();
+        assert_eq!(read(&mods[2], "data/abilities.json")["abilities"]["0005"]["effect_1"], 209);
+        assert!(read(&mods[1], "data/effects.json")["effects"].get("0210").is_some());
+
+        let problem = |reference: &str, api, required: &[&str]| {
+            let mut mods = [effect_file("venom"), effect_file("venom"), ability(reference)];
+            let scopes = [scope("base", &[], 3), scope("other", &[], 3), scope("user", required, api)];
+            number_scoped(&mut mods, Some(&scopes)).err().unwrap().1.join(" ")
+        };
+        assert!(problem("base:venom", 3, &["base"]).contains("API 4"));
+        assert!(problem("other:venom", 4, &["base"]).contains("not a required dependency"));
+        assert!(problem("base:missing", 4, &["base"]).contains("does not supply"));
+        assert!(problem("base:BAD", 4, &["base"]).contains("invalid effect reference"));
+        assert!(problem("user:venom", 4, &["base"]).contains("local effect name"));
+        assert!(problem("venom", 4, &["base"]).contains("this mod has no effect"));
+
+        let mut mods = [effect_file("venom"), effect_file("venom"), ability("base:venom")];
+        let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
+        let mut selected: Vec<_> = ["base", "other", "user"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();
+        assert!(names.selected_effects(&selected).is_none());
+        selected[0].1.remove("data/effects.json");
+        assert!(names.selected_effects(&selected).unwrap().1[0].contains("removed by the selected winner"));
+        // A different field with the same numeric value does not keep the
+        // qualified reference alive after the player selects another winner.
+        selected[2].1.insert("data/abilities.json".into(), json!({"abilities": {"0005": {"effect_2": 209}}}).to_string().into_bytes());
+        assert!(names.selected_effects(&selected).is_none());
+        selected[2].1.remove("data/abilities.json");
+        assert!(names.selected_effects(&selected).is_none());
     }
 
     #[test]

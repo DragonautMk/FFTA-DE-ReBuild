@@ -1436,3 +1436,6 @@ new item: ability
 language file: schema
 language file: name
 language file: like
+
+# Mod API 4, next release
+# A dependency-qualified effect reference uses mod-id:effect-name in an ability.
