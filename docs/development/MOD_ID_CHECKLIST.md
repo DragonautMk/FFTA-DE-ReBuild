@@ -56,6 +56,10 @@ ID, report the collision before their data can merge.
 
   - [ ] Determine when an event selector can be tied to a new battle unit
         before validating cross-mod references; selectors may use live state.
+  - [ ] New fixed-ID category resolvers consult the registered API namespace
+        contract (item, battle unit, sprite frame, instrument, dialogue and
+        rumor); the manifest/namespace gate and its end-to-end tests remain
+        in progress.
   - [x] Track claims for free rumor IDs across changed records and bodies;
         support explicit title claims and owner-qualified requirements.
         [Validation](../changes/2026-12-25-mod-rumor-ids.json).

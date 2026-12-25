@@ -747,6 +747,17 @@ fn api_namespace_manifest_fields_require_their_contract() {
 }
 
 #[test]
+fn category_resolvers_use_namespace_contracts() {
+    let items = serde_json::from_value::<NewItems>(serde_json::json!({"items": {"0601": {"name": "Sword"}}})).unwrap();
+    let low_item = Manifest { id: "low-item".into(), api: 1, ..Default::default() };
+    let error = claim_new_items(&mut BTreeMap::new(), &low_item, &items).unwrap_err();
+    assert_eq!(error, ["new-item namespace needs mod API 2 or later, but this mod declares 1"]);
+
+    let rumor = Manifest { id: "low-rumor".into(), api: 1, ..Default::default() };
+    assert!(namespace_contract(&rumor, "rumor").is_err());
+}
+
+#[test]
 fn authors_are_told_when_the_description_does_not_match() {
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\nchanges = [\"items\"]"),

@@ -935,6 +935,17 @@ fn sort(mut found: Resolved) -> Result<Resolved, String> {
     Ok(found)
 }
 
+fn namespace_contract(manifest: &Manifest, namespace: &str) -> Result<(), Vec<String>> {
+    let contract = mod_info::api_namespace(namespace).ok_or_else(|| vec![format!("mod API namespace {namespace:?} is not registered")])?;
+    // Direct resolver unit tests construct manifests without an on-disk API.
+    // Real manifests always have API >= OLDEST_MOD_API; do not let the
+    // category resolver silently accept an API below the namespace contract.
+    if manifest.api != 0 && manifest.api < contract.introduced_api {
+        return Err(vec![format!("{namespace} namespace needs mod API {} or later, but this mod declares {}", contract.introduced_api, manifest.api)]);
+    }
+    Ok(())
+}
+
 /// New item numbers are stored in saves. Keep the first definition as the owner
 /// and allow another mod to edit its fields only through a declared dependency.
 fn claim_new_items<'a>(
@@ -942,6 +953,7 @@ fn claim_new_items<'a>(
     manifest: &'a Manifest,
     items: &NewItems,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "new-item")?;
     let numbers = items.numbers();
     let mut errors = Vec::new();
     for (number, owner) in numbers.iter().filter_map(|number| owners.get(number).map(|owner| (number, owner))) {
@@ -965,6 +977,7 @@ fn claim_new_battle_units<'a>(
     battles: &battle_assets::BattleEdits,
     original_count: impl Fn(usize) -> Option<usize>,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "battle-unit")?;
     let mut entries = BTreeSet::new();
     for (&battle, edit) in battles {
         let Some(count) = original_count(battle) else { continue };
@@ -1006,6 +1019,7 @@ fn claim_new_sprite_frames<'a>(
     manifest: &'a Manifest,
     entries: &BTreeSet<(usize, usize)>,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "sprite-frame")?;
     let errors: Vec<_> = entries.iter().filter_map(|&(sheet, frame)| {
         let owner = owners.get(&(sheet, frame))?;
         (!manifest.requires.iter().any(|need| need.id == *owner)).then(|| format!(
@@ -1026,6 +1040,7 @@ fn claim_new_sound_instruments<'a>(
     instruments: &instrument_assets::Instruments,
     original: &instrument_assets::Instruments,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "instrument")?;
     let mut entries = BTreeSet::new();
     for set in SOUND_INSTRUMENT_SETS {
         for key in instruments.get(set).into_iter().flat_map(|entries| entries.keys()) {
@@ -1063,6 +1078,7 @@ fn claim_new_dialogue<'a>(
     text: &text_assets::Edits,
     original_count: impl Fn(usize) -> usize,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "dialogue-line")?;
     let mut entries = BTreeSet::new();
     for (&(table, _language), lines) in text {
         if let text_assets::Table::Dialogue(bank) = table {
@@ -1123,6 +1139,7 @@ fn claim_new_rumors<'a>(
     original_records: &Value,
     original_text: impl FnMut(text_assets::Table, usize, usize) -> Result<String, String>,
 ) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "rumor")?;
     let explicit: BTreeSet<_> = manifest.claims.iter().flat_map(|claims| claims.rumors.iter().copied()).collect();
     let mut entries = changed_rumors(edits, &explicit, original_records, original_text)?;
     entries.extend(explicit);
