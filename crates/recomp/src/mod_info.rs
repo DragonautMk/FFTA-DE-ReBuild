@@ -11,6 +11,43 @@ pub const MOD_API: i64 = 5;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 
+/// Cross-mod identity rules that a mod API namespace must define.
+///
+/// This is an inventory for API authors, not a replacement for category-specific
+/// collision handling. Generic dependency resolution stays shared; only a new
+/// namespace may need an entry here and category-specific rules.
+pub struct ApiNamespace {
+    pub id: &'static str,
+    pub introduced_api: i64,
+    pub declaration: &'static str,
+    pub scope: &'static str,
+    pub identity: &'static str,
+    pub collision: &'static str,
+    pub save: &'static str,
+}
+
+pub const API_NAMESPACES: &[ApiNamespace] = &[
+    ApiNamespace { id: "mod", introduced_api: 1, declaration: "mod.toml id", scope: "global active set", identity: "mod id", collision: "duplicate active ids refused", save: "profiles and mod history" },
+    ApiNamespace { id: "new-item", introduced_api: 2, declaration: "data/new_items.json key", scope: "global item number", identity: "number", collision: "fixed ID; independent claims collide", save: "cartridge item number; ownership unknown in legacy saves" },
+    ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
+    ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
+    ApiNamespace { id: "effect", introduced_api: 1, declaration: "named data/effects.json entry", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
+    ApiNamespace { id: "instrument", introduced_api: 1, declaration: "data/instruments.json set entry", scope: "instrument set", identity: "set + number/name", collision: "fixed sound-set claims collide; allocations follow published rules", save: "unverified for remaining references" },
+    ApiNamespace { id: "dialogue-line", introduced_api: 1, declaration: "text/<locale>/dialogue/bank_NN.json entry", scope: "bank, shared across locales", identity: "bank + line", collision: "fixed ID; independent claims collide", save: "unverified" },
+    ApiNamespace { id: "sprite-frame", introduced_api: 1, declaration: "graphics/sprites/NNNN.png frame", scope: "sprite sheet/grid", identity: "sheet + frame", collision: "fixed frame; independent claims collide", save: "unverified; state pack-dependent" },
+    ApiNamespace { id: "animation-action", introduced_api: 1, declaration: "data/animations/NNNN.json action", scope: "sprite action table", identity: "sprite + action", collision: "existing merge rules", save: "unverified" },
+    ApiNamespace { id: "battle-unit", introduced_api: 1, declaration: "data/battles.json battle unit", scope: "one battle", identity: "battle + unit number", collision: "fixed unit; independent claims collide", save: "battle/snapshot state; cartridge persistence unverified" },
+    ApiNamespace { id: "new-language", introduced_api: 3, declaration: "text/<code>/language.json", scope: "global locale code", identity: "locale code", collision: "locale code; changing selected set can change number", save: "numeric locale selection" },
+    ApiNamespace { id: "font-slot", introduced_api: 1, declaration: "font data/graphics slot", scope: "font", identity: "font slot", collision: "existing merge rules", save: "unverified" },
+    ApiNamespace { id: "rumor", introduced_api: 2, declaration: "data/rumors.json record", scope: "global rumor table", identity: "record/body/title scope", collision: "fixed/free slot claims; API 5 explicit title claims", save: "read event persisted; ownership not protected" },
+    ApiNamespace { id: "event-task", introduced_api: 1, declaration: "event command label/task", scope: "one event", identity: "event + label/task", collision: "local to event", save: "running event state needs audit" },
+    ApiNamespace { id: "hd-texture-square", introduced_api: 3, declaration: "hd/ picture path", scope: "original 8x8 color square/palette", identity: "game picture + tile + palette", collision: "later mod wins matching square", save: "pack-dependent" },
+];
+
+pub fn api_namespaces() -> &'static [ApiNamespace] {
+    API_NAMESPACES
+}
+
 /// Files and folders that came after level 1, with the level that brought them.
 const LATER_FILES: [(&str, i64); 13] = [
     ("data/equipment.json", 2),
@@ -218,6 +255,16 @@ mod tests {
         assert!(api_problem(MOD_API).is_none());
         assert!(api_problem(MOD_API + 1).unwrap().contains("update the game"));
         assert!(api_problem(OLDEST_MOD_API - 1).is_some());
+    }
+
+    #[test]
+    fn api_namespace_inventory_is_unique_and_supported() {
+        let mut ids = BTreeSet::new();
+        for namespace in api_namespaces() {
+            assert!(namespace.introduced_api >= OLDEST_MOD_API);
+            assert!(namespace.introduced_api <= MOD_API, "{} needs an unsupported API", namespace.id);
+            assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
+        }
     }
 
     #[test]

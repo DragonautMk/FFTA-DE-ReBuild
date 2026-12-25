@@ -4,7 +4,7 @@ use crate::{mod_links, mod_plan, mods};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const USAGE: &str = "recomp mods [list | new <id> | show <link or id> | add <link> | needs <id> | conflicts [id] | check | update [id] | option <id> [<option> <choice>] | prefer [<id or -> <value>] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
+pub const USAGE: &str = "recomp mods [list | api-contracts | new <id> | show <link or id> | add <link> | needs <id> | conflicts [id] | check | update [id] | option <id> [<option> <choice>] | prefer [<id or -> <value>] | restore <id> | remove <id> | open | profile [new <name> | use <id> | remove <id>]]";
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
     let folder = mods::home().ok_or("this system has no folder for application data; set FFTA_MODS_DIR")?;
@@ -12,6 +12,7 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
     let net = &mod_links::Curl;
     match arguments[..] {
         [] | ["list"] => list(&folder),
+        ["api-contracts"] => api_contracts(),
         ["new", id] => {
             println!("Put the files you change in {}", mods::create(&folder, id)?.display());
             Ok(())
@@ -179,6 +180,19 @@ pub fn overlaps(found: &[mods::Installed]) -> BTreeMap<usize, Vec<(usize, Vec<mo
         result.entry(usable[a]).or_default().push((usable[b], values));
     }
     result
+}
+
+fn api_contracts() -> Result<(), String> {
+    println!("Mod API namespaces (generic dependency resolution is shared)");
+    for namespace in mod_info::api_namespaces() {
+        println!("\n{}  API {}", namespace.id, namespace.introduced_api);
+        println!("  declaration: {}", namespace.declaration);
+        println!("  scope: {}", namespace.scope);
+        println!("  identity: {}", namespace.identity);
+        println!("  collision: {}", namespace.collision);
+        println!("  save: {}", namespace.save);
+    }
+    Ok(())
 }
 
 fn list(folder: &Path) -> Result<(), String> {

@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item, sound, dialogue, sprite, battle and rumor ID checks; rumor Linux/Wine PASS (x5r2hdtu, kr3soy43).
-- Missing: other IDs, flag consumers, saves, UI, native Windows.
-- Selection MOD-FIXED-REF: item, dialogue, frame, battle owner refs; Linux k04v7do3 PASS.
-- Risks: saves, locales, UI open; play.rs owned elsewhere.
-- Resume: Windows build/Wine batch.
+- Verified: item, sound, dialogue, sprite, battle, rumor and namespace inventory checks; rumor Linux/Wine PASS (x5r2hdtu, kr3soy43), namespace test/CLI PASS.
+- Missing: remaining IDs/references, saves, UI, native Windows.
+- Selection: MOD-FIXED-REF Linux k04v7do3 PASS.
+- Risks: saves/locales/UI; play.rs owned elsewhere.
+- Resume: namespace integration and catalog metadata, then Windows/Wine.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -232,8 +232,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY active.
-- Last verified result: rumor Linux/Wine PASS (x5r2hdtu, kr3soy43); Wine D-Bus assertions logged.
-- Remaining work: other IDs, references, saved ownership, UI, native Windows.
+- Last verified result: rumor Linux/Wine PASS; namespace test and CLI PASS.
+- Remaining work: namespace integration, IDs/references, saved ownership, UI, Windows.
 - Errors or blockers: play.rs has another owner; legacy save ownership unknown.
-- Next action: MOD-FIXED-REF batch.
+- Next action: integrate namespace contracts/catalog metadata, then MOD-FIXED-REF.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

@@ -932,6 +932,14 @@ the format reference together.
 | 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
 | 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
 
+Developers can inspect the built-in cross-mod namespace inventory with
+`recomp mods api-contracts`. It lists the declaration, scope, identity,
+collision and save behavior currently known for mod, item, audio, text,
+sprite, battle, language, rumor and HD namespaces. This is not a substitute
+for category-specific loader rules; it is the API-author checklist and a guard
+that new API work cannot omit those contract fields. The inventory and the
+API table must be updated together when a namespace or API level is added.
+
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
 - A mod for a lower level keeps working. If an old format ever has to be dropped, mods below that level

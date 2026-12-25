@@ -10,16 +10,22 @@
   ],
   "changes": [
     "ffta-development now requires new mod APIs to define namespace IDs, ownership, collisions, overrides, references, options, dependency/update behavior, persistence and diagnostics before acceptance.",
-    "The modding and asset-pack contracts document the same checklist and require tests plus index/catalog synchronization for each new API level."
+    "The modding and asset-pack contracts document the same checklist and require tests plus index/catalog synchronization for each new API level.",
+    "The runtime has an API namespace inventory and recomp mods api-contracts prints declaration, scope, identity, collision and save behavior for known namespaces."
   ],
   "validation": [
-    "Reviewed the edited skill and documentation sections; no runtime build required for this documentation-only workflow change."
+    "Reviewed the edited skill and documentation sections.",
+    "The targeted Rust namespace test passed.",
+    "recomp mods api-contracts built and completed successfully; CLI output includes the namespace inventory."
   ],
   "limitations": [
-    "This records the required development process; it does not implement any additional runtime namespace or catalog checks."
+    "The inventory is an API-author guard and diagnostic view, not yet a generic runtime collision resolver for every namespace.",
+    "Native Windows and full runtime namespace integration remain open."
   ],
   "files": [
     ".cursor/skills/ffta-development/SKILL.md",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_cmd.rs",
     "docs/modding.md",
     "docs/asset_pack.md"
   ],
