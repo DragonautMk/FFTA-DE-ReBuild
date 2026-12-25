@@ -18,7 +18,8 @@
     "Reviewed the edited skill and documentation sections.",
     "The targeted Rust namespace test passed.",
     "recomp mods api-contracts built and completed successfully; CLI output includes the namespace inventory.",
-    "The mods catalog Python syntax check and all seven index tests passed."
+    "The runtime manifest namespace test passed.",
+    "The mods catalog Python syntax check and all eight index tests passed."
   ],
   "limitations": [
     "The inventory is an API-author guard and diagnostic view, not yet a generic runtime collision resolver for every namespace.",
@@ -29,6 +30,7 @@
     "crates/recomp/src/mod_info.rs",
     "crates/recomp/src/mods_cmd.rs",
     "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
     "docs/modding.md",
     "docs/asset_pack.md"
   ],

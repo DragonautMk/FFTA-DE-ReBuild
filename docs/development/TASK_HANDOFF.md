@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item/sound/dialogue/sprite/battle/rumor/namespace checks; rumor Linux/Wine PASS (x5r2hdtu, kr3soy43), namespace test/CLI PASS. Runtime and catalog namespace/API checks added; catalog syntax/7 tests PASS.
+- Verified: item/sound/dialogue/sprite/battle/rumor/namespace checks; rumor PASS (x5r2hdtu, kr3soy43). Runtime/catalog namespace tests and CLI PASS; catalog 8 tests PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: namespace integration/catalog parity, then Windows/Wine.
+- Resume: namespace collision integration/catalog parity, then Windows/Wine.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -232,8 +232,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY.
-- Last verified result: rumor PASS; namespace test/CLI; runtime/catalog contract checks PASS.
-- Remaining work: category namespace integration, IDs/references, saves, UI, Windows.
+- Last verified result: rumor PASS; namespace test/CLI; runtime manifest and catalog namespace tests PASS.
+- Remaining work: category integration, IDs/references, saves, UI, Windows.
 - Errors or blockers: play.rs owner; legacy save ownership unknown.
-- Next action: reconcile namespace/category checks/catalog, then MOD-FIXED-REF.
+- Next action: reconcile category collision checks/catalog, then MOD-FIXED-REF.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

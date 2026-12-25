@@ -732,6 +732,21 @@ fn the_api_level_is_checked_before_the_other_fields() {
 }
 
 #[test]
+fn api_namespace_manifest_fields_require_their_contract() {
+    let folder = folders(&[
+        ("claims/mod.toml", "id = \"claims\"\napi = 5\nname = \"Claims\"\nversion = \"1\"\ndescription = \"Test\"\n[claims]\nrumors = []"),
+        ("low-claims/mod.toml", "id = \"low-claims\"\napi = 4\nname = \"Low claims\"\nversion = \"1\"\ndescription = \"Test\"\n[claims]\nrumors = []"),
+        ("assets/mod.toml", "id = \"assets\"\napi = 5\nname = \"Assets\"\nversion = \"1\"\ndescription = \"Test\"\n[requires_assets]\nitems = [\"base:0601\"]"),
+        ("low-assets/mod.toml", "id = \"low-assets\"\napi = 4\nname = \"Low assets\"\nversion = \"1\"\ndescription = \"Test\"\n[requires_assets]\nitems = [\"base:0601\"]"),
+    ]);
+
+    check_manifest(&toml_file::<Manifest>(&folder.path().join("claims/mod.toml")).unwrap()).unwrap();
+    check_manifest(&toml_file::<Manifest>(&folder.path().join("assets/mod.toml")).unwrap()).unwrap();
+    assert_eq!(check_manifest(&toml_file::<Manifest>(&folder.path().join("low-claims/mod.toml")).unwrap()), Err("claims needs api = 5 or later".into()));
+    assert_eq!(check_manifest(&toml_file::<Manifest>(&folder.path().join("low-assets/mod.toml")).unwrap()), Err("requires_assets needs api = 5 or later".into()));
+}
+
+#[test]
 fn authors_are_told_when_the_description_does_not_match() {
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\nchanges = [\"items\"]"),
