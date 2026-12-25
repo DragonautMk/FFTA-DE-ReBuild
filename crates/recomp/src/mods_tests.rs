@@ -761,6 +761,22 @@ fn category_resolvers_use_namespace_contracts() {
 }
 
 #[test]
+fn new_language_codes_have_one_owner_and_required_overrides() {
+    let manifest = |id: &str| Manifest { id: id.into(), api: 3, ..Default::default() };
+    let base = manifest("base");
+    let patch = Manifest { api: 3, requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let other = manifest("other");
+    let files = |code: &str| Files::from([(format!("text/{code}/language.json"), vec![1])]);
+
+    let mut owners = BTreeMap::new();
+    claim_new_languages(&mut owners, &base, &files("pt")).unwrap();
+    assert_eq!(claim_new_languages(&mut owners, &other, &files("pt")).unwrap_err()[0],
+        r#"new language "pt": "other" and "base" both define this locale code. Use a different code, or require "base" to edit it."#);
+    claim_new_languages(&mut owners, &patch, &files("pt")).unwrap();
+    assert_eq!(owners, BTreeMap::from([("pt".into(), "base")]));
+}
+
+#[test]
 fn authors_are_told_when_the_description_does_not_match() {
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\nchanges = [\"items\"]"),

@@ -47,6 +47,40 @@ ID, report the collision before their data can merge.
 
 ## Define ownership and references
 
+- [x] Add a runtime namespace inventory and author-facing
+      `recomp mods api-contracts` view for mod, allocated-name, fixed-ID,
+      language, rumor and HD namespaces. Each entry records declaration,
+      scope, identity, collision policy and save behavior.
+      [Runtime inventory](../../crates/recomp/src/mod_info.rs),
+      [CLI](../../crates/recomp/src/mods_cmd.rs).
+- [x] Make manifest namespace fields consume the runtime contract:
+      `claims.rumors` and `requires_assets` are checked against namespace/API
+      registrations; runtime manifest tests cover valid and low-API forms.
+      [Manifest checks](../../crates/recomp/src/mods.rs),
+      [tests](../../crates/recomp/src/mods_tests.rs).
+- [x] The fixed-ID resolvers for new items, battle units, sprite frames,
+      instruments, dialogue lines and rumors consult their registered
+      namespace/API contracts before category-specific ownership checks.
+      This is an API guard, not a replacement for those collision/override
+      rules. [Resolver guards](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
+- [x] Named effect, song and sample allocation consults the registered
+      namespace/API contracts. Qualified reference and allocation behavior
+      remains category-specific. [Allocator guard](../../crates/recomp/src/mod_names.rs),
+      [tests](../../crates/recomp/src/mod_names.rs).
+- [x] The `new-language` pack-compilation block consults the API 3 namespace
+      contract. The low-API case is tested. Locale-code ownership,
+      independent declarations and direct `requires` overrides are tested;
+      options/selected sets and numeric save selection remain open.
+      [Runtime block](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
+- [x] Synchronize the `ffta-mods` catalog namespace metadata and manifest
+      namespace checks with the runtime inventory. The catalog test suite
+      covers namespace/API levels and low-API `claims`/`requires_assets`.
+      [Catalog config](../../../ffta-mods/config.json),
+      [catalog checks](../../../ffta-mods/index.py),
+      [catalog tests](../../../ffta-mods/test_index.py).
+
 - [ ] Inventory every ID that authors can allocate. For each type, record
       where it is declared, all files and fields that refer to it, its scope
       (global or local to a table, sheet or map), its limits and whether it is
@@ -56,16 +90,6 @@ ID, report the collision before their data can merge.
 
   - [ ] Determine when an event selector can be tied to a new battle unit
         before validating cross-mod references; selectors may use live state.
-  - [ ] New fixed-ID category resolvers consult the registered API namespace
-        contract (item, battle unit, sprite frame, instrument, dialogue and
-        rumor); the manifest/namespace gate and its end-to-end tests remain
-        in progress.
-  - [x] New-language block: custom `text/<code>/` files consult the registered
-        `new-language` namespace contract during pack compilation; API 3 is
-        required and the low-API contract is covered by a resolver test.
-        [Runtime block](../../crates/recomp/src/mods.rs), [test](../../crates/recomp/src/mods_tests.rs).
-        Remaining for this namespace: independent locale-code declarations,
-        selected-set/option behavior and numeric save selection.
   - [x] Track claims for free rumor IDs across changed records and bodies;
         support explicit title claims and owner-qualified requirements.
         [Validation](../changes/2026-12-25-mod-rumor-ids.json).
@@ -142,6 +166,12 @@ ID, report the collision before their data can merge.
 
 ## Acceptance tests and documentation
 
+- [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
+      fixed-ID resolvers, named allocations and the new-language block have
+      focused tests. Catalog namespace/API checks have a focused test suite.
+      Current remaining namespace work is category ownership/references,
+      new-language selected options/save persistence and other save persistence,
+      not basic API registration.
 - [ ] Test two independent mods with the same local name, two mods that claim
       one fixed ID, and the same number in unrelated asset types or tables.
 - [ ] Test a valid cross-mod reference and override, a missing or disabled

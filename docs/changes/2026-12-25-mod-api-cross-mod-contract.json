@@ -15,7 +15,8 @@
     "Manifest namespace fields are checked against the runtime inventory, and the mods catalog carries matching namespace contracts.",
     "Fixed-ID category resolvers consult the registered namespace contract for items, battle units, sprite frames, instruments, dialogue and rumors.",
     "Named effect, song and sample allocation consults the registered namespace API contract.",
-    "The new-language block consults the registered API 3 namespace contract during pack compilation."
+    "The new-language block consults the registered API 3 namespace contract during pack compilation.",
+    "New-language locale codes are claimed with one owner; independent declarations collide and a direct requires can authorize an override."
   ],
   "validation": [
     "Reviewed the edited skill and documentation sections.",
@@ -25,12 +26,13 @@
     "The category resolver namespace test passed.",
     "The allocated-name namespace API test passed.",
     "The new-language namespace API contract test passed.",
+    "The new-language locale-code ownership and required override test passed.",
     "The mods catalog Python syntax check and all eight index tests passed."
   ],
   "limitations": [
     "The inventory is an API-author guard and diagnostic view, not yet a generic runtime collision resolver for every namespace.",
     "Native Windows and full category-specific runtime/catalog integration remain open.",
-    "New-language locale-code collisions, selected options and numeric save selection remain open."
+    "New-language selected options and numeric save selection remain open."
   ],
   "files": [
     ".cursor/skills/ffta-development/SKILL.md",

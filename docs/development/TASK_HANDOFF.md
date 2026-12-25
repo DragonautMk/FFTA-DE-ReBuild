@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: rumor/fixed/named/new-language namespace checks PASS; mod 45/mod_names 12/catalog 8 PASS.
+- Verified: namespace checks PASS; mod 46/mod_names 12/catalog 8 PASS. New-language ownership/override PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: remaining category IDs/references/catalog parity, then Windows/Wine. New-language locale collisions/options/save remain open.
+- Resume: remaining IDs/references/catalog, then Windows/Wine; language options/save open.
 
 ### ROMDATA-VIEWER-PALETTE
 

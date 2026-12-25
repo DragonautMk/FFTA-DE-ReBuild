@@ -946,6 +946,34 @@ fn namespace_contract(manifest: &Manifest, namespace: &str) -> Result<(), Vec<St
     Ok(())
 }
 
+fn new_language_codes(files: &Files) -> BTreeSet<String> {
+    files.keys().filter_map(|name| {
+        if !asset_files::of_new_language(name) { return None; }
+        name.strip_prefix("text/").and_then(|rest| rest.split_once('/').map(|(code, _)| code))
+    }).map(str::to_string).collect()
+}
+
+fn claim_new_languages<'a>(
+    owners: &mut BTreeMap<String, &'a str>,
+    manifest: &'a Manifest,
+    files: &Files,
+) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "new-language")?;
+    let mut errors = Vec::new();
+    for code in new_language_codes(files) {
+        if let Some(owner) = owners.get(&code) {
+            if !manifest.requires.iter().any(|need| need.id == *owner) {
+                errors.push(format!("new language {code:?}: {:?} and {owner:?} both define this locale code. Use a different code, or require {owner:?} to edit it.", manifest.id));
+            }
+        }
+    }
+    if !errors.is_empty() { return Err(errors); }
+    for code in new_language_codes(files) {
+        owners.entry(code).or_insert(&manifest.id);
+    }
+    Ok(())
+}
+
 /// New item numbers are stored in saves. Keep the first definition as the owner
 /// and allow another mod to edit its fields only through a declared dependency.
 fn claim_new_items<'a>(
@@ -1920,6 +1948,15 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 },
                 Err(reasons) => {
                     broken = Some((at, reasons));
+                    break;
+                }
+            }
+        }
+        if broken.is_none() {
+            let mut language_owners = BTreeMap::new();
+            for (at, files) in contents.iter().enumerate() {
+                if let Err(errors) = claim_new_languages(&mut language_owners, &mods.layers[at].manifest, files) {
+                    broken = Some((at, errors));
                     break;
                 }
             }
