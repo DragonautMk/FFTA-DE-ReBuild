@@ -94,3 +94,10 @@ copies, backups, restore, imports and confirmation UI need coordinated integrati
 A writer that ignores the lock can race a publication; future integration must
 guard external changes and refuse stale associations. Older executables do not
 honor the record. These limitations leave the save-protection checklist open.
+
+The modded startup path now performs a read-only diagnostic when the active
+pack exposes item ownership: it inspects the save-bound ledger and reports a
+saved/active item-owner conflict in the startup notice. It does not promote
+unknown provenance, write a ledger, block the selected mods or publish save
+metadata. Autosave, slot changes/copies, backups, restore/import, confirmation
+and Windows behavior remain separate open integration work.

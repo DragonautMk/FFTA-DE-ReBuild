@@ -9,6 +9,13 @@ ID, report the collision before their data can merge.
 
 - [x] Track mod IDs, version constraints and load order through `requires`.
       Skip a mod whose required dependency cannot load.
+- [x] Reconcile the remaining audio format inventory: songs/samples/effects
+      use named identities and runtime allocation; instruments are scoped by
+      set and numeric programs, with collision/exhaustion/override checks.
+      Battle/event and qualified API 4 references are covered in part; cartridge
+      save persistence and the exhaustive remaining MIDI/set/reference audit
+      remain open. [Audio rules](../modding.md#new-songs-sounds-and-effects),
+      [inventory](MOD_ID_INVENTORY.md).
 - [x] Allocate separate runtime numbers for new songs, samples and effects
       with the same local name. Remap new MIDI instrument programs where supported.
       [Current rules](../modding.md#new-songs-sounds-and-effects).
@@ -163,6 +170,33 @@ ID, report the collision before their data can merge.
       Dedicated runtime asset checks exist. Cross-mod fixed-picture ownership
       and save/persistence coverage remain open.
       [Asset format](../asset_pack.md#change-a-portrait),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile item/menu icons and interface as a detailed remaining-format
+      block: item icon 0001–0521 ranges and dedicated interface/icon folders
+      are fixed-path/slot formats; item/interface detail JSON can set palettes
+      and labels. Jobs/items/menu/interface presentation consume these assets,
+      and dedicated loaders, merge/presentation checks and interface-square
+      merge behavior exist. Cross-mod fixed-picture/slot ownership and save/
+      persistence coverage remain open.
+      [Asset format](../asset_pack.md#change-an-item-icon),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile equipment and job requirements: 34 equipment sets in
+      `data/equipment.json` are referenced by `data/jobs.json equipment_set`;
+      jobs 0002–0043 have job-requirement rows in `data/job_requirements.json`
+      or the `job_requirement` field alternative. Runtime validation covers
+      set types/wearers, prerequisites and the mutually exclusive declaration.
+      Cross-mod fixed-set/row ownership and save persistence remain open.
+      [Asset format](../asset_pack.md#what-jobs-can-wear),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile text beyond dialogue as a partial format block:
+      identities are `(locale, table, entry)` across five original locales
+      and the 9 `strings/*` tables plus archives `archive_00`–`archive_28`;
+      custom locales add roots/variants rather than a separate fixed record
+      identity. Dedicated fields in jobs/items/missions/clans/world-map/rules
+      and events consume many entries; dialogue-qualified and rumor/title
+      references have category checks. A format-wide audit of remaining
+      string/archive consumers and save/persistence behavior is open.
+      [Text format](../asset_pack.md#text-tables),
       [inventory](MOD_ID_INVENTORY.md).
 - [ ] Complete the inventory audit against every author-selectable format:
       for each type, verify the declaration, every referring file/field,

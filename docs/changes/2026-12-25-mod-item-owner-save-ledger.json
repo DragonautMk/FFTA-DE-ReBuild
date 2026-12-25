@@ -10,18 +10,22 @@
   ],
   "changes": [
     "Add a save-bound ownership backend that retains item reservations across removals, validates conflicts and distinguishes known from unknown provenance.",
-    "Journal previous and pending ownership against exact save bytes, coordinate cooperating writers and refuse invalid or mismatched records. Copy from another locked save with source provenance and reject ambiguous same-byte replacements."
+    "Journal previous and pending ownership against exact save bytes, coordinate cooperating writers and refuse invalid or mismatched records. Copy from another locked save with source provenance and reject ambiguous same-byte replacements.",
+    "At modded startup, read the save-bound ownership record and compare the active pack's item owners; report a saved/active conflict in the startup notice without promoting unknown provenance or writing lifecycle metadata."
   ],
   "validation": [
-    "Seven focused Rust tests passed on Linux with synthetic saves. They cover conflict, legacy and unknown ownership, interrupted update and copy, malformed records, stale bytes, ambiguous copies and lock contention (owner-ledger-copy-rbh8vx1d)."
+    "Seven focused Rust tests passed on Linux with synthetic saves. They cover conflict, legacy and unknown ownership, interrupted update and copy, malformed records, stale bytes, ambiguous copies and lock contention (owner-ledger-copy-rbh8vx1d).",
+    "A focused mod_progress startup test passed on Linux: a known save owner conflicts with the active pack and the diagnostic names both item/mod IDs."
   ],
   "limitations": [
-    "The backend is not connected to gameplay, autosave, slot selection, backups, restore or consent UI; cartridge saves remain unprotected. Windows behavior and non-cooperating writers are unverified."
+    "The startup check is read-only: it does not block or rewrite the active mod set, publish provenance, or connect autosave, slot selection, backups, restore and consent UI. Cartridge saves remain unprotected outside this diagnostic. Windows behavior and non-cooperating writers are unverified."
   ],
   "files": [
     "crates/recomp/src/main.rs",
     "crates/recomp/src/save_item_owners.rs",
     "crates/recomp/src/save_item_owners_tests.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/play.rs",
     "docs/development/MOD_ID_SAVE_AUDIT.md"
   ],
   "references": [

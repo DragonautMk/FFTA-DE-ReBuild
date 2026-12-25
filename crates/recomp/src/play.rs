@@ -5991,6 +5991,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         }
         sav_path = path.to_string_lossy().into_owned();
         if let Some(folder) = &mods_folder {
+            let active_item_owners = machine.bus.asset_pack().and_then(|pack| pack.item_owners()).cloned();
+            if let Some(active) = active_item_owners.as_ref() {
+                match crate::mod_progress::item_ownership_conflict(&path, Some(active)) {
+                    Ok(None) => {}
+                    Ok(Some(conflict)) => mods_notice = if mods_notice.is_empty() { conflict } else { format!("{mods_notice}\n{conflict}") },
+                    Err(error) => mods_notice = if mods_notice.is_empty() { error } else { format!("{mods_notice}\n{error}") },
+                }
+            }
             match crate::mod_progress::begin(&path, &crate::mod_progress::in_use(folder, &mods_report)) {
                 Ok(gone) if gone.is_empty() => {}
                 Ok(gone) => mods_notice = menu::i18n::format(av.menu_language, "This progress was made with {mods}. A copy of it is in SaveBackups.", &[("mods", gone.join(", "))]),

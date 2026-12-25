@@ -49,6 +49,21 @@ pub fn missing(save: &Path, ids: &[String]) -> Vec<String> {
     last(save).into_iter().filter(|used| !ids.contains(&used.id)).map(|used| used.label).collect()
 }
 
+/// Read-only startup check: report whether the selected pack conflicts with
+/// the item ownership proven for this cartridge save. Unknown provenance is
+/// not promoted or assigned; save lifecycle integration and confirmation UI
+/// remain separate.
+pub fn item_ownership_conflict(save: &Path, active: Option<&crate::save_item_owners::Owners>) -> Result<Option<String>, String> {
+    let locked = crate::save_item_owners::Locked::open(save)?;
+    let (_, ownership) = locked.inspect()?;
+    let Some(ownership) = ownership else { return Ok(None); };
+    Ok(match crate::save_item_owners::compare(&ownership, active)? {
+        crate::save_item_owners::Compatibility::Conflict { number, saved, active } =>
+            Some(format!("Item {number:04} belongs to {saved:?} in this save, but the active pack assigns it to {active:?}")),
+        crate::save_item_owners::Compatibility::Known(_) | crate::save_item_owners::Compatibility::Unknown(_) => None,
+    })
+}
+
 /// Called before the save is read. Copies it if one of its mods is gone or has another version,
 /// and returns the ones that are gone.
 pub fn begin(save: &Path, used: &[Used]) -> Result<Vec<String>, String> {
@@ -168,6 +183,35 @@ mod tests {
         std::fs::write(record_path(&save), "mods = 3").unwrap();
         assert_eq!(begin(&save, &[used("b", "2")]), Ok(vec![]));
         assert_eq!(std::fs::read(&save).unwrap(), b"one");
+    }
+
+    #[test]
+    fn startup_item_ownership_reports_an_active_pack_conflict() {
+        use sha2::{Digest, Sha256};
+        let folder = tempfile::tempdir().unwrap();
+        let save = folder.path().join("ffta-mods.sav");
+        std::fs::write(&save, b"save").unwrap();
+        let sha = Sha256::digest(std::fs::read(&save).unwrap())
+            .iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+        let name = save.file_name().unwrap().to_os_string();
+        let mut record_name = name.clone();
+        record_name.push(".item-owners.json");
+        let record = save.with_file_name(record_name);
+        std::fs::write(&record, serde_json::to_vec(&serde_json::json!({
+            "schema": 1,
+            "operation": "advance",
+            "previous": null,
+            "pending": {
+                "sha256": sha,
+                "ownership": {"state": "known", "items": {"601": "base"}}
+            }
+        })).unwrap()).unwrap();
+
+        let active = crate::save_item_owners::Owners::from([ (601, "other".into()) ]);
+        let conflict = item_ownership_conflict(&save, Some(&active)).unwrap().unwrap();
+        assert!(conflict.contains("Item 0601"));
+        assert!(conflict.contains("base"));
+        assert!(conflict.contains("other"));
     }
 
     #[test]

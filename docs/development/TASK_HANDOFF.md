@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: namespace/catalog; remaining-family matrix. Maps and portraits (103) reconciled; ownership/save open.
+- Verified: namespace/catalog/matrix. Save ledger/backend and read-only startup conflict diagnostic PASS (4 mod_progress tests).
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: complete icons/interface/equipment/text/audio audit, then saves/UI/Windows.
+- Resume: complete lifecycle/UI save integration and exhaustive audio save/reference audit; Windows.
 
 ### ROMDATA-VIEWER-PALETTE
 
