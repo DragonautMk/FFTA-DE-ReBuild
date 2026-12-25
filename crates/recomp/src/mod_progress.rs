@@ -64,6 +64,26 @@ pub fn item_ownership_conflict(save: &Path, active: Option<&crate::save_item_own
     })
 }
 
+/// Read-only startup diagnostic across existing numbered cartridge saves.
+/// Missing slots are not inspected and unknown/unrecorded provenance remains
+/// neutral, as in `item_ownership_conflict`.
+pub fn item_ownership_slot_conflicts(
+    saves: &crate::game_saves::GameSaves,
+    active: &crate::save_item_owners::Owners,
+) -> Result<Vec<(u8, String)>, String> {
+    let mut conflicts = Vec::new();
+    for slot in 1..=crate::game_saves::SLOT_COUNT {
+        let save = saves.path(slot)?;
+        if !save.is_file() {
+            continue;
+        }
+        if let Some(conflict) = item_ownership_conflict(&save, Some(active))? {
+            conflicts.push((slot, conflict));
+        }
+    }
+    Ok(conflicts)
+}
+
 /// Called before the save is read. Copies it if one of its mods is gone or has another version,
 /// and returns the ones that are gone.
 pub fn begin(save: &Path, used: &[Used]) -> Result<Vec<String>, String> {
@@ -212,6 +232,63 @@ mod tests {
         assert!(conflict.contains("Item 0601"));
         assert!(conflict.contains("base"));
         assert!(conflict.contains("other"));
+    }
+
+    #[test]
+    fn startup_item_ownership_does_not_report_unknown_or_unrecorded_saves() {
+        use sha2::{Digest, Sha256};
+        let folder = tempfile::tempdir().unwrap();
+        let save = folder.path().join("ffta-mods.sav");
+        std::fs::write(&save, b"save").unwrap();
+        let active = crate::save_item_owners::Owners::from([(601, "other".into())]);
+
+        assert_eq!(item_ownership_conflict(&save, Some(&active)).unwrap(), None);
+
+        let record_name = save.file_name().unwrap().to_string_lossy().into_owned() + ".item-owners.json";
+        let record = save.with_file_name(record_name);
+        let sha = Sha256::digest(std::fs::read(&save).unwrap())
+            .iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+        std::fs::write(&record, serde_json::to_vec(&serde_json::json!({
+            "schema": 1,
+            "operation": "advance",
+            "previous": null,
+            "pending": {
+                "sha256": sha,
+                "ownership": {"state": "unknown", "items": {}}
+            }
+        })).unwrap()).unwrap();
+
+        assert_eq!(item_ownership_conflict(&save, Some(&active)).unwrap(), None);
+    }
+
+    #[test]
+    fn startup_item_ownership_reports_conflicts_for_existing_slots_only() {
+        use sha2::{Digest, Sha256};
+        let folder = tempfile::tempdir().unwrap();
+        let base = folder.path().join("ffta-mods.sav");
+        std::fs::write(&base, b"slot 1").unwrap();
+        let slot2 = folder.path().join("ffta-mods-slot-02.sav");
+        std::fs::write(&slot2, b"slot 2").unwrap();
+        let sha = Sha256::digest(std::fs::read(&slot2).unwrap())
+            .iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+        let mut record_name = slot2.file_name().unwrap().to_os_string();
+        record_name.push(".item-owners.json");
+        std::fs::write(slot2.with_file_name(record_name), serde_json::to_vec(&serde_json::json!({
+            "schema": 1,
+            "operation": "advance",
+            "previous": null,
+            "pending": {
+                "sha256": sha,
+                "ownership": {"state": "known", "items": {"601": "base"}}
+            }
+        })).unwrap()).unwrap();
+
+        let saves = crate::game_saves::GameSaves::new(&base);
+        let active = crate::save_item_owners::Owners::from([(601, "other".into())]);
+        let conflicts = item_ownership_slot_conflicts(&saves, &active).unwrap();
+        assert_eq!(conflicts.len(), 1);
+        assert_eq!(conflicts[0].0, 2);
+        assert!(conflicts[0].1.contains("Item 0601"));
     }
 
     #[test]

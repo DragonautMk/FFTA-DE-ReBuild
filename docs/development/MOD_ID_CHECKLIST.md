@@ -276,6 +276,23 @@ ID, report the collision before their data can merge.
 - [ ] Keep published IDs recorded in saves stable across updates, load order
       changes and mod removal or reinstallation. Verify existing saves on copies
       before introducing any persistent allocation or migration. See the [save-path audit](MOD_ID_SAVE_AUDIT.md).
+- [x] Read-only startup save diagnostic: modded startup inspects a save-bound
+      item-owner ledger and reports a conflict with the active pack. Unknown
+      provenance is not promoted or assigned, and no ledger/save metadata is
+      written by this path. The transaction backend, lifecycle integration,
+      consent UI and Windows behavior remain open.
+      [Save audit](MOD_ID_SAVE_AUDIT.md),
+      [startup check](../../crates/recomp/src/mod_progress.rs),
+      [play integration](../../crates/recomp/src/play.rs).
+- [x] Startup diagnostic coverage distinguishes known conflicts from
+      unrecorded and unknown provenance; focused Linux tests pass. It does not
+      interpret unknown provenance as an owner or silently assign one.
+- [x] Existing numbered cartridge save slots are included in the read-only
+      startup diagnostic. Missing slots are skipped; known conflicts are named
+      with their slot. Unknown/unrecorded provenance remains neutral. This does
+      not switch or modify slots, write ledger metadata or add confirmation UI.
+      [Slot scan](../../crates/recomp/src/mod_progress.rs),
+      [play integration](../../crates/recomp/src/play.rs).
 - [ ] Use the same ownership checks in `recomp assets check`, pack builds and
       game startup. Show what blocks a new mod or update in **System > Mods**
       before applying it. If a mod is skipped, leave its assets and dependent

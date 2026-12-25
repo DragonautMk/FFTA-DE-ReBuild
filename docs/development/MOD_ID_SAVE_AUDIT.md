@@ -89,15 +89,18 @@ An unknown pack similarly requires consent and taints the save's provenance;
 previously known reservations are retained. The API must not be used to claim
 that externally supplied bytes are a new save.
 
-This backend is not connected to gameplay yet. Startup, autosave, slot changes,
-copies, backups, restore, imports and confirmation UI need coordinated integration.
-A writer that ignores the lock can race a publication; future integration must
-guard external changes and refuse stale associations. Older executables do not
-honor the record. These limitations leave the save-protection checklist open.
+The backend is not yet connected to the gameplay save lifecycle. Autosave,
+slot changes/copies, backups, restore/import and confirmation UI need
+coordinated integration. A writer that ignores the lock can race a publication;
+future integration must guard external changes and refuse stale associations.
+Older executables do not honor the record. These limitations leave the
+save-protection checklist open.
 
 The modded startup path now performs a read-only diagnostic when the active
 pack exposes item ownership: it inspects the save-bound ledger and reports a
-saved/active item-owner conflict in the startup notice. It does not promote
-unknown provenance, write a ledger, block the selected mods or publish save
-metadata. Autosave, slot changes/copies, backups, restore/import, confirmation
-and Windows behavior remain separate open integration work.
+saved/active item-owner conflict in the startup notice, including existing
+numbered save slots. Missing slots are skipped and unknown/unrecorded
+provenance remains neutral. It does not promote unknown provenance, write a
+ledger, block the selected mods, switch/modify slots or publish save metadata.
+Autosave, slot changes/copies, backups, restore/import, confirmation and
+Windows behavior remain separate open integration work.

@@ -9,8 +9,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: namespace/catalog/matrix. Save ledger/backend and read-only startup conflict diagnostic PASS (4 mod_progress tests).
-- Missing: IDs/references, saves, UI, Windows.
+- Verified: namespace/catalog/matrix; save ledger/startup/slot diagnostic PASS (6 mod_progress tests).
+- Missing: IDs/references, save lifecycle/UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
 - Resume: complete lifecycle/UI save integration and exhaustive audio save/reference audit; Windows.
