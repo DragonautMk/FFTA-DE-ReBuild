@@ -120,6 +120,50 @@ ID, report the collision before their data can merge.
 - [x] Publish a [partial ID inventory](MOD_ID_INVENTORY.md) covering the mod
       identity and the 14 asset namespaces currently tracked, with declaration,
       scope/reference summary and save/collision status.
+- [x] Start a format audit matrix in the [partial inventory](MOD_ID_INVENTORY.md)
+      for the asset guide: category checks, partial namespaces and not-completed
+      format families are separated. This matrix is an audit map, not acceptance
+      for every declaration/reference/save case.
+- [x] Reconcile the jobs/abilities/missions format family: schemas and numeric
+      record identities are documented; runtime asset parsing/validation and
+      selected ability-effect/mission-item/scene checks provide partial
+      evidence. Cross-mod fixed-record ownership and save persistence are not
+      complete, and no claim is made for every mission/reward/reference consumer.
+      [Asset format](../asset_pack.md#change-a-job-ability-or-mission),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile scenes/clans, world map, random/mission items, progress and
+      rules in the format audit: fixed numeric/section formats are parsed and
+      many item/reference validations have runtime evidence, but format-wide
+      cross-mod fixed-record ownership and save persistence remain open.
+      [Scenes/clans](../asset_pack.md#scenes-of-missions),
+      [world map](../asset_pack.md#the-world-map-and-its-treasures),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile the remaining format families in the audit matrix:
+      maps, portraits/icons/interface, equipment/job requirements and text
+      beyond dialogue have dedicated loaders/checks and are now marked partial;
+      remaining graphics/audio formats remain partial/not-completed. This
+      records available evidence only and does not claim complete
+      declaration/reference/save coverage.
+      [Inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile Maps as the first detailed remaining-format block:
+      162 fixed numeric records are declared in `data/maps.json`
+      (`ffta-maps-1`), with ground/front data and `graphics/maps/` ground,
+      front, palette and moving-part assets. Battles/scenes/world references
+      consume map numbers and runtime asset checks/merge behavior exist.
+      Cross-mod fixed-record ownership and cartridge/save-state persistence
+      remain open; no format-wide collision claim is made.
+      [Asset format](../asset_pack.md#change-the-ground-of-a-map),
+      [inventory](MOD_ID_INVENTORY.md).
+- [x] Reconcile portraits as a detailed remaining-format block:
+      103 fixed pictures are 64x104 in `graphics/portraits/0000.png` through
+      `0102.png`; `data/portraits.json` (`ffta-portraits-1`) describes palettes
+      and usage rather than assigning a picture to a job or character.
+      `data/jobs.json` and `data/characters.json` reference portrait numbers;
+      dialogue and battle presentation consume them through units/jobs/characters.
+      Dedicated runtime asset checks exist. Cross-mod fixed-picture ownership
+      and save/persistence coverage remain open.
+      [Asset format](../asset_pack.md#change-a-portrait),
+      [inventory](MOD_ID_INVENTORY.md).
 - [ ] Complete the inventory audit against every author-selectable format:
       for each type, verify the declaration, every referring file/field,
       scope (global or table/sheet/map-local), limits and save representation.

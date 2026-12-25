@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: namespace parity runtime/catalog tests PASS; mod 50/mod_names 12/catalog 8 PASS. Partial ID inventory reconciled/published.
+- Verified: namespace/catalog; remaining-family matrix. Maps and portraits (103) reconciled; ownership/save open.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: complete format/reference inventory audit, then saves/UI/Windows; namespace parity/catalog complete.
+- Resume: complete icons/interface/equipment/text/audio audit, then saves/UI/Windows.
 
 ### ROMDATA-VIEWER-PALETTE
 

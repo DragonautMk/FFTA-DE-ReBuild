@@ -22,7 +22,8 @@
     "Animation JSON is linked to the registered animation-action namespace during pack compilation.",
     "Event JSON is linked to the registered event-task namespace during pack compilation.",
     "The mod namespace is reconciled with existing strict IDs, duplicate rejection, dependency/version resolution and profile state.",
-    "Runtime and ffta-mods catalog namespace inventories have exact-set/API parity tests."
+    "Runtime and ffta-mods catalog namespace inventories have exact-set/API parity tests.",
+    "The remaining format inventory was reconciled as partial/not-completed for maps, portraits/icons/interface, equipment/job requirements, text beyond dialogue and remaining graphics/audio."
   ],
   "validation": [
     "Reviewed the edited skill and documentation sections.",
@@ -37,6 +38,7 @@
     "The font-slot ownership and required override test passed.",
     "The animation-action namespace guard test passed.",
     "The event-task namespace guard test passed.",
+    "The remaining-format inventory reconciliation was reviewed against dedicated loaders and the asset guide.",
     "The mod namespace reconciliation test passed.",
     "The runtime and catalog exact namespace-set/API parity tests passed.",
     "The mods catalog Python syntax check and all eight index tests passed."

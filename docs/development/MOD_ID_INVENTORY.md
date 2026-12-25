@@ -8,6 +8,39 @@ This is a reconciled partial inventory, not a complete claim that every
 author-selectable ID and cross-file reference has been audited. The checklist
 tracks the remaining format/reference audit separately.
 
+## Format audit status
+
+This matrix does not add new ownership rules. It records how much of the
+existing format/reference inventory has been reconciled; “partial” means the
+format is named and some checks exist, not that every declaration/reference/save
+case is complete.
+
+| Format family | Inventory/audit status | Existing evidence |
+|---|---|---|
+| Mod identity, dependencies and profiles | Reconciled | Strict mod IDs, duplicate active IDs and dependency/version/load-order tests. Save-bound mod provenance and UI/update parity remain open. |
+| New items | Category checks exist | Fixed-ID ownership/collisions, references and selected choices; save ownership remains audited separately. |
+| Songs, samples and effects | Category checks exist | Named allocation and qualified references/overrides; cartridge-save persistence for allocated numbers remains open. |
+| Instruments | Category checks exist | Fixed sound-set claims and songs-program allocation/overrides; remaining MIDI/set references need audit. |
+| Dialogue lines | Category checks exist | Bank-scoped fixed claims and event references; custom-locale/save persistence remain open. |
+| Sprite frames and animations | Partial | Frame ownership and animation-frame references exist; animation-action fixed/new ownership and save persistence remain open. |
+| Battle units | Category checks exist | Battle-scoped fixed claims, predecessors and references; cartridge/save persistence remains open. |
+| New languages | Partial | API 3 guard, locale-code ownership and required overrides; options/selected sets and numeric save selection remain open. |
+| Font | Partial | Font-slot ownership/override exists; font-sheet 16x8 merge and save/persistence remain separate. |
+| Rumors | Category checks exist | Free-slot claims, qualified requirements and consumers; save ownership and remaining flag consumers remain open. |
+| Events/tasks | Partial | Event files and `event-task` namespace guard; task/label scope and running-event save/snapshot behavior remain open. |
+| HD pictures | Partial | API 3 guard and existing later-folder tile precedence; detailed tile/palette claims and save/pack persistence remain open. |
+| Jobs, abilities and missions | Partial | Schemas and fixed numeric records are documented and parsed/validated. Cross-mod fixed-record ownership is not complete; ability effect references have qualified-name checks and mission item/scene reference checks need a format-wide inventory/save audit. |
+| Scenes and clans | Partial | Fixed numeric scene/clan formats are parsed and validated; missions/scenes/clans reference one another (scene, battle, clan, meeting/text). Cross-mod fixed-record ownership and save/consumer coverage remain open. |
+| World map | Partial | `data/world_map.json` parsing/reference checks include items, places, regions and graphics/palettes; format-wide cross-mod fixed identity/ownership and save persistence remain open. |
+| Random items and mission items | Partial | Item-number/reference validation exists for random and mission item tables; cross-mod ownership for fixed mission/random records and save persistence remain open. |
+| Progress and rules | Partial | API 2 formats are parsed and fixture-tested; rule/value and progress gift/item references have validation, but format-wide cross-mod fixed identity/ownership and save persistence remain open. |
+| Maps | Partial | Fixed map records 0–161 use `data/maps.json` (`ffta-maps-1`) for ground/front data; `graphics/maps/NNNN_back.png`, `NNNN_front.png`, palettes and moving parts cover pictures. Battles/scenes and world/territory references consume map numbers; runtime asset checks and merge behavior exist. Format-wide cross-mod fixed-record ownership and cartridge/save-state persistence remain open. |
+| Portraits | Partial | 103 fixed portrait pictures, `graphics/portraits/0000.png`–`0102.png`, plus `data/portraits.json` palette/usage metadata (`ffta-portraits-1`). Jobs and characters reference portrait numbers; dialogue can use portraits through units/jobs/characters. Cross-mod fixed-picture ownership and save/persistence coverage are open. |
+| Item/menu icons and interface | Partial | Dedicated icon/interface loaders and merge/presentation checks exist. Ownership/reference/save coverage is not complete in this inventory. |
+| Equipment and job requirements | Partial | API 2 formats have dedicated assets and validation (including job equipment/requirements). Format-wide cross-mod fixed identity/references/save coverage remains open. |
+| Text beyond dialogue | Partial | Text tables/locales and some event/dialogue-qualified references are implemented. Custom-locale and remaining table/entry consumers/save persistence need format-wide audit. |
+| Remaining graphics/audio formats | Partial/Not completed | Dedicated loaders and category checks exist for sprites, interfaces, sounds and songs, but this inventory does not establish complete namespace/reference/save coverage for every remaining format. |
+
 | Resource | Declaration and scope | References and limits | Save and collision behavior |
 |---|---|---|---|
 | Mod | `mod.toml` `id`, global within an active set | `requires`, `after`, `incompatible`, profiles and installed links use the mod ID. Up to 64 lowercase letters, digits, hyphens and underscores. | Profiles and save metadata record mod IDs and versions. Duplicate active IDs are refused. |
