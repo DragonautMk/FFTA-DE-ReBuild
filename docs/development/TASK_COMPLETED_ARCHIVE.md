@@ -31846,3 +31846,29 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 4 named effect references honor required dependency chains, selected options and winners; fresh and cached Linux starts passed.
 - Evidence: docs/changes/2026-12-25-mod-qualified-effects.json; units named-effect-final-223o7n7w and named-effect-cache-dq9k8piv.
 - Limits: songs, samples, overrides, save integration, UI, Windows and gameplay remain open.
+
+### MOD-QUALIFIED-AUDIO
+
+- Outcome: completed
+- Verified criteria: API 4 qualified songs/samples honor required dependency chains, selected options and instrument moves; Linux CLI and cached starts passed with synthetic silence.
+- Evidence: docs/changes/2026-12-25-mod-qualified-audio.json; units named-audio-final-canap0io and named-audio-cache-az1ybq53.
+- Limits: named overrides, save integration, UI, Windows, audible output and gameplay remain open.
+
+### MOD-QUALIFIED-EFFECT-OVERRIDES
+
+- Outcome: completed
+- Verified criteria: API 4 direct dependencies override named effect fields, preserve owner and respect original-value restoration and selected winners. Linux CLI and cached starts passed.
+- Evidence: docs/changes/2026-12-25-mod-qualified-effect-overrides.json; units named-effect-override-final-pdwiiey7 and named-effect-override-cache-lvyurc1a.
+- Limits: audio overrides, save integration, UI, Windows and gameplay remain open.
+
+### MOD-QUALIFIED-AUDIO-OVERRIDES
+
+- Outcome: completed selected API 4 portable audio override unit; the broader ID checklist remains partial.
+- Evidence: Linux CLI/cache 2v4rpecc/qeods0ms and Windows/Wine baonfi5b PASS; initial fvtg3rym passed unit tests but failed an incorrect CLI expectation, corrected in the passing retry.
+- Limits: native Windows, audible playback, gameplay, saved ownership and other ID types are unverified. See `docs/changes/2026-12-25-mod-qualified-audio-overrides.json`.
+
+### MOD-DIALOGUE-ID
+
+- Outcome: completed collision checks for new dialogue lines by bank and number, across original locales. Other ID types and dialogue references remain open.
+- Evidence: Linux 119 mod tests, CLI and cache PASS (j6v7q_bt, aklebpdk, _2t8llro); Windows/Wine targeted and CLI PASS (qwfxkajs). Initial unit setup lacked ALSA and the first CLI driver misexpected other-option behavior; both corrected.
+- Limits: custom locale translations, removed-line references, saved ownership, actual dialogue display and native Windows remain unverified. `docs/changes/2026-12-25-mod-dialogue-id-collisions.json`.

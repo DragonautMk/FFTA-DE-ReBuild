@@ -81,6 +81,7 @@ const AREAS: [(&str, &[&str]); 25] = [
 ];
 
 fn area(name: &str) -> Option<&'static str> {
+    if let Some(area) = mod_names::audio_override_area(name) { return Some(area); }
     // The longest match: the interface has every picture that nobody else names.
     let length = |prefixes: &[&str]| prefixes.iter().filter(|prefix| name.starts_with(**prefix)).map(|prefix| prefix.len()).max();
     AREAS.iter().filter_map(|(area, prefixes)| Some((length(prefixes)?, *area))).max().map(|(_, area)| area)
@@ -208,6 +209,8 @@ mod tests {
         assert_eq!(areas(files.iter()).into_iter().collect::<Vec<_>>(), ["abilities", "interface", "maps", "texts"]);
         assert!(check_areas(&["abilities".into()]).is_ok());
         assert!(check_areas(&["abilitys".into()]).unwrap_err().contains("\"abilitys\" is not an area"));
+        let overrides = ["audio/overrides/base/songs/theme.wav".to_string(), "audio/overrides/base/samples/beep.wav".to_string()];
+        assert_eq!(areas(overrides.iter()).into_iter().collect::<Vec<_>>(), ["music", "sounds"]);
     }
 
     #[test]

@@ -1439,3 +1439,6 @@ language file: like
 
 # Mod API 4, next release
 # A dependency-qualified effect reference uses mod-id:effect-name in an ability.
+# Dependency-qualified song and sample references use mod-id:name in supported fields.
+# An effect entry can use mod-id:effect-name to override a directly required mod's effect.
+# Portable audio/overrides/mod-id/{songs,samples}/name files replace named audio from a directly required mod.

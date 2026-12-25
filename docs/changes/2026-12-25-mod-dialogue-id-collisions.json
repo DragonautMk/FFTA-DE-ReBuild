@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-dialogue-id-collisions",
+  "title": "Detect collisions in new dialogue IDs",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Track each new dialogue line by bank and number across languages. Reject independent claims, permit direct dependents to translate or edit them, and preserve the original dialogue merge behavior."
+  ],
+  "validation": [
+    "Linux mod tests: 119 passed and 45 ignored (j6v7q_bt). CLI checks/builds including options, winners and deterministic output passed (aklebpdk). A one-frame run confirmed a cached start and option-triggered rebuild with the colliding mod and its dependent skipped (_2t8llro).",
+    "The initial unit run lacked the local ALSA pkg-config setting; the configured retry passed. The first CLI driver expected an unselected bad option to be ignored, but check intentionally validates other choices; the corrected driver passed.",
+    "Windows executable built with the pinned offline toolchain; the targeted test and CLI collision cases passed under Wine (qwfxkajs), with protected input unchanged and Wine server drained."
+  ],
+  "limitations": [
+    "Dialogue reference ownership and removed selected lines are not fully validated; save stability, in-game diagnostics, native Windows and actual dialogue display remain unverified.",
+    "Cross-mod translations into additional custom locales have not been verified."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

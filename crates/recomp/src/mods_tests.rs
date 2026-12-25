@@ -114,6 +114,43 @@ fn new_item_ids_keep_their_owner_through_patches_and_collisions() {
 }
 
 #[test]
+fn new_dialogue_ids_are_scoped_by_bank_and_owned_across_languages() {
+    use text_assets::Table::Dialogue;
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let translation = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("translation") };
+    let other = Manifest { after: vec!["base".into()], ..manifest("other") };
+    let indirect = Manifest { requires: vec![Need::parse("translation").unwrap()], ..manifest("indirect") };
+    let lines = |pairs: &[((usize, usize), &[(usize, &str)])]| -> text_assets::Edits {
+        pairs.iter().map(|((bank, language), entries)| {
+            ((Dialogue(*bank), *language), entries.iter().map(|(line, text)| (*line, text.to_string())).collect())
+        }).collect()
+    };
+    let count = |bank| if bank == 1 { 100 } else { 80 };
+    let mut owners = BTreeMap::new();
+    let original_and_new = lines(&[((1, 0), &[(99, "original"), (100, "new")]), ((1, 1), &[(100, "nouveau")])]);
+    claim_new_dialogue(&mut owners, &base, &original_and_new, count).unwrap();
+    assert_eq!(owners, BTreeMap::from([((1, 100), "base")]));
+
+    // Same line in another locale is still the same identity; even identical
+    // content or an ordering-only relationship does not authorize a claim.
+    let conflicting = lines(&[((1, 2), &[(100, "new")]), ((2, 0), &[(100, "independent")])]);
+    let error = claim_new_dialogue(&mut owners, &other, &conflicting, count).unwrap_err();
+    assert!(error[0].contains(r#"dialogue/bank_01 line 0100: "other" and "base""#));
+    assert!(!owners.contains_key(&(2, 100))); // no partial claim on failure
+    assert!(claim_new_dialogue(&mut owners, &indirect, &conflicting, count).is_err());
+    claim_new_dialogue(&mut owners, &translation, &conflicting, count).unwrap();
+    assert_eq!(owners[&(1, 100)], "base");
+    assert_eq!(owners[&(2, 100)], "translation");
+
+    // Any mod can edit an original line, and the same number in another bank
+    // is a different identity.
+    let separate = lines(&[((1, 0), &[(99, "original edit")]), ((3, 0), &[(100, "separate")])]);
+    claim_new_dialogue(&mut owners, &other, &separate, count).unwrap();
+    assert_eq!(owners[&(3, 100)], "other");
+}
+
+#[test]
 fn item_references_see_only_required_mods_and_their_dependencies() {
     let json = |number: &str| format!(r#"{{"schema":"ffta-new-items-1","items":{{"{number}":{{"like":"0001","name":"Test"}}}}}}"#);
     let folder = folders(&[
@@ -147,6 +184,37 @@ fn qualified_effect_install_check_defers_dependency_contents() {
     assert!(check_new(&folder.path().join("user")).is_ok());
     assert!(check_new(&folder.path().join("old")).err().unwrap().contains("API 4"));
     assert!(check_new(&folder.path().join("unrelated")).err().unwrap().contains("without a required mod"));
+}
+
+#[test]
+fn qualified_effect_override_install_check_requires_the_direct_owner() {
+    let effects = r#"{"schema":"ffta-effects-1","effects":{"0002":{"action":"damage"},"base:venom":{"action":"poison"},"base:frost":{"target":"user"}}}"#;
+    let folder = folders(&[
+        ("patch/mod.toml", "id = \"patch\"\napi = 4\nrequires = [\"base\"]"),
+        ("patch/data/effects.json", effects),
+        ("old/mod.toml", "id = \"old\"\napi = 3\nrequires = [\"base\"]"),
+        ("old/data/effects.json", effects),
+        ("indirect/mod.toml", "id = \"indirect\"\napi = 4\nrequires = [\"middle\"]"),
+        ("indirect/data/effects.json", effects),
+    ]);
+    assert!(check_new(&folder.path().join("patch")).is_ok());
+    assert!(check_new(&folder.path().join("old")).err().unwrap().contains("API 4"));
+    assert!(check_new(&folder.path().join("indirect")).err().unwrap().contains("directly"));
+}
+
+#[test]
+fn a_qualified_effect_override_can_restore_a_base_value() {
+    let original = r#"{"schema":"s","effects":{"0209":{"action":"poison","chance":"hit"}}}"#;
+    let base = r#"{"schema":"s","effects":{"0209":{"action":"damage","chance":"always"}}}"#;
+    let patch = r#"{"schema":"s","effects":{"0209":{"action":"poison"}}}"#;
+    let mods = vec![
+        ("base".to_string(), Files::from([("data/effects.json".into(), base.as_bytes().to_vec())])),
+        ("patch".to_string(), Files::from([("data/effects.json".into(), patch.as_bytes().to_vec())])),
+    ];
+    let explicit = BTreeMap::from([("patch".to_string(), BTreeSet::from([209]))]);
+    let (result, _) = merge_with_overrides(mods, |_| Ok(original.as_bytes().to_vec()), |_| Ok(None), &explicit).unwrap();
+    let effects: Value = serde_json::from_slice(&result["data/effects.json"]).unwrap();
+    assert_eq!(effects["effects"]["0209"], serde_json::json!({"action":"poison","chance":"always"}));
 }
 
 const ORIGINAL: &str = r#"{"schema":"s","items":{"0001":{"price":10,"attack":1},"0002":{"price":20}}}"#;

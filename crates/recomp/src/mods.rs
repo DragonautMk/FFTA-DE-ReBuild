@@ -8,7 +8,7 @@ use crate::mod_names;
 use crate::mod_options::{self, Chosen, ModOption};
 use crate::mod_versions::{self, Need};
 use crate::mod_winners::{self, Winners};
-use gba_core::rom_data::{audio_assets, instrument_assets, new_item_assets::NewItems};
+use gba_core::rom_data::{audio_assets, instrument_assets, new_item_assets::NewItems, text_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
@@ -269,6 +269,7 @@ fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files:
         let scope = mod_names::Scope {
             id: layer.manifest.id.clone(), api: layer.manifest.api,
             required: layer.manifest.requires.iter().map(|need| need.id.clone()).collect(),
+            direct: layer.manifest.requires.iter().map(|need| need.id.clone()).collect(),
             defer_dependencies: true,
         };
         let names = mod_names::number_scoped(&mut files, Some(&[scope])).map_err(|(_, reasons)| reasons)?;
@@ -840,6 +841,33 @@ fn claim_new_items<'a>(
     Ok(())
 }
 
+/// A new dialogue line has one identity across languages, scoped to its bank.
+/// Existing lines retain the ordinary merge rules. A later translation or edit
+/// of a new line must directly require its original author.
+fn claim_new_dialogue<'a>(
+    owners: &mut BTreeMap<(usize, usize), &'a str>,
+    manifest: &'a Manifest,
+    text: &text_assets::Edits,
+    original_count: impl Fn(usize) -> usize,
+) -> Result<(), Vec<String>> {
+    let mut entries = BTreeSet::new();
+    for (&(table, _language), lines) in text {
+        if let text_assets::Table::Dialogue(bank) = table {
+            let first_new = original_count(bank);
+            entries.extend(lines.keys().filter(|&&line| line >= first_new).map(|&line| (bank, line)));
+        }
+    }
+    let errors: Vec<_> = entries.iter().filter_map(|&(bank, line)| {
+        let owner = owners.get(&(bank, line))?;
+        (!manifest.requires.iter().any(|need| need.id == *owner)).then(|| format!(
+            "dialogue/bank_{bank:02} line {line:04}: {:?} and {owner:?} both define this ID. Use a different line for new dialogue, or require {owner:?} to edit its line.", manifest.id
+        ))
+    }).collect();
+    if !errors.is_empty() { return Err(errors); }
+    for entry in entries { owners.entry(entry).or_insert(&manifest.id); }
+    Ok(())
+}
+
 /// The dependency graph is already sorted and checked by `sort`.
 fn dependency_layers(mods: &Resolved, at: usize) -> BTreeSet<usize> {
     let mut needed = BTreeSet::new();
@@ -873,6 +901,126 @@ fn dependency_items(
     Ok(())
 }
 
+/// A dependent event may use new dialogue supplied by required mods. Supply
+/// only new original-locale lines for the individual build; the final build
+/// still merges each mod's own files in the usual order.
+fn dependency_dialogue(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    edits: &mut asset_files::FolderEdits,
+) -> Result<(), Vec<String>> {
+    if edits.events.is_empty() { return Ok(()); }
+    let mut supplied = text_assets::Edits::new();
+    for other in dependency_layers(mods, at) {
+        for ((table, language), lines) in asset_files::parse(&contents[other])?.text {
+            let text_assets::Table::Dialogue(_) = table else { continue };
+            if language >= text_assets::LOCALES.len() { continue; }
+            let first = dataset.sources().entry_count(table, 0);
+            // This pack is only a validation scratch result. Placeholders give
+            // events the dependency's line count without requiring its font or
+            // other assets to be compiled again as part of this mod.
+            supplied.entry((table, language)).or_default().extend(lines.into_keys().filter(|line| *line >= first).map(|line| (line, "A".to_string())));
+        }
+    }
+    for (key, lines) in std::mem::take(&mut edits.text) {
+        supplied.entry(key).or_default().extend(lines);
+    }
+    edits.text = supplied;
+    Ok(())
+}
+
+/// A dependent instrument must be checked with the samples it actually names.
+fn dependency_samples(
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    names: &mod_names::Names,
+    edits: &mut asset_files::FolderEdits,
+) -> Result<(), Vec<String>> {
+    for other in dependency_layers(mods, at) {
+        let wanted = names.dependency_samples(at, other);
+        if wanted.is_empty() { continue; }
+        let dependency = asset_files::parse(&contents[other])?;
+        for id in wanted {
+            let sample = dependency.audio.samples.get(&id).ok_or_else(|| vec![format!("required sample {id:04} is missing")])?;
+            edits.audio.samples.entry(id).or_insert_with(|| sample.clone());
+        }
+    }
+    Ok(())
+}
+
+/// Check the actual selected event fields and selected dialogue providers, not
+/// just the highest line number in a table. Winner choices cannot silently
+/// redirect a reference to an unrelated mod's line.
+fn selected_dialogue_references(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    owners: &BTreeMap<(usize, usize), &str>,
+) -> Result<Option<(usize, Vec<String>)>, String> {
+    let relevant = |name: &str| {
+        name.starts_with("data/events/") || name.strip_prefix("text/").and_then(|rest| rest.split_once('/'))
+            .is_some_and(|(locale, rest)| text_assets::LOCALES.contains(&locale) && rest.starts_with("dialogue/"))
+    };
+    let mut selected: Vec<_> = mods.layers.iter().zip(contents).map(|(layer, files)| {
+        (layer.manifest.id.clone(), files.iter().filter(|(name, _)| relevant(name)).map(|(name, bytes)| (name.clone(), bytes.clone())).collect::<Files>())
+    }).collect();
+    mod_winners::settle(&mut selected, &mods.winners);
+    let mut present = BTreeSet::new();
+    for (_, files) in &selected {
+        for (_, bytes) in files.iter().filter(|(name, _)| name.starts_with("text/")) {
+            let Ok(value) = serde_json::from_slice::<Value>(bytes) else { continue };
+            let Some(text_assets::Table::Dialogue(bank)) = value.get("table").and_then(Value::as_str).and_then(text_assets::Table::from_name) else { continue };
+            let Some(entries) = value.get("entries").and_then(Value::as_object) else { continue };
+            for key in entries.keys() {
+                if let Ok(line) = key.parse::<usize>() { present.insert((bank, line)); }
+            }
+        }
+    }
+    let events: Vec<(String, Files)> = selected.into_iter().map(|(id, files)| {
+        (id, files.into_iter().filter(|(name, _)| name.starts_with("data/events/")).collect())
+    }).collect();
+    if events.iter().all(|(_, files)| files.is_empty()) { return Ok(None); }
+    let (files, merger) = merge_with_details(events, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes), |_| Ok(None), &BTreeMap::new())?;
+    let edits = asset_files::parse(&files).map_err(|errors| errors.join("\n  "))?;
+    let references = dataset.events()?.dialogue_references(&edits.events).map_err(|errors| errors.join("\n  "))?;
+    for reference in references {
+        let table = text_assets::Table::Dialogue(reference.bank);
+        if reference.line < dataset.sources().entry_count(table, 0) { continue; }
+        // A mod redirecting an event to a different bank or program owns that
+        // new use. Otherwise it comes from the author of the shared commands.
+        let redirects = [
+            format!("{} event same_as", event_assets::file_name(reference.event)),
+            format!("{} event texts", event_assets::file_name(reference.event)),
+        ];
+        let mut authors: Vec<_> = redirects.iter().filter_map(|field| merger.owners.get(field)).collect();
+        if authors.is_empty() {
+            authors.extend(merger.owners.get(&format!("{} event commands", event_assets::file_name(reference.source))));
+        }
+        let consumers: BTreeSet<_> = authors.into_iter()
+            .filter_map(|id| mods.layers.iter().position(|layer| layer.manifest.id == *id)).collect();
+        if consumers.is_empty() {
+            return Err(format!("{}: cannot determine the author of command {}", event_assets::file_name(reference.event), reference.command));
+        }
+        for at in consumers {
+            let name = &mods.layers[at].manifest.id;
+            let owner = owners.get(&(reference.bank, reference.line)).copied();
+            let allowed = owner.is_some_and(|owner| owner == name.as_str() || dependency_layers(mods, at).iter().any(|&other| mods.layers[other].manifest.id == owner));
+            if !allowed || !present.contains(&(reference.bank, reference.line)) {
+                let why = match (owner, allowed) {
+                    (Some(owner), false) => format!("is owned by {owner:?}, which {name:?} does not require"),
+                    (Some(owner), true) => format!("from {owner:?} is missing from the selected files"),
+                    (None, _) => "is not supplied by an active mod".into(),
+                };
+                return Ok(Some((at, vec![format!("{} command {}: dialogue/bank_{:02} line {:04} {why}", event_assets::file_name(reference.event), reference.command, reference.bank, reference.line)])));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
 pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
@@ -896,6 +1044,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             let scopes: Vec<_> = mods.layers.iter().enumerate().map(|(at, layer)| mod_names::Scope {
                 id: layer.manifest.id.clone(), api: layer.manifest.api,
                 required: dependency_layers(&mods, at).into_iter().map(|other| mods.layers[other].manifest.id.clone()).collect(),
+                direct: layer.manifest.requires.iter().map(|need| need.id.clone()).collect(),
                 defer_dependencies: false,
             }).collect();
             match mod_names::number_scoped(&mut contents, Some(&scopes)) {
@@ -904,17 +1053,29 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             }
         }
         if broken.is_none() {
-            // Only the two relevant files are needed to see whether a selected
-            // winner removed a definition or its referencing ability.
-            let mut selected: Vec<_> = mods.layers.iter().zip(&contents).map(|(layer, files)| {
-                let files = files.iter().filter(|(name, _)| matches!(name.as_str(), "data/abilities.json" | "data/effects.json"))
-                    .map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
-                (layer.manifest.id.clone(), files)
-            }).collect();
+            broken = names.original_audio(&contents);
+        }
+        if broken.is_none() && names.has_references() {
+            // Model instrument moves and winners using JSON plus audio filenames;
+            // audio payloads are not needed to determine selected references.
+            let mut projected: Vec<Files> = contents.iter().map(|files| files.iter().filter_map(|(name, bytes)| {
+                if matches!(name.as_str(), "data/abilities.json" | "data/effects.json" | "data/battles.json" | "data/instruments.json") || name.starts_with("data/events/") {
+                    Some((name.clone(), bytes.clone()))
+                } else if name.starts_with("audio/songs/") || name.starts_with("audio/samples/") {
+                    Some((name.clone(), Vec::new()))
+                } else { None }
+            }).collect()).collect();
+            let follows = |at: usize, other: usize| {
+                let (Manifest { requires, after, .. }, id) = (&mods.layers[at].manifest, &mods.layers[other].manifest.id);
+                requires.iter().map(|need| &need.id).chain(after).any(|other| other == id)
+            };
+            let (_, moves) = mod_names::separate_instruments(&mut projected, follows);
+            let mut selected: Vec<_> = mods.layers.iter().map(|layer| layer.manifest.id.clone()).zip(projected).collect();
             mod_winners::settle(&mut selected, &mods.winners);
-            broken = names.selected_effects(&selected);
+            broken = names.selected_references(&selected, &moves);
         }
         let mut item_owners = BTreeMap::new();
+        let mut dialogue_owners = BTreeMap::new();
         for (at, layer) in mods.layers.iter().enumerate() {
             if broken.is_some() {
                 break;
@@ -923,9 +1084,15 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             let mut check = || {
                 let mut edits = asset_files::parse(&contents[at])?;
                 let own_items = edits.new_items.clone();
+                let own_text = edits.text.clone();
                 dependency_items(&mods, &contents, at, &mut edits)?;
+                dependency_samples(&mods, &contents, at, &names, &mut edits)?;
+                dependency_dialogue(dataset, &mods, &contents, at, &mut edits)?;
                 assets::build(dataset, &edits)?;
                 claim_new_items(&mut item_owners, &layer.manifest, &own_items)?;
+                claim_new_dialogue(&mut dialogue_owners, &layer.manifest, &own_text, |bank| {
+                    dataset.sources().entry_count(text_assets::Table::Dialogue(bank), 0)
+                })?;
                 let mut found = manifest_warnings(layer);
                 found.extend(assets::warnings(dataset, &edits));
                 Ok(found)
@@ -936,6 +1103,9 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 Ok(found) => warnings.push((layer.title(), explained(found))),
                 Err(reasons) => broken = Some((at, explained(reasons))),
             }
+        }
+        if broken.is_none() {
+            broken = selected_dialogue_references(dataset, &mods, &contents, &dialogue_owners)?;
         }
         let Some((at, reasons)) = broken else {
             let owners = item_owners.into_iter().map(|(number, owner)| (number, owner.to_string())).collect();
@@ -955,7 +1125,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         requires.iter().map(|need| &need.id).chain(after).any(|other| other == id)
     };
     let mut contents: Vec<_> = files.iter_mut().map(|(_, files)| std::mem::take(files)).collect();
-    let moved = mod_names::separate_instruments(&mut contents, follows);
+    let (moved, _) = mod_names::separate_instruments(&mut contents, follows);
     files.iter_mut().zip(contents).for_each(|((_, files), content)| *files = content);
     let numbers = |at: usize| names.list(at).into_iter().chain(moved.iter().filter(move |(owner, _)| *owner == at).map(|(_, line)| line.clone()));
     let mut result = Compiled {
@@ -966,12 +1136,14 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         names: mods.layers.iter().enumerate().flat_map(|(at, layer)| numbers(at).map(move |line| format!("{}: {line}", layer.manifest.id))).collect(),
         ..Default::default()
     };
+    let explicit_effects: BTreeMap<String, BTreeSet<usize>> = mods.layers.iter().enumerate()
+        .map(|(at, layer)| (layer.manifest.id.clone(), names.override_numbers(at))).collect();
     mod_winners::settle(&mut files, &mods.winners);
     let files = if files.len() == 1 {
         files.remove(0).1
     } else {
         let original = |name: &str| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes);
-        let (files, conflicts) = merge(files, original, |name| asset_files::shared_parts(dataset, name))?;
+        let (files, conflicts) = merge_with_overrides(files, original, |name| asset_files::shared_parts(dataset, name), &explicit_effects)?;
         result.conflicts = conflicts;
         files
     };
@@ -997,11 +1169,31 @@ struct Merger {
     conflicts: Vec<String>,
 }
 
+#[cfg(test)]
 fn merge(
     mods: Vec<(String, Files)>,
     original: impl Fn(&str) -> Result<Vec<u8>, String>,
     parts: impl Fn(&str) -> Result<Option<(usize, usize)>, String>,
 ) -> Result<(Files, Vec<String>), String> {
+    merge_with_overrides(mods, original, parts, &BTreeMap::new())
+}
+
+fn merge_with_overrides(
+    mods: Vec<(String, Files)>,
+    original: impl Fn(&str) -> Result<Vec<u8>, String>,
+    parts: impl Fn(&str) -> Result<Option<(usize, usize)>, String>,
+    explicit_effects: &BTreeMap<String, BTreeSet<usize>>,
+) -> Result<(Files, Vec<String>), String> {
+    let (files, merger) = merge_with_details(mods, original, parts, explicit_effects)?;
+    Ok((files, merger.conflicts))
+}
+
+fn merge_with_details(
+    mods: Vec<(String, Files)>,
+    original: impl Fn(&str) -> Result<Vec<u8>, String>,
+    parts: impl Fn(&str) -> Result<Option<(usize, usize)>, String>,
+    explicit_effects: &BTreeMap<String, BTreeSet<usize>>,
+) -> Result<(Files, Merger), String> {
     let mut merger = Merger::default();
     let mut merged: BTreeMap<String, Value> = BTreeMap::new();
     let mut result = Files::new();
@@ -1066,7 +1258,16 @@ fn merge(
                 continue;
             }
             let parse = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).map_err(|e| format!("{name}: {e}"));
-            let (edit, original) = (parse(&bytes)?, parse(&original)?);
+            let (edit, mut original) = (parse(&bytes)?, parse(&original)?);
+            if name == "data/effects.json" {
+                if let Some(effects) = original.get_mut("effects").and_then(Value::as_object_mut) {
+                    for number in explicit_effects.get(&id).into_iter().flatten() {
+                        // The override is intentional even if a field equals the
+                        // base game's value at this otherwise unused slot.
+                        effects.remove(&format!("{number:04}"));
+                    }
+                }
+            }
             let target = merged.entry(name.clone()).or_insert_with(|| Value::Object(Map::new()));
             merger.add(target, &edit, Some(&original), &name, &id);
             // The header equals the original one, which `add` leaves out.
@@ -1081,7 +1282,7 @@ fn merge(
             result.insert(name, value.to_string().into_bytes());
         }
     }
-    Ok((result, merger.conflicts))
+    Ok((result, merger))
 }
 
 impl Merger {

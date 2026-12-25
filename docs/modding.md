@@ -363,16 +363,31 @@ choose it by that name in `data/battles.json`:
 - A name begins with a letter and has `a-z`, `0-9`, `-` and `_`.
 - The game chooses a free number for each name when it puts the mods together, so two mods can both have a `night-market`.
   `recomp assets check` prints the numbers.
-- Unqualified names belong to their own mod. For an effect from another mod,
-  use `mod-id:effect-name` in an ability's `effect_1` through `effect_4` and
+- Unqualified names belong to their own mod. To reference an effect, song or
+  sample from a different mod, use `mod-id:name` in the fields listed above and
   declare `api = 4`. The defining mod must be in the `requires` dependency
   graph; `after` alone is not enough. For example, `base-effects:venom` refers
   to `venom` in `base-effects`, even if another mod has its own `venom`.
-  If the dependency or effect is missing for the selected choices, including
-  when a chosen winner removes the effect, the referencing mod is skipped with
+  If the dependency or named asset is missing for the selected choices, including
+  when a chosen winner removes it, the referencing mod is skipped with
   a reason. Installation checks syntax first;
   the complete dependency and choice checks run when the mods are combined.
-  Qualified references do not yet apply to songs, samples or effect overrides.
+  To intentionally change a named effect, put an entry such as
+  `"base-effects:venom": { "action": "damage" }` in your own
+  `data/effects.json`. Declare the defining mod directly in `requires` and
+  use `api = 4`; `after` or an indirect dependency alone is not enough. Only
+  the fields you provide change, including a field set back to the original
+  game's value. The original mod remains the owner. Missing effects and
+  choices that remove the original are reported.
+- To replace a named song or sample from a directly required mod, use portable
+  paths such as `audio/overrides/base/songs/theme.wav`,
+  `audio/overrides/base/songs/theme.mid`, or
+  `audio/overrides/base/samples/bell.wav`. Declare `api = 4` and `base` directly
+  in `requires`. The named original must exist in the dependency's selected
+  choices. A song replacement is complete: supply its own main recording or MIDI
+  and, if needed, `theme_intro.wav`; it does not inherit the original intro. The
+  original mod remains the named owner. If a replacement wins, references to the
+  original name use it. A selected option replaces a song and its intro together.
 - All active mods together can have 55 new songs and 17 new effects. The mod that goes over is skipped, with the reason.
 - New instruments have numbers instead, because MIDI files name them by number. If two mods bring different instruments with the same new number in
   `songs`, the later mod gets another free number by itself, in its songs too. It replaces the instrument instead if its `mod.toml` names the other mod in
@@ -684,6 +699,18 @@ Then the command, in your copy of the event. Numbers from 240 are the lines of `
 
 Only use units that are in the scene. [All about events](asset_pack.md#change-an-event).
 
+New dialogue lines are identified by their bank and entry number, shared by all
+languages. If independent active mods add the same line, the later mod and its
+dependents are skipped; `recomp assets check` reports both mod IDs and the line.
+Choose a different number for a new line. To translate or edit another mod's
+new line, list its original author directly in `requires`. Ordering with `after`
+or choosing a winner does not establish ownership. Edits to original lines keep
+the normal merge rules. `assets check` also reports collisions in a player's
+other available options, even when the current selection builds successfully.
+This check does not yet verify the owner of every event reference or preserve
+dialogue ownership in saved progress. Cross-mod translations into additional
+custom locales have not been verified.
+
 ## Use several mods
 
 Put each mod in its own folder inside one folder, and give every mod a `mod.toml`:
@@ -794,7 +821,7 @@ It rises when the files or `mod.toml` gain something new.
 | 1, from release 1.3.0 | Everything in this guide except what follows |
 | 2, from release 1.4.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), and [`data/new_items.json`](#a-new-item), in the area `items` |
 | 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts`; [HD pictures](asset_pack.md#hd-pictures): the folder `hd/` and the area `hd_pictures` |
-| 4 | Dependency-qualified [effect references](#new-songs-sounds-and-effects) in abilities |
+| 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

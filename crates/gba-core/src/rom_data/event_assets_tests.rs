@@ -110,6 +110,31 @@ fn a_changed_event_moves_and_its_repetitions_follow() {
 }
 
 #[test]
+fn references_follow_selected_banks_shared_commands_and_common_lines() {
+    let archive = archive();
+    let sources = sources(&archive);
+    assert!(sources.dialogue_references(&Events::new()).unwrap().is_empty());
+    let edits = Events::from([
+        (1, event(json!({"commands": [
+            {"do":"show_text", "text":11},
+            {"do":"ask", "text":5, "kind":0},
+            {"do":"show_text", "text":249}, {"do":"end"}
+        ]}))),
+        (3, event(json!({"texts":"mission_lines", "same_as":"0001"}))),
+    ]);
+    let found = sources.dialogue_references(&edits).unwrap();
+    let triples: Vec<_> = found.iter().map(|r| (r.event, r.source, r.bank, r.line)).collect();
+    assert_eq!(triples, [
+        (1, 1, 1, 11), (1, 1, 1, 5), (1, 1, 50, 9),
+        (2, 1, 1, 11), (2, 1, 1, 5), (2, 1, 50, 9),
+        (3, 1, 50, 9),
+    ]);
+    let bank_change = Events::from([(1, event(json!({"texts":"dialogue/bank_02"})))]);
+    let found = sources.dialogue_references(&bank_change).unwrap();
+    assert_eq!(found.iter().map(|r| (r.event, r.bank, r.line)).collect::<Vec<_>>(), [(1, 2, 3)]);
+}
+
+#[test]
 fn mistakes_name_the_event_and_the_command() {
     let errors = |commands: Value| one(1, json!({"commands": commands})).unwrap_err().join("\n");
     let end = json!({"do": "end"});

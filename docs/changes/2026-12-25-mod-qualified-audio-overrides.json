@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-qualified-audio-overrides",
+  "title": "Support portable overrides of named mod audio",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Allow API 4 mods to replace directly required mods’ named songs and samples using portable paths while preserving ownership; validate selected choices, winners and dependent references."
+  ],
+  "validation": [
+    "Linux mod unit tests: 118 passed, 45 ignored; CLI override and cache validations PASS (2v4rpecc, qeods0ms).",
+    "Initial combined validation fvtg3rym failed because its fixed-number test expected a collision; the allocator correctly reserved the number and the corrected CLI validation passed.",
+    "Windows executable built with the pinned offline toolchain; four targeted tests and CLI override cases passed under Wine (baonfi5b), with protected input unchanged and Wine server drained."
+  ],
+  "limitations": [
+    "Native Windows, audible playback and gameplay have not been tested; other ID types, save ownership and in-game diagnostics remain incomplete."
+  ],
+  "files": [
+    "crates/recomp/src/mod_names.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mod_options.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

@@ -242,6 +242,16 @@ pub struct EventSources<'a> {
     missions: BTreeMap<usize, Vec<String>>,
 }
 
+/// A newly introduced use of a dialogue line in the selected events.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DialogueReference {
+    pub event: usize,
+    pub source: usize,
+    pub command: usize,
+    pub bank: usize,
+    pub line: usize,
+}
+
 impl<'a> EventSources<'a> {
     pub fn new(archive: &'a ScriptArchive, script: &ScriptText, missions: BTreeMap<usize, Vec<String>>) -> Result<Self, String> {
         let language = script.languages.first().ok_or("no event texts")?;
@@ -291,6 +301,50 @@ impl<'a> EventSources<'a> {
             same_as: first.map(|first| format!("{first:04}")),
             commands: if first.is_some() { None } else { Some(decode(&self.program_bytes(program))?) },
         })
+    }
+
+    /// Resolve new line uses after event edits have been merged. Shared original
+    /// programs and `same_as` follow the same source-selection rule as `build`.
+    /// Original uses remain untouched, including historical out-of-range lines.
+    pub fn dialogue_references(&self, edits: &Events) -> Result<Vec<DialogueReference>, Vec<String>> {
+        let mut found = Vec::new();
+        for id in self.ids() {
+            let (_, _, program) = self.slot(id).unwrap();
+            let original_bank = usize::from(self.archive.keys[id].text_bank);
+            let bank = if let Some(name) = edits.get(&id).and_then(|event| event.texts.as_ref()).filter(|name| self.texts_name(original_bank).as_ref() != Some(*name)) {
+                (0..self.texts.len()).rev().find(|&bank| self.texts_name(bank).as_ref() == Some(name))
+                    .ok_or_else(|| vec![format!("{}: texts {name:?} is not a table that events can use", file_name(id))])?
+            } else { original_bank };
+            let other = edits.get(&id).and_then(|event| event.same_as.as_ref()).map(|name| {
+                name.parse::<usize>().ok().filter(|other| *other != id && self.slot(*other).is_some() && format!("{other:04}") == *name)
+                    .ok_or_else(|| vec![format!("{}: same_as {name:?} is not another event", file_name(id))])
+            }).transpose()?;
+            if other.is_some_and(|other| edits.get(&other).is_some_and(|event| event.same_as.is_some())) {
+                return Err(vec![format!("{}: same_as repeats another event itself", file_name(id))]);
+            }
+            let first = self.ids().find(|other| self.slot(*other).is_some_and(|slot| slot.2 == program)).unwrap();
+            let source = other.unwrap_or(if edits.get(&id).is_some_and(|event| event.commands.is_some()) { id } else { first });
+            let source_program = self.slot(source).unwrap().2;
+            let commands = match edits.get(&source).and_then(|event| event.commands.as_ref()) {
+                Some(commands) => encode(commands).map_err(|errors| errors.into_iter().map(|error| format!("{}: {error}", file_name(source))).collect::<Vec<_>>())?,
+                None => self.program_bytes(source_program),
+            };
+            let table_line = |bank: usize, line: usize| {
+                if line >= COMMON_LINES {
+                    self.texts.get(COMMON_BANK).copied().flatten().map(|table| (table, line - COMMON_LINES))
+                } else {
+                    self.texts.get(bank).copied().flatten().map(|table| (table, line))
+                }
+            };
+            let original = self.program_bytes(program);
+            let before: BTreeSet<_> = shown_lines(&original).filter_map(|(_, line)| table_line(original_bank, line)).collect();
+            for (command, line) in shown_lines(&commands) {
+                if let Some((bank, line)) = table_line(bank, line).filter(|pair| !before.contains(pair)) {
+                    found.push(DialogueReference { event: id, source, command, bank, line });
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Compile edited events. `lines` counts the entries of a dialogue table, new ones included.

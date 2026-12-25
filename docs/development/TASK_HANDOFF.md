@@ -9,9 +9,10 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: item dependency, owner pack and save ledger; qualified effects CLI/cache (223o7n7w, dq9k8piv).
-- Missing: remaining ID inventory, named references, saved ownership, UI and Windows.
-- Resume: qualified songs/samples and save integration (startup, slots, backups, consent); legacy owners unknown.
+- Verified: item ledger, qualified effects/audio; dialogue collisions PASS (aklebpdk, _2t8llro, qwfxkajs).
+- Missing: other IDs, dialogue references, saves, UI, native Windows.
+- Selection MOD-DIALOGUE-REF: validate new event lines against dependencies/winners; test gaps and base/common banks. Risk: same_as and legacy events; IDs/saves open.
+- Resume: implement references; coordinate play.rs before save integration.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -230,8 +231,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY active.
-- Last verified result: API 4 qualified effects and cache PASS on Linux (223o7n7w, dq9k8piv).
-- Remaining work: other ID types, named references, saved ownership, UI and Windows.
-- Errors or blockers: legacy packs and saves have unknown owners; play.rs has another owner.
-- Next action: qualified songs/samples; integrate ledger through save routes with explicit consent.
+- Last verified result: dialogue collision PASS (aklebpdk, _2t8llro, qwfxkajs).
+- Remaining work: other IDs, references, saved ownership, UI, native Windows.
+- Errors or blockers: legacy ownership unknown; play.rs has another owner.
+- Next action: implement MOD-DIALOGUE-REF; coordinate play.rs for saves.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

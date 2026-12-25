@@ -208,4 +208,21 @@ pub(crate) mod tests {
         one[0].name = " ".into();
         assert!(check(&one).unwrap_err().contains("needs a name"));
     }
+
+    #[test]
+    fn a_choice_replaces_a_portable_song_override_as_one_unit() {
+        let folder = tempfile::tempdir().unwrap();
+        let put = |name: &str, text: &str| {
+            let path = folder.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("audio/overrides/base/songs/theme.wav", "base");
+        put("audio/overrides/base/songs/theme_intro.wav", "intro");
+        put("audio/overrides/other/songs/theme.wav", "other");
+        put("options/level/hard/audio/overrides/base/songs/theme.mid", "replacement");
+        let hard = Chosen::from([("level".into(), "hard".into())]);
+        let files = read(folder.path(), &level(), &hard).unwrap();
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["audio/overrides/base/songs/theme.mid", "audio/overrides/other/songs/theme.wav"]);
+    }
 }

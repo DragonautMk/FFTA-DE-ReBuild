@@ -10,12 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 const EFFECTS_FILE: &str = "data/effects.json";
 const EFFECT_FIELDS: [&str; 4] = ["target", "action", "chance", "amount"];
 const INTRO: &str = "_intro";
+const OVERRIDE_FOLDER: &str = "audio/overrides/";
 
 /// Identity and dependency visibility for one selected mod layer.
 pub struct Scope {
     pub id: String,
     pub api: i64,
     pub required: BTreeSet<String>,
+    pub direct: BTreeSet<String>,
     /// Installation checks cannot inspect the dependency's selected files yet.
     pub defer_dependencies: bool,
 }
@@ -79,9 +81,41 @@ fn sound_file(file: &str) -> Option<(Kind, &str, &str)> {
     Some((kind, &name[..end], &name[end..]))
 }
 
+/// A portable path naming an asset owned by a directly required mod.
+fn sound_override(file: &str) -> Option<(Kind, &str, &str, &str)> {
+    let rest = file.strip_prefix(OVERRIDE_FOLDER)?;
+    let (id, rest) = rest.split_once('/')?;
+    mod_versions::check_id(id).ok()?;
+    let (kind, name) = match rest.split_once('/')? {
+        ("songs", name) => (Kind::Song, name),
+        ("samples", name) => (Kind::Sample, name),
+        _ => return None,
+    };
+    if name.contains('/') { return None; }
+    let end = name.rfind('.')?;
+    let extension = &name[end..];
+    if extension != ".wav" && !(kind == Kind::Song && extension == ".mid") { return None; }
+    let stem = &name[..end];
+    let local = if kind == Kind::Song { stem.strip_suffix(INTRO).unwrap_or(stem) } else { stem };
+    if !is_name(local) || kind == Kind::Song && stem.ends_with(INTRO) && extension != ".wav" { return None; }
+    Some((kind, id, local, &name[local.len()..]))
+}
+
+/// The author-facing area of a portable audio override path.
+pub fn audio_override_area(file: &str) -> Option<&'static str> {
+    match sound_override(file)?.0 {
+        Kind::Song => Some("music"),
+        Kind::Sample => Some("sounds"),
+        Kind::Effect => None,
+    }
+}
+
 /// Number or name of the song that a file is part of.
 pub fn song(file: &str) -> Option<&str> {
-    sound_file(file).filter(|(kind, ..)| *kind == Kind::Song).map(|(_, name, _)| name)
+    sound_file(file).filter(|(kind, ..)| *kind == Kind::Song).map(|(_, name, _)| name).or_else(|| {
+        let (kind, id, local, _) = sound_override(file)?;
+        (kind == Kind::Song).then(|| &file[OVERRIDE_FOLDER.len()..OVERRIDE_FOLDER.len() + id.len() + "/songs/".len() + local.len()])
+    })
 }
 
 /// Whether a file belongs to its mod alone, whatever others call theirs.
@@ -105,18 +139,56 @@ struct Given {
 #[derive(Default)]
 pub struct Names {
     given: Vec<Given>,
-    effect_refs: Vec<EffectRef>,
+    references: Vec<Reference>,
+    overrides: Vec<EffectOverride>,
+    audio_overrides: Vec<AudioOverride>,
 }
 
-struct EffectRef {
+struct AudioOverride {
+    consumer: usize,
+    owner: usize,
+    kind: Kind,
+    number: usize,
+    name: String,
+    file: String,
+}
+
+struct EffectOverride {
     consumer: usize,
     owner: usize,
     number: usize,
     name: String,
+}
+
+struct Reference {
+    consumer: usize,
+    owner: usize,
+    kind: Kind,
+    number: usize,
+    name: String,
+    file: String,
     pointer: String,
 }
 
 impl Names {
+    pub fn has_references(&self) -> bool { !self.references.is_empty() || !self.overrides.is_empty() || !self.audio_overrides.is_empty() }
+
+    /// Validate original audio definitions before winner selection. An active
+    /// replacement may legitimately remove the owner's file afterwards.
+    pub fn original_audio(&self, files: &[Files]) -> Option<(usize, Vec<String>)> {
+        for entry in &self.audio_overrides {
+            let supplied = files.get(entry.owner).is_some_and(|files| has_audio(files, entry.kind, entry.number));
+            if !supplied {
+                return Some((entry.consumer, vec![format!("{}: original {} {:?} is missing in the required mod's selected choices", entry.file, entry.kind.word(), entry.name)]));
+            }
+        }
+        None
+    }
+
+    pub fn override_numbers(&self, consumer: usize) -> BTreeSet<usize> {
+        self.overrides.iter().filter(|entry| entry.consumer == consumer).map(|entry| entry.number).collect()
+    }
+
     fn find(&self, owner: usize, kind: Kind, name: &str) -> Option<usize> {
         self.given.iter().find(|given| (given.owner, given.kind, given.name.as_str()) == (owner, kind, name)).map(|given| given.number)
     }
@@ -136,20 +208,57 @@ impl Names {
     }
 
     /// Check the selected values after winner choices have been applied.
-    pub fn selected_effects(&self, files: &[(String, Files)]) -> Option<(usize, Vec<String>)> {
-        for reference in &self.effect_refs {
-            let Some((_, consumer)) = files.get(reference.consumer) else { continue };
-            let used = consumer.get("data/abilities.json").and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
-                .and_then(|value| value.pointer(&reference.pointer).and_then(Value::as_u64)) == Some(reference.number as u64);
-            if !used { continue; }
-            let supplied = files.get(reference.owner).and_then(|(_, files)| effects(files))
-                .is_some_and(|effects| effects.contains_key(&format!("{:04}", reference.number)));
+    pub fn selected_references(&self, files: &[(String, Files)], moves: &[BTreeMap<u8, u8>]) -> Option<(usize, Vec<String>)> {
+        for entry in &self.overrides {
+            let key = format!("{:04}", entry.number);
+            let selected = files.get(entry.consumer).and_then(|(_, files)| effects(files)).and_then(|effects| effects.get(&key).cloned())
+                .is_some_and(|value| value.as_object().is_none_or(|fields| !fields.is_empty()));
+            if !selected { continue; }
+            let supplied = files.get(entry.owner).and_then(|(_, files)| effects(files)).is_some_and(|effects| effects.contains_key(&key));
             if !supplied {
-                return Some((reference.consumer, vec![format!("data/abilities.json: required effect {:?} was removed by the selected winner", reference.name)]));
+                return Some((entry.consumer, vec![format!("data/effects.json: original effect {:?} is missing or was removed by the selected winner", entry.name)]));
+            }
+        }
+        for reference in &self.references {
+            let Some((_, consumer)) = files.get(reference.consumer) else { continue };
+            let pointer = moves.get(reference.consumer).map_or_else(|| reference.pointer.clone(), |moved| moved_pointer(&reference.pointer, moved));
+            let used = consumer.get(&reference.file).and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+                .and_then(|value| value.pointer(&pointer).and_then(Value::as_u64)) == Some(reference.number as u64);
+            if !used { continue; }
+            let supplied = files.get(reference.owner).is_some_and(|(_, files)| match reference.kind {
+                Kind::Effect => effects(files).is_some_and(|effects| effects.contains_key(&format!("{:04}", reference.number))),
+                Kind::Song | Kind::Sample => has_audio(files, reference.kind, reference.number),
+            }) || (reference.kind != Kind::Effect && self.audio_overrides.iter().any(|entry| {
+                entry.owner == reference.owner && entry.kind == reference.kind && entry.number == reference.number
+                    && files.get(entry.consumer).is_some_and(|(_, files)| has_audio(files, entry.kind, entry.number))
+            }));
+            if !supplied {
+                return Some((reference.consumer, vec![format!("{}: required {} {:?} is missing or was removed by the selected winner", reference.file, reference.kind.word(), reference.name)]));
             }
         }
         None
     }
+
+    /// Samples needed while checking an individual dependent mod.
+    pub fn dependency_samples(&self, consumer: usize, owner: usize) -> BTreeSet<usize> {
+        self.references.iter().filter(|reference| reference.kind == Kind::Sample && reference.consumer == consumer && reference.owner == owner)
+            .map(|reference| reference.number).collect()
+    }
+}
+
+fn has_audio(files: &Files, kind: Kind, number: usize) -> bool {
+    match kind {
+        Kind::Song => ["wav", "mid"].iter().any(|extension| files.contains_key(&format!("audio/songs/{number:04}.{extension}"))),
+        Kind::Sample => files.contains_key(&format!("audio/samples/{number:04}.wav")),
+        Kind::Effect => false,
+    }
+}
+
+fn moved_pointer(pointer: &str, moved: &BTreeMap<u8, u8>) -> String {
+    let Some(rest) = pointer.strip_prefix("/instruments/songs/") else { return pointer.into() };
+    let Some((key, suffix)) = rest.split_once('/') else { return pointer.into() };
+    let Some(number) = new_instrument(key).and_then(|number| moved.get(&number)) else { return pointer.into() };
+    format!("/instruments/songs/{number:04}/{suffix}")
 }
 
 fn effects(files: &Files) -> Option<Map<String, Value>> {
@@ -190,19 +299,70 @@ pub fn number_scoped(mods: &mut [Files], scopes: Option<&[Scope]>) -> Result<Nam
             names.given.push(Given { owner, kind, name, number });
         }
     }
-    let mut effect_refs = Vec::new();
+    let mut references = Vec::new();
+    let mut overrides = Vec::new();
+    let mut audio_overrides = Vec::new();
     for (owner, files) in mods.iter_mut().enumerate() {
         let mut errors = Vec::new();
-        *files = std::mem::take(files).into_iter().map(|(file, bytes)| rewrite(&names, scopes, owner, file, bytes, &mut errors, &mut effect_refs)).collect();
+        let (_, mut reserved) = brought(files);
+        reserved.extend(names.given.iter().filter(|given| given.owner == owner).map(|given| (given.kind, given.number)));
+        let mut temporary = BTreeMap::new();
+        let mut rewritten = Files::new();
+        for (file, bytes) in std::mem::take(files) {
+            let (name, bytes) = rewrite(&names, scopes, owner, file, bytes, &mut errors, &mut references, &mut overrides,
+                &mut audio_overrides, &mut reserved, &mut temporary);
+            if rewritten.insert(name.clone(), bytes).is_some() {
+                errors.push(format!("multiple files resolve to {name}"));
+            }
+        }
+        *files = rewritten;
         if !errors.is_empty() {
             return Err((owner, errors));
         }
     }
-    names.effect_refs = effect_refs;
+    names.references = references;
+    names.overrides = overrides;
+    names.audio_overrides = audio_overrides;
     Ok(names)
 }
 
-fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, bytes: Vec<u8>, errors: &mut Vec<String>, effect_refs: &mut Vec<EffectRef>) -> (String, Vec<u8>) {
+fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, bytes: Vec<u8>, errors: &mut Vec<String>, references: &mut Vec<Reference>, overrides: &mut Vec<EffectOverride>, audio_overrides: &mut Vec<AudioOverride>, reserved: &mut BTreeSet<(Kind, usize)>, temporary: &mut BTreeMap<(Kind, String, String), usize>) -> (String, Vec<u8>) {
+    if file.starts_with(OVERRIDE_FOLDER) {
+        let resolved = (|| -> Result<(Kind, Option<usize>, usize, String, String), String> {
+            let (kind, id, local, suffix) = sound_override(&file).ok_or("invalid audio override path; use audio/overrides/mod-id/songs/name.wav or samples/name.wav")?;
+            let scope = scopes.and_then(|scopes| scopes.get(owner)).ok_or("audio override has no dependency context")?;
+            if scope.api < 4 { return Err("audio overrides need mod API 4".into()); }
+            if id == scope.id { return Err("an audio override must name another mod".into()); }
+            if !scope.direct.contains(id) { return Err(format!("audio override requires {id:?} directly in requires")); }
+            let qualified = format!("{id}:{local}");
+            if scope.defer_dependencies {
+                let key = (kind, id.to_string(), local.to_string());
+                let number = match temporary.get(&key) {
+                    Some(number) => *number,
+                    None => {
+                        let number = kind.free().into_iter().find(|number| !reserved.contains(&(kind, *number)))
+                            .ok_or_else(|| format!("too many {} entries to validate the override", kind.word()))?;
+                        reserved.insert((kind, number));
+                        temporary.insert(key, number);
+                        number
+                    }
+                };
+                return Ok((kind, None, number, suffix.into(), qualified));
+            }
+            let target = scopes.and_then(|scopes| scopes.iter().position(|other| other.id == id)).ok_or("required audio owner is missing")?;
+            let number = names.find(target, kind, local).ok_or_else(|| format!("the required mod does not supply {} {qualified:?} in its selected choices", kind.word()))?;
+            Ok((kind, Some(target), number, suffix.into(), qualified))
+        })();
+        return match resolved {
+            Ok((kind, target, number, suffix, qualified)) => {
+                if let Some(target) = target {
+                    audio_overrides.push(AudioOverride { consumer: owner, owner: target, kind, number, name: qualified, file: file.clone() });
+                }
+                (format!("{}{number:04}{suffix}", kind.place()), bytes)
+            }
+            Err(error) => { errors.push(format!("{file}: {error}")); (file, bytes) }
+        };
+    }
     if let Some((kind, name, rest)) = sound_file(&file) {
         let number = names.find(owner, kind, name);
         return (number.map_or(file.clone(), |number| format!("{}{number:04}{rest}", kind.place())), bytes);
@@ -217,21 +377,21 @@ fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, 
     if let Some((kind, fields)) = fields {
         let mut replace = |field: &str, value: &mut Value, pointer: &str| {
             let Some(name) = value.as_str() else { return };
-            if kind == Kind::Effect && name.contains(':') {
+            if name.contains(':') {
                 let Some(scope) = scopes.and_then(|scopes| scopes.get(owner)) else {
-                    errors.push(format!("{file}: {field} uses a qualified effect without dependency context"));
+                    errors.push(format!("{file}: {field} uses a qualified {} without dependency context", kind.word()));
                     return;
                 };
                 let Some((id, local)) = name.split_once(':').filter(|(id, local)| mod_versions::check_id(id).is_ok() && is_name(local)) else {
-                    errors.push(format!("{file}: {field} has invalid effect reference {name:?}; use mod-id:effect-name"));
+                    errors.push(format!("{file}: {field} has invalid {} reference {name:?}; use mod-id:name", kind.word()));
                     return;
                 };
                 if scope.api < 4 {
-                    errors.push(format!("{file}: {field} uses {name:?}; qualified effects need mod API 4"));
+                    errors.push(format!("{file}: {field} uses {name:?}; qualified {}s need mod API 4", kind.word()));
                     return;
                 }
                 if id == scope.id {
-                    errors.push(format!("{file}: {field} names this mod; use the local effect name {local:?}"));
+                    errors.push(format!("{file}: {field} names this mod; use the local {} name {local:?}", kind.word()));
                     return;
                 }
                 if scope.defer_dependencies {
@@ -239,7 +399,7 @@ fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, 
                         errors.push(format!("{file}: {field} uses {name:?} without a required mod"));
                     } else {
                         // This pass checks syntax only; active choices and dependencies are checked when compiled.
-                        (*value, changed) = (209.into(), true);
+                        (*value, changed) = (kind.free()[0].into(), true);
                     }
                     return;
                 }
@@ -251,10 +411,10 @@ fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, 
                 let number = target.and_then(|at| names.find(at, kind, local));
                 match (target, number) {
                     (Some(target), Some(number)) => {
-                        effect_refs.push(EffectRef { consumer: owner, owner: target, number, name: name.into(), pointer: pointer.into() });
+                        references.push(Reference { consumer: owner, owner: target, kind, number, name: name.into(), file: file.clone(), pointer: pointer.into() });
                         (*value, changed) = (number.into(), true);
                     }
-                    _ => errors.push(format!("{file}: {field} uses {name:?}, but the required mod does not supply that effect in its selected choices")),
+                    _ => errors.push(format!("{file}: {field} uses {name:?}, but the required mod does not supply that {} in its selected choices", kind.word())),
                 }
                 return;
             }
@@ -265,20 +425,52 @@ fn rewrite(names: &Names, scopes: Option<&[Scope]>, owner: usize, file: String, 
         };
         visit_paths(&mut content, fields, "", &mut replace);
     } else if let Some(effects) = content.get_mut("effects").and_then(Value::as_object_mut) {
-        *effects = std::mem::take(effects)
-            .into_iter()
-            .map(|(key, value)| match names.find(owner, Kind::Effect, &key) {
+        let before = std::mem::take(effects);
+        // Installation has no dependency contents. Use a distinct temporary
+        // valid number for each override and check actual targets at compile time.
+        let mut reserved: BTreeSet<usize> = before.keys().filter_map(|key| key.parse().ok()).collect();
+        reserved.extend(names.given.iter().filter(|given| given.owner == owner && given.kind == Kind::Effect).map(|given| given.number));
+        for (key, value) in before {
+            let rewritten = if key.contains(':') {
+                let resolved = (|| -> Result<(Option<usize>, usize), String> {
+                    let scope = scopes.and_then(|scopes| scopes.get(owner)).ok_or("qualified override has no dependency context")?;
+                    let (id, local) = key.split_once(':').filter(|(id, local)| mod_versions::check_id(id).is_ok() && is_name(local))
+                        .ok_or("invalid effect override; use mod-id:effect-name")?;
+                    if scope.api < 4 { return Err("qualified effect overrides need mod API 4".into()); }
+                    if id == scope.id { return Err("an effect override must name another mod".into()); }
+                    if !scope.direct.contains(id) { return Err(format!("effect override requires {id:?} directly in requires")); }
+                    if scope.defer_dependencies {
+                        return (2..=210).find(|number| !reserved.contains(number)).map(|number| (None, number))
+                            .ok_or_else(|| "too many effect entries to validate the override".into());
+                    }
+                    let target = scopes.and_then(|scopes| scopes.iter().position(|other| other.id == id)).ok_or("required effect owner is missing")?;
+                    let number = names.find(target, Kind::Effect, local).ok_or_else(|| format!("the required mod does not supply effect {key:?} in its selected choices"))?;
+                    Ok((Some(target), number))
+                })();
+                match resolved {
+                    Ok((target, number)) => {
+                        reserved.insert(number);
+                        if let Some(target) = target { overrides.push(EffectOverride { consumer: owner, owner: target, number, name: key.clone() }); }
+                        changed = true;
+                        format!("{number:04}")
+                    }
+                    Err(error) => { errors.push(format!("{file}: effect {key:?}: {error}")); key.clone() }
+                }
+            } else { match names.find(owner, Kind::Effect, &key) {
                 Some(number) => {
                     // Its place may hold something else, which would show through.
                     if let Some(field) = EFFECT_FIELDS.iter().find(|field| value.get(**field).is_none()) {
                         errors.push(format!("{file}: the new effect {key:?} has no {field}"));
                     }
                     changed = true;
-                    (format!("{number:04}"), value)
+                    format!("{number:04}")
                 }
-                None => (key, value),
-            })
-            .collect();
+                None => key.clone(),
+            }};
+            if effects.insert(rewritten.clone(), value).is_some() {
+                errors.push(format!("{file}: multiple entries resolve to effect {rewritten}"));
+            }
+        }
     }
     let bytes = if changed { content.to_string().into_bytes() } else { bytes };
     (file, bytes)
@@ -300,7 +492,7 @@ fn new_instruments(files: &Files) -> BTreeMap<u8, Value> {
 /// the later mod gets another, in its songs too. One that loads `after` the other by its own
 /// choice replaces it instead. Without free numbers the later one wins, as with any value.
 /// Returns what changed for each mod.
-pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> bool) -> Vec<(usize, String)> {
+pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> bool) -> (Vec<(usize, String)>, Vec<BTreeMap<u8, u8>>) {
     let found: Vec<_> = mods.iter().map(new_instruments).collect();
     let mut taken: BTreeSet<u8> = found.iter().flat_map(|new| new.keys().copied()).collect();
     let mut moved: Vec<BTreeMap<u8, u8>> = Vec::new();
@@ -335,7 +527,8 @@ pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> 
         }
     }
     let line = |(old, new): (&u8, &u8)| format!("instrument {old:04} is number {new:04}, because another mod has {old:04}");
-    moved.iter().enumerate().flat_map(|(at, numbers)| numbers.iter().map(move |pair| (at, line(pair)))).collect()
+    let lines = moved.iter().enumerate().flat_map(|(at, numbers)| numbers.iter().map(move |pair| (at, line(pair)))).collect();
+    (lines, moved)
 }
 
 fn move_instruments(bytes: &[u8], numbers: &BTreeMap<u8, u8>) -> Vec<u8> {
@@ -449,7 +642,7 @@ mod tests {
         };
         // The third is the same as the first where it can be, and the fourth replaces what the second has.
         let mut mods = [one(1), one(2), one(1), one(3)];
-        let lines = separate_instruments(&mut mods, |at, other| (at, other) == (3, 1));
+        let (lines, _) = separate_instruments(&mut mods, |at, other| (at, other) == (3, 1));
         assert_eq!(mods[0], one(1));
         let set = |at: usize| read(&mods[at], "data/instruments.json")["instruments"]["songs"].clone();
         for (at, sample) in [(1, 2), (3, 3)] {
@@ -479,7 +672,8 @@ mod tests {
     #[test]
     fn qualified_effects_use_the_declared_dependency_and_its_own_name() {
         let scope = |id: &str, required: &[&str], api| Scope {
-            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(),
+            direct: required.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
         };
         let effect_file = |name: &str| files(&[("data/effects.json", json!({"effects": {(name): effect()}}))]);
         let ability = |name: &str| files(&[("data/abilities.json", json!({"abilities": {"0005": {"effect_1": name}}}))]);
@@ -504,15 +698,170 @@ mod tests {
         let mut mods = [effect_file("venom"), effect_file("venom"), ability("base:venom")];
         let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
         let mut selected: Vec<_> = ["base", "other", "user"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();
-        assert!(names.selected_effects(&selected).is_none());
+        assert!(names.selected_references(&selected, &[]).is_none());
         selected[0].1.remove("data/effects.json");
-        assert!(names.selected_effects(&selected).unwrap().1[0].contains("removed by the selected winner"));
+        assert!(names.selected_references(&selected, &[]).unwrap().1[0].contains("removed by the selected winner"));
         // A different field with the same numeric value does not keep the
         // qualified reference alive after the player selects another winner.
         selected[2].1.insert("data/abilities.json".into(), json!({"abilities": {"0005": {"effect_2": 209}}}).to_string().into_bytes());
-        assert!(names.selected_effects(&selected).is_none());
+        assert!(names.selected_references(&selected, &[]).is_none());
         selected[2].1.remove("data/abilities.json");
-        assert!(names.selected_effects(&selected).is_none());
+        assert!(names.selected_references(&selected, &[]).is_none());
+    }
+
+    #[test]
+    fn qualified_effect_overrides_require_the_original_owner_directly() {
+        let scope = |id: &str, required: &[&str], direct: &[&str], api| Scope {
+            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(),
+            direct: direct.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+        };
+        let base = || files(&[("data/effects.json", json!({"effects": {"venom": effect()}}))]);
+        let patch = |name: &str| files(&[("data/effects.json", json!({"effects": {(name): {"action": "damage"}}}))]);
+        let scopes = [scope("base", &[], &[], 3), scope("patch", &["base"], &["base"], 4)];
+        let mut mods = [base(), patch("base:venom")];
+        let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
+        assert_eq!(names.override_numbers(1), BTreeSet::from([209]));
+        assert_eq!(read(&mods[1], "data/effects.json")["effects"]["0209"], json!({"action": "damage"}));
+        let mut selected: Vec<_> = ["base", "patch"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();
+        assert!(names.selected_references(&selected, &[]).is_none());
+        selected[0].1.remove("data/effects.json");
+        assert!(names.selected_references(&selected, &[]).unwrap().1[0].contains("original effect"));
+        selected[1].1.insert("data/effects.json".into(), json!({"effects": {"0209": {}}}).to_string().into_bytes());
+        assert!(names.selected_references(&selected, &[]).is_none());
+        selected[1].1.remove("data/effects.json");
+        assert!(names.selected_references(&selected, &[]).is_none());
+
+        let problem = |reference: &str, api, required: &[&str], direct: &[&str]| {
+            let mut mods = [base(), patch(reference)];
+            let scopes = [scope("base", &[], &[], 3), scope("patch", required, direct, api)];
+            number_scoped(&mut mods, Some(&scopes)).err().unwrap().1.join(" ")
+        };
+        assert!(problem("base:venom", 3, &["base"], &["base"]).contains("API 4"));
+        assert!(problem("base:venom", 4, &["base"], &[]).contains("directly"));
+        assert!(problem("base:missing", 4, &["base"], &["base"]).contains("does not supply"));
+        assert!(problem("base:BAD", 4, &["base"], &["base"]).contains("invalid effect override"));
+        assert!(problem("patch:venom", 4, &["base"], &["base"]).contains("another mod"));
+    }
+
+    #[test]
+    fn qualified_audio_references_keep_owner_and_follow_instrument_moves() {
+        let scope = |id: &str, required: &[&str], api| Scope {
+            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(),
+            direct: required.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+        };
+        let sources = || files(&[("audio/songs/theme.wav", json!(1)), ("audio/samples/beep.wav", json!(2))]);
+        let instruments = |sample: Value| files(&[("data/instruments.json", json!({"instruments": {"songs": {"0080": {"sample": sample}}}}))]);
+        let mut user = instruments(json!("base:beep"));
+        user.extend(files(&[("data/battles.json", json!({"battles": {"0004": {"music": "base:theme"}}})),
+            ("data/events/0001.json", json!({"event": {"commands": [{"do": "play_song", "song": "base:theme"}]}}))]));
+        let mut competing = instruments(json!(7));
+        competing.extend(sources());
+        let scopes = [scope("base", &[], 3), scope("other", &[], 3), scope("user", &["base"], 4)];
+        let mut mods = [sources(), competing, user];
+        let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
+        assert_eq!(names.dependency_samples(2, 0), BTreeSet::from([277]));
+        assert_eq!(read(&mods[2], "data/battles.json")["battles"]["0004"]["music"], 50);
+        assert_eq!(read(&mods[2], "data/events/0001.json")["event"]["commands"][0]["song"], 50);
+        let (_, moves) = separate_instruments(&mut mods, |_, _| false);
+        let moved = moves[2][&80];
+        assert_eq!(read(&mods[2], "data/instruments.json")["instruments"]["songs"][format!("{moved:04}")]["sample"], 277);
+        let mut selected: Vec<_> = ["base", "other", "user"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();
+        assert!(names.selected_references(&selected, &moves).is_none());
+        selected[0].1.remove("audio/samples/0277.wav");
+        assert!(names.selected_references(&selected, &moves).unwrap().1[0].contains("required sample"));
+        selected[2].1.remove("data/instruments.json");
+        assert!(names.selected_references(&selected, &moves).is_none());
+        selected[0].1.remove("audio/songs/0050.wav");
+        assert!(names.selected_references(&selected, &moves).unwrap().1[0].contains("required song"));
+
+        let problem = |reference: &str, api, required: &[&str], sample| {
+            let mut consumer = if sample { instruments(json!(reference)) } else {
+                files(&[("data/battles.json", json!({"battles": {"0004": {"music": reference}}}))])
+            };
+            let mut mods = [sources(), std::mem::take(&mut consumer)];
+            let scopes = [scope("base", &[], 3), scope("user", required, api)];
+            number_scoped(&mut mods, Some(&scopes)).err().unwrap().1.join(" ")
+        };
+        assert!(problem("base:theme", 3, &["base"], false).contains("API 4"));
+        assert!(problem("base:beep", 3, &["base"], true).contains("API 4"));
+        assert!(problem("base:theme", 4, &[], false).contains("not a required dependency"));
+        assert!(problem("base:missing", 4, &["base"], true).contains("does not supply that sample"));
+        assert!(problem("base:missing", 4, &["base"], false).contains("does not supply that song"));
+    }
+
+    #[test]
+    fn portable_audio_overrides_require_the_original_owner() {
+        let scope = |id: &str, required: &[&str], direct: &[&str], api| Scope {
+            id: id.into(), api, required: required.iter().map(|id| (*id).into()).collect(),
+            direct: direct.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+        };
+        let source = || files(&[("audio/songs/theme.wav", json!(1)), ("audio/samples/beep.wav", json!(2))]);
+        let patch = |path: &str| files(&[(path, json!(3))]);
+        let scopes = [scope("base", &[], &[], 3), scope("patch", &["base"], &["base"], 4)];
+        let mut mods = [source(), patch("audio/overrides/base/songs/theme.wav")];
+        let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
+        assert!(mods[1].contains_key("audio/songs/0050.wav"));
+        assert!(names.original_audio(&mods).is_none());
+        assert_eq!(names.list(0), ["song \"theme\" is number 0050", "sample \"beep\" is number 0277"]);
+        assert!(names.list(1).is_empty());
+        let mut missing = mods.clone();
+        missing[0].remove("audio/songs/0050.wav");
+        assert!(names.original_audio(&missing).unwrap().1[0].contains("original song"));
+
+        let problem = |path: &str, api, required: &[&str], direct: &[&str]| {
+            let mut mods = [source(), patch(path)];
+            let scopes = [scope("base", &[], &[], 3), scope("patch", required, direct, api)];
+            number_scoped(&mut mods, Some(&scopes)).err().unwrap().1.join(" ")
+        };
+        assert!(problem("audio/overrides/base/samples/beep.wav", 3, &["base"], &["base"]).contains("API 4"));
+        assert!(problem("audio/overrides/base/songs/theme.wav", 4, &["base"], &[]).contains("directly"));
+        assert!(problem("audio/overrides/base/songs/missing.wav", 4, &["base"], &["base"]).contains("does not supply song"));
+        assert!(problem("audio/overrides/base/songs/theme_intro.mid", 4, &["base"], &["base"]).contains("invalid audio override path"));
+        assert!(problem("audio/overrides/patch/samples/beep.wav", 4, &["base"], &["base"]).contains("another mod"));
+
+        assert_eq!(song("audio/overrides/base/songs/theme.wav"), Some("base/songs/theme"));
+        assert_eq!(song("audio/overrides/base/songs/theme_intro.wav"), Some("base/songs/theme"));
+        assert_eq!(audio_override_area("audio/overrides/base/samples/beep.wav"), Some("sounds"));
+        assert_eq!(audio_override_area("audio/overrides/base/songs/theme.mid"), Some("music"));
+    }
+
+    #[test]
+    fn references_survive_only_selected_authorized_audio_overrides() {
+        let scope = |id: &str, required: &[&str]| Scope {
+            id: id.into(), api: 4, required: required.iter().map(|id| (*id).into()).collect(),
+            direct: required.iter().map(|id| (*id).into()).collect(), defer_dependencies: false,
+        };
+        let source = files(&[("audio/songs/theme.wav", json!(1))]);
+        let patch = files(&[("audio/overrides/base/songs/theme.wav", json!(2))]);
+        let user = files(&[("data/battles.json", json!({"battles": {"0004": {"music": "base:theme"}}}))]);
+        let scopes = [scope("base", &[]), scope("patch", &["base"]), scope("user", &["base"])];
+        let mut mods = [source, patch, user];
+        let names = number_scoped(&mut mods, Some(&scopes)).unwrap();
+        assert!(names.original_audio(&mods).is_none());
+        let mut selected: Vec<_> = ["base", "patch", "user"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();
+        selected[0].1.remove("audio/songs/0050.wav");
+        assert!(names.selected_references(&selected, &[]).is_none());
+        selected[1].1.remove("audio/songs/0050.wav");
+        assert!(names.selected_references(&selected, &[]).unwrap().1[0].contains("required song"));
+    }
+
+    #[test]
+    fn installation_checks_allocate_temporary_audio_ids_without_collisions() {
+        let scope = Scope { id: "patch".into(), api: 4, required: BTreeSet::from(["base".into()]),
+            direct: BTreeSet::from(["base".into()]), defer_dependencies: true };
+        let mut mods = [files(&[
+            ("audio/songs/0050.wav", json!(1)),
+            ("audio/overrides/base/songs/theme.wav", json!(2)),
+            ("audio/overrides/base/songs/theme_intro.wav", json!(3)),
+            ("audio/overrides/base/songs/other.mid", json!(4)),
+            ("audio/overrides/base/samples/beep.wav", json!(5)),
+        ])];
+        number_scoped(&mut mods, Some(&[scope])).unwrap();
+        assert!(mods[0].contains_key("audio/songs/0050.wav"));
+        assert!(mods[0].contains_key("audio/songs/0051.mid"));
+        assert!(mods[0].contains_key("audio/songs/0052.wav"));
+        assert!(mods[0].contains_key("audio/songs/0052_intro.wav"));
+        assert!(mods[0].contains_key("audio/samples/0277.wav"));
     }
 
     #[test]

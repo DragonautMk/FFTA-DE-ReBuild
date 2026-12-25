@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-qualified-effect-overrides",
+  "title": "Allow qualified overrides of required named effects",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Mod API 4 allows a mod to override fields of a named effect owned by a directly required mod using mod-id:effect-name. The original owner and ordinary local names remain unchanged.",
+    "Treat explicitly supplied override fields as intentional even when equal to the original game data; reject missing owners, undeclared or indirect override dependencies and selected winners that remove the original."
+  ],
+  "validation": [
+    "114 focused Rust tests passed (45 ignored). Linux EUR CLI cases compared the resulting pack to an equivalent definition and covered direct dependencies, restored base values, API gating, missing effects, options and selected winners; qualified effect and audio regression cases also passed (named-effect-override-final-pdwiiey7).",
+    "Linux headless fresh and confirmed cached startups passed; changing an option rebuilt the pack and removing the effect skipped the override and dependent (named-effect-override-cache-lvyurc1a).",
+    "An earlier CLI script incorrectly expected the override to be skipped when a chosen winner removed it entirely; the expectation was corrected and the distinct case where an override remains without its owner was added (named-effect-override-ao6salxg)."
+  ],
+  "limitations": [
+    "Qualified song and sample overrides, cartridge-save ownership integration, UI preview, native Windows and real gameplay remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mod_names.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

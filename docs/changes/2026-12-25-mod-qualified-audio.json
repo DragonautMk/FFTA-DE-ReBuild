@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-qualified-audio",
+  "title": "Allow qualified song and sample references across required mods",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Extend API 4 qualified references to battle and event songs and instrument samples from required mods, including transitive dependencies; keep unqualified names local.",
+    "Check the referenced sample alongside its dependent instrument and apply winner choices and automatic instrument-number moves when validating selected references."
+  ],
+  "validation": [
+    "111 focused Rust tests passed (45 ignored). Linux EUR CLI cases covered transitive references, same names, deterministic packs, relocated instruments, missing assets, options, API gating and disabled dependencies; prior qualified effect cases also passed (named-audio-final-canap0io).",
+    "Linux headless fresh and confirmed cached startups passed; changing an option or removing the sample invalidated the cache and skipped its user (named-audio-cache-az1ybq53). Synthetic silent WAV fixtures were used."
+  ],
+  "limitations": [
+    "Qualified asset overrides, save ownership integration, UI preview, native Windows, real gameplay and audible output remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_names.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

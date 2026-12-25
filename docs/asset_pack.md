@@ -306,7 +306,9 @@ An ability with `"effect_1": "gravity"` and `"effect_2": "recoil"` takes half of
   the plain damage of 89 abilities, so to change one ability, give it another effect.
 - **New effects get a name** instead of a number, and need all four fields, as above. Abilities
   in the same mod use the local name; with Mod API 4, a dependent mod can use
-  `mod-id:effect-name`. [How names work](modding.md#new-songs-sounds-and-effects).
+  `mod-id:effect-name`. A directly dependent mod can also use that qualified
+  name as an effect entry to override selected fields.
+  [How names work](modding.md#new-songs-sounds-and-effects).
   They go to the 17 places that no ability uses: 0209 and 0210, which are empty, and the 15 with an empty label.
 - The animation stays that of the ability, with the words it shows. Abate with another effect still says "Stop".
 - The computer-controlled units judge an ability by its actions, so they should know how to use a new mix. We have not seen it in game.
@@ -1740,6 +1742,13 @@ the build stops and names them.
 [`data/battles.json`](#change-the-units-of-a-battle) tells the song of each battle.
 
 A new song gets a name: `audio/songs/night-market.mid` or `.wav`, chosen with `"music": "night-market"`.
+With Mod API 4, battle music, event songs and instrument samples can use
+`"mod-id:name"` to reference an asset from a required mod.
+To replace a song from a directly required mod, put a complete replacement at
+`audio/overrides/mod-id/songs/name.wav` or `name.mid`; an optional recording
+intro is `name_intro.wav`. Sample replacements use
+`audio/overrides/mod-id/samples/name.wav`. The dependency must supply the
+named original in its selected choices.
 [How names work](modding.md#new-songs-sounds-and-effects). Songs 0 to 99 are music, and names take the free numbers: 50 to 99, then 1, 18, 43, 44 and 46. Two mods that change the same song are a conflict, and the later one gives all its files. One mod cannot
 change the notes of a song and also give its recording.
 
@@ -1808,7 +1817,7 @@ Two channels become one.
 - A longer sample is fine. It moves to the shared space.
 
 Two mods can change different samples. 
-**New samples** have a name, such as `bell.wav`, and an [instrument](#change-an-instrument) must use them with `"sample": "bell"`. They repeat only if
+**New samples** have a name, such as `bell.wav`, and an [instrument](#change-an-instrument) must use them with `"sample": "bell"`, or `"sample": "mod-id:bell"` for a required mod with API 4. They repeat only if
 the file has a loop. [How names work](modding.md#new-songs-sounds-and-effects).
 
 ## Change an instrument
@@ -1868,8 +1877,9 @@ Locales are `en`, `fr`, `de`, `it`, `es`. Entry numbers are the same in all five
 | `dialogue/bank_00`–`76` | 8,202 | event dialogue |
 
 A dialogue table can have new lines for [your events](#change-an-event): use a number after the last one, up to
-239, or up to 15 in `bank_50`. Other languages show the same text unless you translate it. If two mods may use
-one table, leave some free numbers between their lines.
+239, or up to 15 in `bank_50`. Other languages show the same text unless you translate it. A new line is owned by
+its defining mod across languages; another mod can translate or edit it by directly requiring that mod. Independent
+claims to the same bank and number are reported as collisions. [Details](modding.md#events).
 
 Each archive file has a `title` that says what it holds. It is only a label: the number is the identity, and files
 without a title still work. The titles come from what the English entries say.
