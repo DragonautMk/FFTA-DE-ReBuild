@@ -781,6 +781,16 @@ fn animation_namespace_requires_api_1() {
 }
 
 #[test]
+fn event_namespace_is_linked_to_its_registered_contract() {
+    let folder = folders(&[
+        ("events/mod.toml", "id = \"events\"\napi = 1\nname = \"Events\"\nversion = \"1\"\ndescription = \"Test\"\n"),
+        ("events/data/events/0001.json", "{}"),
+    ]);
+    let layer = layer(&folder.path().join("events"), true).unwrap();
+    assert_eq!(event_namespace_contract(&layer), Ok(()));
+}
+
+#[test]
 fn font_slots_have_one_owner_and_required_overrides() {
     use gba_core::rom_data::font_assets::{Letter, LetterEdits};
     let manifest = |id: &str| Manifest { id: id.into(), api: 1, ..Default::default() };

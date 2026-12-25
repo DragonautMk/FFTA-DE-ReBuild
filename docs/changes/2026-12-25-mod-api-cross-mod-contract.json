@@ -19,7 +19,8 @@
     "New-language locale codes are claimed with one owner; independent declarations collide and a direct requires can authorize an override.",
     "HD namespace API 3 is checked before compilation for mods containing hd/; detailed tile/palette ownership remains separate.",
     "Font slots declared in data/font.json use fixed-slot ownership and direct requires overrides.",
-    "Animation JSON is linked to the registered animation-action namespace during pack compilation."
+    "Animation JSON is linked to the registered animation-action namespace during pack compilation.",
+    "Event JSON is linked to the registered event-task namespace during pack compilation."
   ],
   "validation": [
     "Reviewed the edited skill and documentation sections.",
@@ -33,6 +34,7 @@
     "The HD namespace API guard test passed.",
     "The font-slot ownership and required override test passed.",
     "The animation-action namespace guard test passed.",
+    "The event-task namespace guard test passed.",
     "The mods catalog Python syntax check and all eight index tests passed."
   ],
   "limitations": [
@@ -41,7 +43,8 @@
     "New-language selected options and numeric save selection remain open.",
     "HD tile/palette claims, option choices and save/pack persistence remain open.",
     "Font-sheet 16x8 merge behavior and save/persistence remain separate.",
-    "Animation-action fixed/new-action ownership remains category-specific and open."
+    "Animation-action fixed/new-action ownership remains category-specific and open.",
+    "Event task/label cross-event semantics and running-event save/snapshot behavior remain open."
   ],
   "files": [
     ".cursor/skills/ffta-development/SKILL.md",

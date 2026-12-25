@@ -93,6 +93,12 @@ ID, report the collision before their data can merge.
       behavior remain category-specific; no fixed claim/ownership model for
       new actions is asserted by this guard. [Runtime block](../../crates/recomp/src/mods.rs),
       [test](../../crates/recomp/src/mods_tests.rs).
+- [x] Event JSON is linked to the registered `event-task` namespace during
+      pack compilation. Labels and task IDs are local to one event; this guard
+      does not assert a global fixed-ID/ownership model. Cross-event task
+      semantics and running-event save/snapshot behavior remain open.
+      [Runtime block](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
 - [x] Synchronize the `ffta-mods` catalog namespace metadata and manifest
       namespace checks with the runtime inventory. The catalog test suite
       covers namespace/API levels and low-API `claims`/`requires_assets`.
@@ -186,7 +192,7 @@ ID, report the collision before their data can merge.
 ## Acceptance tests and documentation
 
 - [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
-      fixed-ID resolvers, named allocations, font slots, animation actions and the new-language block have
+      fixed-ID resolvers, named allocations, font slots, animation actions, event tasks and the new-language block have
       focused tests. Catalog namespace/API checks have a focused test suite.
       HD API 3 also has a focused guard. Current remaining namespace work is
       category ownership/references, font-sheet parts/new-language/HD selected options/save
