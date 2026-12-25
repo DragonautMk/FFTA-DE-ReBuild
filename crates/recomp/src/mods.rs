@@ -974,6 +974,13 @@ fn hd_namespace_contract(layer: &Layer) -> Result<(), Vec<String>> {
     Ok(())
 }
 
+fn animation_namespace_contract(layer: &Layer) -> Result<(), Vec<String>> {
+    if mod_options::names(&layer.folder).iter().any(|name| name.starts_with("data/animations/")) {
+        namespace_contract(&layer.manifest, "animation-action")?;
+    }
+    Ok(())
+}
+
 fn new_language_codes(files: &Files) -> BTreeSet<String> {
     files.keys().filter_map(|name| {
         if !asset_files::of_new_language(name) { return None; }
@@ -1965,6 +1972,10 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut broken = None;
         for (at, layer) in mods.layers.iter().enumerate() {
             if let Err(error) = hd_namespace_contract(layer) {
+                broken = Some((at, error));
+                break;
+            }
+            if let Err(error) = animation_namespace_contract(layer) {
                 broken = Some((at, error));
                 break;
             }

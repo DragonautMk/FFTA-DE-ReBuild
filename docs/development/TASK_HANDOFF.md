@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: namespace checks; mod 48/mod_names 12/catalog 8 PASS. New-language, HD API3, font-slot ownership/override PASS.
+- Verified: mod 49/mod_names 12/catalog 8 PASS. Namespace, new-language, HD, font-slot and animation guards PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: remaining IDs/references/catalog, then Windows/Wine; language/save, HD tiles, font-sheet parts open.
+- Resume: remaining IDs/references/catalog, then Windows/Wine; language/save, HD tiles, font parts, animation-action ownership open.
 
 ### ROMDATA-VIEWER-PALETTE
 
