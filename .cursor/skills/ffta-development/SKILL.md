@@ -52,6 +52,35 @@ Choose the narrowest relevant area:
 - `godot/engine/`, `godot/bridge/`, `godot/project/`: rebuilt rules, Godot bridge and presentation/input.
 - `crates/recomp-core/`: analysis, generated C, compiler backends and loaders.
 
+## New mod APIs
+
+Adding or extending mod APIs is not only an asset-format or schema change. Before
+raising `MOD_API`, define and implement the cross-mod contract for any new
+content or namespace, and reuse generic dependency resolution instead of
+copying it for each API level.
+
+For every proposed API level, review:
+- each new or changed asset namespace and stable ID/key;
+- whether IDs are globally unique, mergeable, reusable, or owned by a mod;
+- independent claims and collisions, including claims hidden in selected
+  options;
+- authorized overrides and edits through `requires`, `after`, `incompatible`,
+  and (where supported) explicit asset references;
+- dependency and reference resolution through direct and transitive requirements;
+- missing, removed, renamed or incompatible dependencies/assets;
+- version ranges and behavior across mod updates;
+- save/persistent ID compatibility and ownership, if IDs are stored;
+- check/build/runtime diagnostics that name all involved mods and assets;
+- the index and user-facing documentation/catalog metadata that must stay in
+  sync;
+- backward compatibility and tests for lower API levels.
+
+The API is not complete until the new namespace has at least identity and
+collision tests, one authorized override/reference test, one missing or
+invalid dependency test, and a documented result for independent claims,
+selected options and updates. Keep generic dependency and graph logic shared;
+add category-specific rules only for new asset/namespace semantics.
+
 For settings, connect storage/defaults, menu controls and runtime behavior.
 For gamepad changes, inspect XInput, DirectInput and Gilrs/Linux paths;
 capture must not also confirm a menu item or execute a game action.

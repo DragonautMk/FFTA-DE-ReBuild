@@ -20,6 +20,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-25 — Validate mod event dialogue dependencies ([record](docs/changes/2026-12-25-mod-dialogue-references.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Detect collisions in new dialogue IDs ([record](docs/changes/2026-12-25-mod-dialogue-id-collisions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Track ownership of new battle unit IDs ([record](docs/changes/2026-12-25-mod-battle-unit-ids.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Mod API cross-mod contract checklist ([record](docs/changes/2026-12-25-mod-api-cross-mod-contract.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Validate animation references to modded sprite frames ([record](docs/changes/2026-12-25-mod-animation-frame-references.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Reject conflicting new item IDs in mods ([record](docs/changes/2026-12-24-mod-new-item-id-collisions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Report ownership of active new item IDs ([record](docs/changes/2026-12-24-mod-item-owner-report.json), [details](docs/changelog/2026-12.md))

@@ -902,6 +902,28 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 The level says what mods can use. This version has level 5, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
+Planning a new API level must include the cross-mod identity and collision
+contract before the format is accepted. The API can reuse the generic
+dependency, version, ordering and option machinery, but every new asset
+namespace or ID type needs explicit rules for:
+
+- what identifies one asset and whether IDs are globally unique or mergeable;
+- independent claims and collisions, including assets in mod options;
+- intentional overrides or edits by a mod that requires the owner;
+- qualified references and missing or removed referenced assets;
+- direct and transitive dependencies, version ranges and mod updates;
+- persistent/save IDs and ownership, where applicable;
+- diagnostics that name the involved mods and assets;
+- the mod index and catalog metadata affected by the API.
+
+An API is not complete only because its files and schema work. Add tests for
+independent claims, authorized override/reference behavior, missing or invalid
+dependencies, selected options and updates for each new namespace. A new API
+must not copy or reimplement the generic dependency graph if the existing
+implementation can be reused. Also update `MOD_API`, the API table, schemas,
+published names/files/releases in the mod index, compatibility fixtures and
+the format reference together.
+
 | Level | What it brought |
 |---|---|
 | 1, from release 1.3.0 | Everything in this guide except what follows |

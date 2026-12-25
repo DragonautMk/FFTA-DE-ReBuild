@@ -25,6 +25,13 @@ Everything it exports and reads is mod API 1. The development version has level 
    `crates/recomp/src/mod_info.rs` rises with every addition to the files or to `mod.toml`, and the table in
    [the guide](modding.md#mod-api-level) tells what it brought. `OLDEST_MOD_API` only rises if a format is dropped.
    `id`, `api`, `name`, `version` and `description` are required, so that mods can name exact versions of each other.
+   New API levels must also define their cross-mod identity and collision contract
+   before acceptance: asset namespaces and stable IDs, ownership and merge rules,
+   authorized override/reference behavior, option-specific claims, dependency
+   and version/update handling, persistent/save implications and required
+   diagnostics/tests. Reuse the generic dependency graph and loader machinery;
+   add category-specific logic only when a new namespace needs different
+   identity or collision semantics.
 4. **Names are permanent.** Locale codes, table names and entry numbers do not change after
    publication. A better title is added beside the name. Named songs, samples and effects receive numbers when mods
    are combined. New item numbers are fixed in cartridge saves. New language selections are also saved as numbers.
