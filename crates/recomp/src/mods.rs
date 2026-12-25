@@ -1909,7 +1909,15 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut broken = None;
         for (at, layer) in mods.layers.iter().enumerate() {
             match layer.read() {
-                Ok(files) => contents.push(files),
+                Ok(files) => {
+                    if files.keys().any(|name| asset_files::of_new_language(name)) {
+                        if let Err(error) = namespace_contract(&layer.manifest, "new-language") {
+                            broken = Some((at, error));
+                            break;
+                        }
+                    }
+                    contents.push(files)
+                },
                 Err(reasons) => {
                     broken = Some((at, reasons));
                     break;

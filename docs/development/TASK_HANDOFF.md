@@ -9,11 +9,11 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 - State: active
 - Outcome: partial
-- Verified: rumor PASS (x5r2hdtu, kr3soy43); fixed-ID resolvers and named effect/song/sample allocation use namespace contracts; mod 45, mod_names 12, catalog 8 PASS.
+- Verified: rumor/fixed/named/new-language namespace checks PASS; mod 45/mod_names 12/catalog 8 PASS.
 - Missing: IDs/references, saves, UI, Windows.
 - Selection: fixed refs PASS.
 - Risks: saves/locales/UI; play.rs other owner.
-- Resume: remaining category IDs/references/catalog parity, then Windows/Wine.
+- Resume: remaining category IDs/references/catalog parity, then Windows/Wine. New-language locale collisions/options/save remain open.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -232,7 +232,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: MOD-ID-INVENTORY.
-- Last verified result: rumor PASS; namespace test/CLI; fixed-ID/named-allocation contracts, mod 45/mod_names 12/catalog 8 PASS.
+- Last verified result: rumor PASS; namespace test/CLI; fixed-ID/named/new-language contracts, mod 45/mod_names 12/catalog 8 PASS.
 - Remaining work: category integration, IDs/references, saves, UI, Windows.
 - Errors or blockers: play.rs owner; legacy save ownership unknown.
 - Next action: remaining category ID/reference checks/catalog, then MOD-FIXED-REF.

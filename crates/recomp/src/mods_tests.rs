@@ -755,6 +755,9 @@ fn category_resolvers_use_namespace_contracts() {
 
     let rumor = Manifest { id: "low-rumor".into(), api: 1, ..Default::default() };
     assert!(namespace_contract(&rumor, "rumor").is_err());
+
+    let language = Manifest { id: "low-language".into(), api: 2, ..Default::default() };
+    assert_eq!(namespace_contract(&language, "new-language"), Err(vec![String::from("new-language namespace needs mod API 3 or later, but this mod declares 2")]));
 }
 
 #[test]

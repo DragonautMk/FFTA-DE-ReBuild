@@ -60,6 +60,12 @@ ID, report the collision before their data can merge.
         contract (item, battle unit, sprite frame, instrument, dialogue and
         rumor); the manifest/namespace gate and its end-to-end tests remain
         in progress.
+  - [x] New-language block: custom `text/<code>/` files consult the registered
+        `new-language` namespace contract during pack compilation; API 3 is
+        required and the low-API contract is covered by a resolver test.
+        [Runtime block](../../crates/recomp/src/mods.rs), [test](../../crates/recomp/src/mods_tests.rs).
+        Remaining for this namespace: independent locale-code declarations,
+        selected-set/option behavior and numeric save selection.
   - [x] Track claims for free rumor IDs across changed records and bodies;
         support explicit title claims and owner-qualified requirements.
         [Validation](../changes/2026-12-25-mod-rumor-ids.json).
