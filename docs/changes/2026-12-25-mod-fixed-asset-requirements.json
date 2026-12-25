@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-fixed-asset-requirements",
+  "title": "Require fixed assets by owner and scoped ID",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Extend API 5 requires_assets to new items, original-locale dialogue lines, sprite frames and battle units using their owning mod and scoped numeric ID.",
+    "Check required dependencies, owner identity and selected content after choices and winners, including when a dependency update removes an asset or another mod reuses its number."
+  ],
+  "validation": [
+    "Linux combined batch k04v7do3 passed: 130 mod tests, CLI scenarios for all four asset types, transitive and missing dependencies, removed or reassigned assets, selected winners, deterministic packs and dependent exclusion; one-frame startup confirmed cache invalidation after removal. Rumor, battle, animation, sprite, item and sound regressions passed."
+  ],
+  "limitations": [
+    "Windows Wine batch is pending. Custom-locale-only dialogue, saved ownership, other asset types, real gameplay and native Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "scripts/tests/verify_mod_fixed_requirements.py",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

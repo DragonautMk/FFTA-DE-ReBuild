@@ -1442,3 +1442,13 @@ language file: like
 # Dependency-qualified song and sample references use mod-id:name in supported fields.
 # An effect entry can use mod-id:effect-name to override a directly required mod's effect.
 # Portable audio/overrides/mod-id/{songs,samples}/name files replace named audio from a directly required mod.
+
+# Mod API 5, next release
+[mod.toml] claims
+[claims] rumors
+[mod.toml] requires_assets
+[requires_assets] rumors
+[requires_assets] items
+[requires_assets] dialogue
+[requires_assets] sprite_frames
+[requires_assets] battle_units

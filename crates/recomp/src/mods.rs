@@ -8,7 +8,7 @@ use crate::mod_names;
 use crate::mod_options::{self, Chosen, ModOption};
 use crate::mod_versions::{self, Need};
 use crate::mod_winners::{self, Winners};
-use gba_core::rom_data::{audio_assets, instrument_assets, new_game_assets, new_item_assets::{self, NewItems}, palette_assets, text_assets};
+use gba_core::rom_data::{audio_assets, battle_assets, instrument_assets, new_game_assets, new_item_assets::{self, NewItems}, palette_assets, record_assets, text_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::sprite_assets;
@@ -51,6 +51,79 @@ struct Manifest {
     /// What the player can choose.
     #[serde(default)]
     options: Vec<ModOption>,
+    /// Explicit identities when existing data alone cannot identify a new asset.
+    #[serde(default)]
+    claims: Option<Claims>,
+    /// Assets that must remain supplied by a specific mod and identity.
+    #[serde(default)]
+    requires_assets: Option<AssetRequirements>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Claims {
+    #[serde(default)]
+    rumors: Vec<usize>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AssetRequirements {
+    #[serde(default)]
+    rumors: Vec<String>,
+    #[serde(default)]
+    items: Vec<String>,
+    #[serde(default)]
+    dialogue: Vec<String>,
+    #[serde(default)]
+    sprite_frames: Vec<String>,
+    #[serde(default)]
+    battle_units: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FixedAsset { Item, Dialogue, SpriteFrame, BattleUnit }
+
+impl FixedAsset {
+    fn field(self) -> &'static str {
+        match self { Self::Item => "items", Self::Dialogue => "dialogue", Self::SpriteFrame => "sprite_frames", Self::BattleUnit => "battle_units" }
+    }
+    fn requirements(self, assets: &AssetRequirements) -> &[String] {
+        match self { Self::Item => &assets.items, Self::Dialogue => &assets.dialogue, Self::SpriteFrame => &assets.sprite_frames, Self::BattleUnit => &assets.battle_units }
+    }
+    fn parse(self, value: &str) -> Result<(&str, usize, usize), String> {
+        let (owner, rest) = value.split_once(':').ok_or("expected an owner and ID separated by ':'")?;
+        mod_versions::check_id(owner)?;
+        let decimal = |text: &str, width| text.parse::<usize>().ok().filter(|n| text.len() == width && format!("{n:0width$}") == text);
+        let invalid = || match self {
+            Self::Item => "use mod-id:NNNN for a new item from 0601 to 0999",
+            Self::Dialogue => "use mod-id:BB:NNNN for a dialogue bank and new line",
+            Self::SpriteFrame => "use mod-id:SSSS:NNNN for a sprite sheet and new frame",
+            Self::BattleUnit => "use mod-id:BBBB:NN for a battle and new unit",
+        }.to_string();
+        if self == Self::Item {
+            let id = decimal(rest, 4).filter(|id| new_item_assets::NUMBERS.contains(id)).ok_or_else(invalid)?;
+            return Ok((owner, id, 0));
+        }
+        let (first, second) = rest.split_once(':').ok_or_else(invalid)?;
+        let (a, b) = match self {
+            Self::Dialogue => (decimal(first, 2).filter(|n| *n < gba_core::rom_data::script_text::BANKS_PER_LANGUAGE), decimal(second, 4).filter(|n| *n < 240)),
+            Self::SpriteFrame => (decimal(first, 4).filter(|n| *n < sprite_assets::COUNT), decimal(second, 4)),
+            Self::BattleUnit => (decimal(first, 4).filter(|n| (1..=gba_core::rom_data::encounter_headers::HEADER_COUNT).contains(n)), decimal(second, 2).filter(|n| (1..=12).contains(n))),
+            Self::Item => unreachable!(),
+        };
+        let (a, b) = (a.ok_or_else(invalid)?, b.ok_or_else(invalid)?);
+        if self == Self::Dialogue && a == 50 && b >= 16 { return Err(invalid()); }
+        Ok((owner, a, b))
+    }
+}
+
+fn rumor_requirement(value: &str) -> Result<(&str, usize), String> {
+    let (owner, number) = value.split_once(':').ok_or("use mod-id:NNNN")?;
+    mod_versions::check_id(owner)?;
+    let id = number.parse::<usize>().ok().filter(|id| format!("{id:04}") == number
+        && record_assets::FREE_RUMOR_NUMBERS.contains(id)).ok_or("use a four-digit documented free rumor ID")?;
+    Ok((owner, id))
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -236,6 +309,33 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
     }
     if let Some(link) = manifest.source.as_ref().filter(|link| !crate::mod_links::is_link(link)) {
         return Err(format!("source: {link:?} is not a link to a mod"));
+    }
+    if let Some(claims) = &manifest.claims {
+        if manifest.api < 5 { return Err("claims needs api = 5 or later".into()); }
+        let mut seen = BTreeSet::new();
+        for &number in &claims.rumors {
+            if !record_assets::FREE_RUMOR_NUMBERS.contains(&number) {
+                return Err(format!("claims.rumors: {number:04} is not a documented free rumor ID"));
+            }
+            if !seen.insert(number) { return Err(format!("claims.rumors: {number:04} is listed twice")); }
+        }
+    }
+    if let Some(assets) = &manifest.requires_assets {
+        if manifest.api < 5 { return Err("requires_assets needs api = 5 or later".into()); }
+        let mut seen = BTreeSet::new();
+        for value in &assets.rumors {
+            let (owner, number) = rumor_requirement(value).map_err(|error| format!("requires_assets.rumors: {value:?}: {error}"))?;
+            if owner == manifest.id { return Err("requires_assets.rumors cannot name its own mod".into()); }
+            if !seen.insert((owner, number)) { return Err(format!("requires_assets.rumors: {value:?} is listed twice")); }
+        }
+        for kind in [FixedAsset::Item, FixedAsset::Dialogue, FixedAsset::SpriteFrame, FixedAsset::BattleUnit] {
+            let mut seen = BTreeSet::new();
+            for value in kind.requirements(assets) {
+                let (owner, first, second) = kind.parse(value).map_err(|error| format!("requires_assets.{}: {value:?}: {error}", kind.field()))?;
+                if owner == manifest.id { return Err(format!("requires_assets.{} cannot name its own mod", kind.field())); }
+                if !seen.insert((owner, first, second)) { return Err(format!("requires_assets.{}: {value:?} is listed twice", kind.field())); }
+            }
+        }
     }
     mod_options::check(&manifest.options)?;
     mod_info::check_areas(&manifest.changes)
@@ -841,6 +941,32 @@ fn claim_new_items<'a>(
     Ok(())
 }
 
+/// A new unit number belongs to its first valid mod within one battle.
+fn claim_new_battle_units<'a>(
+    owners: &mut BTreeMap<(usize, usize), &'a str>,
+    manifest: &'a Manifest,
+    battles: &battle_assets::BattleEdits,
+    original_count: impl Fn(usize) -> Option<usize>,
+) -> Result<(), Vec<String>> {
+    let mut entries = BTreeSet::new();
+    for (&battle, edit) in battles {
+        let Some(count) = original_count(battle) else { continue };
+        entries.extend(edit.units.keys().filter_map(|key| {
+            let number = key.parse::<usize>().ok()?;
+            (number > count && format!("{number:02}") == *key).then_some((battle, number))
+        }));
+    }
+    let errors: Vec<_> = entries.iter().filter_map(|&(battle, unit)| {
+        let owner = owners.get(&(battle, unit))?;
+        (!manifest.requires.iter().any(|need| need.id == *owner)).then(|| format!(
+            "data/battles.json battle {battle:04} unit {unit:02}: {:?} and {owner:?} both define this new unit ID. Use a different unit number, or require {owner:?} to edit it.", manifest.id
+        ))
+    }).collect();
+    if !errors.is_empty() { return Err(errors); }
+    for entry in entries { owners.entry(entry).or_insert(&manifest.id); }
+    Ok(())
+}
+
 /// New frame numbers are local to a sprite sheet; original frames still use
 /// ordinary pixel-level merging. The exported sheet's last color marks pixels
 /// outside the original drawing, unless it also occurs in the real palette.
@@ -938,6 +1064,62 @@ fn claim_new_dialogue<'a>(
     Ok(())
 }
 
+/// A free rumor can be defined by its changed record or formerly dummy body.
+/// Its title is an existing shared string, so only an explicit claim can
+/// identify a title-only definition without claiming ordinary base-game edits.
+fn changed_rumors(
+    edits: &asset_files::FolderEdits,
+    title_ids: &BTreeSet<usize>,
+    original_records: &Value,
+    mut original_text: impl FnMut(text_assets::Table, usize, usize) -> Result<String, String>,
+) -> Result<BTreeSet<usize>, Vec<String>> {
+    let mut changed = BTreeSet::new();
+    if let Some(records) = edits.records.get("rumors") {
+        for (&number, fields) in records {
+            if !record_assets::FREE_RUMOR_NUMBERS.contains(&number) { continue; }
+            let original = original_records.get("rumors").and_then(|rows| rows.get(format!("{number:04}")));
+            if fields.iter().filter(|(key, _)| key.as_str() != "name").any(|(key, value)| {
+                serde_json::to_value(value).ok().as_ref() != original.and_then(|row| row.get(key))
+            }) { changed.insert(number); }
+        }
+    }
+    let titles = text_assets::Table::from_name("strings/misc_labels").expect("published text table");
+    for (&(table, language), entries) in &edits.text {
+        if table != text_assets::Table::Archive(13) && table != titles { continue; }
+        let base = if language < text_assets::LOCALES.len() { language } else {
+            edits.languages.get(language - text_assets::LOCALES.len()).ok_or_else(|| vec!["new language is missing its base".into()])?.like
+        };
+        for (&entry, text) in entries {
+            let Some(number) = (if table == titles { entry.checked_sub(1) } else { Some(entry) }) else { continue };
+            if !record_assets::FREE_RUMOR_NUMBERS.contains(&number) || table == titles && !title_ids.contains(&number) { continue; }
+            let original = original_text(table, base, entry).map_err(|error| vec![format!("{} entry {entry:04}: {error}", table.name())])?;
+            if !text_assets::same_text(text, &original) { changed.insert(number); }
+        }
+    }
+    Ok(changed)
+}
+
+fn claim_new_rumors<'a>(
+    owners: &mut BTreeMap<usize, &'a str>,
+    manifest: &'a Manifest,
+    edits: &asset_files::FolderEdits,
+    original_records: &Value,
+    original_text: impl FnMut(text_assets::Table, usize, usize) -> Result<String, String>,
+) -> Result<(), Vec<String>> {
+    let explicit: BTreeSet<_> = manifest.claims.iter().flat_map(|claims| claims.rumors.iter().copied()).collect();
+    let mut entries = changed_rumors(edits, &explicit, original_records, original_text)?;
+    entries.extend(explicit);
+    let errors: Vec<_> = entries.iter().filter_map(|number| {
+        let owner = owners.get(number)?;
+        (!manifest.requires.iter().any(|need| need.id == *owner)).then(|| format!(
+            "rumor {number:04}: {:?} and {owner:?} both claim this new rumor ID. Use a different free ID, or require {owner:?} to edit it.", manifest.id
+        ))
+    }).collect();
+    if !errors.is_empty() { return Err(errors); }
+    for number in entries { owners.entry(number).or_insert(&manifest.id); }
+    Ok(())
+}
+
 /// The dependency graph is already sorted and checked by `sort`.
 fn dependency_layers(mods: &Resolved, at: usize) -> BTreeSet<usize> {
     let mut needed = BTreeSet::new();
@@ -952,6 +1134,39 @@ fn dependency_layers(mods: &Resolved, at: usize) -> BTreeSet<usize> {
         }
     }
     needed
+}
+
+fn has_asset_requirements(mods: &Resolved, kind: FixedAsset) -> bool {
+    mods.layers.iter().any(|layer| layer.manifest.requires_assets.as_ref().is_some_and(|assets| !kind.requirements(assets).is_empty()))
+}
+
+/// A requirement is checked even when no active mod owns the number: a
+/// dependency update must not turn a removed asset into an untracked reference.
+fn check_asset_requirements<'a>(
+    mods: &Resolved,
+    kind: FixedAsset,
+    owner_of: impl Fn(usize, usize) -> Option<&'a str>,
+    present: impl Fn(usize, usize) -> bool,
+) -> Option<(usize, Vec<String>)> {
+    for (at, layer) in mods.layers.iter().enumerate() {
+        for value in layer.manifest.requires_assets.iter().flat_map(|assets| kind.requirements(assets)) {
+            let (wanted, first, second) = match kind.parse(value) {
+                Ok(parts) => parts,
+                Err(error) => return Some((at, vec![format!("requires_assets.{} {value:?}: {error}", kind.field())])),
+            };
+            let required = dependency_layers(mods, at).iter().any(|&other| mods.layers[other].manifest.id == wanted);
+            let actual = owner_of(first, second);
+            let reason = if !required { Some(format!("mod {wanted:?} is not a required dependency")) }
+                else if actual != Some(wanted) { Some(match actual {
+                    Some(owner) => format!("is owned by {owner:?}, not {wanted:?}"),
+                    None => format!("is not supplied by {wanted:?}"),
+                }) } else if !present(first, second) { Some(format!("from {wanted:?} is missing from the selected files")) } else { None };
+            if let Some(reason) = reason {
+                return Some((at, vec![format!("requires_assets.{} {value:?}: {reason}", kind.field())]));
+            }
+        }
+    }
+    None
 }
 
 /// Include the items supplied by required mods when checking a mod's references.
@@ -978,6 +1193,40 @@ fn dependency_items(
         if let Some(value) = value.get("items") { overlay(&mut items, value); }
     }
     edits.new_items = serde_json::from_value(serde_json::json!({"items":items})).map_err(|error| vec![format!("data/new_items.json: {error}")])?;
+    Ok(())
+}
+
+/// New units must be contiguous. A dependent can add the next unit or edit a
+/// required mod's unit using just the fields it changes.
+fn dependency_battle_units(
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    edits: &mut asset_files::FolderEdits,
+    original_count: impl Fn(usize) -> Option<usize>,
+) -> Result<(), Vec<String>> {
+    if edits.battles.is_empty() { return Ok(()); }
+    let needed = dependency_layers(mods, at);
+    if needed.is_empty() { return Ok(()); }
+    let mut inherited = battle_assets::BattleEdits::new();
+    for other in needed {
+        for (battle, edit) in asset_files::parse(&contents[other])?.battles {
+            let Some(count) = original_count(battle) else { continue };
+            if !edits.battles.get(&battle).is_some_and(|own| own.units.keys().any(|key| key.parse::<usize>().is_ok_and(|number| number > count))) { continue; }
+            for (key, unit) in edit.units {
+                if key.parse::<usize>().is_ok_and(|number| number > count) {
+                    inherited.entry(battle).or_default().units.entry(key).or_default().extend(unit);
+                }
+            }
+        }
+    }
+    for (battle, inherited) in inherited {
+        let own = &mut edits.battles.get_mut(&battle).expect("only edited battles inherit units").units;
+        for (key, mut unit) in inherited.units {
+            if let Some(fields) = own.remove(&key) { unit.extend(fields); }
+            own.insert(key, unit);
+        }
+    }
     Ok(())
 }
 
@@ -1058,6 +1307,53 @@ fn dependency_dialogue(
     Ok(())
 }
 
+fn animation_parts(action: &sprite_assets::Action) -> [(&'static str, &Option<Vec<sprite_assets::Step>>); 6] {
+    [("front", &action.front), ("front_2", &action.front_2), ("front_3", &action.front_3),
+     ("back", &action.back), ("back_2", &action.back_2), ("back_3", &action.back_3)]
+}
+
+/// A dependent animation is validated with the required mods' selected
+/// animations and sheets, using the same frame-level merger as the final pack.
+fn dependency_sprite_animations(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    at: usize,
+    edits: &mut asset_files::FolderEdits,
+) -> Result<(), Vec<String>> {
+    if edits.animations.is_empty() { return Ok(()); }
+    let needed = dependency_layers(mods, at);
+    if needed.is_empty() { return Ok(()); }
+    let animations: BTreeSet<_> = edits.animations.keys().map(|id| sprite_assets::animation_name(*id)).collect();
+    let project = |names: &BTreeSet<String>| -> Vec<(String, Files)> {
+        needed.iter().copied().chain(std::iter::once(at)).map(|index| {
+            let files = contents[index].iter().filter(|(name, _)| names.contains(*name)).map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
+            (mods.layers[index].manifest.id.clone(), files)
+        }).collect()
+    };
+    let merge = |layers| merge_with_details(layers, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes),
+        |name| asset_files::shared_parts(dataset, name), &BTreeMap::new()).map(|(files, _)| files).map_err(|error| vec![error]);
+    let combined = asset_files::parse(&merge(project(&animations))?)?;
+    edits.animations = combined.animations;
+    let mut sheets = BTreeSet::new();
+    for (&id, actions) in &edits.animations {
+        for action in actions.values() {
+            for (_, steps) in animation_parts(action) {
+                for step in steps.iter().flatten().filter(|step| step.frame.is_some()) {
+                    if let Some(sheet) = step.sheet.as_ref().and_then(|sheet| sheet.parse::<usize>().ok()).or(Some(id).filter(|_| step.sheet.is_none())) {
+                        sheets.insert(sprite_assets::sheet_name(sheet));
+                    }
+                }
+            }
+        }
+    }
+    // Keep own sheets that are not referenced by an animation as well.
+    sheets.extend(edits.sprite_sheets.keys().map(|id| sprite_assets::sheet_name(*id)));
+    let combined = asset_files::parse(&merge(project(&sheets))?)?;
+    edits.sprite_sheets = combined.sprite_sheets;
+    Ok(())
+}
+
 /// A dependent instrument must be checked with the samples it actually names.
 fn dependency_samples(
     mods: &Resolved,
@@ -1106,6 +1402,10 @@ fn selected_dialogue_references(
             }
         }
     }
+    if let Some(error) = check_asset_requirements(mods, FixedAsset::Dialogue,
+        |bank, line| owners.get(&(bank, line)).copied(), |bank, line| present.contains(&(bank, line))) {
+        return Ok(Some(error));
+    }
     let events: Vec<(String, Files)> = selected.into_iter().map(|(id, files)| {
         (id, files.into_iter().filter(|(name, _)| name.starts_with("data/events/")).collect())
     }).collect();
@@ -1148,15 +1448,318 @@ fn selected_dialogue_references(
     Ok(None)
 }
 
+/// A custom language's explicit original entry can mask a changed base entry
+/// once another edit causes that table to have a separate language root.
+fn selected_custom_rumor_conflicts(
+    dataset: &Dataset,
+    mods: &Resolved,
+    selected: &[(String, Files)],
+    owners: &BTreeMap<usize, String>,
+) -> Result<Option<(usize, Vec<String>)>, String> {
+    let text_file = |name: &str| name.starts_with("text/") && (name.ends_with("/language.json")
+        || name.ends_with("/archives/archive_13.json") || name.ends_with("/strings/misc_labels.json"));
+    if !selected.iter().any(|(_, files)| files.keys().any(|name| asset_files::of_new_language(name) && text_file(name) && !name.ends_with("/language.json"))) {
+        return Ok(None);
+    }
+    let layers = selected.iter().map(|(id, files)| {
+        (id.clone(), files.iter().filter(|(name, _)| text_file(name)).map(|(name, bytes)| (name.clone(), bytes.clone())).collect::<Files>())
+    }).collect();
+    let (files, merger) = merge_with_details(layers, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes), |_| Ok(None), &BTreeMap::new())?;
+    let edits = asset_files::parse(&files).map_err(|errors| errors.join("\n  "))?;
+    let titles = text_assets::Table::from_name("strings/misc_labels").expect("published text table");
+    let authorizes = |id: &str, owner: &str| id == owner || mods.layers.iter().find(|layer| layer.manifest.id == id)
+        .is_some_and(|layer| layer.manifest.requires.iter().any(|need| need.id == owner));
+    for (index, language) in edits.languages.iter().enumerate() {
+        let custom = text_assets::LOCALES.len() + index;
+        for table in [text_assets::Table::Archive(13), titles] {
+            let Some(own) = edits.text.get(&(table, custom)) else { continue };
+            let Some(base) = edits.text.get(&(table, language.like)) else { continue };
+            let mut effective = base.clone();
+            effective.extend(own.clone());
+            // Without changed entries the custom reader falls back to the
+            // base reader, so an original entry does not hide a base edit.
+            let has_root = effective.iter().any(|(&entry, text)| dataset.sources().markup(table, language.like, entry)
+                .map_or(true, |original| !text_assets::same_text(text, &original)));
+            if !has_root { continue; }
+            for (&number, owner) in owners {
+                let entry = if table == titles { number + 1 } else { number };
+                let Some(custom_text) = own.get(&entry) else { continue };
+                let Some(base_text) = base.get(&entry) else { continue };
+                let original = dataset.sources().markup(table, language.like, entry)?;
+                if text_assets::same_text(base_text, &original) || text_assets::same_text(custom_text, base_text) || text_assets::same_text(base_text, custom_text) { continue; }
+                let base_path = format!("text/{}/{}.json entries {entry:04}", text_assets::LOCALES[language.like], table.name());
+                if table == titles && !merger.owners.get(&base_path).is_some_and(|id| authorizes(id, owner)) { continue; }
+                let path = format!("text/{}/{}.json entries {entry:04}", language.code, table.name());
+                let Some(author) = merger.owners.get(&path) else { continue };
+                if authorizes(author, owner) { continue; }
+                let Some(at) = mods.layers.iter().position(|layer| layer.manifest.id == *author) else { continue };
+                return Ok(Some((at, vec![format!("{path}: this entry hides selected rumor {number:04} from {owner:?}; remove it or require {owner:?} to edit that rumor")])));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// A new rumor reserves the event that the game sets when it is read. Check
+/// only new uses of an active reservation; unclaimed numbers keep their
+/// existing generic story-flag meaning.
+fn selected_rumor_references(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    owners: &BTreeMap<usize, &str>,
+    original_records: &Value,
+) -> Result<Option<(usize, Vec<String>)>, String> {
+    let custom_text = contents.iter().any(|files| files.keys().any(|name| asset_files::of_new_language(name)
+        && (name.ends_with("/archives/archive_13.json") || name.ends_with("/strings/misc_labels.json"))));
+    let explicit = mods.layers.iter().any(|layer| layer.manifest.requires_assets.as_ref().is_some_and(|assets| !assets.rumors.is_empty()));
+    if owners.is_empty() && !custom_text && !explicit { return Ok(None); }
+    let relevant = |name: &str| {
+        matches!(name, "data/rumors.json" | "data/missions.json" | "data/clans.json")
+            || name.starts_with("data/events/")
+            || name.starts_with("text/") && (name.ends_with("/language.json")
+                || name.ends_with("/archives/archive_13.json") || name.ends_with("/strings/misc_labels.json"))
+    };
+    let mut selected: Vec<_> = mods.layers.iter().zip(contents).map(|(layer, files)| {
+        (layer.manifest.id.clone(), files.iter().filter(|(name, _)| relevant(name)).map(|(name, bytes)| (name.clone(), bytes.clone())).collect::<Files>())
+    }).collect();
+    mod_winners::settle(&mut selected, &mods.winners);
+    // New-language text uses the selected declaration's original base. The
+    // same code can appear in more than one mod and the last selected one wins.
+    let mut languages = Files::new();
+    for (_, files) in &selected {
+        for (name, bytes) in files.iter().filter(|(name, _)| name.starts_with("text/") && name.ends_with("/language.json")) {
+            languages.insert(name.clone(), bytes.clone());
+        }
+    }
+    let mut owners: BTreeMap<usize, String> = owners.iter().map(|(&number, &owner)| (number, owner.to_string())).collect();
+    let mut present = BTreeSet::new();
+    for (at, (_, files)) in selected.iter().enumerate() {
+        let mut projection: Files = files.iter().filter(|(name, _)| *name == "data/rumors.json"
+            || name.starts_with("text/") && (name.ends_with("/archives/archive_13.json") || name.ends_with("/strings/misc_labels.json")))
+            .map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
+        if projection.is_empty() { continue; }
+        projection.extend(languages.clone());
+        let edits = asset_files::parse(&projection).map_err(|errors| errors.join("\n  "))?;
+        let author = &mods.layers[at].manifest;
+        // A winning language declaration can change a custom file's base.
+        // Reclassify its selected edits against that effective base.
+        let explicit: BTreeSet<_> = author.claims.iter().flat_map(|claims| claims.rumors.iter().copied()).collect();
+        let changes = changed_rumors(&edits, &explicit, original_records, |table, language, entry| dataset.sources().markup(table, language, entry))
+            .map_err(|errors| errors.join("\n  "))?;
+        for number in changes {
+            if let Some(owner) = owners.get(&number) {
+                if *owner != author.id && !author.requires.iter().any(|need| need.id == *owner) {
+                    return Ok(Some((at, vec![format!("rumor {number:04}: {:?} and {owner:?} both claim this new rumor ID after selecting the language base", author.id)])));
+                }
+            } else {
+                owners.insert(number, author.id.clone());
+            }
+        }
+        let titles: BTreeSet<_> = owners.iter().filter(|(_, owner)| **owner == author.id || author.requires.iter().any(|need| need.id == **owner))
+            .map(|(&number, _)| number).collect();
+        present.extend(changed_rumors(&edits, &titles, original_records, |table, language, entry| dataset.sources().markup(table, language, entry))
+            .map_err(|errors| errors.join("\n  "))?);
+    }
+    if let Some(error) = selected_custom_rumor_conflicts(dataset, mods, &selected, &owners)? { return Ok(Some(error)); }
+    for (at, layer) in mods.layers.iter().enumerate() {
+        for value in layer.manifest.requires_assets.iter().flat_map(|assets| &assets.rumors) {
+            let (wanted, number) = rumor_requirement(value).map_err(|error| format!("requires_assets.rumors: {value:?}: {error}"))?;
+            let required = dependency_layers(mods, at).iter().any(|&other| mods.layers[other].manifest.id == wanted);
+            let actual = owners.get(&number).map(String::as_str);
+            let reason = if !required { Some(format!("mod {wanted:?} is not a required dependency")) }
+                else if actual != Some(wanted) { Some(match actual {
+                    Some(owner) => format!("is owned by {owner:?}, not {wanted:?}"),
+                    None => format!("is not supplied by {wanted:?}"),
+                }) } else if !present.contains(&number) { Some(format!("from {wanted:?} is missing from the selected files")) } else { None };
+            if let Some(reason) = reason {
+                return Ok(Some((at, vec![format!("requires_assets.rumors {value:?}: rumor {number:04} {reason}")])));
+            }
+        }
+    }
+    let data: Vec<_> = selected.into_iter().map(|(id, files)| {
+        (id, files.into_iter().filter(|(name, _)| matches!(name.as_str(), "data/rumors.json" | "data/missions.json" | "data/clans.json") || name.starts_with("data/events/")).collect::<Files>())
+    }).collect();
+    if data.iter().all(|(_, files)| files.is_empty()) { return Ok(None); }
+    let (files, merger) = merge_with_details(data, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes), |_| Ok(None), &BTreeMap::new())?;
+    let edits = asset_files::parse(&files).map_err(|errors| errors.join("\n  "))?;
+    let check = |at: usize, flag: usize, place: String| -> Option<(usize, Vec<String>)> {
+        let number = flag.checked_sub(1281)?;
+        let owner = owners.get(&number)?;
+        let author = &mods.layers[at].manifest.id;
+        let allowed = owner == author || dependency_layers(mods, at).iter().any(|&other| mods.layers[other].manifest.id == *owner);
+        if allowed && present.contains(&number) { return None; }
+        let why = if !allowed { format!("belongs to {owner:?}, which {author:?} does not require") }
+            else { format!("from {owner:?} is missing from the selected files") };
+        Some((at, vec![format!("{place}: flag {flag} of new rumor {number:04} {why}")]))
+    };
+    for (table, fields) in [
+        ("missions", &["condition_1", "condition_2", "condition_3", "on_success_1", "on_success_2", "on_failure_1", "on_failure_2"][..]),
+        ("rumors", &["told_from", "told_until"][..]),
+        ("clans", &["on_peace"][..]),
+    ] {
+        for (&number, row) in edits.records.get(table).into_iter().flatten() {
+            for field in fields {
+                let Some(record_assets::Value::Number(flag)) = row.get(*field) else { continue };
+                let Ok(flag) = usize::try_from(*flag) else { continue };
+                let place = format!("data/{table}.json {table} {number:04} {field}");
+                let Some(at) = merger.owners.get(&place).and_then(|id| mods.layers.iter().position(|layer| layer.manifest.id == *id)) else { continue };
+                if let Some(error) = check(at, flag, place) { return Ok(Some(error)); }
+            }
+        }
+    }
+    if !edits.events.is_empty() {
+        for reference in dataset.events()?.flag_references(&edits.events).map_err(|errors| errors.join("\n  "))? {
+            if !reference.flag.checked_sub(1281).is_some_and(|number| owners.contains_key(&number)) { continue; }
+            let redirect = format!("{} event same_as", event_assets::file_name(reference.event));
+            let commands = format!("{} event commands", event_assets::file_name(reference.source));
+            let author = merger.owners.get(&redirect).or_else(|| merger.owners.get(&commands));
+            let Some(at) = author.and_then(|id| mods.layers.iter().position(|layer| layer.manifest.id == *id)) else {
+                return Err(format!("{}: cannot determine the author of command {}", event_assets::file_name(reference.event), reference.command));
+            };
+            if let Some(error) = check(at, reference.flag, format!("{} command {}", event_assets::file_name(reference.event), reference.command)) { return Ok(Some(error)); }
+        }
+    }
+    Ok(None)
+}
+
+/// Check newly selected animation steps against the original frame owner and
+/// the sheets that remain after winner choices.
+fn selected_sprite_references(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    owners: &BTreeMap<(usize, usize), &str>,
+) -> Result<Option<(usize, Vec<String>)>, String> {
+    if owners.is_empty() && !has_asset_requirements(mods, FixedAsset::SpriteFrame) { return Ok(None); }
+    let relevant = |name: &str| name.starts_with("graphics/sprites/") || name.starts_with("data/animations/");
+    let mut selected: Vec<_> = mods.layers.iter().zip(contents).map(|(layer, files)| {
+        (layer.manifest.id.clone(), files.iter().filter(|(name, _)| relevant(name)).map(|(name, bytes)| (name.clone(), bytes.clone())).collect::<Files>())
+    }).collect();
+    mod_winners::settle(&mut selected, &mods.winners);
+    let sprites = dataset.sprites()?;
+    let details = sprites.export_details();
+    let mut present = BTreeSet::new();
+    for (_, files) in &selected {
+        let sheets: Files = files.iter().filter(|(name, _)| name.starts_with("graphics/sprites/"))
+            .map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
+        for (sheet, image) in asset_files::parse(&sheets).map_err(|errors| errors.join("\n  "))?.sprite_sheets {
+            let original = sprites.export_sheet(sheet).ok_or_else(|| format!("graphics/sprites/{sheet:04}.png: no original sheet"))?;
+            let frame = sprites.frame_size(sheet).ok_or_else(|| format!("graphics/sprites/{sheet:04}.png: no frame size"))?;
+            let count = details.sprites.get(&format!("{sheet:04}")).and_then(|info| info.frames).ok_or_else(|| format!("graphics/sprites/{sheet:04}.png: no original frame count"))?;
+            present.extend(new_sprite_frames(&image, &original, frame, count).into_iter().map(|number| (sheet, number)));
+        }
+    }
+    if let Some(error) = check_asset_requirements(mods, FixedAsset::SpriteFrame,
+        |sheet, frame| owners.get(&(sheet, frame)).copied(), |sheet, frame| present.contains(&(sheet, frame))) {
+        return Ok(Some(error));
+    }
+    let animations: Vec<_> = selected.into_iter().map(|(id, files)| {
+        (id, files.into_iter().filter(|(name, _)| name.starts_with("data/animations/")).collect::<Files>())
+    }).collect();
+    if animations.iter().all(|(_, files)| files.is_empty()) { return Ok(None); }
+    let (files, merger) = merge_with_details(animations, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes),
+        |name| asset_files::shared_parts(dataset, name), &BTreeMap::new())?;
+    let edits = asset_files::parse(&files).map_err(|errors| errors.join("\n  "))?;
+    let check = |at: usize, id: usize, action: &str, part: &str, step: &sprite_assets::Step| -> Option<(usize, Vec<String>)> {
+        let frame = step.frame?;
+        let sheet = match &step.sheet { Some(name) => name.parse::<usize>().ok()?, None => id };
+        let count = details.sprites.get(&format!("{sheet:04}")).and_then(|info| info.frames).unwrap_or(0);
+        if frame < count { return None; }
+        let author = &mods.layers[at].manifest.id;
+        let owner = owners.get(&(sheet, frame)).copied();
+        let allowed = owner.is_some_and(|owner| owner == author.as_str() || dependency_layers(mods, at).iter().any(|&other| mods.layers[other].manifest.id == owner));
+        if allowed && present.contains(&(sheet, frame)) { return None; }
+        let why = match (owner, allowed) {
+            (Some(owner), false) => format!("is owned by {owner:?}, which {author:?} does not require"),
+            (Some(owner), true) => format!("from {owner:?} is missing from the selected sheets"),
+            (None, _) => "is not supplied by an active mod".into(),
+        };
+        Some((at, vec![format!("{} action {action} {part}: sheet {sheet:04} frame {frame:04} {why}", sprite_assets::animation_name(id))]))
+    };
+    for (&id, actions) in &edits.animations {
+        let original = sprites.export_animations(id)?;
+        for (name, action) in actions {
+            for (part, steps) in animation_parts(action) {
+                let Some(steps) = steps else { continue };
+                let place = format!("{} actions {name} {part}", sprite_assets::animation_name(id));
+                let Some(at) = merger.owners.get(&place).and_then(|author| mods.layers.iter().position(|layer| layer.manifest.id == *author)) else { continue };
+                for step in steps {
+                    if let Some(error) = check(at, id, name, part, step) { return Ok(Some(error)); }
+                }
+            }
+            let Some(mut target) = action.same_as.as_deref() else { continue };
+            let place = format!("{} actions {name} same_as", sprite_assets::animation_name(id));
+            let Some(at) = merger.owners.get(&place).and_then(|author| mods.layers.iter().position(|layer| layer.manifest.id == *author)) else { continue };
+            let mut seen = BTreeSet::new();
+            while seen.insert(target.to_string()) {
+                let Some(next) = actions.get(target).or_else(|| original.get(target)) else { break };
+                if let Some(other) = next.same_as.as_deref() { target = other; continue; }
+                for (part, steps) in animation_parts(next) {
+                    for step in steps.iter().flatten() {
+                        if let Some(error) = check(at, id, name, part, step) { return Ok(Some(error)); }
+                    }
+                }
+                break;
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Check the item definitions and the existing item-reference formats after
 /// winner choices. A complete authorized replacement retains the first owner.
+/// Winners can remove the fields or predecessor of a new unit after the
+/// individual mods were checked. Attribute the incomplete unit to its author.
+fn selected_battle_units(
+    dataset: &Dataset,
+    mods: &Resolved,
+    contents: &[Files],
+    owners: &BTreeMap<(usize, usize), &str>,
+) -> Result<Option<(usize, Vec<String>)>, String> {
+    if owners.is_empty() && !has_asset_requirements(mods, FixedAsset::BattleUnit) { return Ok(None); }
+    let mut selected: Vec<_> = mods.layers.iter().zip(contents).map(|(layer, files)| {
+        (layer.manifest.id.clone(), files.get("data/battles.json")
+            .map(|bytes| Files::from([("data/battles.json".into(), bytes.clone())])).unwrap_or_default())
+    }).collect();
+    mod_winners::settle(&mut selected, &mods.winners);
+    let (files, merger) = merge_with_details(selected, |name| asset_files::export_file(dataset, name).map(|(bytes, _)| bytes),
+        |_| Ok(None), &BTreeMap::new())?;
+    let edits = asset_files::parse(&files).map_err(|errors| errors.join("\n  "))?;
+    let mut present = BTreeSet::new();
+    for (battle, edit) in edits.battles {
+        let Some(count) = dataset.battles.unit_count(battle) else { continue };
+        let mut next = count + 1;
+        for (key, unit) in edit.units.iter().filter(|(key, _)| key.parse::<usize>().is_ok_and(|number| number > count)) {
+            let Ok(number) = key.parse::<usize>() else { continue };
+            let place = format!("data/battles.json battles {battle:04} units {key} ");
+            let at = merger.owners.iter().filter(|(path, _)| path.starts_with(&place))
+                .filter_map(|(_, id)| mods.layers.iter().position(|layer| layer.manifest.id == *id)).max();
+            let Some(at) = at else { continue };
+            if number != next {
+                return Ok(Some((at, vec![format!("data/battles.json battle {battle:04} unit {key}: required preceding new unit {next:02} is missing from the selected files")])));
+            }
+            if let Some(field) = ["job", "x", "y"].into_iter().find(|field| !unit.contains_key(*field)) {
+                return Ok(Some((at, vec![format!("data/battles.json battle {battle:04} unit {key}: {field} is missing after the selected winner removed its original definition")])));
+            }
+            present.insert((battle, number));
+            next += 1;
+        }
+    }
+    if let Some(error) = check_asset_requirements(mods, FixedAsset::BattleUnit,
+        |battle, unit| owners.get(&(battle, unit)).copied(), |battle, unit| present.contains(&(battle, unit))) {
+        return Ok(Some(error));
+    }
+    Ok(None)
+}
+
 fn selected_item_references(
     dataset: &Dataset,
     mods: &Resolved,
     contents: &[Files],
     owners: &BTreeMap<usize, &str>,
 ) -> Result<Option<(usize, Vec<String>)>, String> {
-    if owners.is_empty() { return Ok(None); }
+    if owners.is_empty() && !has_asset_requirements(mods, FixedAsset::Item) { return Ok(None); }
     let relevant = |name: &str| matches!(name,
         "data/new_items.json" | "data/new_game.json" | "data/battles.json" | "data/missions.json"
         | "data/random_items.json" | "data/progress.json" | "data/world_map.json")
@@ -1178,6 +1781,10 @@ fn selected_item_references(
         if let Some(at) = at {
             return Ok(Some((at, vec![format!("data/new_items.json item {key}: the original new item was removed by the selected winner")])));
         }
+    }
+    if let Some(error) = check_asset_requirements(mods, FixedAsset::Item,
+        |number, _| owners.get(&number).copied(), |number, _| definitions.numbers().contains(&number)) {
+        return Ok(Some(error));
     }
     for (at, (_, files)) in selected.iter().enumerate() {
         let mut edits = asset_files::parse(files).map_err(|errors| errors.join("\n  "))?;
@@ -1260,6 +1867,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     let mut warnings = Vec::new();
     let mut names;
     let mut original_sound_instruments: Option<instrument_assets::Instruments> = None;
+    let mut original_rumors: Option<Value> = None;
     let (mut files, item_owners) = loop {
         warnings.clear();
         names = mod_names::Names::default();
@@ -1289,6 +1897,12 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         if broken.is_none() {
             broken = names.original_audio(&contents);
         }
+        if broken.is_none() && original_rumors.is_none() && contents.iter().any(|files| files.contains_key("data/rumors.json")) {
+            let (bytes, _) = asset_files::export_file(dataset, "data/rumors.json")?;
+            original_rumors = Some(serde_json::from_slice(&bytes).map_err(|error| format!("original data/rumors.json: {error}"))?);
+        }
+        let empty_rumors = Value::Null;
+        let original_rumors = original_rumors.as_ref().unwrap_or(&empty_rumors);
         let mut allocation_error = None;
         if broken.is_none() {
             // Model instrument moves and winners using JSON plus audio filenames;
@@ -1321,6 +1935,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut dialogue_owners = BTreeMap::new();
         let mut sound_owners = BTreeMap::new();
         let mut sprite_owners = BTreeMap::new();
+        let mut battle_unit_owners = BTreeMap::new();
+        let mut rumor_owners = BTreeMap::new();
         for (at, layer) in mods.layers.iter().enumerate() {
             if broken.is_some() {
                 break;
@@ -1331,6 +1947,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 let own_items = edits.new_items.clone();
                 let own_text = edits.text.clone();
                 let own_instruments = edits.audio.instruments.clone();
+                let own_sprite_sheets = edits.sprite_sheets.clone();
                 let has_sounds = SOUND_INSTRUMENT_SETS.iter().any(|set| own_instruments.contains_key(*set))
                     || edits.audio.songs.keys().any(|number| *number >= audio_assets::MUSIC);
                 if has_sounds && original_sound_instruments.is_none() {
@@ -1339,24 +1956,28 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 // Claim fixed IDs before validating a partial edit in isolation:
                 // independent definitions still collide when they set different fields.
                 claim_new_items(&mut item_owners, &layer.manifest, &own_items)?;
+                claim_new_battle_units(&mut battle_unit_owners, &layer.manifest, &edits.battles, |battle| dataset.battles.unit_count(battle))?;
                 if let Some(original) = original_sound_instruments.as_ref().filter(|_| has_sounds) {
                     claim_new_sound_instruments(&mut sound_owners, &layer.manifest, &own_instruments, original)?;
                 }
                 claim_new_dialogue(&mut dialogue_owners, &layer.manifest, &own_text, |bank| {
                     dataset.sources().entry_count(text_assets::Table::Dialogue(bank), 0)
                 })?;
+                claim_new_rumors(&mut rumor_owners, &layer.manifest, &edits, original_rumors, |table, language, entry| dataset.sources().markup(table, language, entry))?;
                 dependency_items(&mods, &contents, at, &mut edits)?;
+                dependency_battle_units(&mods, &contents, at, &mut edits, |battle| dataset.battles.unit_count(battle))?;
                 dependency_samples(&mods, &contents, at, &names, &mut edits)?;
                 dependency_dialogue(dataset, &mods, &contents, at, &mut edits)?;
                 if has_sounds {
                     dependency_sound_instruments(&mods, &contents, at, original_sound_instruments.as_ref().unwrap(), &mut edits)?;
                 }
+                dependency_sprite_animations(dataset, &mods, &contents, at, &mut edits)?;
                 assets::build(dataset, &edits)?;
-                if !edits.sprite_sheets.is_empty() {
+                if !own_sprite_sheets.is_empty() {
                     let sprites = dataset.sprites().map_err(|error| vec![error])?;
                     let details = sprites.export_details();
                     let mut frames = BTreeSet::new();
-                    for (&sheet, image) in &edits.sprite_sheets {
+                    for (&sheet, image) in &own_sprite_sheets {
                         let original = sprites.export_sheet(sheet).ok_or_else(|| vec![format!("graphics/sprites/{sheet:04}.png: no original sheet")])?;
                         let frame = sprites.frame_size(sheet).ok_or_else(|| vec![format!("graphics/sprites/{sheet:04}.png: no frame size")])?;
                         let count = details.sprites.get(&format!("{sheet:04}")).and_then(|info| info.frames).ok_or_else(|| vec![format!("graphics/sprites/{sheet:04}.png: no original frame count")])?;
@@ -1382,12 +2003,21 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             broken = selected_item_references(dataset, &mods, &contents, &item_owners)?;
         }
         if broken.is_none() {
+            broken = selected_battle_units(dataset, &mods, &contents, &battle_unit_owners)?;
+        }
+        if broken.is_none() {
             if let Some(original) = original_sound_instruments.as_ref() {
                 broken = selected_sound_instruments(dataset, &mods, &contents, &sound_owners, original)?;
             }
         }
         if broken.is_none() {
             broken = selected_dialogue_references(dataset, &mods, &contents, &dialogue_owners)?;
+        }
+        if broken.is_none() {
+            broken = selected_rumor_references(dataset, &mods, &contents, &rumor_owners, original_rumors)?;
+        }
+        if broken.is_none() {
+            broken = selected_sprite_references(dataset, &mods, &contents, &sprite_owners)?;
         }
         let Some((at, reasons)) = broken else {
             let owners = item_owners.into_iter().map(|(number, owner)| (number, owner.to_string())).collect();

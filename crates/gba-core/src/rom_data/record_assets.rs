@@ -729,6 +729,9 @@ pub const CLANS: RecordTable = RecordTable {
         (0x1a, 0xff, "its own number, that no known code reads"),
     ],
 };
+/// Documented unused rumor bodies; their title slots are shared with other text.
+pub const FREE_RUMOR_NUMBERS: &[usize] = &[10, 14, 15, 21, 23, 50, 69, 73, 75, 77, 79, 81, 83, 87, 89];
+
 /// What people say in the pubs, as 080D56A0 chooses it. The text has the number of the record.
 pub const RUMORS: RecordTable = RecordTable {
     id: "rumors",

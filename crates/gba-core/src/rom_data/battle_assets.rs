@@ -196,6 +196,10 @@ impl Battles {
         let (start, count) = *self.places.get(battle.checked_sub(1)?)?;
         Some(start..start + count)
     }
+    /// Number of original units, with battle numbers counted from 1.
+    pub fn unit_count(&self, battle: usize) -> Option<usize> {
+        self.units(battle).map(|units| units.len())
+    }
     fn record(&self, at: usize) -> &[u8] {
         &self.records[at * RECORD_BYTES..(at + 1) * RECORD_BYTES]
     }

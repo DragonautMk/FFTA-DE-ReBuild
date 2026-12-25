@@ -53,6 +53,14 @@ ID, report the collision before their data can merge.
       written to a save. Start with new items, songs, samples, effects, instrument
       programs, dialogue entries and sprite frames. Check the remaining formats
       against the [asset guide](../asset_pack.md). See the [partial inventory](MOD_ID_INVENTORY.md).
+
+  - [ ] Determine when an event selector can be tied to a new battle unit
+        before validating cross-mod references; selectors may use live state.
+  - [x] Track claims for free rumor IDs across changed records and bodies;
+        support explicit title claims and owner-qualified requirements.
+        [Validation](../changes/2026-12-25-mod-rumor-ids.json).
+  - [ ] Protect rumor ownership across saves and audit remaining consumers of
+        read events and other game flags.
 - [ ] Give new assets an identity that includes their type, owning mod and
       local name or ID. Define how another mod refers to that identity and which
       supported file formats can express the reference. Keep existing unqualified
@@ -66,6 +74,15 @@ ID, report the collision before their data can merge.
         defining mod and its selected files, including transitive requirements,
         shared commands and `same_as`. Keep historical original uses unchanged.
         [Validation](../changes/2026-12-25-mod-dialogue-references.json).
+  - [x] Check animation references to newly drawn frames against required
+        owners and selected sheets, including cross-sheet steps and `same_as`.
+        [Validation](../changes/2026-12-25-mod-animation-frame-references.json).
+  - [x] Validate new uses of claimed rumor read flags in mission, rumor and
+        clan records and supported event commands; validate explicit owner
+        requirements after choices and updates. [Validation](../changes/2026-12-25-mod-rumor-ids.json).
+  - [x] Support explicit owner-qualified requirements for fixed item, dialogue,
+        sprite-frame and battle-unit IDs; check selected winners and removals.
+        [Validation](../changes/2026-12-25-mod-fixed-asset-requirements.json).
   - [x] Check split-note references in sound instruments against required mods
         and selected definitions. [Validation](../changes/2026-12-25-mod-sound-instrument-ids.json).
   - [ ] Complete equivalent reference checks for the remaining ID types and
@@ -92,6 +109,9 @@ ID, report the collision before their data can merge.
   - [x] Detect independent claims to a drawn new sprite frame on the same
         sheet; a direct dependent can edit it. Original frame edits retain the
         usual merge rules. [Validation](../changes/2026-12-25-mod-sprite-frame-ids.json).
+  - [x] Detect independent claims to new battle-unit IDs; validate required
+        partial overrides, consecutive units and selected winners.
+        [Validation](../changes/2026-12-25-mod-battle-unit-ids.json).
   - [ ] Apply equivalent checks to the remaining fixed-ID types.
 - [ ] Allocate free numbers deterministically for assets that can move and
       update all supported references, including numeric fields in binary files.

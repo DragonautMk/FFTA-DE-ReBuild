@@ -114,6 +114,145 @@ fn new_item_ids_keep_their_owner_through_patches_and_collisions() {
 }
 
 #[test]
+fn rumor_claims_respect_original_text_and_shared_title_slots() {
+    use text_assets::Table;
+    let titles = Table::from_name("strings/misc_labels").unwrap();
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let other = manifest("other");
+    let patch = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let original = serde_json::json!({"rumors":{"0010":{"name":"Famfrit","told":false,"town":"any"}}});
+    let text = |table, _, _| Ok(if table == titles { "Famfrit" } else { "dummy{wait}{clear}" }.to_string());
+    let mut same = asset_files::FolderEdits::default();
+    same.records.insert("rumors", BTreeMap::from([(10, BTreeMap::from([("told".into(), record_assets::Value::Flag(false))]))]));
+    same.text.insert((Table::Archive(13), 0), BTreeMap::from([(10, "dummy{wait}{clear}".into())]));
+    // The title is shared base-game text and does not alone declare a rumor.
+    same.text.insert((titles, 0), BTreeMap::from([(11, "A different original label".into())]));
+    let mut owners = BTreeMap::new();
+    claim_new_rumors(&mut owners, &base, &same, &original, text).unwrap();
+    assert!(owners.is_empty());
+    same.text.get_mut(&(Table::Archive(13), 0)).unwrap().insert(10, "New rumor{wait}{clear}".into());
+    claim_new_rumors(&mut owners, &base, &same, &original, text).unwrap();
+    let mut title_only = asset_files::FolderEdits::default();
+    title_only.text.insert((titles, 0), BTreeMap::from([(11, "Title".into())]));
+    let explicit = Manifest { claims: Some(Claims { rumors: vec![10] }), ..other.clone() };
+    let error = claim_new_rumors(&mut owners, &explicit, &title_only, &original, text).unwrap_err();
+    assert!(error[0].contains(r#"rumor 0010: "other" and "base""#));
+    let explicit_patch = Manifest { claims: explicit.claims.clone(), ..patch };
+    claim_new_rumors(&mut owners, &explicit_patch, &title_only, &original, text).unwrap();
+    assert_eq!(owners[&10], "base");
+    // The first locale of a custom language starts from its declared base.
+    let mut custom = asset_files::FolderEdits::default();
+    custom.languages.push(gba_core::rom_data::new_language_assets::NewLanguage { code: "pt".into(), name: "Portuguese".into(), like: 0 });
+    custom.text.insert((Table::Archive(13), text_assets::LOCALES.len()), BTreeMap::from([(14, "dummy{wait}{clear}".into())]));
+    claim_new_rumors(&mut owners, &other, &custom, &original, text).unwrap();
+    assert!(!owners.contains_key(&14));
+    custom.text.get_mut(&(Table::Archive(13), text_assets::LOCALES.len())).unwrap().insert(14, "New text{wait}{clear}".into());
+    claim_new_rumors(&mut owners, &other, &custom, &original, text).unwrap();
+    assert_eq!(owners[&14], "other");
+}
+
+#[test]
+fn explicit_rumor_claims_require_the_new_api_and_valid_unique_ids() {
+    let text = |id, api, rumors| format!("id = \"{id}\"\napi = {api}\nname = \"Mod\"\nversion = \"1\"\ndescription = \"Test\"\n[claims]\nrumors = [{rumors}]");
+    let folder = folders(&[
+        ("old/mod.toml", &text("old", 4, "10")),
+        ("unknown/mod.toml", &text("unknown", 5, "11")),
+        ("duplicate/mod.toml", &text("duplicate", 5, "10, 10")),
+        ("valid/mod.toml", &text("valid", 5, "10, 14")),
+    ]);
+    assert!(layer(&folder.path().join("old"), true).unwrap_err().contains("needs api = 5"));
+    assert!(layer(&folder.path().join("unknown"), true).unwrap_err().contains("not a documented free rumor ID"));
+    assert!(layer(&folder.path().join("duplicate"), true).unwrap_err().contains("listed twice"));
+    assert_eq!(layer(&folder.path().join("valid"), true).unwrap().manifest.claims.unwrap().rumors, [10, 14]);
+}
+
+#[test]
+fn explicit_rumor_requirements_validate_the_owner_and_number() {
+    assert_eq!(rumor_requirement("base-mod:0010"), Ok(("base-mod", 10)));
+    for bad in ["base:10", "base:0011", "base:0010:extra", "Bad:0010", ":0010"] {
+        assert!(rumor_requirement(bad).is_err(), "{bad}");
+    }
+    let text = |id, api, list| format!("id = \"{id}\"\napi = {api}\nname = \"Mod\"\nversion = \"1\"\ndescription = \"Test\"\n[requires_assets]\nrumors = [{list}]");
+    let folder = folders(&[
+        ("old/mod.toml", &text("old", 4, "\"base:0010\"")),
+        ("self/mod.toml", &text("self", 5, "\"self:0010\"")),
+        ("duplicate/mod.toml", &text("duplicate", 5, "\"base:0010\", \"base:0010\"")),
+        ("valid/mod.toml", &text("valid", 5, "\"base:0010\"")),
+    ]);
+    assert!(layer(&folder.path().join("old"), true).unwrap_err().contains("needs api = 5"));
+    assert!(layer(&folder.path().join("self"), true).unwrap_err().contains("own mod"));
+    assert!(layer(&folder.path().join("duplicate"), true).unwrap_err().contains("listed twice"));
+    assert_eq!(layer(&folder.path().join("valid"), true).unwrap().manifest.requires_assets.unwrap().rumors, ["base:0010"]);
+}
+
+#[test]
+fn fixed_asset_requirements_preserve_scoped_id_and_owner() {
+    let cases = [
+        (FixedAsset::Item, "base:0601", (601, 0), "base:0600"),
+        (FixedAsset::Dialogue, "base:01:0095", (1, 95), "base:01:240"),
+        (FixedAsset::SpriteFrame, "base:0001:0044", (1, 44), "base:1:0044"),
+        (FixedAsset::BattleUnit, "base:0003:03", (3, 3), "base:0003:13"),
+    ];
+    for (kind, valid, (first, second), invalid) in cases {
+        assert_eq!(kind.parse(valid), Ok(("base", first, second)));
+        assert!(kind.parse(invalid).is_err(), "{invalid}");
+    }
+    assert!(FixedAsset::Dialogue.parse("base:50:0016").is_err());
+    assert!(FixedAsset::Item.parse("bad-id!:0601").is_err());
+    let folder = folders(&[
+        ("base/mod.toml", "id = \"base\""),
+        ("middle/mod.toml", "id = \"middle\"\nrequires = [\"base\"]"),
+        ("user/mod.toml", "id = \"user\"\napi = 5\nname = \"Mod\"\nversion = \"1\"\ndescription = \"Test\"\nrequires = [\"middle\"]\n[requires_assets]\nitems = [\"base:0601\"]\nname = \"bad\""),
+    ]);
+    // Unknown nested keys must be diagnosed, not silently ignored.
+    assert!(layer(&folder.path().join("user"), true).unwrap_err().contains("unknown field"));
+}
+
+#[test]
+fn new_battle_units_are_owned_per_battle_and_require_direct_overrides() {
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let other = Manifest { after: vec!["base".into()], ..manifest("other") };
+    let indirect = Manifest { requires: vec![Need::parse("middle").unwrap()], ..manifest("indirect") };
+    let patch = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let battles = |value| serde_json::from_value::<battle_assets::BattleEdits>(value).unwrap();
+    let first = battles(serde_json::json!({"1":{"units":{"02":{"x":1},"03":{"job":0}}}}));
+    let conflict = battles(serde_json::json!({"1":{"units":{"03":{"y":1}}},"2":{"units":{"03":{"job":0}}}}));
+    let mut owners = BTreeMap::new();
+    claim_new_battle_units(&mut owners, &base, &first, |_| Some(2)).unwrap();
+    let error = claim_new_battle_units(&mut owners, &other, &conflict, |_| Some(2)).unwrap_err();
+    assert!(error[0].contains(r#"battle 0001 unit 03: "other" and "base""#));
+    assert!(!owners.contains_key(&(2, 3))); // no partial claims after a collision
+    assert!(claim_new_battle_units(&mut owners, &indirect, &conflict, |_| Some(2)).is_err());
+    claim_new_battle_units(&mut owners, &patch, &conflict, |_| Some(2)).unwrap();
+    assert_eq!(owners, BTreeMap::from([((1, 3), "base"), ((2, 3), "patch")]));
+}
+
+#[test]
+fn battle_units_inherit_only_required_new_units_and_keep_partial_changes() {
+    let data = |units: Value| serde_json::json!({"schema":"ffta-battles-1","battles":{"0001":{"units":units}}}).to_string();
+    let folder = folders(&[
+        ("base/mod.toml", "id = \"base\""),
+        ("base/data/battles.json", &data(serde_json::json!({"01":{"x":9},"03":{"job":0,"x":1,"y":2}}))),
+        ("middle/mod.toml", "id = \"middle\"\nrequires = [\"base\"]"),
+        ("middle/data/battles.json", &data(serde_json::json!({"03":{"x":3}}))),
+        ("other/mod.toml", "id = \"other\""),
+        ("other/data/battles.json", &data(serde_json::json!({"04":{"job":0,"x":7,"y":8}}))),
+        ("user/mod.toml", "id = \"user\"\nrequires = [\"middle\"]\nafter = [\"other\"]"),
+        ("user/data/battles.json", &data(serde_json::json!({"03":{"y":4},"05":{"job":0,"x":5,"y":6}}))),
+    ]);
+    let mods = resolve(&[folder.path().into()]).unwrap();
+    let contents: Vec<_> = mods.layers.iter().map(|layer| layer.read().unwrap()).collect();
+    let at = mods.layers.iter().position(|layer| layer.manifest.id == "user").unwrap();
+    let mut edits = asset_files::parse(&contents[at]).unwrap();
+    dependency_battle_units(&mods, &contents, at, &mut edits, |_| Some(2)).unwrap();
+    let units = &edits.battles[&1].units;
+    assert_eq!(serde_json::to_value(&units["03"]).unwrap(), serde_json::json!({"job":0,"x":3,"y":4}));
+    assert!(units.contains_key("05") && !units.contains_key("01") && !units.contains_key("04"));
+}
+
+#[test]
 fn new_sprite_frames_are_scoped_by_sheet_and_preserve_original_edits() {
     let image = |pixels| Image { width: 4, height: 2, colors: vec![[0,0,0], [248,0,0], [96,0,96]], pixels };
     // Two 2x1 frames per row: 0 is original, 1..3 are new.
@@ -736,7 +875,10 @@ fn published_fields_of_the_description_stay() {
         let error = toml::from_str::<T>("unknown = 0").err().expect("no such field").message().to_string();
         error.split('`').skip(3).step_by(2).map(|name| format!("[{group}] {name}")).collect()
     }
-    let current = [fields::<Manifest>("mod.toml"), fields::<ModOption>("option"), fields::<mod_options::Choice>("choice")].concat();
-    let published = include_str!("../fixtures/assets/published_names.txt").lines().filter(|line| line.starts_with('['));
-    assert_eq!(current, published.collect::<Vec<_>>(), "see the rules in docs/asset_pack.md");
+    let mut current = [fields::<Manifest>("mod.toml"), fields::<ModOption>("option"), fields::<mod_options::Choice>("choice"), fields::<Claims>("claims"), fields::<AssetRequirements>("requires_assets")].concat();
+    let mut published: Vec<_> = include_str!("../fixtures/assets/published_names.txt").lines().filter(|line| line.starts_with('[')).map(String::from).collect();
+    // New groups are recorded under the API level that introduced them.
+    current.sort();
+    published.sort();
+    assert_eq!(current, published, "see the rules in docs/asset_pack.md");
 }

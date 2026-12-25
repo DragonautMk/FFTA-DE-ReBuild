@@ -4,7 +4,7 @@ Status on December 17, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3 and 4. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3, 4 and 5. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
 1.3.0: a mod that loads today keeps loading in later versions.
 
 ## What you can change
@@ -267,8 +267,10 @@ The second one is the same unit standing in water.
 A drawn new frame belongs to the first valid mod that defines its number on
 that sheet. An independent mod claiming the same number is skipped with its
 dependents, even when the drawings match; an intentional edit must directly
-require the owner. Frame numbers on different sheets are separate. The loader
-does not yet validate the ownership of animation references to new frames.
+require the owner. Frame numbers on different sheets are separate. An animation
+that uses another mod’s new frame must require its owner, directly or through a
+dependency. The selected sheet must still contain the frame after winner and
+option choices; this also applies to cross-sheet steps and `same_as` actions.
 
 To add frames, draw them after the last one, also in new rows at the bottom of the sheet. Then show them in
 `data/animations/0015.json`. This gives the White Monk a slower breath that ends with a new frame, number 42:
@@ -320,6 +322,13 @@ the player bring only four units:
 ```json
 "0315": { "player_units": 4, "units": { "06": { "job": 47, "x": 5, "y": 9, "facing": "up_right" } } }
 ```
+
+New unit numbers belong to the first valid mod that defines them in each battle.
+Independent mods cannot claim the same new number; a mod may edit that unit if
+it directly requires its owner. New numbers must remain consecutive, so a mod
+adding the next one must require the mods that supply its predecessors, directly
+or transitively. Selected options and winners must leave the required units and
+fields present. Existing units keep their normal merge rules.
 
 To find cells, read the map in `data/maps.json`: `x` is the place in the row and `y` the row.
 [Rules for places](asset_pack.md#change-the-units-of-a-battle) and
@@ -471,6 +480,56 @@ A new rumor in Cyril after mission 3, with a second one that comes after reading
 Write the texts in entries `0010` and `0014` of `text/en/archives/archive_13.json`, and the titles in the entries with **one more**, `0011` and
 `0015`, of `text/en/strings/misc_labels.json`. The file needs `api = 2`. There are 15 free places:
 [list and rules](asset_pack.md#rumors-of-the-pubs).
+
+A mod that changes a free rumor's record or body claims that number, even when
+another mod makes identical changes or uses a different language. Independent
+claims collide. To edit another mod's rumor, require its owner directly. A title
+is also shared with ordinary game text, so changing a title alone does not claim
+a rumor. To claim a title-only rumor, use API 5 in `mod.toml`:
+
+```toml
+api = 5
+[claims]
+rumors = [10]
+```
+
+This reserves the ID for every option of the mod; it does not itself create the
+rumor. For a dependent whose mission or event uses another mod's read flag, API
+5 can also require the specific owner and number:
+
+```toml
+api = 5
+requires = ["news-mod"]
+[requires_assets]
+rumors = ["news-mod:0010"]
+```
+
+The requirement must resolve through `requires`, directly or transitively. The
+selected files must still contain a changed record, body, or an authorized
+claimed title for that rumor. An update that removes it or an unrelated mod that
+reuses its number will cause the dependent to be skipped. Use the numeric flag
+`1291` in the mission or event itself; the manifest requirement identifies what
+that flag depends on. Existing generic flag uses remain valid when no mod claims
+the rumor. This validation does not yet protect ownership in cartridge saves.
+
+The same API 5 table can require other fixed-ID assets, using their original
+owner and their scope:
+
+```toml
+[requires_assets]
+items = ["equipment-mod:0601"]
+dialogue = ["story-mod:01:0095"]
+sprite_frames = ["sprite-mod:0000:0044"]
+battle_units = ["battle-mod:0003:03"]
+```
+
+These are respectively item number, dialogue bank and line, sprite sheet and
+frame, and battle and unit. Add each owner to `requires` directly or through a
+dependency. The selected asset must still exist under that owner: changing
+options, choosing another winner, updating a dependency, or another mod using
+the same number cannot silently satisfy it. Dialogue requirements currently
+check selected entries in the five original locales. These declarations do not
+replace the numeric references in asset files, and do not yet protect saves.
 
 ### Mission rewards and recruits
 
@@ -781,6 +840,7 @@ after = ["cheap-shop"]
 | `incompatible` | This mod is left out if one of them is active. It can name versions too, such as `"big-heads < 2"` |
 | `game` | `"eur"`, the only choice today |
 | `[[options]]` | What the [player can choose](#let-the-player-choose) |
+| `[claims]`, `[requires_assets]` | Explicit rumor claims and fixed-asset requirements; [formats and examples](#rumors-of-the-pubs); API 5 |
 
 A field that the game does not know is an error, so a spelling mistake does not pass in silence.
 
@@ -839,7 +899,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This version has level 4, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This version has level 5, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 | Level | What it brought |
@@ -848,6 +908,7 @@ It rises when the files or `mod.toml` gain something new.
 | 2, from release 1.4.0 | [`data/progress.json`](#growth-of-the-clan) and the area `progress`; [`data/rumors.json`](#rumors-of-the-pubs) and the area `rumors`; [`data/recruits.json`](#who-may-ask-to-join) and the area `recruits`; [`data/new_game.json`](#the-start-of-a-new-game), in the area `progress`; [`data/rules.json`](#easier-or-harder-rules) and the area `rules`; [`data/equipment.json`](#weapons-for-another-job) and [`data/job_requirements.json`](#open-a-job-sooner-or-later), in the area `jobs`; [`data/world_map.json`, `graphics/world_map/`](#the-world-map-and-its-treasures) and the area `world_map`; [`data/mission_items.json` and `data/random_items.json`](#mission-items-and-random-rewards), and [`data/new_items.json`](#a-new-item), in the area `items` |
 | 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts`; [HD pictures](asset_pack.md#hd-pictures): the folder `hd/` and the area `hd_pictures` |
 | 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
+| 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
 
 - Write `api` with the highest level of what your mod uses, so that more players can have it. `recomp assets check` warns when it is too low.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.

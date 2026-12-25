@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = 4;
+pub const MOD_API: i64 = 5;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-battle-unit-ids",
+  "title": "Track ownership of new battle unit IDs",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Track each new battle unit by battle and unit number; reject independent duplicate claims, support direct partial overrides and transitive prerequisites for contiguous unit lists, and check selected winners for incomplete or missing units.",
+    "Document why event unit selectors cannot generally be treated as static battle-unit IDs; leave their cross-mod reference validation open.",
+    "Refine the open rumor inventory with text and title positions and the saved read-event reference."
+  ],
+  "validation": [
+    "Linux combined batch hlokqfji: 126 mod tests passed, 45 ignored; CLI scenarios covered collisions, dependent exclusion, original edits, separate battles, partial and complete overrides, transitive predecessors, selected winners, options and deterministic packs. A one-frame start confirmed cache reuse and option-triggered exclusion of the conflicting mod and its child; animation, sprite, item and sound regressions also passed.",
+    "Windows offline toolchain build, five targeted unit tests and the combined battle, animation, sprite, item and sound CLI scenarios passed under Wine (08jeenrt); protected inputs remained unchanged and the server drained."
+  ],
+  "limitations": [
+    "Event selector ownership, saved ownership, other ID types, in-game diagnostics, real battle gameplay and native Windows remain unverified.",
+    "The Wine log included D-Bus pending-call assertion messages despite the passing CLI results; native Windows and the underlying Wine runtime issue are not validated by these checks."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/battle_assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "scripts/tests/verify_mod_battle_units.py",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/rom_data_scripts.md"
+  ]
+}

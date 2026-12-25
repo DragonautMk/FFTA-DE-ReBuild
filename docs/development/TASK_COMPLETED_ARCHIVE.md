@@ -31884,3 +31884,27 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: song instrument exhaustion, fixed sound instrument collision/reference checks, disjoint item claims, partial item overrides and selected item references implemented. Parent checklist remains partial.
 - Evidence: Linux 123 tests, CLI and cache PASS (nn1ngup9); item reference formats PASS (35tjaor2); Windows/Wine targeted and CLI PASS (0rwdaak5); disjoint sound collision Linux PASS (hf_cqq4i).
 - Limits: native Windows, gameplay, audible playback, saved ownership, other IDs and diagnostics remain open. See `docs/changes/2026-12-25-mod-{instrument-exhaustion,sound-instrument-ids,item-selected-ownership}.json`.
+
+### MOD-SPRITE-ID
+
+- Outcome: new sprite frame collision checks completed; animation references and broader checklist remain open.
+- Evidence: Linux tests/CLI/cache PASS (qvp7m9ja, uvbs6p1o); Windows/Wine tests and CLI PASS (wh72v91z). Protected inputs match current files; server drained.
+- Limits: animation references, actual gameplay, save ownership and native Windows remain unverified. `docs/changes/2026-12-25-mod-sprite-frame-ids.json`.
+
+## MOD-ANIMATION-REF completed 2026-12-25
+
+- Validated required and transitive sprite-frame ownership in animations, cross-sheet steps, `same_as` and selected winners.
+- Linux combined unit g3qo0p0v PASS: 124 mod tests, CLI regressions, deterministic pack and cached startup after an option change. Wine unit wh99zwhc PASS: offline Windows build, targeted tests and combined animation, sprite, item and sound CLI cases; server drained.
+- Actual animation playback, native Windows, saved ownership, other ID types and UI remain open under MOD-ID-INVENTORY. Record: `docs/changes/2026-12-25-mod-animation-frame-references.json`.
+
+## MOD-BATTLE-UNIT completed 2026-12-25
+
+- New battle-unit ID collision, direct partial override, required predecessor and selected-winner checks implemented. Event selectors use live state; their cross-mod validation remains open.
+- Linux hlokqfji PASS: 126 tests, CLI and cache; Wine 08jeenrt PASS: Windows build, targeted tests and combined battle/animation/sprite/item/sound cases, server drained. Wine emitted D-Bus pending-call assertions.
+- Real battle playback, native Windows, saved ownership, event selectors and other ID types remain open under MOD-ID-INVENTORY. Record: `docs/changes/2026-12-25-mod-battle-unit-ids.json`.
+
+## MOD-RUMOR-ID completed 2026-12-25
+
+- Free rumor record/body ownership, explicit API 5 title claims and owner-qualified requirements implemented. Supported read-flag uses, choices, custom locales, removed and reassigned owners checked.
+- Linux x5r2hdtu PASS: 129 mod tests, CLI regressions and cache; core flag test in 5dra81za PASS; explicit selected-winner case 3xuc124q PASS. Windows build and Wine kr3soy43 PASS; server drained, D-Bus assertions logged.
+- Saved ownership, remaining flag consumers, real gameplay and native Windows remain open under MOD-ID-INVENTORY. Record: `docs/changes/2026-12-25-mod-rumor-ids.json`.

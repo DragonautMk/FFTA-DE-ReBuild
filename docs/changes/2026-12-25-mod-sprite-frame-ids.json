@@ -5,13 +5,15 @@
   "title": "Detect new sprite frame ID collisions",
   "kind": "added",
   "platforms": [
-    "Linux"
+    "Linux",
+    "Windows (Wine)"
   ],
   "changes": [
     "Track drawn new sprite frame IDs by original sheet and number; reject independent duplicate claims, retain the first owner for direct dependency overrides, and keep original-frame merge behavior."
   ],
   "validation": [
-    "Linux combined batch: 124 mod tests passed, 45 ignored; CLI scenarios covered conflicting drawings, selected winners, direct dependencies, different sheets, options and deterministic packs alongside item and sound regressions (qvp7m9ja). A one-frame start confirmed cached behavior and option-triggered exclusion of the conflicting mod and its child (uvbs6p1o)."
+    "Linux combined batch: 124 mod tests passed, 45 ignored; CLI scenarios covered conflicting drawings, selected winners, direct dependencies, different sheets, options and deterministic packs alongside item and sound regressions (qvp7m9ja). A one-frame start confirmed cached behavior and option-triggered exclusion of the conflicting mod and its child (uvbs6p1o).",
+    "Windows executable built with the pinned offline toolchain; targeted tests and combined sprite, item and sound CLI cases passed under Wine (wh72v91z), with protected inputs unchanged and the Wine server drained."
   ],
   "limitations": [
     "Animation references to new frames are not yet checked for ownership. Actual animation playback, saved ownership, other ID types, in-game diagnostics and native Windows remain unverified."

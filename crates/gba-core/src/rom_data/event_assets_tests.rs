@@ -94,6 +94,24 @@ fn events_read_as_named_commands_with_labels() {
 }
 
 #[test]
+fn mod_flag_uses_follow_shared_commands_and_explicit_repeats() {
+    let archive = archive();
+    let sources = sources(&archive);
+    assert!(sources.flag_references(&Events::new()).unwrap().is_empty());
+    let edits = Events::from([
+        (1, event(json!({"commands":[{"do":"if_flag","flag":589,"label":"out"},{"do":"set_flag","flag":589,"value":1},{"do":"set_flag","flag":1291,"value":1},{"label":"out"},{"do":"end"}]}))),
+        (3, event(json!({"same_as":"0001"}))),
+    ]);
+    let references = sources.flag_references(&edits).unwrap();
+    let flags = |event| references.iter().filter(|reference| reference.event == event).map(|reference| reference.flag).collect::<Vec<_>>();
+    // The existing read is historical, while a new write of the same flag is not.
+    assert_eq!(flags(1), [589, 1291]);
+    assert_eq!(flags(2), [589, 1291]); // shared original program follows event 1
+    assert_eq!(flags(3), [589, 589, 1291]); // a different event repeats it
+    assert!(references.iter().all(|reference| reference.source == 1));
+}
+
+#[test]
 fn a_changed_event_moves_and_its_repetitions_follow() {
     let commands = json!([{"do": "ask", "text": 4, "kind": 1}, {"do": "jump", "label": "out"}, {"do": "wait", "time": 1}, {"label": "out"}, {"do": "end"}]);
     let place = |id: u32, to: u32| Segment { offset: ARCHIVE_OFFSET + 4 + (id - 1) * 4, bytes: (to - ARCHIVE_OFFSET - 4).to_le_bytes().into() };

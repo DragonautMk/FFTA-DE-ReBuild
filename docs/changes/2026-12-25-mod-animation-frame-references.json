@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-animation-frame-references",
+  "title": "Validate animation references to modded sprite frames",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Validate newly introduced animation frame references against their owning mods and selected sprite sheets, including transitive dependencies, cross-sheet steps, same_as and removed winners.",
+    "Refine the battle-unit ID inventory and identify its missing ownership and selector checks as an open checklist item."
+  ],
+  "validation": [
+    "Linux combined batch g3qo0p0v: 124 mod tests passed, 45 ignored; CLI scenarios covered dependency chains, missing or removed owners, selected overrides, cross-sheet and same_as references, deterministic packs and sprite, item and sound regressions. One-frame starts verified cache reuse and option-triggered exclusion of the mod and its dependent.",
+    "Windows offline toolchain build and the tracked animation-reference scenarios passed under Wine, along with targeted unit tests and sprite, item and sound CLI regressions (wh99zwhc). The Wine server drained and the protected inputs remained unchanged."
+  ],
+  "limitations": [
+    "Actual animation playback, saved ownership, other ID types, in-game diagnostics and native Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "scripts/tests/verify_mod_animation_refs.py",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

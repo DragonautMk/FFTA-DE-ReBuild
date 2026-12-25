@@ -529,6 +529,13 @@ Entry N has its text in entry N of `archives/archive_13` and its title in entry 
   same number.
 - **Free places** for new rumors: `0010`, `0014`, `0015`, `0021`, `0023`, `0050`, `0069`, `0073`, `0075`, `0077`, `0079`, `0081`, `0083`, `0087` and
   `0089`. Their original text is only "dummy". Entries `0000` to `0005` have no text either, but the game can tell them.
+- A changed free-slot record or body claims its rumor ID; the loader reports independent claims,
+  including changes in different languages. A directly required dependent can edit that rumor.
+  A shared title alone needs an explicit API 5 claim. API 5 asset requirements can name the original
+  mod and rumor so an update that removes or reassigns it is diagnosed; see the
+  [modding guide](modding.md#rumors-of-the-pubs). New uses of a claimed rumor's read flag in supported
+  mission, rumor, clan and event fields require its owner. Historical uses and unclaimed flags retain
+  their usual meaning. Save ownership and other flag consumers still need work.
 - A pub lists them by number, 64 at most; those after are not shown. A rumor not read yet has the sign NEW.
 - End the text with `{wait}{clear}`, and each earlier page with `{more}{clear}`.
 
@@ -1125,6 +1132,10 @@ have none. Units keep their number, from `01`. Give only what changes:
 - New units continue the numbers of the battle, up to `12`, and need at least `job`, `x` and `y`. Without
   other fields they are ordinary enemies without equipment or abilities, at the level of the clan. The
   original units cannot be removed, because events name them by number.
+- Each new unit number belongs to its first valid mod within that battle. Another mod can edit it by
+  directly requiring its owner. A mod adding a later number must require the mods supplying the preceding
+  new units, directly or transitively; the selected options and winners must leave a complete, gapless list.
+  Original units retain the usual merge rules.
 - The game creates the units when the battle is prepared. A state saved during a battle keeps its own.
 
 A battle also has fields of its own, beside `units`:
@@ -1460,8 +1471,9 @@ width of the sheet.
 - **New frames** go after the last one: in its free places, then in more rows at the bottom of the
   sheet. Nothing shows them until an [animation](#change-an-animation) does. Independent mods drawing the
   same new frame on the same sheet collide; a mod may edit that frame if it directly requires its owner.
-  Edits to original frames keep their normal merge rules. References from animations to new frames are
-  not yet checked for ownership.
+  Edits to original frames keep their normal merge rules. An animation using another mod’s new frame
+  must require its owner directly or transitively. The selected sheets must still supply the frame,
+  including for cross-sheet steps and actions that use `same_as`.
 - The shadow is part of the drawing.
 - Many weapons share their slash effects. A shared frame is in the sheet of one sprite only, and
   changing it there changes it for all.
@@ -1699,6 +1711,16 @@ The [auxiliary scripts](rom_data_scripts.md#auxiliary-command-reference-eur) use
 
 The builder refuses unknown commands and fields, values out of range, labels that do not exist and lines that
 the table does not have.
+
+## Require a fixed-ID asset
+
+A mod using API 5 can declare required items, dialogue lines, sprite frames,
+battle units and rumors by the original owner and their scoped number in
+`mod.toml`. These declarations are checked against required mods and their
+selected files, even if an update removes an asset or another mod reuses its
+number. They supplement the references in the individual asset formats.
+[Syntax and examples](modding.md#rumors-of-the-pubs). This check does not yet
+record ownership in cartridge saves.
 
 ## Change the font
 

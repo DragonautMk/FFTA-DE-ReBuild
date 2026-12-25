@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-rumor-ids",
+  "title": "Track rumor IDs and qualified dependencies",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Track ownership of new rumor slots across changed records and text; support explicit API 5 title-only claims, owner-qualified asset requirements, selected options and winners, and custom-language base changes.",
+    "Validate new uses of claimed rumor read flags in supported mission, rumor, clan and event fields, including shared event commands; keep historical or unclaimed flag uses compatible."
+  ],
+  "validation": [
+    "Linux combined batch x5r2hdtu passed: 129 mod tests, CLI coverage of conflicting and dependent mods, owner removal and reassignment, custom languages, options and deterministic packs; one-frame startup checked cache invalidation and dependent exclusion. Battle, animation, sprite, item and sound regressions passed. The core flag-resolution test passed in the prior 5dra81za batch, with 20 core tests passed and one ignored.",
+    "The owner-qualified selected-winner removal case passed on Linux (3xuc124q). An offline Windows build, targeted unit tests and combined rumor, battle, animation, sprite, item and sound CLI cases passed under Wine (kr3soy43); protected inputs remained unchanged and the server drained."
+  ],
+  "limitations": [
+    "Actual rumor display, native Windows, save ownership and other flag consumers remain unverified. Title-only edits require an explicit claim; historical event uses are preserved.",
+    "Wine emitted D-Bus pending-call assertion messages despite the passing CLI results; the underlying runtime issue remains open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/event_assets_tests.rs",
+    "crates/gba-core/src/rom_data/record_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "scripts/tests/verify_mod_rumors.py",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

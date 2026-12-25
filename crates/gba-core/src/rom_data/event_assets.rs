@@ -252,6 +252,23 @@ pub struct DialogueReference {
     pub line: usize,
 }
 
+/// A newly introduced read or write of a story flag in selected event commands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FlagReference {
+    pub event: usize,
+    pub source: usize,
+    pub command: usize,
+    pub flag: usize,
+}
+
+fn flag_uses(commands: &[Map<String, Value>]) -> impl Iterator<Item = (usize, &str, usize)> {
+    commands.iter().enumerate().filter_map(|(index, command)| {
+        let kind = command.get("do")?.as_str()?;
+        if !matches!(kind, "set_flag" | "if_flag") { return None; }
+        Some((index, kind, usize::try_from(command.get("flag")?.as_u64()?).ok()?))
+    })
+}
+
 impl<'a> EventSources<'a> {
     pub fn new(archive: &'a ScriptArchive, script: &ScriptText, missions: BTreeMap<usize, Vec<String>>) -> Result<Self, String> {
         let language = script.languages.first().ok_or("no event texts")?;
@@ -341,6 +358,37 @@ impl<'a> EventSources<'a> {
             for (command, line) in shown_lines(&commands) {
                 if let Some((bank, line)) = table_line(bank, line).filter(|pair| !before.contains(pair)) {
                     found.push(DialogueReference { event: id, source, command, bank, line });
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// Resolve newly introduced flag uses through shared commands and
+    /// `same_as`. Keep each event's original flag uses as historical uses.
+    pub fn flag_references(&self, edits: &Events) -> Result<Vec<FlagReference>, Vec<String>> {
+        let mut found = Vec::new();
+        for id in self.ids() {
+            let (_, _, program) = self.slot(id).unwrap();
+            let other = edits.get(&id).and_then(|event| event.same_as.as_ref()).map(|name| {
+                name.parse::<usize>().ok().filter(|other| *other != id && self.slot(*other).is_some() && format!("{other:04}") == *name)
+                    .ok_or_else(|| vec![format!("{}: same_as {name:?} is not another event", file_name(id))])
+            }).transpose()?;
+            if other.is_some_and(|other| edits.get(&other).is_some_and(|event| event.same_as.is_some())) {
+                return Err(vec![format!("{}: same_as repeats another event itself", file_name(id))]);
+            }
+            let first = self.ids().find(|other| self.slot(*other).is_some_and(|slot| slot.2 == program)).unwrap();
+            let source = other.unwrap_or(if edits.get(&id).is_some_and(|event| event.commands.is_some()) { id } else { first });
+            let source_program = self.slot(source).unwrap().2;
+            let before = decode(&self.program_bytes(program)).map_err(|error| vec![format!("{}: {error}", file_name(id))])?;
+            let before: BTreeSet<_> = flag_uses(&before).map(|(_, kind, flag)| (kind.to_string(), flag)).collect();
+            let commands = match edits.get(&source).and_then(|event| event.commands.as_ref()) {
+                Some(commands) => commands.clone(),
+                None => decode(&self.program_bytes(source_program)).map_err(|error| vec![format!("{}: {error}", file_name(source))])?,
+            };
+            for (command, kind, flag) in flag_uses(&commands) {
+                if !before.contains(&(kind.to_string(), flag)) {
+                    found.push(FlagReference { event: id, source, command, flag });
                 }
             }
         }
