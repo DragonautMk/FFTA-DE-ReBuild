@@ -48,6 +48,10 @@ pub fn api_namespaces() -> &'static [ApiNamespace] {
     API_NAMESPACES
 }
 
+pub fn api_namespace(id: &str) -> Option<&'static ApiNamespace> {
+    API_NAMESPACES.iter().find(|namespace| namespace.id == id)
+}
+
 /// Files and folders that came after level 1, with the level that brought them.
 const LATER_FILES: [(&str, i64); 13] = [
     ("data/equipment.json", 2),
@@ -265,6 +269,9 @@ mod tests {
             assert!(namespace.introduced_api <= MOD_API, "{} needs an unsupported API", namespace.id);
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
+        assert_eq!(api_namespace("new-item").unwrap().introduced_api, 2);
+        assert_eq!(api_namespace("rumor").unwrap().introduced_api, 2);
+        assert!(api_namespace("unknown").is_none());
     }
 
     #[test]

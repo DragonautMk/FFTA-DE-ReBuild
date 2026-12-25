@@ -312,6 +312,9 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
     }
     if let Some(claims) = &manifest.claims {
         if manifest.api < 5 { return Err("claims needs api = 5 or later".into()); }
+        if manifest.api < mod_info::api_namespace("rumor").map_or(mod_info::MOD_API, |namespace| namespace.introduced_api) {
+            return Err("claims.rumors namespace is newer than the mod API".into());
+        }
         let mut seen = BTreeSet::new();
         for &number in &claims.rumors {
             if !record_assets::FREE_RUMOR_NUMBERS.contains(&number) {
@@ -322,6 +325,20 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
     }
     if let Some(assets) = &manifest.requires_assets {
         if manifest.api < 5 { return Err("requires_assets needs api = 5 or later".into()); }
+        for (namespace, values) in [
+            ("rumor", assets.rumors.as_slice()),
+            ("new-item", assets.items.as_slice()),
+            ("dialogue-line", assets.dialogue.as_slice()),
+            ("sprite-frame", assets.sprite_frames.as_slice()),
+            ("battle-unit", assets.battle_units.as_slice()),
+        ] {
+            if !values.is_empty() {
+                let introduced = mod_info::api_namespace(namespace).map_or(mod_info::MOD_API, |contract| contract.introduced_api);
+                if manifest.api < introduced {
+                    return Err(format!("requires_assets {namespace} namespace needs mod API {introduced} or later"));
+                }
+            }
+        }
         let mut seen = BTreeSet::new();
         for value in &assets.rumors {
             let (owner, number) = rumor_requirement(value).map_err(|error| format!("requires_assets.rumors: {value:?}: {error}"))?;
