@@ -946,6 +946,27 @@ fn namespace_contract(manifest: &Manifest, namespace: &str) -> Result<(), Vec<St
     Ok(())
 }
 
+fn claim_font_slots<'a>(
+    owners: &mut BTreeMap<usize, &'a str>,
+    manifest: &'a Manifest,
+    letters: &gba_core::rom_data::font_assets::LetterEdits,
+) -> Result<(), Vec<String>> {
+    namespace_contract(manifest, "font-slot")?;
+    let mut errors = Vec::new();
+    for &slot in letters.keys() {
+        if let Some(owner) = owners.get(&slot) {
+            if !manifest.requires.iter().any(|need| need.id == *owner) {
+                errors.push(format!("data/font.json letter {slot:04}: {:?} and {owner:?} both define this font slot. Use a different slot, or require {owner:?} to edit it.", manifest.id));
+            }
+        }
+    }
+    if !errors.is_empty() { return Err(errors); }
+    for &slot in letters.keys() {
+        owners.entry(slot).or_insert(&manifest.id);
+    }
+    Ok(())
+}
+
 fn hd_namespace_contract(layer: &Layer) -> Result<(), Vec<String>> {
     if mod_options::names(&layer.folder).iter().any(|name| name.starts_with("hd/")) {
         namespace_contract(&layer.manifest, "hd-texture-square")?;
@@ -2024,6 +2045,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let mut item_owners = BTreeMap::new();
         let mut dialogue_owners = BTreeMap::new();
         let mut sound_owners = BTreeMap::new();
+        let mut font_owners = BTreeMap::new();
         let mut sprite_owners = BTreeMap::new();
         let mut battle_unit_owners = BTreeMap::new();
         let mut rumor_owners = BTreeMap::new();
@@ -2046,6 +2068,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 // Claim fixed IDs before validating a partial edit in isolation:
                 // independent definitions still collide when they set different fields.
                 claim_new_items(&mut item_owners, &layer.manifest, &own_items)?;
+                claim_font_slots(&mut font_owners, &layer.manifest, &edits.font)?;
                 claim_new_battle_units(&mut battle_unit_owners, &layer.manifest, &edits.battles, |battle| dataset.battles.unit_count(battle))?;
                 if let Some(original) = original_sound_instruments.as_ref().filter(|_| has_sounds) {
                     claim_new_sound_instruments(&mut sound_owners, &layer.manifest, &own_instruments, original)?;

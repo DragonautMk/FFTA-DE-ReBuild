@@ -771,6 +771,22 @@ fn hd_namespace_requires_api_3() {
 }
 
 #[test]
+fn font_slots_have_one_owner_and_required_overrides() {
+    use gba_core::rom_data::font_assets::{Letter, LetterEdits};
+    let manifest = |id: &str| Manifest { id: id.into(), api: 1, ..Default::default() };
+    let base = manifest("base");
+    let patch = Manifest { api: 1, requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let other = manifest("other");
+    let letters = LetterEdits::from([(291, Letter { text: Some("Ж".into()), width: Some(10) })]);
+
+    let mut owners = BTreeMap::new();
+    claim_font_slots(&mut owners, &base, &letters).unwrap();
+    assert!(claim_font_slots(&mut owners, &other, &letters).unwrap_err()[0].contains(r#"letter 0291: "other" and "base""#));
+    claim_font_slots(&mut owners, &patch, &letters).unwrap();
+    assert_eq!(owners, BTreeMap::from([(291, "base")]));
+}
+
+#[test]
 fn new_language_codes_have_one_owner_and_required_overrides() {
     let manifest = |id: &str| Manifest { id: id.into(), api: 3, ..Default::default() };
     let base = manifest("base");

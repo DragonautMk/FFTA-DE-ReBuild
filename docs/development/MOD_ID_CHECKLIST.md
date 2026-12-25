@@ -82,6 +82,12 @@ ID, report the collision before their data can merge.
       and save/pack persistence remain open.
       [Runtime block](../../crates/recomp/src/mods.rs),
       [test](../../crates/recomp/src/mods_tests.rs).
+- [x] Font slots declared in `data/font.json` use fixed-slot ownership:
+      independent mods claiming one slot collide even if they set disjoint
+      fields; a direct `requires` can authorize an override and retains the
+      original owner. Font-sheet 16x8 part merges remain separate.
+      [Runtime block](../../crates/recomp/src/mods.rs),
+      [test](../../crates/recomp/src/mods_tests.rs).
 - [x] Synchronize the `ffta-mods` catalog namespace metadata and manifest
       namespace checks with the runtime inventory. The catalog test suite
       covers namespace/API levels and low-API `claims`/`requires_assets`.
@@ -175,10 +181,10 @@ ID, report the collision before their data can merge.
 ## Acceptance tests and documentation
 
 - [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
-      fixed-ID resolvers, named allocations and the new-language block have
+      fixed-ID resolvers, named allocations, font slots and the new-language block have
       focused tests. Catalog namespace/API checks have a focused test suite.
       HD API 3 also has a focused guard. Current remaining namespace work is
-      category ownership/references, new-language/HD selected options/save
+      category ownership/references, font-sheet parts/new-language/HD selected options/save
       persistence and other save persistence,
       not basic API registration.
 - [ ] Test two independent mods with the same local name, two mods that claim
