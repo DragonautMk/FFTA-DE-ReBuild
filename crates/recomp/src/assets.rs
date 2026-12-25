@@ -960,7 +960,7 @@ fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<
 }
 
 /// New items that no mod defines, where a file names one.
-fn unknown_items(edits: &FolderEdits) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
+pub(super) fn unknown_items(edits: &FolderEdits) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
     let added = edits.new_items.numbers();
     let mut errors = Vec::new();
     let mut check = |place: String, item: usize| {

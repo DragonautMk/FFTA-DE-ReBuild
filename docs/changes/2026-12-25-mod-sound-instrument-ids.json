@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-sound-instrument-ids",
+  "title": "Protect fixed sound instrument IDs and split references",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Track each new sounds_1, sounds_2 and sounds_3 instrument by set and number; reject independent duplicate claims even when identical, while keeping explicit requires and after overrides and normal base-game edits.",
+    "Validate dependent instrument edits and split-note references against required definitions and selected winners, including partial overrides and removal of the referenced instrument."
+  ],
+  "validation": [
+    "Linux combined batch: 123 mod tests passed, 45 ignored; CLI scenarios covered duplicate IDs, separate sets, partial and complete overrides, winner choices, transitive split references and a newly named silent sample. One-frame cached and option-changed starts passed (nn1ngup9).",
+    "A separate CLI check confirmed disjoint-field claims identify both mod IDs (hf_cqq4i).",
+    "Windows executable built using the pinned offline toolchain; targeted unit tests and combined CLI cases passed under Wine (0rwdaak5), with unchanged protected inputs and the Wine server drained."
+  ],
+  "limitations": [
+    "Other MIDI and binary references, song-instrument ownership, historical save stability, in-game diagnostics, audible playback and native Windows remain open. Explicit after continues to permit an override for compatibility."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-instrument-exhaustion",
+  "title": "Reject exhausted song instrument allocation",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Reject a later independent song-instrument collision when all free program numbers are taken, naming both mods and the instrument and leaving the mod and its dependents out. Check individual mod validity before settling allocation failures.",
+    "Preserve the published sharing behavior for equal definitions and intentional overrides declared using requires or after."
+  ],
+  "validation": [
+    "Linux combined batch: 123 mod tests passed, 45 ignored. CLI checks covered exhaustion, dependency cascade, explicit folders with names distinct from mod IDs, winners, legacy overrides, invalid later reservations and qualified references. One-frame fresh and cached starts with an option change passed (nn1ngup9).",
+    "Windows executable built using the pinned offline toolchain; targeted unit tests and combined CLI cases passed under Wine (0rwdaak5), with unchanged protected inputs and the Wine server drained."
+  ],
+  "limitations": [
+    "Identical definitions still share numbers and after retains its published override behavior; ownership and references for other instrument sets, saved progress, in-game diagnostics, audible playback and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mod_names.rs",
+    "crates/recomp/src/mods.rs",
+    "docs/modding.md",
+    "docs/asset_pack.md",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

@@ -149,8 +149,8 @@ A sword that the shops sell from the start, in `data/new_items.json`, with its p
 It has everything else from item 1, the Short Sword. Choose a number from 601 to 999 that other mods do not use, and keep it, because saves
 remember the number. The file needs `api = 2`. [Fields and limits](asset_pack.md#add-an-item).
 
-When two active mods define the same new item ID independently, the first valid
-mod in load order keeps the ID. The game skips the later mod and any mods that
+When two active mods define the same new item ID independently, even if they
+write different fields, the first valid mod in load order keeps the ID. The game skips the later mod and any mods that
 require it. `recomp assets check` names both mods and the ID. An explicit list of
 individual mod folders fails on the collision. If both mods are already published,
 use only one until their authors provide compatible versions. Changing an item's
@@ -166,8 +166,10 @@ the game that supports [pack format 2](asset_pack.md#pack-file-version-2).
 
 To edit another mod's new item on purpose, include its mod ID in
 [`requires`](#need-another-mod) and supply a valid item entry with the same
-number. Fields then combine by the usual load-order rules. An `after` entry
-only changes load order.
+number. You may supply only the fields you change; the required mod supplies
+the rest. Fields then combine by the usual load-order rules. An `after` entry
+only changes load order. Selected winners must leave a complete item for the
+checked item-reference formats; otherwise the affected mods are skipped.
 
 To use a new item from a required mod in a battle, reward, starting inventory
 or another item list, use its number and declare the owning mod in
@@ -261,6 +263,12 @@ my-mod/
 
 The second one is the same unit standing in water.
 [All the rules](asset_pack.md#change-a-sprite).
+
+A drawn new frame belongs to the first valid mod that defines its number on
+that sheet. An independent mod claiming the same number is skipped with its
+dependents, even when the drawings match; an intentional edit must directly
+require the owner. Frame numbers on different sheets are separate. The loader
+does not yet validate the ownership of animation references to new frames.
 
 To add frames, draw them after the last one, also in new rows at the bottom of the sheet. Then show them in
 `data/animations/0015.json`. This gives the White Monk a slower breath that ends with a new frame, number 42:
@@ -392,6 +400,20 @@ choose it by that name in `data/battles.json`:
 - New instruments have numbers instead, because MIDI files name them by number. If two mods bring different instruments with the same new number in
   `songs`, the later mod gets another free number by itself, in its songs too. It replaces the instrument instead if its `mod.toml` names the other mod in
   `requires` or `after`. Do not use 0 for a new instrument: it never moves.
+  If no free song instrument number remains, the later conflicting mod and its
+  dependents are skipped, with a diagnostic naming the other mod and the number.
+  A check or build given individual
+  mod folders fails instead. Disable another mod with new song instruments, or
+  declare an intentional replacement. Equal definitions retain their existing
+  shared-number behavior.
+- New instruments in each sound set (`sounds_1`, `sounds_2`, `sounds_3`) use
+  fixed numbers. Independent claims to the same new number in the same set are
+  rejected even if their values match. The same number in different sets is
+  independent. To edit another mod's new sound instrument, name its owner in
+  `requires` or, for compatibility, `after`. A split instrument that uses a
+  new instrument from another mod must require it; selected choices and winners
+  must still provide the referenced instrument. Existing instruments keep their
+  ordinary merge rules.
 
 ### Laws
 
@@ -707,9 +729,13 @@ new line, list its original author directly in `requires`. Ordering with `after`
 or choosing a winner does not establish ownership. Edits to original lines keep
 the normal merge rules. `assets check` also reports collisions in a player's
 other available options, even when the current selection builds successfully.
-This check does not yet verify the owner of every event reference or preserve
-dialogue ownership in saved progress. Cross-mod translations into additional
-custom locales have not been verified.
+An event can use another mod's new line by number if that mod is in its
+`requires` graph, directly or through another requirement. Newly introduced
+references are checked against the selected files, including shared commands,
+`same_as` and the common lines. If a selected choice removes the line or an
+unrelated mod owns it, the event's mod is skipped. Historical original uses are
+left unchanged. Dialogue ownership in saved progress and cross-mod translations
+into additional custom locales have not been verified.
 
 ## Use several mods
 

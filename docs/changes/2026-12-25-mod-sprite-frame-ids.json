@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-sprite-frame-ids",
+  "title": "Detect new sprite frame ID collisions",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Track drawn new sprite frame IDs by original sheet and number; reject independent duplicate claims, retain the first owner for direct dependency overrides, and keep original-frame merge behavior."
+  ],
+  "validation": [
+    "Linux combined batch: 124 mod tests passed, 45 ignored; CLI scenarios covered conflicting drawings, selected winners, direct dependencies, different sheets, options and deterministic packs alongside item and sound regressions (qvp7m9ja). A one-frame start confirmed cached behavior and option-triggered exclusion of the conflicting mod and its child (uvbs6p1o)."
+  ],
+  "limitations": [
+    "Animation references to new frames are not yet checked for ownership. Actual animation playback, saved ownership, other ID types, in-game diagnostics and native Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md",
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

@@ -7,12 +7,12 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ### MOD-ID-INVENTORY
 
-- State: active
+- State: suspended
 - Outcome: partial
-- Verified: item ledger, qualified effects/audio; dialogue collisions PASS (aklebpdk, _2t8llro, qwfxkajs).
-- Missing: other IDs, dialogue references, saves, UI, native Windows.
-- Selection MOD-DIALOGUE-REF: validate new event lines against dependencies/winners; test gaps and base/common banks. Risk: same_as and legacy events; IDs/saves open.
-- Resume: implement references; coordinate play.rs before save integration.
+- Verified: item, sound instrument and dialogue checks (nn1ngup9, 0rwdaak5).
+- Missing: other IDs, historical references, saves, UI, native Windows.
+- Selection MOD-SPRITE-ID: Linux PASS (qvp7m9ja, uvbs6p1o); Wine wh72v91z handle 66257 at pause. Animation refs/saves open.
+- Resume: only on request; inspect Wine handle/receipt, do not restart.
 
 ### ROMDATA-VIEWER-PALETTE
 
@@ -230,9 +230,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: MOD-ID-INVENTORY active.
-- Last verified result: dialogue collision PASS (aklebpdk, _2t8llro, qwfxkajs).
+- Task: MOD-ID-INVENTORY suspended by user.
+- Last verified result: sprite Linux PASS (qvp7m9ja, uvbs6p1o).
 - Remaining work: other IDs, references, saved ownership, UI, native Windows.
-- Errors or blockers: legacy ownership unknown; play.rs has another owner.
-- Next action: implement MOD-DIALOGUE-REF; coordinate play.rs for saves.
+- Errors or blockers: Wine wh72v91z running at pause; play.rs has another owner.
+- Next action: on resume inspect Wine; coordinate play.rs.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

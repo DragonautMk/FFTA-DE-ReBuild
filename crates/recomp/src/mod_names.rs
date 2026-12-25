@@ -490,9 +490,9 @@ fn new_instruments(files: &Files) -> BTreeMap<u8, Value> {
 
 /// MIDI files can only name an instrument by its number. Where two mods chose the same new one,
 /// the later mod gets another, in its songs too. One that loads `after` the other by its own
-/// choice replaces it instead. Without free numbers the later one wins, as with any value.
-/// Returns what changed for each mod.
-pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> bool) -> (Vec<(usize, String)>, Vec<BTreeMap<u8, u8>>) {
+/// choice replaces it instead. If no number remains, reject the later mod
+/// before rewriting any file. Returns what changed for each mod.
+pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> bool) -> Result<(Vec<(usize, String)>, Vec<BTreeMap<u8, u8>>), (usize, usize, Vec<String>)> {
     let found: Vec<_> = mods.iter().map(new_instruments).collect();
     let mut taken: BTreeSet<u8> = found.iter().flat_map(|new| new.keys().copied()).collect();
     let mut moved: Vec<BTreeMap<u8, u8>> = Vec::new();
@@ -505,7 +505,14 @@ pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> 
             let clash = |other: usize| !moved[other].contains_key(number) && (found[other][number] != *value || value.get("notes").is_some());
             let other = match followed {
                 Some(followed) => moved[followed].get(number).copied(),
-                None if others().any(clash) => instrument_assets::FREE_IN_SONGS.into_iter().rev().find(|free| !taken.contains(free)),
+                None if others().any(clash) => {
+                    let conflicting = others().find(|&other| clash(other)).unwrap();
+                    let free = instrument_assets::FREE_IN_SONGS.into_iter().rev().find(|free| !taken.contains(free));
+                    if free.is_none() {
+                        return Err((at, conflicting, vec![format!("data/instruments.json songs {number:04}: no free instrument number remains to keep this new instrument separate. Disable another mod with new song instruments, or declare an intentional override with requires or after.")]));
+                    }
+                    free
+                }
                 None => None,
             };
             if let Some(other) = other {
@@ -528,7 +535,7 @@ pub fn separate_instruments(mods: &mut [Files], after: impl Fn(usize, usize) -> 
     }
     let line = |(old, new): (&u8, &u8)| format!("instrument {old:04} is number {new:04}, because another mod has {old:04}");
     let lines = moved.iter().enumerate().flat_map(|(at, numbers)| numbers.iter().map(move |pair| (at, line(pair)))).collect();
-    (lines, moved)
+    Ok((lines, moved))
 }
 
 fn move_instruments(bytes: &[u8], numbers: &BTreeMap<u8, u8>) -> Vec<u8> {
@@ -642,7 +649,7 @@ mod tests {
         };
         // The third is the same as the first where it can be, and the fourth replaces what the second has.
         let mut mods = [one(1), one(2), one(1), one(3)];
-        let (lines, _) = separate_instruments(&mut mods, |at, other| (at, other) == (3, 1));
+        let (lines, _) = separate_instruments(&mut mods, |at, other| (at, other) == (3, 1)).unwrap();
         assert_eq!(mods[0], one(1));
         let set = |at: usize| read(&mods[at], "data/instruments.json")["instruments"]["songs"].clone();
         for (at, sample) in [(1, 2), (3, 3)] {
@@ -656,6 +663,27 @@ mod tests {
         // Only new ones of the songs belong to their mod.
         let own = |set: &str, entry| is_own_entry("data/instruments.json", &format!("data/instruments.json instruments {set}"), entry);
         assert!(own("songs", "0080") && !own("songs", "0005") && !own("songs", "0000") && !own("sounds_1", "0080"));
+    }
+
+    #[test]
+    fn exhausted_instrument_numbers_reject_the_conflict_without_mutation() {
+        let all: Map<String, Value> = instrument_assets::FREE_IN_SONGS.into_iter()
+            .map(|number| (format!("{number:04}"), json!({"sample": 0}))).collect();
+        let instruments = |entries: Value| files(&[("data/instruments.json", json!({"instruments": {"songs": entries}}))]);
+        let base = instruments(json!(all));
+        let collision = instruments(json!({"0080": {"sample": 1}}));
+        let mut mods = [base.clone(), collision.clone()];
+        let before = mods.clone();
+        let (at, conflicting, errors) = separate_instruments(&mut mods, |_, _| false).unwrap_err();
+        assert_eq!((at, conflicting), (1, 0));
+        assert!(errors[0].contains("songs 0080") && errors[0].contains("no free instrument number"));
+        assert_eq!(mods, before);
+
+        // Existing intentional overrides and equal legacy definitions remain
+        // usable when every position is taken.
+        separate_instruments(&mut mods, |at, other| (at, other) == (1, 0)).unwrap();
+        let mut identical = [base, instruments(json!({"0080": {"sample": 0}}))];
+        assert!(separate_instruments(&mut identical, |_, _| false).unwrap().0.is_empty());
     }
 
     #[test]
@@ -762,7 +790,7 @@ mod tests {
         assert_eq!(names.dependency_samples(2, 0), BTreeSet::from([277]));
         assert_eq!(read(&mods[2], "data/battles.json")["battles"]["0004"]["music"], 50);
         assert_eq!(read(&mods[2], "data/events/0001.json")["event"]["commands"][0]["song"], 50);
-        let (_, moves) = separate_instruments(&mut mods, |_, _| false);
+        let (_, moves) = separate_instruments(&mut mods, |_, _| false).unwrap();
         let moved = moves[2][&80];
         assert_eq!(read(&mods[2], "data/instruments.json")["instruments"]["songs"][format!("{moved:04}")]["sample"], 277);
         let mut selected: Vec<_> = ["base", "other", "user"].into_iter().zip(mods).map(|(id, files)| (id.to_string(), files)).collect();

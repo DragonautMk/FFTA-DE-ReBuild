@@ -31872,3 +31872,15 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed collision checks for new dialogue lines by bank and number, across original locales. Other ID types and dialogue references remain open.
 - Evidence: Linux 119 mod tests, CLI and cache PASS (j6v7q_bt, aklebpdk, _2t8llro); Windows/Wine targeted and CLI PASS (qwfxkajs). Initial unit setup lacked ALSA and the first CLI driver misexpected other-option behavior; both corrected.
 - Limits: custom locale translations, removed-line references, saved ownership, actual dialogue display and native Windows remain unverified. `docs/changes/2026-12-25-mod-dialogue-id-collisions.json`.
+
+### MOD-DIALOGUE-REF
+
+- Outcome: selected new event dialogue references checked against dependency owners and selected lines, including shared commands, common banks and same_as. Other IDs and legacy references remain open.
+- Evidence: Linux 119 mod tests and core test PASS (e7m7qedx); CLI/cache PASS (8zrs889t, 4aqa8mbw); Windows/Wine CLI PASS (oqpwfzb9). Earlier test overlapped a source edit; final inputs were protected.
+- Limits: historical original references, custom locales, actual dialogue display, save integration and native Windows remain unverified. `docs/changes/2026-12-25-mod-dialogue-references.json`.
+
+### MOD-ID-BATCH
+
+- Outcome: song instrument exhaustion, fixed sound instrument collision/reference checks, disjoint item claims, partial item overrides and selected item references implemented. Parent checklist remains partial.
+- Evidence: Linux 123 tests, CLI and cache PASS (nn1ngup9); item reference formats PASS (35tjaor2); Windows/Wine targeted and CLI PASS (0rwdaak5); disjoint sound collision Linux PASS (hf_cqq4i).
+- Limits: native Windows, gameplay, audible playback, saved ownership, other IDs and diagnostics remain open. See `docs/changes/2026-12-25-mod-{instrument-exhaustion,sound-instrument-ids,item-selected-ownership}.json`.

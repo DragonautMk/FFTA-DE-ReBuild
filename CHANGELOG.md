@@ -5,12 +5,17 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-25 — Detect new sprite frame ID collisions ([record](docs/changes/2026-12-25-mod-sprite-frame-ids.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Protect fixed sound instrument IDs and split references ([record](docs/changes/2026-12-25-mod-sound-instrument-ids.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Allow qualified effect references across required mods ([record](docs/changes/2026-12-25-mod-qualified-effects.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Allow qualified overrides of required named effects ([record](docs/changes/2026-12-25-mod-qualified-effect-overrides.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Allow qualified song and sample references across required mods ([record](docs/changes/2026-12-25-mod-qualified-audio.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Support portable overrides of named mod audio ([record](docs/changes/2026-12-25-mod-qualified-audio-overrides.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Validate selected new item ownership and partial overrides ([record](docs/changes/2026-12-25-mod-item-selected-ownership.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Prepare transactional item ownership records for saves ([record](docs/changes/2026-12-25-mod-item-owner-save-ledger.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Carry item ownership in compiled packs ([record](docs/changes/2026-12-25-mod-item-owner-pack.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Reject exhausted song instrument allocation ([record](docs/changes/2026-12-25-mod-instrument-exhaustion.json), [details](docs/changelog/2026-12.md))
+- 2026-12-25 — Validate mod event dialogue dependencies ([record](docs/changes/2026-12-25-mod-dialogue-references.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Detect collisions in new dialogue IDs ([record](docs/changes/2026-12-25-mod-dialogue-id-collisions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Reject conflicting new item IDs in mods ([record](docs/changes/2026-12-24-mod-new-item-id-collisions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-24 — Report ownership of active new item IDs ([record](docs/changes/2026-12-24-mod-item-owner-report.json), [details](docs/changelog/2026-12.md))

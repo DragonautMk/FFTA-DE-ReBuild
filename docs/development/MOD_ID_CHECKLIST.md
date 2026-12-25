@@ -61,6 +61,15 @@ ID, report the collision before their data can merge.
       intentional override. Define what happens across dependency chains and
       when the target asset disappears in a version that still satisfies the
       manifest. Keep load ordering and misdeclared dependencies diagnosable.
+
+  - [x] Check newly introduced event references to dialogue lines against the
+        defining mod and its selected files, including transitive requirements,
+        shared commands and `same_as`. Keep historical original uses unchanged.
+        [Validation](../changes/2026-12-25-mod-dialogue-references.json).
+  - [x] Check split-note references in sound instruments against required mods
+        and selected definitions. [Validation](../changes/2026-12-25-mod-sound-instrument-ids.json).
+  - [ ] Complete equivalent reference checks for the remaining ID types and
+        investigate historical event uses and additional custom locales.
 - [ ] Preserve the existing merge rules for edits to base game data. Define
       how to identify an intentional edit to another mod's asset when adopting
       the common ownership rules. Keep published instrument behavior compatible
@@ -73,9 +82,26 @@ ID, report the collision before their data can merge.
       or edit different fields. Include both mod IDs, the asset type and the
       affected ID or file path. Keep field-level winner choices separate from
       competing claims to a new ID.
+
+  - [x] Detect independent claims to new fixed instrument IDs in each sound
+        set; allow an intentional override through `requires` or the previously
+        supported `after` rule. [Validation](../changes/2026-12-25-mod-sound-instrument-ids.json).
+  - [x] Report disjoint-field claims to new item and sound-instrument IDs;
+        validate partial required-item overrides and supported selected item-reference formats.
+        [Validation](../changes/2026-12-25-mod-item-selected-ownership.json).
+  - [x] Detect independent claims to a drawn new sprite frame on the same
+        sheet; a direct dependent can edit it. Original frame edits retain the
+        usual merge rules. [Validation](../changes/2026-12-25-mod-sprite-frame-ids.json).
+  - [ ] Apply equivalent checks to the remaining fixed-ID types.
 - [ ] Allocate free numbers deterministically for assets that can move and
       update all supported references, including numeric fields in binary files.
       Report how to resolve exhausted ID space or an unsupported reference.
+
+  - [x] Reject a conflicting new song instrument if no free program number
+        remains, with a diagnostic and dependent-mod exclusion. Preserve the
+        published rules for identical definitions and intentional overrides.
+        [Validation](../changes/2026-12-25-mod-instrument-exhaustion.json).
+  - [ ] Complete allocation and exhaustion handling for the other ID types.
 - [ ] Keep published IDs recorded in saves stable across updates, load order
       changes and mod removal or reinstallation. Verify existing saves on copies
       before introducing any persistent allocation or migration. See the [save-path audit](MOD_ID_SAVE_AUDIT.md).

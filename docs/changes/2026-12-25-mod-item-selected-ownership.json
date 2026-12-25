@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-item-selected-ownership",
+  "title": "Validate selected new item ownership and partial overrides",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Report independent new item and sound instrument claims before validating their separate fields, including disjoint-field claims; skip an invalid first owner before retrying other mods.",
+    "Merge a required mod’s new item fields into a dependent partial override for validation. Recheck selected definitions and supported item references after winner choices, preserving the original owner for complete authorized replacements."
+  ],
+  "validation": [
+    "Linux combined batch: 123 mod tests passed, 45 ignored; CLI checks covered disjoint claims, partial override equivalence, invalid first owners, winner removal and replacement, inventory and icon references, and a cached option change (nn1ngup9). Battle, mission, random-item, progression and world-map references were also checked (35tjaor2).",
+    "Windows executable built using the pinned offline toolchain; targeted unit tests and combined CLI cases passed under Wine (0rwdaak5), with unchanged protected inputs and the Wine server drained."
+  ],
+  "limitations": [
+    "Only the currently known item-reference formats are checked; other IDs, full gameplay, persisted save ownership, in-game diagnostics and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/assets.rs",
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

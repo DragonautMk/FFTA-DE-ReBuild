@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "slug": "mod-dialogue-references",
+  "title": "Validate mod event dialogue dependencies",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows (Wine)"
+  ],
+  "changes": [
+    "Resolve newly introduced event dialogue references through selected commands, banks and same_as, and require the line owner in the active dependency graph. Validate selected providers after winner choices while retaining original event uses."
+  ],
+  "validation": [
+    "Linux core reference test and 119 mod tests passed, with 45 mod tests ignored (e7m7qedx). CLI scenarios passed for transitive requirements, missing or unrelated lines, selected winners, shared events and repeatable packs (8zrs889t). A one-frame run confirmed a cached start and option-triggered removal of an invalid mod and its child (4aqa8mbw).",
+    "The first test run overlapped a source edit; the final protected-source run passed.",
+    "Windows executable built with the pinned offline toolchain from unchanged inputs; CLI dialogue reference cases passed under Wine (oqpwfzb9). The shared Wine server was drained."
+  ],
+  "limitations": [
+    "Original historical event references remain unchanged; custom added locales, actual dialogue display, save ownership and native Windows remain unverified. Other ID types and in-game diagnostics remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/event_assets_tests.rs",
+    "crates/recomp/src/mods.rs",
+    "docs/modding.md",
+    "docs/development/MOD_ID_CHECKLIST.md",
+    "docs/development/MOD_ID_INVENTORY.md"
+  ],
+  "references": [
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ]
+}

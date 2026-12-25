@@ -1458,7 +1458,10 @@ width of the sheet.
   large units. The build looks for the division that needs fewest. A drawing of 16x40 pixels needs 10
   when its edges fall on the squares.
 - **New frames** go after the last one: in its free places, then in more rows at the bottom of the
-  sheet. Nothing shows them until an [animation](#change-an-animation) does.
+  sheet. Nothing shows them until an [animation](#change-an-animation) does. Independent mods drawing the
+  same new frame on the same sheet collide; a mod may edit that frame if it directly requires its owner.
+  Edits to original frames keep their normal merge rules. References from animations to new frames are
+  not yet checked for ownership.
 - The shadow is part of the drawing.
 - Many weapons share their slash effects. A shared frame is in the sheet of one sprite only, and
   changing it there changes it for all.
@@ -1862,7 +1865,7 @@ The volume of a note follows four fields.
 - **Fixed pitch:** `"fixed_pitch": true` plays a sample at 15,768 a second for every note.
 - **New instruments:** the numbers that the file does not have are free, up to 116 in `songs`, 127 in `sounds_1` and 126 in the other two.
   Without the four fields, a new instrument starts at once, stays loud and stops at once.
-  In `songs`, [two mods can use the same new number](modding.md#new-songs-sounds-and-effects): the game moves one of them, unless it is 0. In the other sets the later mod wins.
+  In `songs`, [two mods can use the same new number](modding.md#new-songs-sounds-and-effects): the game moves one of them, unless it is 0. If there is no free number, the conflicting mod is skipped rather than silently replacing the other instrument. In the sound sets, independently claiming the same new number is a collision; a required or explicitly ordered mod may override it.
 - **One at a time:** each generator, the wave and the noise play one note at once. The last note wins if it is as important as the one before.
 - Two mods can change different fields of one instrument. If they choose different kinds, the later one wins.
 

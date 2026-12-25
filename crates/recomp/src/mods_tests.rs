@@ -114,6 +114,77 @@ fn new_item_ids_keep_their_owner_through_patches_and_collisions() {
 }
 
 #[test]
+fn new_sprite_frames_are_scoped_by_sheet_and_preserve_original_edits() {
+    let image = |pixels| Image { width: 4, height: 2, colors: vec![[0,0,0], [248,0,0], [96,0,96]], pixels };
+    // Two 2x1 frames per row: 0 is original, 1..3 are new.
+    let original = image(vec![1,0,0,0, 0,0,0,0]);
+    let edited = image(vec![1,1,1,0, 2,0,0,1]);
+    let frames = new_sprite_frames(&edited, &original, (2,1), 1);
+    assert_eq!(frames, BTreeSet::from([1, 3])); // purple outside is not a drawing
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let other = Manifest { after: vec!["base".into()], ..manifest("other") };
+    let patch = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let mut owners = BTreeMap::new();
+    claim_new_sprite_frames(&mut owners, &base, &BTreeSet::from([(1,1), (1,3)])).unwrap();
+    let errors = claim_new_sprite_frames(&mut owners, &other, &BTreeSet::from([(1,1), (2,1)])).unwrap_err();
+    assert!(errors[0].contains(r#"graphics/sprites/0001.png frame 0001: "other" and "base""#));
+    assert!(!owners.contains_key(&(2,1)));
+    claim_new_sprite_frames(&mut owners, &patch, &BTreeSet::from([(1,1), (2,1)])).unwrap();
+    assert_eq!((owners[&(1,1)], owners[&(2,1)]), ("base", "patch"));
+}
+
+#[test]
+fn new_sound_instrument_ids_are_owned_per_set_even_when_equal() {
+    let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
+    let base = manifest("base");
+    let other = manifest("other");
+    let patch = Manifest { requires: vec![Need::parse("base").unwrap()], ..manifest("patch") };
+    let ordered = Manifest { after: vec!["base".into()], ..manifest("ordered") };
+    let instruments = |value| serde_json::from_value::<instrument_assets::Instruments>(value).unwrap();
+    let original = instruments(serde_json::json!({"sounds_1": {"0000":{"sample":0}}}));
+    let first = instruments(serde_json::json!({"sounds_1":{"0000":{"attack":2},"0019":{"sample":0}}}));
+    let conflict = instruments(serde_json::json!({"sounds_1":{"0019":{"sample":0}},"sounds_2":{"0019":{"sample":0}}}));
+    let mut owners = BTreeMap::new();
+    claim_new_sound_instruments(&mut owners, &base, &first, &original).unwrap();
+    let error = claim_new_sound_instruments(&mut owners, &other, &conflict, &original).unwrap_err();
+    assert!(error[0].contains(r#"sounds_1 0019: "other" and "base""#));
+    assert!(!owners.contains_key(&("sounds_2".into(), "0019".into())));
+    claim_new_sound_instruments(&mut owners, &patch, &conflict, &original).unwrap();
+    claim_new_sound_instruments(&mut owners, &ordered, &first, &original).unwrap();
+    assert_eq!(owners[&(String::from("sounds_1"), String::from("0019"))], "base");
+    assert_eq!(owners[&(String::from("sounds_2"), String::from("0019"))], "patch");
+    assert!(!owners.contains_key(&("sounds_1".into(), "0000".into())));
+}
+
+#[test]
+fn sound_instrument_dependencies_supply_new_entries_without_unrelated_ones() {
+    let data = |entries: Value| serde_json::json!({"schema":"ffta-instruments-1","instruments":{"sounds_1":entries}}).to_string();
+    let folder = folders(&[
+        ("base/mod.toml", "id = \"base\""),
+        ("base/data/instruments.json", &data(serde_json::json!({"0019":{"sample":0},"0025":{"sample":1}}))),
+        ("middle/mod.toml", "id = \"middle\"\nrequires = [\"base\"]"),
+        ("middle/data/instruments.json", &data(serde_json::json!({"0019":{"attack":20}}))),
+        ("other/mod.toml", "id = \"other\""),
+        ("other/data/instruments.json", &data(serde_json::json!({"0027":{"sample":2}}))),
+        ("user/mod.toml", "id = \"user\"\nrequires = [\"middle\"]\nafter = [\"other\"]"),
+        ("user/data/instruments.json", &data(serde_json::json!({"0057":{"notes":[{"from":0,"to":127,"instrument":19}]}}))),
+    ]);
+    let mods = resolve(&[folder.path().into()]).unwrap();
+    let contents: Vec<_> = mods.layers.iter().map(|layer| layer.read().unwrap()).collect();
+    let at = mods.layers.iter().position(|layer| layer.manifest.id == "user").unwrap();
+    let mut edits = asset_files::parse(&contents[at]).unwrap();
+    dependency_sound_instruments(&mods, &contents, at, &instrument_assets::Instruments::new(), &mut edits).unwrap();
+    let sounds = &edits.audio.instruments["sounds_1"];
+    assert_eq!((sounds["0019"].sample, sounds["0019"].attack), (Some(0), Some(20)));
+    assert!(sounds.contains_key("0025") && sounds.contains_key("0057") && !sounds.contains_key("0027"));
+    let mut replacement = sounds["0019"].clone();
+    let edit: instrument_assets::Instrument = serde_json::from_value(serde_json::json!({"square":"25%"})).unwrap();
+    overlay_instrument(&mut replacement, &edit);
+    assert!(replacement.sample.is_none() && replacement.square.is_some());
+}
+
+#[test]
 fn new_dialogue_ids_are_scoped_by_bank_and_owned_across_languages() {
     use text_assets::Table::Dialogue;
     let manifest = |id: &str| Manifest { id: id.into(), ..Default::default() };
@@ -168,6 +239,31 @@ fn item_references_see_only_required_mods_and_their_dependencies() {
     let mut edits = asset_files::parse(&contents[at]).unwrap();
     dependency_items(&mods, &contents, at, &mut edits).unwrap();
     assert_eq!(edits.new_items.numbers(), BTreeSet::from([601, 603]));
+}
+
+#[test]
+fn partial_item_overrides_keep_the_required_mods_fields() {
+    let data = |value: Value| serde_json::json!({"schema":"ffta-new-items-1","items":{"0601":value}}).to_string();
+    let folder = folders(&[
+        ("base/mod.toml", "id = \"base\""),
+        ("base/data/new_items.json", &data(serde_json::json!({"like":"0001","name":"Example","values":{"attack":40,"defense":1}}))),
+        ("patch/mod.toml", "id = \"patch\"\nrequires = [\"base\"]"),
+        ("patch/data/new_items.json", &data(serde_json::json!({"values":{"defense":3}}))),
+    ]);
+    let mods = resolve(&[folder.path().into()]).unwrap();
+    let contents: Vec<_> = mods.layers.iter().map(|layer| layer.read().unwrap()).collect();
+    let at = mods.layers.iter().position(|layer| layer.manifest.id == "patch").unwrap();
+    let mut edits = asset_files::parse(&contents[at]).unwrap();
+    dependency_items(&mods, &contents, at, &mut edits).unwrap();
+    let item = &edits.new_items.items["0601"];
+    assert_eq!((item.like.as_str(), item.name.as_str(), item.values.attack, item.values.defense), ("0001", "Example", Some(40), Some(3)));
+
+    // Explicitly empty is an edit, not an absent field to fill silently.
+    let mut altered = contents.clone();
+    altered[at].insert("data/new_items.json".into(), data(serde_json::json!({"name":""})).into_bytes());
+    let mut edits = asset_files::parse(&altered[at]).unwrap();
+    dependency_items(&mods, &altered, at, &mut edits).unwrap();
+    assert!(edits.new_items.items["0601"].name.is_empty());
 }
 
 #[test]
