@@ -117,12 +117,15 @@ ID, report the collision before their data can merge.
       [catalog checks](../../../ffta-mods/index.py),
       [catalog tests](../../../ffta-mods/test_index.py).
 
-- [ ] Inventory every ID that authors can allocate. For each type, record
-      where it is declared, all files and fields that refer to it, its scope
-      (global or local to a table, sheet or map), its limits and whether it is
-      written to a save. Start with new items, songs, samples, effects, instrument
-      programs, dialogue entries and sprite frames. Check the remaining formats
-      against the [asset guide](../asset_pack.md). See the [partial inventory](MOD_ID_INVENTORY.md).
+- [x] Publish a [partial ID inventory](MOD_ID_INVENTORY.md) covering the mod
+      identity and the 14 asset namespaces currently tracked, with declaration,
+      scope/reference summary and save/collision status.
+- [ ] Complete the inventory audit against every author-selectable format:
+      for each type, verify the declaration, every referring file/field,
+      scope (global or table/sheet/map-local), limits and save representation.
+      The partial inventory explicitly does not establish completeness or every
+      cross-file reference; reconcile it with [the asset guide](../asset_pack.md)
+      and mark unresolved formats without claiming they are audited.
 
   - [ ] Determine when an event selector can be tied to a new battle unit
         before validating cross-mod references; selectors may use live state.

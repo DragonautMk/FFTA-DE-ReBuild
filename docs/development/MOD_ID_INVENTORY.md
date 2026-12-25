@@ -4,6 +4,9 @@ This inventory describes the current editable formats and the checks visible in
 the host asset builder. The game has other internal IDs that authors cannot add.
 A blank or unverified save entry below must be investigated before remapping it.
 See the [ownership checklist](MOD_ID_CHECKLIST.md).
+This is a reconciled partial inventory, not a complete claim that every
+author-selectable ID and cross-file reference has been audited. The checklist
+tracks the remaining format/reference audit separately.
 
 | Resource | Declaration and scope | References and limits | Save and collision behavior |
 |---|---|---|---|
