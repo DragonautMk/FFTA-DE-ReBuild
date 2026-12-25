@@ -5,6 +5,41 @@ it, and which mods intentionally change it. Independent additions should
 coexist where the game can give them distinct IDs. If they claim the same fixed
 ID, report the collision before their data can merge.
 
+## Frozen scope
+
+This document mixes the original MOD-ID scope with later save/lifecycle,
+format-audit and Windows work. Until this scope is accepted as a product
+requirement, do not add more namespace rows or format audits merely to grow
+the checklist.
+
+### In scope for the next API-contract milestone
+
+- new mod/API namespace inventory and API-level declaration;
+- runtime and `ffta-mods` catalog parity for namespace IDs and introduced API
+  levels;
+- generic dependency, version, ordering and option machinery reuse;
+- a written cross-mod contract for each new namespace: declaration, scope,
+  identity, collision/override, references and save behavior;
+- one representative namespace demonstrated end-to-end in check/build/runtime;
+- tests for independent claims, authorized override/reference, missing
+  dependency/reference and selected options;
+- documentation and change record for the API.
+
+### Separate backlog
+
+These are real project work, but are not acceptance criteria for the API-
+contract milestone:
+
+- complete fixed-ID coverage for every existing asset format;
+- exhaustive format/reference/save inventory;
+- save lifecycle publication, autosave, slot/copy/restore/import and consent UI;
+- modded save restart/update/rollback acceptance;
+- complete remaining allocation/exhaustion handling;
+- native Windows and author/in-game diagnostic parity.
+
+The MOD-ID checklist may remain open for this backlog, but those open items
+must not silently become prerequisites for the API-contract milestone.
+
 ## What already works
 
 - [x] Track mod IDs, version constraints and load order through `requires`.
@@ -300,6 +335,10 @@ ID, report the collision before their data can merge.
 
 ## Acceptance tests and documentation
 
+- [ ] Do a closure pass only for the frozen API-contract milestone: reconcile
+      namespace, dependency/reference/options evidence against one representative
+      end-to-end namespace and close covered subcriteria. Save/lifecycle,
+      Windows and complete-format backlog stay in their separate scope.
 - [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
       fixed-ID resolvers, named allocations, font slots, animation actions, event tasks and the new-language block have
       focused tests. Catalog namespace/API checks have a focused test suite.
