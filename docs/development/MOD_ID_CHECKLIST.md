@@ -110,6 +110,9 @@ ID, report the collision before their data can merge.
 - [x] Synchronize the `ffta-mods` catalog namespace metadata and manifest
       namespace checks with the runtime inventory. The catalog test suite
       covers namespace/API levels and low-API `claims`/`requires_assets`.
+      Exact namespace-set/API parity guards now exist in both runtime and
+      catalog tests; API-level additions still require intentional updates
+      in both trees.
       [Catalog config](../../../ffta-mods/config.json),
       [catalog checks](../../../ffta-mods/index.py),
       [catalog tests](../../../ffta-mods/test_index.py).

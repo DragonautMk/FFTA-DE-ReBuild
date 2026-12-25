@@ -269,6 +269,11 @@ mod tests {
             assert!(namespace.introduced_api <= MOD_API, "{} needs an unsupported API", namespace.id);
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
+        assert_eq!(ids, BTreeSet::from([
+            "mod", "new-item", "song", "sample", "effect", "instrument",
+            "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
+            "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
+        ]));
         assert_eq!(api_namespace("new-item").unwrap().introduced_api, 2);
         assert_eq!(api_namespace("rumor").unwrap().introduced_api, 2);
         assert!(api_namespace("unknown").is_none());
