@@ -3,18 +3,6 @@
 ## Operational status
 
 English-first. [Resume](MEMORY_WORKFLOW.md).
-
-
-### MOD-ID-INVENTORY
-
-- State: active
-- Outcome: partial
-- Verified: namespace/catalog/matrix; save ledger/slot PASS (6 tests).
-- Missing: separate backlog. API-contract scope frozen.
-- Selection: fixed refs PASS.
-- Risks: saves/locales/UI; play.rs other owner.
-- Resume: API-contract closure pass only.
-
 ### ROMDATA-VIEWER-PALETTE
 
 - State: active
@@ -231,9 +219,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: MOD-ID-INVENTORY.
-- Last verified result: rumor PASS; namespace test/CLI; fixed-ID/named/new-language contracts, mod 45/mod_names 12/catalog 8 PASS.
-- Remaining work: category integration, IDs/references, saves, UI, Windows.
-- Errors or blockers: play.rs owner; legacy save ownership unknown.
-- Next action: remaining category ID/reference checks/catalog, then MOD-FIXED-REF.
+- Task: No active MOD-ID API-contract milestone.
+- Last verified result: namespace/catalog parity and Linux representative new-item evidence PASS.
+- Remaining work: separate MOD-ID/save/UI/Windows backlog; not in this milestone.
+- Errors or blockers: native Windows, gameplay/save lifecycle and complete-format coverage remain unverified.
+- Next action: none; select separate backlog explicitly.
 - References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.

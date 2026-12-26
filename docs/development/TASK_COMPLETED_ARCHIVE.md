@@ -31908,3 +31908,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Free rumor record/body ownership, explicit API 5 title claims and owner-qualified requirements implemented. Supported read-flag uses, choices, custom locales, removed and reassigned owners checked.
 - Linux x5r2hdtu PASS: 129 mod tests, CLI regressions and cache; core flag test in 5dra81za PASS; explicit selected-winner case 3xuc124q PASS. Windows build and Wine kr3soy43 PASS; server drained, D-Bus assertions logged.
 - Saved ownership, remaining flag consumers, real gameplay and native Windows remain open under MOD-ID-INVENTORY. Record: `docs/changes/2026-12-25-mod-rumor-ids.json`.
+
+### MOD-ID-INVENTORY
+
+- Outcome: completed
+- Verified criteria: API-contract perimeter complete for namespace/API inventory, runtime/catalog parity, shared dependency machinery and representative Linux new-item namespace evidence.
+- Evidence: MOD_ID_CHECKLIST acceptance table and docs/changes/2026-12-25-mod-api-cross-mod-contract.json; Linux mods 50/mod_names 12/namespace 1/catalog 8 PASS and CLI namespace output verified.
+- Limits: native Windows, gameplay/save lifecycle and complete-format coverage remain separate backlog and are not accepted here.

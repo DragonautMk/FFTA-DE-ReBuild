@@ -23,7 +23,8 @@
     "Event JSON is linked to the registered event-task namespace during pack compilation.",
     "The mod namespace is reconciled with existing strict IDs, duplicate rejection, dependency/version resolution and profile state.",
     "Runtime and ffta-mods catalog namespace inventories have exact-set/API parity tests.",
-    "The remaining format inventory was reconciled as partial/not-completed for maps, portraits/icons/interface, equipment/job requirements, text beyond dialogue and remaining graphics/audio."
+    "The remaining format inventory was reconciled as partial/not-completed for maps, portraits/icons/interface, equipment/job requirements, text beyond dialogue and remaining graphics/audio.",
+    "The API-contract milestone perimeter has an explicit acceptance table, with new items as the representative Linux namespace and save lifecycle/Windows/full-format coverage kept as separate backlog."
   ],
   "validation": [
     "Reviewed the edited skill and documentation sections.",
@@ -41,7 +42,8 @@
     "The remaining-format inventory reconciliation was reviewed against dedicated loaders and the asset guide.",
     "The mod namespace reconciliation test passed.",
     "The runtime and catalog exact namespace-set/API parity tests passed.",
-    "The mods catalog Python syntax check and all eight index tests passed."
+    "The mods catalog Python syntax check and all eight index tests passed.",
+    "Existing Linux new-item evidence covers independent fixed-ID collisions, direct requires overrides, references/options and compiled pack ownership metadata."
   ],
   "limitations": [
     "The inventory is an API-author guard and diagnostic view, not yet a generic runtime collision resolver for every namespace.",

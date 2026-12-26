@@ -40,6 +40,25 @@ contract milestone:
 The MOD-ID checklist may remain open for this backlog, but those open items
 must not silently become prerequisites for the API-contract milestone.
 
+### API-contract milestone acceptance
+
+The perimeter is complete as a milestone boundary when the following are
+accepted together:
+
+| Criterion | Status | Evidence / limit |
+|---|---|---|
+| Namespace/API inventory | Complete | Runtime inventory and `recomp mods api-contracts`; exact-set/API parity tests with `ffta-mods` config. |
+| Catalog/runtime parity | Complete | Both sides validate the namespace set and introduced API levels; catalog has 8 index tests. |
+| Shared dependency machinery | Complete | Existing `requires`, version/range, load-order and options infrastructure is reused; no per-API graph copy. |
+| Cross-mod contract baseline | Complete for the milestone | [MOD_ID_INVENTORY.md](MOD_ID_INVENTORY.md) records declaration, scope, identity, collision and save status; category-specific contracts remain in the asset guide and remain open where listed. |
+| Representative namespace end-to-end | Complete for Linux new-item scope | Independent item-ID collisions, authorized `requires` override, selected references/options and pack ownership reports/build metadata have Linux evidence; save enforcement, gameplay and Windows remain separate backlog. |
+| Independent/override/missing/option tests | Complete for representative new-item scope | Existing mod fixtures/tests cover independent claims, direct overrides, missing/removed references and selected choices; not a claim for every namespace. |
+| Docs/API/catalog synchronization | Complete for the milestone | Modding/asset-pack/skill guidance, runtime inventory, catalog metadata and change memory exist; future APIs still require an updated inventory and tests. |
+
+This acceptance closes the **API-contract milestone**, not the separate
+MOD-ID/save lifecycle backlog. It must not be read as complete fixed-ID
+coverage for every existing format or as native-Windows acceptance.
+
 ## What already works
 
 - [x] Track mod IDs, version constraints and load order through `requires`.
@@ -335,10 +354,11 @@ must not silently become prerequisites for the API-contract milestone.
 
 ## Acceptance tests and documentation
 
-- [ ] Do a closure pass only for the frozen API-contract milestone: reconcile
+- [x] Closure pass for the frozen API-contract milestone: reconcile
       namespace, dependency/reference/options evidence against one representative
-      end-to-end namespace and close covered subcriteria. Save/lifecycle,
-      Windows and complete-format backlog stay in their separate scope.
+      end-to-end namespace (new items) and close covered subcriteria. The
+      acceptance table above records the Linux/new-item scope and its limits.
+      Save/lifecycle, Windows and complete-format backlog stay in their separate scope.
 - [x] Namespace contract guardrails: runtime inventory/CLI, manifest fields,
       fixed-ID resolvers, named allocations, font slots, animation actions, event tasks and the new-language block have
       focused tests. Catalog namespace/API checks have a focused test suite.
