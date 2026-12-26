@@ -111,12 +111,17 @@ development phase. Native Windows remains unverified.
     (`char-save-owner-batch-q0qx96uu`); no actual saves were modified.
   - [ ] Connect the character journal to every save, switch, copy, backup and
     restore path, and provide explicit handling for unknown provenance. Its
-    checks refuse missing, reassigned or renumbered saved identities. The
-    character and item journals currently use separate locks and records: do
-    not attach both as independent writers to the same save without a shared
-    transaction and recovery protocol. All participating save writers must
-    hold the shared lock; a preimage check alone cannot prevent an external
-    writer from changing the file immediately before replacement.
+    checks refuse missing, reassigned or renumbered saved identities. A shared
+    journal now acquires both legacy locks, imports matching legacy records and
+    publishes both namespaces together; the existing item startup diagnostic
+    reads the shared record when present. The shared and legacy journal tests
+    plus the progress diagnostics passed in the release binary
+    (`char-shared-save-batch-32tiyzay`). Its full integration with gameplay
+    saves and backups remains open. All participating save writers must hold
+    the shared lock; a preimage check alone cannot prevent an external writer
+    from changing the file immediately before replacement. Resolve path
+    aliases and legacy sidecar locations before relying on those locks for
+    production saves.
 
 ## CHAR-2: more clan members
 

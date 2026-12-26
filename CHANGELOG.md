@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-26 — Unify save ownership transactions ([record](docs/changes/2026-12-26-shared-mod-save-ownership.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Probe relocated character records beyond the original table ([record](docs/changes/2026-12-26-probe-expanded-character-table.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Render HD texture packs in the software and OpenGL presenters ([record](docs/changes/2026-12-26-hd-texture-software-and-gl.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Track character identities alongside save bytes ([record](docs/changes/2026-12-26-character-save-identity-journal.json), [details](docs/changelog/2026-12.md))

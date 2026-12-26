@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "shared-mod-save-ownership",
+  "title": "Unify save ownership transactions",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add a recoverable shared journal that binds item and character identities to the same save bytes, holds both legacy locks and imports matching legacy records without promoting unknown history.",
+    "Use the shared record for the existing item startup diagnostic when it exists, while preserving the previous path for legacy saves."
+  ],
+  "validation": [
+    "Twenty-three shared and legacy journal tests and six progress diagnostic tests passed from one release test executable in char-shared-save-batch-32tiyzay; only synthetic saves were used."
+  ],
+  "limitations": [
+    "Gameplay save writes, switches, copies, backups and restores are not connected to the shared transaction. Non-cooperating external writers remain outside its lock. Mod claims, game scenes, clan capacity, races and Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/save_item_owners.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs",
+    "crates/recomp/src/mod_progress.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

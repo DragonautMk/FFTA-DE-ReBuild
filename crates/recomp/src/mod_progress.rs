@@ -54,8 +54,11 @@ pub fn missing(save: &Path, ids: &[String]) -> Vec<String> {
 /// not promoted or assigned; save lifecycle integration and confirmation UI
 /// remain separate.
 pub fn item_ownership_conflict(save: &Path, active: Option<&crate::save_item_owners::Owners>) -> Result<Option<String>, String> {
-    let locked = crate::save_item_owners::Locked::open(save)?;
-    let (_, ownership) = locked.inspect()?;
+    let ownership = if crate::save_mod_owners::has_record(save)? {
+        crate::save_mod_owners::Locked::open(save)?.inspect()?.1.map(|ownership| ownership.items)
+    } else {
+        crate::save_item_owners::Locked::open(save)?.inspect()?.1
+    };
     let Some(ownership) = ownership else { return Ok(None); };
     Ok(match crate::save_item_owners::compare(&ownership, active)? {
         crate::save_item_owners::Compatibility::Conflict { number, saved, active } =>

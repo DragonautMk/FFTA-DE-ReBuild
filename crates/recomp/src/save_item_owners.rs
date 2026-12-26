@@ -87,17 +87,17 @@ pub fn compare(saved: &Ownership, active: Option<&Owners>) -> Result<Compatibili
     Ok(if known && active.is_some() { Compatibility::Known(combined) } else { Compatibility::Unknown(combined) })
 }
 
-fn sibling(save: &Path, suffix: &str) -> PathBuf {
+pub(super) fn sibling(save: &Path, suffix: &str) -> PathBuf {
     let mut name = save.file_name().unwrap_or_default().to_os_string();
     name.push(suffix);
     save.with_file_name(name)
 }
 
-fn digest(bytes: &[u8]) -> String {
+pub(super) fn digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn read_save(path: &Path) -> Result<Option<Vec<u8>>, String> {
+pub(super) fn read_save(path: &Path) -> Result<Option<Vec<u8>>, String> {
     use std::io::Read;
     let file = match File::open(path) {
         Ok(file) => file,
