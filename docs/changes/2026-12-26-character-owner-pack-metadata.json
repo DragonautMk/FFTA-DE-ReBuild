@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "character-owner-pack-metadata",
+  "title": "Carry character identities in asset packs",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an internal version 3 pack with stable mod and local-key identities for added character numbers, rejecting duplicate or invalid identities and including them in snapshot compatibility."
+  ],
+  "validation": [
+    "Nine asset-pack tests and two character relocation tests passed serially in char-owner-pack-xbyo6_hg, including legacy pack round trips and identity-sensitive snapshots.",
+    "The EUR interpreter/native relocation probe passed with its two synthetic character identities encoded in the same version 3 pack (char-table-owner-integrated-lr6m_c17).",
+    "After correcting the ownership-size diagnostic, the nine asset-pack tests passed again (char-owner-pack-final-hom4mmhe)."
+  ],
+  "limitations": [
+    "Mod-folder production and cartridge-save enforcement are not connected; character creation, dependencies, game flow, clan expansion and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/asset_pack_tests.rs",
+    "crates/recomp/src/rom_data/metadata14_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

@@ -1,7 +1,9 @@
 //! Bounded special-unit records indexed through an original biased address.
 use super::{metadata52, SourceRange};
+use crate::asset_pack::{Extension, Segment};
 use crate::ffta_rom;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 pub const ADDRESS_BIAS: u32 = 0x6e6f50;
 pub const SOURCE_OFFSET: u32 = 0x6e6f6c;
 pub const END_OFFSET: u32 = 0x6e7482;
@@ -22,6 +24,15 @@ pub const REFERENCES: &[(u32, u32)] = &[
     (0xcd438, 0xcd44c),
     (0xd252e, 0xd255c),
 ];
+/// Other EUR readers of the same biased address, verified by the relocation probe.
+pub const EXTRA_REFERENCES: &[(u32, u32)] = &[
+    (0x073c3a, 0x073c84),
+    (0x08aab8, 0x08ab10),
+    (0x12983a, 0x129864),
+];
+/// The portrait selector accepts IDs up to this value. This alone does not
+/// establish that all game consumers or saves support every ID in this range.
+pub const PORTRAIT_SELECTOR_LAST_ID: u8 = 128;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
@@ -117,6 +128,48 @@ impl Metadata14 {
     }
     pub fn source_bytes(&self) -> Vec<u8> {
         self.records.iter().flat_map(Record::source_bytes).collect()
+    }
+
+    /// Build a relocated EUR table with explicitly supplied rows.
+    ///
+    /// `self` must be the authenticated dataset for `rom_sha256`. Changes to
+    /// existing rows must be included here, because readers are redirected to
+    /// the new table rather than to edits at the original address. Unassigned
+    /// added rows are zero-filled, not valid character definitions. This is a
+    /// low-level compiler primitive: it does not establish a mod API, validate
+    /// references or protect identities in cartridge saves.
+    pub fn build_relocated(
+        &self,
+        rom_sha256: &str,
+        changes: &BTreeMap<u8, [u8; RECORD_BYTES]>,
+        extension: &mut Extension,
+    ) -> Result<Vec<Segment>, String> {
+        if rom_sha256 != ffta_rom::EUROPE_SHA256 {
+            return Err("Character table relocation requires the exact European ROM".into());
+        }
+        self.validate()?;
+        let last_original = usize::from(FIRST_ID) + RECORD_COUNT - 1;
+        if changes.keys().any(|id| *id < FIRST_ID || *id > PORTRAIT_SELECTOR_LAST_ID) {
+            return Err("Character row is outside the checked portrait selector range".into());
+        }
+        let Some(last) = changes.keys().copied().max().filter(|id| usize::from(*id) > last_original) else {
+            return Err("Character table relocation needs at least one additional row".into());
+        };
+        let mut table = vec![0; usize::from(FIRST_ID) * RECORD_BYTES];
+        table.extend(self.source_bytes());
+        table.resize((usize::from(last) + 1) * RECORD_BYTES, 0);
+        for (&id, bytes) in changes {
+            let start = usize::from(id) * RECORD_BYTES;
+            table[start..start + RECORD_BYTES].copy_from_slice(bytes);
+        }
+        let mut segments = Vec::new();
+        let offset = extension.add(&mut segments, table)?;
+        let address = (0x0800_0000 + offset).to_le_bytes();
+        segments.extend(REFERENCES.iter().chain(EXTRA_REFERENCES).map(|&(_, literal)| Segment {
+            offset: literal,
+            bytes: address.to_vec(),
+        }));
+        Ok(segments)
     }
     pub fn verify_source(&self, rom: &[u8]) -> Result<(), String> {
         self.validate()?;
@@ -223,5 +276,75 @@ impl Catalog {
                 role: "metadata14/eur-records".into(),
             }],
         })
+    }
+}
+
+#[cfg(test)]
+mod relocation_tests {
+    use super::*;
+
+    fn synthetic() -> Metadata14 {
+        Metadata14 {
+            address_bias: ADDRESS_BIAS,
+            source_offset: SOURCE_OFFSET,
+            first_id: FIRST_ID,
+            records: (0..RECORD_COUNT).map(|i| Record {
+                id: FIRST_ID + i as u8,
+                source_offset: SOURCE_OFFSET + (i * RECORD_BYTES) as u32,
+                byte00: i as u8,
+                selectors01_02: [1, 2],
+                byte03: 3,
+                halfwords04_06: [4, 5],
+                packed08_0a: [6, 7, 8],
+                byte0b: 9,
+                bytes0c_0d: [10, 11],
+            }).collect(),
+        }
+    }
+
+    #[test]
+    fn relocated_table_preserves_originals_edits_sparse_rows_and_all_pointers() {
+        let source = synthetic();
+        let changes = BTreeMap::from([(2, [0x12; RECORD_BYTES]), (95, [0x95; RECORD_BYTES]), (97, [0x97; RECORD_BYTES])]);
+        let mut extension = Extension::default();
+        extension.add(&mut Vec::new(), vec![0; 12]).unwrap();
+        let offset = extension.next();
+        let parts = source.build_relocated(ffta_rom::EUROPE_SHA256, &changes, &mut extension).unwrap();
+        let table = &parts[0];
+        assert_eq!(table.offset, offset);
+        assert_eq!(table.bytes.len(), 98 * RECORD_BYTES);
+        assert!(table.bytes[..2 * RECORD_BYTES].iter().all(|byte| *byte == 0));
+        assert_eq!(&table.bytes[2 * RECORD_BYTES..3 * RECORD_BYTES], &[0x12; RECORD_BYTES]);
+        assert_eq!(&table.bytes[94 * RECORD_BYTES..95 * RECORD_BYTES], &source.records[92].source_bytes());
+        assert_eq!(&table.bytes[95 * RECORD_BYTES..96 * RECORD_BYTES], &[0x95; RECORD_BYTES]);
+        assert_eq!(&table.bytes[96 * RECORD_BYTES..97 * RECORD_BYTES], &[0; RECORD_BYTES]);
+        assert_eq!(&table.bytes[97 * RECORD_BYTES..98 * RECORD_BYTES], &[0x97; RECORD_BYTES]);
+        let expected = (0x0800_0000 + offset).to_le_bytes();
+        assert_eq!(parts.len(), 1 + REFERENCES.len() + EXTRA_REFERENCES.len());
+        for (part, &(_, literal)) in parts[1..].iter().zip(REFERENCES.iter().chain(EXTRA_REFERENCES)) {
+            assert_eq!(part.offset, literal);
+            assert_eq!(part.bytes, expected);
+        }
+    }
+
+    #[test]
+    fn rejects_wrong_region_reserved_rows_and_invalid_source_without_allocating() {
+        let source = synthetic();
+        let mut extension = Extension::default();
+        let before = extension.next();
+        for (rom, rows) in [
+            ("other", BTreeMap::from([(95, [1; RECORD_BYTES])])),
+            (ffta_rom::EUROPE_SHA256, BTreeMap::new()),
+            (ffta_rom::EUROPE_SHA256, BTreeMap::from([(94, [1; RECORD_BYTES])])),
+            (ffta_rom::EUROPE_SHA256, BTreeMap::from([(1, [1; RECORD_BYTES]), (95, [2; RECORD_BYTES])])),
+            (ffta_rom::EUROPE_SHA256, BTreeMap::from([(129, [1; RECORD_BYTES])])),
+        ] {
+            assert!(source.build_relocated(rom, &rows, &mut extension).is_err());
+            assert_eq!(extension.next(), before);
+        }
+        let mut broken = source;
+        broken.records[0].source_offset += 1;
+        assert!(broken.build_relocated(ffta_rom::EUROPE_SHA256, &BTreeMap::from([(95, [1; RECORD_BYTES])]), &mut extension).is_err());
+        assert_eq!(extension.next(), before);
     }
 }

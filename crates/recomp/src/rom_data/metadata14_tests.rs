@@ -189,16 +189,15 @@ pub(super) fn setup(m: &mut Machine, case: Case) {
 #[test]
 #[ignore = "requires the private exact EUR ROM"]
 fn european_character_table_relocation_getters_probe() {
-    use gba_core::asset_pack::{self, AssetPack, Segment, EXTENSION_START};
-    use gba_core::rom_data::metadata14::{self, REFERENCES, RECORD_BYTES};
+    use gba_core::asset_pack::{self, AssetPack, CharacterOwner, Extension};
+    use gba_core::rom_data::metadata14::{self, RECORD_BYTES};
     use sha2::{Digest, Sha256};
+    use std::collections::BTreeMap;
     use std::sync::Arc;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let catalog = Catalog::from_rom(&rom).unwrap();
     let data = &catalog.decoded;
-    let mut table = vec![0u8; 2 * RECORD_BYTES];
-    table.extend(data.source_bytes());
     let mut first = data.records[0].source_bytes();
     let mut second = data.records[1].source_bytes();
     first[4..8].copy_from_slice(&[0x34, 0x12, 0x78, 0x56]);
@@ -207,26 +206,24 @@ fn european_character_table_relocation_getters_probe() {
     second[8] = 0x5a;
     first[11..14].copy_from_slice(&[0x41, 0x42, 0x43]);
     second[11..14].copy_from_slice(&[0x51, 0x52, 0x53]);
-    table.extend(first);
-    table.extend(second);
-    assert_eq!(table.len(), 97 * RECORD_BYTES);
-
-    let mut segments = vec![Segment { offset: EXTENSION_START, bytes: table }];
-    for &(_, literal) in REFERENCES {
-        segments.push(Segment { offset: literal, bytes: (0x0800_0000 + EXTENSION_START).to_le_bytes().to_vec() });
-    }
+    let rows = BTreeMap::from([(95, first), (96, second)]);
+    let segments = data.build_relocated(gba_core::ffta_rom::EUROPE_SHA256, &rows, &mut Extension::default()).unwrap();
+    assert_eq!(segments[0].bytes.len(), 97 * RECORD_BYTES);
     // Three additional sources use the same biased table in other routines.
     // Verify their actual literal-load instructions and words before patching.
-    let extra_readers = [(0x073c3au32, 0x073c84u32), (0x08aab8, 0x08ab10), (0x12983a, 0x129864)];
-    for (pc, literal) in extra_readers {
+    for &(pc, literal) in metadata14::EXTRA_REFERENCES {
         let instruction = u16::from_le_bytes(rom[pc as usize..pc as usize + 2].try_into().unwrap());
         assert_eq!(instruction & 0xf800, 0x4800);
         assert_eq!(((pc + 4) & !3) + u32::from(instruction & 255) * 4, literal);
         assert_eq!(u32::from_le_bytes(rom[literal as usize..literal as usize + 4].try_into().unwrap()), 0x0800_0000 + metadata14::ADDRESS_BIAS);
-        segments.push(Segment { offset: literal, bytes: (0x0800_0000 + EXTENSION_START).to_le_bytes().to_vec() });
     }
     let hash: [u8; 32] = Sha256::digest(&rom).into();
-    let encoded = asset_pack::encode(hash, [0; 32], segments).unwrap();
+    let owners = BTreeMap::from([
+        (95, CharacterOwner { mod_id: "synthetic-mod".into(), key: "first".into() }),
+        (96, CharacterOwner { mod_id: "synthetic-mod".into(), key: "second".into() }),
+    ]);
+    let encoded = asset_pack::encode_with_character_owners(hash, [0; 32], segments, &BTreeMap::new(), &owners).unwrap();
+    assert_eq!(AssetPack::decode(&encoded).unwrap().character_owners(), Some(&owners));
     let mut machine = crate::make_machine(rom, None);
     machine.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&encoded).unwrap()))).unwrap();
     for id in [2u8, 94, 95, 96] {

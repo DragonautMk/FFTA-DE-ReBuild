@@ -1024,6 +1024,12 @@ portrait path, event-adjacent interpreter fallback or a complete game scene;
 those remain separate requirements for a distributable mod.
 The integrated regression also passed with the same fresh-machine callback
 observations (`char-table-native-isolated-wnw8bc41`).
+`Metadata14::build_relocated` now constructs that layout from an authenticated
+EUR dataset and explicit edited/new rows, allowing other extension allocations
+to precede it. Its bounds, sparse gaps, preserved original edits and pointer
+segments passed synthetic tests; the existing EUR reader probe passed using the
+builder (`char-table-builder-qbbodft8`). The builder is not yet a mod format or
+an identity/save solution.
 See the [character expansion checklist](development/CHARACTER_RACE_EXPANSION_TODO.md#char-1-new-character-definitions).
 
 Strict `metadata14::{Metadata14,Record,Catalog}` separates biased address6e6f50

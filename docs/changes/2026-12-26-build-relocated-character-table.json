@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "build-relocated-character-table",
+  "title": "Build relocated European character tables",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Build an extended EUR character table from authenticated metadata and explicit existing or new rows, redirecting fourteen probed literals while preserving other extension allocations."
+  ],
+  "validation": [
+    "Two synthetic relocation tests and the EUR interpreter/native reader regression passed in char-table-builder-qbbodft8."
+  ],
+  "limitations": [
+    "This internal builder is not connected to a mod format; identity, references, game scenes, cartridge saves, clan capacity, races and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/recomp/src/rom_data/metadata14_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

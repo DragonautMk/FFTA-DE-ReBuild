@@ -46,7 +46,7 @@ fn ownership_round_trips_and_protects_snapshot_identity() {
     assert!(after.load_state(&state).unwrap_err().contains("other modified assets"));
     let owned_state = after.save_state().unwrap();
     let differently_formatted = encode_raw(rom_hash, [2; 32], vec![segment(EXTENSION_START, &[1, 2, 3])],
-        Some(br#"{ "items": [[601,"sword-mod"], [999,"armour"]], "schema": 1 }"#)).unwrap();
+        Some((OWNERS_VERSION, br#"{ "items": [[601,"sword-mod"], [999,"armour"]], "schema": 1 }"#))).unwrap();
     let mut same = crate::Machine::new(rom());
     same.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&differently_formatted).unwrap()))).unwrap();
     same.load_state(&owned_state).unwrap();
@@ -61,7 +61,7 @@ fn ownership_round_trips_and_protects_snapshot_identity() {
     unchanged.load_state(&state).unwrap();
     let empty = encode_with_item_owners(rom_hash, [2; 32], vec![], &BTreeMap::new()).unwrap();
     assert_eq!(AssetPack::decode(&empty).unwrap().item_owners(), Some(&BTreeMap::new()));
-    let alternative = encode_raw(rom_hash, [2; 32], vec![], Some(br#"{ "items": [ [ 601, "sword-mod" ] ], "schema": 1 }"#)).unwrap();
+    let alternative = encode_raw(rom_hash, [2; 32], vec![], Some((OWNERS_VERSION, br#"{ "items": [ [ 601, "sword-mod" ] ], "schema": 1 }"#))).unwrap();
     assert_eq!(AssetPack::decode(&alternative).unwrap().file().unwrap(), alternative);
 }
 
@@ -94,6 +94,66 @@ fn ownership_rejects_bad_schema_order_bounds_and_length() {
     let digest = Sha256::digest(&truncated[..end]);
     truncated[end..].copy_from_slice(&digest);
     assert!(AssetPack::decode(&truncated).unwrap_err().contains("size limit"));
+}
+
+#[test]
+fn character_ownership_round_trips_and_protects_snapshots() {
+    let rom_hash = Sha256::digest(rom()).into();
+    let segments = vec![segment(EXTENSION_START, &[1, 2, 3])];
+    let items = BTreeMap::from([(601, "items".to_string())]);
+    let identity = |mod_id: &str, key: &str| CharacterOwner { mod_id: mod_id.into(), key: key.into() };
+    let characters = BTreeMap::from([(95, identity("sky-pirates", "vaan")), (96, identity("sky-pirates", "penelo"))]);
+    let bytes = encode_with_character_owners(rom_hash, [2; 32], segments.clone(), &items, &characters).unwrap();
+    let pack = AssetPack::decode(&bytes).unwrap();
+    assert_eq!(pack.item_owners(), Some(&items));
+    assert_eq!(pack.character_owners(), Some(&characters));
+    assert_eq!(pack.file().unwrap(), bytes);
+    let old = AssetPack::decode(&encode_with_item_owners(rom_hash, [2; 32], segments.clone(), &items).unwrap()).unwrap();
+    assert_eq!(old.character_owners(), None);
+    let empty = AssetPack::decode(&encode_with_character_owners(rom_hash, [2; 32], segments.clone(), &items, &BTreeMap::new()).unwrap()).unwrap();
+    assert_eq!(empty.character_owners(), Some(&BTreeMap::new()));
+    assert_eq!(old.content_sha256, empty.content_sha256);
+    let mut machine = crate::Machine::new(rom());
+    machine.bus.set_asset_pack(Some(Arc::new(pack))).unwrap();
+    let state = machine.save_state().unwrap();
+    for changed in [
+        BTreeMap::from([(95, identity("other-mod", "vaan")), (96, identity("sky-pirates", "penelo"))]),
+        BTreeMap::from([(95, identity("sky-pirates", "different")), (96, identity("sky-pirates", "penelo"))]),
+        BTreeMap::new(),
+    ] {
+        let changed = encode_with_character_owners(rom_hash, [2; 32], segments.clone(), &items, &changed).unwrap();
+        let mut other = crate::Machine::new(rom());
+        other.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&changed).unwrap()))).unwrap();
+        assert!(other.load_state(&state).unwrap_err().contains("other modified assets"));
+    }
+    // Ownership alone matters even when no guest bytes differ.
+    let only_owner = encode_with_character_owners(rom_hash, [2; 32], vec![], &BTreeMap::new(), &characters).unwrap();
+    let mut owner_machine = crate::Machine::new(rom());
+    owner_machine.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&only_owner).unwrap()))).unwrap();
+    let state = owner_machine.save_state().unwrap();
+    assert!(crate::Machine::new(rom()).load_state(&state).is_err());
+}
+
+#[test]
+fn character_ownership_rejects_invalid_identities_and_malformed_metadata() {
+    let owner = |mod_id: &str, key: &str| CharacterOwner { mod_id: mod_id.into(), key: key.into() };
+    for characters in [
+        BTreeMap::from([(94, owner("mod", "vaan"))]),
+        BTreeMap::from([(129, owner("mod", "vaan"))]),
+        BTreeMap::from([(95, owner("bad/id", "vaan"))]),
+        BTreeMap::from([(95, owner("mod", ""))]),
+        BTreeMap::from([(95, owner("mod", "vaan")), (96, owner("mod", "vaan"))]),
+    ] {
+        assert!(encode_with_character_owners([0; 32], [0; 32], vec![], &BTreeMap::new(), &characters).is_err());
+    }
+    for metadata in [
+        &br#"{"schema":1,"items":[],"characters":[]}"#[..],
+        &br#"{"schema":2,"items":[],"characters":[[95,{"mod_id":"m","key":"a"}],[95,{"mod_id":"n","key":"b"}]]}"#[..],
+        &br#"{"schema":2,"items":[],"characters":[[95,{"mod_id":"m","key":"a","extra":1}]]}"#[..],
+        &br#"{"schema":2,"items":[],"characters":[],"extra":1}"#[..],
+    ] {
+        assert!(encode_raw([0; 32], [0; 32], vec![], Some((CHARACTER_OWNERS_VERSION, metadata))).is_err());
+    }
 }
 
 #[test]

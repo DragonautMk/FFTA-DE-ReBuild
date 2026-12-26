@@ -7,6 +7,8 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-26 — Probe relocated character records beyond the original table ([record](docs/changes/2026-12-26-probe-expanded-character-table.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Render HD texture packs in the software and OpenGL presenters ([record](docs/changes/2026-12-26-hd-texture-software-and-gl.json), [details](docs/changelog/2026-12.md))
+- 2026-12-26 — Carry character identities in asset packs ([record](docs/changes/2026-12-26-character-owner-pack-metadata.json), [details](docs/changelog/2026-12.md))
+- 2026-12-26 — Build relocated European character tables ([record](docs/changes/2026-12-26-build-relocated-character-table.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Detect new sprite frame ID collisions ([record](docs/changes/2026-12-25-mod-sprite-frame-ids.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Protect fixed sound instrument IDs and split references ([record](docs/changes/2026-12-25-mod-sound-instrument-ids.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Track rumor IDs and qualified dependencies ([record](docs/changes/2026-12-25-mod-rumor-ids.json), [details](docs/changelog/2026-12.md))

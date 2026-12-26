@@ -65,15 +65,28 @@ development phase. Native Windows remains unverified.
   shared [mod dependency and ID checklist](MOD_ID_CHECKLIST.md): collisions,
   explicit overrides, references, selected options, exhaustion and updates.
   Review the API level and catalog together; do not silently reuse frozen names.
-  A candidate is a fixed numeric claim owned by a mod, as with new items:
+  A candidate is a fixed numeric claim owned by a mod and a stable local key:
   independent definitions of the same number collide, and a direct dependent
   may edit its owner's definition without taking ownership. Persist the mapping
   with the save and retain reservations when content is removed. This avoids
   changing a character's number merely because mod order changes, but the
   supported number range and missing-content behavior still require proof.
+  - [x] Asset packs can carry each added row's owning mod and stable local key.
+    The pack decoder rejects duplicate IDs and identities, and snapshots
+    distinguish changed owners or keys; old pack versions remain readable
+    (`char-owner-pack-xbyo6_hg`). This metadata is not yet populated from mods
+    or enforced for cartridge saves. The EUR reader probe also passed using a
+    version 3 pack with both the relocated rows and their identities
+    (`char-table-owner-integrated-lr6m_c17`).
 - [ ] Implement creation and runtime access beyond the original table without
   overwriting existing characters; include names, jobs, portraits, sprites,
   palettes and references from supported events and encounters.
+  - [x] Add a low-level EUR relocation builder that preserves provided edits
+    to original rows, fills unused gaps, and redirects the 14 probed literals.
+    Synthetic bounds/offset tests and the original reader probe passed
+    (`char-table-builder-qbbodft8`). It is not connected to a mod format,
+    does not validate character references or ownership, and does not prove a
+    generally safe ID range.
   Recruitment is a separate consumer: `data/recruits.json` currently accepts
   a fixed set of story names, and the original candidate kind distinguishes
   ordinary recruits from story characters. Event speakers and battle templates

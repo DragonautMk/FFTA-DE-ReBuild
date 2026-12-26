@@ -2142,6 +2142,22 @@ of snapshot identity: a snapshot from a legacy pack with unknown owners or from 
 different ownership map cannot silently load against the new one. An empty map keeps
 the previous snapshot identity. This metadata alone does not protect cartridge saves.
 
+## Pack file, version 3
+
+The runtime can also read and write an internal version 3 pack with the same
+header layout and ownership schema 2. Its JSON carries both `items` and
+`characters`; each character entry maps a numeric ID to a `mod_id` and stable
+local `key`. The reader rejects duplicate numbers or identities, invalid names,
+and numbers outside the currently checked portrait-selector range. A version 1
+or 2 pack has unknown character ownership; a version 3 empty list is known
+empty. The numbers accepted by this container are not yet a promise that every
+game path supports them.
+
+Nonempty character identities contribute to snapshot identity even if the guest
+bytes are unchanged. Version 1 and 2 reading and their snapshot behavior remain
+unchanged. Version 3 is not yet emitted by the mod-folder pipeline and does not
+protect cartridge saves or resolve mod dependencies; older executables reject it.
+
 ## Evidence
 
 - Items: an unedited export builds an empty pack. In `recomp runc`, English shop: with
