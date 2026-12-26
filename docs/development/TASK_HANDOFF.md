@@ -56,7 +56,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Verified: AP-1..AP-4 and the data files of AP-6, each with an edit seen in game on Linux; `--rom-data` speed and quick start after a change of mods. [Details](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-17-asset-pipeline), records `docs/changes/2026-12-12-*.json`.
 - Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save; mod API level, links with paced updates, profiles, protected saves, exact versions of needed mods, names for new content, new instruments with one number (c638c709), editor schemas, update preview, options and chosen winners (Linux window; Wine `n8ecd13b` PASS); laws; mod API 2 (`data/{progress,rumors,recruits,new_game,world_map,mission_items,random_items}.json`). Names are permanent since release 1.3.0: a test guards them, new ones need a higher `MOD_API`. Mod index and mods: `DragonautMk/ffta-*`, clones beside this repository. Records `docs/changes/2026-12-1{2,4,6,7}-*.json`.
 - Missing: Windows run, about 1.2 GB peak memory with ROM + DATA (AP-5), effect palettes, remaining interface art (AP-6), comparison profiles with mods and schema converters (AP-7). [Mod ID ownership](MOD_ID_CHECKLIST.md) also remains open.
-- AP-HD (HD texture packs) first unit done 2026-12-21: 4x portrait seen in a Linux window ([record](../changes/2026-12-21-mod-hd-pictures.json)). Open items in ASSET_PIPELINE_TODO AP-8.
+- AP-HD: Linux HD portrait and Wine GPU/software windows verified; grid and UI readback pass. Representative Wine CPU cost measured; native Windows remains open. [Record](../changes/2026-12-26-hd-texture-software-and-gl.json); [checklist](ASSET_PIPELINE_TODO.md#ap-8-native-systems-that-use-the-new-formats-directly).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ENGINE-GODOT
@@ -219,9 +219,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: No active MOD-ID API-contract milestone.
-- Last verified result: namespace/catalog parity and Linux representative new-item evidence PASS.
-- Remaining work: separate MOD-ID/save/UI/Windows backlog; not in this milestone.
-- Errors or blockers: native Windows, gameplay/save lifecycle and complete-format coverage remain unverified.
-- Next action: none; select separate backlog explicitly.
-- References: docs/development/MOD_ID_CHECKLIST.md; MOD_ID_SAVE_AUDIT.md.
+- Task: AP-HD-CPU completed; texture-pack support remains partial.
+- Last verified result: software/GPU Wine windows, full grid, UI readback and scoped cost measurement PASS.
+- Remaining work: native Windows, broader performance coverage and other AP-8 criteria.
+- Errors or blockers: known Wine D-Bus assertion; Wine is not native Windows.
+- Next action: validate on native Windows; character/race implementation awaits user decision.
+- References: docs/changes/2026-12-26-hd-texture-software-and-gl.json; docs/development/ASSET_PIPELINE_TODO.md.

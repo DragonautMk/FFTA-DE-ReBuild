@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "hd-texture-software-and-gl",
+  "title": "Render HD texture packs in the software and OpenGL presenters",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Render HD atlas pictures and wide backdrops in the software presenter, including moved panels, alpha, fades and blends; add FFTA_FORCE_SOFTWARE=1 for diagnostics.",
+    "Allocate compact texture-array atlas layers compatible with OpenGL and preserve HD sampling through the display grid in the world and moved UI."
+  ],
+  "validation": [
+    "Four HD pack composition tests passed on Linux and under Wine; 47 screen tests including shader validation passed.",
+    "Windows release built offline; Wine software and OpenGL windows displayed a synthetic HD pack, including a visibly active full-strength grid (9kb0tst_, caalk7ub, 9snbrcrl).",
+    "HD UI readback passed on Vulkan and OpenGL; existing native UI grid regression passed on Vulkan (hk4fotjj, y1xnsa_n, pxtadyvq).",
+    "Measured CPU presentation and core times with and without a synthetic 2x pack under Wine, 12 seconds per renderer/case; see asset_pack.md for results (cwl87jva)."
+  ],
+  "limitations": [
+    "Native Windows hardware, other scenes and larger packs remain unmeasured. The software fallback uses nearest-neighbor and no screen grid; wide variants above the atlas scale can lose detail.",
+    "The Wine test environment emitted the previously known D-Bus pending-call assertion; the leased Wine server drained after the tests."
+  ],
+  "files": [
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/play.rs",
+    "crates/screen/src/grid.wgsl",
+    "crates/screen/src/grid_filter.wgsl",
+    "crates/screen/src/present.rs",
+    "crates/screen/src/ui_layer.rs",
+    "crates/screen/src/ui_layer.wgsl",
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/ASSET_PIPELINE_TODO.md"
+  ]
+}

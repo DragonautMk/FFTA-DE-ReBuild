@@ -336,5 +336,8 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Affine layers: sprites and backgrounds name the texel they sample (detail inside a texel not transformed).
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
-  - [ ] Windows window, CPU scaling fallback, cost per frame.
+  - [x] CPU scaling fallback for the world and moved UI; composition tests and a software window with a synthetic pack passed under Wine.
+  - [x] OpenGL atlas and grid preserve HD pictures; Wine window with grid off and at full strength, and HD UI readback on Vulkan and OpenGL.
+  - [x] Measure representative per-frame CPU cost with and without a synthetic HD pack under Wine; see the [scope and results](../asset_pack.md#hd-pictures).
+  - [ ] Native Windows window and performance with an HD pack. Windows binaries passed GPU and software window checks under Wine.
 - [ ] Measure before and after, when the user asks for performance work.

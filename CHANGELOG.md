@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-26 — Render HD texture packs in the software and OpenGL presenters ([record](docs/changes/2026-12-26-hd-texture-software-and-gl.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Detect new sprite frame ID collisions ([record](docs/changes/2026-12-25-mod-sprite-frame-ids.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Protect fixed sound instrument IDs and split references ([record](docs/changes/2026-12-25-mod-sound-instrument-ids.json), [details](docs/changelog/2026-12.md))
 - 2026-12-25 — Track rumor IDs and qualified dependencies ([record](docs/changes/2026-12-25-mod-rumor-ids.json), [details](docs/changelog/2026-12.md))

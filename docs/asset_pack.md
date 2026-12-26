@@ -1646,6 +1646,20 @@ rotated or scaled sprites and backgrounds: each pixel shows the part of your pic
 that it samples. The detail inside a texel is not turned or scaled with the layer, which shows on
 a picture shrunk or turned a lot; the game rarely does either.
 
+If the GPU presenter is unavailable, the software window also draws HD pictures, including moved
+panels, fades and blends. It uses nearest-neighbor scaling without the screen grid. Its frame is
+composed at the HD atlas scale, so a wider-picture variant with a higher scale than the atlas can
+lose some detail. Set `FFTA_FORCE_SOFTWARE=1` before starting the game to test this path.
+The GPU presenter keeps HD art visible when the screen grid is enabled, including in moved UI
+panels. An OpenGL atlas uses array layers even when the pack contains only a few pictures.
+Software and OpenGL windows have been checked with a synthetic pack under Wine; native Windows
+still needs validation. On one Wine run of the language-selection screen with a synthetic 2× pack,
+12 seconds per case, mean CPU time per presentation was 1.01 ms without the pack and 1.60 ms with
+it on the OpenGL presenter, and 0.71 ms without and 2.50 ms with it on the software presenter.
+Mean core time was 2.19 ms without and 4.22 ms with the pack on OpenGL, and 2.18 ms without and
+4.29 ms with it on software. These are CPU wall times, not GPU execution times; other scenes,
+larger packs and native Windows remain unmeasured.
+
 ## Change an event
 
 `data/events/0001.json` to `0233.json`, schema `ffta-events-1`, hold what happens in a story scene and at

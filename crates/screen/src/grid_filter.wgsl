@@ -55,7 +55,7 @@ fn grid_sample(p: vec2f, du: vec2f) -> vec3f {
         if (wy <= 0.0) { continue; }
         for (var rx = -1; rx <= 1; rx++) {
             let jx = ix + rx;
-            let texel = fetch(jx, jy);
+            let texel = fetch_grid(jx, jy, p);
             // Linearize with the grid model's own response (pure power law,
             // matching the published parameterization).
             let lin = pow(max(texel * P.gain, vec3f(0.0)), vec3f(P.gamma));
@@ -73,7 +73,7 @@ fn grid_sample(p: vec2f, du: vec2f) -> vec3f {
     return pow(max(acc * P.tint, vec3f(0.0)), vec3f(1.0 / P.gamma));
 }
 
-// Both callers supply fetch() and the same named grid parameters.
+// Both callers supply fetch_grid() and the same named grid parameters.
 fn apply_grid(flat: vec3f, p: vec2f, scale: vec2f) -> vec3f {
     let du = 1.0 / scale;
     // The grid needs headroom to resolve: below ~2x it is sub-Nyquist

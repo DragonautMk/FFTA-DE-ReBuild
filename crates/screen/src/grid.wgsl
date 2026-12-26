@@ -160,6 +160,14 @@ fn fetch(x: i32, y: i32) -> vec3f {
     return textureLoad(src, c, 0).rgb;
 }
 
+// The grid must sample HD art too; sampling only src erases it at full strength.
+fn fetch_grid(x: i32, y: i32, p: vec2f) -> vec3f {
+    let base = fetch(x, y);
+    if (P.hd_on < 0.5) { return base; }
+    let at = vec2f(f32(x), f32(y)) + fract(p);
+    return wide_sample(at, hd_sample(at, base));
+}
+
 // 1-D overlap of the box footprint [p-du/2, p+du/2] with source cell
 // [j, j+1], normalized by du: exact area-average ("sharp pixel") weight.
 fn box_overlap(j: f32, p: f32, du: f32) -> f32 {

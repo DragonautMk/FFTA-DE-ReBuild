@@ -97,6 +97,30 @@ fn fetch(x:i32, y:i32)->vec3f {
     let wc=clamp(vec2i(floor(wp)),vec2i(0),vec2i(textureDimensions(world))-vec2i(1));
     return mixed_color(textureLoad(ui,texel,0),textureLoad(world,wc,0).r);
 }
+// Reconstruct each neighbouring UI texel with its HD picture and backdrop
+// before applying the grid, using the current position within that texel.
+fn fetch_grid(x:i32, y:i32, p:vec2f)->vec3f {
+    if(P.hd.x<0.5 && P.flags.w<0.5) {return fetch(x,y);}
+    let texel=clamp(vec2i(x,y),vec2i(0),vec2i(479,159));
+    let local=vec2f(texel)+fract(p);
+    let pos=P.rect.xy+local*P.rect.zw/vec2f(480.,160.);
+    let wp=P.world_view.xy+(pos-P.clip.xy)/P.clip.zw*P.world_view.zw;
+    let wc=clamp(vec2i(floor(wp)),vec2i(0),vec2i(textureDimensions(world))-vec2i(1));
+    let data=textureLoad(ui,texel,0);
+    let raw=textureLoad(world,wc,0).r;
+    let blended=data.z!=16u || data.w!=0u;
+    var color=mixed_color(data,raw);
+    var world_rgb=rgb555(raw);
+    if(blended && P.flags.w>0.5) {world_rgb=world_color(wc,fract(wp),raw);}
+    var pair=vec2u(0u);
+    if(P.hd.x>0.5) {pair=textureLoad(hd_values,texel,0).rg;}
+    if((pair.x>>31u)!=0u) {
+        color=hd_over(pair,fract(p),color,data,world_rgb);
+    } else if(blended) {
+        color=clamp(color+(world_rgb-rgb555(raw))*f32(data.w)/16.,vec3f(0.),vec3f(1.));
+    }
+    return color;
+}
 @fragment fn fs_main(@builtin(position) pos:vec4f)->@location(0) vec4f {
     let at=vec2i(pos.xy)-vec2i(P.flags.yz);
     let extent=i32(textureDimensions(coordinates).x);

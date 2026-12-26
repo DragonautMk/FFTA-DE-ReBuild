@@ -592,10 +592,7 @@ impl Presenter {
             Some((pixels, (width, height), scale, per_row)) => {
                 // Layers of whole rows of cells, so that a large atlas fits the texture limits.
                 let limits = self.device.limits();
-                let side = 8 * scale.max(1);
-                let rows = (limits.max_texture_dimension_2d.min(4096) / side).max(1);
-                let layer_height = rows * side;
-                let layers = height.div_ceil(layer_height).max(1);
+                let (rows, layer_height, layers) = hd_atlas_dimensions(width, height, scale, limits.max_texture_dimension_2d);
                 if width > limits.max_texture_dimension_2d || layers > limits.max_texture_array_layers {
                     return Err(format!(
                         "the HD pictures need {layers} layers of {width}x{layer_height}; this graphics device allows {} of {}",
@@ -1027,6 +1024,12 @@ mod device_loss_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hd_atlas_uses_compact_array_layers_and_avoids_gl_cube_targets() {
+        assert_eq!(super::hd_atlas_dimensions(4096, 16, 2, 8192), (1, 16, 2));
+        assert_eq!(super::hd_atlas_dimensions(4096, 4112, 2, 8192), (256, 4096, 2));
+        assert_eq!(super::hd_atlas_dimensions(4096, 4096 * 6, 2, 8192), (256, 4096, 7));
+    }
     use super::letterbox;
 
     #[test]
@@ -1240,7 +1243,9 @@ fn hd_below_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Tex
 fn hd_atlas_texture(device: &wgpu::Device, width: u32, height: u32, layers: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("screen-hd-atlas"),
-        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: layers.max(1) },
+        // The GL backend chooses a non-array target for one layer, even when
+        // the texture is later viewed as D2Array by the shader.
+        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: layers.max(2) },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -1248,6 +1253,18 @@ fn hd_atlas_texture(device: &wgpu::Device, width: u32, height: u32, layers: u32)
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     })
+}
+
+/// Keep atlas layers compact and ensure GL can bind them as a 2D array.
+fn hd_atlas_dimensions(width: u32, height: u32, scale: u32, max_dimension: u32) -> (u32, u32, u32) {
+    let side = 8 * scale.max(1);
+    let max_rows = (max_dimension.min(4096) / side).max(1);
+    let rows = height.div_ceil(side).clamp(1, max_rows);
+    let layer_height = rows * side;
+    let mut layers = height.div_ceil(layer_height).max(2);
+    // GL also treats square, six-layer multiples as cube textures.
+    if width == layer_height && layers % 6 == 0 { layers += 1; }
+    (rows, layer_height, layers)
 }
 
 fn screen_bind_group(

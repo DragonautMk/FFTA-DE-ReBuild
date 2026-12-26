@@ -403,7 +403,8 @@ impl Gpu {
         let hd_values = tex(device, "ui-hd-values", 480, 160, wgpu::TextureFormat::Rg32Uint);
         let hd_none = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ui-hd-none"),
-            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            // The shader binds this dummy as D2Array; GL needs an actual array target.
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 2 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -768,6 +769,54 @@ mod tests {
             }
         }
         eprintln!("UI_GRID_GPU visible=true off_overlay_fade_epx_exact=true zoom_independent=true transparency_preserved=true");
+    }
+
+    #[test]
+    #[ignore = "requires a working graphics adapter; run explicitly"]
+    fn hd_ui_remains_visible_with_full_grid() {
+        use crate::present::GridParams;
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        if std::env::var_os("FFTA_TEST_GL").is_some() { descriptor.backends = wgpu::Backends::GL; }
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        eprintln!("HD_UI_GRID adapter={:?}", adapter.get_info());
+        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let atlas = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("hd-ui-test-atlas"),
+            size: wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 2 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let atlas_pixels = [255u8, 0, 180, 255].repeat(8 * 8 * 2);
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &atlas, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &atlas_pixels,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(32), rows_per_image: Some(8) },
+            wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 2 },
+        );
+        let pixels = vec![[0, 0, 16, 0]; 480 * 160];
+        let world = vec![0u16; 240 * 160];
+        let lut = vec![[0, 0, 0, 255]; 32768];
+        let pairs: Vec<u32> = (0..480 * 160).flat_map(|_| [1u32 << 31, 0]).collect();
+        let mut grid = GridParams::with_strength(0.);
+        grid.scale_mode = 1;
+        let frame = Frame { grid: Some(grid), pixels: &pixels, pixels_revision: None,
+            raw_world: &world, world_dims: (240, 160), lut: &lut,
+            layout: Layout { rect: [0., 0., 1440., 480.], clip: [0., 0., 1440., 480.] },
+            world_view: [0., 0., 240., 160.] };
+        let values = [Some(pairs.as_slice())];
+        let hd = Hd { atlas: Some(&atlas), layout: [1., 1., 1.], values: &values, world: None, world_layers: &[] };
+        let mut layers = Vec::new();
+        update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &[Some(frame)], &hd);
+        let flat = gpu_layer_pixels_at(&device, &queue, layers[0].as_ref().unwrap(), (1440, 480));
+        grid.strength = 1.;
+        update_layers(&mut layers, &device, &queue, wgpu::TextureFormat::Rgba8Unorm, false, &[Some(Frame { grid: Some(grid), ..frame })], &hd);
+        let gridded = gpu_layer_pixels_at(&device, &queue, layers[0].as_ref().unwrap(), (1440, 480));
+        let magenta = gridded.chunks_exact(4).filter(|pixel| pixel[0] > 30 && pixel[2] > 30 && pixel[1] < 20).count();
+        assert!(magenta > 1000, "grid erased HD UI: {magenta} pixels");
+        assert_ne!(flat, gridded, "grid must affect the HD UI");
     }
     #[test]
     fn shared_world_key_requires_the_same_borrow_extent_and_dimensions() {

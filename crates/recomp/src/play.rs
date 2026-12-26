@@ -1145,6 +1145,35 @@ impl PlayApp {
         } else {
             (wide_w(), wide_h())
         };
+        // Resolve the current frame even when GPU initialization failed. The
+        // software presenter must not reuse values from an earlier GPU frame.
+        let hd_pack = (!self.paused && !self.machine.bus.hd_sources.is_empty())
+            .then(crate::hd_pack::current).flatten();
+        let hd_frame = hd_pack.as_ref().map(|pack| {
+            let bus = &self.machine.bus;
+            let sources = display_sources(bus, &bus.hd_sources, &mut self.hd_padded);
+            self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, sources, &mut self.hd_values);
+            let effects = display_sources(bus, &bus.hd_effects, &mut self.hd_padded_effects);
+            let below = display_sources(bus, &bus.hd_below, &mut self.hd_padded_below);
+            self.hd_below_values.clear();
+            if below.iter().any(|&value| value != 0) {
+                self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, below, &mut self.hd_below_values);
+            }
+            let frame: Vec<[u8; 3]> = self.rgba.iter().map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect();
+            let wide = pack.place(&self.hd_values, stride, frame_h);
+            crate::hd_pack::compose_cpu(pack, &frame, stride, frame_h, &self.hd_values, effects, &self.hd_below_values, &wide)
+        });
+        let hd_ui = if hd_pack.is_some() { self.resolve_ui_hd() } else { [false; 2] };
+        let stats = self.machine.bus.ffta_dialogue.extra.kind == gba_core::ffta_dialogue::PanelKind::Stats;
+        self.hd_panel_world.clear();
+        if let Some(pack) = &hd_pack {
+            let bus = &self.machine.bus;
+            let own = &bus.ffta_dialogue.extra.hd.world_sources;
+            if stats && own.iter().any(|&value| value != 0) {
+                self.hd_resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, own, &mut self.hd_panel_world);
+            }
+        }
+        let hd_effects = hd_pack.as_ref().map(|_| display_sources(&self.machine.bus, &self.machine.bus.hd_effects, &mut self.hd_padded_effects));
         if self.sb_surface.is_none() {
             match softbuffer::Context::new(window.clone()) {
                 Ok(ctx) => match softbuffer::Surface::new(&ctx, window.clone()) {
@@ -1207,8 +1236,15 @@ impl PlayApp {
             let right = (ox + draw_w).min(row_len);
             row[right..].fill(0);
             let src = &self.rgba[source_y[local_y] * stride..][..stride];
-            for (pixel, &sx) in row[ox..right].iter_mut().zip(&source_x) {
-                let s = src[sx];
+            for (x, (pixel, &sx)) in row[ox..right].iter_mut().zip(&source_x).enumerate() {
+                let s = if let (Some(pack), Some(hd)) = (&hd_pack, &hd_frame) {
+                    let px = ((vx0 + x as f32 / scale) * pack.scale as f32) as usize;
+                    let py = ((vy0 + local_y as f32 / scale) * pack.scale as f32) as usize;
+                    hd[py.min(frame_h * pack.scale - 1) * stride * pack.scale + px.min(stride * pack.scale - 1)]
+                } else {
+                    let s = src[sx];
+                    [s[0], s[1], s[2]]
+                };
                 *pixel = (s[0] as u32) << 16 | (s[1] as u32) << 8 | s[2] as u32;
             }
         }
@@ -1220,7 +1256,18 @@ impl PlayApp {
             let x1=(layout.rect[0]+layout.rect[2]).min(w as f32).max(0.) as usize;
             let y1=(layout.rect[1]+layout.rect[3]).min(h as f32).max(0.) as usize;
             for y in y0..y1 {for x in x0..x1 {
-                if let Some(c)=ui.sample(x as f32+0.5,y as f32+0.5) {
+                let c = if let Some(pack) = &hd_pack {
+                    let world = if i == 1 && stats {
+                        crate::hd_pack::CpuWorld { values: &self.hd_panel_world, effects: &[], below: &[] }
+                    } else {
+                        crate::hd_pack::CpuWorld { values: &self.hd_values, effects: hd_effects.unwrap_or(&[]), below: &self.hd_below_values }
+                    };
+                    let pairs = if hd_ui[i] { self.hd_ui_values[i].as_slice() } else { &[] };
+                    crate::hd_pack::sample_ui_cpu(pack, &ui, pairs, world, x as f32+0.5, y as f32+0.5)
+                } else {
+                    ui.sample(x as f32+0.5, y as f32+0.5)
+                };
+                if let Some(c)=c {
                     buffer[y*w as usize+x]=(c[0] as u32)<<16|(c[1] as u32)<<8|c[2] as u32;
                 }
             }}
@@ -5529,7 +5576,10 @@ impl ApplicationHandler for PlayApp {
         }
         // The texture is allocated for the largest frame; each present uploads
         // only the current (zoom-dependent) frame size and crop.
-        self.presenter = match screen::present::Presenter::new_profiled(
+        self.presenter = if std::env::var_os("FFTA_FORCE_SOFTWARE").as_deref() == Some(std::ffi::OsStr::new("1")) {
+            eprintln!("video: software presenter requested; CPU scaling active");
+            None
+        } else { match screen::present::Presenter::new_profiled(
             window.clone(),
             (240 + 2 * gba_core::mem::MAX_EXTRA) as u32,
             (160 + 2 * gba_core::mem::MAX_EXTRA_Y) as u32,
@@ -5550,7 +5600,7 @@ impl ApplicationHandler for PlayApp {
                 eprintln!("video: GPU presenter unavailable ({e}); CPU scaling active");
                 None
             }
-        };
+        }};
         self.window = Some(window);
         if self.benchmark.is_none() && self.av.video_fullscreen { self.set_fullscreen(true); }
         // The window now exists: tell a supervising frontend we're live.

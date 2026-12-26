@@ -31915,3 +31915,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API-contract perimeter complete for namespace/API inventory, runtime/catalog parity, shared dependency machinery and representative Linux new-item namespace evidence.
 - Evidence: MOD_ID_CHECKLIST acceptance table and docs/changes/2026-12-25-mod-api-cross-mod-contract.json; Linux mods 50/mod_names 12/namespace 1/catalog 8 PASS and CLI namespace output verified.
 - Limits: native Windows, gameplay/save lifecycle and complete-format coverage remain separate backlog and are not accepted here.
+
+### AP-HD-CPU
+
+- Outcome: completed
+- Verified criteria: HD software fallback, OpenGL array atlas and HD grid rendering integrated; Wine software/GPU windows and full-grid screenshot PASS; UI GPU readback PASS on Vulkan and GL.
+- Evidence: [change record](../changes/2026-12-26-hd-texture-software-and-gl.json), units 9kb0tst_, caalk7ub, 9snbrcrl, hk4fotjj, y1xnsa_n and pxtadyvq.
+- Limits: native Windows and per-frame cost remain open under AP-HD; software uses nearest scaling without grid.
+
+### AP-HD-COST
+
+- Outcome: completed
+- Verified criteria: measured CPU core and presentation time with and without a synthetic 2x pack on the same Wine scene, on GPU and software renderers; clean exits and server drain.
+- Evidence: unit cwl87jva; [results](../asset_pack.md#hd-pictures).
+- Limits: one 12-second case per configuration; no GPU execution timing, broader scenes, larger packs or native Windows.

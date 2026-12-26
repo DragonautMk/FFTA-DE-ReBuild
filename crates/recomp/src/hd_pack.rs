@@ -535,6 +535,36 @@ mod tests {
         assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[], &[]), vec![[255; 3]]);
         assert_eq!(compose_cpu(&pack, &frame, 1, 1, &[white], &[effect], &[black], &[]), vec![[128; 3]]);
     }
+
+    #[test]
+    fn software_ui_draws_hd_and_blends_hd_world() {
+        let mut atlas = vec![[0u8; 4]; ATLAS_WIDTH * 8];
+        for y in 0..8 {
+            for x in 0..8 {
+                atlas[y * ATLAS_WIDTH + x] = [255, 0, 0, 255];
+                atlas[y * ATLAS_WIDTH + 8 + x] = [0, 0, 255, 255];
+            }
+        }
+        let pack = HdPack { tiles: Default::default(), scale: 1, atlas, atlas_size: (ATLAS_WIDTH as u32, 8), pictures: 2, wide: Vec::new(), places: Vec::new() };
+        let (red, blue) = (1u32 << 31, 1u32 << 31 | 1 << gba_core::hd::CELL_SHIFT);
+        let mut pixels = vec![[0, 0, 0, 16]; 480 * 160];
+        pixels[0] = [0, 0, 16, 0];
+        let lut = vec![[0, 0, 0, 255]; 32768];
+        let world = [0u16];
+        let frame = screen::ui_layer::Frame { grid: None, pixels_revision: None, pixels: &pixels, raw_world: &world, world_dims: (1, 1), lut: &lut,
+            layout: screen::ui_layer::Layout { rect: [0., 0., 480., 160.], clip: [0., 0., 480., 160.] }, world_view: [0., 0., 1., 1.] };
+        let pairs = [red, 0];
+        let no_world = || CpuWorld { values: &[], effects: &[], below: &[] };
+        assert_eq!(sample_ui_cpu(&pack, &frame, &pairs, no_world(), 0.5, 0.5), Some([255, 0, 0, 255]));
+        assert_eq!(sample_ui_cpu(&pack, &frame, &pairs, no_world(), 1.5, 0.5), None);
+        let mut blended_pixels = pixels.clone();
+        blended_pixels[0] = [0, 0, 8, 8];
+        let frame = screen::ui_layer::Frame { pixels: &blended_pixels, ..frame };
+        let hd_world = CpuWorld { values: &[blue], effects: &[], below: &[] };
+        assert_eq!(sample_ui_cpu(&pack, &frame, &pairs, hd_world, 0.5, 0.5), Some([128, 0, 128, 255]));
+        let hd_world = CpuWorld { values: &[blue], effects: &[], below: &[] };
+        assert_eq!(sample_ui_cpu(&pack, &frame, &[], hd_world, 0.5, 0.5), Some([0, 0, 128, 255]));
+    }
 }
 
 /// Draw a frame with its HD pictures on the CPU, `scale` times larger: for headless runs and
@@ -605,4 +635,74 @@ pub fn compose_cpu(pack: &HdPack, frame: &[[u8; 3]], width: usize, height: usize
         }
     }
     out
+}
+
+/// HD values of the world sampled below a relocated software UI layer.
+pub struct CpuWorld<'a> {
+    pub values: &'a [u32],
+    pub effects: &'a [u32],
+    pub below: &'a [u32],
+}
+
+fn cpu_texel(pack: &HdPack, value: u32, inside: [f32; 2]) -> [f32; 4] {
+    let scale = pack.scale;
+    let cell = (value >> gba_core::hd::CELL_SHIFT) as usize & (gba_core::hd::MOST_CELLS - 1);
+    let mut x = ((inside[0].fract().max(0.)) * scale as f32) as usize;
+    let mut y = ((inside[1].fract().max(0.)) * scale as f32) as usize;
+    x = x.min(scale - 1);
+    y = y.min(scale - 1);
+    let mirror = value >> gba_core::hd::MIRROR_SHIFT & 3;
+    if mirror & 1 != 0 { x = scale - 1 - x; }
+    if mirror & 2 != 0 { y = scale - 1 - y; }
+    let side = TILE * scale;
+    let ax = cell % pack.cells_per_row() * side + (value as usize & 7) * scale + x;
+    let ay = cell / pack.cells_per_row() * side + ((value >> 3) as usize & 7) * scale + y;
+    pack.atlas[ay * ATLAS_WIDTH + ax].map(|v| v as f32 / 255.)
+}
+
+/// Sample a relocated UI pixel with the same HD alpha and blend rules as the
+/// GPU UI shader. The underlying Frame still supplies native colors and LUT.
+pub fn sample_ui_cpu(pack: &HdPack, frame: &screen::ui_layer::Frame<'_>, pairs: &[u32], world: CpuWorld<'_>, x: f32, y: f32) -> Option<[u8; 4]> {
+    let base = frame.sample(x, y)?;
+    let index = frame.layout.source(x, y)?;
+    let data = *frame.pixels.get(index)?;
+    let clip = frame.layout.clip;
+    let wp = [frame.world_view[0] + (x - clip[0]) / clip[2] * frame.world_view[2],
+              frame.world_view[1] + (y - clip[1]) / clip[3] * frame.world_view[3]];
+    let wx = wp[0].floor().clamp(0., frame.world_dims.0 as f32 - 1.) as usize;
+    let wy = wp[1].floor().clamp(0., frame.world_dims.1 as f32 - 1.) as usize;
+    let wi = wy * frame.world_dims.0 as usize + wx;
+    let raw = *frame.raw_world.get(wi)?;
+    let rgb555 = |c: u16| [(c & 31) as f32 / 31., ((c >> 5) & 31) as f32 / 31., ((c >> 10) & 31) as f32 / 31.];
+    let game_world = rgb555(raw);
+    let mut world_rgb = game_world;
+    let value = world.values.get(wi).copied().unwrap_or(0);
+    if value >> 31 != 0 {
+        let effect = world.effects.get(wi).copied().unwrap_or(0);
+        let hd = cpu_texel(pack, value, wp);
+        let mut other = gba_core::hd::effect_color(effect);
+        let lower = world.below.get(wi).copied().unwrap_or(0);
+        if lower >> 31 != 0 {
+            let lower = cpu_texel(pack, lower, wp);
+            for i in 0..3 { other[i] = other[i] * (1. - lower[3]) + lower[i] * lower[3]; }
+        }
+        let color = gba_core::hd::apply_effect_over(effect, [hd[0], hd[1], hd[2]], other);
+        for i in 0..3 { world_rgb[i] = game_world[i] * (1. - hd[3]) + color[i] * hd[3]; }
+    }
+    let mut color = [base[0] as f32 / 255., base[1] as f32 / 255., base[2] as f32 / 255.];
+    let value = pairs.get(index * 2).copied().unwrap_or(0);
+    if value >> 31 != 0 {
+        let effect = pairs.get(index * 2 + 1).copied().unwrap_or(0);
+        let rect = frame.layout.rect;
+        let at = [(x - rect[0]) * 480. / rect[2], (y - rect[1]) * 160. / rect[3]];
+        let hd = cpu_texel(pack, value, at);
+        let mut picture = gba_core::hd::apply_effect_over(effect, [hd[0], hd[1], hd[2]], gba_core::hd::effect_color(effect));
+        if data[2] != 16 || data[3] != 0 {
+            for i in 0..3 { picture[i] = (picture[i] * data[2] as f32 / 16. + world_rgb[i] * data[3] as f32 / 16.).min(1.); }
+        }
+        for i in 0..3 { color[i] = color[i] * (1. - hd[3]) + picture[i] * hd[3]; }
+    } else if data[2] != 16 || data[3] != 0 {
+        for i in 0..3 { color[i] = (color[i] + (world_rgb[i] - game_world[i]) * data[3] as f32 / 16.).clamp(0., 1.); }
+    }
+    Some([(color[0] * 255.).round() as u8, (color[1] * 255.).round() as u8, (color[2] * 255.).round() as u8, base[3]])
 }
