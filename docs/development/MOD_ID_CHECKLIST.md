@@ -36,6 +36,8 @@ contract milestone:
 - modded save restart/update/rollback acceptance;
 - complete remaining allocation/exhaustion handling;
 - native Windows and author/in-game diagnostic parity.
+- expanded character and race identities: see the linked
+  [character, clan and race checklist](CHARACTER_RACE_EXPANSION_TODO.md).
 
 The MOD-ID checklist may remain open for this backlog, but those open items
 must not silently become prerequisites for the API-contract milestone.

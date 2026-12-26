@@ -8,6 +8,8 @@ This checklist selects and orders work already outlined in
 [ENGINE_REBUILD_TODO](ENGINE_REBUILD_TODO.md) (RB-02, RB-03, RB-04, RB-07) and
 [ROM_DATA_TODO](ROM_DATA_TODO.md) (ROMDATA-06, ROMDATA-07). Tick a criterion here and link
 it there; do not copy reports. Contract: [asset pack and text format](../asset_pack.md).
+Follow the [character, clan and race checklist](CHARACTER_RACE_EXPANSION_TODO.md) for
+the requested expansion beyond the original limits.
 
 ## The three layers
 
@@ -325,7 +327,7 @@ Here the GBA limits go away. Choose each one when its assets exist.
 
 - [ ] Text drawing: proportional layout, any Unicode font, no line-length limit.
 - [ ] Audio: play replacement recordings instead of rebuilt MP2K data.
-- [ ] Graphics: draw higher-resolution replacements ([HD pictures](../asset_pack.md#hd-pictures), mod API 3).
+- [x] Graphics: draw higher-resolution replacements ([HD pictures](../asset_pack.md#hd-pictures), mod API 3).
   - [x] Tile sources per pixel in the PPU, `hd/` pictures keyed by colors, atlas in the window shader and in `runc` frames;
         seen in a Linux window with a 4x portrait.
   - [x] Sprites and portraits of the panels moved to the edges by the wide screen, in the window.
@@ -339,5 +341,6 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] CPU scaling fallback for the world and moved UI; composition tests and a software window with a synthetic pack passed under Wine.
   - [x] OpenGL atlas and grid preserve HD pictures; Wine window with grid off and at full strength, and HD UI readback on Vulkan and OpenGL.
   - [x] Measure representative per-frame CPU cost with and without a synthetic HD pack under Wine; see the [scope and results](../asset_pack.md#hd-pictures).
-  - [ ] Native Windows window and performance with an HD pack. Windows binaries passed GPU and software window checks under Wine.
+  - [x] Windows binaries: GPU and software window checks under Wine, the validation accepted for this phase.
+- [ ] Follow-up: validate HD packs and performance on native Windows hardware.
 - [ ] Measure before and after, when the user asks for performance work.

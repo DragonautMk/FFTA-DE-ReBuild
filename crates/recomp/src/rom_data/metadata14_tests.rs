@@ -183,6 +183,283 @@ pub(super) fn setup(m: &mut Machine, case: Case) {
         }
     };
 }
+
+/// A bounded relocation probe, not an author-facing expansion or save format.
+/// The real getters must continue to read old records and see two added rows.
+#[test]
+#[ignore = "requires the private exact EUR ROM"]
+fn european_character_table_relocation_getters_probe() {
+    use gba_core::asset_pack::{self, AssetPack, Segment, EXTENSION_START};
+    use gba_core::rom_data::metadata14::{self, REFERENCES, RECORD_BYTES};
+    use sha2::{Digest, Sha256};
+    use std::sync::Arc;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let catalog = Catalog::from_rom(&rom).unwrap();
+    let data = &catalog.decoded;
+    let mut table = vec![0u8; 2 * RECORD_BYTES];
+    table.extend(data.source_bytes());
+    let mut first = data.records[0].source_bytes();
+    let mut second = data.records[1].source_bytes();
+    first[4..8].copy_from_slice(&[0x34, 0x12, 0x78, 0x56]);
+    second[4..8].copy_from_slice(&[0xbc, 0x9a, 0xf0, 0xde]);
+    first[8] = 0xa5;
+    second[8] = 0x5a;
+    first[11..14].copy_from_slice(&[0x41, 0x42, 0x43]);
+    second[11..14].copy_from_slice(&[0x51, 0x52, 0x53]);
+    table.extend(first);
+    table.extend(second);
+    assert_eq!(table.len(), 97 * RECORD_BYTES);
+
+    let mut segments = vec![Segment { offset: EXTENSION_START, bytes: table }];
+    for &(_, literal) in REFERENCES {
+        segments.push(Segment { offset: literal, bytes: (0x0800_0000 + EXTENSION_START).to_le_bytes().to_vec() });
+    }
+    // Three additional sources use the same biased table in other routines.
+    // Verify their actual literal-load instructions and words before patching.
+    let extra_readers = [(0x073c3au32, 0x073c84u32), (0x08aab8, 0x08ab10), (0x12983a, 0x129864)];
+    for (pc, literal) in extra_readers {
+        let instruction = u16::from_le_bytes(rom[pc as usize..pc as usize + 2].try_into().unwrap());
+        assert_eq!(instruction & 0xf800, 0x4800);
+        assert_eq!(((pc + 4) & !3) + u32::from(instruction & 255) * 4, literal);
+        assert_eq!(u32::from_le_bytes(rom[literal as usize..literal as usize + 4].try_into().unwrap()), 0x0800_0000 + metadata14::ADDRESS_BIAS);
+        segments.push(Segment { offset: literal, bytes: (0x0800_0000 + EXTENSION_START).to_le_bytes().to_vec() });
+    }
+    let hash: [u8; 32] = Sha256::digest(&rom).into();
+    let encoded = asset_pack::encode(hash, [0; 32], segments).unwrap();
+    let mut machine = crate::make_machine(rom, None);
+    machine.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&encoded).unwrap()))).unwrap();
+    for id in [2u8, 94, 95, 96] {
+        let expected = match id {
+            95 => first,
+            96 => second,
+            _ => data.record(u32::from(id)).unwrap().source_bytes(),
+        };
+        for (field, argument, expected_value) in [
+            (4, 0, u16::from_le_bytes([expected[4], expected[5]]) as u32),
+            (6, 0, u16::from_le_bytes([expected[6], expected[7]]) as u32),
+            (11, 0, expected[11] as u32),
+            (12, 1, expected[12] as u32),
+            (12, 0, expected[13] as u32),
+        ] {
+            let case = Case::Get { id, field, argument };
+            setup(&mut machine, case);
+            let mut steps = 0;
+            while machine.cpu.regs[15] != RETURN {
+                assert!(steps < 4000, "relocated getter {case:?} did not return");
+                machine.bus.frame_ready = false;
+                machine.step();
+                steps += 1;
+            }
+            assert_eq!(machine.cpu.regs[0], expected_value, "relocated getter {case:?}");
+        }
+    }
+    // Execute only the known indexed-read spans; reaching each span from a
+    // real game scene is a separate, still-open criterion.
+    for id in [2u8, 94, 95, 96] {
+        let expected = match id {
+            95 => first,
+            96 => second,
+            _ => data.record(u32::from(id)).unwrap().source_bytes(),
+        };
+        for (start, stop) in [(0x0807_3c20, 0x0807_3c44), (0x0808_aa9c, 0x0808_aabe), (0x0812_9806, 0x0812_9842)] {
+            machine.cpu.regs = [0; 16];
+            machine.cpu.cpsr = 0xbf;
+            machine.cpu.regs[15] = start;
+            machine.cpu.regs[13] = 0x0300_7800;
+            machine.cpu.regs[14] = RETURN | 1;
+            match start {
+                0x0807_3c20 => {
+                    machine.bus.write8(UNIT + 4, id);
+                    machine.bus.write8(0x0201_57e6, 2);
+                    machine.cpu.regs[0] = UNIT;
+                    machine.cpu.regs[1] = 1;
+                }
+                0x0808_aa9c => machine.bus.write8(0x0300_7804, id),
+                _ => machine.cpu.regs[5] = u32::from(id),
+            }
+            let mut steps = 0;
+            while machine.cpu.regs[15] != stop {
+                assert!(steps < 32, "extra reader {start:08x}, id {id} did not reach its boundary");
+                machine.bus.frame_ready = false;
+                machine.step();
+                steps += 1;
+            }
+            match start {
+                0x0807_3c20 => assert_eq!(machine.cpu.regs[3], u32::from(expected[8]), "palette id {id}"),
+                0x0808_aa9c => assert_eq!(machine.cpu.regs[0], u32::from(expected[2]), "job id {id}"),
+                _ => {
+                    assert_eq!(machine.cpu.regs[5], u32::from(expected[11]), "portrait id {id}");
+                    assert_eq!(machine.cpu.regs[4], u32::from(expected[12]), "portrait palette id {id}");
+                }
+            }
+        }
+    }
+    for (id, stop) in [(1u8, 0x0812_9810), (2, 0x0812_9834), (128, 0x0812_9834), (129, 0x0812_9810)] {
+        machine.cpu.regs = [0; 16];
+        machine.cpu.cpsr = 0xbf;
+        machine.cpu.regs[5] = u32::from(id);
+        machine.cpu.regs[15] = 0x0812_9806;
+        for _ in 0..10 {
+            if machine.cpu.regs[15] == stop { break; }
+            machine.bus.frame_ready = false;
+            machine.step();
+        }
+        assert_eq!(machine.cpu.regs[15], stop, "portrait branch for id {id}");
+    }
+    if let Some(native) = std::env::var_os("FFTA_STATE_TEST_NATIVE") {
+        let (_library, blocks) = crate::load_native(std::path::Path::new(&native)).unwrap();
+        let mut used_native = 0;
+        for id in [2u8, 94, 95, 96] {
+            let expected = match id {
+                95 => first,
+                96 => second,
+                _ => data.record(u32::from(id)).unwrap().source_bytes(),
+            };
+            for (field, argument, expected_value) in [
+                (4, 0, u16::from_le_bytes([expected[4], expected[5]]) as u32),
+                (6, 0, u16::from_le_bytes([expected[6], expected[7]]) as u32),
+                (11, 0, expected[11] as u32),
+                (12, 1, expected[12] as u32),
+                (12, 0, expected[13] as u32),
+            ] {
+                let case = Case::Get { id, field, argument };
+                setup(&mut machine, case);
+                let mut dispatches = 0;
+                while machine.cpu.regs[15] != RETURN {
+                    assert!(dispatches < 4000, "native getter {case:?} did not return");
+                    let key = machine.cpu.regs[15] | u32::from(machine.cpu.thumb());
+                    machine.bus.frame_ready = false;
+                    if let Some(block) = blocks.get(key).filter(|_| !machine.bus.code_changed(key)) {
+                        block(&gba_core::capi::RT_API, &mut machine as *mut Machine as *mut std::ffi::c_void);
+                        used_native += 1;
+                    } else {
+                        machine.step();
+                    }
+                    dispatches += 1;
+                }
+                assert_eq!(machine.cpu.regs[0], expected_value, "native getter {case:?}");
+            }
+        }
+        // A translated entry may chain internally or yield before executing
+        // its body. Observe actual native callbacks, not entry dispatch counts.
+        use std::cell::Cell;
+        thread_local! {
+            static OBSERVATION: Cell<(u32, u32, u32, u32, bool, bool, u32)> = const { Cell::new((0, 0, 0, 0, false, false, 0)) };
+        }
+        extern "C" fn read8(m: *mut std::ffi::c_void, address: u32) -> u32 {
+            let value = (gba_core::capi::RT_API.read8)(m, address);
+            OBSERVATION.with(|state| {
+                let (literal, target, literal_hits, data_hits, job, stored, _) = state.get();
+                if address == target { state.set((literal, target, literal_hits, data_hits + 1, job, stored, value)); }
+            });
+            value
+        }
+        extern "C" fn read32(m: *mut std::ffi::c_void, address: u32) -> u32 {
+            let value = (gba_core::capi::RT_API.read32)(m, address);
+            OBSERVATION.with(|state| {
+                let (literal, target, literal_hits, data_hits, job, stored, observed) = state.get();
+                if address == literal && value == 0x0900_0000 {
+                    state.set((literal, target, literal_hits + 1, data_hits, job, stored, observed));
+                }
+            });
+            value
+        }
+        extern "C" fn write32(m: *mut std::ffi::c_void, address: u32, value: u32) {
+            (gba_core::capi::RT_API.write32)(m, address, value);
+            OBSERVATION.with(|state| {
+                let (literal, target, literal_hits, data_hits, job, _stored, observed) = state.get();
+                if job && address == 0x0300_7914 { state.set((literal, target, literal_hits, data_hits, job, true, observed)); }
+            });
+        }
+        extern "C" fn guard(m: *mut std::ffi::c_void, address: u32, length: u32, tag: u64) -> u32 {
+            if length == 0 && tag == gba_core::capi::EVENT_GUARD_TAG {
+                let stop = OBSERVATION.with(|state| { let (_, _, _, hits, job, stored, _) = state.get(); if job { stored } else { hits > 0 } });
+                if stop { return gba_core::capi::EVENT_YIELD; }
+            }
+            (gba_core::capi::RT_API.guard)(m, address, length, tag)
+        }
+        let api = gba_core::capi::RtApi { read8, read32, write32, guard, ..gba_core::capi::RT_API };
+        for id in [2u8, 94, 95, 96] {
+            let expected = match id { 95 => first, 96 => second, _ => data.record(u32::from(id)).unwrap().source_bytes() };
+            for (start, translated) in [
+                (0x0807_3c20, 0x0807_3c32),
+                (0x0808_aa9c, 0x0808_aaae),
+            ] {
+                // Earlier cases advance hardware timing; each probe needs a
+                // fresh machine to exercise the translated body itself.
+                let mut machine = crate::make_machine(machine.bus.rom.clone(), None);
+                machine.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&encoded).unwrap()))).unwrap();
+                machine.cpu.regs = [0; 16];
+                machine.cpu.cpsr = 0xbf;
+                machine.cpu.regs[15] = start;
+                machine.cpu.regs[13] = 0x0300_7800;
+                machine.cpu.regs[14] = RETURN | 1;
+                if start == 0x0807_3c20 {
+                    machine.bus.write8(UNIT + 4, id);
+                    machine.bus.write8(0x0201_57e6, 2);
+                    machine.cpu.regs[0] = UNIT;
+                    machine.cpu.regs[1] = 1;
+                } else {
+                    machine.bus.write8(0x0300_7804, id);
+                    machine.bus.write32(0x0300_7914, 0xdead_beef);
+                }
+                for _ in 0..32 {
+                    if machine.cpu.regs[15] == translated { break; }
+                    machine.bus.frame_ready = false;
+                    machine.step();
+                }
+                assert_eq!(machine.cpu.regs[15], translated, "reader entry {start:08x}, id {id}");
+                let job = start == 0x0808_aa9c;
+                let literal = if job { 0x0808_ab10 } else { 0x0807_3c84 };
+                let field = if job { 2 } else { 8 };
+                OBSERVATION.with(|state| state.set((literal, 0x0900_0000 + u32::from(id) * 14 + field, 0, 0, job, false, 0)));
+                for _ in 0..1000 {
+                    let (_, _, literal_hits, data_hits, _, stored, _) = OBSERVATION.with(Cell::get);
+                    if literal_hits > 0 && data_hits > 0 && (!job || stored) { break; }
+                    let key = machine.cpu.regs[15] | u32::from(machine.cpu.thumb());
+                    assert!(key & !1 >= translated && key & !1 < if job { 0x0808_aac2 } else { 0x0807_3c50 }, "reader left bounded path: {key:08x}");
+                    machine.bus.frame_ready = false;
+                    if let Some(block) = blocks.get(key).filter(|_| !machine.bus.code_changed(key)) {
+                        block(&api, &mut machine as *mut Machine as *mut std::ffi::c_void);
+                        used_native += 1;
+                    } else { machine.step(); }
+                }
+                let (_, _, literal_hits, data_hits, _, stored, value) = OBSERVATION.with(Cell::get);
+                assert!(literal_hits > 0 && data_hits > 0 && (!job || stored), "native observations missing for {start:08x}, id {id}");
+                assert_eq!(value, u32::from(expected[field as usize]), "native indexed read {start:08x}, id {id}");
+                if job { assert_eq!(machine.bus.read32(0x0300_7914), u32::from(expected[2]), "native job id {id}"); }
+            }
+        }
+        assert!(used_native > 0, "native check did not dispatch any translated blocks");
+        eprintln!("CHARACTER_RELOCATION native_dispatches={used_native}");
+    }
+    // The original initializer must also use the relocated row when a new
+    // character is constructed, including the descriptor's job override.
+    super::ui_palette_tests::initialize(&mut machine, &mut BTreeSet::new());
+    for (id, expected) in [(95u8, first), (96, second)] {
+        for override_job in [0u8, 2] {
+            let case = Case::Initialize { id, override_job, aux: 0x85 };
+            setup(&mut machine, case);
+            let mut steps = 0;
+            while machine.cpu.regs[15] != case.stop() {
+                assert!(steps < 4000, "relocated initializer {case:?} did not reach its boundary");
+                machine.bus.frame_ready = false;
+                machine.step();
+                steps += 1;
+            }
+            assert_eq!(machine.bus.read8(UNIT + 4), id);
+            assert_eq!(machine.bus.read8(UNIT + 5), expected[1]);
+            assert_eq!(machine.bus.read8(UNIT + 7), if override_job == 0 { expected[2] } else { override_job });
+            assert_eq!(machine.bus.read8(UNIT + 8), if override_job == 0 { expected[3] } else { 0x85 });
+            for address in [UNIT - 1, UNIT + 0x108, DESCRIPTOR - 1, DESCRIPTOR + 48] {
+                assert_eq!(machine.bus.read8(address), 0x3c, "guard after {case:?}");
+            }
+        }
+    }
+    // The adjacent original 12-byte table is deliberately not overwritten.
+    assert_eq!(machine.bus.read8(0x0800_0000 + metadata14::NEXT_SOURCE), machine.bus.rom[metadata14::NEXT_SOURCE as usize]);
+}
 pub(super) fn run(
     m: &mut Machine,
     case: Case,

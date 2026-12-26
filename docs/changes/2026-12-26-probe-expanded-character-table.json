@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "probe-expanded-character-table",
+  "title": "Probe relocated character records beyond the original table",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an opt-in private-ROM regression probe that relocates the authenticated EUR character table, adds two synthetic records and runs original getters and the constructor prefix."
+  ],
+  "validation": [
+    "EUR interpreter: five getter results for IDs 2, 94, 95 and 96 and constructor prefixes for 95 and 96 with and without a job override passed; adjacent table and tested memory guards preserved (char-table-initializer-xgmaij8x).",
+    "Inspected the Vaan/Penelo mod metadata and documented its overwritten character, sprite, portrait and recruit slots.",
+    "The same getter cases passed with the existing Linux native translation and interpreter fallback (34 native block dispatches; char-table-native-tz0yl79h).",
+    "Located the item bag immediately after the 24-slot EUR clan array; a naive 25th in-place unit would overlap it.",
+    "An aligned EUR ROM search and local Thumb disassembly found three additional candidate palette, job and portrait table-pointer readers; they were not covered by the relocation probe.",
+    "Three additional EUR literal links were authenticated and their isolated palette/job/portrait reader spans passed in the interpreter for IDs 2, 94, 95 and 96 with all 14 literals redirected (9w6u9z_o).",
+    "Seeded EUR entry paths reach all three additional indexed reads for IDs 2, 94, 95 and 96; the portrait branch boundary was checked at 1, 2, 128 and 129 (ogjbirhu).",
+    "An isolated Linux harness observed native callback reads of the redirected table pointer and palette/job bytes, and the job store, for IDs 2, 94, 95 and 96 with a fresh machine for each case (char-table-callback-isolation-g_ghfh5f).",
+    "Native reader harness failures f_0kojos, ams0btf7 and _widbym4 were investigated: native entries can chain or fall back at event guards. Fresh timing and callback observations distinguish native execution from interpreter fallback.",
+    "The integrated private-ROM regression passed with fresh machines and native callback assertions for both readers and all four IDs, in addition to the interpreter and getter checks (char-table-native-isolated-wnw8bc41; 41 native dispatches total)."
+  ],
+  "limitations": [
+    "This is not a runtime mod feature: actual scene reachability, native portrait reader, complete construction, mod identity, saves, clan capacity and race expansion remain unverified. The isolated callback check does not prove event-adjacent fallback or native Windows."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/metadata14_tests.rs",
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md",
+    "docs/development/ASSET_PIPELINE_TODO.md",
+    "docs/development/MOD_ID_CHECKLIST.md"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

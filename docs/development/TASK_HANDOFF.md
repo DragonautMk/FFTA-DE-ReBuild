@@ -57,6 +57,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save; mod API level, links with paced updates, profiles, protected saves, exact versions of needed mods, names for new content, new instruments with one number (c638c709), editor schemas, update preview, options and chosen winners (Linux window; Wine `n8ecd13b` PASS); laws; mod API 2 (`data/{progress,rumors,recruits,new_game,world_map,mission_items,random_items}.json`). Names are permanent since release 1.3.0: a test guards them, new ones need a higher `MOD_API`. Mod index and mods: `DragonautMk/ffta-*`, clones beside this repository. Records `docs/changes/2026-12-1{2,4,6,7}-*.json`.
 - Missing: Windows run, about 1.2 GB peak memory with ROM + DATA (AP-5), effect palettes, remaining interface art (AP-6), comparison profiles with mods and schema converters (AP-7). [Mod ID ownership](MOD_ID_CHECKLIST.md) also remains open.
 - AP-HD: Linux HD portrait and Wine GPU/software windows verified; grid and UI readback pass. Representative Wine CPU cost measured; native Windows remains open. [Record](../changes/2026-12-26-hd-texture-software-and-gl.json); [checklist](ASSET_PIPELINE_TODO.md#ap-8-native-systems-that-use-the-new-formats-directly).
+- CHAR-RACE: EUR interpreter/native palette-job PASS (wnw8bc41). Sol xhigh /root/sol_char_native identified timing/fallback. Scene, portrait, save identity open; clan mod/races pending. [Checklist](CHARACTER_RACE_EXPANSION_TODO.md).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ENGINE-GODOT
@@ -219,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: AP-HD-CPU completed; texture-pack support remains partial.
-- Last verified result: software/GPU Wine windows, full grid, UI readback and scoped cost measurement PASS.
-- Remaining work: native Windows, broader performance coverage and other AP-8 criteria.
-- Errors or blockers: known Wine D-Bus assertion; Wine is not native Windows.
-- Next action: validate on native Windows; character/race implementation awaits user decision.
-- References: docs/changes/2026-12-26-hd-texture-software-and-gl.json; docs/development/ASSET_PIPELINE_TODO.md.
+- Task: CHAR-1 character expansion selected.
+- Last verified result: EUR 14-literal interpreter and native palette/job readers PASS (wnw8bc41).
+- Remaining work: added characters, clan capacity, races; native Windows deferred.
+- Errors or blockers: scene callers, native portrait, full initialization and save identities unproved.
+- Next action: implement safe character identity and integration; clan expansion must ship as a mod.
+- References: docs/development/CHARACTER_RACE_EXPANSION_TODO.md.

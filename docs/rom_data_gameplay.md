@@ -997,6 +997,35 @@ families remain pending, no metrics/space work.
 
 ## Typed fourteen-byte records source proof
 
+For character expansion, a EUR probe redirects the eleven
+authenticated metadata14 literals to a temporary extension containing the
+original rows and two synthetic rows at IDs 95 and 96. Five original getter
+results remain correct for IDs 2 and 94 and read the synthetic values for 95
+and 96. The original constructor reaches its existing prefix boundary for
+both synthetic IDs, with and without a descriptor job override; checked memory
+guards remain intact. This is a bounded proof of those access paths, not a
+published character format, proof of all readers or an expanded save format.
+The getter cases also pass with the existing native translation and interpreter
+fallback (34 native block dispatches); native construction was not tested.
+An aligned EUR ROM search and local Thumb disassembly also found three more
+uses of the same biased table pointer outside the original eleven slots:
+`08073C3A` indexes palette fields, `0808AAB8` indexes job byte 2, and
+`0812983A` indexes portrait bytes 11 and 12. Their instruction-to-literal
+links and original values were checked, and interpreter paths entered with
+seeded conditions read the expected fields for IDs 2, 94, 95 and 96 when all
+14 slots are redirected. The portrait path's unsigned byte check accepts IDs
+2–128; tests cover the adjacent boundary values 1, 2, 128 and 129. The probe
+does not establish actual scene reachability or complete routines. In a separate
+Linux harness, fresh machines for IDs 2, 94, 95 and 96 executed the translated
+palette and job paths, with callbacks observing both redirected literal loads
+and indexed byte reads, plus the job store
+(`char-table-callback-isolation-g_ghfh5f`). This does not cover the native
+portrait path, event-adjacent interpreter fallback or a complete game scene;
+those remain separate requirements for a distributable mod.
+The integrated regression also passed with the same fresh-machine callback
+observations (`char-table-native-isolated-wnw8bc41`).
+See the [character expansion checklist](development/CHARACTER_RACE_EXPANSION_TODO.md#char-1-new-character-definitions).
+
 Strict `metadata14::{Metadata14,Record,Catalog}` separates biased address6e6f50
 from physical6e6f6c..6e7482, retaining93records/1302B/logicalIDs2..94and every
 byte/full-halfword/packed field. Byte02validates against actual parsed116metadata52
