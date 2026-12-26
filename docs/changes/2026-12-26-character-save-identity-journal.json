@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-26",
+  "slug": "character-save-identity-journal",
+  "title": "Track character identities alongside save bytes",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an isolated transactional character-identity journal with explicit unknown provenance, missing or moved identity checks, preimage validation and recoverable copy transitions.",
+    "Document reusing the exact fresh test executable for multiple filters to avoid unnecessary recompilation."
+  ],
+  "validation": [
+    "Eight character identity tests passed in the release recomp binary using synthetic saves; an additional fast harness passed with a stub storage adapter.",
+    "The release binary passed eight character journal tests and seven existing item journal tests using real atomic file writes (char-save-owner-batch-q0qx96uu).",
+    "The same recorded test executable listed both filters directly; a second cargo test had unexpectedly rebuilt it."
+  ],
+  "limitations": [
+    "The journal is not connected to game-save startup, writes, slot switching, copies, backups or restores. Character and item journals need a shared transaction before either is attached as an independent writer; Windows remains unverified."
+  ],
+  "files": [
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/save_character_owners.rs",
+    "crates/recomp/src/save_character_owners_tests.rs",
+    "docs/development/AGENT_QUICKSTART.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

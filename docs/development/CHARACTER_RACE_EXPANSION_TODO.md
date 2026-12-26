@@ -104,6 +104,19 @@ development phase. Native Windows remains unverified.
   copying that startup check alone would leave saves unprotected. Snapshot
   identity already incorporates the selected pack's content, but this does not
   preserve cartridge-save character ownership.
+  - [x] Add an isolated, save-byte-bound character identity journal. It
+    rejects changed, missing and renumbered identities, preserves unknown
+    provenance and recovers interrupted writes and copies. Eight synthetic
+    tests and seven existing item-journal tests passed in the release binary
+    (`char-save-owner-batch-q0qx96uu`); no actual saves were modified.
+  - [ ] Connect the character journal to every save, switch, copy, backup and
+    restore path, and provide explicit handling for unknown provenance. Its
+    checks refuse missing, reassigned or renumbered saved identities. The
+    character and item journals currently use separate locks and records: do
+    not attach both as independent writers to the same save without a shared
+    transaction and recovery protocol. All participating save writers must
+    hold the shared lock; a preimage check alone cannot prevent an external
+    writer from changing the file immediately before replacement.
 
 ## CHAR-2: more clan members
 

@@ -58,6 +58,12 @@ recreate it or pass `CARGO_TARGET_DIR=$PWD/stage/cargo-host`. Docker builds
 don't copy `.cargo/`, so they're unaffected. Packaging defaults that read
 `target/release` must be given the stage path explicitly.
 
+For multiple filters on the same `recomp` test binary, a second `cargo test`
+can rebuild it; its build script watches the crates directory. Build once,
+record the executable path emitted by Cargo and run that exact executable with
+each remaining filter. Do not select an older binary without checking its build
+and source provenance.
+
 - **Never** run `grep -r`, `rg`, `find`, `du` or `ls -R` under `target/` or
   `out/`. `target/validation/units/` has about 4,650 unit folders.
   - Open things by exact path.

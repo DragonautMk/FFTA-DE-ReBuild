@@ -2157,6 +2157,10 @@ Nonempty character identities contribute to snapshot identity even if the guest
 bytes are unchanged. Version 1 and 2 reading and their snapshot behavior remain
 unchanged. Version 3 is not yet emitted by the mod-folder pipeline and does not
 protect cartridge saves or resolve mod dependencies; older executables reject it.
+The character-save ownership journal can compare recorded identities with a
+version 3 pack and recover an interrupted publication, but it is not connected
+to the game's save lifecycle. In particular, it does not yet protect normal
+saves, copies, backups or restores.
 
 ## Evidence
 
