@@ -8,10 +8,12 @@
     "Windows"
   ],
   "changes": [
-    "tools/ffta2/viewer/index.html starts with one pane at full width; Compare opens a second beside it and Close on that one goes back. The browser remembers the last choice; an address with left and right opens both."
+    "tools/ffta2/viewer/index.html starts with one pane at full width; Compare opens a second beside it and Close on that one goes back. The browser remembers the last choice; an address with left and right opens both.",
+    "Maps are shown whole and as wide as their pane by default (Zoom fit), also after resizing the window or opening a second pane, so they no longer need scrolling."
   ],
   "validation": [
-    "Headless Edge: an address with only left shows one pane with Compare; with left and right, two panes with Close on the second."
+    "Headless Edge: an address with only left shows one pane with Compare; with left and right, two panes with Close on the second.",
+    "Headless Edge: FFTA2 map 0035 and FFTA map 0001 side by side, each fitted to its pane with heights drawn."
   ],
   "limitations": [
     "Close and Compare were not clicked in the headless runs; the remembered choice needs a browser that allows local storage for file pages."

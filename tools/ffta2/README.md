@@ -73,8 +73,8 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   shows the other two directions. The table marks the step being shown; **Step** goes one at a time.
 - **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits or maps. Maps show their heights on the picture; **Grid at** moves the
-  grid, which is not exact for every FFTA2 map yet.
+- **Kind** switches to portraits or maps. Maps are shown whole, as wide as the pane (**Zoom** `fit`), with
+  their heights on the picture; **Grid at** moves the grid, which is not exact for every FFTA2 map yet.
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
