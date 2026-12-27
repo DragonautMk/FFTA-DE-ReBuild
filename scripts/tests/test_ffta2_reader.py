@@ -139,7 +139,7 @@ def section(name, body):
 
 class MapTest(unittest.TestCase):
     def synthetic(self):
-        corners = [(0, 0), (4, 0), (4, 2), (0, 2)]
+        corners = [(0, 0), (0, 2), (4, 2), (4, 0)]
         part = b''.join(struct.pack('<hhxxhhxx', x, y, x, y) for x, y in corners) + bytes(12)
         prts = section(b'PRTS', struct.pack('<I', 1) + part)
         panels = bytes([3, 3] + [0] * 10) + bytes(12)
@@ -158,6 +158,25 @@ class MapTest(unittest.TestCase):
         self.assertEqual(game_map.heights(), {'00': ' 3  -'})
         self.assertEqual(set(game_map.sections), {'PRTS', 'PANL', 'ANIM'})
         self.assertEqual(game_map.palettes[0][1], (255, 0, 0))
+
+    def test_panels_are_drawn_from_back_to_front(self):
+        # The file lists the front panel (1, 1) first; drawn last, it covers the back panel (0, 0).
+        corners = [(0, 0), (0, 2), (4, 2), (4, 0)]
+
+        def part(source_x, column, row, group):
+            body = b''.join(struct.pack('<hhxxhhxx', x, y, x + source_x, y) for x, y in corners)
+            return body + bytes([column, row << 2, 6, 0, 31, 1, group, 0, 0, 0, 0, 0])
+
+        prts = section(b'PRTS', struct.pack('<I', 2) + part(0, 1, 1, 19) + part(4, 0, 0, 3))
+        panl = section(b'PANL', bytes([2, 2, 0, 0]) + bytes(12 * 4))
+        texture = bytearray(256 * 2)
+        for row in (0, 1):
+            texture[256 * row:256 * row + 8] = bytes([1, 1, 1, 1, 2, 2, 2, 2])
+        game_map = Map(b'MapData '.ljust(32, b'\0') + prts + panl, bytes(texture), [])
+        self.assertEqual(game_map.picture()[2], bytes([1] * 8))
+        front = game_map.parts[0].info()
+        self.assertEqual((front['panel'], front['order'], front['group']), ([1, 1], 6, 19))
+        self.assertNotIn('target_corners', front)
 
     def test_control(self):
         data = b'MapCtrl '.ljust(20, b'\0') + struct.pack('<HBB', 3006, 1, 2) + bytes(16)

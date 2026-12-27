@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-27 — FFTA2 tools: a reader for your own ROM and a sprite viewer ([record](docs/changes/2026-12-27-ffta2-reader-viewer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: portraits in the reader and the viewer ([record](docs/changes/2026-12-27-ffta2-portraits.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: battle maps in the reader and the viewer ([record](docs/changes/2026-12-27-ffta2-maps.json), [details](docs/changelog/2026-12.md))
+- 2026-12-27 — FFTA2 maps: pieces by panel, drawn back to front, split into two layers in the viewer ([record](docs/changes/2026-12-27-ffta2-map-layers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the rows that the battle zoom adds ([record](docs/changes/2026-12-22-mod-hd-zoom-rows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD pictures in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-layers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-22 — HD window frames and effects in the panels that the wide screen moves ([record](docs/changes/2026-12-22-mod-hd-ui-frames.json), [details](docs/changelog/2026-12.md))

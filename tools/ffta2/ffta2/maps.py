@@ -51,6 +51,11 @@ class Part:
         self.primary = data[p + 51]
         self.fx_index = data[p + 55]
         self.fx = bool(struct.unpack_from('<H', data, p + 56)[0] & 1)
+        # Bytes 48-49: panel column in bits 0-3, row in bits 10-15; bits 4-7 unknown.
+        self.panel = (self.extra[0] & 15, self.extra[1] >> 2)
+        self.order = self.extra[2]
+        self.group = self.extra[6]
+        self.alpha = self.extra[4]
 
     def rects(self):
         (tx0, ty0), (tx1, ty1) = self.target[0], self.target[2]
@@ -59,13 +64,16 @@ class Part:
 
     def info(self):
         target, source = self.rects()
-        value = {'target': list(target), 'source': list(source), 'primary': self.primary}
+        value = {'target': list(target), 'source': list(source), 'panel': list(self.panel), 'order': self.order,
+                 'group': self.group}
+        if self.alpha != 31:
+            value['alpha'] = self.alpha
         if self.fx:
             value['fx'] = self.fx_index
-        if [self.target[1], self.target[3]] != [[target[0] + target[2], target[1]], [target[0], target[1] + target[3]]]:
-            value['target_corners'] = self.target
-        if [self.source[1], self.source[3]] != [[source[0] + source[2], source[1]], [source[0], source[1] + source[3]]]:
-            value['source_corners'] = self.source
+        # Corners are stored top left, bottom left, bottom right, top right; kept only if they are not that.
+        for name, corners, (x, y, w, h) in (('target_corners', self.target, target), ('source_corners', self.source, source)):
+            if corners != [[x, y], [x, y + h], [x + w, y + h], [x + w, y]]:
+                value[name] = corners
         value['extra'] = self.extra.hex()
         return value
 
@@ -86,8 +94,15 @@ class Map:
         self.panels = [panl[4 + PANEL_SIZE * i:4 + PANEL_SIZE * (i + 1)] for i in range(w * h)]
 
     def drawn_parts(self):
-        """Parts in drawing order, as the FFTA2 Editor: the later one covers the earlier. FX parts are left out."""
-        return sorted((p for p in self.parts if not p.fx), key=lambda p: p.primary, reverse=True)
+        """Parts from back to front, so that the later one covers the earlier. FX parts are left out.
+
+        The file lists the panels from front to back (depth x + y goes down) and the parts of one panel from
+        bottom to top, so the panels are reversed and the parts inside a panel keep their order."""
+        panels = {}
+        for p in self.parts:
+            if not p.fx:
+                panels.setdefault(p.panel, []).append(p)
+        return [p for key in reversed(list(panels)) for p in panels[key]]
 
     def bounds(self):
         rects = [p.rects()[0] for p in self.parts if not p.fx] or [(0, 0, 0, 0)]

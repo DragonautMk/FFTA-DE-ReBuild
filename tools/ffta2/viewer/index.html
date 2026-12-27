@@ -93,6 +93,12 @@
           <label><input type="checkbox" class="map-grid" checked> Heights</label>
           <label>Grid at <input type="number" class="map-x" step="8" style="width:5em"> <input type="number" class="map-y" step="2" style="width:5em"></label>
         </div>
+        <div class="row ffta2only map-layers">
+          <label>Show <select class="map-layer"><option value="all">all pieces</option><option value="back">back layer</option><option value="front">front layer</option></select></label>
+          <label>Colour <select class="map-colour"><option value="">none</option><option value="front">front layer</option><option value="depth">depth</option><option value="group">group</option></select></label>
+          <span class="info">Click a piece to move it between back and front.</span>
+        </div>
+        <div class="map-groups row ffta2only"></div>
         <div class="map-info info"></div>
       </div>
     </div>
@@ -278,6 +284,8 @@ class Pane {
     for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
     for (const c of ['.map-palette', '.map-zoom', '.map-front', '.map-grid', '.map-x', '.map-y']) this.q(c).addEventListener('change', () => this.drawMap());
     this.q('.map').addEventListener('mousemove', e => this.hoverMap(e));
+    this.q('.map').addEventListener('click', e => this.clickMap(e));
+    for (const c of ['.map-layer', '.map-colour']) this.q(c).addEventListener('change', () => this.drawMap());
     this.kind = 'sprites';
     this.sizeStage();
   }
@@ -296,7 +304,7 @@ class Pane {
     this.facePalettes = portraits && portraits.palettes || {};
     this.ffta2 = (sprites || portraits || mapsJson).schema.startsWith('ffta2');
     this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
-    this.q('.ffta2only').style.display = this.ffta2 ? '' : 'none';
+    for (const el of this.root.querySelectorAll('.ffta2only')) el.style.display = this.ffta2 ? '' : 'none';
     this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
       + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
@@ -495,7 +503,7 @@ class Pane {
     const e = this.maps[n];
     const load = suffix => loadSheet(this.folder, n + suffix, 'maps');
     if (!this.mapImages.has(n)) this.mapImages.set(n, this.ffta2
-      ? Promise.all([load(''), getJson(this.folder, `data/maps/${n}.json`)]).then(([img, detail]) => ({ back: img, detail }))
+      ? Promise.all([load(''), getJson(this.folder, `data/maps/${n}.json`), load('_texture')]).then(([img, detail, texture]) => ({ back: img, detail, texture }))
       : Promise.all([load('_back'), load('_front')]).then(([back, front]) => ({ back, front })));
     this.mapImage = await this.mapImages.get(n);
     const pal = this.q('.map-palette');
@@ -504,14 +512,15 @@ class Pane {
     if (count) for (let i = 0; i < count; i++) pal.add(new Option(String(i), i));
     else pal.add(new Option('from the picture', -1));
     // Top corner of panel (0, 0) at height 0, in the picture. FFTA: as the game draws its maps.
-    // FFTA2: around (512, 264) in map coordinates; not exact for every map, so it can be moved.
-    const [gx, gy] = this.ffta2 ? [512 - e.position[0], 264 - e.position[1]] : [256, 256];
+    // FFTA2: (512, 256) in map coordinates, where the pieces of each panel start.
+    const [gx, gy] = this.ffta2 ? [512 - e.position[0], 256 - e.position[1]] : [256, 256];
     this.q('.map-x').value = gx; this.q('.map-y').value = gy;
     const g = heightGrid(e), parts = [`${g.width}x${g.rows.length} panels`];
     if (this.mapImage.back) parts.push(`picture ${this.mapImage.back.w}x${this.mapImage.back.h}`);
     if (e.number !== undefined) parts.push(`map #${e.number}`);
     if (this.mapImage.detail) parts.push(`${this.mapImage.detail.parts.length} pieces`);
     this.q('.map-info').textContent = parts.join(', ');
+    this.setupPieces();
     this.drawHeights();
     this.drawMap();
   }
@@ -535,7 +544,8 @@ class Pane {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(paint(img.back, palette || []), 0, 0, c.width, c.height);
+    if (this.pieces) ctx.drawImage(this.drawPieces(palette), 0, 0, c.width, c.height);
+    else ctx.drawImage(paint(img.back, palette || []), 0, 0, c.width, c.height);
     if (img.front && this.q('.map-front').checked) ctx.drawImage(paint(img.front, img.front.palette || []), 0, 0, c.width, c.height);
     if (!this.q('.map-grid').checked) return;
     const g = heightGrid(this.maps[this.mapNumber]), gx = Number(this.q('.map-x').value), gy = Number(this.q('.map-y').value);
@@ -547,6 +557,89 @@ class Pane {
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 16 * z, ty + 8 * z); ctx.lineTo(tx, ty + 16 * z); ctx.lineTo(tx - 16 * z, ty + 8 * z); ctx.closePath(); ctx.stroke();
       ctx.fillStyle = '#ffe070'; ctx.fillText(h, tx, ty + 11 * z);
     }));
+  }
+
+  // ---- FFTA2 pieces: each belongs to a panel; drawn from back to front, they can be split into two layers.
+
+  setupPieces() {
+    const img = this.mapImage, e = this.maps[this.mapNumber];
+    this.pieces = null;
+    const box = this.q('.map-groups');
+    box.innerHTML = '';
+    if (!img.detail || !img.texture || !img.detail.parts[0] || !img.detail.parts[0].panel) return;
+    const [px, py] = e.position, heights = heightGrid(e).rows;
+    const list = img.detail.parts.map((p, i) => ({ ...p, index: i, depth: p.panel[0] + p.panel[1] }));
+    // File order: panels from front to back, parts of a panel bottom to top. Draw panels back to front.
+    const byPanel = new Map();
+    for (const p of list) if (p.fx === undefined) {
+      const key = p.panel.join(',');
+      if (!byPanel.has(key)) byPanel.set(key, []);
+      byPanel.get(key).push(p);
+    }
+    const order = [...byPanel.values()].reverse().flat();
+    // Front: the piece would cover a unit (24x40 above the middle of a panel) standing on a panel behind it.
+    for (const p of order) {
+      const [tx, ty, tw, th] = p.target;
+      p.front = heights.some((row, uy) => row.some((h, ux) => {
+        if (!h || ux + uy >= p.depth) return false;
+        const cx = 512 + 16 * (ux - uy), cy = 256 - 8 * h + 8 * (ux + uy) + 8;
+        return tx < cx + 12 && tx + tw > cx - 12 && ty < cy && ty + th > cy - 40;
+      }));
+    }
+    this.pieces = { order, position: [px, py], hidden: new Set(), moved: new Set(), canvases: new Map() };
+    const groups = new Map();
+    for (const p of order) groups.set(p.group, (groups.get(p.group) || 0) + 1);
+    box.append('Groups: ');
+    for (const [g, count] of [...groups].sort((a, b) => a[0] - b[0])) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="checkbox" checked> ${g} (${count})`;
+      label.firstChild.addEventListener('change', ev => { ev.target.checked ? this.pieces.hidden.delete(g) : this.pieces.hidden.add(g); this.drawMap(); });
+      box.append(label);
+    }
+  }
+
+  isFront(p) { return p.front !== this.pieces.moved.has(p.index); }
+
+  drawPieces(palette) {
+    const P = this.pieces, img = this.mapImage, e = this.maps[this.mapNumber];
+    const key = JSON.stringify(palette ? palette[1] : 0);
+    if (P.textureKey !== key) { P.texture = paint(img.texture, palette || []); P.textureKey = key; }
+    const out = document.createElement('canvas');
+    out.width = e.size[0]; out.height = e.size[1];
+    const ctx = out.getContext('2d'), layer = this.q('.map-layer').value, colour = this.q('.map-colour').value;
+    const maxDepth = Math.max(1, ...P.order.map(p => p.depth));
+    for (const p of P.order) {
+      if (P.hidden.has(p.group)) continue;
+      const front = this.isFront(p);
+      const [sx, sy, sw, sh] = p.source, [tx, ty] = p.target, x = tx - P.position[0], y = ty - P.position[1];
+      ctx.globalAlpha = layer === 'all' || (layer === 'front') === front ? 1 : 0.15;
+      let piece = P.texture;
+      let fill = null;
+      if (colour === 'front' && front) fill = 'rgba(255,0,200,0.45)';
+      else if (colour === 'depth') fill = `hsla(${(p.depth / maxDepth) * 280},90%,50%,0.45)`;
+      else if (colour === 'group') fill = `hsla(${(p.group * 67) % 360},90%,50%,0.45)`;
+      if (fill) {
+        const t = document.createElement('canvas');
+        t.width = sw; t.height = sh;
+        const tc = t.getContext('2d');
+        tc.drawImage(P.texture, sx, sy, sw, sh, 0, 0, sw, sh);
+        tc.globalCompositeOperation = 'source-atop'; tc.fillStyle = fill; tc.fillRect(0, 0, sw, sh);
+        ctx.drawImage(t, x, y);
+      } else ctx.drawImage(piece, sx, sy, sw, sh, x, y, sw, sh);
+    }
+    ctx.globalAlpha = 1;
+    return out;
+  }
+
+  pieceAt(px, py) {
+    const P = this.pieces, img = this.mapImage;
+    for (const p of [...P.order].reverse()) {
+      if (P.hidden.has(p.group)) continue;
+      const [sx, sy, sw, sh] = p.source, x = px + P.position[0] - p.target[0], y = py + P.position[1] - p.target[1];
+      if (x < 0 || y < 0 || x >= sw || y >= sh) continue;
+      if (img.texture.index[(sy + y) * img.texture.w + sx + x]) return p;
+    }
+    return null;
   }
 
   // "fit": the whole picture as wide as the pane, so that it never needs scrolling.
@@ -562,7 +655,18 @@ class Pane {
     const z = this.mapZoom(), r = e.target.getBoundingClientRect();
     const px = Math.floor((e.clientX - r.left) / z), py = Math.floor((e.clientY - r.top) / z);
     const base = this.q('.map-info').textContent.split(' | ')[0];
-    this.q('.map-info').textContent = `${base} | pixel ${px}, ${py}`;
+    const p = this.pieces && this.pieceAt(px, py);
+    const what = p ? ` | piece ${p.index}: panel ${p.panel.join(',')}, order ${p.order}, group ${p.group}, ${this.isFront(p) ? 'front' : 'back'}` : '';
+    this.q('.map-info').textContent = `${base} | pixel ${px}, ${py}${what}`;
+  }
+
+  clickMap(e) {
+    if (!this.pieces) return;
+    const z = this.mapZoom(), r = e.target.getBoundingClientRect();
+    const p = this.pieceAt(Math.floor((e.clientX - r.left) / z), Math.floor((e.clientY - r.top) / z));
+    if (!p) return;
+    this.pieces.moved.has(p.index) ? this.pieces.moved.delete(p.index) : this.pieces.moved.add(p.index);
+    this.drawMap();
   }
 
   async tick(dt) {
@@ -652,7 +756,7 @@ setSplit(params.has('left') ? params.has('right') : remembered === '1');
   if (kind) panes[i].setKind(kind);
   const pick = params.get(side + '_sprite') || params.get('sprite');
   if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y']) {
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour']) {
     const value = params.get(`${side}_${key}`) || params.get(key);
     if (!value) continue;
     const el = panes[i].q('.' + key);

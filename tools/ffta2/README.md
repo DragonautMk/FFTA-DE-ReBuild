@@ -51,13 +51,17 @@ keep everything else so that nothing is lost:
 - **Portraits.** FFTA2 keeps a face as a packed texture plus rectangles that put it together; the PNG is
   the face put together, and `pieces` keep the `source` and `target` rectangles (`x`, `y` up from the
   bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47.
-- **Maps.** The picture is put together from `pieces` (`target` and `source` rectangles), as the FFTA2 Editor
-  does; pieces marked `fx` are left out. `heights` are written like in `ffta-maps-1`, `-` where there is no
+- **Maps.** The picture is put together from `pieces` (`target` and `source` rectangles); pieces marked `fx`
+  are left out. Each piece belongs to a `panel` (`x`, `y`). The file lists the panels from front to back and
+  the pieces of a panel from bottom to top (`order`), so the picture is drawn with the panels reversed. A
+  `group` (byte 6) gathers pieces that the game can switch or animate, listed in the `ANIM` section: on
+  Adventurer's Rest the stone posts and the boulders under them are such groups, the ground is one large
+  group. `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
   panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
   is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
-  height `h` is near `(512 + 16(x - y), 264 - 8h + 8(x + y))` in map coordinates, where `position` is the
-  picture's top left. Map numbers are the game's (`3006` is Adventurer's Rest).
+  height `h` is at `(512 + 16(x - y), 256 - 8h + 8(x + y))` in map coordinates, where `position` is the
+  picture's top left: the pieces of each panel start there. Map numbers are the game's (`3006` is Adventurer's Rest).
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
@@ -74,7 +78,11 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
   mean.
 - **Kind** switches to portraits or maps. Maps are shown whole, as wide as the pane (**Zoom** `fit`), with
-  their heights on the picture; **Grid at** moves the grid, which is not exact for every FFTA2 map yet.
+  their heights on the picture; **Grid at** moves the grid.
+- FFTA2 maps are drawn from their pieces, which split into FFTA's two layers: a piece goes to the **front
+  layer** if it would cover a unit standing on a panel behind it. **Show** draws one layer, **Colour** marks
+  the front layer, the depth of the panels or the groups, and a click moves a piece to the other layer.
+  **Groups** switch objects on and off, such as the posts or the boulders under them.
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
@@ -91,7 +99,8 @@ through a local web server, or for `file://` addresses when started with `--allo
   - all 12 bytes of the panel under the mouse;
   - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
     Adventurer's Rest.
-- **Exact place of the panel grid** on each FFTA2 map picture (now near `(512, 264)` and moved by hand).
+- **Layers:** keep the pieces moved by hand, and pass the two layers to the converter. Find out which groups
+  the game shows at the start (from `ANIM`) and what bits 4-7 of byte 0 mean.
 - **Not read yet:** texts, game data (jobs, abilities, items), music; the map sections ANIM, TEX and PLTT and
   the FX pieces.
 
