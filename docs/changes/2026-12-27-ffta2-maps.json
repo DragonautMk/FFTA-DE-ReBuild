@@ -18,7 +18,8 @@
     "New tests of a synthetic map and MapCtrl entry; the 12 tests of scripts/tests/test_ffta2_reader.py passed. Viewer in headless Edge: FFTA2 map 0035 beside the same map in a mod."
   ],
   "limitations": [
-    "The place of the panel grid on the picture is near (512, 264) in map coordinates but not exact for every map; FX pieces, the ANIM, TEX and PLTT sections and most panel bytes are kept without being understood."
+    "The place of the panel grid on the picture is near (512, 264) in map coordinates but not exact for every map; FX pieces, the ANIM, TEX and PLTT sections and most panel bytes are kept without being understood.",
+    "tools/ffta2/README.md lists what is still to do: the converter, viewer views of the unknown panel bytes, the exact place of the grid, and data not read yet."
   ],
   "files": [
     "tools/ffta2/ffta2/maps.py",

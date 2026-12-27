@@ -80,6 +80,20 @@ output of `recomp assets export` to compare with FFTA. Nothing leaves your compu
 `index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this
 through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
+## To do
+
+- **Converter** (`convert.py`): FFTA2 sprites, portraits and maps within FFTA's limits, with a preview.
+- **Panel bytes in the viewer**, to find out what the unknown ones mean:
+  - a selector that shows one panel byte (b01 to b09) on the map and in the table instead of the height;
+  - a bit mode for the bytes that look like flags (b02, b04, b08, b09): panels where one chosen bit is set;
+  - b08 and b09 drawn as lines on the sides of the panel, in case they are walls or edges per direction;
+  - all 12 bytes of the panel under the mouse;
+  - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
+    Adventurer's Rest.
+- **Exact place of the panel grid** on each FFTA2 map picture (now near `(512, 264)` and moved by hand).
+- **Not read yet:** texts, game data (jobs, abilities, items), music; the map sections ANIM, TEX and PLTT and
+  the FX pieces.
+
 ## Credits
 
 The ROM layouts (archive, unit sprites) follow Rurusachi's
