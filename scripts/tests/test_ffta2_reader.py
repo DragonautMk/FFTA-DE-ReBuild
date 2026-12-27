@@ -1,0 +1,120 @@
+"""Tests of tools/ffta2 with small synthetic data; no ROM is needed or included."""
+import struct
+import sys
+import unittest
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
+
+from ffta2 import png  # noqa: E402
+from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
+from ffta2.units import UnitSprite  # noqa: E402
+
+
+def literal_lz10(data):
+    """LZ10 that only uses literals."""
+    out = bytearray(struct.pack('<I', 0x10 | len(data) << 8))
+    for i in range(0, len(data), 8):
+        out += b'\0' + data[i:i + 8]
+    return bytes(out)
+
+
+def padded(data, align=16):
+    return data + bytes(-len(data) % align)
+
+
+class Lz10Test(unittest.TestCase):
+    def test_literals_and_back_reference(self):
+        data = b'\x10\x09\x00\x00' + b'\x10ABC' + b'\x30\x02'
+        self.assertEqual(lz10(data), (b'ABCABCABC', 10))
+
+    def test_literal_encoder_round_trip(self):
+        self.assertEqual(lz10(literal_lz10(b'0123456789abcdef!'))[0], b'0123456789abcdef!')
+
+    def test_refuses_other_compression(self):
+        with self.assertRaises(ValueError):
+            lz10(b'\x11\x04\x00\x00abcd')
+
+
+class ContainerTest(unittest.TestCase):
+    def test_nitrofs_root_file(self):
+        image = bytearray(0x400)
+        struct.pack_into('<4I', image, 0x40, 0x200, 0x20, 0x240, 8)
+        struct.pack_into('<IHH', image, 0x200, 8, 0, 1)
+        image[0x208:0x210] = b'\x05a.bin\x00'
+        struct.pack_into('<2I', image, 0x240, 0x300, 0x304)
+        image[0x300:0x304] = b'data'
+        image[0:12] = b'TEST'.ljust(12, b'\0')
+        image[12:16] = b'ABCD'
+        nds = Nds(bytes(image))
+        self.assertEqual((nds.title, nds.game_code), ('TEST', 'ABCD'))
+        self.assertEqual(nds.file('a.bin'), b'data')
+
+    def test_archive_single_file(self):
+        name = 'char/rom/pak/Test.pak'
+        slots = 1024
+        idx = bytearray(8 + 9 * slots)
+        struct.pack_into('<I', idx, 0, slots)
+        offset, size = 32, 8
+        a = offset // 2 | (size // 4 & 0x3F) << 26
+        struct.pack_into('<II', idx, 8 + 9 * name_hash(name), a, size // 4 >> 6)
+        binary = bytes(32) + b'12345678'
+        self.assertEqual(Archive(bytes(idx), binary).get(name), b'12345678')
+
+    def test_idx_pak_with_empty_number(self):
+        pak = b'A' * 32 + b'B' * 32
+        words = [0, 2 * 32 + 7, 2 * 32, 2 * 64 + 7]
+        idx = b'\0\0\0\0' + b''.join(struct.pack('<IH', w, 0) for w in words)
+        self.assertEqual(idx_pak(idx, pak), [b'A' * 32, None, b'B' * 32])
+
+
+class PngTest(unittest.TestCase):
+    def test_indexed(self):
+        data = png.indexed(2, 1, [0, 1], [(0, 0, 0), (255, 0, 0)])
+        self.assertTrue(data.startswith(b'\x89PNG\r\n\x1a\n'))
+        width, height, depth, kind = struct.unpack('>IIBB', data[16:26])
+        self.assertEqual((width, height, depth, kind), (2, 1, 8, 3))
+        start = data.index(b'IDAT') + 4
+        length = struct.unpack('>I', data[start - 8:start - 4])[0]
+        self.assertEqual(zlib.decompress(data[start:start + length]), b'\0\0\1')
+
+
+def synthetic_unit():
+    """One 2x4 frame at (-2, -4), a 32-colour palette and one action with one mirrored step."""
+    layout = struct.pack('<HHI', 8, 0, 0) + struct.pack('<I4h', 1, -2, -4, 2, 4)
+    palette = struct.pack('<32H', *([0] + [31] + [31 << 5] + [0] * 29))
+    action = struct.pack('<Hh', 1, 0) + struct.pack('<hhhBBhhhh', 1, 5, 0, 3, 0, 0, 0, 0, 0)
+    values = [(0xFF, layout), (0xF0, palette), (0x0100, action)]
+    header_size = 32
+    nodes, body = bytearray(), bytearray()
+    for i, (key, value) in enumerate(values):
+        offset = header_size + len(body)
+        left, right = (1, 2) if i == 0 else (-1, -1)
+        nodes += struct.pack('<hHhh', key if key < 0x8000 else key - 0x10000, offset // 16, left, right)
+        body += padded(b'\0\0\3\0' + literal_lz10(value))
+    sst = bytes(nodes.ljust(header_size, b'\0') + body)
+    cg = literal_lz10(bytes([0, 225, 226, 0, 225, 225, 0, 0]))
+    return UnitSprite(sst, cg)
+
+
+class UnitSpriteTest(unittest.TestCase):
+    def test_sheet(self):
+        unit = synthetic_unit()
+        width, height, pixels, info = unit.sheet()
+        self.assertEqual((width, height), (32, 4))
+        self.assertEqual(info['frame_size'], [2, 4])
+        self.assertEqual(info['origin'], [2, 4])
+        self.assertEqual(info['colors'], 32)
+        self.assertEqual(info['palettes'][0][:3], ['#000000', '#ff0000', '#00ff00'])
+        self.assertEqual([pixels[y * width:y * width + 2] for y in range(4)],
+                         [bytes([0, 225]), bytes([226, 0]), bytes([225, 225]), bytes([0, 0])])
+        self.assertEqual(unit.png_palette()[225], (255, 0, 0))
+
+    def test_animations(self):
+        self.assertEqual(synthetic_unit().animations(),
+                         {'01': {'front': [{'frame': 0, 'time': 5, 'flip': 'x', 'x00': 1, 'flags': 3}]}})
+
+
+if __name__ == '__main__':
+    unittest.main()

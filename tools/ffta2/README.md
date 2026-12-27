@@ -1,0 +1,53 @@
+# FFTA2 tools
+
+Tools that take content from **your own copy** of Final Fantasy Tactics A2 (Nintendo DS) and bring it to
+DE-ReBuild. The repository holds only the tools: what they read from a ROM stays on your computer
+(`raw/` and `converted/` are ignored by Git), and mods made with them can ask players to read their own ROM
+instead of shipping FFTA2's pictures.
+
+| Tool | Does | Status |
+|---|---|---|
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites and animations |
+| `viewer/` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations | Planned |
+| `convert.py` | Turns `raw/` into mod files within FFTA's limits, with a preview of what changed | Planned |
+
+Only the Python standard library is needed.
+
+## Read the ROM
+
+Dump the cartridge you own to a `.nds` file, then:
+
+```bash
+python3 tools/ffta2/read.py path/to/ffta2.nds
+```
+
+Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to be the same in other regions.
+
+### What is in `raw/`
+
+| File | Schema | Content |
+|---|---|---|
+| `rom.json` | `ffta2-raw-1` | Title, game code and SHA-1 of the ROM that was read; what was read |
+| `graphics/sprites/NNNN.png` | | Every frame of unit sprite `NNNN`, 16 in a row, in cells of the same size |
+| `data/sprites.json` | `ffta2-sprites-1` | For each sheet: `frames`, `frame_size`, `origin` (the point on the unit's place), `palettes` |
+| `data/animations/NNNN.json` | `ffta2-animations-1` | For each action: the steps of each view |
+
+The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
+keep everything else so that nothing is lost:
+
+- **Sprites.** The pixels keep their original numbers. With 32 colours these are 224 to 255 (0 is
+  transparent), and `first_index` says so; `palettes[0]` is the one in the PNG, the others are FFTA2's
+  versions for status effects. `pieces` are the rectangles the DS draws, `boxes` the part of each cell a
+  frame uses.
+- **Animations.** An action has `front` and `back`, mirrored for the other two directions as in FFTA, and
+  `front_2`, `back_2` and so on for further layers. A step has `frame`, `time` in sixtieths of a second and
+  `flip`. Fields not understood yet are named after their place in the 16-byte step (`x00`, `flags`, `x04`,
+  `x08`, `x0a`, `x0c`, `x0e`); a missing one is 0. Action numbers are FFTA2's, not FFTA's.
+
+Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo.
+
+## Credits
+
+The ROM layouts (archive, unit sprites) follow Rurusachi's
+[FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor) (MIT). Final Fantasy Tactics A2 and its content
+belong to Square Enix.

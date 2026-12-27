@@ -1,0 +1,5 @@
+# Output of the tools: data read from a ROM, never committed.
+/raw/
+/converted/
+*.nds
+__pycache__/

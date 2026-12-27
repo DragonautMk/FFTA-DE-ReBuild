@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FFTA / FFTA2 sprite viewer</title>
+<style>
+  :root { color-scheme: dark; --bg: #1d1f24; --panel: #272a31; --line: #3a3e47; --text: #d8dae0; --dim: #8a8f9a; --hi: #f0c060; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  header { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; }
+  header span { color: var(--dim); }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-width: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .status { color: var(--dim); }
+  .top { display: grid; grid-template-columns: 220px 1fr; gap: 8px; }
+  select, input, button { background: #1b1d22; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font: inherit; }
+  button { cursor: pointer; }
+  .list { width: 100%; height: 340px; }
+  canvas { image-rendering: pixelated; display: block; }
+  .stage { background: #4a5060; border-radius: 4px; }
+  .sheetbox { overflow: auto; max-height: 420px; margin-top: 8px; border: 1px solid var(--line); }
+  .steps { overflow: auto; max-height: 260px; margin-top: 8px; }
+  table { border-collapse: collapse; font: 12px/1.3 ui-monospace, monospace; }
+  td, th { padding: 1px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--dim); position: sticky; top: 0; background: var(--panel); }
+  tr.now td { background: #4b4128; color: var(--hi); }
+  .info { color: var(--dim); font-size: 12px; }
+  label { color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sprite viewer</h1>
+  <span>Open a folder on each side: <code>tools/ffta2/raw</code>, <code>tools/ffta2/converted</code> or the output of
+    <code>recomp assets export</code>. Nothing leaves your computer.</span>
+</header>
+<main id="panes"></main>
+
+<template id="pane">
+  <section class="pane">
+    <div class="row">
+      <input type="file" class="folder" webkitdirectory directory>
+      <span class="status">No folder open.</span>
+    </div>
+    <div class="top">
+      <div>
+        <input class="filter" placeholder="Filter: number or name" style="width:100%;margin-bottom:4px">
+        <select class="list" size="20"></select>
+      </div>
+      <div>
+        <div class="row">
+          <label>Action <select class="action"></select></label>
+          <label>View <select class="view">
+            <option value="front">front</option><option value="back">back</option>
+            <option value="front/m">front, mirrored</option><option value="back/m">back, mirrored</option>
+          </select></label>
+          <label>Palette <select class="palette"></select></label>
+          <label>Zoom <select class="zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        </div>
+        <div class="row">
+          <button class="play">Pause</button>
+          <button class="prev">&lt; Step</button>
+          <button class="next">Step &gt;</button>
+          <label>Speed <select class="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+          <label class="ffta2only"><input type="checkbox" class="offset"> Use x0c, x0e as offset</label>
+        </div>
+        <canvas class="stage"></canvas>
+        <div class="info"></div>
+      </div>
+    </div>
+    <div class="steps"></div>
+    <div class="sheetbox"><canvas class="sheet"></canvas></div>
+  </section>
+</template>
+
+<script>
+'use strict';
+
+const VIEW_W = 160, VIEW_H = 160, ANCHOR = [80, 128];
+
+// ------------------------------------------------------------------ files
+
+function folderFromFiles(fileList) {
+  const files = new Map();
+  for (const f of fileList) files.set(f.webkitRelativePath.split('/').slice(1).join('/'), f);
+  const name = fileList.length ? fileList[0].webkitRelativePath.split('/')[0] : '';
+  return { name, async get(path) { const f = files.get(path); return f ? f.arrayBuffer() : null; } };
+}
+
+function folderFromUrl(base) {
+  base = base.replace(/\/?$/, '/');
+  return { name: base, get(path) {
+    return new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', base + path);
+      xhr.responseType = 'arraybuffer';
+      xhr.onload = () => resolve(xhr.status === 200 || (xhr.status === 0 && xhr.response && xhr.response.byteLength) ? xhr.response : null);
+      xhr.onerror = () => resolve(null);
+      xhr.send();
+    });
+  } };
+}
+
+async function getJson(folder, path) {
+  const buf = await folder.get(path);
+  return buf ? JSON.parse(new TextDecoder().decode(buf)) : null;
+}
+
+// ------------------------------------------------------------------ PNG (indexed, so that palettes can change)
+
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function decodePng(buf) {
+  const d = new Uint8Array(buf), v = new DataView(buf);
+  let p = 8, w = 0, h = 0, depth = 0, type = 0, interlace = 0, plte = null, trns = null;
+  const parts = [];
+  while (p < d.length) {
+    const len = v.getUint32(p), kind = String.fromCharCode(...d.subarray(p + 4, p + 8));
+    const body = d.subarray(p + 8, p + 8 + len);
+    if (kind === 'IHDR') { w = v.getUint32(p + 8); h = v.getUint32(p + 12); depth = d[p + 16]; type = d[p + 17]; interlace = d[p + 20]; }
+    else if (kind === 'PLTE') plte = body;
+    else if (kind === 'tRNS') trns = body;
+    else if (kind === 'IDAT') parts.push(body);
+    else if (kind === 'IEND') break;
+    p += 12 + len;
+  }
+  if (type !== 3 || interlace) return null;  // not indexed: shown through the browser instead
+  const all = new Uint8Array(parts.reduce((n, a) => n + a.length, 0));
+  parts.reduce((o, a) => (all.set(a, o), o + a.length), 0);
+  const raw = await inflate(all);
+  const stride = Math.ceil(w * depth / 8), rows = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x ? rows[dst + x - 1] : 0, b = y ? rows[dst - stride + x] : 0, c = x && y ? rows[dst - stride + x - 1] : 0;
+      let val = raw[src + x];
+      if (f === 1) val += a;
+      else if (f === 2) val += b;
+      else if (f === 3) val += (a + b) >> 1;
+      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); val += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      rows[dst + x] = val;
+    }
+  }
+  const index = new Uint8Array(w * h), per = 8 / depth, mask = (1 << depth) - 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const byte = rows[y * stride + Math.floor(x / per)];
+    index[y * w + x] = depth === 8 ? byte : (byte >> ((per - 1 - x % per) * depth)) & mask;
+  }
+  const palette = [];
+  for (let i = 0; i < 256; i++) palette.push(plte && i * 3 < plte.length
+    ? [plte[i * 3], plte[i * 3 + 1], plte[i * 3 + 2], trns && i < trns.length ? trns[i] : 255] : [255, 0, 255, 255]);
+  return { w, h, index, palette };
+}
+
+async function loadSheet(folder, number) {
+  const buf = await folder.get(`graphics/sprites/${number}.png`);
+  if (!buf) return null;
+  const png = await decodePng(buf);
+  if (png) return png;
+  const bitmap = await createImageBitmap(new Blob([buf]));
+  return { w: bitmap.width, h: bitmap.height, bitmap };
+}
+
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+
+// In ffta-sprites-1 sheets, index 16 (dark purple) marks places that the original frames do not use.
+const UNUSED_MARK = 16;
+
+function paint(sheet, palette, hidden = -1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = sheet.w; canvas.height = sheet.h;
+  const ctx = canvas.getContext('2d');
+  if (sheet.bitmap) { ctx.drawImage(sheet.bitmap, 0, 0); return canvas; }
+  const img = ctx.createImageData(sheet.w, sheet.h);
+  for (let i = 0; i < sheet.index.length; i++) {
+    const c = palette[sheet.index[i]];
+    img.data.set(sheet.index[i] === 0 || sheet.index[i] === hidden ? [0, 0, 0, 0] : c, i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+// ------------------------------------------------------------------ animations
+
+const isView = (k, v) => Array.isArray(v);
+
+function resolveAction(actions, id, seen = new Set()) {
+  const a = actions[id];
+  if (!a) return null;
+  if (a.same_as && !seen.has(id)) { seen.add(id); return resolveAction(actions, a.same_as, seen); }
+  return a;
+}
+
+function layersOf(action, base) {
+  return ['', '_2', '_3'].map(s => base + s).filter(k => Array.isArray(action[k])).map(k => ({ name: k, steps: action[k] }));
+}
+
+function stateAt(steps, t, useOffset) {
+  const s = { frame: null, at: [0, 0], flip: '', hide: false, sheet: null, step: -1, start: 0 };
+  let start = 0;
+  for (let i = 0; i < steps.length; i++) {
+    if (start > t && i > 0) break;
+    const st = steps[i];
+    if ('frame' in st) { s.frame = st.frame; s.flip = st.flip || ''; s.sheet = st.sheet || null; s.hide = false; }
+    if (st.at) s.at = st.at;
+    if (useOffset) s.at = [st.x0c || 0, st.x0e || 0];
+    if (st.turn) s.flip = st.turn;
+    if (st.hide) s.hide = true;
+    s.step = i; s.start = start;
+    start += st.time || 1;
+  }
+  return s;
+}
+
+// Object keys such as "10" come before "01" in JavaScript, so order them by number.
+const byNumber = obj => Object.keys(obj).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+const total = steps => steps.reduce((n, s) => n + (s.time || 1), 0);
+
+// ------------------------------------------------------------------ pane
+
+class Pane {
+  constructor(root) {
+    this.root = root;
+    this.q = sel => root.querySelector(sel);
+    this.sheets = new Map();
+    this.t = 0; this.playing = true;
+    this.q('.folder').addEventListener('change', e => this.open(folderFromFiles(e.target.files)));
+    this.q('.filter').addEventListener('input', () => this.fillList());
+    this.q('.list').addEventListener('change', () => this.select(this.q('.list').value));
+    for (const c of ['.action', '.view', '.offset']) this.q(c).addEventListener('change', () => { this.t = 0; this.drawSteps(); });
+    this.q('.palette').addEventListener('change', () => { this.painted = new Map(); this.drawSheet(); });
+    this.q('.zoom').addEventListener('change', () => { this.sizeStage(); this.drawSheet(); });
+    this.q('.play').addEventListener('click', () => { this.playing = !this.playing; this.q('.play').textContent = this.playing ? 'Pause' : 'Play'; });
+    this.q('.prev').addEventListener('click', () => this.stepBy(-1));
+    this.q('.next').addEventListener('click', () => this.stepBy(1));
+    this.q('.sheet').addEventListener('click', e => this.pickFrame(e));
+    this.sizeStage();
+  }
+
+  async open(folder) {
+    this.folder = folder;
+    this.sheets = new Map();
+    const sprites = await getJson(folder, 'data/sprites.json');
+    if (!sprites) { this.q('.status').textContent = `${folder.name}: no data/sprites.json`; return; }
+    this.schema = sprites.schema;
+    this.entries = sprites.sprites;
+    this.ffta2 = this.schema.startsWith('ffta2');
+    this.q('.ffta2only').style.display = this.ffta2 ? '' : 'none';
+    const rom = await getJson(folder, 'rom.json');
+    this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, ${this.schema}`
+      + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+    this.fillList();
+  }
+
+  label(n) {
+    const e = this.entries[n];
+    return `${n}  ${(e.used_by || []).slice(0, 3).join(', ')}${e.used_by && e.used_by.length > 3 ? ', ...' : ''}  (${e.frames})`;
+  }
+
+  fillList() {
+    if (!this.entries) return;
+    const f = this.q('.filter').value.toLowerCase(), list = this.q('.list');
+    list.innerHTML = '';
+    for (const n of byNumber(this.entries)) {
+      const text = this.label(n);
+      if (f && !text.toLowerCase().includes(f)) continue;
+      list.add(new Option(text, n));
+    }
+  }
+
+  async sheet(n) {
+    if (!this.sheets.has(n)) this.sheets.set(n, loadSheet(this.folder, n));
+    return this.sheets.get(n);
+  }
+
+  async select(n) {
+    this.number = n; this.entry = this.entries[n];
+    this.painted = new Map();
+    this.anims = (await getJson(this.folder, `data/animations/${n}.json`)) || { actions: {} };
+    this.current = await this.sheet(n);
+    const pal = this.q('.palette');
+    pal.innerHTML = '';
+    const count = this.entry.palettes ? this.entry.palettes.length : 0;
+    if (count) for (let i = 0; i < count; i++) pal.add(new Option(i === 0 ? '0 (normal)' : String(i), i));
+    else pal.add(new Option('from the sheet', -1));
+    const act = this.q('.action'), keep = act.value;
+    act.innerHTML = '';
+    for (const id of byNumber(this.anims.actions)) {
+      const a = this.anims.actions[id], r = resolveAction(this.anims.actions, id);
+      const views = r ? Object.keys(r).filter(k => isView(k, r[k])).length : 0;
+      act.add(new Option(`${id}${a.shows ? ' ' + a.shows : ''}${a.same_as ? ' = ' + a.same_as : ''}${views ? '' : ' (empty)'}`, id));
+    }
+    if ([...act.options].some(o => o.value === keep)) act.value = keep;
+    this.t = 0;
+    const e = this.entry;
+    this.q('.info').textContent = `${e.frames} frames of ${e.frame_size.join('x')}, origin ${e.origin.join(', ')}`
+      + (e.colors ? `, ${e.colors} colours from index ${e.first_index}` : '') + (e.palette ? `, palette ${e.palette}` : '');
+    this.drawSheet(); this.drawSteps();
+  }
+
+  palette() {
+    const k = Number(this.q('.palette').value);
+    const base = this.current && this.current.palette ? this.current.palette.map(c => c.slice()) : [];
+    if (k >= 0 && this.entry.palettes) this.entry.palettes[k].forEach((h, i) => { base[this.entry.first_index + i] = [...hexRgb(h), 255]; });
+    return base;
+  }
+
+  async painted_(n, stage = false) {
+    const key = n + (stage ? '/stage' : '');
+    if (!this.painted.has(key)) {
+      const s = await this.sheet(n);
+      const hidden = stage && !this.ffta2 ? UNUSED_MARK : -1;
+      this.painted.set(key, s ? paint(s, n === this.number ? this.palette() : s.palette || [], hidden) : null);
+    }
+    return this.painted.get(key);
+  }
+
+  sizeStage() {
+    const z = Number(this.q('.zoom').value), c = this.q('.stage');
+    c.width = VIEW_W * z; c.height = VIEW_H * z;
+  }
+
+  action() { return this.anims ? resolveAction(this.anims.actions, this.q('.action').value) : null; }
+  layers() {
+    const a = this.action();
+    return a ? layersOf(a, this.q('.view').value.split('/')[0]) : [];
+  }
+
+  stepBy(dir) {
+    this.playing = false; this.q('.play').textContent = 'Play';
+    const layers = this.layers();
+    if (!layers.length) return;
+    const steps = layers[0].steps, now = stateAt(steps, this.t, false).step;
+    const i = Math.max(0, Math.min(steps.length - 1, now + dir));
+    this.t = steps.slice(0, i).reduce((n, s) => n + (s.time || 1), 0);
+  }
+
+  drawSteps() {
+    const box = this.q('.steps'), layers = this.layers();
+    if (!layers.length) { box.innerHTML = '<p class="info">This view has no steps.</p>'; return; }
+    const keys = [];
+    for (const l of layers) for (const s of l.steps) for (const k of Object.keys(s)) if (!keys.includes(k)) keys.push(k);
+    let html = '<table><tr><th>layer</th><th>#</th><th>start</th>' + keys.map(k => `<th>${k}</th>`).join('') + '</tr>';
+    for (const l of layers) {
+      let start = 0;
+      l.steps.forEach((s, i) => {
+        html += `<tr data-layer="${l.name}" data-step="${i}"><td>${l.name}</td><td>${i}</td><td>${start}</td>`
+          + keys.map(k => `<td>${k in s ? JSON.stringify(s[k]) : ''}</td>`).join('') + '</tr>';
+        start += s.time || 1;
+      });
+    }
+    box.innerHTML = html + '</table>';
+  }
+
+  async drawSheet() {
+    const c = this.q('.sheet');
+    if (!this.current) return;
+    const img = await this.painted_(this.number), z = Number(this.q('.zoom').value);
+    const [fw, fh] = this.entry.frame_size;
+    c.width = this.current.w * z; c.height = this.current.h * z;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '10px monospace';
+    const per = Math.max(1, Math.floor(this.current.w / fw));
+    for (let i = 0; i < this.entry.frames; i++) {
+      const x = (i % per) * fw * z, y = Math.floor(i / per) * fh * z;
+      ctx.strokeRect(x + 0.5, y + 0.5, fw * z - 1, fh * z - 1);
+      ctx.fillText(i, x + 2, y + 10);
+    }
+    this.sheetDrawn = { per, fw, fh, z };
+  }
+
+  pickFrame(e) {
+    if (!this.sheetDrawn) return;
+    const { per, fw, fh, z } = this.sheetDrawn, r = e.target.getBoundingClientRect();
+    const i = Math.floor((e.clientY - r.top) / (fh * z)) * per + Math.floor((e.clientX - r.left) / (fw * z));
+    const uses = [];
+    for (const [id] of Object.entries(this.anims.actions)) {
+      const a = resolveAction(this.anims.actions, id);
+      if (a && Object.entries(a).some(([k, v]) => isView(k, v) && v.some(s => s.frame === i && !s.sheet))) uses.push(id);
+    }
+    this.q('.info').textContent = `Frame ${i}: used by actions ${uses.join(', ') || 'none'}`;
+  }
+
+  async tick(dt) {
+    if (!this.entry) return;
+    const layers = this.layers(), useOffset = this.ffta2 && this.q('.offset').checked;
+    const length = Math.max(1, ...layers.map(l => total(l.steps)));
+    if (this.playing) this.t = (this.t + dt * 60 / 1000 * Number(this.q('.speed').value)) % length;
+    const c = this.q('.stage'), ctx = c.getContext('2d'), z = Number(this.q('.zoom').value);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.scale(z, z);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(ANCHOR[0] - 16, ANCHOR[1]); ctx.lineTo(ANCHOR[0], ANCHOR[1] - 8); ctx.lineTo(ANCHOR[0] + 16, ANCHOR[1]);
+    ctx.lineTo(ANCHOR[0], ANCHOR[1] + 8); ctx.closePath(); ctx.stroke();
+    if (this.q('.view').value.endsWith('/m')) { ctx.translate(2 * ANCHOR[0], 0); ctx.scale(-1, 1); }
+    const now = [];
+    for (const l of layers) {
+      const s = stateAt(l.steps, this.t, useOffset);
+      now.push([l.name, s.step]);
+      if (s.hide || s.frame === null) continue;
+      const number = s.sheet || this.number, entry = this.entries[number] || this.entry;
+      const img = await this.painted_(number, true);
+      if (!img) continue;
+      const [fw, fh] = entry.frame_size, [ox, oy] = entry.origin, per = Math.max(1, Math.floor(img.width / fw));
+      const sx = (s.frame % per) * fw, sy = Math.floor(s.frame / per) * fh;
+      ctx.save();
+      ctx.translate(ANCHOR[0] + s.at[0], ANCHOR[1] + s.at[1]);
+      if (s.flip.includes('x')) ctx.scale(-1, 1);
+      if (s.flip.includes('y')) ctx.scale(1, -1);
+      ctx.drawImage(img, sx, sy, fw, fh, -ox, -oy, fw, fh);
+      ctx.restore();
+    }
+    const key = JSON.stringify(now);
+    if (key !== this.lastNow) {
+      this.lastNow = key;
+      for (const tr of this.q('.steps').querySelectorAll('tr.now')) tr.classList.remove('now');
+      for (const [layer, step] of now) {
+        const tr = this.q(`.steps tr[data-layer="${layer}"][data-step="${step}"]`);
+        if (tr) tr.classList.add('now');
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ start
+
+const panes = [0, 1].map(() => {
+  const node = document.getElementById('pane').content.firstElementChild.cloneNode(true);
+  document.getElementById('panes').append(node);
+  return new Pane(node);
+});
+
+let last = performance.now();
+async function frame(now) {
+  const dt = now - last; last = now;
+  for (const p of panes) await p.tick(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Optional: ?left=URL&right=URL&sprite=0065 opens folders through fetch (a local web server, or a browser
+// started with file access allowed). The folder buttons work without it.
+const params = new URLSearchParams(location.search);
+['left', 'right'].forEach(async (side, i) => {
+  const url = params.get(side);
+  if (!url) return;
+  await panes[i].open(folderFromUrl(url));
+  const pick = params.get(side + '_sprite') || params.get('sprite');
+  if (pick && panes[i].entries[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
+  if (params.get('action')) { panes[i].q('.action').value = params.get('action'); panes[i].drawSteps(); }
+});
+</script>
+</body>
+</html>
