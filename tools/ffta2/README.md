@@ -8,7 +8,7 @@ instead of shipping FFTA2's pictures.
 | Tool | Does | Status |
 |---|---|---|
 | `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites and animations |
-| `viewer/` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations | Planned |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations | Sprites |
 | `convert.py` | Turns `raw/` into mod files within FFTA's limits, with a preview of what changed | Planned |
 
 Only the Python standard library is needed.
@@ -45,6 +45,21 @@ keep everything else so that nothing is lost:
   `x08`, `x0a`, `x0c`, `x0e`); a missing one is 0. Action numbers are FFTA2's, not FFTA's.
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo.
+
+## View it
+
+Open `viewer/index.html` in a browser and pick a folder on each side with **Choose File**: `raw/`, or the
+output of `recomp assets export` to compare with FFTA. Nothing leaves your computer.
+
+- The list filters by number or name; the sheet shows every frame with its number, and a click on a frame
+  tells which actions use it.
+- **Action** and **View** play the steps of an action from the front, the back or mirrored, as the game
+  shows the other two directions. The table marks the step being shown; **Step** goes one at a time.
+- **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
+  mean.
+
+`index.html?left=URL&right=URL&sprite=0065&action=01` opens folders by address. Browsers allow this
+through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
 ## Credits
 
