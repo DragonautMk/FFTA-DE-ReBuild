@@ -63,8 +63,9 @@ Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait 
 
 ## View it
 
-Open `viewer/index.html` in a browser and pick a folder on each side with **Choose File**: `raw/`, or the
-output of `recomp assets export` to compare with FFTA. Nothing leaves your computer.
+Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `raw/`, a mod, or the output of
+`recomp assets export`. **Compare** opens a second folder beside the first, for example FFTA2 next to FFTA, and
+**Close** goes back to one; the browser remembers which you used last. Nothing leaves your computer.
 
 - The list filters by number or name; the sheet shows every frame with its number, and a click on a frame
   tells which actions use it.
@@ -77,7 +78,7 @@ output of `recomp assets export` to compare with FFTA. Nothing leaves your compu
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
-`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this
+`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address; with `right` the two are side by side. Browsers allow this
 through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
 ## To do

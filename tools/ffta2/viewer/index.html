@@ -11,7 +11,9 @@
   header { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0; }
   header span { color: var(--dim); }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; }
+  main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
+  main.split { grid-template-columns: 1fr 1fr; }
+  header button { margin-left: auto; }
   .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-width: 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .status { color: var(--dim); }
@@ -34,8 +36,9 @@
 <body>
 <header>
   <h1>Sprite viewer</h1>
-  <span>Open a folder on each side: <code>tools/ffta2/raw</code>, <code>tools/ffta2/converted</code> or the output of
-    <code>recomp assets export</code>. Nothing leaves your computer.</span>
+  <span>Open a folder: <code>tools/ffta2/raw</code>, <code>tools/ffta2/converted</code>, a mod or the output of
+    <code>recomp assets export</code>. <b>Compare</b> opens a second one beside it. Nothing leaves your computer.</span>
+  <button id="compare">Compare</button>
 </header>
 <main id="panes"></main>
 
@@ -43,6 +46,7 @@
   <section class="pane">
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
+      <button class="close" hidden>Close</button>
       <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option></select></label>
       <span class="status">No folder open.</span>
     </div>
@@ -604,6 +608,17 @@ const panes = [0, 1].map(() => {
   return new Pane(node);
 });
 
+// One pane by default; Compare opens the second beside it. The last choice is remembered.
+function setSplit(on) {
+  document.getElementById('panes').classList.toggle('split', on);
+  panes[1].root.hidden = !on;
+  document.getElementById('compare').hidden = on;
+  try { localStorage.setItem('ffta2-viewer-split', on ? '1' : '0'); } catch { /* storage not allowed */ }
+}
+document.getElementById('compare').addEventListener('click', () => setSplit(true));
+panes[1].q('.close').hidden = false;
+panes[1].q('.close').addEventListener('click', () => setSplit(false));
+
 let last = performance.now();
 async function frame(now) {
   const dt = now - last; last = now;
@@ -615,6 +630,9 @@ requestAnimationFrame(frame);
 // Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
 // started with file access allowed). The folder buttons work without it.
 const params = new URLSearchParams(location.search);
+let remembered = null;
+try { remembered = localStorage.getItem('ffta2-viewer-split'); } catch { /* storage not allowed */ }
+setSplit(params.has('left') ? params.has('right') : remembered === '1');
 ['left', 'right'].forEach(async (side, i) => {
   const url = params.get(side);
   if (!url) return;

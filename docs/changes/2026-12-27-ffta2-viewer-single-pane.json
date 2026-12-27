@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ffta2-viewer-single-pane",
+  "title": "FFTA2 viewer: one folder at a time, Compare for two",
+  "kind": "changed",
+  "platforms": [
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/viewer/index.html starts with one pane at full width; Compare opens a second beside it and Close on that one goes back. The browser remembers the last choice; an address with left and right opens both."
+  ],
+  "validation": [
+    "Headless Edge: an address with only left shows one pane with Compare; with left and right, two panes with Close on the second."
+  ],
+  "limitations": [
+    "Close and Compare were not clicked in the headless runs; the remembered choice needs a browser that allows local storage for file pages."
+  ],
+  "files": [
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

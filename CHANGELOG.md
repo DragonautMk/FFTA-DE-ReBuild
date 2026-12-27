@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-27 — FFTA2 viewer: one folder at a time, Compare for two ([record](docs/changes/2026-12-27-ffta2-viewer-single-pane.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: a reader for your own ROM and a sprite viewer ([record](docs/changes/2026-12-27-ffta2-reader-viewer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: portraits in the reader and the viewer ([record](docs/changes/2026-12-27-ffta2-portraits.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: battle maps in the reader and the viewer ([record](docs/changes/2026-12-27-ffta2-maps.json), [details](docs/changelog/2026-12.md))
