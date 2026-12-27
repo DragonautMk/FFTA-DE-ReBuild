@@ -58,7 +58,7 @@ output of `recomp assets export` to compare with FFTA. Nothing leaves your compu
 - **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
   mean.
 
-`index.html?left=URL&right=URL&sprite=0065&action=01` opens folders by address. Browsers allow this
+`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this
 through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
 ## Credits

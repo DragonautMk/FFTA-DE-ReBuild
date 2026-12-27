@@ -450,7 +450,7 @@ async function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Optional: ?left=URL&right=URL&sprite=0065 opens folders through fetch (a local web server, or a browser
+// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1 (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
 // started with file access allowed). The folder buttons work without it.
 const params = new URLSearchParams(location.search);
 ['left', 'right'].forEach(async (side, i) => {
@@ -459,7 +459,10 @@ const params = new URLSearchParams(location.search);
   await panes[i].open(folderFromUrl(url));
   const pick = params.get(side + '_sprite') || params.get('sprite');
   if (pick && panes[i].entries[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  if (params.get('action')) { panes[i].q('.action').value = params.get('action'); panes[i].drawSteps(); }
+  for (const key of ['action', 'view', 'palette', 'zoom']) {
+    const value = params.get(`${side}_${key}`) || params.get(key);
+    if (value) { const el = panes[i].q('.' + key); el.value = value; el.dispatchEvent(new Event('change')); }
+  }
 });
 </script>
 </body>
