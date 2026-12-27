@@ -6,6 +6,7 @@
 <style>
   :root { color-scheme: dark; --bg: #1d1f24; --panel: #272a31; --line: #3a3e47; --text: #d8dae0; --dim: #8a8f9a; --hi: #f0c060; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
   header { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0; }
@@ -42,6 +43,7 @@
   <section class="pane">
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option></select></label>
       <span class="status">No folder open.</span>
     </div>
     <div class="top">
@@ -49,7 +51,7 @@
         <input class="filter" placeholder="Filter: number or name" style="width:100%;margin-bottom:4px">
         <select class="list" size="20"></select>
       </div>
-      <div>
+      <div class="for-sprites">
         <div class="row">
           <label>Action <select class="action"></select></label>
           <label>View <select class="view">
@@ -69,9 +71,18 @@
         <canvas class="stage"></canvas>
         <div class="info"></div>
       </div>
+      <div class="for-portraits" hidden>
+        <div class="row">
+          <label>Palette <select class="face-palette"></select></label>
+          <label>Zoom <select class="face-zoom"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+          <label><input type="checkbox" class="face-frame"> FFTA frame (64x104, bottom right)</label>
+        </div>
+        <canvas class="face"></canvas>
+        <div class="face-info info"></div>
+      </div>
     </div>
-    <div class="steps"></div>
-    <div class="sheetbox"><canvas class="sheet"></canvas></div>
+    <div class="steps for-sprites"></div>
+    <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
 </template>
 
@@ -157,8 +168,8 @@ async function decodePng(buf) {
   return { w, h, index, palette };
 }
 
-async function loadSheet(folder, number) {
-  const buf = await folder.get(`graphics/sprites/${number}.png`);
+async function loadSheet(folder, number, kind = 'sprites') {
+  const buf = await folder.get(`graphics/${kind}/${number}.png`);
   if (!buf) return null;
   const png = await decodePng(buf);
   if (png) return png;
@@ -240,34 +251,50 @@ class Pane {
     this.q('.prev').addEventListener('click', () => this.stepBy(-1));
     this.q('.next').addEventListener('click', () => this.stepBy(1));
     this.q('.sheet').addEventListener('click', e => this.pickFrame(e));
+    this.q('.kind').addEventListener('change', () => this.setKind(this.q('.kind').value));
+    for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
+    this.kind = 'sprites';
     this.sizeStage();
   }
 
   async open(folder) {
     this.folder = folder;
     this.sheets = new Map();
-    const sprites = await getJson(folder, 'data/sprites.json');
-    if (!sprites) { this.q('.status').textContent = `${folder.name}: no data/sprites.json`; return; }
-    this.schema = sprites.schema;
-    this.entries = sprites.sprites;
-    this.ffta2 = this.schema.startsWith('ffta2');
+    this.faceSheets = new Map();
+    const [sprites, portraits, rom] = await Promise.all(
+      ['data/sprites.json', 'data/portraits.json', 'rom.json'].map(path => getJson(folder, path)));
+    if (!sprites && !portraits) { this.q('.status').textContent = `${folder.name}: no data/sprites.json or data/portraits.json`; return; }
+    this.entries = sprites ? sprites.sprites : {};
+    this.faces = portraits ? portraits.portraits : {};
+    this.facePalettes = portraits && portraits.palettes || {};
+    this.ffta2 = (sprites || portraits).schema.startsWith('ffta2');
     this.q('.ffta2only').style.display = this.ffta2 ? '' : 'none';
-    const rom = await getJson(folder, 'rom.json');
-    this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, ${this.schema}`
-      + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+    this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
+      + `${Object.keys(this.faces).length} portraits` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
+  setKind(kind) {
+    this.kind = kind;
+    this.q('.kind').value = kind;
+    for (const el of this.root.querySelectorAll('.for-sprites')) el.hidden = kind !== 'sprites';
+    for (const el of this.root.querySelectorAll('.for-portraits')) el.hidden = kind !== 'portraits';
+    this.fillList();
+  }
+
+  list() { return (this.kind === 'portraits' ? this.faces : this.entries) || {}; }
+
   label(n) {
-    const e = this.entries[n];
-    return `${n}  ${(e.used_by || []).slice(0, 3).join(', ')}${e.used_by && e.used_by.length > 3 ? ', ...' : ''}  (${e.frames})`;
+    const e = this.list()[n], who = e.used_by || [];
+    const what = this.kind === 'portraits' ? (e.size ? e.size.join('x') : '') : e.frames;
+    return `${n}  ${who.slice(0, 3).join(', ')}${who.length > 3 ? ', ...' : ''}${what ? `  (${what})` : ''}`;
   }
 
   fillList() {
     if (!this.entries) return;
     const f = this.q('.filter').value.toLowerCase(), list = this.q('.list');
     list.innerHTML = '';
-    for (const n of byNumber(this.entries)) {
+    for (const n of byNumber(this.list())) {
       const text = this.label(n);
       if (f && !text.toLowerCase().includes(f)) continue;
       list.add(new Option(text, n));
@@ -280,6 +307,7 @@ class Pane {
   }
 
   async select(n) {
+    if (this.kind === 'portraits') return this.selectFace(n);
     this.number = n; this.entry = this.entries[n];
     this.painted = new Map();
     this.anims = (await getJson(this.folder, `data/animations/${n}.json`)) || { actions: {} };
@@ -390,8 +418,49 @@ class Pane {
     this.q('.info').textContent = `Frame ${i}: used by actions ${uses.join(', ') || 'none'}`;
   }
 
+  async selectFace(n) {
+    this.faceNumber = n;
+    if (!this.faceSheets.has(n)) this.faceSheets.set(n, loadSheet(this.folder, n, 'portraits'));
+    this.face = await this.faceSheets.get(n);
+    const e = this.faces[n], pal = this.q('.face-palette');
+    pal.innerHTML = '';
+    pal.add(new Option('from the picture', ''));
+    for (const id of e.palettes || []) pal.add(new Option(id, id));
+    if ((e.palettes || []).length) pal.value = e.palettes[0];
+    const parts = [];
+    if (this.face) parts.push(`${this.face.w}x${this.face.h}`);
+    if (e.used_by) parts.push(`used by ${e.used_by.join(', ')}`);
+    if (e.colors_used) parts.push(`${e.colors_used} colours`);
+    if (e.pieces) parts.push(`${e.pieces.length} pieces`);
+    this.q('.face-info').textContent = parts.join(', ');
+    this.drawFace();
+  }
+
+  drawFace() {
+    const c = this.q('.face'), face = this.face;
+    if (!face) return;
+    const z = Number(this.q('.face-zoom').value), id = this.q('.face-palette').value;
+    let palette = face.palette;
+    const colors = id && this.facePalettes[id] && (this.facePalettes[id].lcd_a || Object.values(this.facePalettes[id])[0]);
+    if (palette && colors) {
+      palette = palette.map(p => p.slice());
+      colors.forEach((h, i) => { palette[i] = h === 'transparent' ? [0, 0, 0, 0] : [...hexRgb(h), 255]; });
+    }
+    const img = paint(face, palette || []);
+    const W = Math.max(face.w, 64), H = Math.max(face.h, 104);
+    c.width = W * z; c.height = H * z;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, (W - face.w) * z, (H - face.h) * z, face.w * z, face.h * z);
+    if (this.q('.face-frame').checked) {
+      ctx.strokeStyle = '#f0c060'; ctx.setLineDash([4, 3]);
+      ctx.strokeRect((W - 64) * z + 0.5, (H - 104) * z + 0.5, 64 * z - 1, 104 * z - 1);
+    }
+  }
+
   async tick(dt) {
-    if (!this.entry) return;
+    if (!this.entry || this.kind !== 'sprites') return;
     const layers = this.layers(), useOffset = this.ffta2 && this.q('.offset').checked;
     const length = Math.max(1, ...layers.map(l => total(l.steps)));
     if (this.playing) this.t = (this.t + dt * 60 / 1000 * Number(this.q('.speed').value)) % length;
@@ -450,18 +519,23 @@ async function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8 (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
+// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
 // started with file access allowed). The folder buttons work without it.
 const params = new URLSearchParams(location.search);
 ['left', 'right'].forEach(async (side, i) => {
   const url = params.get(side);
   if (!url) return;
   await panes[i].open(folderFromUrl(url));
+  const kind = params.get(side + '_kind') || params.get('kind');
+  if (kind) panes[i].setKind(kind);
   const pick = params.get(side + '_sprite') || params.get('sprite');
-  if (pick && panes[i].entries[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  for (const key of ['action', 'view', 'palette', 'zoom']) {
+  if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame']) {
     const value = params.get(`${side}_${key}`) || params.get(key);
-    if (value) { const el = panes[i].q('.' + key); el.value = value; el.dispatchEvent(new Event('change')); }
+    if (!value) continue;
+    const el = panes[i].q('.' + key);
+    if (el.type === 'checkbox') el.checked = value === '1'; else el.value = value;
+    el.dispatchEvent(new Event('change'));
   }
   const t = params.get(`${side}_t`) || params.get('t');
   if (t !== null) { panes[i].t = Number(t); panes[i].playing = false; panes[i].q('.play').textContent = 'Play'; }

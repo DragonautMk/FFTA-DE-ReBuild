@@ -9,6 +9,8 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/sprites.json            schema ffta2-sprites-1: frame size, origin, palettes of each sheet
     raw/data/animations/NNNN.json    schema ffta2-animations-1: steps of each action
     raw/graphics/sprites/NNNN.png    every frame of a unit, 16 in a row
+    raw/data/portraits.json          schema ffta2-portraits-1: size, colours and pieces of each face
+    raw/graphics/portraits/NNNN.png  each face, with its 256 colours
 
 It is not a mod: FFTA cannot show it as it is. Nothing of the ROM goes into the repository (see .gitignore).
 Only the Python standard library is needed.
@@ -16,12 +18,13 @@ Only the Python standard library is needed.
 import argparse
 import hashlib
 import json
+import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import png  # noqa: E402
+from ffta2 import faces, png  # noqa: E402
 from ffta2.rom import Rom  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -77,6 +80,27 @@ def read_sprites(rom, out, log):
     return {'sprites': len(sheets), 'failed': failed}
 
 
+def read_portraits(rom, out, log):
+    entries, failed = {}, {}
+    for number, data in enumerate(rom.pak(faces.FACE)):
+        name = '%04d' % number
+        if not data:
+            continue
+        try:
+            face = faces.Face(data)
+            width, height, pixels = face.image()
+        except (ValueError, IndexError, struct.error) as error:
+            failed[name] = str(error)
+            continue
+        path = out / 'graphics' / 'portraits' / (name + '.png')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(png.indexed(width, height, pixels, face.palette))
+        entries[name] = face.info(width, height, pixels)
+    write_json(out / 'data' / 'portraits.json', {'schema': 'ffta2-portraits-1', 'portraits': entries})
+    log('portraits: %d faces%s' % (len(entries), ', %d failed' % len(failed) if failed else ''))
+    return {'portraits': len(entries), 'failed': failed}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -87,7 +111,7 @@ def main(argv=None):
     data = args.rom.read_bytes()
     rom = Rom(data)
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
-    contents = {'sprites': read_sprites(rom, args.out, print)}
+    contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},

@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
 from ffta2 import png  # noqa: E402
+from ffta2.faces import Face  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -114,6 +115,21 @@ class UnitSpriteTest(unittest.TestCase):
     def test_animations(self):
         self.assertEqual(synthetic_unit().animations(),
                          {'01': {'front': [{'frame': 0, 'time': 5, 'flip': 'x', 'x00': 1, 'flags': 3}]}})
+
+
+class FaceTest(unittest.TestCase):
+    def test_pieces_count_up_from_the_bottom(self):
+        # A 2x2 texture: the top row goes to the bottom of a 2x3 face, the bottom row to its top.
+        sources = struct.pack('<4h', 0, 0, 2, 1) + struct.pack('<4h', 0, 1, 2, 1)
+        targets = struct.pack('<4h', 0, 1, 2, 1) + struct.pack('<4h', 0, 3, 2, 1)
+        palette = struct.pack('<256H', *([0, 31] + [0] * 254))
+        data = struct.pack('<BBHHBB', 0, 2, 2, 2, 2, 2) + sources + targets + bytes([1, 2, 3, 4]) + palette + bytes(8)
+        face = Face(data)
+        self.assertEqual(face.image(), (2, 3, bytes([3, 4, 0, 0, 1, 2])))
+        self.assertEqual(face.palette[1], (255, 0, 0))
+        info = face.info(2, 3, face.image()[2])
+        self.assertEqual((info['size'], info['colors_used'], info['rest']), ([2, 3], 4, '00' * 8))
+        self.assertNotIn('header', info)
 
 
 if __name__ == '__main__':

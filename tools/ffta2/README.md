@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites and animations |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations | Sprites |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits |
 | `convert.py` | Turns `raw/` into mod files within FFTA's limits, with a preview of what changed | Planned |
 
 Only the Python standard library is needed.
@@ -31,6 +31,8 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `graphics/sprites/NNNN.png` | | Every frame of unit sprite `NNNN`, 16 in a row, in cells of the same size |
 | `data/sprites.json` | `ffta2-sprites-1` | For each sheet: `frames`, `frame_size`, `origin` (the point on the unit's place), `palettes` |
 | `data/animations/NNNN.json` | `ffta2-animations-1` | For each action: the steps of each view |
+| `graphics/portraits/NNNN.png` | | Each face, put together, with its 256 colours |
+| `data/portraits.json` | `ffta2-portraits-1` | For each face: `size`, `colors_used`, and the `pieces` of the packed texture it is put together from |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -43,8 +45,11 @@ keep everything else so that nothing is lost:
   `front_2`, `back_2` and so on for further layers. A step has `frame`, `time` in sixtieths of a second and
   `flip`. Fields not understood yet are named after their place in the 16-byte step (`x00`, `flags`, `x04`,
   `x08`, `x0a`, `x0c`, `x0e`); a missing one is 0. Action numbers are FFTA2's, not FFTA's.
+- **Portraits.** FFTA2 keeps a face as a packed texture plus rectangles that put it together; the PNG is
+  the face put together, and `pieces` keep the `source` and `target` rectangles (`x`, `y` up from the
+  bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47.
 
-Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo.
+Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
 ## View it
 
@@ -57,8 +62,10 @@ output of `recomp assets export` to compare with FFTA. Nothing leaves your compu
   shows the other two directions. The table marks the step being shown; **Step** goes one at a time.
 - **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
   mean.
+- **Kind** switches to portraits. **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
+  at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
-`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this
+`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this
 through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
 ## Credits
