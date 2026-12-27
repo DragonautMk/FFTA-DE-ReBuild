@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ownership-aware-save-slots",
+  "title": "Preserve mod ownership while copying and switching save slots",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Track each owned save session against its last on-disk preimage and add ownership-aware slot switching and live-memory copying, including destination backup and alias checks.",
+    "Refuse legacy raw slot operations when either save carries shared or character ownership metadata."
+  ],
+  "validation": [
+    "Thirteen slot, fifteen backup, twenty-seven ownership and six progress tests passed from one release test binary (char-owned-slots-batch-l0utx6te); one existing private-resource test was ignored."
+  ],
+  "limitations": [
+    "Gameplay does not yet select these owned operations; normal play still refuses character-bearing packs. Full path alias protection, autosave, user consent, real saves and Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md",
+    "docs/save_backups.md"
+  ]
+}

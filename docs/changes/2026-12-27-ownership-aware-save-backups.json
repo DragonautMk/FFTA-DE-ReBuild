@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ownership-aware-save-backups",
+  "title": "Preserve mod ownership in save backups",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add ownership-aware backup capture, routing and restore using the shared item and character journal, with preimage checks and conservative handling of legacy backups.",
+    "Block legacy raw backup, restore and restart operations for saves carrying character or shared ownership metadata, and temporarily refuse character-bearing packs during normal gameplay until every save path is connected."
+  ],
+  "validation": [
+    "Fifteen backup tests passed with one existing private-resource test ignored, together with 25 ownership-journal tests and six progress tests, from one release test binary (char-owned-backup-batch-dqqeqvd1)."
+  ],
+  "limitations": [
+    "Gameplay does not yet invoke ownership-aware backup and restore, and autosave, slot switching, copies, path aliases and unknown-provenance UI remain open. The in-game gate and Windows were not exercised; no real saves were used."
+  ],
+  "files": [
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/save_backups.md",
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

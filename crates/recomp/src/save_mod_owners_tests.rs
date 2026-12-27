@@ -162,6 +162,48 @@ fn copies_bind_both_namespaces_and_refuse_equal_bytes_with_different_histories()
 }
 
 #[test]
+fn checked_copy_rejects_a_stale_source_before_publishing() {
+    let folder = tempfile::tempdir().unwrap();
+    let source = Locked::open(&folder.path().join("source.sav")).unwrap();
+    let target = Locked::open(&folder.path().join("target.sav")).unwrap();
+    let item = item_map();
+    let character = character_map();
+    source.write(None, b"src", active(&item, &character), false).unwrap();
+    assert!(target.copy_from_checked(&source, Some(b"old"), None, active(&item, &character), false).unwrap_err().contains("source save changed"));
+    assert_eq!(target.inspect().unwrap(), (None, None));
+}
+
+#[test]
+fn session_tracks_preimages_and_refuses_external_save_changes() {
+    let folder = tempfile::tempdir().unwrap();
+    let save = folder.path().join("game.sav");
+    let item = item_map();
+    let character = character_map();
+    let mut session = Session::begin(&save, None, active(&item, &character), false).unwrap();
+    session.write(b"old").unwrap();
+    assert_eq!(session.expected(), Some(&b"old"[..]));
+    session.verify().unwrap();
+    fs::write(&save, b"new").unwrap();
+    assert!(session.write(b"end").unwrap_err().contains("does not match"));
+    assert_eq!(fs::read(&save).unwrap(), b"new");
+    assert_eq!(session.expected(), Some(&b"old"[..]));
+}
+
+#[test]
+fn live_copy_uses_current_memory_without_writing_the_source() {
+    let folder = tempfile::tempdir().unwrap();
+    let source = Locked::open(&folder.path().join("source.sav")).unwrap();
+    let target = Locked::open(&folder.path().join("target.sav")).unwrap();
+    let item = item_map();
+    let character = character_map();
+    source.write(None, b"old", active(&item, &character), false).unwrap();
+    target.copy_live_from(&source, Some(b"old"), b"new", None, active(&item, &character), false).unwrap();
+    assert_eq!(source.inspect().unwrap().0, Some(b"old".to_vec()));
+    assert_eq!(target.inspect().unwrap(), (Some(b"new".to_vec()), Some(known(&item, &character))));
+    assert!(target.copy_live_from(&source, Some(b"bad"), b"new", Some(b"new"), active(&item, &character), false).unwrap_err().contains("source save changed"));
+}
+
+#[test]
 fn active_maps_come_from_the_selected_pack() {
     use gba_core::asset_pack::{self, AssetPack};
     let item = item_map();
@@ -174,4 +216,18 @@ fn active_maps_come_from_the_selected_pack() {
     let legacy = AssetPack::decode(&asset_pack::encode([1; 32], [2; 32], vec![]).unwrap()).unwrap();
     let selected = Active::from_pack(Some(&legacy));
     assert!(selected.items.is_none() && selected.characters.is_none());
+}
+
+#[test]
+fn gameplay_refuses_only_packs_with_character_owners_until_save_integration() {
+    use gba_core::asset_pack::{self, AssetPack};
+    assert!(require_gameplay_save_support(None).is_ok());
+    let legacy = AssetPack::decode(&asset_pack::encode([1; 32], [2; 32], vec![]).unwrap()).unwrap();
+    assert!(require_gameplay_save_support(Some(&legacy)).is_ok());
+    let item = item_map();
+    let empty = AssetPack::decode(&asset_pack::encode_with_character_owners([1; 32], [2; 32], vec![], &item, &characters::Owners::new()).unwrap()).unwrap();
+    assert!(require_gameplay_save_support(Some(&empty)).is_ok());
+    let characters = character_map();
+    let pack = AssetPack::decode(&asset_pack::encode_with_character_owners([1; 32], [2; 32], vec![], &item, &characters).unwrap()).unwrap();
+    assert!(require_gameplay_save_support(Some(&pack)).unwrap_err().contains("not fully integrated"));
 }

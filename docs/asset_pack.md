@@ -2159,9 +2159,11 @@ unchanged. Version 3 is not yet emitted by the mod-folder pipeline and does not
 protect cartridge saves or resolve mod dependencies; older executables reject it.
 The shared save-ownership journal can compare item and character identities
 with a version 3 pack and recover an interrupted publication. The item startup
-diagnostic reads this journal when present. Gameplay save writes, copies,
-backups and restores are not connected to it yet and remain unprotected by
-this metadata.
+diagnostic reads this journal when present. Ownership-aware backup and restore
+operations are implemented but not yet selected by gameplay; other save paths
+also remain unconnected. Normal gameplay therefore refuses packs with character
+owners until those paths are integrated. Benchmark mode bypasses this gate and
+does not write cartridge saves.
 
 ## Evidence
 

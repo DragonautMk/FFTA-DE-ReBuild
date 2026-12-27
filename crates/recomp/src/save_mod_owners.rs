@@ -35,6 +35,15 @@ impl<'a> Active<'a> {
     }
 }
 
+/// Normal gameplay still has save paths that bypass this journal. Refuse an
+/// actual character-bearing pack until those paths are all ownership-aware.
+pub fn require_gameplay_save_support(pack: Option<&gba_core::asset_pack::AssetPack>) -> Result<(), String> {
+    if pack.and_then(|pack| pack.character_owners()).is_some_and(|owners| !owners.is_empty()) {
+        return Err("Character mods cannot be started yet: save and backup ownership is not fully integrated".into());
+    }
+    Ok(())
+}
+
 fn blank(active: Active<'_>) -> Ownership {
     Ownership {
         items: if active.items.is_some() { items::Ownership::Known(items::Owners::new()) } else { items::Ownership::Unknown(items::Owners::new()) },
@@ -197,10 +206,17 @@ impl Locked {
     /// Copy the source's actual bytes and both ownership maps. The caller must
     /// preserve any destination backup and its ownership before replacing it.
     pub fn copy_from(&self, source: &Locked, expected: Option<&[u8]>, active: Active<'_>, allow_unknown: bool) -> Result<bool, String> {
+        self.copy_from_checked(source, None, expected, active, allow_unknown)
+    }
+
+    /// Also require the source bytes previously observed by the caller. This
+    /// keeps a prepared boot or backup name consistent with the bytes copied.
+    pub fn copy_from_checked(&self, source: &Locked, expected_source: Option<&[u8]>, expected: Option<&[u8]>, active: Active<'_>, allow_unknown: bool) -> Result<bool, String> {
         let same_target = self.save.canonicalize().ok().zip(source.save.canonicalize().ok()).is_some_and(|(a, b)| a == b);
         if self.save == source.save || same_target { return Err("Source and destination are the same save".into()); }
         let (source_bytes, source_owner) = source.inspect()?;
         let bytes = source_bytes.ok_or("The source save is missing")?;
+        if expected_source.is_some_and(|expected| expected != bytes.as_slice()) { return Err("The source save changed. Inspect it again.".into()); }
         let source_owner = source_owner.ok_or("The source ownership is missing")?;
         let (old, old_owner) = self.inspect()?;
         if old.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
@@ -212,6 +228,26 @@ impl Locked {
         self.publish(old, old_owner, &bytes, next, Operation::Replace)
     }
 
+    /// Copy current in-memory cartridge bytes without first changing the
+    /// source file. The caller must protect an existing destination backup.
+    pub fn copy_live_from(&self, source: &Locked, expected_source: Option<&[u8]>, bytes: &[u8], expected: Option<&[u8]>, active: Active<'_>, allow_unknown: bool) -> Result<bool, String> {
+        let same_target = self.save.canonicalize().ok().zip(source.save.canonicalize().ok()).is_some_and(|(a, b)| a == b);
+        if self.save == source.save || same_target { return Err("Source and destination are the same save".into()); }
+        if bytes.is_empty() || bytes.len() > MAX_SAVE { return Err("Cartridge save has an invalid size".into()); }
+        let (source_bytes, source_owner) = source.inspect()?;
+        if source_bytes.as_deref() != expected_source { return Err("The source save changed. Inspect it again.".into()); }
+        if source_bytes.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        let source_owner = source_owner.unwrap_or_else(|| blank(active));
+        let next = compatible(&source_owner, active, allow_unknown)?;
+        let (old, old_owner) = self.inspect()?;
+        if old.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
+        if old.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        if old.as_deref() == Some(bytes) && old_owner.as_ref().is_some_and(|owner| owner != &next) {
+            return Err("Identical save bytes have different ownership; cannot safely replace".into());
+        }
+        self.publish(old, old_owner, bytes, next, Operation::Replace)
+    }
+
     fn publish(&self, old: Option<Vec<u8>>, old_owner: Option<Ownership>, bytes: &[u8], next: Ownership, operation: Operation) -> Result<bool, String> {
         let previous = old.as_ref().zip(old_owner).map(|(old, ownership)| Entry { sha256: items::digest(old), ownership });
         let pending = Entry { sha256: items::digest(bytes), ownership: next };
@@ -219,6 +255,46 @@ impl Locked {
         if items::read_save(&self.save)? != old { return Err("The save changed. Inspect it again.".into()); }
         super::save_backups::atomic_write(&self.save, bytes, old.is_some())?;
         Ok(put_journal(&self.record, &Journal { schema: SCHEMA, operation: Operation::Advance, previous: Some(pending), pending: None }).is_ok())
+    }
+}
+
+/// Tracks the exact on-disk save observed by a running session. This is not
+/// yet selected by the gameplay frontend.
+pub struct Session {
+    path: PathBuf,
+    expected: Option<Vec<u8>>,
+    items: Option<items::Owners>,
+    characters: Option<characters::Owners>,
+    allow_unknown: bool,
+}
+
+impl Session {
+    pub fn begin(path: &Path, expected: Option<&[u8]>, active: Active<'_>, allow_unknown: bool) -> Result<Self, String> {
+        let ledger = Locked::open(path)?;
+        let (bytes, ownership) = ledger.inspect()?;
+        if bytes.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
+        compatible(&ownership.unwrap_or_else(|| blank(active)), active, allow_unknown)?;
+        Ok(Self { path: path.into(), expected: bytes, items: active.items.cloned(), characters: active.characters.cloned(), allow_unknown })
+    }
+
+    pub fn active(&self) -> Active<'_> { Active { items: self.items.as_ref(), characters: self.characters.as_ref() } }
+    pub fn allow_unknown(&self) -> bool { self.allow_unknown }
+    pub fn path(&self) -> &Path { &self.path }
+    pub fn expected(&self) -> Option<&[u8]> { self.expected.as_deref() }
+
+    pub fn verify(&self) -> Result<(), String> {
+        let ledger = Locked::open(&self.path)?;
+        let (bytes, ownership) = ledger.inspect()?;
+        if bytes != self.expected { return Err("The save changed. Inspect it again.".into()); }
+        compatible(&ownership.unwrap_or_else(|| blank(self.active())), self.active(), self.allow_unknown)?;
+        Ok(())
+    }
+
+    pub fn write(&mut self, bytes: &[u8]) -> Result<bool, String> {
+        let ledger = Locked::open(&self.path)?;
+        let clean = ledger.write(self.expected(), bytes, self.active(), self.allow_unknown)?;
+        self.expected = Some(bytes.to_vec());
+        Ok(clean)
     }
 }
 

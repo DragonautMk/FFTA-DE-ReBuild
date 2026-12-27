@@ -122,6 +122,22 @@ development phase. Native Windows remains unverified.
     from changing the file immediately before replacement. Resolve path
     aliases and legacy sidecar locations before relying on those locks for
     production saves.
+  - [ ] Connect the ownership-aware backup and restore operations to gameplay
+    and verify them there. Their internal path copies both maps, rejects stale
+    or incompatible identities and preserves older raw backups as unknown.
+    Until all save paths are connected, normal gameplay refuses packs with
+    character owners; benchmark mode still runs without writing saves.
+    Synthetic backup, ownership and progress tests passed together in the
+    release binary (`char-owned-backup-batch-dqqeqvd1`); the in-game gate and
+    native Windows behavior were not exercised.
+  - [ ] Connect the ownership-aware session and slot operations to gameplay.
+    The internal path tracks the save preimage, backs up an overwritten slot,
+    copies live cartridge bytes without changing the source and rejects a
+    conflicting or aliased destination. Gameplay still uses the guarded legacy
+    path until the remaining save lifecycle and path alias checks are complete.
+    The release binary passed 13 slot, 15 backup, 27 ownership and six progress
+    tests (`char-owned-slots-batch-l0utx6te`); one existing private-resource
+    test was ignored. The symlink case was tested on Linux only.
 
 ## CHAR-2: more clan members
 

@@ -6025,6 +6025,11 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
             Err(error) => mods_notice = notice("The game runs without mods: {error}", &[("error", error)]),
         }
     }
+    // Benchmark/replay does not write saves. Normal gameplay must not load a
+    // character-bearing pack while any save path still bypasses ownership.
+    if benchmark.is_none() {
+        crate::save_mod_owners::require_gameplay_save_support(machine.bus.asset_pack().map(|pack| pack.as_ref()))?;
+    }
     let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0);
     let original_save = modded.then(|| std::path::PathBuf::from(&sav_path));
     if let Some(original) = &original_save {

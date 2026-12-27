@@ -57,6 +57,15 @@ the session's save-state undo entry is cleared by the game reset. Restoration
 is refused while input recording is active, since its linear format cannot
 represent the reset.
 
+## Character-mod ownership
+
+Support for adding characters is still in development. Normal gameplay refuses
+packs containing character identities until every save path can preserve their
+ownership. Ownership-aware backup and restore operations exist internally, but
+the menu does not select them yet. If a save or backup already has a character
+ownership record, the older raw backup and restore paths refuse to replace it;
+keep its ownership files with the save.
+
 ## Files, integrity and failure behavior
 
 Backups are scoped to the selected save file. The normal cartridge save uses

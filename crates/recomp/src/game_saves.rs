@@ -147,6 +147,9 @@ impl GameSaves {
     ) -> Result<PathBuf, String> {
         let path = self.path(slot)?;
         let old_path = self.path(self.current)?;
+        if super::save_backups::requires_owned(&old_path)? || super::save_backups::requires_owned(&path)? {
+            return Err("This save has mod ownership; use an ownership-aware switch".into());
+        }
         let old = machine
             .bus
             .save_data()
@@ -180,6 +183,9 @@ impl GameSaves {
     /// Copy the game's cartridge memory, not a machine snapshot or unsaved play.
     pub fn copy_current(&self, machine: &Machine, slot: u8, overwrite: bool) -> Result<(), String> {
         let path = self.path(slot)?;
+        if super::save_backups::requires_owned(&self.path(self.current)?)? || super::save_backups::requires_owned(&path)? {
+            return Err("This save has mod ownership; use an ownership-aware copy".into());
+        }
         let bytes = machine
             .bus
             .save_data()
@@ -197,10 +203,72 @@ impl GameSaves {
         }
         super::save_backups::atomic_write(&path, bytes, overwrite)
     }
+
+    /// Switch using the shared ownership journal. The frontend does not yet
+    /// select this path; the current session is replaced only after success.
+    pub fn switch_owned(
+        &mut self,
+        machine: &mut Machine,
+        boot: &[u8],
+        slot: u8,
+        session: &mut crate::save_mod_owners::Session,
+    ) -> Result<PathBuf, String> {
+        let path = self.path(slot)?;
+        let old_path = self.path(self.current)?;
+        if session.path() != old_path { return Err("The active save does not match its ownership session".into()); }
+        if path == old_path { session.verify()?; return Ok(path); }
+        if same_existing_file(&path, &old_path) { return Err("Source and destination are the same save".into()); }
+        let old = machine.bus.save_data().ok_or("This cartridge has no save memory")?.to_vec();
+        std::fs::create_dir_all(parent(&path)).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(parent(&old_path)).map_err(|e| e.to_string())?;
+        let target = self.prepare_backups(&path)?.load_startup_owned(self.automatic_backups, session.active(), session.allow_unknown())?;
+        if target.as_ref().is_some_and(|bytes| bytes.len() != old.len()) { return Err("Unreadable / incompatible size".into()); }
+        let erased = vec![0xff; old.len()];
+        let fresh = super::save_backups::prepare_boot(machine, boot, Some(target.as_deref().unwrap_or(&erased)))?;
+        let next = crate::save_mod_owners::Session::begin(&path, target.as_deref(), session.active(), session.allow_unknown())?;
+        session.write(&old)?;
+        next.verify()?;
+        *machine = fresh;
+        *session = next;
+        self.current = slot;
+        Ok(path)
+    }
+
+    /// Copy the current in-memory cartridge bytes together with their known
+    /// ownership, without flushing or changing the source file.
+    pub fn copy_current_owned(
+        &self,
+        machine: &Machine,
+        slot: u8,
+        overwrite: bool,
+        session: &crate::save_mod_owners::Session,
+    ) -> Result<(), String> {
+        let path = self.path(slot)?;
+        let source_path = self.path(self.current)?;
+        if session.path() != source_path { return Err("The active save does not match its ownership session".into()); }
+        if path == source_path || same_existing_file(&path, &source_path) { return Err("Source and destination are the same save".into()); }
+        let bytes = machine.bus.save_data().ok_or("This cartridge has no save memory")?;
+        std::fs::create_dir_all(parent(&path)).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(parent(&source_path)).map_err(|e| e.to_string())?;
+        if path.try_exists().map_err(|e| e.to_string())? && !overwrite {
+            return Err("Game save is occupied. Confirm replacement first.".into());
+        }
+        let target = self.prepare_backups(&path)?.load_startup_owned(self.automatic_backups, session.active(), session.allow_unknown())?;
+        if target.is_some() && !overwrite { return Err("Game save is occupied. Confirm replacement first.".into()); }
+        if target.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Unreadable / incompatible size".into()); }
+        let source = crate::save_mod_owners::Locked::open(&source_path)?;
+        let destination = crate::save_mod_owners::Locked::open(&path)?;
+        destination.copy_live_from(&source, session.expected(), bytes, target.as_deref(), session.active(), session.allow_unknown())?;
+        Ok(())
+    }
 }
 
 fn parent(path: &Path) -> &Path {
     path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))
+}
+
+fn same_existing_file(a: &Path, b: &Path) -> bool {
+    a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b)
 }
 
 fn read_save(path: &Path, expected: usize) -> Result<Option<Vec<u8>>, String> {
@@ -222,6 +290,15 @@ fn read_save(path: &Path, expected: usize) -> Result<Option<Vec<u8>>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
+
+    fn owned_maps() -> (crate::save_item_owners::Owners, crate::save_character_owners::Owners) {
+        (BTreeMap::from([(601, "items".into())]), BTreeMap::from([(95, gba_core::asset_pack::CharacterOwner { mod_id: "units".into(), key: "first".into() })]))
+    }
+
+    fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters) }
+    }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];
         rom[256..265].copy_from_slice(b"FLASH_V12");
@@ -472,6 +549,111 @@ mod tests {
             std::fs::read(saves.path(2).unwrap()).unwrap(),
             vec![7; 65536]
         );
+    }
+
+    #[test]
+    fn owned_switch_flushes_source_and_loads_target_with_its_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("ffta.sav");
+        let mut saves = GameSaves::new(&base);
+        let target = saves.path(2).unwrap();
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let first = vec![1; 65536];
+        let second = vec![2; 65536];
+        for (path, bytes) in [(&base, &first), (&target, &second)] {
+            let ledger = crate::save_mod_owners::Locked::open(path).unwrap();
+            ledger.write(None, bytes, active, false).unwrap();
+        }
+        let mut session = crate::save_mod_owners::Session::begin(&base, Some(&first), active, false).unwrap();
+        let mut m = machine();
+        let boot = m.save_state().unwrap();
+        m.bus.load_save_data(&vec![9; 65536]);
+        assert!(saves.switch(&mut m, &boot, 2).unwrap_err().contains("ownership-aware"));
+        assert_eq!(saves.switch_owned(&mut m, &boot, 2, &mut session).unwrap(), target);
+        assert_eq!(std::fs::read(&base).unwrap(), vec![9; 65536]);
+        assert_eq!(m.bus.save_data().unwrap(), second);
+        assert_eq!(saves.current, 2);
+        assert_eq!(session.path(), target);
+        assert_eq!(session.expected(), Some(&vec![2; 65536][..]));
+        assert!(saves.prepare_backups(&target).unwrap().has_copies());
+        session.write(&vec![3; 65536]).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), vec![3; 65536]);
+    }
+
+    #[test]
+    fn owned_switch_refuses_incompatible_target_without_flushing_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("ffta.sav");
+        let mut saves = GameSaves::new(&base);
+        let target = saves.path(2).unwrap();
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let first = vec![1; 65536];
+        let second = vec![2; 65536];
+        crate::save_mod_owners::Locked::open(&base).unwrap().write(None, &first, active, false).unwrap();
+        let other = BTreeMap::from([(95, gba_core::asset_pack::CharacterOwner { mod_id: "other".into(), key: "first".into() })]);
+        crate::save_mod_owners::Locked::open(&target).unwrap().write(None, &second, selected(&items, &other), false).unwrap();
+        let mut session = crate::save_mod_owners::Session::begin(&base, Some(&first), active, false).unwrap();
+        let mut m = machine();
+        let boot = m.save_state().unwrap();
+        m.bus.load_save_data(&vec![9; 65536]);
+        let before = m.save_state().unwrap();
+        assert!(saves.switch_owned(&mut m, &boot, 2, &mut session).unwrap_err().contains("belongs"));
+        assert_eq!(m.save_state().unwrap(), before);
+        assert_eq!(saves.current, 1);
+        assert_eq!(std::fs::read(&base).unwrap(), first);
+        assert_eq!(std::fs::read(&target).unwrap(), second);
+    }
+
+    #[test]
+    fn owned_copy_preserves_live_bytes_source_and_overwrite_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("ffta.sav");
+        let saves = GameSaves::new(&base);
+        let target = saves.path(2).unwrap();
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let first = vec![1; 65536];
+        let second = vec![2; 65536];
+        for (path, bytes) in [(&base, &first), (&target, &second)] {
+            crate::save_mod_owners::Locked::open(path).unwrap().write(None, bytes, active, false).unwrap();
+        }
+        let session = crate::save_mod_owners::Session::begin(&base, Some(&first), active, false).unwrap();
+        let mut m = machine();
+        m.bus.load_save_data(&vec![9; 65536]);
+        assert!(saves.copy_current(&m, 2, true).unwrap_err().contains("ownership-aware"));
+        assert!(saves.copy_current_owned(&m, 2, false, &session).unwrap_err().contains("Confirm"));
+        assert!(!saves.prepare_backups(&target).unwrap().has_copies());
+        saves.copy_current_owned(&m, 2, true, &session).unwrap();
+        assert_eq!(std::fs::read(&base).unwrap(), first);
+        assert_eq!(std::fs::read(&target).unwrap(), vec![9; 65536]);
+        assert!(saves.prepare_backups(&target).unwrap().has_copies());
+        let destination = crate::save_mod_owners::Locked::open(&target).unwrap();
+        let ownership = destination.inspect().unwrap().1.unwrap();
+        assert_eq!(ownership.items, crate::save_item_owners::Ownership::Known(items));
+        assert_eq!(ownership.characters, crate::save_character_owners::Ownership::Known(characters));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn owned_slots_refuse_a_symlink_to_the_current_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("ffta.sav");
+        let mut saves = GameSaves::new(&base);
+        let target = saves.path(2).unwrap();
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let original = vec![1; 65536];
+        crate::save_mod_owners::Locked::open(&base).unwrap().write(None, &original, active, false).unwrap();
+        std::os::unix::fs::symlink(&base, &target).unwrap();
+        let mut session = crate::save_mod_owners::Session::begin(&base, Some(&original), active, false).unwrap();
+        let mut m = machine();
+        let boot = m.save_state().unwrap();
+        assert!(saves.switch_owned(&mut m, &boot, 2, &mut session).unwrap_err().contains("same save"));
+        assert!(saves.copy_current_owned(&m, 2, true, &session).unwrap_err().contains("same save"));
+        assert_eq!(std::fs::read(&base).unwrap(), original);
+        assert!(!saves.prepare_backups(&target).unwrap().has_copies());
     }
 }
 
