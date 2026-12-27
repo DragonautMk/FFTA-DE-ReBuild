@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
 from ffta2 import png  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
+from ffta2.maps import Map, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -130,6 +131,37 @@ class FaceTest(unittest.TestCase):
         info = face.info(2, 3, face.image()[2])
         self.assertEqual((info['size'], info['colors_used'], info['rest']), ([2, 3], 4, '00' * 8))
         self.assertNotIn('header', info)
+
+
+def section(name, body):
+    return name + struct.pack('<I', 8 + len(body)) + body
+
+
+class MapTest(unittest.TestCase):
+    def synthetic(self):
+        corners = [(0, 0), (4, 0), (4, 2), (0, 2)]
+        part = b''.join(struct.pack('<hhxxhhxx', x, y, x, y) for x, y in corners) + bytes(12)
+        prts = section(b'PRTS', struct.pack('<I', 1) + part)
+        panels = bytes([3, 3] + [0] * 10) + bytes(12)
+        panl = section(b'PANL', bytes([2, 1, 0, 0]) + panels)
+        data = b'MapData '.ljust(32, b'\0') + prts + panl + section(b'ANIM', b'\1\2\3\4')
+        texture = bytearray(256 * 2)
+        texture[0:4] = bytes([1, 2, 0, 3])
+        texture[256:260] = bytes([4, 5, 6, 7])
+        palette = struct.pack('<256H', *([0, 31] + [0] * 254))
+        return Map(data, bytes(texture), [palette])
+
+    def test_picture_heights_and_sections(self):
+        game_map = self.synthetic()
+        self.assertEqual(game_map.picture(), (4, 2, bytes([1, 2, 0, 3, 4, 5, 6, 7]), (0, 0)))
+        self.assertEqual(game_map.panel_size, (2, 1))
+        self.assertEqual(game_map.heights(), {'00': ' 3  -'})
+        self.assertEqual(set(game_map.sections), {'PRTS', 'PANL', 'ANIM'})
+        self.assertEqual(game_map.palettes[0][1], (255, 0, 0))
+
+    def test_control(self):
+        data = b'MapCtrl '.ljust(20, b'\0') + struct.pack('<HBB', 3006, 1, 2) + bytes(16)
+        self.assertEqual(control(data), [{'number': 3006, 'textures': 1, 'palettes': 2, 'rest': '00' * 16}])
 
 
 if __name__ == '__main__':

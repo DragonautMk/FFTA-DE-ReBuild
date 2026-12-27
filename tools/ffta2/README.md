@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps |
 | `convert.py` | Turns `raw/` into mod files within FFTA's limits, with a preview of what changed | Planned |
 
 Only the Python standard library is needed.
@@ -32,6 +32,9 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/sprites.json` | `ffta2-sprites-1` | For each sheet: `frames`, `frame_size`, `origin` (the point on the unit's place), `palettes` |
 | `data/animations/NNNN.json` | `ffta2-animations-1` | For each action: the steps of each view |
 | `graphics/portraits/NNNN.png` | | Each face, put together, with its 256 colours |
+| `graphics/maps/NNNN.png` | | Each battle map put together, in its first palette; `NNNN_texture.png` is the texture it is cut from |
+| `data/maps.json` | `ffta2-maps-1` | For each map: its number in the game, picture `size` and `position`, `panels`, `heights`, and the other bytes of each panel |
+| `data/maps/NNNN.json` | `ffta2-map-1` | Pieces, palettes and the remaining sections of one map |
 | `data/portraits.json` | `ffta2-portraits-1` | For each face: `size`, `colors_used`, and the `pieces` of the packed texture it is put together from |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
@@ -48,6 +51,13 @@ keep everything else so that nothing is lost:
 - **Portraits.** FFTA2 keeps a face as a packed texture plus rectangles that put it together; the PNG is
   the face put together, and `pieces` keep the `source` and `target` rectangles (`x`, `y` up from the
   bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47.
+- **Maps.** The picture is put together from `pieces` (`target` and `source` rectangles), as the FFTA2 Editor
+  does; pieces marked `fx` are left out. `heights` are written like in `ffta-maps-1`, `-` where there is no
+  panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
+  is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
+  FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
+  height `h` is near `(512 + 16(x - y), 264 - 8h + 8(x + y))` in map coordinates, where `position` is the
+  picture's top left. Map numbers are the game's (`3006` is Adventurer's Rest).
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
@@ -62,7 +72,9 @@ output of `recomp assets export` to compare with FFTA. Nothing leaves your compu
   shows the other two directions. The table marks the step being shown; **Step** goes one at a time.
 - **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits. **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
+- **Kind** switches to portraits or maps. Maps show their heights on the picture; **Grid at** moves the
+  grid, which is not exact for every FFTA2 map yet.
+- Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
 `index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address. Browsers allow this

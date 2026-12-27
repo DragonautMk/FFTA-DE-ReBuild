@@ -11,6 +11,9 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/graphics/sprites/NNNN.png    every frame of a unit, 16 in a row
     raw/data/portraits.json          schema ffta2-portraits-1: size, colours and pieces of each face
     raw/graphics/portraits/NNNN.png  each face, with its 256 colours
+    raw/data/maps.json               schema ffta2-maps-1: size, heights and panels of each battle map
+    raw/data/maps/NNNN.json          schema ffta2-map-1: pieces, palettes and other sections of a map
+    raw/graphics/maps/NNNN.png       each map put together; NNNN_texture.png the texture it is cut from
 
 It is not a mod: FFTA cannot show it as it is. Nothing of the ROM goes into the repository (see .gitignore).
 Only the Python standard library is needed.
@@ -24,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import faces, png  # noqa: E402
+from ffta2 import faces, maps, png  # noqa: E402
 from ffta2.rom import Rom  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -33,6 +36,8 @@ READER_VERSION = 1
 
 def _flat(value):
     if isinstance(value, dict):
+        if len(value) > 2 and all(isinstance(v, str) for v in value.values()):
+            return False  # rows of a grid, one per line
         return all(not isinstance(v, (dict, list)) or (isinstance(v, list) and _flat(v)) for v in value.values())
     if isinstance(value, list):
         return all(not isinstance(v, (dict, list)) for v in value)
@@ -101,6 +106,46 @@ def read_portraits(rom, out, log):
     return {'portraits': len(entries), 'failed': failed}
 
 
+def read_maps(rom, out, log):
+    files, textures = rom.pak(maps.MAP_DATA), rom.pak(maps.TEX_DATA)
+    palettes, control = rom.pak(maps.PLTT_DATA), maps.control(rom.archive.get(maps.MAP_CTRL))
+    entries, failed, next_palette = {}, {}, 0
+    for number, (data, texture, ctrl) in enumerate(zip(files, textures, control)):
+        name = '%04d' % number
+        own = palettes[next_palette:next_palette + ctrl['palettes']]
+        next_palette += ctrl['palettes']
+        if not data or not texture:
+            continue
+        try:
+            game_map = maps.Map(data, texture, own)
+            width, height, pixels, origin = game_map.picture()
+        except (ValueError, IndexError, struct.error) as error:
+            failed[name] = str(error)
+            continue
+        colors = game_map.palettes[0] if game_map.palettes else [(0, 0, 0)] * 256
+        folder = out / 'graphics' / 'maps'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / (name + '.png')).write_bytes(png.indexed(width, height, pixels, colors))
+        tex_height = len(texture) // maps.TEXTURE_WIDTH
+        (folder / (name + '_texture.png')).write_bytes(
+            png.indexed(maps.TEXTURE_WIDTH, tex_height, texture[:maps.TEXTURE_WIDTH * tex_height], colors))
+        grids = game_map.panel_grids()
+        entries[name] = {'number': ctrl['number'], 'size': [width, height], 'position': list(origin),
+                         'panels': list(game_map.panel_size), 'heights': game_map.heights(),
+                         'panel_bytes': {k: maps.rows(v) for k, v in grids.items() if k != 'b00'}}
+        write_json(out / 'data' / 'maps' / (name + '.json'), {
+            'schema': 'ffta2-map-1', 'number': ctrl['number'], 'control': ctrl, 'header': game_map.header.hex(),
+            'texture_size': [maps.TEXTURE_WIDTH, tex_height],
+            'palettes': [['#%02x%02x%02x' % c for c in p] for p in game_map.palettes],
+            'panel_head': game_map.panel_head.hex(),
+            'parts': [p.info() for p in game_map.parts],
+            'sections': {k: v.hex() for k, v in game_map.sections.items() if k not in ('PRTS', 'PANL')},
+        })
+    write_json(out / 'data' / 'maps.json', {'schema': 'ffta2-maps-1', 'maps': entries})
+    log('maps: %d maps%s' % (len(entries), ', %d failed' % len(failed) if failed else ''))
+    return {'maps': len(entries), 'failed': failed}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -111,7 +156,8 @@ def main(argv=None):
     data = args.rom.read_bytes()
     rom = Rom(data)
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
-    contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print)}
+    contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
+                'maps': read_maps(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},

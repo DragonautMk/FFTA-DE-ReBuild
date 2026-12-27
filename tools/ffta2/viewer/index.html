@@ -43,7 +43,7 @@
   <section class="pane">
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option></select></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option></select></label>
       <span class="status">No folder open.</span>
     </div>
     <div class="top">
@@ -80,7 +80,19 @@
         <canvas class="face"></canvas>
         <div class="face-info info"></div>
       </div>
+      <div class="for-maps" hidden>
+        <div class="row">
+          <label>Palette <select class="map-palette"></select></label>
+          <label>Zoom <select class="map-zoom"><option>1</option><option selected>2</option><option>3</option></select></label>
+          <label class="fftaonly"><input type="checkbox" class="map-front" checked> Front layer</label>
+          <label><input type="checkbox" class="map-grid" checked> Heights</label>
+          <label>Grid at <input type="number" class="map-x" step="8" style="width:5em"> <input type="number" class="map-y" step="2" style="width:5em"></label>
+        </div>
+        <div class="map-info info"></div>
+      </div>
     </div>
+    <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
+    <div class="map-heights for-maps steps" hidden></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -231,6 +243,12 @@ function stateAt(steps, t, useOffset) {
 // Object keys such as "10" come before "01" in JavaScript, so order them by number.
 const byNumber = obj => Object.keys(obj).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
 
+// Heights as in ffta-maps-1 and ffta2-maps-1: {"00": " 4  4  -", ...}, - where there is no panel.
+function heightGrid(entry) {
+  const rows = byNumber(entry.heights || {}).map(k => entry.heights[k].trim().split(/\s+/).map(v => v === '-' ? 0 : Number(v)));
+  return { rows: rows.length ? rows : [[]], width: Math.max(0, ...rows.map(r => r.length)) };
+}
+
 const total = steps => steps.reduce((n, s) => n + (s.time || 1), 0);
 
 // ------------------------------------------------------------------ pane
@@ -253,6 +271,8 @@ class Pane {
     this.q('.sheet').addEventListener('click', e => this.pickFrame(e));
     this.q('.kind').addEventListener('change', () => this.setKind(this.q('.kind').value));
     for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
+    for (const c of ['.map-palette', '.map-zoom', '.map-front', '.map-grid', '.map-x', '.map-y']) this.q(c).addEventListener('change', () => this.drawMap());
+    this.q('.map').addEventListener('mousemove', e => this.hoverMap(e));
     this.kind = 'sprites';
     this.sizeStage();
   }
@@ -261,16 +281,19 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, rom] = await Promise.all(
-      ['data/sprites.json', 'data/portraits.json', 'rom.json'].map(path => getJson(folder, path)));
-    if (!sprites && !portraits) { this.q('.status').textContent = `${folder.name}: no data/sprites.json or data/portraits.json`; return; }
+    const [sprites, portraits, mapsJson, rom] = await Promise.all(
+      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json'].map(path => getJson(folder, path)));
+    if (!sprites && !portraits && !mapsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json or maps.json`; return; }
+    this.maps = mapsJson ? mapsJson.maps : {};
+    this.mapImages = new Map();
     this.entries = sprites ? sprites.sprites : {};
     this.faces = portraits ? portraits.portraits : {};
     this.facePalettes = portraits && portraits.palettes || {};
-    this.ffta2 = (sprites || portraits).schema.startsWith('ffta2');
+    this.ffta2 = (sprites || portraits || mapsJson).schema.startsWith('ffta2');
+    this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
     this.q('.ffta2only').style.display = this.ffta2 ? '' : 'none';
     this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
-      + `${Object.keys(this.faces).length} portraits` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+      + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
@@ -279,14 +302,16 @@ class Pane {
     this.q('.kind').value = kind;
     for (const el of this.root.querySelectorAll('.for-sprites')) el.hidden = kind !== 'sprites';
     for (const el of this.root.querySelectorAll('.for-portraits')) el.hidden = kind !== 'portraits';
+    for (const el of this.root.querySelectorAll('.for-maps')) el.hidden = kind !== 'maps';
     this.fillList();
   }
 
-  list() { return (this.kind === 'portraits' ? this.faces : this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps }[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
-    const what = this.kind === 'portraits' ? (e.size ? e.size.join('x') : '') : e.frames;
+    const what = this.kind === 'portraits' ? (e.size ? e.size.join('x') : '')
+      : this.kind === 'maps' ? `${e.number !== undefined ? '#' + e.number + ', ' : ''}${heightGrid(e).width}x${heightGrid(e).rows.length} panels` : e.frames;
     return `${n}  ${who.slice(0, 3).join(', ')}${who.length > 3 ? ', ...' : ''}${what ? `  (${what})` : ''}`;
   }
 
@@ -308,6 +333,7 @@ class Pane {
 
   async select(n) {
     if (this.kind === 'portraits') return this.selectFace(n);
+    if (this.kind === 'maps') return this.selectMap(n);
     this.number = n; this.entry = this.entries[n];
     this.painted = new Map();
     this.anims = (await getJson(this.folder, `data/animations/${n}.json`)) || { actions: {} };
@@ -459,6 +485,73 @@ class Pane {
     }
   }
 
+  async selectMap(n) {
+    this.mapNumber = n;
+    const e = this.maps[n];
+    const load = suffix => loadSheet(this.folder, n + suffix, 'maps');
+    if (!this.mapImages.has(n)) this.mapImages.set(n, this.ffta2
+      ? Promise.all([load(''), getJson(this.folder, `data/maps/${n}.json`)]).then(([img, detail]) => ({ back: img, detail }))
+      : Promise.all([load('_back'), load('_front')]).then(([back, front]) => ({ back, front })));
+    this.mapImage = await this.mapImages.get(n);
+    const pal = this.q('.map-palette');
+    pal.innerHTML = '';
+    const count = this.mapImage.detail ? this.mapImage.detail.palettes.length : 0;
+    if (count) for (let i = 0; i < count; i++) pal.add(new Option(String(i), i));
+    else pal.add(new Option('from the picture', -1));
+    // Top corner of panel (0, 0) at height 0, in the picture. FFTA: as the game draws its maps.
+    // FFTA2: around (512, 264) in map coordinates; not exact for every map, so it can be moved.
+    const [gx, gy] = this.ffta2 ? [512 - e.position[0], 264 - e.position[1]] : [256, 256];
+    this.q('.map-x').value = gx; this.q('.map-y').value = gy;
+    const g = heightGrid(e), parts = [`${g.width}x${g.rows.length} panels`];
+    if (this.mapImage.back) parts.push(`picture ${this.mapImage.back.w}x${this.mapImage.back.h}`);
+    if (e.number !== undefined) parts.push(`map #${e.number}`);
+    if (this.mapImage.detail) parts.push(`${this.mapImage.detail.parts.length} pieces`);
+    this.q('.map-info').textContent = parts.join(', ');
+    this.drawHeights();
+    this.drawMap();
+  }
+
+  drawHeights() {
+    const e = this.maps[this.mapNumber], g = heightGrid(e);
+    let html = '<table><tr><th></th>' + g.rows[0].map((_, x) => `<th>${x}</th>`).join('') + '</tr>';
+    g.rows.forEach((row, y) => {
+      html += `<tr><th>${y}</th>` + row.map(h => h ? `<td style="background:hsl(${220 - h * 9},45%,${22 + h * 2}%)">${h}</td>` : '<td></td>').join('') + '</tr>';
+    });
+    this.q('.map-heights').innerHTML = html + '</table>';
+  }
+
+  drawMap() {
+    const img = this.mapImage;
+    if (!img || !img.back) return;
+    const c = this.q('.map'), z = Number(this.q('.map-zoom').value), k = Number(this.q('.map-palette').value);
+    let palette = img.back.palette;
+    if (k >= 0 && img.detail) palette = palette.map((p, i) => i && img.detail.palettes[k][i] ? [...hexRgb(img.detail.palettes[k][i]), 255] : p);
+    c.width = img.back.w * z; c.height = img.back.h * z;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(paint(img.back, palette || []), 0, 0, c.width, c.height);
+    if (img.front && this.q('.map-front').checked) ctx.drawImage(paint(img.front, img.front.palette || []), 0, 0, c.width, c.height);
+    if (!this.q('.map-grid').checked) return;
+    const g = heightGrid(this.maps[this.mapNumber]), gx = Number(this.q('.map-x').value), gy = Number(this.q('.map-y').value);
+    ctx.font = `${8 * z}px monospace`; ctx.textAlign = 'center'; ctx.lineWidth = 1;
+    g.rows.forEach((row, y) => row.forEach((h, x) => {
+      if (!h) return;
+      const tx = (gx + 16 * (x - y)) * z, ty = (gy - 8 * h + 8 * (x + y)) * z;
+      ctx.strokeStyle = 'rgba(255,80,80,0.9)';
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 16 * z, ty + 8 * z); ctx.lineTo(tx, ty + 16 * z); ctx.lineTo(tx - 16 * z, ty + 8 * z); ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#ffe070'; ctx.fillText(h, tx, ty + 11 * z);
+    }));
+  }
+
+  hoverMap(e) {
+    if (!this.mapImage || !this.mapImage.back) return;
+    const z = Number(this.q('.map-zoom').value), r = e.target.getBoundingClientRect();
+    const px = Math.floor((e.clientX - r.left) / z), py = Math.floor((e.clientY - r.top) / z);
+    const base = this.q('.map-info').textContent.split(' | ')[0];
+    this.q('.map-info').textContent = `${base} | pixel ${px}, ${py}`;
+  }
+
   async tick(dt) {
     if (!this.entry || this.kind !== 'sprites') return;
     const layers = this.layers(), useOffset = this.ffta2 && this.q('.offset').checked;
@@ -530,7 +623,7 @@ const params = new URLSearchParams(location.search);
   if (kind) panes[i].setKind(kind);
   const pick = params.get(side + '_sprite') || params.get('sprite');
   if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame']) {
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y']) {
     const value = params.get(`${side}_${key}`) || params.get(key);
     if (!value) continue;
     const el = panes[i].q('.' + key);
