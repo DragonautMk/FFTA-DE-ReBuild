@@ -609,6 +609,8 @@ struct PlayApp {
     mods_confirmed: bool,
     state_slots: crate::save_state::Slots,
     save_backups: crate::save_backups::Backups,
+    owned_save: Option<crate::save_mod_owners::Session>,
+    save_handed_off: bool,
     boot_state: Vec<u8>,
     sav_seen: Option<u64>,
     record: Option<(std::fs::File, u16)>,
@@ -947,14 +949,26 @@ impl PlayApp {
         let result=crate::rom_switch::validate(&path).and_then(|_| {
             // Flush the current cartridge before the replacement process reads
             // any save. A failed save or launch keeps this paused game alive.
-            if let Some(data)=self.machine.bus.save_data() {
-                write_sav(&self.sav_path,data).map_err(|e|format!("Cannot save the current game: {e}"))?;
-            }
+            self.flush_cartridge_save()?;
             let save=self.original_save.as_ref().map_or(self.sav_path.clone(),|path|path.to_string_lossy().into_owned());
             self.mods_start = None;
             crate::rom_switch::launch(&path,&save)
         });
-        match result {Ok(())=>true,Err(e)=>{crate::rom_switch::show_error(&e);false}}
+        match result {
+            Ok(()) => { self.save_handed_off = true; true }
+            Err(error) => { crate::rom_switch::show_error(&error); false }
+        }
+    }
+
+    fn flush_cartridge_save(&mut self) -> Result<(), String> {
+        let Some(bytes) = self.machine.bus.save_data() else { return Ok(()); };
+        if let Some(session) = self.owned_save.as_mut() {
+            session.write(bytes)?;
+        } else {
+            write_sav(&self.sav_path, bytes).map_err(|e| format!("Cannot save the current game: {e}"))?;
+        }
+        self.sav_seen = Some(fnv64(bytes));
+        Ok(())
     }
     fn ui_layout(&self,physical:(u32,u32),index:usize)->Option<screen::ui_layer::Layout> {
         let pixels = if index == 1 { &self.panel_pixels } else { &self.ui_pixels };
@@ -3514,7 +3528,14 @@ impl PlayApp {
         }
         let original = self.original_save.as_deref().unwrap_or(Path::new(&self.sav_path));
         let profile = crate::mods::profile(folder).unwrap_or_default();
-        crate::mod_progress::missing(&crate::mods::save_path(original, &profile), &ids)
+        let path = if crate::save_backups::requires_owned(original).unwrap_or_default() {
+            original.to_path_buf()
+        } else if self.owned_save.is_some() {
+            crate::mods::character_save_path(original, &profile)
+        } else {
+            crate::mods::save_path(original, &profile)
+        };
+        crate::mod_progress::missing(&path, &ids)
     }
 
     /// Do something quick with the folder of mods, and tell if it fails.
@@ -3764,14 +3785,11 @@ impl PlayApp {
             self.menu_dirty = true;
             return false;
         }
-        let saved = match self.machine.bus.save_data() {
-            Some(data) => write_sav(&self.sav_path, data).map_err(|e| format!("Cannot save the current game: {e}")),
-            None => Ok(()),
-        };
+        let saved = self.flush_cartridge_save();
         // The next game must not take this one for a start that failed.
         self.mods_start = None;
         match saved.and_then(|_| crate::rom_switch::relaunch()) {
-            Ok(()) => true,
+            Ok(()) => { self.save_handed_off = true; true }
             Err(error) => { crate::rom_switch::show_error(&error); false }
         }
     }
@@ -3812,7 +3830,12 @@ impl PlayApp {
             self.menu_dirty = true;
             return;
         }
-        let message = match self.game_saves.switch(&mut self.machine, &self.boot_state, slot) {
+        let result = if let Some(session) = self.owned_save.as_mut() {
+            self.game_saves.switch_owned(&mut self.machine, &self.boot_state, slot, session)
+        } else {
+            self.game_saves.switch(&mut self.machine, &self.boot_state, slot)
+        };
+        let message = match result {
             Ok(path) => {
                 self.sav_path = path.to_string_lossy().into_owned();
                 self.sav_seen = self.machine.bus.save_data().map(fnv64);
@@ -3844,7 +3867,12 @@ impl PlayApp {
 
     fn copy_game_save(&mut self, slot: u8, overwrite: bool) {
         if !self.av.debug_extended_saves { return; }
-        let message = match self.game_saves.copy_current(&self.machine, slot, overwrite) {
+        let result = if let Some(session) = self.owned_save.as_ref() {
+            self.game_saves.copy_current_owned(&self.machine, slot, overwrite, session)
+        } else {
+            self.game_saves.copy_current(&self.machine, slot, overwrite)
+        };
+        let message = match result {
             Ok(()) => self.menu_text("Copied current game save to slot {slot:02}.", &[("slot", format!("{:02}",slot))]),
             Err(e) => self.menu_text("Cannot copy save: {e}", &[("e", (e).to_string())]),
         };
@@ -3931,7 +3959,12 @@ impl PlayApp {
             self.menu_dirty = true;
             return;
         }
-        match crate::save_backups::restart(&mut self.machine, &self.boot_state, Path::new(&self.sav_path)) {
+        let result = if let Some(session) = self.owned_save.as_mut() {
+            session.restart(&mut self.machine, &self.boot_state)
+        } else {
+            crate::save_backups::restart(&mut self.machine, &self.boot_state, Path::new(&self.sav_path))
+        };
+        match result {
             Ok(()) => {
                 self.lifecycle_emit(crate::debug_lifecycle::Family::State,"completed",None,serde_json::json!({"operation":"restart","outcome":"completed","resume_requested":true}));
                 self.sav_seen = self.machine.bus.save_data().map(fnv64);
@@ -3964,11 +3997,12 @@ impl PlayApp {
             self.menu_dirty = true;
             return;
         }
-        let message =
-            match self
-                .save_backups
-                .restore(generation, &mut self.machine, &self.boot_state)
-            {
+        let result = if let Some(session) = self.owned_save.as_mut() {
+            session.restore(&self.save_backups, generation, &mut self.machine, &self.boot_state)
+        } else {
+            self.save_backups.restore(generation, &mut self.machine, &self.boot_state)
+        };
+        let message = match result {
                 Ok(()) => {
                     self.lifecycle_emit(crate::debug_lifecycle::Family::State,"completed",None,serde_json::json!({"operation":"restore-backup","generation":generation,"outcome":"completed"}));
                     self.sav_seen = self.machine.bus.save_data().map(fnv64);
@@ -4379,12 +4413,13 @@ impl PlayApp {
         let autosave_start = (self.benchmark.is_none() && self.frames_run % 300 == 0).then(|| self.profile.start()).flatten();
         // Flush backup media periodically when it changed, so an external
         // teardown (launcher kills us) can't lose more than ~5 s of progress.
-        if self.benchmark.is_none() && self.frames_run % 300 == 0 {
-            if let Some(data) = self.machine.bus.save_data() {
-                let h = fnv64(data);
-                if self.sav_seen != Some(h) && write_sav(&self.sav_path, data).is_ok() {
-                    self.sav_seen = Some(h);
-                }
+        if self.benchmark.is_none() && self.frames_run % 300 == 0
+            && self.machine.bus.save_data().is_some_and(|bytes| self.sav_seen != Some(fnv64(bytes)))
+        {
+            if let Err(error) = self.flush_cartridge_save() {
+                eprintln!("Cannot autosave: {error}");
+                self.menu.game_save_result(self.menu_text("Cannot save the current game: {error}", &[("error", error)]));
+                self.menu_dirty = true;
             }
         }
 
@@ -5722,8 +5757,8 @@ impl ApplicationHandler for PlayApp {
         if self.error.is_some() {
             return;
         }
-        if let Some(data) = self.machine.bus.save_data() {
-            match write_sav(&self.sav_path, data) {
+        if !self.save_handed_off && self.machine.bus.save_data().is_some() {
+            match self.flush_cartridge_save() {
                 Ok(()) => eprintln!("saved {}", self.sav_path),
                 Err(e) => {
                     self.error = Some(format!("{}: {e}", self.sav_path));
@@ -6025,56 +6060,71 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
             Err(error) => mods_notice = notice("The game runs without mods: {error}", &[("error", error)]),
         }
     }
-    // Benchmark/replay does not write saves. Normal gameplay must not load a
-    // character-bearing pack while any save path still bypasses ownership.
-    if benchmark.is_none() {
-        crate::save_mod_owners::require_gameplay_save_support(machine.bus.asset_pack().map(|pack| pack.as_ref()))?;
-    }
-    let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0);
-    let original_save = modded.then(|| std::path::PathBuf::from(&sav_path));
+    let active_owners = crate::save_mod_owners::Active::from_pack(machine.bus.asset_pack().map(|pack| pack.as_ref()));
+    let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0 || active_owners.has_characters());
+    let original_save = modded.then_some(selected_save);
     if let Some(original) = &original_save {
-        // Progress with mods stays apart: it can hold things the original game does not have.
         let profile = mods_folder.as_deref().map(crate::mods::profile).transpose().ok().flatten().unwrap_or_default();
-        let path = crate::mods::save_path(original, &profile);
+        let already_owned = crate::save_backups::requires_owned(original)?;
+        let path = if already_owned {
+            original.clone()
+        } else if active_owners.has_characters() {
+            crate::mods::character_save_path(original, &profile)
+        } else {
+            crate::mods::save_path(original, &profile)
+        };
+        if active_owners.has_characters() || already_owned {
+            std::fs::create_dir_all(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))
+                .map_err(|e| format!("Cannot prepare the mod save directory: {e}"))?;
+        }
         game_saves = crate::game_saves::GameSaves::new(&path);
         game_saves.set_automatic_backups(av.automatic_save_backups);
         debug_root = None;
-        if !path.exists() && original.is_file() && !crate::save_backups::Backups::new(&path).has_copies() {
-            let bytes = std::fs::read(original).map_err(|e| format!("{}: {e}", original.display()))?;
-            crate::save_backups::atomic_write(&path, &bytes, false)?;
+        if !active_owners.has_characters() && !already_owned && !path.exists() && original.is_file()
+            && !crate::save_backups::Backups::new(&path).has_copies()
+        {
+            crate::save_backups::copy_save_file(original, &path, None)?;
             eprintln!("save: {} starts as a copy of {}", path.display(), original.display());
         }
         sav_path = path.to_string_lossy().into_owned();
-        if let Some(folder) = &mods_folder {
-            if let Some(active) = machine.bus.asset_pack().and_then(|pack| pack.item_owners()) {
-                match crate::mod_progress::item_ownership_slot_conflicts(&game_saves, active) {
-                    Ok(conflicts) => for (slot, conflict) in conflicts {
-                        let line = format!("Slot {slot:02}: {conflict}");
-                        mods_notice = if mods_notice.is_empty() { line } else { format!("{mods_notice}\n{line}") };
-                    },
-                    Err(error) => mods_notice = if mods_notice.is_empty() { error } else { format!("{mods_notice}\n{error}") },
-                }
-            }
-            match crate::mod_progress::begin(&path, &crate::mod_progress::in_use(folder, &mods_report)) {
-                Ok(gone) if gone.is_empty() => {}
-                Ok(gone) => mods_notice = menu::i18n::format(av.menu_language, "This progress was made with {mods}. A copy of it is in SaveBackups.", &[("mods", gone.join(", "))]),
-                Err(error) => mods_notice = error,
-            }
-        }
-    }
-    if !mods_notice.is_empty() {
-        eprintln!("{mods_notice}");
     }
     let save_backups = game_saves.prepare_backups(Path::new(&sav_path))?;
-    if benchmark.is_none() {
-        if let Some(sav) = save_backups.load_startup(av.automatic_save_backups).map_err(|e| format!("Cannot load cartridge save: {e}"))? {
+    let owned_save = if benchmark.is_none() {
+        let (save, owned) = save_backups.start_game(
+            av.automatic_save_backups,
+            machine.bus.save_data().map(<[u8]>::len),
+            active_owners,
+        ).map_err(|e| format!("Cannot load cartridge save: {e}"))?;
+        if let Some(sav) = save {
             machine.bus.load_save_data(&sav);
             if av.automatic_save_backups {
                 eprintln!("loaded {sav_path}; startup backup completed");
             } else {
                 eprintln!("loaded {sav_path}; automatic backups disabled");
             }
+        } else if owned.is_some() {
+            eprintln!("save: a new character mod save will be created at {sav_path}");
         }
+        owned
+    } else { None };
+    if let Some(folder) = mods_folder.as_ref().filter(|_| modded) {
+        if let Some(active) = machine.bus.asset_pack().and_then(|pack| pack.item_owners()) {
+            match crate::mod_progress::item_ownership_slot_conflicts(&game_saves, active) {
+                Ok(conflicts) => for (slot, conflict) in conflicts {
+                    let line = format!("Slot {slot:02}: {conflict}");
+                    mods_notice = if mods_notice.is_empty() { line } else { format!("{mods_notice}\n{line}") };
+                },
+                Err(error) => mods_notice = if mods_notice.is_empty() { error } else { format!("{mods_notice}\n{error}") },
+            }
+        }
+        match crate::mod_progress::begin(Path::new(&sav_path), &crate::mod_progress::in_use(folder, &mods_report)) {
+            Ok(gone) if gone.is_empty() => {}
+            Ok(gone) => mods_notice = menu::i18n::format(av.menu_language, "This progress was made with {mods}. A copy of it is in SaveBackups.", &[("mods", gone.join(", "))]),
+            Err(error) => mods_notice = error,
+        }
+    }
+    if !mods_notice.is_empty() {
+        eprintln!("{mods_notice}");
     }
 
     // Triage (RECOMP_RECORD_INPUT=<path>): record this session's input as a
@@ -6311,6 +6361,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         mods_confirmed: false,
         state_slots,
         save_backups,
+        owned_save,
+        save_handed_off: false,
         boot_state,
         sav_seen,
         record,

@@ -23,6 +23,7 @@
 
 use crate::backup::{self, BackupKind, Eeprom, Flash};
 use crate::bus::Bus;
+use crate::rom_data::clan_save_assets;
 
 fn ffta_oam_log_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -41,6 +42,7 @@ const REG_IE: u32 = 0x0400_0200;
 const REG_IF: u32 = 0x0400_0202;
 const REG_IME: u32 = 0x0400_0208;
 const HALTCNT: u32 = 0x0400_0301;
+pub(crate) const STOCK_EWRAM_BYTES: usize = 0x4_0000;
 
 /// Interrupt source bits in IE/IF.
 pub mod irq {
@@ -380,7 +382,7 @@ impl MemMap {
     }
 
     pub(crate) fn validate_state(&self, current: &Self) -> Result<(), String> {
-        let lengths = [(&self.ewram, 0x40000), (&self.iwram, 0x8000),
+        let lengths = [(&self.ewram, current.ewram.len()), (&self.iwram, 0x8000),
             (&self.io, 0x400), (&self.palette, 0x400), (&self.vram, 0x18000),
             (&self.oam, 0x400), (&self.sram, 0x10000)];
         if lengths.iter().any(|(v, n)| v.len() != *n)
@@ -423,7 +425,7 @@ impl MemMap {
             ffta_diagnostics: crate::ffta_log::enabled()
                 .then(|| Box::new(crate::ffta_log::Diagnostics::default())),
             bios: vec![0; 0x4000],
-            ewram: vec![0; 0x4_0000],
+            ewram: vec![0; STOCK_EWRAM_BYTES],
             iwram: vec![0; 0x8000],
             io: vec![0; 0x400],
             palette: vec![0; 0x400],
@@ -1514,6 +1516,34 @@ impl MemMap {
         lo | (hi << 16)
     }
 
+    #[inline]
+    fn clan_workspace_at(&self, address: u32) -> bool {
+        address >> 18 == clan_save_assets::ROSTER_ALIAS >> 18
+            && self.ewram.len() > STOCK_EWRAM_BYTES
+    }
+
+    #[inline]
+    fn ewram_byte_offset(&self, address: u32) -> usize {
+        if self.clan_workspace_at(address)
+            && let Some(offset) = clan_save_assets::workspace_offset(address)
+        {
+            return offset;
+        }
+        address as usize & (STOCK_EWRAM_BYTES - 1)
+    }
+
+    #[inline]
+    pub(crate) fn ewram_offset(&self, address: u32, length: usize) -> Option<usize> {
+        if self.clan_workspace_at(address) {
+            let first = self.ewram_byte_offset(address);
+            let distance = u32::try_from(length.saturating_sub(1)).ok()?;
+            let last = self.ewram_byte_offset(address.checked_add(distance)?);
+            return (first + distance as usize == last).then_some(first);
+        }
+        let offset = address as usize & (STOCK_EWRAM_BYTES - 1);
+        (length <= STOCK_EWRAM_BYTES - offset).then_some(offset)
+    }
+
     /// Reads past the cartridge's physical end return an address-derived
     /// 16-bit pattern (hardware reference: cartridge bus with nothing
     /// driving it).
@@ -1565,7 +1595,7 @@ impl Bus for MemMap {
                     (self.bios_open >> ((addr & 3) * 8)) as u8
                 }
             }
-            0x02 => self.ewram[(addr & 0x3_FFFF) as usize],
+            0x02 => self.ewram[self.ewram_byte_offset(addr)],
             0x03 => self.iwram[(addr & 0x7FFF) as usize],
             0x04 => {
                 let off = addr & 0x00FF_FFFF;
@@ -1629,7 +1659,10 @@ impl Bus for MemMap {
             log.write(self.frames, addr, 1, value as u32);
         }
         match addr >> 24 {
-            0x02 => self.ewram[(addr & 0x3_FFFF) as usize] = value,
+            0x02 => {
+                let offset = self.ewram_byte_offset(addr);
+                self.ewram[offset] = value;
+            }
             0x03 => self.iwram[(addr & 0x7FFF) as usize] = value,
             0x04 => {
                 let off = addr & 0x00FF_FFFF;
@@ -1686,8 +1719,7 @@ impl Bus for MemMap {
                 }
             }
             0x02 => {
-                let off = (addr & 0x3_FFFF) as usize;
-                if off + 2 <= 0x4_0000 {
+                if let Some(off) = self.ewram_offset(addr, 2) {
                     u16::from_le_bytes([self.ewram[off], self.ewram[off + 1]])
                 } else {
                     self.rd16_bytes(addr)
@@ -1777,8 +1809,7 @@ impl Bus for MemMap {
                 }
             }
             0x02 => {
-                let off = (addr & 0x3_FFFF) as usize;
-                if off + 4 <= 0x4_0000 {
+                if let Some(off) = self.ewram_offset(addr, 4) {
                     u32::from_le_bytes(self.ewram[off..off + 4].try_into().unwrap())
                 } else {
                     self.rd32_halves(addr)
@@ -1860,8 +1891,7 @@ impl Bus for MemMap {
         // Bypass the byte-write quirks for naturally sized accesses.
         match addr >> 24 {
             0x02 => {
-                let off = (addr & 0x3_FFFF) as usize;
-                if off + 2 <= 0x4_0000 {
+                if let Some(off) = self.ewram_offset(addr, 2) {
                     self.ewram[off..off + 2].copy_from_slice(&value.to_le_bytes());
                 } else {
                     self.write8(addr, value as u8);
@@ -1905,8 +1935,7 @@ impl Bus for MemMap {
         let a = addr & !1;
         match a >> 24 {
             0x02 => {
-                let off = (a & 0x3_FFFF) as usize;
-                if off + 4 <= 0x4_0000 {
+                if let Some(off) = self.ewram_offset(a, 4) {
                     self.ewram[off..off + 4].copy_from_slice(&value.to_le_bytes());
                     return;
                 }

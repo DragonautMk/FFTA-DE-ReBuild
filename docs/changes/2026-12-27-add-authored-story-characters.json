@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "add-authored-story-characters",
+  "title": "Add mod-owned characters to battles and the starting clan",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Mod API 6 adds character IDs 0095–0128 on the exact European ROM. Authors set a stable local key and a name, choose an original template, and can edit its fields.",
+    "Battle templates resolve mod-id:key through selected direct or transitive dependencies. Independent ID claims conflict, and an explicit override retains its owning mod and key.",
+    "Emit version 3 ownership metadata and relocate the story name table together with the original name lookup, language rebinding and save conversion paths. The local catalog recognizes API 6."
+  ],
+  "validation": [
+    "Release unit char-authoring-starting-clan-5xb10vfk passed 76 tests and left one unrelated private-input test ignored. The compiled mod pack added IDs 95 and 128 beside all six original starting members and preserved their names through the original readers.",
+    "Managed char-cartridge-roundtrip-6j8vt8xp used the original European Flash writer, loaded its bytes into a fresh interpreter and recovered both new members. Name selectors passed in five original languages and one custom locale. Nine catalog tests passed."
+  ],
+  "limitations": [
+    "Post-mission recruitment, scripted event references, in-window validation and native Windows remain open. The 24-member clan limit and race tables still need separate implementation.",
+    "The catalog update is local. No release or mod publication was performed."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/battle_assets.rs",
+    "crates/gba-core/src/rom_data/text_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/new_characters.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

@@ -31929,3 +31929,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: measured CPU core and presentation time with and without a synthetic 2x pack on the same Wine scene, on GPU and software renderers; clean exits and server drain.
 - Evidence: unit cwl87jva; [results](../asset_pack.md#hd-pictures).
 - Limits: one 12-second case per configuration; no GPU execution timing, broader scenes, larger packs or native Windows.
+
+### CHAR-1-SAVE-LIFECYCLE
+
+- Outcome: completed
+- Verified criteria: startup, writes, slot operations and recovery use the ownership-aware gameplay session with isolated character profiles. Backup copies retain ownership at capture.
+- Evidence: release unit char-owned-gameplay-batch-xfnt0t8m, 114 tests passed. [Record](../changes/2026-12-27-character-mod-save-lifecycle.json).
+- Limits: generated saves only. Window, new character authoring, scene validation and native Windows remain open under CHAR-1.
+
+### CHAR-1-AUTHORED-ENCOUNTER
+
+- Outcome: completed
+- Verified criteria: API 6 fixed claims, qualified encounter references, selected options and stable save identity. Two added members join all six original members in an authored EUR starting clan.
+- Evidence: release unit char-authoring-starting-clan-5xb10vfk, 76 passes, and original Flash write/load unit char-cartridge-roundtrip-6j8vt8xp. Local catalog and namespace parity pass.
+- Limits: in-window and Windows, event speakers, mission recruits, clan capacity and races are open. Catalog changes are local.

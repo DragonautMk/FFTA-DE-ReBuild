@@ -259,6 +259,7 @@ pub struct FolderEdits {
     pub text: Edits,
     pub items: ItemEdits,
     pub new_items: NewItems,
+    pub new_characters: crate::new_characters::Definitions,
     pub ability_lists: ListEdits,
     pub status_rules: StatusRules,
     pub laws: Laws,
@@ -330,6 +331,7 @@ fn record_name(table: &RecordTable) -> String {
 /// Every file of an export, except the index.
 pub fn names(dataset: &Dataset) -> Result<Vec<String>, String> {
     let mut names = vec![ITEMS_FILE.into(), NEW_ITEMS_FILE.into(), LISTS_FILE.into(), STATUS_RULES_FILE.into(), LAWS_FILE.into(), PROGRESS_FILE.into(), NEW_GAME_FILE.into(), RULES_FILE.into(), EQUIPMENT_FILE.into(), REQUIREMENTS_FILE.into(), RECRUITS_FILE.into(), RANDOM_ITEMS_FILE.into(), WORLD_MAP_FILE.into(), BATTLES_FILE.into(), MAPS_FILE.into(), MAP_PALETTES_FILE.into(), MAP_MOTIONS_FILE.into(), PALETTES_FILE.into(), PORTRAITS_FILE.into(), SPRITES_FILE.into(), FONT_FILE.into(), INSTRUMENTS_FILE.into(), SOUNDFONT_FILE.into(), visual_effect_assets::FILE.into()];
+    names.push(crate::new_characters::FILE.into());
     names.extend(icon_assets::SETS.iter().filter_map(|set| Some(set.details?.0.into())));
     names.extend(LOCALES.iter().flat_map(|l| Table::all().into_iter().map(|t| text_name(l, &t.name()))));
     names.extend(record_assets::TABLES.iter().map(|table| record_name(table)));
@@ -456,6 +458,9 @@ pub fn export_file(dataset: &Dataset, name: &str) -> Result<(Vec<u8>, usize), St
         }
         // The original has none.
         NEW_ITEMS_FILE => Ok((json(&SectionsFile { schema: new_item_assets::SCHEMA.into(), sections: NewItems::default() })?, 0)),
+        crate::new_characters::FILE => Ok((json(&SectionsFile {
+            schema: crate::new_characters::SCHEMA.into(), sections: crate::new_characters::File::default(),
+        })?, 0)),
         REQUIREMENTS_FILE => {
             let file = dataset.export_requirements()?;
             let count = file.jobs.len();
@@ -839,6 +844,8 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_sections(bytes, new_game_assets::SCHEMA).map(|start| edits.new_game = start)
         } else if name == NEW_ITEMS_FILE {
             read_sections(bytes, new_item_assets::SCHEMA).map(|items| edits.new_items = items)
+        } else if name == crate::new_characters::FILE {
+            read_new_characters(bytes).map(|characters| edits.new_characters = characters)
         } else if name == REQUIREMENTS_FILE {
             read_sections(bytes, job_requirement_assets::SCHEMA).map(|requirements| edits.requirements = requirements)
         } else if name == EQUIPMENT_FILE {
@@ -1035,6 +1042,10 @@ fn read_battles_file(bytes: &[u8]) -> Result<BattleEdits, String> {
         return Err(format!("schema {:?} is not supported; expected {:?}", file.schema, battle_assets::SCHEMA));
     }
     numbered(file.battles)
+}
+
+pub(crate) fn read_new_characters(bytes: &[u8]) -> Result<crate::new_characters::Definitions, String> {
+    read_sections::<crate::new_characters::File>(bytes, crate::new_characters::SCHEMA)?.definitions()
 }
 
 fn read_maps_file(bytes: &[u8]) -> Result<MapEdits, String> {

@@ -655,6 +655,8 @@ mod clan_table_alias_runtime_tests;
 #[cfg(test)]
 mod clan_table_alias_native_tests;
 #[cfg(test)]
+mod clan_capacity_tests;
+#[cfg(test)]
 mod conditional_four_byte_lookup_tests;
 #[cfg(test)]
 mod conditional_packed_lookup_tests;

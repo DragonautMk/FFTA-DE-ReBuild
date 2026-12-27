@@ -1,4 +1,5 @@
 //! Two automatic startup copies of the selected cartridge save, kept as raw .sav files.
+use crate::save_mod_owners::{self, Active, Locked, Session};
 use gba_core::Machine;
 use sha2::{Digest, Sha256};
 use std::{
@@ -38,9 +39,27 @@ fn backup_name(name: &str) -> Option<(u64, &str, bool)> {
 }
 
 pub(super) fn requires_owned(save: &Path) -> Result<bool, String> {
-    Ok(crate::save_mod_owners::has_record(save)?
-        || crate::save_item_owners::sibling(save, ".character-owners.json").try_exists()
-            .map_err(|e| format!("Cannot inspect character ownership: {e}"))?)
+    let has_ownership = |path: &Path| -> Result<bool, String> {
+        Ok(path.ancestors().skip(1).any(|p| p.file_name().is_some_and(|name| name == crate::mods::CHARACTER_SAVE_DIRECTORY))
+            || save_mod_owners::has_record(path)?
+            || save_mod_owners::sidecar_exists(path, ".character-owners.json")?)
+    };
+    if has_ownership(save)? { return Ok(true); }
+    // Through a link the sidecars live next to the real save.
+    match save.canonicalize() {
+        Ok(target) => has_ownership(&target),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // A new save may be addressed through a link to its directory.
+            let Some(name) = save.file_name() else { return Ok(false); };
+            let parent = save.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            match parent.canonicalize() {
+                Ok(parent) => has_ownership(&parent.join(name)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                Err(e) => Err(format!("Cannot resolve cartridge save directory: {e}")),
+            }
+        }
+        Err(e) => Err(format!("Cannot resolve cartridge save path: {e}")),
+    }
 }
 
 impl Backups {
@@ -95,42 +114,10 @@ impl Backups {
 
     fn copy_entry(entry: &Entry, directory: &Path) -> Result<(), String> {
         let target = directory.join(entry.path.file_name().ok_or("Backup filename is missing")?);
-        if !entry.owned && !requires_owned(&entry.path)? {
-            return crate::save_state::copy_legacy_file(&entry.path, &target);
-        }
-        // A pre-existing target is always preserved; never attach a new
-        // identity record to bytes whose provenance is unknown.
-        match std::fs::symlink_metadata(&target) {
-            Ok(meta) if meta.file_type().is_file() => return Ok(()),
-            Ok(_) => return Err("Backup destination is not a regular file".into()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-            Err(e) => return Err(format!("Cannot inspect backup destination: {e}")),
-        }
-        if !crate::save_mod_owners::has_record(&entry.path)? {
+        if entry.owned && !save_mod_owners::has_record(&entry.path)? {
             return Err("Owned backup is missing its ownership record".into());
         }
-        let source = crate::save_mod_owners::Locked::open(&entry.path)?;
-        let (bytes, ownership) = source.inspect()?;
-        let bytes = bytes.ok_or("The source backup is missing")?;
-        let ownership = ownership.ok_or("The source backup ownership is missing")?;
-        if hash(&bytes) != entry.digest { return Err("Backup is damaged or has an incompatible size".into()); }
-        std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
-        let destination = crate::save_mod_owners::Locked::open(&target)?;
-        for suffix in [".mod-owners.json", ".item-owners.json", ".character-owners.json"] {
-            let from = crate::save_item_owners::sibling(&entry.path, suffix);
-            let to = crate::save_item_owners::sibling(&target, suffix);
-            let has_from = from.try_exists().map_err(|e| e.to_string())?;
-            let has_to = to.try_exists().map_err(|e| e.to_string())?;
-            if has_to && (!has_from || read(&from).map_err(|e| e.to_string())? != read(&to).map_err(|e| e.to_string())?) {
-                return Err("Backup destination has different ownership metadata".into());
-            }
-            if has_from { crate::save_state::copy_legacy_file(&from, &to)?; }
-        }
-        crate::save_state::copy_legacy_file(&entry.path, &target)?;
-        if destination.inspect()? != (Some(bytes), Some(ownership)) {
-            return Err("Copied backup does not match its ownership".into());
-        }
-        Ok(())
+        copy_save_file(&entry.path, &target, Some(&entry.digest))
     }
 
     fn entries(&self) -> Result<Vec<Entry>, String> {
@@ -197,7 +184,7 @@ impl Backups {
         atomic_write(&path, &bytes, false)?;
         // Publish the complete new copy first. Failed writes never delete old backups.
         for old in self.entries()?.into_iter().skip(2) {
-            self.retire(old)?;
+            retire_save_copy(&old.path, old.owned)?;
         }
         Ok(Some(bytes))
     }
@@ -223,60 +210,60 @@ impl Backups {
         last.checked_add(1).ok_or_else(|| "Backup sequence exhausted".into())
     }
 
-    /// Capture bytes and both ownership maps as a single recoverable copy.
-    /// This path is not yet selected by gameplay startup.
+    /// Validate the selected save before starting the game. Every subsequent
+    /// write uses the same ownership maps and the validated file preimage.
+    pub fn start_game(
+        &self,
+        automatic_backups: bool,
+        save_size: Option<usize>,
+        active: Active<'_>,
+    ) -> Result<(Option<Vec<u8>>, Option<Session>), String> {
+        if !active.has_characters() && !requires_owned(&self.source)? {
+            return Ok((self.load_startup(automatic_backups)?, None));
+        }
+        let save_size = save_size.ok_or("This cartridge has no save memory for character mods")?;
+        let data = self.read_owned(automatic_backups, Some(save_size), active, false)?;
+        let session = Session::begin(&self.source, data.as_deref(), active, false)?;
+        Ok((data, Some(session)))
+    }
+
     pub fn load_startup_owned(
         &self,
         automatic_backups: bool,
         active: crate::save_mod_owners::Active<'_>,
         allow_unknown: bool,
     ) -> Result<Option<Vec<u8>>, String> {
-        if automatic_backups { return self.capture_owned(active, allow_unknown); }
-        let source = crate::save_mod_owners::Locked::open(&self.source)?;
-        let (bytes, ownership) = source.inspect()?;
-        if let Some(ownership) = ownership { crate::save_mod_owners::compatible(&ownership, active, allow_unknown)?; }
-        Ok(bytes)
+        self.read_owned(automatic_backups, None, active, allow_unknown)
     }
 
+    #[cfg(test)]
     pub fn capture_owned(&self, active: crate::save_mod_owners::Active<'_>, allow_unknown: bool) -> Result<Option<Vec<u8>>, String> {
-        let source = crate::save_mod_owners::Locked::open(&self.source)?;
+        self.read_owned(true, None, active, allow_unknown)
+    }
+
+    fn read_owned(&self, automatic_backups: bool, save_size: Option<usize>, active: Active<'_>, allow_unknown: bool) -> Result<Option<Vec<u8>>, String> {
+        let source = Locked::open(&self.source)?;
         let (bytes, ownership) = source.inspect()?;
         let Some(bytes) = bytes else { return Ok(None); };
         let ownership = ownership.ok_or("Save ownership is missing")?;
-        crate::save_mod_owners::compatible(&ownership, active, allow_unknown)?;
+        if save_size.is_some_and(|size| size != bytes.len()) {
+            return Err("Cartridge save has an incompatible size".into());
+        }
+        save_mod_owners::compatible(&ownership, active, allow_unknown)?;
+        if !automatic_backups { return Ok(Some(bytes)); }
         std::fs::create_dir_all(&self.directory).map_err(|e| e.to_string())?;
         let generation = self.next_generation()?;
         let path = self.directory.join(format!("owned-{generation:020}-{}.sav", hash(&bytes)));
-        let destination = crate::save_mod_owners::Locked::open(&path)?;
-        destination.copy_from_checked(&source, Some(&bytes), None, active, allow_unknown)?;
-        let (copied, _) = destination.inspect()?;
-        if copied.as_deref() != Some(bytes.as_slice()) { return Err("The save changed during backup".into()); }
-        drop(destination);
+        Locked::open(&path)?.archive_from(&source, &bytes)?;
         // Publish the new copy before retiring old copies. Lock files remain
         // so future openers cannot accidentally lock a replacement inode.
         for old in self.entries()?.into_iter().skip(2) {
-            self.retire(old)?;
+            retire_save_copy(&old.path, old.owned)?;
         }
         Ok(Some(bytes))
     }
 
-    fn retire(&self, old: Entry) -> Result<(), String> {
-        if old.owned || requires_owned(&old.path)? {
-            let _old = crate::save_mod_owners::Locked::open(&old.path)?;
-            std::fs::remove_file(&old.path).map_err(|e| format!("Cannot retire old backup: {e}"))?;
-            for suffix in [".mod-owners.json", ".item-owners.json", ".character-owners.json"] {
-                let record = crate::save_item_owners::sibling(&old.path, suffix);
-                match std::fs::remove_file(record) {
-                    Ok(()) => {},
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-                    Err(e) => return Err(format!("Cannot retire old backup ownership: {e}")),
-                }
-            }
-            Ok(())
-        } else {
-            std::fs::remove_file(&old.path).map_err(|e| format!("Cannot retire old backup: {e}"))
-        }
-    }
+    pub fn source(&self) -> &Path { &self.source }
 
     fn verified(&self, entry: &Entry, expected: usize) -> Result<Vec<u8>, String> {
         let bytes = read(&entry.path).map_err(|e| e.to_string())?;
@@ -348,7 +335,7 @@ impl Backups {
         }
         let bytes = self.verified(matches[0], expected)?;
         let fresh = prepare_boot(machine, boot, Some(&bytes))?;
-        atomic_write(&self.source, &bytes, true)?;
+        write_plain(&self.source, &bytes, true)?;
         *machine = fresh;
         Ok(())
     }
@@ -368,6 +355,9 @@ impl Backups {
         let entries = self.entries()?;
         let matches: Vec<_> = entries.iter().take(2).filter(|entry| entry.generation == generation).collect();
         if matches.len() != 1 { return Err("The selected backup is no longer available".into()); }
+        if matches[0].owned && !save_mod_owners::has_record(&matches[0].path)? {
+            return Err("Owned backup is missing its ownership record".into());
+        }
         let bytes = self.verified(matches[0], length)?;
         let source = crate::save_mod_owners::Locked::open(&matches[0].path)?;
         if source.inspect()?.0.as_deref() != Some(bytes.as_slice()) { return Err("The backup changed. Select it again.".into()); }
@@ -377,6 +367,62 @@ impl Backups {
         *machine = fresh;
         Ok(bytes)
     }
+}
+
+/// Copy a save into an empty location, keeping any recorded provenance.
+pub fn copy_save_file(source: &Path, target: &Path, expected_digest: Option<&str>) -> Result<(), String> {
+    match std::fs::symlink_metadata(source) {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("Cannot inspect the source save: {e}")),
+    }
+    if !requires_owned(source)? {
+        if requires_owned(target)? {
+            return Err("The copy destination has a save ownership record".into());
+        }
+        return crate::save_state::copy_legacy_file(source, target);
+    }
+    // Keep an existing target and its history, just like legacy routing.
+    match std::fs::symlink_metadata(target) {
+        Ok(metadata) if metadata.is_file() => return Ok(()),
+        Ok(_) => return Err("Backup destination is not a regular file".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("Cannot inspect backup destination: {e}")),
+    }
+    let source = Locked::open(source)?;
+    let bytes = source.inspect()?.0.ok_or("The source save is missing")?;
+    if expected_digest.is_some_and(|digest| digest != hash(&bytes)) {
+        return Err("The source backup does not match its saved checksum".into());
+    }
+    std::fs::create_dir_all(target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))
+        .map_err(|e| e.to_string())?;
+    Locked::open(target)?.archive_from(&source, &bytes)
+}
+
+/// Retire the copy and its records while keeping the lock inode in place.
+pub fn retire_save_copy(path: &Path, owned: bool) -> Result<(), String> {
+    if !owned && !requires_owned(path)? {
+        return std::fs::remove_file(path).map_err(|e| format!("Cannot retire old backup: {e}"));
+    }
+    let _locked = Locked::open(path)?;
+    std::fs::remove_file(path).map_err(|e| format!("Cannot retire old backup: {e}"))?;
+    for suffix in [".mod-owners.json", ".item-owners.json", ".character-owners.json"] {
+        let record = crate::save_item_owners::sibling(path, suffix);
+        match std::fs::remove_file(record) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("Cannot retire old backup ownership: {e}")),
+        }
+    }
+    Ok(())
+}
+
+pub fn write_plain(path: &Path, bytes: &[u8], replace: bool) -> Result<(), String> {
+    let _lock = save_mod_owners::lock_save(path)?;
+    if requires_owned(path)? {
+        return Err("This save has mod ownership. Open it with its mod profile.".into());
+    }
+    atomic_write(path, bytes, replace)
 }
 
 /// Reboot with the current cartridge memory, matching a save-and-relaunch.
@@ -389,7 +435,7 @@ pub fn restart(machine: &mut Machine, boot: &[u8], save: &Path) -> Result<(), St
     let bytes = machine.bus.save_data().map(<[u8]>::to_vec);
     let fresh = prepare_boot(machine, boot, bytes.as_deref())?;
     if let Some(bytes) = &bytes {
-        atomic_write(save, bytes, true)?;
+        write_plain(save, bytes, true)?;
     }
     *machine = fresh;
     Ok(())
@@ -776,8 +822,14 @@ mod tests {
         assert!(backups.restore_owned(generation, &mut m, &boot, Some(&vec![3; 65536]), active, true).unwrap_err().contains("changed"));
         assert_eq!(m.save_state().unwrap(), before);
         assert_eq!(std::fs::read(&path).unwrap(), one);
+        // Backing up unrecorded bytes keeps unknown provenance. Write once
+        // under the selected mods so the next backup has a real reservation.
+        let two = vec![2; 65536];
+        Locked::open(&path).unwrap().write(Some(&one), &two, active, true).unwrap();
+        backups.capture_owned(active, true).unwrap();
+        let generation = backups.entries().unwrap()[0].generation;
         let wrong = BTreeMap::from([(95, gba_core::asset_pack::CharacterOwner { mod_id: "other".into(), key: "first".into() })]);
-        assert!(backups.restore_owned(generation, &mut m, &boot, Some(&one), selected(&items, &wrong), true).unwrap_err().contains("belongs"));
+        assert!(backups.restore_owned(generation, &mut m, &boot, Some(&two), selected(&items, &wrong), true).unwrap_err().contains("belongs"));
         assert_eq!(m.save_state().unwrap(), before);
     }
 
@@ -892,5 +944,94 @@ mod tests {
         let boot = m.save_state().unwrap();
         assert!(restart(&mut m, &boot, &path).unwrap_err().contains("ownership-aware"));
         assert_eq!(std::fs::read(&path).unwrap(), vec![1; 65536]);
+    }
+
+    #[test]
+    fn game_start_reopens_an_owned_save_and_preserves_backup_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("game.sav");
+        let backups = Backups::new(&path);
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let one = vec![1; 65536];
+        let two = vec![2; 65536];
+        let mut m = machine();
+        let boot = m.save_state().unwrap();
+        let (bytes, session) = backups.start_game(true, Some(one.len()), active).unwrap();
+        assert_eq!(bytes, None);
+        let mut session = session.unwrap();
+        session.write(&one).unwrap();
+
+        let mut updated = characters.clone();
+        updated.insert(96, gba_core::asset_pack::CharacterOwner { mod_id: "another".into(), key: "second".into() });
+        let next_active = selected(&items, &updated);
+        let (bytes, session) = backups.start_game(true, Some(one.len()), next_active).unwrap();
+        assert_eq!(bytes.as_deref(), Some(one.as_slice()));
+        let mut session = session.unwrap();
+        let backup = backups.entries().unwrap().remove(0);
+        let archived = Locked::open(&backup.path).unwrap().inspect().unwrap().1.unwrap();
+        assert_eq!(archived.characters, crate::save_character_owners::Ownership::Known(characters.clone()));
+
+        m.cpu.regs[4] = 99;
+        m.bus.load_save_data(&two);
+        session.restart(&mut m, &boot).unwrap();
+        assert_eq!(m.cpu.regs[4], 0);
+        assert_eq!(m.bus.save_data().unwrap(), two);
+        assert_eq!(session.expected(), Some(two.as_slice()));
+        assert!(write_plain(&path, &one, true).is_err());
+        assert!(backups.start_game(false, Some(one.len()), active).err().unwrap().contains("missing"));
+
+        session.restore(&backups, backup.generation, &mut m, &boot).unwrap();
+        assert_eq!(session.expected(), Some(one.as_slice()));
+        assert_eq!(m.bus.save_data().unwrap(), one);
+        session.write(&two).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), two);
+    }
+
+    #[test]
+    fn game_start_refuses_unrecorded_bytes_and_remains_compatible_with_ordinary_saves() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("game.sav");
+        let backups = Backups::new(&path);
+        let bytes = vec![1; 65536];
+        std::fs::write(&path, &bytes).unwrap();
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        assert!(backups.start_game(true, Some(bytes.len()), active).err().unwrap().contains("unknown"));
+        assert!(!backups.has_copies());
+        let (actual, session) = backups.start_game(false, Some(bytes.len()), Active::from_pack(None)).unwrap();
+        assert_eq!(actual, Some(bytes));
+        assert!(session.is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_owned_save_cannot_be_opened_or_replaced_through_a_file_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("game.sav");
+        let alias = dir.path().join("alias.sav");
+        let (items, characters) = owned_maps();
+        let active = selected(&items, &characters);
+        let bytes = vec![1; 65536];
+        Locked::open(&path).unwrap().write(None, &bytes, active, false).unwrap();
+        std::os::unix::fs::symlink(&path, &alias).unwrap();
+        assert!(Backups::new(&alias).start_game(false, Some(bytes.len()), Active::from_pack(None)).is_err());
+        assert!(write_plain(&alias, &vec![2; 65536], true).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert!(std::fs::symlink_metadata(&alias).unwrap().is_symlink());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_save_via_a_character_directory_alias_is_guarded() {
+        let dir = tempfile::tempdir().unwrap();
+        let owned = dir.path().join(crate::mods::CHARACTER_SAVE_DIRECTORY);
+        std::fs::create_dir(&owned).unwrap();
+        let alias = dir.path().join("linked");
+        std::os::unix::fs::symlink(&owned, &alias).unwrap();
+        let save = alias.join("new.sav");
+        assert!(requires_owned(&save).unwrap());
+        assert!(write_plain(&save, &vec![0; 65536], false).is_err());
+        assert!(!save.exists());
     }
 }

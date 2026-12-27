@@ -1452,3 +1452,14 @@ language file: like
 [requires_assets] dialogue
 [requires_assets] sprite_frames
 [requires_assets] battle_units
+
+# Mod API 6, next release
+# data/new_characters.json defines a fixed ID with a stable key.
+# Battle characters use mod-id:key to reference an added definition.
+new characters file: schema
+new characters file: characters
+new character: key
+new character: owner
+new character: template
+new character: name
+new character: fields

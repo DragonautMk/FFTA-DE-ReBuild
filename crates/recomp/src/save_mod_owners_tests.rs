@@ -213,21 +213,9 @@ fn active_maps_come_from_the_selected_pack() {
     let selected = Active::from_pack(Some(&pack));
     assert_eq!(selected.items, Some(&item));
     assert_eq!(selected.characters, Some(&character));
+    assert!(selected.has_characters());
     let legacy = AssetPack::decode(&asset_pack::encode([1; 32], [2; 32], vec![]).unwrap()).unwrap();
     let selected = Active::from_pack(Some(&legacy));
     assert!(selected.items.is_none() && selected.characters.is_none());
-}
-
-#[test]
-fn gameplay_refuses_only_packs_with_character_owners_until_save_integration() {
-    use gba_core::asset_pack::{self, AssetPack};
-    assert!(require_gameplay_save_support(None).is_ok());
-    let legacy = AssetPack::decode(&asset_pack::encode([1; 32], [2; 32], vec![]).unwrap()).unwrap();
-    assert!(require_gameplay_save_support(Some(&legacy)).is_ok());
-    let item = item_map();
-    let empty = AssetPack::decode(&asset_pack::encode_with_character_owners([1; 32], [2; 32], vec![], &item, &characters::Owners::new()).unwrap()).unwrap();
-    assert!(require_gameplay_save_support(Some(&empty)).is_ok());
-    let characters = character_map();
-    let pack = AssetPack::decode(&asset_pack::encode_with_character_owners([1; 32], [2; 32], vec![], &item, &characters).unwrap()).unwrap();
-    assert!(require_gameplay_save_support(Some(&pack)).unwrap_err().contains("not fully integrated"));
+    assert!(!selected.has_characters());
 }

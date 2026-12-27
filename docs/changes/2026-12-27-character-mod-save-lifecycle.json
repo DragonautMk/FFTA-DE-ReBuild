@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "character-mod-save-lifecycle",
+  "title": "Preserve character mod identities throughout cartridge saves",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Route packs with added character identities to separate per-profile saves and use the ownership-aware session for startup, autosave, restart, slot changes, copies and restore.",
+    "Keep recorded item and character identities with startup and before-mod-change backups, and serialize cartridge writes through the shared save lock."
+  ],
+  "validation": [
+    "Release test binary passed 18 backup, 13 slot, 26 ownership, seven mod progress and 50 mod tests in char-owned-gameplay-batch-xfnt0t8m. One private-resource test was ignored.",
+    "After adding the directory-alias guard, all 19 backup tests passed in char-authoring-starting-clan-5xb10vfk."
+  ],
+  "limitations": [
+    "Existing saves require their matching ownership record to open in a character profile. The tests use temporary cartridge data and do not exercise the game window or native Windows."
+  ],
+  "files": [
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/save_backups.md"
+  ]
+}

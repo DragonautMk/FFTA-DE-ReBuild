@@ -59,12 +59,18 @@ represent the reset.
 
 ## Character-mod ownership
 
-Support for adding characters is still in development. Normal gameplay refuses
-packs containing character identities until every save path can preserve their
-ownership. Ownership-aware backup and restore operations exist internally, but
-the menu does not select them yet. If a save or backup already has a character
-ownership record, the older raw backup and restore paths refuse to replace it;
-keep its ownership files with the save.
+A pack with added character identities starts in a separate save profile under
+`CharacterModSaves/` beside the regular save. The profile path stays stable when
+you reorder mods. Existing saves stay in place, and the character profile
+starts empty the first time you use it.
+
+Automatic backups, slot copies and **Restore and restart** retain the recorded
+item and character identities together with the cartridge bytes. Keep the
+`.mod-owners.json` ownership file beside its matching `.sav` when moving a copy.
+If an identity is missing, has moved to another ID, or belongs to a different
+mod, the game stops before loading or restoring that save. Enable the mod that
+provided the saved identity, or select an empty slot. The same guard refuses
+an existing cartridge file with unknown ownership in a character profile.
 
 ## Files, integrity and failure behavior
 

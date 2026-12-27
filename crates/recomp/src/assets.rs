@@ -1,7 +1,7 @@
 //! `recomp assets`: export editable files from a verified dataset and build the compiled
 //! pack that the game loads. Formats and rules: docs/asset_pack.md.
 use crate::asset_files::{self, FolderEdits};
-use crate::{mod_cache, mods, rom_data};
+use crate::{mod_cache, mods, new_characters, rom_data};
 use gba_core::asset_pack::{self, AssetPack, Extension, EXTENSION_START};
 use gba_core::rom_data::audio_assets::Audio;
 use gba_core::rom_data::font_assets::Font;
@@ -120,6 +120,7 @@ pub struct Dataset {
     pub icons: Vec<Icons>,
     pub ability_lists: AbilityLists,
     pub battles: Battles,
+    characters: Metadata14,
     /// Source bytes of each record table, in `record_assets::TABLES` order.
     pub records: [Vec<u8>; 9],
     directory: PathBuf,
@@ -535,6 +536,7 @@ impl Dataset {
             icons: Vec::new(),
             ability_lists,
             battles,
+            characters,
             items,
             palettes,
             script,
@@ -763,8 +765,21 @@ fn language_chooser(dataset: &Dataset, edits: &FolderEdits, extension: &mut Exte
 }
 
 /// Compile edits. Every family reports its problems before the build stops.
-pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<String>> {
+pub fn build(
+    dataset: &Dataset,
+    edits: &FolderEdits,
+    owners: &new_characters::Owners,
+) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
+    let people = &dataset.records[3];
+    let new_rows = edits.new_characters.iter().map(|(&id, entry)| {
+        new_characters::row(people, id, entry).map(|row| (id as u8, row))
+            .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])
+    }).collect::<Result<BTreeMap<_, _>, _>>()?;
+    if !new_rows.is_empty() && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256 {
+        return Err(vec!["Added characters require the exact European ROM".into()]);
+    }
+    let battle_characters = new_characters::battle_characters(owners, &new_rows);
     let mut letters = Ok(Letters::new());
     let mut font = Ok(Vec::new());
     if !edits.font.is_empty() || !edits.font_sheets.is_empty() {
@@ -889,7 +904,7 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
             Ok(ground) => {
                 parts.push(maps.build(&ground, &mut extension));
                 let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
-                parts.push(dataset.battles.build(&names, &ground, &edits.battles, &mut extension));
+                parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, &mut extension));
             }
             // Places in battles depend on the maps, so they come after.
             Err(errors) => parts.push(Err(errors)),
@@ -899,6 +914,24 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
         if let Some(edits) = edits.records.get(table.id) {
             parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));
         }
+    }
+    if !new_rows.is_empty() {
+        // Keep edits to original rows in both views of the table.
+        let mut edited = people.clone();
+        for segment in parts.iter().filter_map(|part| part.as_ref().ok()).flatten() {
+            if let Some(at) = segment.offset.checked_sub(CHARACTERS.source).map(|at| at as usize) {
+                if let Some(bytes) = edited.get_mut(at..at + segment.bytes.len()) {
+                    bytes.copy_from_slice(&segment.bytes);
+                }
+            }
+        }
+        let rows = edited.chunks_exact(CHARACTERS.record_bytes).zip(people.chunks_exact(CHARACTERS.record_bytes)).enumerate()
+            .filter(|(_, (edited, original))| edited != original)
+            .map(|(id, (row, _))| (id as u8, row.try_into().unwrap()));
+        let rows = new_rows.into_iter().chain(rows).collect();
+        parts.push(dataset.characters.build_relocated(
+            gba_core::ffta_rom::EUROPE_SHA256, &rows, &mut extension,
+        ).map_err(|error| vec![error]));
     }
     parts.push(unknown_items(edits));
     let (mut segments, mut errors) = (Vec::new(), Vec::new());
@@ -930,14 +963,27 @@ pub fn build(dataset: &Dataset, edits: &FolderEdits) -> Result<Vec<u8>, Vec<Stri
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
-/// The edited texts with the names and the descriptions of new items at the end of their tables.
+/// Add names for characters and names and descriptions for items at the end of their tables.
 fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
     let mut text = Cow::Borrowed(&edits.text);
     let mut more = text_assets::More::new();
+    let sources = dataset.sources();
+    if let Some((&last, _)) = edits.new_characters.last_key_value() {
+        let table = Table::Strings(text_assets::STORY_NAMES);
+        let first = sources.entry_count(table, 0);
+        if first != gba_core::rom_data::text_short::ENTRY_COUNT {
+            return Err(vec!["Unexpected original story name count".into()]);
+        }
+        if edits.text.iter().any(|(&(table_id, _), entries)| table_id == table && entries.range(first..).next().is_some()) {
+            return Err(vec![format!("Added story names come from {}", new_characters::FILE)]);
+        }
+        more.insert(table, new_characters::name_entry(last) + 1 - first);
+        let names = text.to_mut().entry((table, 0)).or_default();
+        names.extend(edits.new_characters.iter().map(|(&id, entry)| (new_characters::name_entry(id), entry.name.clone())));
+    }
     if edits.new_items == NewItems::default() {
         return Ok((text, more));
     }
-    let sources = dataset.sources();
     let help = Table::Archive(new_item_assets::HELP_ARCHIVE);
     let model = |language: usize, entry: usize| match edits.text.get(&(help, language)).and_then(|entries| entries.get(&entry)) {
         Some(edited) => Ok(edited.clone()),

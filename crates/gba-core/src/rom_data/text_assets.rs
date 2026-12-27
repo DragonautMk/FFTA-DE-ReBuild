@@ -38,6 +38,21 @@ const NAME_WORDS: [&[u32]; 5] = [
     &[0x1_6624, 0x39_7db4],
     &[0x1_662c, 0x39_7db8],
 ];
+/// Story-name roots used by the selector and the clan language switch.
+pub const STORY_NAMES: usize = 2;
+const STORY_NAME_WORDS: [&[u32]; 5] = [
+    &[0x1_66a4, 0x0c_d8d0],
+    &[0x1_6694, 0x0c_d8c8],
+    &[0x1_667c, 0x0c_d8b0],
+    &[0x1_6684, 0x0c_d8b8],
+    &[0x1_668c, 0x0c_d8c0],
+];
+/// Compare sites and the function ranges that must see the expanded bound.
+pub(crate) const STORY_NAME_SEARCHES: [(u32, std::ops::Range<u32>); 3] = [
+    (0x0c_d884, 0x0c_d820..0x0c_d938),
+    (0x0c_db96, 0x0c_db54..0x0c_dba4),
+    (0x0c_dc02, 0x0c_dba4..0x0c_dc10),
+];
 /// The table with the names of abilities, and the words with its address for each language.
 pub const MENU_LABELS: usize = 0;
 const MENU_LABEL_WORDS: [&[u32]; 5] = [
@@ -52,6 +67,7 @@ pub(crate) fn table_words(id: usize, language: usize) -> Option<&'static [u32]> 
     match id {
         NAMES => NAME_WORDS.get(language).copied(),
         MENU_LABELS => MENU_LABEL_WORDS.get(language).copied(),
+        STORY_NAMES => STORY_NAME_WORDS.get(language).copied(),
         _ => None,
     }
 }
@@ -464,7 +480,7 @@ impl TextSources<'_> {
         extension: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
         let mut errors = Vec::new();
-        let mut out = Output { segments: Vec::new(), extension };
+        let mut out = Output { segments: Vec::new(), extension, added_story_names: BTreeMap::new() };
         let mut capacities = BTreeMap::new();
         // A new line appears in every language; where it is not translated, the first one counts.
         let mut edits = Cow::Borrowed(edits);
@@ -603,7 +619,7 @@ impl TextSources<'_> {
             let pointer = match changed.get(&entry) {
                 Some(units) => {
                     let encoding = self.string(id, language, entry).map_or(Encoding::Extended, |text| text.encoding);
-                    GUEST_ROM + out.relocate(encode_string(units, encoding).map_err(|e| format!("entry {entry:04}: {e}"))?)?
+                    out.string(id, entry, units, encoding)?
                 }
                 None => GUEST_ROM + self.string(id, language, entry.min(count - 1)).ok_or("no such entry")?.source_offset,
             };
@@ -652,8 +668,7 @@ impl TextSources<'_> {
                 let mut places = BTreeMap::new();
                 for (&entry, units) in changed {
                     let encoding = self.string(id, language, entry).map_or(Encoding::Extended, |text| text.encoding);
-                    let moved = out.relocate(encode_string(units, encoding).map_err(|e| format!("entry {entry:04}: {e}"))?)?;
-                    places.insert(entry, GUEST_ROM + moved);
+                    places.insert(entry, out.string(id, entry, units, encoding)?);
                 }
                 if grows {
                     let words = table_words(id, language).ok_or("no such entry")?;
@@ -661,6 +676,12 @@ impl TextSources<'_> {
                     let pointers: Option<Vec<u32>> = (0..=*changed.keys().last().unwrap()).map(pointer).collect();
                     let moved = out.relocate(pointers.ok_or("no such entry")?.into_iter().flat_map(u32::to_le_bytes).collect())?;
                     words.iter().for_each(|&offset| out.word(offset, GUEST_ROM + moved));
+                    if id == STORY_NAMES && language == 0 {
+                        let last = u8::try_from(*changed.keys().last().unwrap()).map_err(|_| "story name index exceeds one byte")?;
+                        for ((offset, _), compare_high) in STORY_NAME_SEARCHES.into_iter().zip([0x2c, 0x2c, 0x2d]) {
+                            out.segments.push(Segment { offset, bytes: vec![last, compare_high] });
+                        }
+                    }
                 } else {
                     places.into_iter().for_each(|(entry, place)| out.word(root + entry as u32 * 4, place));
                 }
@@ -731,8 +752,26 @@ impl TextSources<'_> {
 struct Output<'a> {
     segments: Vec<Segment>,
     extension: &'a mut Extension,
+    added_story_names: BTreeMap<(usize, Vec<u8>), u32>,
 }
 impl Output<'_> {
+    fn string(&mut self, table: usize, entry: usize, units: &[ProgramUnit], encoding: Encoding) -> Result<u32, String> {
+        let bytes = encode_string(units, encoding).map_err(|error| format!("entry {entry:04}: {error}"))?;
+        if table != STORY_NAMES || entry < text_short::ENTRY_COUNT {
+            return self.relocate(bytes).map(|offset| GUEST_ROM + offset);
+        }
+        // The game identifies a unit's story name by its address. Share a
+        // generated entry between locale tables, including custom locales,
+        // while keeping distinct entries with identical spellings separate.
+        let key = (entry, bytes);
+        if let Some(&address) = self.added_story_names.get(&key) {
+            return Ok(address);
+        }
+        let address = GUEST_ROM + self.relocate(key.1.clone())?;
+        self.added_story_names.insert(key, address);
+        Ok(address)
+    }
+
     fn relocate(&mut self, bytes: Vec<u8>) -> Result<u32, String> {
         self.extension.add(&mut self.segments, bytes)
     }

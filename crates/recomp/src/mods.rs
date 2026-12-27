@@ -8,6 +8,7 @@ use crate::mod_names;
 use crate::mod_options::{self, Chosen, ModOption};
 use crate::mod_versions::{self, Need};
 use crate::mod_winners::{self, Winners};
+use crate::new_characters;
 use gba_core::rom_data::{audio_assets, battle_assets, instrument_assets, new_game_assets, new_item_assets::{self, NewItems}, palette_assets, record_assets, text_assets};
 use gba_core::rom_data::event_assets;
 use gba_core::rom_data::portrait_assets::Image;
@@ -16,6 +17,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+
+#[path = "mod_character_rules.rs"]
+mod character_rules;
 
 pub const MANIFEST: &str = "mod.toml";
 /// In a folder of mods: which ones to use, in load order.
@@ -390,7 +394,10 @@ fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files:
             defer_dependencies: true,
         };
         let names = mod_names::number_scoped(&mut files, Some(&[scope])).map_err(|(_, reasons)| reasons)?;
-        let result = asset_files::parse(&files[0]).and_then(|edits| more(&edits));
+        let result = asset_files::parse(&files[0]).and_then(|edits| {
+            character_rules::check_api(&layer.manifest, &edits)?;
+            more(&edits)
+        });
         result.map_err(|reasons| reasons.iter().map(|reason| names.explain(0, reason)).collect::<Vec<_>>())
     };
     let about = |reason: String| if chosen.is_empty() { reason } else { format!("with {}: {reason}", mod_options::explain(chosen)) };
@@ -841,6 +848,7 @@ pub fn remove_profile(folder: &Path, id: &str) -> Result<(), String> {
 }
 
 const SAVE_SUFFIX: &str = "-mods";
+pub const CHARACTER_SAVE_DIRECTORY: &str = "CharacterModSaves";
 
 /// Cartridge save of a game with mods, beside the original one, which mods never write. Each
 /// profile has its own.
@@ -855,6 +863,13 @@ pub fn save_path(original: &Path, profile: &str) -> PathBuf {
     }
     let extension = original.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     original.with_file_name(format!("{stem}{extension}"))
+}
+
+/// Character packs need a fresh ownership history. Keep one save family per
+/// profile so content updates and load order changes use the same journal.
+pub fn character_save_path(original: &Path, profile: &str) -> PathBuf {
+    let modded = save_path(original, profile);
+    original.with_file_name(CHARACTER_SAVE_DIRECTORY).join(modded.file_name().unwrap_or_default())
 }
 
 /// Whether a save is the one of a game with mods, made beside `original`.
@@ -1972,7 +1987,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     let mut names;
     let mut original_sound_instruments: Option<instrument_assets::Instruments> = None;
     let mut original_rumors: Option<Value> = None;
-    let (mut files, item_owners) = loop {
+    let (mut files, item_owners, mut character_owners) = loop {
         warnings.clear();
         names = mod_names::Names::default();
         let mut contents = Vec::new();
@@ -2065,6 +2080,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             }
         }
         let mut item_owners = BTreeMap::new();
+        let mut character_owners = new_characters::Owners::new();
         let mut dialogue_owners = BTreeMap::new();
         let mut sound_owners = BTreeMap::new();
         let mut font_owners = BTreeMap::new();
@@ -2078,6 +2094,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             // Alone first, so that a mistake is reported with the name of its mod.
             let mut check = || {
                 let mut edits = asset_files::parse(&contents[at])?;
+                character_rules::check_api(&layer.manifest, &edits)?;
                 let own_items = edits.new_items.clone();
                 let own_text = edits.text.clone();
                 let own_instruments = edits.audio.instruments.clone();
@@ -2090,6 +2107,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 // Claim fixed IDs before validating a partial edit in isolation:
                 // independent definitions still collide when they set different fields.
                 claim_new_items(&mut item_owners, &layer.manifest, &own_items)?;
+                character_rules::claim(&mut character_owners, &layer.manifest, &edits.new_characters)?;
                 claim_font_slots(&mut font_owners, &layer.manifest, &edits.font)?;
                 claim_new_battle_units(&mut battle_unit_owners, &layer.manifest, &edits.battles, |battle| dataset.battles.unit_count(battle))?;
                 if let Some(original) = original_sound_instruments.as_ref().filter(|_| has_sounds) {
@@ -2107,7 +2125,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                     dependency_sound_instruments(&mods, &contents, at, original_sound_instruments.as_ref().unwrap(), &mut edits)?;
                 }
                 dependency_sprite_animations(dataset, &mods, &contents, at, &mut edits)?;
-                assets::build(dataset, &edits)?;
+                let scoped_characters = character_rules::inherit(&mods, &contents, at, &character_owners, &mut edits)?;
+                assets::build(dataset, &edits, &scoped_characters)?;
                 if !own_sprite_sheets.is_empty() {
                     let sprites = dataset.sprites().map_err(|error| vec![error])?;
                     let details = sprites.export_details();
@@ -2141,6 +2160,9 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             broken = selected_battle_units(dataset, &mods, &contents, &battle_unit_owners)?;
         }
         if broken.is_none() {
+            broken = character_rules::selected(dataset, &mods, &contents, &character_owners)?;
+        }
+        if broken.is_none() {
             if let Some(original) = original_sound_instruments.as_ref() {
                 broken = selected_sound_instruments(dataset, &mods, &contents, &sound_owners, original)?;
             }
@@ -2156,7 +2178,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         }
         let Some((at, reasons)) = broken else {
             let owners = item_owners.into_iter().map(|(number, owner)| (number, owner.to_string())).collect();
-            break (mods.layers.iter().map(|layer| layer.manifest.id.clone()).zip(contents).collect::<Vec<_>>(), owners);
+            break (mods.layers.iter().map(|layer| layer.manifest.id.clone()).zip(contents).collect::<Vec<_>>(), owners, character_owners);
         };
         if mods.layers[at].required {
             let lines = reasons.join("\n  ");
@@ -2200,10 +2222,20 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     // A selected winner may remove a whole file or entry after claims were checked.
     let present = edits.new_items.numbers();
     result.item_owners.retain(|number, _| present.contains(number));
-    let built = assets::build(dataset, &edits).map_err(explain)?;
+    character_owners.retain(|number, _| edits.new_characters.contains_key(number));
+    result.names.extend(character_owners.iter().map(|(id, owner)| {
+        format!("{}: character {} = {id:04}", owner.mod_id, owner.key)
+    }));
+    let built = assets::build(dataset, &edits, &character_owners).map_err(explain)?;
     let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
     let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
-    result.pack = gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?;
+    result.pack = if character_owners.is_empty() {
+        gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?
+    } else {
+        gba_core::asset_pack::encode_with_character_owners(
+            *pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners, &character_owners,
+        )?
+    };
     Ok(result)
 }
 

@@ -7,6 +7,8 @@ Each line links its record and the full text in the monthly history
 
 - 2026-12-27 — Preserve mod ownership while copying and switching save slots ([record](docs/changes/2026-12-27-ownership-aware-save-slots.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — Preserve mod ownership in save backups ([record](docs/changes/2026-12-27-ownership-aware-save-backups.json), [details](docs/changelog/2026-12.md))
+- 2026-12-27 — Preserve character mod identities throughout cartridge saves ([record](docs/changes/2026-12-27-character-mod-save-lifecycle.json), [details](docs/changelog/2026-12.md))
+- 2026-12-27 — Add mod-owned characters to battles and the starting clan ([record](docs/changes/2026-12-27-add-authored-story-characters.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Unify save ownership transactions ([record](docs/changes/2026-12-26-shared-mod-save-ownership.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Probe relocated character records beyond the original table ([record](docs/changes/2026-12-26-probe-expanded-character-table.json), [details](docs/changelog/2026-12.md))
 - 2026-12-26 — Render HD texture packs in the software and OpenGL presenters ([record](docs/changes/2026-12-26-hd-texture-software-and-gl.json), [details](docs/changelog/2026-12.md))

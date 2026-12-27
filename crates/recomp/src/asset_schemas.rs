@@ -2,7 +2,7 @@
 //! They are learned from the original files, and for the record tables they come from the rules of
 //! the build. An editor only advises; `recomp assets check` decides.
 use crate::assets::Dataset;
-use crate::{asset_files, assets};
+use crate::{asset_files, assets, new_characters};
 use gba_core::rom_data::record_assets::{self, Choice};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -123,8 +123,7 @@ impl Shape {
     }
 }
 
-/// The exact rules of one record table.
-fn table_schema(id: &str, fields: Vec<(&'static str, Choice)>) -> Value {
+fn record_schema(fields: impl IntoIterator<Item = (&'static str, Choice)>) -> Value {
     let mut properties = Map::new();
     for (name, choice) in fields {
         let mut any = Vec::new();
@@ -145,9 +144,43 @@ fn table_schema(id: &str, fields: Vec<(&'static str, Choice)>) -> Value {
         }
         properties.insert(name.into(), if any.len() == 1 { any.remove(0) } else { json!({ "anyOf": any }) });
     }
-    let entry = json!({ "type": "object", "properties": properties, "additionalProperties": false });
+    json!({ "type": "object", "properties": properties, "additionalProperties": false })
+}
+
+/// The exact rules of one record table.
+fn table_schema(id: &str, fields: Vec<(&'static str, Choice)>) -> Value {
+    let entry = record_schema(fields);
     let key = if id == "effects" { "^[a-z0-9_-]+$" } else { "^[0-9]{4}$" };
     json!({ "type": "object", "patternProperties": { key: entry }, "additionalProperties": false })
+}
+
+fn new_character_schema(source: &[u8]) -> Value {
+    let key = json!({ "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" });
+    let choices = record_assets::CHARACTERS.choices(source).into_iter()
+        .filter(|(name, _)| !matches!(*name, "name" | "name_entry"));
+    let ids = (new_characters::FIRST..=new_characters::LAST).map(|id| format!("{id:04}")).collect::<Vec<_>>();
+    json!({
+        "type": "object",
+        "properties": {
+            "schema": { "const": new_characters::SCHEMA },
+            "characters": {
+                "type": "object",
+                "propertyNames": { "enum": ids },
+                "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                        "key": key,
+                        "owner": key,
+                        "template": { "type": "integer", "minimum": 2, "maximum": new_characters::FIRST - 1 },
+                        "name": { "type": "string", "minLength": 1 },
+                        "fields": record_schema(choices),
+                    },
+                    "required": ["key", "template", "name"],
+                    "additionalProperties": false
+                }
+            }
+        }
+    })
 }
 
 /// Files with the same form share one description.
@@ -186,14 +219,15 @@ pub fn write(dataset: &Dataset, folder: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(&place).map_err(|e| format!("Cannot create {}: {e}", place.display()))?;
     let mut associations = Vec::new();
     for (short, (files, shape)) in shapes {
-        let mut schema = shape.schema("");
+        let is_new_characters = short == "new_characters";
+        let mut schema = if is_new_characters { new_character_schema(&dataset.records[3]) } else { shape.schema("") };
         let table = record_assets::TABLES.iter().zip(&dataset.records).find(|(table, _)| table.id == short);
         if let Some((table, source)) = table {
             schema["properties"][&short] = table_schema(&short, table.choices(source));
         }
         schema["$schema"] = json!("http://json-schema.org/draft-07/schema#");
         schema["additionalProperties"] = json!(false);
-        schema["required"] = json!(["schema"]);
+        schema["required"] = if is_new_characters { json!(["schema", "characters"]) } else { json!(["schema"]) };
         assets::write(&place.join(format!("{short}.json")), schema.to_string().as_bytes())?;
         associations.push(json!({ "fileMatch": [files], "url": format!("./{FOLDER}/schemas/{short}.json") }));
     }

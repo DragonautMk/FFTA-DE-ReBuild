@@ -1,0 +1,278 @@
+//! European clan extension transport for the existing cartridge slots.
+//!
+//! The normal and suspend formats both use four Flash sectors. Their stock
+//! ranges remain in place while three more units fit after the suspend range.
+//! The live roster workspace and its save buffer use distinct EWRAM aliases.
+use super::thumb_asm::{cond, Asm, Label};
+use crate::{
+    asset_pack::{Extension, Segment},
+    ffta_rom,
+    ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE},
+    mem::{MemMap, STOCK_EWRAM_BYTES},
+};
+
+pub const CLAN_CAPACITY: u32 = 27;
+const EXTRA_SLOTS: u32 = CLAN_CAPACITY - CLAN_SLOTS;
+const EXTRA_BYTES: u32 = EXTRA_SLOTS * SLOT_STRIDE;
+pub const ROSTER_ALIAS: u32 = 0x0240_0000 + (CLAN_UNITS - GAME);
+pub const OVERFLOW: u32 = ROSTER_ALIAS + CLAN_SLOTS * SLOT_STRIDE;
+pub const SAVE_BUFFER: u32 = 0x0240_4000;
+const SAVE_BUFFER_BYTES: u32 = SECTORS_BYTES + 4;
+const WORKSPACE_BYTES: usize = (EXTRA_BYTES + SAVE_BUFFER_BYTES) as usize;
+
+pub(crate) fn workspace_offset(address: u32) -> Option<usize> {
+    if (OVERFLOW..OVERFLOW + EXTRA_BYTES).contains(&address) {
+        Some(STOCK_EWRAM_BYTES + (address - OVERFLOW) as usize)
+    } else if (SAVE_BUFFER..SAVE_BUFFER + SAVE_BUFFER_BYTES).contains(&address) {
+        Some(STOCK_EWRAM_BYTES + (EXTRA_BYTES + address - SAVE_BUFFER) as usize)
+    } else {
+        None
+    }
+}
+
+/// Reserve the additional memory before running a program that uses the
+/// relocated roster. Ordinarily EWRAM addresses in this range are mirrors.
+pub fn prepare_workspace(bus: &mut MemMap) -> Result<(), String> {
+    if ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
+        return Err("The clan roster workspace requires the exact European ROM".into());
+    }
+    bus.ewram.resize(STOCK_EWRAM_BYTES + WORKSPACE_BYTES, 0);
+    Ok(())
+}
+
+const GAME: u32 = 0x0200_0000;
+const NORMAL: u32 = 0x2fc4;
+const SUSPEND: u32 = 0x3ca8;
+const SECTORS_BYTES: u32 = 0x4000;
+const COPY: u32 = 0x0814_7dc1;
+const CLEAR_HELPER_WORD: u32 = 0x0837_0eb0;
+const NAME_INDEX: u32 = 0x080c_db55;
+const NAME_POINTER: u32 = 0x080c_dc11;
+const FLASH_WRITE: u32 = 0x0813_f3b1;
+const FLASH_READ: u32 = 0x0813_f6a1;
+const WRITE_CALL: u32 = 0x0813_f2dc;
+const READ_CALL: u32 = 0x0813_f5ac;
+const LOAD_SIZE: u32 = 0x0813_f6b4;
+const NEW_GAME: u32 = 0x0800_97f0;
+const EXPANDED_BYTES: u32 = SUSPEND + EXTRA_BYTES;
+
+fn call(a: &mut Asm, branch: Label, target: u32) {
+    a.ldr_word(3, target);
+    a.bl(branch);
+}
+fn clear(a: &mut Asm, branch: Label, address: u32, length: u32) {
+    a.ldr_word(0, address);
+    a.ldr_word(1, length);
+    a.ldr_word(3, CLEAR_HELPER_WORD);
+    a.ldr(3, 3, 0);
+    a.bl(branch);
+}
+// The caller's slot number stays in r4.
+fn stock_size(a: &mut Asm, reg: u16) {
+    let normal = a.label();
+    a.ldr_word(reg, NORMAL);
+    a.cmp(4, 1);
+    a.b_if(cond::LS, normal);
+    a.ldr_word(reg, SUSPEND);
+    a.at(normal);
+}
+
+fn write_overlay() -> Result<Vec<u8>, String> {
+    let mut a = Asm::default();
+    let branch = a.label();
+    let save = a.label();
+    let next = a.label();
+    let end = a.label();
+    a.code(0xb5f0); // push {r4-r7, lr}
+    a.mov_hi(4, 8);
+    clear(&mut a, branch, SAVE_BUFFER, SECTORS_BYTES);
+    a.ldr_word(0, SAVE_BUFFER);
+    a.mov_hi(1, 9);
+    stock_size(&mut a, 2);
+    call(&mut a, branch, COPY);
+
+    a.mov_hi(0, 9);
+    a.ldr_word(1, GAME);
+    a.cmp_reg(0, 1);
+    a.b_if(cond::NE, end);
+    a.ldr_word(5, OVERFLOW);
+    a.ldr_word(6, SAVE_BUFFER + SUSPEND);
+    a.mov(7, EXTRA_SLOTS as u8);
+    a.at(save);
+    a.ldrb(0, 5, 4);
+    a.cmp(0, 0);
+    a.b_if(cond::EQ, next);
+    a.copy(0, 6);
+    a.copy(1, 5);
+    a.ldr_word(2, SLOT_STRIDE);
+    call(&mut a, branch, COPY);
+    a.copy(0, 5);
+    call(&mut a, branch, NAME_INDEX);
+    a.str(0, 6, 0);
+    a.at(next);
+    a.ldr_word(2, SLOT_STRIDE);
+    a.add3(5, 5, 2);
+    a.add3(6, 6, 2);
+    a.sub(7, 1);
+    a.b_if(cond::NE, save);
+    a.at(end);
+
+    a.copy(0, 4);
+    a.ldr_word(1, SAVE_BUFFER);
+    call(&mut a, branch, FLASH_WRITE);
+    a.copy(4, 0);
+    a.mov_hi(0, 9);
+    a.ldr_word(1, SAVE_BUFFER);
+    a.mov(2, 0x80);
+    call(&mut a, branch, COPY);
+    a.copy(0, 4);
+    return_to(&mut a, WRITE_CALL + 8);
+    a.at(branch);
+    a.bx(3);
+    a.finish()
+}
+
+fn read_overlay() -> Result<Vec<u8>, String> {
+    let mut a = Asm::default();
+    let branch = a.label();
+    let loaded = a.label();
+    let bind = a.label();
+    let next = a.label();
+    let finish = a.label();
+    let failure = a.label();
+    a.code(0xb5f0); // push {r4-r7, lr}
+    a.mov_hi(4, 9);
+    a.copy(5, 7); // Current loader's destination.
+    a.ldr_word(6, SAVE_BUFFER);
+    a.ldr_word(7, SAVE_BUFFER + SECTORS_BYTES);
+    a.ldr_word(0, EXPANDED_BYTES);
+    a.str(0, 7, 0);
+    a.copy(0, 4);
+    a.copy(1, 6);
+    call(&mut a, branch, FLASH_READ);
+    a.cmp(0, 1);
+    a.b_if(cond::EQ, loaded);
+
+    // In a stock save, validate exactly the stock size using the original code.
+    stock_size(&mut a, 0);
+    a.str(0, 7, 0);
+    a.copy(0, 4);
+    a.copy(1, 6);
+    call(&mut a, branch, FLASH_READ);
+    a.cmp(0, 1);
+    a.b_if(cond::NE, failure);
+    clear(&mut a, branch, SAVE_BUFFER + SUSPEND, EXTRA_BYTES);
+    a.at(loaded);
+
+    a.copy(0, 5);
+    a.copy(1, 6);
+    stock_size(&mut a, 2);
+    call(&mut a, branch, COPY);
+    a.ldr_word(1, GAME);
+    a.cmp_reg(5, 1);
+    a.b_if(cond::NE, finish);
+    a.ldr_word(0, OVERFLOW);
+    a.ldr_word(1, SAVE_BUFFER + SUSPEND);
+    a.ldr_word(2, EXTRA_BYTES);
+    call(&mut a, branch, COPY);
+    a.ldr_word(5, OVERFLOW);
+    a.mov(6, EXTRA_SLOTS as u8);
+    a.at(bind);
+    a.ldrb(0, 5, 4);
+    a.cmp(0, 0);
+    a.b_if(cond::EQ, next);
+    a.copy(0, 5);
+    call(&mut a, branch, NAME_POINTER);
+    a.str(0, 5, 0);
+    a.at(next);
+    a.ldr_word(2, SLOT_STRIDE);
+    a.add3(5, 5, 2);
+    a.sub(6, 1);
+    a.b_if(cond::NE, bind);
+    a.at(finish);
+    a.mov(0, 1);
+    return_to(&mut a, READ_CALL + 8);
+
+    // Skip the stock name-decoding loops on a failed read.
+    a.at(failure);
+    a.mov(0, 0);
+    a.code(0xbcf0); // pop {r4-r7}
+    a.code(0xbc08); // pop {r3}
+    a.mov_hi(14, 3);
+    a.str_sp(0, 0);
+    a.jump(3, 0x0813_f66e);
+    a.at(branch);
+    a.bx(3);
+    a.finish()
+}
+
+fn return_to(a: &mut Asm, address: u32) {
+    a.code(0xbcf0); // pop {r4-r7}
+    a.code(0xbc08); // pop {r3}
+    a.mov_hi(14, 3);
+    a.jump(3, address);
+}
+
+fn clear_roster() -> Result<Vec<u8>, String> {
+    let mut a = Asm::default();
+    let branch = a.label();
+    a.code(0xb500); // push {lr}
+    clear(&mut a, branch, OVERFLOW, EXTRA_BYTES);
+    a.code(0xbc08); // pop {r3}
+    a.mov_hi(14, 3);
+
+    // Rejoin the original new-game routine after its first four instructions.
+    a.code(0xb5f0); // push {r4-r7, lr}
+    a.mov_hi(7, 8);
+    a.code(0xb480); // push {r7}
+    a.ldr_word(4, GAME);
+    a.jump(3, NEW_GAME + 8);
+    a.at(branch);
+    a.bx(3);
+    a.finish()
+}
+
+/// Compile the save transport for the exact EUR image. The calling runtime
+/// must reserve the workspace and redirect the roster readers separately.
+pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
+    if rom_sha256 != ffta_rom::EUROPE_SHA256 {
+        return Err("The clan roster transport requires the exact European ROM".into());
+    }
+    let mut size = Asm::default();
+    size.ldr_word(3, SAVE_BUFFER + SECTORS_BYTES);
+    size.ldr(3, 3, 0);
+    size.str_sp(3, 0x14);
+    size.jump(3, 0x0813_f6c2);
+    let mut segments = Vec::new();
+    for (site, code) in [
+        (WRITE_CALL, write_overlay()?),
+        (READ_CALL, read_overlay()?),
+        (LOAD_SIZE, size.finish()?),
+        (NEW_GAME, clear_roster()?),
+    ] {
+        let address = 0x0800_0001 + extension.add(&mut segments, code)?;
+        let bytes = [0x00, 0x4b, 0x18, 0x47]
+            .into_iter()
+            .chain(address.to_le_bytes())
+            .collect();
+        segments.push(Segment {
+            offset: site - 0x0800_0000,
+            bytes,
+        });
+    }
+    let bytes = EXPANDED_BYTES.to_le_bytes();
+    for offset in [0x13f3f4, 0x13f3f8] {
+        segments.push(Segment {
+            offset,
+            bytes: bytes.to_vec(),
+        });
+    }
+    Ok(segments)
+}
+
+pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 4] = [
+    (WRITE_CALL - 0x0800_0000, 0x13f1d0..0x13f3b0),
+    (READ_CALL - 0x0800_0000, 0x13f588..0x13f6a0),
+    (LOAD_SIZE - 0x0800_0000, 0x13f6a0..0x13f7b0),
+    (NEW_GAME - 0x0800_0000, 0x97f0..0x9914),
+];

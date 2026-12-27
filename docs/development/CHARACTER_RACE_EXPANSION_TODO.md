@@ -4,7 +4,7 @@ The goal is to let independent mods add story-style characters, such as a
 Vaan and Penelo mod, without replacing existing characters; increase the
 number of members that can belong to the clan at once; and then let mods
 create and use additional races. These are three related deliverables, not
-interchangeable limits. No part is implemented or accepted by this checklist.
+interchangeable limits. Each checked item records a bounded result.
 
 The texture-pack work has passed the Wine validation accepted for this
 development phase. Native Windows remains unverified.
@@ -14,8 +14,9 @@ development phase. Native Windows remains unverified.
 - `gameplay.linked-metadata14` has 93 fixed 14-byte records with IDs 2–94;
   its validator fixes both the range and original source locations.
   [`metadata14.rs`](../../crates/gba-core/src/rom_data/metadata14.rs)
-- `data/characters.json` edits those records; battle `character` fields accept
-  at most 94. Events and recruit lists have additional character selectors.
+- `data/characters.json` edits those records. Numeric battle selectors still
+  have the original range. Qualified battle selectors can use added characters.
+  Events and recruit lists have additional character selectors.
   [`record_assets.rs`](../../crates/gba-core/src/rom_data/record_assets.rs),
   [`battle_assets.rs`](../../crates/gba-core/src/rom_data/battle_assets.rs)
 - The documented EUR clan array has 24 slots at stride `0x108`. This is a
@@ -65,17 +66,15 @@ development phase. Native Windows remains unverified.
   shared [mod dependency and ID checklist](MOD_ID_CHECKLIST.md): collisions,
   explicit overrides, references, selected options, exhaustion and updates.
   Review the API level and catalog together; do not silently reuse frozen names.
-  A candidate is a fixed numeric claim owned by a mod and a stable local key:
-  independent definitions of the same number collide, and a direct dependent
-  may edit its owner's definition without taking ownership. Persist the mapping
-  with the save and retain reservations when content is removed. This avoids
-  changing a character's number merely because mod order changes, but the
-  supported number range and missing-content behavior still require proof.
+  - [x] Define fixed claims and qualified battle references in
+    [mod API 6](../asset_pack.md#additional-characters). Keep the original mod
+    and stable key through direct overrides.
+  - [x] Synchronize the local mod catalog with API 6, including the file
+    and qualified reference checks. Catalog publication remains open.
   - [x] Asset packs can carry each added row's owning mod and stable local key.
     The pack decoder rejects duplicate IDs and identities, and snapshots
     distinguish changed owners or keys; old pack versions remain readable
-    (`char-owner-pack-xbyo6_hg`). This metadata is not yet populated from mods
-    or enforced for cartridge saves. The EUR reader probe also passed using a
+    (`char-owner-pack-xbyo6_hg`). The EUR reader probe also passed using a
     version 3 pack with both the relocated rows and their identities
     (`char-table-owner-integrated-lr6m_c17`).
 - [ ] Implement creation and runtime access beyond the original table without
@@ -84,60 +83,38 @@ development phase. Native Windows remains unverified.
   - [x] Add a low-level EUR relocation builder that preserves provided edits
     to original rows, fills unused gaps, and redirects the 14 probed literals.
     Synthetic bounds/offset tests and the original reader probe passed
-    (`char-table-builder-qbbodft8`). It is not connected to a mod format,
-    does not validate character references or ownership, and does not prove a
-    generally safe ID range.
-  Recruitment is a separate consumer: `data/recruits.json` currently accepts
-  a fixed set of story names, and the original candidate kind distinguishes
-  ordinary recruits from story characters. Event speakers and battle templates
-  also validate against the original character range. A new record alone will
-  not make a new character recruitable or referenceable in these formats.
-- [ ] Verify independent mods, an authorized dependent, missing or disabled
-  references and boundary IDs. Show two synthetic added characters alongside
-  existing ones in a real game flow, not only in a parser or generated pack.
-- [ ] Preserve identities in saves and snapshots across load-order changes,
-  restart, update and removal; define safe diagnostics for missing content.
-  The existing item ownership journal is a useful transactional example, but
-  its writer is not connected to the game-save lifecycle. Startup currently
-  only reads it for item diagnostics. Character ownership must cover normal
-  writes, slot switching and copies, backup/restore and snapshots together;
-  copying that startup check alone would leave saves unprotected. Snapshot
-  identity already incorporates the selected pack's content, but this does not
-  preserve cartridge-save character ownership.
+    (`char-table-builder-qbbodft8`).
+  - [x] Connect declarations to relocated rows and story names, pack ownership
+    and battle templates. The original new-game routine appended IDs 95 and
+    128 alongside all six original members in the controlled interpreter run
+    (`char-original-starting-clan-dnp5b5zf`).
+  - [ ] Extend event speakers and post-mission recruits. Those selectors retain
+    their original bounds. `data/recruits.json` uses a fixed set of story
+    names and the candidate kind distinguishes ordinary and story recruits.
+- [x] Compile independent mods and a direct override with IDs 95 and 128.
+  Verify load order, collisions, disabled options and missing dependencies.
+  Start a new clan from the resulting pack in the original EUR interpreter
+  and check all six original members plus the two authored characters.
+  See the [change record][authored-characters].
+- [ ] Verify save and snapshot identity in real gameplay across load-order
+  changes, restart, update and removal, including wrong and missing owners.
   - [x] Add an isolated, save-byte-bound character identity journal. It
     rejects changed, missing and renumbered identities, preserves unknown
     provenance and recovers interrupted writes and copies. Eight synthetic
     tests and seven existing item-journal tests passed in the release binary
     (`char-save-owner-batch-q0qx96uu`); no actual saves were modified.
-  - [ ] Connect the character journal to every save, switch, copy, backup and
-    restore path, and provide explicit handling for unknown provenance. Its
-    checks refuse missing, reassigned or renumbered saved identities. A shared
-    journal now acquires both legacy locks, imports matching legacy records and
-    publishes both namespaces together; the existing item startup diagnostic
-    reads the shared record when present. The shared and legacy journal tests
-    plus the progress diagnostics passed in the release binary
-    (`char-shared-save-batch-32tiyzay`). Its full integration with gameplay
-    saves and backups remains open. All participating save writers must hold
-    the shared lock; a preimage check alone cannot prevent an external writer
-    from changing the file immediately before replacement. Resolve path
-    aliases and legacy sidecar locations before relying on those locks for
-    production saves.
-  - [ ] Connect the ownership-aware backup and restore operations to gameplay
-    and verify them there. Their internal path copies both maps, rejects stale
-    or incompatible identities and preserves older raw backups as unknown.
-    Until all save paths are connected, normal gameplay refuses packs with
-    character owners; benchmark mode still runs without writing saves.
-    Synthetic backup, ownership and progress tests passed together in the
-    release binary (`char-owned-backup-batch-dqqeqvd1`); the in-game gate and
-    native Windows behavior were not exercised.
-  - [ ] Connect the ownership-aware session and slot operations to gameplay.
-    The internal path tracks the save preimage, backs up an overwritten slot,
-    copies live cartridge bytes without changing the source and rejects a
-    conflicting or aliased destination. Gameplay still uses the guarded legacy
-    path until the remaining save lifecycle and path alias checks are complete.
-    The release binary passed 13 slot, 15 backup, 27 ownership and six progress
-    tests (`char-owned-slots-batch-l0utx6te`); one existing private-resource
-    test was ignored. The symlink case was tested on Linux only.
+  - [x] Connect the shared journal to startup, autosave, exit, slot operations,
+    backup and restore. Verify byte-bound ownership and unknown-provenance
+    behavior in the release test binary. See the [change record][owned-saves].
+  - [x] Save the two added members through the original EUR Flash writer and
+    reload the resulting cartridge bytes into a fresh interpreter. Both IDs
+    and story names survive, including a custom locale in the name test
+    (`char-cartridge-roundtrip-6j8vt8xp`).
+  - [ ] Verify the in-window save, slot and recovery paths with a generated
+    character mod on Wine and native Windows.
+
+[owned-saves]: ../changes/2026-12-27-character-mod-save-lifecycle.json
+[authored-characters]: ../changes/2026-12-27-add-authored-story-characters.json
 
 ## CHAR-2: more clan members
 
@@ -148,6 +125,12 @@ development phase. Native Windows remains unverified.
   mission roster builder `0806349C`, and the host's missing-item cleanup in
   `ffta_lost_items.rs`, which scans 24 unit records in the loaded save. These
   are starting points, not an exhaustive reader inventory.
+  - [x] Locate the EUR cartridge roster loops. The writer at `0813F1D0`
+    converts 24 name pointers to indices before publication and rebinds them
+    afterward. The reader at `0813F588` also decodes exactly 24 roster
+    records. The save writer computes the checksum over a 0x2FC4-byte block for the
+    ordinary slots and a 0x3CA8-byte block for the suspend slot. Expanded
+    storage must preserve these existing ranges and the item bag.
 - [ ] Design and implement expanded storage and iteration, including safe
   migration and compatibility with ordinary saves and snapshots. Existing
   24-member behavior must remain correct with the feature disabled.

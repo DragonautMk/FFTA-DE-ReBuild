@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = 5;
+pub const MOD_API: i64 = 6;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 
@@ -29,6 +29,7 @@ pub struct ApiNamespace {
 pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "mod", introduced_api: 1, declaration: "mod.toml id", scope: "global active set", identity: "mod id", collision: "duplicate active ids refused", save: "profiles and mod history" },
     ApiNamespace { id: "new-item", introduced_api: 2, declaration: "data/new_items.json key", scope: "global item number", identity: "number", collision: "fixed ID; independent claims collide", save: "cartridge item number; ownership unknown in legacy saves" },
+    ApiNamespace { id: "new-character", introduced_api: 6, declaration: "data/new_characters.json entry", scope: "global story character number", identity: "mod id + stable key", collision: "fixed ID; overrides require the owner", save: "separate profile and byte-bound ownership journal" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "effect", introduced_api: 1, declaration: "named data/effects.json entry", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
@@ -53,7 +54,7 @@ pub fn api_namespace(id: &str) -> Option<&'static ApiNamespace> {
 }
 
 /// Files and folders that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 13] = [
+const LATER_FILES: [(&str, i64); 14] = [
     ("data/equipment.json", 2),
     ("data/job_requirements.json", 2),
     ("data/mission_items.json", 2),
@@ -67,6 +68,7 @@ const LATER_FILES: [(&str, i64); 13] = [
     ("data/world_map.json", 2),
     ("graphics/world_map/", 2),
     ("hd/", 3),
+    (crate::new_characters::FILE, 6),
 ];
 
 /// The files of a language that a mod adds, `text/<code>/` of a code that is not one of the five.
@@ -96,7 +98,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 const AREAS: [(&str, &[&str]); 25] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
-    ("characters", &["data/characters.json"]),
+    ("characters", &["data/characters.json", crate::new_characters::FILE]),
     ("clans", &["data/clans.json"]),
     ("events", &["data/events/", "data/scenes.json"]),
     ("font", &["data/font.json", "graphics/font/"]),
@@ -270,7 +272,7 @@ mod tests {
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
         assert_eq!(ids, BTreeSet::from([
-            "mod", "new-item", "song", "sample", "effect", "instrument",
+            "mod", "new-item", "new-character", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
             "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
         ]));

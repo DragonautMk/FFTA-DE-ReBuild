@@ -952,6 +952,178 @@ fn a_file_of_a_later_level_needs_that_level() {
     let language = ["text/it/strings/names.json".to_string(), "text/nap/language.json".to_string()];
     assert_eq!(mod_info::later_file(2, language.iter()), Some(("text/<new language>/", 3)));
     assert_eq!((mod_info::later_file(3, language.iter()), mod_info::later_file(1, language[..1].iter())), (None, None));
+    let characters = [new_characters::FILE.to_owned()];
+    assert_eq!(mod_info::later_file(5, characters.iter()), Some((new_characters::FILE, 6)));
+    assert_eq!(mod_info::later_file(6, characters.iter()), None);
+}
+
+#[test]
+fn character_claims_keep_the_owning_mod_and_stable_key() {
+    let author = Manifest { id: "author".into(), api: 6, ..Default::default() };
+    let other = Manifest { id: "other".into(), api: 6, ..Default::default() };
+    let edit = new_characters::Definition {
+        key: "aster".into(), owner: None, template: 2, name: "Aster".into(), fields: Default::default(),
+    };
+    let mut owners = new_characters::Owners::new();
+    character_rules::claim(&mut owners, &author, &BTreeMap::from([(95, edit.clone())])).unwrap();
+    assert!(character_rules::claim(&mut owners, &other, &BTreeMap::from([(95, edit.clone())])).unwrap_err()[0].contains("both claim"));
+    assert!(character_rules::claim(&mut owners, &author, &BTreeMap::from([(96, edit.clone())])).unwrap_err()[0].contains("already occupies"));
+    let overlay = new_characters::Definition { owner: Some("author".into()), name: "Aster II".into(), ..edit };
+    let overlay = BTreeMap::from([(95, overlay)]);
+    assert!(character_rules::claim(&mut owners, &other, &overlay).unwrap_err()[0].contains("direct dependency"));
+    let dependent = Manifest { requires: vec![Need::parse("author").unwrap()], ..other };
+    assert!(character_rules::claim(&mut Default::default(), &dependent, &overlay).unwrap_err()[0].contains("do not define"));
+    character_rules::claim(&mut owners, &dependent, &overlay).unwrap();
+    assert_eq!(owners[&95].mod_id, "author");
+    assert_eq!(owners[&95].key, "aster");
+}
+
+#[test]
+fn character_declarations_and_references_require_the_new_api() {
+    let old = folders(&[
+        ("mod.toml", "id = \"old\"\napi = 5"),
+        ("data/battles.json", r#"{"schema":"ffta-battles-1","battles":{"0001":{"units":{"01":{"character":"owner:aster"}}}}}"#),
+    ]);
+    assert!(check_new(old.path()).err().unwrap().contains("needs mod API 6"));
+    for (id, name) in [("0094", "Aster"), ("0129", "Aster"), ("0095", "{bad}")] {
+        let bytes = serde_json::json!({
+            "schema": new_characters::SCHEMA,
+            "characters": { (id): { "key": "aster", "template": 2, "name": name } }
+        });
+        assert!(asset_files::read_new_characters(&serde_json::to_vec(&bytes).unwrap()).is_err());
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
+fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
+    use gba_core::{Bus, Machine, asset_pack::AssetPack, rom_data::{encounter_headers, encounter_unit_templates}};
+    use std::sync::Arc;
+
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    assert_eq!(gba_core::ffta_rom::digest(&rom), gba_core::ffta_rom::EUROPE_SHA256);
+    // The original new-game routine takes its starting clan from battle 28.
+    let encounter = 28;
+    let original_count = dataset.battles.unit_count(encounter).unwrap();
+    let ground = dataset.maps().unwrap().edit(&Default::default()).unwrap();
+    let mut places = (0..16).flat_map(|y| (0..16).map(move |x| (x, y)))
+        .filter(|&(x, y)| ground.holds(0, x, y));
+    let (ax, ay) = places.next().unwrap();
+    let (bx, by) = places.next().unwrap();
+    let battle = serde_json::json!({
+        "schema": battle_assets::SCHEMA,
+        "battles": { (format!("{encounter:04}")): { "units": {
+            (format!("{:02}", original_count + 1)): {"character":"a:aster", "job":0, "enemy":false, "x":ax, "y":ay},
+            (format!("{:02}", original_count + 2)): {"character":"b:briar", "job":0, "enemy":false, "x":bx, "y":by}
+        }}}
+    }).to_string();
+    let b_options = format!(
+        "id = \"b\"\napi = 6\nname = \"Briar\"\nversion = \"1\"\ndescription = \"Character variants\"{}",
+        mod_options::tests::LEVEL,
+    );
+    let folder = folders(&[
+        ("a/mod.toml", "id = \"a\"\napi = 6"),
+        ("a/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("b/mod.toml", &b_options),
+        ("b/options/level/easy/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0128":{"key":"briar","template":3,"name":"Briar"}}}"#),
+        ("scene/mod.toml", "id = \"scene\"\napi = 6\nrequires = [\"a\", \"b\"]"),
+        ("scene/data/battles.json", &battle),
+        ("edit/mod.toml", "id = \"edit\"\napi = 6\nrequires = [\"a\"]"),
+        ("edit/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","owner":"a","template":2,"name":"Aster II"}}}"#),
+    ]);
+    let paths = |ids: &[&str]| ids.iter().map(|id| folder.path().join(id)).collect::<Vec<_>>();
+    let resolved = resolve(&paths(&["scene", "edit", "b", "a"])).unwrap();
+    let result = compile(&dataset, resolved.clone()).unwrap();
+    let pack = Arc::new(AssetPack::decode(&result.pack).unwrap());
+    assert_eq!(pack.character_owners().unwrap(), &BTreeMap::from([
+        (95, gba_core::asset_pack::CharacterOwner { mod_id: "a".into(), key: "aster".into() }),
+        (128, gba_core::asset_pack::CharacterOwner { mod_id: "b".into(), key: "briar".into() }),
+    ]));
+    let reordered = compile(&dataset, resolve(&paths(&["a", "edit", "b", "scene"])).unwrap()).unwrap();
+    assert_eq!(AssetPack::decode(&reordered.pack).unwrap().character_owners(), pack.character_owners());
+    let mut option_disabled = resolved.clone();
+    option_disabled.layers.iter_mut().find(|layer| layer.manifest.id == "b").unwrap()
+        .chosen.insert("level".into(), "hard".into());
+    assert!(compile(&dataset, option_disabled).unwrap_err().contains("b:briar"));
+    let mut missing = resolved;
+    missing.winners.insert(new_characters::FILE.into(), "a".into());
+    assert!(compile(&dataset, missing).unwrap_err().contains("was removed"));
+    fs::write(folder.path().join("scene/mod.toml"),
+        "id = \"scene\"\napi = 6\nname = \"Scene\"\nversion = \"1\"\ndescription = \"Scene\"\nrequires = [\"a\"]\nafter = [\"b\"]\n").unwrap();
+    let unauthorized = resolve(&paths(&["scene", "b", "a"])).unwrap();
+    assert!(compile(&dataset, unauthorized).unwrap_err().contains("b:briar"));
+
+    let mut machine = Machine::new(rom);
+    fn call(machine: &mut Machine, address: u32, args: [u32; 3]) -> u32 {
+        machine.cpu.regs[..3].copy_from_slice(&args);
+        machine.cpu.regs[13] = 0x03007c00;
+        machine.cpu.regs[14] = 0x08000301;
+        machine.cpu.regs[15] = address;
+        machine.cpu.cpsr = 0xbf;
+        for _ in 0..750_000 {
+            machine.bus.frame_ready = false;
+            machine.step();
+            if machine.cpu.regs[15] == 0x08000300 {
+                assert_eq!(machine.cpu.regs[13], 0x03007c00);
+                return machine.cpu.regs[0];
+            }
+        }
+        panic!("guest call {address:08x} stopped at {:08x}", machine.cpu.regs[15]);
+    }
+    let header = 0x0800_0000 + encounter_headers::SOURCE + ((encounter - 1) * encounter_headers::HEADER_BYTES) as u32;
+    let stride = encounter_unit_templates::RECORD_BYTES as u32;
+    let originals = machine.bus.read32(header + 4);
+    let original_ids: Vec<_> = (0..original_count).map(|slot| machine.bus.read8(originals + slot as u32 * stride)).collect();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert_eq!(usize::from(machine.bus.read8(header)), original_count + 2);
+    let units = machine.bus.read32(header + 4);
+    assert_eq!(machine.bus.read8(units + original_count as u32 * stride), 95);
+    assert_eq!(machine.bus.read8(units + (original_count + 1) as u32 * stride), 128);
+
+    // Boot far enough to install the game's own copied IWRAM routines.
+    for _ in 0..10 {
+        if machine.bus.read16(0x0300_5ee8) != 0 { break; }
+        machine.run_frame(1_000_000);
+    }
+    assert_ne!(machine.bus.read16(0x0300_5ee8), 0);
+    machine.bus.write16(0x0400_0208, 0);
+    call(&mut machine, 0x0800_97f0, [0, 0, 0]);
+
+    use gba_core::ffta_units::{CLAN_UNITS, SLOT_STRIDE};
+    for (slot, &id) in original_ids.iter().enumerate() {
+        assert_eq!(machine.bus.read8(CLAN_UNITS + slot as u32 * SLOT_STRIDE + 4), id);
+    }
+    const SERIALIZED: u32 = 0x0202_7000;
+    let mut previous = 0;
+    for (slot, (id, entry)) in [(95, 107), (128, 140)].into_iter().enumerate() {
+        let clan_unit = CLAN_UNITS + (original_count + slot) as u32 * SLOT_STRIDE;
+        machine.bus.write8(0x0200_1f6e, 0);
+        let name = call(&mut machine, 0x0801_6648, [entry, 0, 0]);
+        assert!(name >= 0x0900_0000);
+        assert_ne!(name, previous);
+        previous = name;
+        assert_eq!(machine.bus.read8(clan_unit + 4), id);
+        assert_eq!(machine.bus.read32(clan_unit), name);
+        assert_eq!(call(&mut machine, 0x080c_db54, [clan_unit, 0, 0]), entry);
+        let saved_name = call(&mut machine, 0x080c_dba4, [clan_unit, 0, 0]);
+        assert_eq!(saved_name, entry | 0x8000);
+        machine.bus.write32(SERIALIZED, saved_name);
+        let mut current = 0;
+        for locale in 0u8..5 {
+            machine.bus.write8(0x0200_1f6e, locale);
+            let localized = call(&mut machine, 0x0801_6648, [entry, 0, 0]);
+            assert_eq!(call(&mut machine, 0x080c_dc40, [SERIALIZED, 0, 0]), localized);
+            machine.bus.write8(0x0200_1f6e, current);
+            call(&mut machine, 0x080c_d820, [locale.into(), 0, 0]);
+            assert_eq!(machine.bus.read32(clan_unit), localized);
+            machine.bus.write8(0x0200_1f6e, locale);
+            machine.bus.write32(clan_unit, entry);
+            assert_eq!(call(&mut machine, 0x080c_dc10, [clan_unit, 0, 0]), localized);
+            machine.bus.write32(clan_unit, localized);
+            current = locale;
+        }
+    }
 }
 
 /// `published_names.txt` has one part for each level, so new names cannot come without a new level.

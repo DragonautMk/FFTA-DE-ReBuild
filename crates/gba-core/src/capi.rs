@@ -116,10 +116,10 @@ extern "C" fn rt_guard(m: *mut core::ffi::c_void, addr: u32, len: u32, expect: u
     }
     let Machine { bus, decode_cache, .. } = mach!(m);
     let off = (addr & 0x7FFF) as usize;
-    let eoff = (addr & 0x3_FFFF) as usize;
+    let eoff = (addr >> 24 == 2).then(|| bus.ewram_offset(addr, len as usize)).flatten();
     let passed = if addr >> 24 == 3 && off + len as usize <= bus.iwram.len() {
         decode_cache.guard(addr, &bus.iwram[off..off + len as usize], expect)
-    } else if addr >> 24 == 2 && eoff + len as usize <= bus.ewram.len() {
+    } else if let Some(eoff) = eoff {
         decode_cache.guard(addr, &bus.ewram[eoff..eoff + len as usize], expect)
     } else {
         let bytes = (0..len).map(|i| crate::Bus::read8(bus, addr.wrapping_add(i)));

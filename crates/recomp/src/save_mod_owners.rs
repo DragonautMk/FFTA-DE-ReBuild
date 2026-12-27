@@ -1,6 +1,5 @@
 //! One transaction for item and character identities associated with a save.
 //!
-//! This backend is not yet attached to gameplay writes or backup operations.
 //! It acquires both legacy locks and one shared lock, imports old records only
 //! when they match the save bytes, and then publishes both namespaces in one
 //! recoverable journal. All future writers must use this same protocol.
@@ -35,13 +34,10 @@ impl<'a> Active<'a> {
     }
 }
 
-/// Normal gameplay still has save paths that bypass this journal. Refuse an
-/// actual character-bearing pack until those paths are all ownership-aware.
-pub fn require_gameplay_save_support(pack: Option<&gba_core::asset_pack::AssetPack>) -> Result<(), String> {
-    if pack.and_then(|pack| pack.character_owners()).is_some_and(|owners| !owners.is_empty()) {
-        return Err("Character mods cannot be started yet: save and backup ownership is not fully integrated".into());
+impl Active<'_> {
+    pub fn has_characters(self) -> bool {
+        self.characters.is_some_and(|owners| !owners.is_empty())
     }
-    Ok(())
 }
 
 fn blank(active: Active<'_>) -> Ownership {
@@ -58,7 +54,7 @@ pub fn compatible(saved: &Ownership, active: Active<'_>, allow_unknown: bool) ->
     let item_ownership = match items::compare(&saved.items, active.items)? {
         items::Compatibility::Known(owners) => items::Ownership::Known(owners),
         items::Compatibility::Unknown(owners) if allow_unknown => items::Ownership::Unknown(owners),
-        items::Compatibility::Unknown(_) => return Err("Item ownership is unknown; explicit confirmation is required".into()),
+        items::Compatibility::Unknown(_) => return Err("Item ownership is unknown. Use an empty save slot or recover the matching ownership record.".into()),
         items::Compatibility::Conflict { number, saved, active } => return Err(format!("Item {number:04} belongs to {saved:?}, but the active pack assigns it to {active:?}")),
     };
     let reservations = match &saved.characters { characters::Ownership::Known(owners) | characters::Ownership::Unknown(owners) => owners };
@@ -68,7 +64,7 @@ pub fn compatible(saved: &Ownership, active: Active<'_>, allow_unknown: bool) ->
     let character_ownership = match characters::compare(&saved.characters, active.characters)? {
         characters::Compatibility::Known(owners) => characters::Ownership::Known(owners),
         characters::Compatibility::Unknown(owners) if allow_unknown => characters::Ownership::Unknown(owners),
-        characters::Compatibility::Unknown(_) => return Err("Character ownership is unknown; explicit confirmation is required".into()),
+        characters::Compatibility::Unknown(_) => return Err("Character ownership is unknown. Use an empty save slot or recover the matching ownership record.".into()),
         characters::Compatibility::Conflict { number, saved, active } => return Err(format!("Character {number:04} belongs to {:?}:{:?}, but the active pack assigns it to {:?}:{:?}", saved.mod_id, saved.key, active.mod_id, active.key)),
         characters::Compatibility::Missing { number, saved } => return Err(format!("Character {number:04} from {:?}:{:?} is missing; restore its mod before loading this save", saved.mod_id, saved.key)),
         characters::Compatibility::Moved { saved_number, active_number, owner } => return Err(format!("Character {:?}:{:?} changed from {saved_number:04} to {active_number:04}; restore its original ID", owner.mod_id, owner.key)),
@@ -106,11 +102,13 @@ fn character_advance(before: &characters::Ownership, after: &characters::Ownersh
 
 fn read_journal(path: &Path) -> Result<Option<Journal>, String> {
     use std::io::Read;
-    let file = match File::open(path) {
-        Ok(file) => file,
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_file() => {}
+        Ok(_) => return Err("Save ownership record is not a regular file".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("Cannot read save ownership: {e}")),
-    };
+    }
+    let file = File::open(path).map_err(|e| format!("Cannot read save ownership: {e}"))?;
     let mut bytes = Vec::new();
     file.take(MAX_RECORD + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_RECORD { return Err("Save ownership record is too large".into()); }
@@ -152,24 +150,68 @@ pub struct Locked {
 
 /// Read-only check for the shared journal's presence.
 pub fn has_record(save: &Path) -> Result<bool, String> {
-    items::sibling(save, ".mod-owners.json").try_exists().map_err(|e| format!("Cannot inspect save ownership: {e}"))
+    sidecar_exists(save, ".mod-owners.json")
+}
+
+pub fn sidecar_exists(save: &Path, suffix: &str) -> Result<bool, String> {
+    match std::fs::symlink_metadata(items::sibling(save, suffix)) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("Cannot inspect save ownership: {e}")),
+    }
+}
+
+/// Take the same lock as the journal before publishing raw cartridge bytes.
+pub fn lock_save(save: &Path) -> Result<File, String> {
+    let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false)
+        .open(items::sibling(save, ".mod-owners.lock"))
+        .map_err(|e| format!("Cannot open save ownership lock: {e}"))?;
+    lock.try_lock().map_err(|e| format!("Save ownership is in use: {e}"))?;
+    Ok(lock)
+}
+
+/// A separate alias could otherwise bypass the ledger attached to a filename.
+fn validate_save_path(save: &Path) -> Result<(), String> {
+    let metadata = match std::fs::symlink_metadata(save) {
+        Ok(metadata) => metadata,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("Cannot inspect cartridge save: {e}")),
+    };
+    if !metadata.is_file() {
+        return Err("An ownership-aware save must be a regular file. Select its original path.".into());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.nlink() != 1 {
+            return Err("An ownership-aware save cannot have hard links. Select an independent save file.".into());
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return Err("An ownership-aware save cannot be a Windows reparse point. Select its original path.".into());
+        }
+    }
+    Ok(())
 }
 
 impl Locked {
     pub fn open(save: &Path) -> Result<Self, String> {
+        validate_save_path(save)?;
         // Every shared operation takes these in the same order. try_lock fails
         // rather than waiting if a legacy writer is active.
         let item = items::Locked::open(save)?;
         let character = characters::Locked::open(save)?;
-        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(items::sibling(save, ".mod-owners.lock"))
-            .map_err(|e| format!("Cannot open save ownership lock: {e}"))?;
-        lock.try_lock().map_err(|e| format!("Save ownership is in use: {e}"))?;
+        let lock = lock_save(save)?;
         Ok(Self { save: save.into(), record: items::sibling(save, ".mod-owners.json"), item, character, _lock: lock })
     }
 
     /// The shared journal wins once present; older records remain untouched.
     /// Without it, read both legacy records against the same save preimage.
     pub fn inspect(&self) -> Result<(Option<Vec<u8>>, Option<Ownership>), String> {
+        validate_save_path(&self.save)?;
         let bytes = items::read_save(&self.save)?;
         if let Some(journal) = read_journal(&self.record)? {
             return match bytes {
@@ -228,6 +270,21 @@ impl Locked {
         self.publish(old, old_owner, &bytes, next, Operation::Replace)
     }
 
+    /// Archive a verified save with its exact provenance. Active mods will
+    /// only become reservations when the game writes live progress.
+    pub fn archive_from(&self, source: &Locked, expected_source: &[u8]) -> Result<(), String> {
+        let (bytes, ownership) = source.inspect()?;
+        if bytes.as_deref() != Some(expected_source) {
+            return Err("The save changed during backup".into());
+        }
+        let ownership = ownership.ok_or("Save ownership is missing")?;
+        if self.inspect()?.0.is_some() {
+            return Err("The backup destination already exists".into());
+        }
+        self.publish(None, None, expected_source, ownership, Operation::Replace)?;
+        Ok(())
+    }
+
     /// Copy current in-memory cartridge bytes without first changing the
     /// source file. The caller must protect an existing destination backup.
     pub fn copy_live_from(&self, source: &Locked, expected_source: Option<&[u8]>, bytes: &[u8], expected: Option<&[u8]>, active: Active<'_>, allow_unknown: bool) -> Result<bool, String> {
@@ -252,14 +309,14 @@ impl Locked {
         let previous = old.as_ref().zip(old_owner).map(|(old, ownership)| Entry { sha256: items::digest(old), ownership });
         let pending = Entry { sha256: items::digest(bytes), ownership: next };
         put_journal(&self.record, &Journal { schema: SCHEMA, operation, previous, pending: Some(pending.clone()) })?;
+        validate_save_path(&self.save)?;
         if items::read_save(&self.save)? != old { return Err("The save changed. Inspect it again.".into()); }
         super::save_backups::atomic_write(&self.save, bytes, old.is_some())?;
         Ok(put_journal(&self.record, &Journal { schema: SCHEMA, operation: Operation::Advance, previous: Some(pending), pending: None }).is_ok())
     }
 }
 
-/// Tracks the exact on-disk save observed by a running session. This is not
-/// yet selected by the gameplay frontend.
+/// Tracks the exact on-disk save observed by a running session.
 pub struct Session {
     path: PathBuf,
     expected: Option<Vec<u8>>,
@@ -295,6 +352,23 @@ impl Session {
         let clean = ledger.write(self.expected(), bytes, self.active(), self.allow_unknown)?;
         self.expected = Some(bytes.to_vec());
         Ok(clean)
+    }
+
+    pub fn restart(&mut self, machine: &mut gba_core::Machine, boot: &[u8]) -> Result<(), String> {
+        let bytes = machine.bus.save_data().ok_or("This cartridge has no save memory")?;
+        let fresh = super::save_backups::prepare_boot(machine, boot, Some(bytes))?;
+        self.write(bytes)?;
+        *machine = fresh;
+        Ok(())
+    }
+
+    pub fn restore(&mut self, backups: &super::save_backups::Backups, generation: u64, machine: &mut gba_core::Machine, boot: &[u8]) -> Result<(), String> {
+        if backups.source() != self.path() {
+            return Err("The backup belongs to a different save slot".into());
+        }
+        let bytes = backups.restore_owned(generation, machine, boot, self.expected(), self.active(), self.allow_unknown)?;
+        self.expected = Some(bytes);
+        Ok(())
     }
 }
 

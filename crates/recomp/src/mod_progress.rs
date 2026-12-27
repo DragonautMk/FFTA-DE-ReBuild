@@ -87,8 +87,8 @@ pub fn item_ownership_slot_conflicts(
     Ok(conflicts)
 }
 
-/// Called before the save is read. Copies it if one of its mods is gone or has another version,
-/// and returns the ones that are gone.
+/// Record the selected mods after validating the save. Preserve a copy if a
+/// mod is gone or has another version, and return the missing mods.
 pub fn begin(save: &Path, used: &[Used]) -> Result<Vec<String>, String> {
     let before = last(save);
     let changed = before.iter().any(|old| !used.iter().any(|new| (&new.id, &new.version) == (&old.id, &old.version)));
@@ -110,14 +110,19 @@ fn copy(save: &Path, time: u64) -> Result<(), String> {
     let error = |e: std::io::Error| format!("Cannot copy {} to {}: {e}", save.display(), folder.display());
     std::fs::create_dir_all(&folder).map_err(error)?;
     let stem = save.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let bytes = std::fs::read(save).map_err(error)?;
     // Ten digits until the year 2286, so that names sort by time.
-    crate::save_backups::atomic_write(&folder.join(format!("{stem}.{time:010}.sav")), &bytes, true)?;
+    let mut time = time;
+    let path = loop {
+        let candidate = folder.join(format!("{stem}.{time:010}.sav"));
+        if !candidate.try_exists().map_err(error)? { break candidate; }
+        time = time.checked_add(1).ok_or("Mod backup sequence exhausted")?;
+    };
+    crate::save_backups::copy_save_file(save, &path, None)?;
     let mine = |name: &str| name.strip_prefix(&format!("{stem}.")).and_then(|rest| rest.strip_suffix(".sav")).is_some_and(|time| time.len() == 10 && time.bytes().all(|b| b.is_ascii_digit()));
     let mut copies: Vec<PathBuf> = std::fs::read_dir(&folder).map_err(error)?.flatten().filter(|entry| mine(&entry.file_name().to_string_lossy())).map(|entry| entry.path()).collect();
     copies.sort();
     for old in copies.iter().rev().skip(KEEP) {
-        let _ = std::fs::remove_file(old);
+        let _ = crate::save_backups::retire_save_copy(old, false);
     }
     Ok(())
 }
@@ -306,6 +311,28 @@ mod tests {
         }
         let found = copies(folder.path());
         assert_eq!((found.len(), found.contains(&b"other".to_vec()), found.contains(&vec![2]), found.contains(&vec![3])), (KEEP + 1, true, false, true));
+    }
+
+    #[test]
+    fn a_mod_update_copies_the_owned_save_with_its_record() {
+        use crate::save_mod_owners::{Active, Locked};
+        let folder = tempfile::tempdir().unwrap();
+        let save = folder.path().join("ffta-mods.sav");
+        let items = crate::save_item_owners::Owners::new();
+        let characters = crate::save_character_owners::Owners::from([(95, gba_core::asset_pack::CharacterOwner {
+            mod_id: "a".into(),
+            key: "first".into(),
+        })]);
+        let active = Active { items: Some(&items), characters: Some(&characters) };
+        begin(&save, &[used("a", "1")]).unwrap();
+        Locked::open(&save).unwrap().write(None, b"one", active, false).unwrap();
+        begin(&save, &[used("a", "2")]).unwrap();
+        let backup = std::fs::read_dir(folder.path().join("SaveBackups").join(COPIES)).unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "sav"))
+            .unwrap();
+        let expected = Locked::open(&save).unwrap().inspect().unwrap();
+        assert_eq!(Locked::open(&backup).unwrap().inspect().unwrap(), expected);
     }
 
     #[test]

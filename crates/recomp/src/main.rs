@@ -14,6 +14,7 @@ mod asset_images;
 mod asset_schemas;
 mod asset_sounds;
 mod assets;
+mod new_characters;
 mod hd_pack;
 mod hd_template;
 mod mods;
@@ -3918,9 +3919,7 @@ fn demo_keys(frame: u64) -> u16 {
 /// never leave a torn .sav. std::fs::rename replaces the destination on
 /// every supported platform.
 fn write_sav(path: &str, data: &[u8]) -> std::io::Result<()> {
-    let tmp = format!("{path}.tmp");
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path)
+    save_backups::write_plain(Path::new(path), data, true).map_err(std::io::Error::other)
 }
 
 fn fb_hash(m: &Machine) -> u64 {

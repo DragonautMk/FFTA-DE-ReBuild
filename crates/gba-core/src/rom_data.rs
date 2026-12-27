@@ -51,6 +51,7 @@ pub mod world_map_picture_assets;
 pub mod world_map_route_assets;
 pub mod ability_assets;
 pub mod battle_assets;
+pub mod clan_save_assets;
 pub mod palette_assets;
 pub mod portrait_assets;
 pub mod sprite_assets;

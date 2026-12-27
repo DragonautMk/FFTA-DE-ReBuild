@@ -272,6 +272,7 @@ impl Battles {
         names: &Names,
         ground: &Ground,
         edits: &BattleEdits,
+        characters: &BTreeMap<String, AddedCharacter>,
         out: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
         let mut segments = Vec::new();
@@ -313,7 +314,7 @@ impl Battles {
                     errors.push(format!("{place}: a new unit needs {missing}"));
                     continue;
                 }
-                match self.edit(names, original, unit) {
+                match self.edit(names, original, unit, characters) {
                     Ok(record) if (moved || new || record[X..=Y] != original[X..=Y]) && !holds(ground, map, (record[X], record[Y])) => {
                         errors.push(format!("{place}: {}", no_room(map, (record[X], record[Y]))));
                     }
@@ -436,10 +437,17 @@ impl Battles {
     }
 
     /// The changed record of one unit.
-    fn edit(&self, names: &Names, original: &[u8], edit: &Edit) -> Result<Vec<u8>, Vec<String>> {
+    fn edit(
+        &self,
+        names: &Names,
+        original: &[u8],
+        edit: &Edit,
+        characters: &BTreeMap<String, AddedCharacter>,
+    ) -> Result<Vec<u8>, Vec<String>> {
         let lists = names.original;
         let mut errors = Vec::new();
         let mut record = original.to_vec();
+        let mut added_character = None;
         for (key, value) in edit {
             match key.as_str() {
                 "abilities" | "reaction" | "support" => {}
@@ -447,6 +455,14 @@ impl Battles {
                 "name" => errors.push("name is only a label; use job, name_entry or title_entry".into()),
                 "character" if *value == Value::Number(0) => {
                     errors.push("character must be 1 for an ordinary unit, or a character from 2".into())
+                }
+                "character" if let Value::Text(reference) = value => {
+                    if let Some(character) = characters.get(reference) {
+                        record[0] = character.id;
+                        added_character = Some(character);
+                    } else {
+                        errors.push(format!("character {reference:?} has no selected definition"));
+                    }
                 }
                 _ => match FIELDS.iter().find(|field| field.name == key) {
                     Some(field) => match field.parse(value, &BTreeSet::new) {
@@ -458,13 +474,16 @@ impl Battles {
             }
         }
         // The three values below count rows in the list of the unit's race.
-        let race = self.race(lists, &record);
+        let (race, job) = match added_character {
+            Some(character) => (lists.race(character.base_job), if record[1] == 0 { character.job } else { record[1] }),
+            None => (self.race(lists, &record), record[1]),
+        };
         let moved = race != self.race(lists, original);
         for (key, at, kind) in [("reaction", REACTION, REACTION_KIND), ("support", SUPPORT, SUPPORT_KIND)] {
             match edit.get(key) {
                 Some(value) if self.chosen(lists, original, at, kind).is_ok_and(|old| Value::Text(old) == *value) && !moved => {}
                 Some(Value::Text(name)) if name == "none" => record[at] = 0,
-                Some(Value::Text(name)) => match names.row(race, record[1], name, Some(kind)) {
+                Some(Value::Text(name)) => match names.row(race, job, name, Some(kind)) {
                     Some(row) => record[at] = row as u8,
                     None => errors.push(format!("{key} {name:?} is not a {key} ability of this unit's race")),
                 },
@@ -479,7 +498,7 @@ impl Battles {
             Some(Value::List(list)) if moved || self.learned(lists, original).is_ok_and(|old| old != *list) => {
                 record[LEARNED].fill(0);
                 for name in list {
-                    match names.row(race, record[1], name, None) {
+                    match names.row(race, job, name, None) {
                         // The game reads them with a number of its own for every race, within these bytes.
                         Some(row) if row <= LEARNED.len() * 8 => {
                             record[LEARNED.start + (row - 1) / 8] |= 1 << ((row - 1) % 8)
@@ -497,6 +516,13 @@ impl Battles {
         }
         if errors.is_empty() { Ok(record) } else { Err(errors) }
     }
+}
+
+/// One verified authored reference and the jobs needed to check learned abilities.
+pub struct AddedCharacter {
+    pub id: u8,
+    pub base_job: u8,
+    pub job: u8,
 }
 
 fn holds(ground: &Ground, map: usize, (x, y): Place) -> bool {

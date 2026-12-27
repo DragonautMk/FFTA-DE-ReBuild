@@ -4,7 +4,7 @@ Status on December 17, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3, 4 and 5. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3 through 6. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
 1.3.0: a mod that loads today keeps loading in later versions.
 
 ## What you can change
@@ -899,7 +899,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This version has level 5, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 6, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -931,6 +931,7 @@ the format reference together.
 | 3, from the release after 1.4.0 | [New languages](asset_pack.md#new-languages): `text/<code>/language.json`, `language.png` and the text of a code that is not one of the five, in the area `texts`; [HD pictures](asset_pack.md#hd-pictures): the folder `hd/` and the area `hd_pictures` |
 | 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
 | 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
+| 6 | [Additional characters](asset_pack.md#additional-characters) and qualified encounter references |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -1139,9 +1140,11 @@ one is refused.
 
 ## Saves
 
-- **In-game saves** with mods go to their own file, such as `ffta-mods.sav` beside `ffta.sav`. It starts as a
+- **In-game saves** with standard mods go to their own file, such as `ffta-mods.sav` beside `ffta.sav`. It starts as a
   copy of the normal save. The game with mods never writes the normal one.
 - Each [profile](#profiles) has its own file, such as `ffta-mods-hard-mode.sav`.
+- A pack that adds character identities uses a separate
+  [character save profile](save_backups.md#character-mod-ownership).
 - Inside one profile, what the game already wrote stays when you turn a mod off: money earned, units recruited,
   missions completed. A save can also hold things that only existed in that mod. So the game remembers the
   mods of each save, in a file such as `ffta-mods.mods.toml`:
@@ -1149,7 +1152,7 @@ one is refused.
     go on.
   - The save is copied to `SaveBackups/before-mod-changes` before it is used without one of its mods, or
     with another version of one. The last ten copies are kept. To go back, close the game and put a copy in place
-    of the save.
+    of the save. Move the matching ownership file with the copy when one is present.
 - **If the game stops in its first minute with mods**, the next start leaves them out once and uses the normal
   save. The menu says so, and **Restart with these mods** tries them again.
 - **Snapshots** made with a mod load only with exactly the same mod content. Use the in-game save

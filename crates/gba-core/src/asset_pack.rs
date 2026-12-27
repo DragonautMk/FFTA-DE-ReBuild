@@ -352,7 +352,12 @@ impl AssetPack {
             }
         }
         let changes = |at: u32| spans.iter().any(|span| (span.offset..span.offset + span.length).contains(&at));
-        let interpreted = INTERPRETED.into_iter().filter(|(at, _)| changes(*at)).map(|(_, function)| function).collect();
+        let interpreted = INTERPRETED.into_iter()
+            .chain(crate::rom_data::text_assets::STORY_NAME_SEARCHES)
+            .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
+            .filter(|(at, _)| changes(*at))
+            .map(|(_, function)| function)
+            .collect();
         Ok(Self {
             interpreted,
             rom_sha256: data[12..44].try_into().unwrap(),

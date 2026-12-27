@@ -54,7 +54,7 @@ impl GameSaves {
         saves.backup_namespace = Some(backup_namespace.clone());
         for slot in 2..=SLOT_COUNT {
             let legacy_save = legacy.path(slot)?;
-            crate::save_state::copy_legacy_file(&legacy_save, &saves.path(slot)?)?;
+            crate::save_backups::copy_save_file(&legacy_save, &saves.path(slot)?, None)?;
             crate::save_backups::Backups::with_namespace(&legacy_save, &backup_namespace)?;
         }
         Ok(saves)
@@ -174,7 +174,7 @@ impl GameSaves {
         if observed != target {
             return Err("The selected save changed. Select it again.".into());
         }
-        super::save_backups::atomic_write(&old_path, old, true)?;
+        super::save_backups::write_plain(&old_path, old, true)?;
         *machine = fresh;
         self.current = slot;
         Ok(path)
@@ -201,11 +201,11 @@ impl GameSaves {
                 self.prepare_backups(&path)?.capture_startup()?;
             }
         }
-        super::save_backups::atomic_write(&path, bytes, overwrite)
+        super::save_backups::write_plain(&path, bytes, overwrite)
     }
 
-    /// Switch using the shared ownership journal. The frontend does not yet
-    /// select this path; the current session is replaced only after success.
+    /// Switch using the shared ownership journal. Replace the current session
+    /// only after the destination and current progress have been validated.
     pub fn switch_owned(
         &mut self,
         machine: &mut Machine,
