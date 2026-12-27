@@ -450,7 +450,7 @@ async function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1 (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
+// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8 (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
 // started with file access allowed). The folder buttons work without it.
 const params = new URLSearchParams(location.search);
 ['left', 'right'].forEach(async (side, i) => {
@@ -463,6 +463,8 @@ const params = new URLSearchParams(location.search);
     const value = params.get(`${side}_${key}`) || params.get(key);
     if (value) { const el = panes[i].q('.' + key); el.value = value; el.dispatchEvent(new Event('change')); }
   }
+  const t = params.get(`${side}_t`) || params.get('t');
+  if (t !== null) { panes[i].t = Number(t); panes[i].playing = false; panes[i].q('.play').textContent = 'Play'; }
 });
 </script>
 </body>
