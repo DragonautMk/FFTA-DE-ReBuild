@@ -798,6 +798,10 @@ pub fn build(
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
+    if edits.expanded_clan {
+        parts.push(gba_core::rom_data::clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension)
+            .map_err(|error| vec![error]));
+    }
     if !edits.languages.is_empty() {
         parts.push(language_chooser(dataset, edits, &mut extension));
     }

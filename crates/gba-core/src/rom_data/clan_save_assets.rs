@@ -75,7 +75,20 @@ const WRITE_CALL: u32 = 0x0813_f2dc;
 const READ_CALL: u32 = 0x0813_f5ac;
 const LOAD_SIZE: u32 = 0x0813_f6b4;
 const NEW_GAME: u32 = 0x0800_97f0;
-const EXPANDED_BYTES: u32 = SUSPEND + EXTRA_BYTES;
+const MARKER_OFFSET: u32 = SUSPEND + EXTRA_BYTES;
+const MARKER: [u8; 8] = *b"FFTA27\r\n";
+const MARKER_LOW: u32 = u32::from_le_bytes([MARKER[0], MARKER[1], MARKER[2], MARKER[3]]);
+const MARKER_HIGH: u32 = u32::from_le_bytes([MARKER[4], MARKER[5], MARKER[6], MARKER[7]]);
+const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
+const SECTOR_BYTES: usize = 0x1000;
+
+pub(crate) fn has_expanded_slot(flash: &[u8]) -> bool {
+    let marker_in_sector = MARKER_OFFSET as usize % SECTOR_BYTES;
+    flash.len() == 0x10000
+        && flash.chunks_exact(SECTOR_BYTES).any(|sector| {
+            sector[marker_in_sector..marker_in_sector + MARKER.len()] == MARKER
+        })
+}
 
 fn call(a: &mut Asm, branch: Label, target: u32) {
     a.ldr_word(3, target);
@@ -138,6 +151,11 @@ fn write_overlay() -> Result<Vec<u8>, String> {
     a.b_if(cond::NE, save);
     a.at(end);
 
+    a.ldr_word(0, SAVE_BUFFER + MARKER_OFFSET);
+    a.ldr_word(1, MARKER_LOW);
+    a.str(1, 0, 0);
+    a.ldr_word(1, MARKER_HIGH);
+    a.str(1, 0, 4);
     a.copy(0, 4);
     a.ldr_word(1, SAVE_BUFFER);
     call(&mut a, branch, FLASH_WRITE);
@@ -157,6 +175,7 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let loaded = a.label();
+    let stock = a.label();
     let bind = a.label();
     let next = a.label();
     let finish = a.label();
@@ -171,10 +190,21 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.copy(0, 4);
     a.copy(1, 6);
     call(&mut a, branch, FLASH_READ);
+    a.ldr_word(1, SAVE_BUFFER + MARKER_OFFSET);
+    a.ldr(2, 1, 0);
+    a.ldr_word(3, MARKER_LOW);
+    a.cmp_reg(2, 3);
+    a.b_if(cond::NE, stock);
+    a.ldr(2, 1, 4);
+    a.ldr_word(3, MARKER_HIGH);
+    a.cmp_reg(2, 3);
+    a.b_if(cond::NE, failure);
     a.cmp(0, 1);
-    a.b_if(cond::EQ, loaded);
+    a.b_if(cond::NE, failure);
+    a.b(loaded);
 
     // In a stock save, validate exactly the stock size using the original code.
+    a.at(stock);
     stock_size(&mut a, 0);
     a.str(0, 7, 0);
     a.copy(0, 4);

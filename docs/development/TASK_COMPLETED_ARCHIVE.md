@@ -31971,3 +31971,27 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: both Party allocations, all 14 ordering modes and the last-row lookup and scroll readers reached 27 with intact context fields.
 - Evidence: `clan-party-integrated-t8avs6z4` passed 77 tests. `clan-party-icon-boundary-kvjem3ea` reproduced the stock OBJ overlap. `docs/changes/2026-12-28-clan-party-rows.json`.
 - Limits: bounded EUR guest checks. Correct icon uploads, full Party interaction, recruitment, battle return, Windows and the playable mod remain open.
+
+
+### CHAR-2-PARTY-ICONS
+
+- Outcome: completed
+- Verified criteria: original OBJ graphics at 24 members, additional icons and intact labels at 27, member 27 selected and dismissed, inventory intact and original map tiles restored.
+- Evidence: `clan-party-focused-ixpsnwut` passed two tracked tests linked to the current release core. `docs/changes/2026-12-28-clan-party-icons-and-dismissal.json`.
+- Limits: Linux EUR interpreter. Recruitment, dispatch and return, Windows, installation and publication remain open.
+
+
+### CHAR-2-DISPATCH-RETURN
+
+- Outcome: completed
+- Verified criteria: the actual DS-01 mission awarded Throw mastery and the unmodified game's item reward to member 27, preserved the adjacent members and cleared the mission ID and away flag.
+- Evidence: `clan-dispatch-return-integrated-wmy2s_l8` passed three tracked tests. `docs/changes/2026-12-28-clan-dispatch-return.json`.
+- Limits: one successful EUR dispatch from an already deployed checkpoint. Pub acceptance, recruitment, installation and publication remain open.
+
+
+### CHAR-2-RECRUIT-DEPLOY
+
+- Outcome: completed
+- Verified criteria: DS-01 recruitment filled slot 27; DS-19 accepted member 27 for mission 182, set the away flag, deducted 600 gil and preserved the item bag.
+- Evidence: `clan-recruit-and-pub-integrated-s_ozh2hu` passed. `docs/changes/2026-12-28-clan-recruit-and-dispatch.json`.
+- Limits: one offer and one pub dispatch on EUR. Release, lifecycle and Windows remain open.

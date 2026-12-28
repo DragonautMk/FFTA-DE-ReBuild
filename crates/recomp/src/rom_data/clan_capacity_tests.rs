@@ -299,12 +299,9 @@ fn check_party_rows(machine: &mut Machine) {
     );
 }
 
-#[test]
-#[ignore = "requires the private exact European ROM"]
-fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
-    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+fn clan_pack(rom: &[u8]) -> Arc<AssetPack> {
     let hash = gba_core::ffta_rom::EUROPE_SHA256;
-    assert_eq!(gba_core::ffta_rom::digest(&rom), hash);
+    assert_eq!(gba_core::ffta_rom::digest(rom), hash);
     let digest: [u8; 32] = hash
         .as_bytes()
         .chunks_exact(2)
@@ -313,9 +310,290 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
         .try_into()
         .unwrap();
     let segments = clan_roster_assets::build(hash, &mut Extension::default()).unwrap();
-    let pack = Arc::new(
-        AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap(),
+    Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap())
+}
+
+fn run_input(machine: &mut Machine, key: u16, frames: usize) {
+    machine.bus.keys = 0x3ff ^ key;
+    for _ in 0..frames {
+        machine.run_frame(1_000_000);
+        assert!(machine.bus.frame_ready);
+    }
+}
+
+fn party_input(machine: &mut Machine, key: u16, frames_after: usize) {
+    run_input(machine, key, 3);
+    run_input(machine, 0, frames_after);
+}
+
+fn enter_party(machine: &mut Machine) -> u32 {
+    party_input(machine, 0, 27);
+    party_input(machine, 8, 90);
+    party_input(machine, 1, 150);
+    let context = machine.bus.read32(0x0300_2818);
+    assert!((0x0200_0000..0x0204_0000).contains(&context));
+    context
+}
+
+#[test]
+#[ignore = "requires the private European ROM and IN-08 world-map fixture"]
+fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
+    const EXTRA_TILES: std::ops::Range<usize> = 0x10080..0x10800;
+    const LABELS: std::ops::Range<usize> = 0x17b00..0x18000;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let snapshot = fs::read(std::env::var_os("FFTA_CLAN_PARTY_STATE").unwrap()).unwrap();
+    let pack = clan_pack(&rom);
+    let load = |expanded| {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
+        if expanded {
+            clan_save_assets::prepare_workspace(&mut machine.bus).unwrap();
+            machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        }
+        machine.bus.write8(0x0200_20e4, 0x80);
+        machine
+    };
+    let mut stock = load(false);
+    let context = enter_party(&mut stock);
+    assert_eq!(u32::from(stock.bus.read8(context + 0x095c)), CLAN_SLOTS);
+    let stock_graphics = stock.bus.vram[0x10000..0x18000].to_vec();
+    let stock_labels = stock.bus.vram[LABELS].to_vec();
+    party_input(&mut stock, 2, 130);
+    let map_tiles = stock.bus.vram[EXTRA_TILES].to_vec();
+
+    let mut unchanged_size = load(true);
+    assert!(unchanged_size.bus.code_changed(0x0808_a920));
+    assert!(unchanged_size.bus.code_changed(0x0807_5194));
+    let context = enter_party(&mut unchanged_size);
+    assert_eq!(
+        u32::from(unchanged_size.bus.read8(context + 0x095c)),
+        CLAN_SLOTS
     );
+    for range in [0x10000..0x13f00, 0x15300..0x18000] {
+        assert_eq!(
+            unchanged_size.bus.vram[range.clone()],
+            stock_graphics[range.start - 0x10000..range.end - 0x10000]
+        );
+    }
+
+    let mut expanded = load(true);
+    let inventory = read(&mut expanded, BAG, 0x624);
+    for slot in CLAN_SLOTS..CAPACITY {
+        let source = ROSTER + (slot - CLAN_SLOTS + 1) * SLOT_STRIDE;
+        let target = ROSTER + slot * SLOT_STRIDE;
+        let mut unit = read(&mut expanded, source, SLOT_STRIDE);
+        assert_ne!(unit[4], 0);
+        unit[4] = 1;
+        unit[9] = (slot + 23) as u8;
+        unit[0x28..0x34].fill(0);
+        put(&mut expanded, target, &unit);
+    }
+    let context = enter_party(&mut expanded);
+    assert_eq!(u32::from(expanded.bus.read8(context + 0x095c)), CAPACITY);
+    assert_eq!(expanded.bus.vram[LABELS], stock_labels);
+    let extra_icons = expanded.bus.vram[EXTRA_TILES].to_vec();
+    for icon in extra_icons.chunks_exact(640) {
+        assert!(icon.iter().any(|&byte| byte != 0));
+    }
+    for _ in 0..6 {
+        party_input(&mut expanded, 0x80, 40);
+    }
+    for _ in 0..2 {
+        party_input(&mut expanded, 0x10, 30);
+    }
+    let last = (CAPACITY - 1) as u8;
+    let last_unit = ROSTER + u32::from(last) * SLOT_STRIDE;
+    assert_eq!(expanded.bus.read8(context + 0x986), last);
+    assert_eq!(expanded.bus.read8(context + 0x987), last);
+    assert_eq!(expanded.bus.read32(context + 0x1d10), last_unit);
+    assert_eq!(expanded.bus.vram[EXTRA_TILES], extra_icons);
+    assert_eq!(expanded.bus.vram[LABELS], stock_labels);
+    assert!(expanded.bus.oam.chunks_exact(8).any(|entry| {
+        let attr0 = u16::from_le_bytes([entry[0], entry[1]]);
+        let attr2 = u16::from_le_bytes([entry[4], entry[5]]);
+        attr0 & 0x0300 != 0x0200 && attr0 & 0xff < 160 && (0x2c..0x40).contains(&(attr2 & 0x03ff))
+    }));
+
+    party_input(&mut expanded, 1, 100);
+    assert_eq!(expanded.bus.read32(context + 0x1d10), last_unit);
+    for _ in 0..3 {
+        party_input(&mut expanded, 0x80, 20);
+    }
+    party_input(&mut expanded, 1, 50);
+    party_input(&mut expanded, 0x20, 30);
+    party_input(&mut expanded, 1, 200);
+    party_input(&mut expanded, 1, 160);
+    assert_eq!(expanded.bus.read8(context + 0x095c), last);
+    assert_eq!(expanded.bus.read8(last_unit + 4), 0);
+    assert_eq!(read(&mut expanded, BAG, 0x624), inventory);
+    party_input(&mut expanded, 2, 130);
+    assert_eq!(expanded.bus.vram[EXTRA_TILES], map_tiles);
+    println!("Party rendered and dismissed the 27th member and restored the world-map tiles");
+}
+
+#[test]
+#[ignore = "requires the private European ROM and DS-01 dispatch fixture"]
+fn european_mission_return_awards_ap_to_member_twenty_seven() {
+    const ORIGINAL_UNIT: u32 = CLAN_UNITS + 2 * SLOT_STRIDE;
+    const EXTRA_UNIT: u32 = ROSTER + (CAPACITY - 1) * SLOT_STRIDE;
+    const MISSION: u32 = 0x16;
+    const FLAGS: u32 = 0x28;
+    const AWAY: u16 = 4;
+    const THROW_AP: u32 = 0x40 + 47;
+    const BAG_BYTES: u32 = 0x624;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let snapshot = fs::read(std::env::var_os("FFTA_CLAN_DISPATCH_STATE").unwrap()).unwrap();
+    let pack = clan_pack(&rom);
+    let load = |expanded| {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
+        assert_eq!(machine.bus.read16(ORIGINAL_UNIT + MISSION), 182);
+        assert_eq!(machine.bus.read16(ORIGINAL_UNIT + FLAGS) & AWAY, AWAY);
+        if expanded {
+            let returning = read(&mut machine, ORIGINAL_UNIT, SLOT_STRIDE);
+            let mut available = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+            available[4] = 1;
+            available[0x16..0x18].fill(0);
+            available[0x28..0x2a].fill(0);
+            clan_save_assets::prepare_workspace(&mut machine.bus).unwrap();
+            machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+            assert!(machine.bus.code_changed(0x0804_8904));
+            assert!(machine.bus.code_changed(0x080d_2b4c));
+            for slot in 0..CAPACITY - 1 {
+                let address = ROSTER + slot * SLOT_STRIDE;
+                if address == ROSTER + 2 * SLOT_STRIDE || machine.bus.read8(address + 4) == 0 {
+                    put(&mut machine, address, &available);
+                }
+            }
+            put(&mut machine, EXTRA_UNIT, &returning);
+        }
+        machine
+    };
+
+    let return_from_mission = |machine: &mut Machine, unit: u32| {
+        let name = machine.bus.read32(unit);
+        // A 50 AP reward masters Throw when it starts at 60 AP.
+        machine.bus.write8(unit + THROW_AP, 6);
+        for (key, frames) in [(0, 30), (0x10, 22), (0, 3), (0x40, 8), (0, 5)] {
+            run_input(machine, key, frames);
+        }
+        party_input(machine, 1, 130);
+        for _ in 0..11 {
+            party_input(machine, 1, 230);
+            if machine.bus.read16(unit + MISSION) == 0 {
+                break;
+            }
+        }
+        assert_eq!(machine.bus.read8(unit + THROW_AP), 0x8a);
+        assert_eq!(machine.bus.read16(unit + MISSION), 0);
+        assert_eq!(machine.bus.read16(unit + FLAGS) & AWAY, 0);
+        assert_eq!(machine.bus.read32(unit), name);
+    };
+
+    let mut stock = load(false);
+    let original_bag = read(&mut stock, BAG, BAG_BYTES);
+    return_from_mission(&mut stock, ORIGINAL_UNIT);
+    let rewarded_bag = read(&mut stock, BAG, BAG_BYTES);
+    assert_ne!(rewarded_bag, original_bag);
+
+    let mut expanded = load(true);
+    let neighbors = ROSTER + CLAN_SLOTS * SLOT_STRIDE;
+    let before = read(&mut expanded, neighbors, 2 * SLOT_STRIDE);
+    assert_eq!(read(&mut expanded, BAG, BAG_BYTES), original_bag);
+    return_from_mission(&mut expanded, EXTRA_UNIT);
+    assert_eq!(read(&mut expanded, neighbors, 2 * SLOT_STRIDE), before);
+    assert_eq!(read(&mut expanded, BAG, BAG_BYTES), rewarded_bag);
+    for slot in 0..CAPACITY {
+        assert_ne!(expanded.bus.read8(ROSTER + slot * SLOT_STRIDE + 4), 0);
+    }
+    println!("Member 27 received the original EUR mission reward and cleared the away status");
+}
+
+#[test]
+#[ignore = "requires the private European ROM and DS-01 and DS-19 fixtures"]
+fn european_pub_and_recruit_reach_member_twenty_seven() {
+    const LAST: u32 = ROSTER + (CAPACITY - 1) * SLOT_STRIDE;
+    const GIL: u32 = GAME + 0x1f64;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = clan_pack(&rom);
+    let load = |fixture: &str, occupied: u32, template: u32| {
+        let snapshot = fs::read(std::env::var_os(fixture).unwrap()).unwrap();
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
+        let mut unit = read(&mut machine, CLAN_UNITS + template * SLOT_STRIDE, SLOT_STRIDE);
+        assert_ne!(unit[4], 0);
+        unit[4] = 1;
+        unit[0x16..0x18].fill(0);
+        unit[0x28..0x2a].fill(0);
+        clan_save_assets::prepare_workspace(&mut machine.bus).unwrap();
+        machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        for slot in 0..occupied {
+            let address = ROSTER + slot * SLOT_STRIDE;
+            if machine.bus.read8(address + 4) == 0 {
+                unit[9] = (20 + slot) as u8;
+                put(&mut machine, address, &unit);
+            }
+        }
+        machine
+    };
+
+    let mut recruit = load("FFTA_CLAN_DISPATCH_STATE", CAPACITY - 1, 0);
+    assert_eq!(recruit.bus.read8(LAST + 4), 0);
+    recruit.bus.write8(CLAN_UNITS + 2 * SLOT_STRIDE + 0x40 + 47, 6);
+    for (key, frames) in [(0, 30), (0x10, 22), (0, 3), (0x40, 8), (0, 5)] {
+        run_input(&mut recruit, key, frames);
+    }
+    // The post-mission recruit offer depends on the fixture's timing.
+    // Replay the ordinary menu to the accepted recruit, keeping slot 27 open.
+    party_input(&mut recruit, 1, 1300);
+    for _ in 0..10 {
+        party_input(&mut recruit, 1, 230);
+        if recruit.bus.read8(LAST + 4) != 0 {
+            break;
+        }
+    }
+    assert_eq!(recruit.bus.read8(LAST + 4), 1);
+    for slot in 0..CAPACITY {
+        assert_ne!(recruit.bus.read8(ROSTER + slot * SLOT_STRIDE + 4), 0);
+    }
+
+    let mut pub_menu = load("FFTA_CLAN_PUB_STATE", CAPACITY, 2);
+    let gil = pub_menu.bus.read32(GIL);
+    let bag = read(&mut pub_menu, BAG, 0x624);
+    run_input(&mut pub_menu, 0, 40);
+    for (key, pause) in [(1, 65), (1, 85), (0x80, 20), (1, 100), (1, 85)] {
+        party_input(&mut pub_menu, key, pause);
+    }
+    for _ in 0..5 {
+        party_input(&mut pub_menu, 0x80, 25);
+    }
+    for pause in [85, 85, 100, 85] {
+        party_input(&mut pub_menu, 1, pause);
+    }
+    let context = pub_menu.bus.read32(0x0200_f448);
+    let choices = u32::from(pub_menu.bus.read8(context + 0x11a8));
+    assert_eq!(choices, CAPACITY - 2);
+    assert_eq!(pub_menu.bus.read32(DISPATCH_POINTERS + (choices - 1) * 4), LAST);
+    for _ in 1..choices {
+        party_input(&mut pub_menu, 0x80, 18);
+    }
+    party_input(&mut pub_menu, 1, 100);
+    assert_eq!(pub_menu.bus.read32(context + 0x1454), LAST);
+    for (key, pause) in [(0x20, 30), (1, 160), (1, 130), (1, 200), (1, 190)] {
+        party_input(&mut pub_menu, key, pause);
+    }
+    assert_eq!(pub_menu.bus.read16(LAST + 0x16), 182);
+    assert_eq!(pub_menu.bus.read16(LAST + 0x28) & 4, 4);
+    assert_eq!(pub_menu.bus.read32(GIL), gil - 600);
+    assert_eq!(read(&mut pub_menu, BAG, 0x624), bag);
+    println!("Actual recruitment filled slot 27, and the pub dispatched member 27 for 600 gil");
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = clan_pack(&rom);
     let mut machine = Machine::new(rom.clone());
     clan_save_assets::prepare_workspace(&mut machine.bus).unwrap();
     machine.bus.set_asset_pack(Some(pack.clone())).unwrap();

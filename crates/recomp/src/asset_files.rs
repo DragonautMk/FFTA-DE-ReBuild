@@ -256,6 +256,7 @@ struct SectionsFile<T> {
 /// What an edit folder asks to change.
 #[derive(Debug, Default, PartialEq)]
 pub struct FolderEdits {
+    pub expanded_clan: bool,
     pub text: Edits,
     pub items: ItemEdits,
     pub new_items: NewItems,

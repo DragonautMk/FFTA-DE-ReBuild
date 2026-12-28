@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-dispatch-return",
+  "title": "Complete mission returns for the expanded clan",
+  "kind": "fixed",
+  "platforms": [
+    "Linux EUR interpreter"
+  ],
+  "changes": [
+    "Extend the mission results scan, dialogue and AP readers, and final roster cleanup to cover the 27-member alias."
+  ],
+  "validation": [
+    "clan-dispatch-return-integrated-wmy2s_l8 passed three tracked tests against the current release core. The DS-01 mission gave member 27 the same Throw mastery and item reward as the original slot, kept both neighbors intact and cleared the away flag and mission ID."
+  ],
+  "limitations": [
+    "Tested one successful dispatch with an isolated EUR fixture. Pub selection, live recruiting into extra slots, mod installation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

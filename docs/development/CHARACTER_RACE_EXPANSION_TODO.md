@@ -140,8 +140,8 @@ development phase. Native Windows remains unverified.
   - [x] Expand the Party screen's separate ordering list and display entries.
     Verify its allocation, ordering and seventh-row reads in the
     [Party record][clan-party].
-  - [ ] Provide conflict-free Party icon tiles. Verify navigation and
-    selection in the seventh row during a game.
+  - [x] Provide conflict-free Party icon tiles and verify navigation and
+    selection in the seventh row during a game. See [Party icons][party-icons].
 - [ ] Design and implement expanded storage and iteration, including safe
   migration and compatibility with ordinary saves and snapshots. Existing
   24-member behavior must remain correct with the feature disabled.
@@ -157,11 +157,20 @@ development phase. Native Windows remains unverified.
 - [ ] Test filling past the original boundary, scrolling and selection,
   recruit/dismiss, deployment and return, restart and save/load, including
   empty, full, overflow and mod-removal cases. Preserve user saves during tests.
+  - [x] Dismiss member 27 from the Party detail menu and return to the world
+    map with restored tiles and an unchanged item bag. See [Party icons][party-icons].
+  - [x] Return member 27 from a real EUR dispatch with the original AP and
+    item rewards. See [Dispatch return][clan-return].
+  - [x] Accept a recruit into slot 27 and pay to dispatch the 27th member
+    in the EUR pub. See [Recruitment and dispatch][clan-admission].
 
 [clan-storage]: ../changes/2026-12-28-clan-capacity-workspace-and-flash.json
 [clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
 [clan-ordering]: ../changes/2026-12-28-clan-ordering-callers.json
 [clan-party]: ../changes/2026-12-28-clan-party-rows.json
+[party-icons]: ../changes/2026-12-28-clan-party-icons-and-dismissal.json
+[clan-return]: ../changes/2026-12-28-clan-dispatch-return.json
+[clan-admission]: ../changes/2026-12-28-clan-recruit-and-dispatch.json
 
 ## CHAR-3: race management and creation
 

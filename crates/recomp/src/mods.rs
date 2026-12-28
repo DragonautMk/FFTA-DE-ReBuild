@@ -38,6 +38,8 @@ struct Manifest {
     description: String,
     /// Game version the mod was made for. Only the European one exists today.
     game: Option<String>,
+    /// Opt in to the expanded European clan and its save layout.
+    clan_capacity: Option<u32>,
     /// Mods that must be present, maybe in some versions. They load first.
     #[serde(default)]
     requires: Vec<Need>,
@@ -304,6 +306,14 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
         return Err(format!("{field} is empty"));
     }
     mod_versions::check_version(&manifest.version).map_err(|error| format!("version: {error}"))?;
+    if let Some(capacity) = manifest.clan_capacity {
+        if manifest.api < mod_info::CLAN_CAPACITY_API {
+            return Err(format!("clan_capacity needs api = {} or later", mod_info::CLAN_CAPACITY_API));
+        }
+        if capacity != gba_core::rom_data::clan_save_assets::CLAN_CAPACITY {
+            return Err("clan_capacity must be 27".into());
+        }
+    }
     for id in &manifest.after {
         mod_versions::check_id(id).map_err(|error| format!("after: {id:?}: {error}"))?;
     }
@@ -2094,6 +2104,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             // Alone first, so that a mistake is reported with the name of its mod.
             let mut check = || {
                 let mut edits = asset_files::parse(&contents[at])?;
+                edits.expanded_clan = layer.manifest.clan_capacity.is_some();
                 character_rules::check_api(&layer.manifest, &edits)?;
                 let own_items = edits.new_items.clone();
                 let own_text = edits.text.clone();
@@ -2218,7 +2229,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         files
     };
     let explain = |reasons: Vec<String>| format!("the mods do not work together:\n  {}", reasons.join("\n  "));
-    let edits = asset_files::parse(&files).map_err(&explain)?;
+    let mut edits = asset_files::parse(&files).map_err(&explain)?;
+    edits.expanded_clan = mods.layers.iter().any(|layer| layer.manifest.clan_capacity.is_some());
     // A selected winner may remove a whole file or entry after claims were checked.
     let present = edits.new_items.numbers();
     result.item_owners.retain(|number, _| present.contains(number));
@@ -2229,11 +2241,12 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     let built = assets::build(dataset, &edits, &character_owners).map_err(explain)?;
     let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
     let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
-    result.pack = if character_owners.is_empty() {
+    result.pack = if character_owners.is_empty() && !edits.expanded_clan {
         gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?
     } else {
-        gba_core::asset_pack::encode_with_character_owners(
+        gba_core::asset_pack::encode_with_roster_layout(
             *pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners, &character_owners,
+            edits.expanded_clan,
         )?
     };
     Ok(result)

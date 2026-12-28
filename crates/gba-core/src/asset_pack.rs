@@ -12,6 +12,8 @@ pub const VERSION: u32 = 1;
 pub const OWNERS_VERSION: u32 = 2;
 /// Adds stable character identity metadata; versions 1 and 2 remain readable.
 pub const CHARACTER_OWNERS_VERSION: u32 = 3;
+/// Uses the expanded clan workspace and save layout with both ownership maps.
+pub const CLAN_CAPACITY_VERSION: u32 = 4;
 /// Guest ROM offset where relocated data starts. The cartridge ends here; the bus decodes
 /// up to [`GUEST_END`].
 pub const EXTENSION_START: u32 = 0x0100_0000;
@@ -146,12 +148,24 @@ pub fn encode_with_character_owners(
     items: &BTreeMap<usize, String>,
     characters: &BTreeMap<usize, CharacterOwner>,
 ) -> Result<Vec<u8>, String> {
+    encode_with_roster_layout(rom_sha256, dataset_sha256, segments, items, characters, false)
+}
+
+pub fn encode_with_roster_layout(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    items: &BTreeMap<usize, String>,
+    characters: &BTreeMap<usize, CharacterOwner>,
+    expanded: bool,
+) -> Result<Vec<u8>, String> {
     let items: Vec<_> = items.iter().map(|(number, owner)| (*number, owner.clone())).collect();
     let characters: Vec<_> = characters.iter().map(|(number, owner)| (*number, owner.clone())).collect();
     validate_owners(&items)?;
     validate_character_owners(&characters)?;
     let metadata = serde_json::to_vec(&CharacterOwnership { schema: 2, items, characters }).map_err(|e| e.to_string())?;
-    encode_raw(rom_sha256, dataset_sha256, segments, Some((CHARACTER_OWNERS_VERSION, &metadata)))
+    let version = if expanded { CLAN_CAPACITY_VERSION } else { CHARACTER_OWNERS_VERSION };
+    encode_raw(rom_sha256, dataset_sha256, segments, Some((version, &metadata)))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -268,7 +282,7 @@ impl AssetPack {
         }
         let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
         let version = word(8);
-        if version != VERSION && version != OWNERS_VERSION && version != CHARACTER_OWNERS_VERSION {
+        if !matches!(version, VERSION | OWNERS_VERSION | CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION) {
             return Err(format!("Asset pack version {version} is not supported; rebuild it"));
         }
         let body = &data[..data.len() - DIGEST];
@@ -277,7 +291,7 @@ impl AssetPack {
             return Err("Asset pack is damaged (checksum mismatch)".into());
         }
         let (count, total) = (word(76) as usize, word(80) as usize);
-        let (header, metadata_len) = if version == OWNERS_VERSION || version == CHARACTER_OWNERS_VERSION {
+        let (header, metadata_len) = if version != VERSION {
             if body.len() < OWNERS_HEADER { return Err("Asset pack metadata length is missing".into()); }
             (OWNERS_HEADER, word(84) as usize)
         } else { (HEADER, 0) };
@@ -295,7 +309,7 @@ impl AssetPack {
                 validate_owners(&metadata.items)?;
                 (Some(metadata.items.into_iter().collect::<BTreeMap<_, _>>()), None)
             }
-            CHARACTER_OWNERS_VERSION => {
+            CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION => {
                 let metadata: CharacterOwnership = serde_json::from_slice(&body[payload_end..]).map_err(|e| format!("Invalid asset pack character ownership: {e}"))?;
                 if metadata.schema != 2 { return Err(format!("Unsupported asset pack character ownership schema {}", metadata.schema)); }
                 validate_owners(&metadata.items)?;
@@ -333,6 +347,9 @@ impl AssetPack {
         // another mod. Include semantic ownership, not its JSON formatting.
         let mut content = Sha256::new();
         content.update(&body[header..payload_end]);
+        if version == CLAN_CAPACITY_VERSION {
+            content.update(b"\0FFTAPACK-EXPANDED-CLAN-v1\0");
+        }
         if let Some(owners) = item_owners.as_ref().filter(|owners| !owners.is_empty()) {
             content.update(b"\0FFTAPACK-ITEM-OWNERS-v1\0");
             for (number, owner) in owners {
@@ -387,6 +404,10 @@ impl AssetPack {
 
     /// `None` means this pack predates character ownership records.
     pub fn character_owners(&self) -> Option<&BTreeMap<usize, CharacterOwner>> { self.character_owners.as_ref() }
+
+    pub fn expanded_clan(&self) -> bool {
+        self.ownership_version == Some(CLAN_CAPACITY_VERSION)
+    }
 
     /// SHA-256 of the whole pack; identifies the file in logs and caches.
     pub fn id(&self) -> &str {
@@ -450,7 +471,7 @@ impl crate::MemMap {
     pub(crate) fn snapshot_identity(&self) -> [u8; 32] {
         let rom = Sha256::digest(&self.rom);
         match &self.asset_pack {
-            Some(pack) if !pack.spans.is_empty() || pack.item_owners.as_ref().is_some_and(|owners| !owners.is_empty()) || pack.character_owners.as_ref().is_some_and(|owners| !owners.is_empty()) => {
+            Some(pack) if !pack.spans.is_empty() || pack.expanded_clan() || pack.item_owners.as_ref().is_some_and(|owners| !owners.is_empty()) || pack.character_owners.as_ref().is_some_and(|owners| !owners.is_empty()) => {
                 Sha256::new().chain_update(rom).chain_update(pack.content_sha256).finalize().into()
             }
             _ => rom.into(),
@@ -473,8 +494,23 @@ impl crate::MemMap {
                 return Err("This ROM leaves no room for relocated assets".into());
             }
         }
+        let expanded = pack.as_ref().is_some_and(|pack| pack.expanded_clan());
+        let was_expanded = self.expanded_clan();
+        if expanded != was_expanded {
+            if self.frames != 0 {
+                return Err("Restart the game to change the clan capacity".into());
+            }
+            if expanded {
+                crate::rom_data::clan_save_assets::prepare_workspace(self)?;
+            } else {
+                self.ewram.truncate(crate::mem::STOCK_EWRAM_BYTES);
+            }
+        }
         self.asset_pack = pack;
         Ok(())
+    }
+    pub fn expanded_clan(&self) -> bool {
+        self.asset_pack.as_ref().is_some_and(|pack| pack.expanded_clan())
     }
     pub fn asset_pack(&self) -> Option<&std::sync::Arc<AssetPack>> {
         self.asset_pack.as_ref()

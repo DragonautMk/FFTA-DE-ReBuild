@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = 6;
+pub const MOD_API: i64 = CLAN_CAPACITY_API;
+pub const CLAN_CAPACITY_API: i64 = 7;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
 pub const OLDEST_MOD_API: i64 = 1;
 
@@ -30,6 +31,7 @@ pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "mod", introduced_api: 1, declaration: "mod.toml id", scope: "global active set", identity: "mod id", collision: "duplicate active ids refused", save: "profiles and mod history" },
     ApiNamespace { id: "new-item", introduced_api: 2, declaration: "data/new_items.json key", scope: "global item number", identity: "number", collision: "fixed ID; independent claims collide", save: "cartridge item number; ownership unknown in legacy saves" },
     ApiNamespace { id: "new-character", introduced_api: 6, declaration: "data/new_characters.json entry", scope: "global story character number", identity: "mod id + stable key", collision: "fixed ID; overrides require the owner", save: "separate profile and byte-bound ownership journal" },
+    ApiNamespace { id: "clan-capacity", introduced_api: CLAN_CAPACITY_API, declaration: "mod.toml clan_capacity = 27", scope: "active profile", identity: "27-member layout", collision: "identical requests share one layout", save: "separate save family and per-slot layout marker" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "effect", introduced_api: 1, declaration: "named data/effects.json entry", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },

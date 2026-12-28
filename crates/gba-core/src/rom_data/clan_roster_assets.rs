@@ -3,9 +3,12 @@ use super::{
     clan_save_assets::{
         self, CLAN_CAPACITY, DISPATCH_INDICES, DISPATCH_POINTERS, MENU_LIST, ROSTER_ALIAS,
     },
-    thumb_asm::Asm,
+    thumb_asm::{cond, Asm},
 };
-use crate::asset_pack::{Extension, Segment};
+use crate::{
+    asset_pack::{Extension, Segment},
+    ffta_units::CLAN_SLOTS,
+};
 
 const LAST: u8 = CLAN_CAPACITY as u8 - 1;
 const SORT_WORDS: u8 = CLAN_CAPACITY as u8 * 2;
@@ -33,11 +36,12 @@ fn redirect(
     segments: &mut Vec<Segment>,
     extension: &mut Extension,
     offset: u32,
+    scratch: u16,
     code: Asm,
 ) -> Result<(), String> {
     let target = 0x0800_0001 + extension.add(segments, code.finish()?)?;
     let mut branch = Asm::default();
-    branch.jump(3, target);
+    branch.jump(scratch, target);
     segments.push(Segment {
         offset,
         bytes: branch.finish()?,
@@ -93,7 +97,7 @@ fn extend_ordered_readers(
     selected_index.ldrb(1, 1, 0);
     selected_index.add3(0, 0, 1);
     selected_index.jump(3, 0x0805_7fe0);
-    redirect(segments, extension, 0x57fd8, selected_index)?;
+    redirect(segments, extension, 0x57fd8, 3, selected_index)?;
 
     // The equipment list has room for 376 pointers. Its index stack and
     // per-row eligibility flags needed extra space for the larger clan.
@@ -130,6 +134,73 @@ const PARTY_LIST: u32 = 0x7266;
 const PARTY_ROW_DELTA: u32 = PARTY_LIST - 0x09be;
 const PARTY_FLAGS: u32 = 0x7500;
 const PARTY_BYTES: u32 = PARTY_FLAGS + CLAN_CAPACITY.next_multiple_of(4);
+const OBJ_BASE: u32 = 0x0601_0000;
+const ICON_TILES: u16 = 20;
+const EXTRA_ICON_FIRST: u16 = 4;
+
+fn party_icon_tile(slot: u16) -> u16 {
+    if slot < 8 {
+        0x80 + slot * ICON_TILES
+    } else if slot < CLAN_SLOTS as u16 {
+        0x298 + (slot - 8) * ICON_TILES
+    } else {
+        EXTRA_ICON_FIRST + (slot - CLAN_SLOTS as u16) * ICON_TILES
+    }
+}
+
+fn load_icon_tile(code: &mut Asm, table: u32, slot: u16, result: u16) {
+    code.lsl(0, slot, 1);
+    code.ldr_word(result, table);
+    code.add3(result, result, 0);
+    code.ldrh(result, result, 0);
+}
+
+fn extend_party_icons(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+) -> Result<(), String> {
+    // Party uses the first 24 tilesets in their original positions. Use the
+    // lower OBJ tiles after the map screen is hidden. Returning to the world
+    // restores that range through the original graphics initializer.
+    let tiles: Vec<_> = (0..CLAN_CAPACITY as u16)
+        .flat_map(|slot| party_icon_tile(slot).to_le_bytes())
+        .collect();
+    let table = 0x0800_0000 + extension.add(segments, tiles)?;
+    segments.extend([
+        word(0x8a9bc, ALIAS_BASE),
+        word(0x8aa40, ALIAS_BASE),
+        word(0x8ab08, ALIAS_BASE),
+        halfword(0x8a9a4, LAST, 0x2d),
+    ]);
+    // Use the same tile table in the all-unit upload, individual refresh and
+    // the four draw branches. The game's shared status icons retain their tiles.
+    for (offset, slot, resume) in [(0x8a940, 5, 0x0808_a94c), (0x8a9cc, 2, 0x0808_a9ee)] {
+        let mut upload = Asm::default();
+        let valid = upload.label();
+        upload.cmp(slot, LAST);
+        upload.b_if(cond::LS, valid);
+        upload.jump(0, 0x0808_aa2c);
+        upload.at(valid);
+        load_icon_tile(&mut upload, table, slot, 4);
+        upload.lsl(4, 4, 5);
+        upload.ldr_word(0, OBJ_BASE);
+        upload.add3(4, 4, 0);
+        upload.jump(0, resume);
+        redirect(segments, extension, offset, 0, upload)?;
+    }
+    for (offset, slot, resume) in [
+        (0x73958, 5, 0x0807_3976),
+        (0x73a94, 5, 0x0807_3ab8),
+        (0x73f34, 4, 0x0807_3f54),
+        (0x7420c, 4, 0x0807_4234),
+    ] {
+        let mut draw = Asm::default();
+        load_icon_tile(&mut draw, table, slot, 6);
+        draw.jump(0, resume);
+        redirect(segments, extension, offset, 0, draw)?;
+    }
+    Ok(())
+}
 
 fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Result<(), String> {
     segments.extend([
@@ -138,6 +209,8 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
         word(0x73630, 0x0100_0000 | (PARTY_BYTES / 2)),
         word(0x73710, 0x0100_0000 | (PARTY_BYTES / 2)),
         word(0x73874, ALIAS_BASE),
+        word(0x76c14, ALIAS_BASE),
+        word(0x8cdb0, PARTY_LIST),
         halfword(0x7382a, LAST, 0x21),
         halfword(0x750c4, LAST, 0x2b),
         halfword(0x75156, LAST, 0x2b),
@@ -159,7 +232,9 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
     ] {
         segments.push(word(offset, ALIAS_BASE));
     }
-    for offset in [0x73940, 0x73ee0, 0x74094, 0x75efc] {
+    for offset in [
+        0x73940, 0x73ee0, 0x74094, 0x75508, 0x75efc, 0x78304, 0x783e8, 0x78554, 0x78fdc, 0x790d4,
+    ] {
         segments.push(word(offset, ROSTER_ALIAS));
     }
     for offset in [0x74d70, 0x74e78, 0x74f80, 0x75088] {
@@ -220,9 +295,40 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
         scroll.mov(3, 0);
         scroll.code(0x5ec9); // ldrsh r1, [r1, r3]
         scroll.jump(3, resume);
-        redirect(segments, extension, offset, scroll)?;
+        redirect(segments, extension, offset, 3, scroll)?;
     }
-    Ok(())
+    // Pad navigation derives the selected record from the old row offset.
+    // Read the relocated row and pass its roster index to the stock handler.
+    let mut selected = Asm::default();
+    selected.add3(0, 2, 0);
+    selected.ldr_word(5, 0x09f4 + PARTY_ROW_DELTA);
+    selected.add3(0, 0, 5);
+    selected.ldrh(0, 0, 0);
+    selected.jump(1, 0x0807_54a4);
+    redirect(segments, extension, 0x7549c, 1, selected)?;
+    extend_party_icons(segments, extension)
+}
+
+fn extend_dispatch_results(segments: &mut Vec<Segment>) {
+    const CURRENT_MISSION: u32 = 0x0200_20d0;
+    // The result screen matches the mission ID at unit + 0x16. Its list
+    // already uses MENU_LIST. The finalizer clears the mission and away flag
+    // at the end of the experience and reward sequence.
+    segments.extend([
+        word(0x49658, (ROSTER_ALIAS + 0x16).wrapping_sub(CURRENT_MISSION)),
+        halfword(0x4960e, LAST, 0x29),
+        word(0xd2d38, ROSTER_ALIAS),
+        halfword(0xd2c7c, LAST, 0x21),
+    ]);
+
+    // The result branches read the returning unit for dialogue and AP. Two
+    // branches also derive the address of the current mission pointer.
+    for offset in [0x49784, 0x49a30, 0x49bd0, 0x4a000, 0x4b010, 0x4b088, 0x4b1f8] {
+        segments.push(word(offset, ROSTER_ALIAS));
+    }
+    for offset in [0x49bdc, 0x4a00c] {
+        segments.push(word(offset, CURRENT_MISSION.wrapping_sub(ROSTER_ALIAS)));
+    }
 }
 
 /// Build the verified EUR roster and save changes for an isolated workspace.
@@ -318,13 +424,14 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     list_and_count.ldr_word(0, DISPATCH_POINTERS);
     list_and_count.ldr_word(2, 0x11a8);
     list_and_count.jump(3, 0x0806_0ef0);
-    redirect(&mut segments, extension, 0x60ee8, list_and_count)?;
+    redirect(&mut segments, extension, 0x60ee8, 3, list_and_count)?;
     extend_ordered_readers(&mut segments, extension)?;
     extend_party(&mut segments, extension)?;
+    extend_dispatch_results(&mut segments);
     Ok(segments)
 }
 
-pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 30] = [
+pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 34] = [
     (0x374b4, 0x37498..0x374c0),
     (0x6a512, 0x6a50c..0x6a554),
     (0xcbd4e, 0xcbd24..0xcbd74),
@@ -336,6 +443,8 @@ pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 30] = [
     (0x634a2, 0x63488..0x63560),
     (0x47b3a, 0x47ac4..0x47b5c),
     (0x47baa, 0x47b5c..0x47bc0),
+    (0x4960e, 0x48904..0x4badc),
+    (0xd2c7c, 0xd2b4c..0xd2d34),
     (0x5f494, 0x5f45c..0x5f70c),
     (0x6024a, 0x601f8..0x605b8),
     (0x60af0, 0x60ac8..0x60b88),
@@ -353,6 +462,8 @@ pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 30] = [
     (0x73f58, 0x73da4..0x742e0),
     (0x74650, 0x74648..0x74ad0),
     (0x750c4, 0x75090..0x75194),
+    (0x7549c, 0x75194..0x75794),
     (0x76020, 0x75cf0..0x7673c),
-    (0x8a968, 0x8a920..0x8aa4c),
+    (0x8a940, 0x8a920..0x8aa4c),
+    (0x8cdb0, 0x8cd98..0x8cdb4),
 ];

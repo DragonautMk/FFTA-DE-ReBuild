@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-recruit-and-dispatch",
+  "title": "Verify recruiting and paid dispatch at 27 clan members",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR interpreter"
+  ],
+  "changes": [
+    "Add an input-driven regression for the post-mission recruit offer and the pub candidate and confirmation screens."
+  ],
+  "validation": [
+    "clan-recruit-and-pub-integrated-s_ozh2hu passed. DS-01 accepted a new recruit into slot 27 from a clan of 26. DS-19 selected and sent member 27 on mission 182, deducted 600 gil, and preserved the item bag."
+  ],
+  "limitations": [
+    "One EUR recruit offer and one paid dispatch. The fixtures were changed only in isolated machine memory. Installable mod, Windows and races remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

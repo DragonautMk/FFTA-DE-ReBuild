@@ -8476,13 +8476,26 @@ display records and icon metadata in the enlarged tail. The row initializer
 and scroll readers accept the seventh row, which begins at vertical position
 248 before applying the scroll offset.
 
-The original icon uploader at `0808A920` has 24 tile destinations. A
-controlled extension to 27 made its last three uploads write 640 bytes each
-at `06017B00`, `06017D80` and `06018000`. The first two overwrite the
-Party labels and the third reaches the OBJ mirror. The earlier OBJ area at
-`06010100` also has a writer in the original menu at `08032872`. A safe
-allocation must account for the active screen and its transitions. The
-playable mod remains gated on that allocation and its live validation.
+The Party icon uploader at `0808A920` and its individual refresh share
+the same tile table as the four draw branches. The 24 original positions
+are preserved. The three extra icons use `06010080`, `06010300` and
+`06010580` while the map is hidden, leaving the labels at
+`06017B00..06018000` intact. The original map graphics initializer restores
+the lower OBJ tiles when Party closes.
+
+The confirmation branch at `0807549C` reads the index from the enlarged
+display records. The detail menu, status pane and icon refresh use the
+same roster alias as the selected row. The [Party validation record][party-icons]
+covers the seventh row, dismissal and the return to the world map.
+
+The mission results handler searches the expanded roster at `080495F8`
+for the completed mission ID. Its dialogue and AP readers use the same
+alias. The finalizer at `080D2B4C` clears the mission and away flag from
+the matching record after the rewards. The [return validation][clan-return]
+compares ability mastery and item rewards for the original slot and slot 27.
+
+[party-icons]: changes/2026-12-28-clan-party-icons-and-dismissal.json
+[clan-return]: changes/2026-12-28-clan-dispatch-return.json
 
 ## Battle unit fields
 

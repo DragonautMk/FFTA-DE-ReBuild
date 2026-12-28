@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-party-icons-and-dismissal",
+  "title": "Render and dismiss all 27 clan members in Party",
+  "kind": "fixed",
+  "platforms": [
+    "Linux EUR interpreter"
+  ],
+  "changes": [
+    "Give the extra Party icons a shared upload and drawing table with a separate OBJ range. Read the selected unit through the relocated display records and use the same roster alias for details and refreshes."
+  ],
+  "validation": [
+    "clan-party-focused-ixpsnwut passed both tracked Linux tests linked to the current release core. A 24-member Party kept its original OBJ graphics. Input reached member 27, dismissed that member, preserved the item bag and restored the world-map OBJ tiles. The Flash and ordered-list regression also passed."
+  ],
+  "limitations": [
+    "Tested with the exact European ROM and borrowed save-state fixtures. Live recruitment, dispatch and return, Windows, and mod installation remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
