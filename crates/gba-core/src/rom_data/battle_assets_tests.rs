@@ -29,7 +29,7 @@ fn sample() -> Battles {
 }
 fn build(edits: &BattleEdits) -> Result<Vec<Segment>, Vec<String>> {
     let lists = sample_lists();
-    sample().build(&Names { original: &lists, edited: &lists }, &sample_ground(162), edits, &mut Extension::default())
+    sample().build(&Names { original: &lists, edited: &lists }, &sample_ground(162), edits, &BTreeMap::new(), &mut Extension::default())
 }
 fn edit(unit: &str, fields: &[(&str, Value)]) -> Result<Vec<Segment>, String> {
     let unit = (unit.to_string(), fields.iter().map(|(k, v)| (k.to_string(), v.clone())).collect());

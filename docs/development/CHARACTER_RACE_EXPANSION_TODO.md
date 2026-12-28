@@ -148,6 +148,14 @@ development phase. Native Windows remains unverified.
   - [x] Verify the 27-member workspace, Flash transport, legacy slot import,
     snapshot isolation, rejected damaged reads and preview behavior in the
     release interpreter. See the [storage record][clan-storage].
+  - [x] Reserve and verify a distinct experimental 50-member workspace,
+    preserving the 27-member layout and rejecting cross-layout snapshots.
+  - [ ] Implement and validate persistent 50-member saves, migration from
+    stock and 27-member saves, and protection when the mod is disabled.
+    Account for the game's selected Flash sectors, save generation, profile
+    size checks, backup/restore and older runtimes.
+  - [ ] Expand the 50-member Party, icon allocation, roster consumers and
+    deployment paths; test and publish the resulting mod.
   - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded
     slots, save-profile routing and refusal with the mod disabled.
     See [Clan Expansion][clan-runtime].

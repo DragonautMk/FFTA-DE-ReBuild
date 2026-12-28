@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3-RACE-TABLE, user requested races after the clan mod.
-- Last verified result: clan catalog published; six pairwise and combined checks ne363a7a passed.
-- Remaining work: validate draft EUR race bank, then implement race authoring and saves.
-- Errors or blockers: current public game 1.4.0 does not support API 7.
-- Next action: test draft bank and original callers before integrating new race IDs.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; asset_pack.md.
+- Task: CHAR-2-FIFTY-SAVE, user requests at least 50 clan members.
+- Last verified result: 50-slot workspace/snapshot isolation PASS (pew3m_k9); writer selects physical Flash sectors.
+- Remaining work: 50-slot saves/migration, Party, gameplay, mod and races.
+- Errors or blockers: Flash capacity/sector mapping and Party OBJ allocation.
+- Next action: design generation-bound extension for three verified logical slots; cover migration, corruption and autosave.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan_save_assets.rs; clan-fifty-workspace change record.

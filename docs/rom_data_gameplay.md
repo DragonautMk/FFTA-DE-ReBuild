@@ -8441,6 +8441,22 @@ workspace gives roster readers an alias at `02400080`. Its first 24 records
 still address the original roster. The emulator backs the next three records
 and a separate Flash transfer area with additional RAM.
 
+A separate experimental workspace reserves room for 50 records and resizes
+the dispatch lists without changing the existing 27-record layout. A machine
+cannot switch between these layouts in place; snapshots require a matching
+workspace size. This workspace is not connected to a mod or a 50-record save
+format and does not by itself increase the playable clan limit.
+
+For a larger persistent roster, the original writer fills a slot header with
+its slot number and save counter, obtains a list of physical sectors, and uses
+that list while writing the four chunks (`0813F420` through `0813F4C4`). An
+extension cannot assume that one logical slot always occupies a fixed 0x4000
+range of the cartridge file. The existing managed save profiles also require
+the exact backup size, and the 64 KiB Flash chip-erase operation clears its
+entire backing vector. Any larger format must address those behaviors, guard
+against older runtimes truncating it, and associate additional records with a
+verified logical save generation before it can be enabled.
+
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
 an ordinary slot and 0x3CA8 bytes for suspend. The extended transfer preserves

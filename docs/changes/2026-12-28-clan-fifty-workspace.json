@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-workspace",
+  "title": "Reserve a separate workspace for fifty clan members",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Reserve disjoint guest workspace layouts for 27 and 50 clan members without resizing an already configured machine; restore the gba-core test helper to the current battle builder signature."
+  ],
+  "validation": [
+    "Managed release unit clan-fifty-workspace-stable-pew3m_k9 passed disjoint-layout and private European ROM workspace and snapshot-isolation tests."
+  ],
+  "limitations": [
+    "Experimental workspace only: 50-member saves, gameplay consumers, Party graphics, mod integration, Windows and publication are not implemented or validated."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/battle_assets_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

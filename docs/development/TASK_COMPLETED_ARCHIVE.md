@@ -32019,3 +32019,8 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: catalog API 7 support and Clan Expansion 0.1.0 entry published; GitHub Pages deployment succeeded. All six catalog mods compiled individually and together with Clan Expansion with no reported conflicts.
 - Evidence: catalog commit `617a9ae`, index commit `c9e9d5a`, issue 6, `clan-catalog-all-mods-ne363a7a`.
 - Limits: compilation checks only, using the checked-out versions; combined gameplay and native Windows remain open. The public game does not yet support API 7.
+
+### CHAR-2-FIFTY-WORKSPACE
+
+- Outcome: completed workspace foundation; 50-member gameplay and persistence remain open.
+- Evidence: managed unit `clan-fifty-workspace-stable-pew3m_k9` PASS; `docs/changes/2026-12-28-clan-fifty-workspace.json`.

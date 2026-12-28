@@ -1532,7 +1532,7 @@ impl MemMap {
     #[inline]
     fn ewram_byte_offset(&self, address: u32) -> usize {
         if self.clan_workspace_at(address) {
-            if let Some(offset) = clan_save_assets::workspace_offset(address) {
+            if let Some(offset) = clan_save_assets::workspace_offset(address, self.ewram.len()) {
                 return offset;
             }
         }
@@ -1545,7 +1545,7 @@ impl MemMap {
             let first = self.ewram_byte_offset(address);
             let distance = u32::try_from(length.saturating_sub(1)).ok()?;
             let end = address.checked_add(distance)?;
-            if first < STOCK_EWRAM_BYTES && clan_save_assets::intersects_workspace(address, end) {
+            if first < STOCK_EWRAM_BYTES && clan_save_assets::intersects_workspace(address, end, self.ewram.len()) {
                 return None;
             }
             let last = self.ewram_byte_offset(end);

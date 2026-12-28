@@ -11,6 +11,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — Extend the European Party screen roster records ([record](docs/changes/2026-12-28-clan-party-rows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Render and dismiss all 27 clan members in Party ([record](docs/changes/2026-12-28-clan-party-icons-and-dismissal.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Give the European clan ordering callers room for 27 members ([record](docs/changes/2026-12-28-clan-ordering-callers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Reserve a separate workspace for fifty clan members ([record](docs/changes/2026-12-28-clan-fifty-workspace.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Enable 27-member clan profiles through mod API 7 ([record](docs/changes/2026-12-28-clan-expansion-mod-runtime.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Complete mission returns for the expanded clan ([record](docs/changes/2026-12-28-clan-dispatch-return.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Keep legacy mods compatible with clan expansion ([record](docs/changes/2026-12-28-clan-catalog-legacy-compatibility.json), [details](docs/changelog/2026-12.md))

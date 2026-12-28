@@ -12,6 +12,7 @@ use crate::{
 };
 
 pub const CLAN_CAPACITY: u32 = 27;
+pub const NEXT_CLAN_CAPACITY: u32 = 50;
 const EXTRA_SLOTS: u32 = CLAN_CAPACITY - CLAN_SLOTS;
 const EXTRA_BYTES: u32 = EXTRA_SLOTS * SLOT_STRIDE;
 pub const ROSTER_ALIAS: u32 = 0x0240_0000 + (CLAN_UNITS - GAME);
@@ -21,18 +22,36 @@ pub const MENU_LIST: u32 = 0x0240_8100;
 pub const DISPATCH_POINTERS: u32 = 0x0240_8200;
 pub const DISPATCH_INDICES: u32 = DISPATCH_POINTERS + (CLAN_CAPACITY * 4).next_multiple_of(16);
 const SAVE_BUFFER_BYTES: u32 = SECTORS_BYTES + 4;
-const INDEX_BYTES: u32 = CLAN_CAPACITY.next_multiple_of(4);
-const WORKSPACE_REGIONS: [(u32, u32); 5] = [
-    (OVERFLOW, EXTRA_BYTES),
-    (SAVE_BUFFER, SAVE_BUFFER_BYTES),
-    (MENU_LIST, INDEX_BYTES),
-    (DISPATCH_POINTERS, CLAN_CAPACITY * 4),
-    (DISPATCH_INDICES, INDEX_BYTES),
-];
+const fn workspace_regions(capacity: u32) -> [(u32, u32); 5] {
+    let indices = DISPATCH_POINTERS + (capacity * 4).next_multiple_of(16);
+    let index_bytes = capacity.next_multiple_of(4);
+    [
+        (OVERFLOW, (capacity - CLAN_SLOTS) * SLOT_STRIDE),
+        (SAVE_BUFFER, SAVE_BUFFER_BYTES),
+        (MENU_LIST, index_bytes),
+        (DISPATCH_POINTERS, capacity * 4),
+        (indices, index_bytes),
+    ]
+}
 
-pub(crate) fn workspace_offset(address: u32) -> Option<usize> {
+const WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(CLAN_CAPACITY);
+const NEXT_WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(NEXT_CLAN_CAPACITY);
+
+fn workspace_size(regions: &[(u32, u32)]) -> usize {
+    regions.iter().map(|(_, length)| *length as usize).sum()
+}
+
+fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32); 5] {
+    if ewram_bytes == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
+        &NEXT_WORKSPACE_REGIONS
+    } else {
+        &WORKSPACE_REGIONS
+    }
+}
+
+pub(crate) fn workspace_offset(address: u32, ewram_bytes: usize) -> Option<usize> {
     let mut offset = STOCK_EWRAM_BYTES;
-    for (start, bytes) in WORKSPACE_REGIONS {
+    for &(start, bytes) in regions_for_size(ewram_bytes) {
         if (start..start + bytes).contains(&address) {
             return Some(offset + (address - start) as usize);
         }
@@ -41,23 +60,34 @@ pub(crate) fn workspace_offset(address: u32) -> Option<usize> {
     None
 }
 
-pub(crate) fn intersects_workspace(first: u32, last: u32) -> bool {
-    WORKSPACE_REGIONS
-        .into_iter()
-        .any(|(start, bytes)| first < start + bytes && last >= start)
+pub(crate) fn intersects_workspace(first: u32, last: u32, ewram_bytes: usize) -> bool {
+    regions_for_size(ewram_bytes)
+        .iter()
+        .any(|&(start, bytes)| first < start + bytes && last >= start)
 }
 
 /// Reserve the additional memory before running a program that uses the
 /// relocated roster. Ordinarily EWRAM addresses in this range are mirrors.
 pub fn prepare_workspace(bus: &mut MemMap) -> Result<(), String> {
+    prepare_workspace_for_capacity(bus, CLAN_CAPACITY)
+}
+
+/// Prepare a fresh workspace for a verified capacity. The 50-member layout
+/// is a foundation for a separate mod format and is not yet attached to one.
+pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result<(), String> {
     if ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
         return Err("The clan roster workspace requires the exact European ROM".into());
     }
-    let extra: usize = WORKSPACE_REGIONS
-        .iter()
-        .map(|(_, length)| *length as usize)
-        .sum();
-    bus.ewram.resize(STOCK_EWRAM_BYTES + extra, 0);
+    let regions = match capacity {
+        CLAN_CAPACITY => &WORKSPACE_REGIONS,
+        NEXT_CLAN_CAPACITY => &NEXT_WORKSPACE_REGIONS,
+        _ => return Err(format!("Unsupported clan workspace capacity {capacity}")),
+    };
+    let size = STOCK_EWRAM_BYTES + workspace_size(regions);
+    if bus.ewram.len() != STOCK_EWRAM_BYTES && bus.ewram.len() != size {
+        return Err("Changing the clan workspace requires a fresh machine".into());
+    }
+    bus.ewram.resize(size, 0);
     Ok(())
 }
 
@@ -341,3 +371,55 @@ pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 4] = [
     (LOAD_SIZE - 0x0800_0000, 0x13f6a0..0x13f7b0),
     (NEW_GAME - 0x0800_0000, 0x97f0..0x9914),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Bus, Machine};
+
+    #[test]
+    fn both_workspace_layouts_are_disjoint() {
+        for regions in [WORKSPACE_REGIONS, NEXT_WORKSPACE_REGIONS] {
+            for (index, &(start, size)) in regions.iter().enumerate() {
+                assert!(size > 0);
+                for &(other, other_size) in &regions[index + 1..] {
+                    assert!(start + size <= other || other + other_size <= start);
+                }
+            }
+        }
+        assert_eq!(WORKSPACE_REGIONS[0].1, 3 * SLOT_STRIDE);
+        assert_eq!(NEXT_WORKSPACE_REGIONS[0].1, 26 * SLOT_STRIDE);
+        assert_eq!(WORKSPACE_REGIONS[4].0, DISPATCH_INDICES);
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn fifty_member_workspace_preserves_stock_and_twenty_seven_member_layouts() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let mut expanded = Machine::new(rom.clone());
+        prepare_workspace_for_capacity(&mut expanded.bus, NEXT_CLAN_CAPACITY).unwrap();
+        let bag = 0x0200_1940;
+        expanded.bus.write32(bag, 0x1234_5678);
+        for slot in CLAN_SLOTS..NEXT_CLAN_CAPACITY {
+            let address = ROSTER_ALIAS + slot * SLOT_STRIDE;
+            expanded.bus.write32(address, 0x7000_0000 + slot);
+        }
+        for slot in CLAN_SLOTS..NEXT_CLAN_CAPACITY {
+            let address = ROSTER_ALIAS + slot * SLOT_STRIDE;
+            assert_eq!(expanded.bus.read32(address), 0x7000_0000 + slot);
+        }
+        assert_eq!(expanded.bus.read32(bag), 0x1234_5678);
+        let state = expanded.save_state().unwrap();
+        let mut restored = Machine::new(rom.clone());
+        prepare_workspace_for_capacity(&mut restored.bus, NEXT_CLAN_CAPACITY).unwrap();
+        restored.load_state(&state).unwrap();
+        assert_eq!(restored.bus.read32(ROSTER_ALIAS + 49 * SLOT_STRIDE), 0x7000_0031);
+        assert!(prepare_workspace(&mut restored.bus).is_err());
+        let mut old = Machine::new(rom);
+        prepare_workspace(&mut old.bus).unwrap();
+        let old_len = old.bus.ewram.len();
+        assert!(prepare_workspace_for_capacity(&mut old.bus, NEXT_CLAN_CAPACITY).is_err());
+        assert_eq!(old.bus.ewram.len(), old_len);
+        assert!(old.load_state(&state).is_err());
+    }
+}
