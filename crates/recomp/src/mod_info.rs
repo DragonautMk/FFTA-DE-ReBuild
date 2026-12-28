@@ -274,7 +274,7 @@ mod tests {
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
         assert_eq!(ids, BTreeSet::from([
-            "mod", "new-item", "new-character", "song", "sample", "effect", "instrument",
+            "mod", "new-item", "new-character", "clan-capacity", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
             "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
         ]));

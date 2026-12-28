@@ -300,6 +300,10 @@ fn check_party_rows(machine: &mut Machine) {
 }
 
 fn clan_pack(rom: &[u8]) -> Arc<AssetPack> {
+    build_clan_pack(rom, false)
+}
+
+fn build_clan_pack(rom: &[u8], expanded: bool) -> Arc<AssetPack> {
     let hash = gba_core::ffta_rom::EUROPE_SHA256;
     assert_eq!(gba_core::ffta_rom::digest(rom), hash);
     let digest: [u8; 32] = hash
@@ -310,7 +314,12 @@ fn clan_pack(rom: &[u8]) -> Arc<AssetPack> {
         .try_into()
         .unwrap();
     let segments = clan_roster_assets::build(hash, &mut Extension::default()).unwrap();
-    Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap())
+    let bytes = if expanded {
+        asset_pack::encode_with_roster_layout(digest, [0; 32], segments, &Default::default(), &Default::default(), true)
+    } else {
+        asset_pack::encode(digest, [0; 32], segments)
+    }.unwrap();
+    Arc::new(AssetPack::decode(&bytes).unwrap())
 }
 
 fn run_input(machine: &mut Machine, key: u16, frames: usize) {
@@ -593,10 +602,10 @@ fn european_pub_and_recruit_reach_member_twenty_seven() {
 #[ignore = "requires the private exact European ROM"]
 fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
-    let pack = clan_pack(&rom);
+    let pack = build_clan_pack(&rom, true);
     let mut machine = Machine::new(rom.clone());
-    clan_save_assets::prepare_workspace(&mut machine.bus).unwrap();
     machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+    assert!(machine.bus.expanded_clan());
     assert!(machine.bus.code_changed(0x0804_7ac4));
     assert!(machine.bus.code_changed(0x0806_01f8));
     assert!(machine.bus.code_changed(0x080c_d820));
@@ -666,7 +675,6 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
 
     let snapshot = machine.save_state().unwrap();
     let mut restored_snapshot = Machine::new(rom.clone());
-    clan_save_assets::prepare_workspace(&mut restored_snapshot.bus).unwrap();
     restored_snapshot
         .bus
         .set_asset_pack(Some(pack.clone()))
@@ -812,9 +820,8 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     }
     let bytes = machine.bus.save_data().unwrap().to_vec();
     let mut restored = Machine::new(rom.clone());
-    clan_save_assets::prepare_workspace(&mut restored.bus).unwrap();
     restored.bus.set_asset_pack(Some(pack.clone())).unwrap();
-    restored.bus.load_save_data(&bytes);
+    restored.bus.load_cartridge_save(&bytes).unwrap();
     boot(&mut restored);
     put(&mut restored, transfer_guard, &guards);
     for (kind, extra) in expectations.iter().enumerate() {
@@ -856,7 +863,7 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     );
     println!("Preview reading another slot leaves the active overflow roster intact");
 
-    // A corrupted overflow record must fail CRC validation and must not
+    // A corrupted overflow record must fail checksum validation and must not
     // replace an already loaded roster with any bytes from the failed read.
     let mut damaged = bytes.clone();
     let sector = damaged
@@ -897,10 +904,9 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     original.bus.write16(0x0400_0208, 1);
     assert_eq!(call(&mut original, WRITE_SAVE, [1, GAME, 0], 16_000_000), 1);
     let old_bytes = original.bus.save_data().unwrap().to_vec();
-    let mut legacy = Machine::new(rom);
-    clan_save_assets::prepare_workspace(&mut legacy.bus).unwrap();
-    legacy.bus.set_asset_pack(Some(pack)).unwrap();
-    legacy.bus.load_save_data(&old_bytes);
+    let mut legacy = Machine::new(rom.clone());
+    legacy.bus.set_asset_pack(Some(pack.clone())).unwrap();
+    legacy.bus.load_cartridge_save(&old_bytes).unwrap();
     boot(&mut legacy);
     put(&mut legacy, place(CLAN_SLOTS), &expectations[2]);
     assert_eq!(call(&mut legacy, LOAD_SAVE, [1, GAME, 0], 16_000_000), 1);
@@ -919,6 +925,30 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     );
     assert_eq!(legacy.bus.save_data().unwrap(), before);
     println!("Starting a fresh game clears overflow without changing existing Flash");
+
+    put(&mut legacy, place(CLAN_SLOTS), &expectations[2]);
+    legacy.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut legacy, WRITE_SAVE, [0, GAME, 0], 16_000_000), 1);
+    let mixed = legacy.bus.save_data().unwrap().to_vec();
+    assert!(original.bus.load_cartridge_save(&mixed).unwrap_err().contains("27-member"));
+    assert_eq!(original.bus.save_data().unwrap(), old_bytes);
+
+    let mut reopened = Machine::new(rom);
+    reopened.bus.set_asset_pack(Some(pack)).unwrap();
+    reopened.bus.load_cartridge_save(&mixed).unwrap();
+    boot(&mut reopened);
+    assert_eq!(call(&mut reopened, LOAD_SAVE, [0, GAME, 0], 16_000_000), 1);
+    assert_eq!(
+        read(&mut reopened, place(CLAN_SLOTS), expectations[2].len() as u32),
+        expectations[2],
+    );
+    assert_eq!(call(&mut reopened, LOAD_SAVE, [1, GAME, 0], 16_000_000), 1);
+    assert_eq!(
+        read(&mut reopened, place(CLAN_SLOTS), expectations[2].len() as u32),
+        vec![0; expectations[2].len()],
+    );
+    assert_eq!(reopened.bus.save_data().unwrap(), mixed);
+    println!("A fresh expanded session reads mixed cartridge slots; stock rejects the file");
     check_ordering_callers(&mut machine);
     check_party_rows(&mut machine);
 }

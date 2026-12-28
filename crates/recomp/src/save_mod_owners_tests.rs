@@ -9,7 +9,7 @@ fn known(item: &items::Owners, character: &characters::Owners) -> Ownership {
     Ownership { items: items::Ownership::Known(item.clone()), characters: characters::Ownership::Known(character.clone()) }
 }
 fn active<'a>(item: &'a items::Owners, character: &'a characters::Owners) -> Active<'a> {
-    Active { items: Some(item), characters: Some(character) }
+    Active { items: Some(item), characters: Some(character), expanded_clan: false }
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn one_write_records_both_namespaces_and_rejects_conflicts_atomically() {
         (active(&wrong_items, &character), "Item 0601"),
         (active(&item, &wrong_character), "Character 0095"),
         (active(&item, &moved_character), "changed from"),
-        (Active { items: Some(&item), characters: None }, "Cannot verify"),
+        (Active { items: Some(&item), characters: None, expanded_clan: false }, "Cannot verify"),
     ] {
         assert!(ledger.write(Some(b"one"), b"new", selected, true).unwrap_err().contains(reason));
         assert_eq!(fs::read(&save).unwrap(), b"one");

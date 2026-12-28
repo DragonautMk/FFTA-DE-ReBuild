@@ -1463,3 +1463,6 @@ new character: owner
 new character: template
 new character: name
 new character: fields
+
+# Mod API 7, next release
+[mod.toml] clan_capacity

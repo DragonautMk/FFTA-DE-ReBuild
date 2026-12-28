@@ -4,7 +4,7 @@ Status on December 17, 2026, for the EUR ROM. A mod is a folder of small JSON fi
 only the values you change, and the game reads the folder when it starts. No programming and no
 ROM patching.
 
-You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a newer release for levels 3 through 6. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
+You need release 1.3.0 or later, 1.4.0 for what [level 2](#mod-api-level) brought, and a build supporting the level required by your mod for levels 3 through 7. The names and words in this guide are [permanent](asset_pack.md#compatibility-rules) since
 1.3.0: a mod that loads today keeps loading in later versions.
 
 ## What you can change
@@ -899,7 +899,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 6, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 7, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -932,6 +932,7 @@ the format reference together.
 | 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
 | 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
 | 6 | [Additional characters](asset_pack.md#additional-characters) and qualified encounter references |
+| 7 | [27-member clan profiles](#clan-expansion) via `clan_capacity = 27` in `mod.toml` |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -945,6 +946,23 @@ API table must be updated together when a namespace or API level is added.
 - A mod for a higher level than the game has is skipped, and the player is told to update the game.
 - A mod for a lower level keeps working. If an old format ever has to be dropped, mods below that level
   are skipped with a message that asks for an update of the mod.
+
+### Clan expansion
+
+Set `api = 7`, `game = "eur"` and `clan_capacity = 27` in `mod.toml`.
+See the [Clan Expansion manifest](../examples/mods/clan-expansion/mod.toml).
+Any active request for 27 members enables the same shared layout. The
+declaration applies to the whole mod and remains active across its option
+choices and updates while that field is present. Use `requires` with a
+version constraint when a mod depends on a specific expansion mod. The load
+order does not change the layout, and invalid capacities are rejected.
+
+The expanded game uses its own profile saves under `ExpandedClanSaves`.
+For a new profile with an existing standard save, the game copies the
+standard save. When authored characters are enabled, the corresponding
+expanded character profile starts with its own ownership journal.
+Disabling the expansion returns to the previous save family. An expanded
+cartridge file requires the expansion even if its filename has changed.
 
 ### Install mods
 

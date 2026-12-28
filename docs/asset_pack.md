@@ -2211,6 +2211,25 @@ authored characters. Older executables reject that version. A pack with
 character owners uses the [ownership-aware cartridge save profile](save_backups.md#character-mod-ownership).
 Benchmark mode opens without writing cartridge saves.
 
+## Pack file, version 4
+
+Version 4 enables the 27-member clan for the exact EUR ROM. It uses the
+version 3 ownership metadata and includes a fixed roster patch allocated
+first in the extension area. The decoder verifies the required segments.
+This layout contributes to snapshot identity and reserves additional EWRAM
+before the game boots.
+
+The original cartridge file remains 64 KiB. Expanded slots store the
+overflow roster and an eight-byte layout marker in the fourth sector. The
+existing guest checksum covers that marker and the overflow data. Legacy
+slots retain their original format and load with an empty overflow roster.
+The host refuses cartridge saves that identify the expanded layout when
+the expansion is disabled.
+
+Namespace API checks apply when a mod actually declares assets in that
+namespace. A mod that does not add languages, items or rumors can keep its
+original API level when used alongside newer mods.
+
 ## Evidence
 
 - Items: an unedited export builds an empty pack. In `recomp runc`, English shop: with

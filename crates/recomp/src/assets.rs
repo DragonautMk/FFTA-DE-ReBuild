@@ -771,6 +771,12 @@ pub fn build(
     owners: &new_characters::Owners,
 ) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
+    let clan_segments = if edits.expanded_clan {
+        gba_core::rom_data::clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension)
+            .map_err(|error| vec![error])?
+    } else {
+        Vec::new()
+    };
     let people = &dataset.records[3];
     let new_rows = edits.new_characters.iter().map(|(&id, entry)| {
         new_characters::row(people, id, entry).map(|row| (id as u8, row))
@@ -798,10 +804,6 @@ pub fn build(
         palette_assets::build(&dataset.palettes, &edits.palettes),
         dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
     ];
-    if edits.expanded_clan {
-        parts.push(gba_core::rom_data::clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension)
-            .map_err(|error| vec![error]));
-    }
     if !edits.languages.is_empty() {
         parts.push(language_chooser(dataset, edits, &mut extension));
     }
@@ -964,6 +966,7 @@ pub fn build(
         };
         segments.extend(edits.new_items.build(&dataset.items, places, &abilities, icons, &pictures, &segments, &mut extension)?);
     }
+    segments.extend(clan_segments);
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 

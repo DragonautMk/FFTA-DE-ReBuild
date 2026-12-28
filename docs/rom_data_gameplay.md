@@ -6911,6 +6911,11 @@ model, runtime, ordinary use, Linux, USA and native Windows remain to verify.
 No performance measurement was made.
 
 
+The interrupted race-expansion work contains an experimental relocation
+builder for an additional ability bank. Its generated code and readers have
+not yet been tested. Job assignment, race labels, menus and save identity
+remain open.
+
 ## Typed conditional descriptor bank model
 
 The EUR model represents the 23 selected bank pointers and 684 records as
@@ -8439,9 +8444,10 @@ and a separate Flash transfer area with additional RAM.
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
 an ordinary slot and 0x3CA8 bytes for suspend. The extended transfer preserves
-those prefixes and stores three serialized records after 0x3CA8. The extended
-checksum covers 0x3FC0 bytes. The game still uses the original sector
-allocation and the same 64 KiB cartridge file. The transport converts each
+those prefixes and stores three serialized records after 0x3CA8. The
+eight-byte layout marker starts at 0x3FC0, so the extended checksum covers
+0x3FC8 bytes. The game still uses the original sector allocation and
+the same 64 KiB cartridge file. The transport converts each
 added unit's name with the original name helpers before saving and after
 loading. A legacy slot can open through its original checksum with empty
 overflow records. A slot preview leaves the active overflow roster in place.

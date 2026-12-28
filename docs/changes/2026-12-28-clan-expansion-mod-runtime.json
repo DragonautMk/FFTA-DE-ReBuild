@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-expansion-mod-runtime",
+  "title": "Enable 27-member clan profiles through mod API 7",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR interpreter and Windows binaries under Wine"
+  ],
+  "changes": [
+    "Compile a single expanded workspace for active clan-capacity declarations. Validate required runtime segments and isolate Flash files by profile and ownership. Mark and check each expanded slot so that mixed legacy slots remain readable and the stock runtime rejects expanded saves before use."
+  ],
+  "validation": [
+    "clan-mod-runtime-linux-gameplay-mf9t0key passed 120 tests. clan-api-inventory-o3v_9inb compared the corrected API inventory expectations against the compiled runtime diagnostics. clan-mod-gameplay-kd_vyqhh passed six Wine tests. clan-mod-zip-install-7tnmvrn4 installed, compiled and booted the ZIP, removed it, and verified stock refusal. The local mod index passed ten tests."
+  ],
+  "limitations": [
+    "Supports the exact EUR ROM. Native Windows and a broader battle-path audit are open. The stable public game release that supports API 7 is pending."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/debug_catalog.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mod_plan.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs",
+    "crates/recomp/src/save_state.rs",
+    "examples/mods/clan-expansion/mod.toml",
+    "examples/mods/clan-expansion/README.md"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

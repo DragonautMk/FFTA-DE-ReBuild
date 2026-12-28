@@ -167,26 +167,24 @@ impl Backups {
 
     /// Capture exactly the bytes that will be loaded at startup, before gameplay or autosave.
     pub fn capture_startup(&self) -> Result<Option<Vec<u8>>, String> {
-        if requires_owned(&self.source)? {
-            return Err("This save has mod ownership; use an ownership-aware backup".into());
-        }
-        let bytes = match read(&self.source) {
-            Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(format!("Cannot read cartridge save for backup: {e}")),
-        };
+        let Some(bytes) = self.load_startup(false)? else { return Ok(None) };
+        self.capture_plain_bytes(&bytes)?;
+        Ok(Some(bytes))
+    }
+
+    fn capture_plain_bytes(&self, bytes: &[u8]) -> Result<(), String> {
         let generation = self.next_generation()?;
-        let digest = hash(&bytes);
+        let digest = hash(bytes);
         std::fs::create_dir_all(&self.directory).map_err(|e| e.to_string())?;
         let path = self
             .directory
             .join(format!("backup-{generation:020}-{digest}.sav"));
-        atomic_write(&path, &bytes, false)?;
+        atomic_write(&path, bytes, false)?;
         // Publish the complete new copy first. Failed writes never delete old backups.
         for old in self.entries()?.into_iter().skip(2) {
             retire_save_copy(&old.path, old.owned)?;
         }
-        Ok(Some(bytes))
+        Ok(())
     }
 
     /// Reserve a number above both complete backups and orphaned ownership
@@ -219,7 +217,14 @@ impl Backups {
         active: Active<'_>,
     ) -> Result<(Option<Vec<u8>>, Option<Session>), String> {
         if !active.has_characters() && !requires_owned(&self.source)? {
-            return Ok((self.load_startup(automatic_backups)?, None));
+            let bytes = self.load_startup(false)?;
+            if let Some(bytes) = &bytes {
+                active.validate_layout(bytes)?;
+                if automatic_backups {
+                    self.capture_plain_bytes(bytes)?;
+                }
+            }
+            return Ok((bytes, None));
         }
         let save_size = save_size.ok_or("This cartridge has no save memory for character mods")?;
         let data = self.read_owned(automatic_backups, Some(save_size), active, false)?;
@@ -245,6 +250,7 @@ impl Backups {
         let source = Locked::open(&self.source)?;
         let (bytes, ownership) = source.inspect()?;
         let Some(bytes) = bytes else { return Ok(None); };
+        active.validate_layout(&bytes)?;
         let ownership = ownership.ok_or("Save ownership is missing")?;
         if save_size.is_some_and(|size| size != bytes.len()) {
             return Err("Cartridge save has an incompatible size".into());
@@ -448,7 +454,7 @@ pub(super) fn prepare_boot(machine: &Machine, boot: &[u8], save: Option<&[u8]>) 
     fresh.bus.set_asset_pack(machine.bus.asset_pack().cloned())?;
     if machine.bus.caches_rom_reads() { fresh.bus.cache_rom_reads(); }
     fresh.load_state(boot)?;
-    if let Some(bytes) = save { fresh.bus.load_save_data(bytes); }
+    if let Some(bytes) = save { fresh.bus.load_cartridge_save(bytes)?; }
     Ok(fresh)
 }
 
@@ -498,12 +504,32 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters) }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), expanded_clan: false }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];
         rom[256..265].copy_from_slice(b"FLASH_V12");
         super::super::make_machine(rom, None)
+    }
+
+    #[test]
+    fn stock_startup_refuses_an_expanded_cartridge_before_rotating_backups() {
+        let folder = tempfile::tempdir().unwrap();
+        let save = folder.path().join("renamed.sav");
+        let backups = Backups::new(&save);
+        let mut bytes = vec![0; 65536];
+        bytes[0xffc0..0xffc8].copy_from_slice(b"FFTA27\r\n");
+        std::fs::write(&save, &bytes).unwrap();
+        let disabled = Active::from_pack(None);
+        for automatic in [false, true] {
+            let failure = backups.start_game(automatic, Some(65536), disabled).err().unwrap();
+            assert!(failure.contains("27-member"));
+            assert!(!backups.has_copies());
+            assert_eq!(std::fs::read(&save).unwrap(), bytes);
+        }
+        let enabled = Active { expanded_clan: true, ..disabled };
+        assert_eq!(backups.start_game(true, Some(65536), enabled).unwrap().0, Some(bytes));
+        assert!(backups.has_copies());
     }
 
     #[test]

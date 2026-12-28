@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-catalog-legacy-compatibility",
+  "title": "Keep legacy mods compatible with clan expansion",
+  "kind": "fixed",
+  "platforms": [
+    "Linux EUR dataset compilation"
+  ],
+  "changes": [
+    "Apply language, item and rumor namespace version checks only when a mod defines assets in that namespace. Publish API 7 catalog metadata and list Clan Expansion through the index workflow."
+  ],
+  "validation": [
+    "clan-catalog-conflicts-fixed-y6579pm7 passed 54 mod tests, four API tests and six pairwise catalog combinations. The index passed ten tests, and its GitHub Pages workflow published the entry."
+  ],
+  "limitations": [
+    "Pairwise checks exercise mod compilation and reported conflicts. Combined play and native Windows remain outside this check."
+  ],
+  "files": [
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

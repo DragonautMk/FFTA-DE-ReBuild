@@ -839,7 +839,7 @@ fn cmd_frames(args: &[String]) -> Result<(), String> {
     m.bus.keys = keys;
     if let Some(p) = &sav {
         let data = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
-        m.bus.load_save_data(&data);
+        m.bus.load_cartridge_save(&data)?;
         eprintln!("loaded {p}");
     }
 
@@ -3563,7 +3563,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
             data.len(),
             gba_core::ffta_rom::digest(&data)
         );
-        m.bus.load_save_data(&data);
+        m.bus.load_cartridge_save(&data)?;
     }
     // RECOMP_MP2K=1: arm the HLE shadow under native dispatch — the
     // hook-at-block-boundary path play uses, validated headless here.

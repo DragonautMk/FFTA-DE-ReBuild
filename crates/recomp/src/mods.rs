@@ -380,6 +380,7 @@ pub struct New {
     pub description: String,
     pub requires: Vec<Need>,
     pub options: Vec<ModOption>,
+    pub expanded_clan: bool,
 }
 
 /// Look at a folder about to be installed. Its files must be understood. The values are checked with the game data at the next start.
@@ -389,8 +390,8 @@ pub fn check_new(folder: &Path) -> Result<New, String> {
         check_choices(&layer, &chosen, |_| Ok(())).map_err(|reasons| reasons.join("\n  "))?;
     }
     let title = layer.label();
-    let Manifest { id, version, description, requires, options, .. } = layer.manifest;
-    Ok(New { id, title, version, description, requires, options })
+    let Manifest { id, version, description, requires, options, clan_capacity, .. } = layer.manifest;
+    Ok(New { id, title, version, description, requires, options, expanded_clan: clan_capacity.is_some() })
 }
 
 /// Understand the files of one mod with some choices, then do `more` with them.
@@ -476,7 +477,10 @@ fn manifest_warnings(layer: &Layer) -> Vec<String> {
     if let Some((file, level)) = mod_info::later_file(manifest.api, names.iter()) {
         warnings.push(format!("{MANIFEST}: {file} needs api = {level}; an older game would not say that it must be updated"));
     }
-    let found = mod_info::areas(names.iter());
+    let mut found = mod_info::areas(names.iter());
+    if manifest.clan_capacity.is_some() {
+        found.insert("clans");
+    }
     if !manifest.changes.is_empty() && found != manifest.changes.iter().map(String::as_str).collect() {
         let found: Vec<_> = found.into_iter().collect();
         warnings.push(format!("{MANIFEST}: changes says {}, but the files change {}", manifest.changes.join(", "), found.join(", ")));
@@ -577,6 +581,7 @@ pub struct Installed {
     pub requires: Vec<Need>,
     pub options: Vec<ModOption>,
     pub chosen: Chosen,
+    pub(crate) expanded_clan: bool,
 }
 impl Installed {
     /// Where its files are, with those of the player's choices.
@@ -585,7 +590,11 @@ impl Installed {
     }
     /// Areas of the game that its files change.
     pub fn changes(&self) -> Vec<&'static str> {
-        mod_info::areas(mod_options::names(&self.folder).iter()).into_iter().collect()
+        let mut areas = mod_info::areas(mod_options::names(&self.folder).iter());
+        if self.expanded_clan {
+            areas.insert("clans");
+        }
+        areas.into_iter().collect()
     }
 }
 
@@ -620,6 +629,7 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         requires: Vec::new(),
         options: Vec::new(),
         chosen: Chosen::new(),
+        expanded_clan: false,
     };
     let mut mods: Vec<_> = found
         .layers
@@ -627,6 +637,7 @@ pub fn installed(folder: &Path) -> Result<Vec<Installed>, String> {
         .map(|layer| Installed {
             enabled: enabled(&layer.manifest.id),
             chosen: chosen(&layer.manifest.id),
+            expanded_clan: layer.manifest.clan_capacity.is_some(),
             title: layer.title(),
             label: layer.label(),
             description: layer.manifest.description,
@@ -859,6 +870,7 @@ pub fn remove_profile(folder: &Path, id: &str) -> Result<(), String> {
 
 const SAVE_SUFFIX: &str = "-mods";
 pub const CHARACTER_SAVE_DIRECTORY: &str = "CharacterModSaves";
+const EXPANDED_CLAN_SAVE_DIRECTORY: &str = "ExpandedClanSaves";
 
 /// Cartridge save of a game with mods, beside the original one, which mods never write. Each
 /// profile has its own.
@@ -880,6 +892,34 @@ pub fn save_path(original: &Path, profile: &str) -> PathBuf {
 pub fn character_save_path(original: &Path, profile: &str) -> PathBuf {
     let modded = save_path(original, profile);
     original.with_file_name(CHARACTER_SAVE_DIRECTORY).join(modded.file_name().unwrap_or_default())
+}
+
+pub fn is_expanded_clan_save(save: &Path) -> bool {
+    save.ancestors().skip(1).any(|ancestor| ancestor.file_name()
+        .is_some_and(|name| name == EXPANDED_CLAN_SAVE_DIRECTORY))
+}
+
+pub fn routed_save_path(
+    original: &Path,
+    profile: &str,
+    expanded: bool,
+    has_characters: bool,
+    already_owned: bool,
+) -> PathBuf {
+    if is_expanded_clan_save(original) || (already_owned && !expanded) {
+        return original.to_path_buf();
+    }
+    if !expanded {
+        return if has_characters { character_save_path(original, profile) } else { save_path(original, profile) };
+    }
+    let root = original.with_file_name(EXPANDED_CLAN_SAVE_DIRECTORY);
+    let filename = save_path(original, profile);
+    let filename = filename.file_name().unwrap_or_default();
+    if has_characters || already_owned {
+        root.join(CHARACTER_SAVE_DIRECTORY).join(filename)
+    } else {
+        root.join(filename)
+    }
 }
 
 /// Whether a save is the one of a game with mods, made beside `original`.
@@ -1025,17 +1065,21 @@ fn claim_new_languages<'a>(
     manifest: &'a Manifest,
     files: &Files,
 ) -> Result<(), Vec<String>> {
+    let codes = new_language_codes(files);
+    if codes.is_empty() {
+        return Ok(());
+    }
     namespace_contract(manifest, "new-language")?;
     let mut errors = Vec::new();
-    for code in new_language_codes(files) {
-        if let Some(owner) = owners.get(&code) {
+    for code in &codes {
+        if let Some(owner) = owners.get(code) {
             if !manifest.requires.iter().any(|need| need.id == *owner) {
                 errors.push(format!("new language {code:?}: {:?} and {owner:?} both define this locale code. Use a different code, or require {owner:?} to edit it.", manifest.id));
             }
         }
     }
     if !errors.is_empty() { return Err(errors); }
-    for code in new_language_codes(files) {
+    for code in codes {
         owners.entry(code).or_insert(&manifest.id);
     }
     Ok(())
@@ -1048,8 +1092,11 @@ fn claim_new_items<'a>(
     manifest: &'a Manifest,
     items: &NewItems,
 ) -> Result<(), Vec<String>> {
-    namespace_contract(manifest, "new-item")?;
     let numbers = items.numbers();
+    if numbers.is_empty() {
+        return Ok(());
+    }
+    namespace_contract(manifest, "new-item")?;
     let mut errors = Vec::new();
     for (number, owner) in numbers.iter().filter_map(|number| owners.get(number).map(|owner| (number, owner))) {
         if !manifest.requires.iter().any(|need| need.id == *owner) {
@@ -1234,10 +1281,13 @@ fn claim_new_rumors<'a>(
     original_records: &Value,
     original_text: impl FnMut(text_assets::Table, usize, usize) -> Result<String, String>,
 ) -> Result<(), Vec<String>> {
-    namespace_contract(manifest, "rumor")?;
     let explicit: BTreeSet<_> = manifest.claims.iter().flat_map(|claims| claims.rumors.iter().copied()).collect();
     let mut entries = changed_rumors(edits, &explicit, original_records, original_text)?;
     entries.extend(explicit);
+    if entries.is_empty() {
+        return Ok(());
+    }
+    namespace_contract(manifest, "rumor")?;
     let errors: Vec<_> = entries.iter().filter_map(|number| {
         let owner = owners.get(number)?;
         (!manifest.requires.iter().any(|need| need.id == *owner)).then(|| format!(

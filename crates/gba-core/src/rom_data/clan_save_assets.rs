@@ -82,12 +82,17 @@ const MARKER_HIGH: u32 = u32::from_le_bytes([MARKER[4], MARKER[5], MARKER[6], MA
 const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
 const SECTOR_BYTES: usize = 0x1000;
 
-pub(crate) fn has_expanded_slot(flash: &[u8]) -> bool {
+/// Reject expanded cartridge slots before a stock session can open and overwrite them.
+pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String> {
     let marker_in_sector = MARKER_OFFSET as usize % SECTOR_BYTES;
-    flash.len() == 0x10000
+    let has_marker = flash.len() == 0x10000
         && flash.chunks_exact(SECTOR_BYTES).any(|sector| {
             sector[marker_in_sector..marker_in_sector + MARKER.len()] == MARKER
-        })
+        });
+    if has_marker && !expanded {
+        return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
+    }
+    Ok(())
 }
 
 fn call(a: &mut Asm, branch: Label, target: u32) {
@@ -175,7 +180,6 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let loaded = a.label();
-    let stock = a.label();
     let bind = a.label();
     let next = a.label();
     let finish = a.label();
@@ -185,6 +189,10 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.copy(5, 7); // Current loader's destination.
     a.ldr_word(6, SAVE_BUFFER);
     a.ldr_word(7, SAVE_BUFFER + SECTORS_BYTES);
+    a.ldr_word(1, SAVE_BUFFER + MARKER_OFFSET);
+    a.mov(0, 0);
+    a.str(0, 1, 0);
+    a.str(0, 1, 4);
     a.ldr_word(0, EXPANDED_BYTES);
     a.str(0, 7, 0);
     a.copy(0, 4);
@@ -194,7 +202,8 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.ldr(2, 1, 0);
     a.ldr_word(3, MARKER_LOW);
     a.cmp_reg(2, 3);
-    a.b_if(cond::NE, stock);
+    let lower_missing = a.label();
+    a.b_if(cond::NE, lower_missing);
     a.ldr(2, 1, 4);
     a.ldr_word(3, MARKER_HIGH);
     a.cmp_reg(2, 3);
@@ -202,9 +211,14 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.cmp(0, 1);
     a.b_if(cond::NE, failure);
     a.b(loaded);
+    a.at(lower_missing);
+    // A surviving second word still identifies a damaged expanded slot.
+    a.ldr(2, 1, 4);
+    a.ldr_word(3, MARKER_HIGH);
+    a.cmp_reg(2, 3);
+    a.b_if(cond::EQ, failure);
 
     // In a stock save, validate exactly the stock size using the original code.
-    a.at(stock);
     stock_size(&mut a, 0);
     a.str(0, 7, 0);
     a.copy(0, 4);

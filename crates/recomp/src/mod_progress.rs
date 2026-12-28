@@ -323,7 +323,7 @@ mod tests {
             mod_id: "a".into(),
             key: "first".into(),
         })]);
-        let active = Active { items: Some(&items), characters: Some(&characters) };
+        let active = Active { items: Some(&items), characters: Some(&characters), expanded_clan: false };
         begin(&save, &[used("a", "1")]).unwrap();
         Locked::open(&save).unwrap().write(None, b"one", active, false).unwrap();
         begin(&save, &[used("a", "2")]).unwrap();

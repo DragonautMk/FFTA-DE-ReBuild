@@ -57,7 +57,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save; mod API level, links with paced updates, profiles, protected saves, exact versions of needed mods, names for new content, new instruments with one number (c638c709), editor schemas, update preview, options and chosen winners (Linux window; Wine `n8ecd13b` PASS); laws; mod API 2 (`data/{progress,rumors,recruits,new_game,world_map,mission_items,random_items}.json`). Names are permanent since release 1.3.0: a test guards them, new ones need a higher `MOD_API`. Mod index and mods: `DragonautMk/ffta-*`, clones beside this repository. Records `docs/changes/2026-12-1{2,4,6,7}-*.json`.
 - Missing: Windows run, about 1.2 GB peak memory with ROM + DATA (AP-5), effect palettes, remaining interface art (AP-6), comparison profiles with mods and schema converters (AP-7). [Mod ID ownership](MOD_ID_CHECKLIST.md) also remains open.
 - AP-HD: Linux HD portrait and Wine GPU/software windows verified; grid and UI readback pass. Representative Wine CPU cost measured; native Windows remains open. [Record](../changes/2026-12-26-hd-texture-software-and-gl.json); [checklist](ASSET_PIPELINE_TODO.md#ap-8-native-systems-that-use-the-new-formats-directly).
-- CHAR-RACE: API 6 starting clan PASS; 27-slot Flash, Party and dispatch return PASS wmy2s_l8. Mod and races open. [Checklist](CHARACTER_RACE_EXPANSION_TODO.md).
+- CHAR-RACE: API 6 starting clan PASS; 27-member mod 0.1.0 published. Race table open. [Checklist](CHARACTER_RACE_EXPANSION_TODO.md).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ENGINE-GODOT
@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-MOD-RUNTIME, make the tested expansion installable.
-- Last verified result: Party/return wmy2s_l8; recruit and paid dispatch s_ozh2hu.
-- Remaining work: opt-in pack, regional gate, save isolation and removal, then publish and races.
-- Errors or blockers: mixed or disabled-mod saves must be checked before activation.
-- Next action: API, pack workspace and save routing, then install/restart checks.
+- Task: CHAR-2-CATALOG, user requests catalog publication and conflict checks.
+- Last verified result: API 7 ZIP and Wine tests passed; remote advanced by two index commits.
+- Remaining work: compare catalog mods, publish API support and index entry, verify Pages. CHAR-3 is interrupted.
+- Errors or blockers: API 7 runtime is not in the public game; other mod compatibility needs evidence.
+- Next action: test each catalog mod against Clan Expansion, publish reconciled catalog and monitor workflow.
 - References: CHARACTER_RACE_EXPANSION_TODO.md; asset_pack.md.

@@ -31995,3 +31995,19 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: DS-01 recruitment filled slot 27; DS-19 accepted member 27 for mission 182, set the away flag, deducted 600 gil and preserved the item bag.
 - Evidence: `clan-recruit-and-pub-integrated-s_ozh2hu` passed. `docs/changes/2026-12-28-clan-recruit-and-dispatch.json`.
 - Limits: one offer and one pub dispatch on EUR. Release, lifecycle and Windows remain open.
+
+
+### CHAR-2-MOD-RUNTIME
+
+- Outcome: completed
+- Verified criteria: API 7 manifest compilation, exact EUR workspace, separate save families, mixed Flash slots and refusal without the expansion. Linux and Wine exercised member 27 in Party, recruit and dispatch; the Wine CLI installed and removed the ZIP.
+- Evidence: `clan-mod-runtime-linux-gameplay-mf9t0key`, `clan-mod-gameplay-kd_vyqhh`, `clan-mod-zip-install-7tnmvrn4`. `docs/changes/2026-12-28-clan-expansion-mod-runtime.json`.
+- Limits: Wine is the Windows coverage. Wider battle callers, native Windows, public base API 7 release and catalog publication remain open.
+
+
+### CHAR-2-MOD-PUBLICATION
+
+- Outcome: completed
+- Verified criteria: public preview v0.1.0 has a tested standalone two-file ZIP; GitHub digest 31966bdece3df16f1a8b123d00f58a66fcfdf26412b46541d43c2e4f193351cb matches the local artifact.
+- Evidence: [Release](https://github.com/DragonautMk/ffta-clan-expansion/releases/tag/v0.1.0), `clan-mod-zip-jddfxze6`, `clan-mod-zip-install-7tnmvrn4`.
+- Limits: requires API 7. The public base game and mod index update remain separate.

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "race-bank-relocation-draft",
+  "title": "Preserve the draft race ability bank relocation",
+  "kind": "added",
+  "platforms": [
+    "EUR development draft"
+  ],
+  "changes": [
+    "Add an isolated draft builder for an additional ability bank and register its interpreted code range."
+  ],
+  "validation": [
+    "No gameplay or feature tests were run for this draft. The source compiled as part of the clan catalog regression build."
+  ],
+  "limitations": [
+    "This work was interrupted. The builder, affected readers, job assignment, races in menus and save semantics remain unverified and are not connected to mod authoring."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -148,12 +148,11 @@ development phase. Native Windows remains unverified.
   - [x] Verify the 27-member workspace, Flash transport, legacy slot import,
     snapshot isolation, rejected damaged reads and preview behavior in the
     release interpreter. See the [storage record][clan-storage].
-  - [ ] Wire the storage to an installable mod after the remaining
-    roster consumers are covered. Verify mixed stock/expanded slots,
-    save-profile routing and opening an expanded save with the mod disabled.
-- [ ] Package the clan-capacity expansion as a separately installable mod;
-  verify its version, dependencies, installation and removal behavior, then
-  publish the verified mod as requested. Do not publish an untested pack.
+  - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded
+    slots, save-profile routing and refusal with the mod disabled.
+    See [Clan Expansion][clan-runtime].
+- [x] Package, verify and publish [Clan Expansion 0.1.0][clan-release] as a
+  separately installable API 7 preview.
 - [ ] Test filling past the original boundary, scrolling and selection,
   recruit/dismiss, deployment and return, restart and save/load, including
   empty, full, overflow and mod-removal cases. Preserve user saves during tests.
@@ -171,6 +170,8 @@ development phase. Native Windows remains unverified.
 [party-icons]: ../changes/2026-12-28-clan-party-icons-and-dismissal.json
 [clan-return]: ../changes/2026-12-28-clan-dispatch-return.json
 [clan-admission]: ../changes/2026-12-28-clan-recruit-and-dispatch.json
+[clan-runtime]: ../changes/2026-12-28-clan-expansion-mod-runtime.json
+[clan-release]: https://github.com/DragonautMk/ffta-clan-expansion/releases/tag/v0.1.0
 
 ## CHAR-3: race management and creation
 

@@ -513,6 +513,13 @@ impl MemMap {
     }
 
     /// Restore backup-media contents from a .sav file.
+    pub fn load_cartridge_save(&mut self, bytes: &[u8]) -> Result<(), String> {
+        clan_save_assets::validate_flash_layout(bytes, self.expanded_clan())?;
+        self.load_save_data(bytes);
+        Ok(())
+    }
+
+    /// Set the raw backup media bytes.
     pub fn load_save_data(&mut self, bytes: &[u8]) {
         match self.backup {
             BackupKind::None => {}

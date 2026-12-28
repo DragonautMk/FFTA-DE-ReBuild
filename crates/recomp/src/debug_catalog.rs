@@ -142,7 +142,7 @@ impl Catalog {
         let snapshot=matches!(entry.kind.as_str(),"case"|"variant");
         if snapshot {crate::save_state::load_bytes(&mut machine,&bytes)?;} else {
             if machine.bus.save_data().is_none_or(|s|s.len()!=bytes.len()) {return Err("Cartridge save size incompatible with selected ROM".into());}
-            machine.bus.load_save_data(&bytes);
+            machine.bus.load_cartridge_save(&bytes)?;
         }
         let region=match gba_core::ffta_rom::version(rom) {Some(gba_core::ffta_rom::Version::Europe)=>"EUR",Some(gba_core::ffta_rom::Version::Usa)=>"USA",None=>""};
         if entry.region!=region {return Err("Catalog region does not match selected ROM".into());}

@@ -287,6 +287,14 @@ impl Slots {
 }
 
 pub(crate) fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
+    copy_legacy_file_checked(source, target, |_| Ok(()))
+}
+
+pub(crate) fn copy_legacy_file_checked(
+    source: &Path,
+    target: &Path,
+    validate: impl FnOnce(&[u8]) -> Result<(), String>,
+) -> Result<(), String> {
     let before = match std::fs::symlink_metadata(source) {
         Ok(meta) if meta.file_type().is_file() => meta,
         Ok(_) => return Err("Legacy save is not a regular file".into()),
@@ -304,6 +312,7 @@ pub(crate) fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), Strin
     if !after.file_type().is_file() || before.len() != after.len() || before.modified().ok() != after.modified().ok() {
         return Err("Legacy save changed while being copied".into());
     }
+    validate(&bytes)?;
     std::fs::create_dir_all(target.parent().ok_or("Missing debug state directory")?).map_err(|e| e.to_string())?;
     atomic_write(target, &bytes, false)
 }

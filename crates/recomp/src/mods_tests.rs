@@ -28,6 +28,100 @@ fn reasons(found: &Resolved) -> String {
 }
 
 #[test]
+fn clan_capacity_requires_api_seven_and_uses_its_own_save_family() {
+    let folder = folders(&[
+        ("expanded/mod.toml", "id = \"expanded\"\napi = 7\nclan_capacity = 27\nchanges = [\"clans\"]"),
+        ("old/mod.toml", "id = \"old\"\napi = 6\nclan_capacity = 27"),
+        ("other/mod.toml", "id = \"other\"\napi = 7\nclan_capacity = 30"),
+    ]);
+    assert!(check_new(&folder.path().join("expanded")).is_ok());
+    assert!(layer(&folder.path().join("old"), true).unwrap_err().contains("api = 7"));
+    assert!(layer(&folder.path().join("other"), true).unwrap_err().contains("must be 27"));
+    let found = installed(folder.path()).unwrap();
+    assert_eq!(found.iter().find(|mod_| mod_.id == "expanded").unwrap().changes(), ["clans"]);
+
+    let original = folder.path().join("story.sav");
+    let expanded = routed_save_path(&original, "test", true, false, false);
+    let authored = routed_save_path(&original, "test", true, true, false);
+    assert_eq!(expanded, folder.path().join("ExpandedClanSaves/story-mods-test.sav"));
+    assert_eq!(authored, folder.path().join("ExpandedClanSaves/CharacterModSaves/story-mods-test.sav"));
+    assert_eq!(routed_save_path(&original, "test", false, false, false), save_path(&original, "test"));
+    assert_eq!(routed_save_path(&original, "test", false, true, false), character_save_path(&original, "test"));
+    assert!(is_expanded_clan_save(&expanded));
+    assert_eq!(routed_save_path(&expanded, "other", true, false, false), expanded);
+}
+
+#[test]
+#[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
+fn clan_capacity_compiles_once_and_follows_active_dependencies() {
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let base = "id = \"expanded\"\napi = 7\nclan_capacity = 27";
+    let folder = folders(&[
+        ("expanded/mod.toml", base),
+        ("second/mod.toml", "id = \"second\"\napi = 7\nclan_capacity = 27"),
+        ("dependent/mod.toml", "id = \"dependent\"\napi = 1\nrequires = [\"expanded = 1\"]"),
+    ]);
+    let compile_folders = |paths: &[PathBuf]| {
+        let compiled = compile(&dataset, resolve(paths).unwrap()).unwrap();
+        gba_core::asset_pack::AssetPack::decode(&compiled.pack).unwrap()
+    };
+    let one = compile_folders(&[folder.path().join("expanded")]);
+    let both = compile_folders(&[folder.path().into()]);
+    assert!(one.expanded_clan());
+    assert_eq!(one.id(), both.id());
+    assert_eq!(one.file().unwrap(), both.file().unwrap());
+    let mut machine = gba_core::Machine::new(fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap());
+    machine.bus.set_asset_pack(Some(std::sync::Arc::new(one))).unwrap();
+    let expanded_state = machine.save_state().unwrap();
+    let start = gba_core::rom_data::clan_save_assets::OVERFLOW;
+    use gba_core::Bus;
+    machine.bus.write8(start, 0x7d);
+    assert_ne!(machine.bus.read8(0x0200_1940), 0x7d);
+
+    set_enabled(folder.path(), "expanded", false).unwrap();
+    set_enabled(folder.path(), "second", false).unwrap();
+    let resolved = resolve(&[folder.path().into()]).unwrap();
+    assert!(resolved.layers.is_empty());
+    assert!(reasons(&resolved).contains("expanded"));
+    let stock = compile_folders(&[folder.path().into()]);
+    assert!(!stock.expanded_clan());
+    machine.bus.set_asset_pack(Some(std::sync::Arc::new(stock))).unwrap();
+    assert!(machine.load_state(&expanded_state).is_err());
+}
+
+#[test]
+#[ignore = "requires the EUR dataset and checked-out catalog mods"]
+fn clan_expansion_compiles_with_each_catalog_mod() {
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let root = PathBuf::from(std::env::var_os("FFTA_CATALOG_TEST_MODS").unwrap());
+    let clan = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion");
+    let mut failures = Vec::new();
+    let ids = ["kdargel-a2-adventurers-rest", "mythril-clans", "napulitano", "no-laws", "perfect-world", "useful-treasures"];
+    for id in ids {
+        let result = resolve(&[clan.clone(), root.join(id)]).and_then(|resolved| compile(&dataset, resolved));
+        match result {
+            Ok(compiled) if compiled.conflicts.is_empty() && compiled.skipped.is_empty() => println!("{id}: PASS"),
+            Ok(compiled) => failures.push(format!("{id}: {}", compiled.report())),
+            Err(error) => failures.push(format!("{id}: {error}")),
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+
+    let paths: Vec<_> = ids.iter().map(|id| root.join(id)).collect();
+    let combined = |paths: &[PathBuf]| {
+        let compiled = compile(&dataset, resolve(paths).unwrap()).unwrap();
+        assert!(compiled.skipped.is_empty(), "{}", compiled.report());
+        compiled.conflicts
+    };
+    let baseline = combined(&paths);
+    let with_clan: Vec<_> = std::iter::once(clan).chain(paths).collect();
+    let expanded = combined(&with_clan);
+    println!("Existing conflicts with all catalog mods: {baseline:?}");
+    println!("Conflicts with clan expansion: {expanded:?}");
+    assert_eq!(expanded, baseline);
+}
+
+#[test]
 fn a_collection_is_ordered_by_its_relations() {
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\nafter = [\"c\", \"absent\"]"),
@@ -823,6 +917,19 @@ fn new_language_codes_have_one_owner_and_required_overrides() {
         r#"new language "pt": "other" and "base" both define this locale code. Use a different code, or require "base" to edit it."#);
     claim_new_languages(&mut owners, &patch, &files("pt")).unwrap();
     assert_eq!(owners, BTreeMap::from([("pt".into(), "base")]));
+}
+
+#[test]
+fn legacy_mod_without_new_namespaces_has_no_new_api_requirement() {
+    let legacy = Manifest { id: "legacy".into(), api: 1, ..Default::default() };
+    claim_new_languages(&mut BTreeMap::new(), &legacy, &Files::new()).unwrap();
+    claim_new_items(&mut BTreeMap::new(), &legacy, &NewItems::default()).unwrap();
+    claim_new_rumors(
+        &mut BTreeMap::new(), &legacy, &asset_files::FolderEdits::default(), &Value::Null,
+        |_, _, _| Ok(String::new()),
+    ).unwrap();
+    let languages = Files::from([("text/pt/language.json".into(), Vec::new())]);
+    assert!(claim_new_languages(&mut BTreeMap::new(), &legacy, &languages).is_err());
 }
 
 #[test]

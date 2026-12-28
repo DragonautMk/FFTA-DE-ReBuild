@@ -343,6 +343,22 @@ impl AssetPack {
         if next_start as usize != total {
             return Err("Asset pack payload does not match its segments".into());
         }
+        let rom_sha256: [u8; 32] = data[12..44].try_into().unwrap();
+        if version == CLAN_CAPACITY_VERSION {
+            let rom = rom_sha256.iter().map(|b| format!("{b:02x}")).collect::<String>();
+            let required = crate::rom_data::clan_roster_assets::build(&rom, &mut Extension::default())?;
+            for segment in required {
+                let expected = spans.binary_search_by_key(&segment.offset, |span| span.offset)
+                    .ok().map(|at| spans[at])
+                    .filter(|span| span.length as usize == segment.bytes.len());
+                if expected.is_none_or(|span| {
+                    let start = payload_at + span.start as usize;
+                    body[start..start + span.length as usize] != segment.bytes
+                }) {
+                    return Err(format!("Expanded clan pack is missing its runtime patch at {:06X}", segment.offset));
+                }
+            }
+        }
         // A state may contain item IDs even if the same guest bytes are supplied by
         // another mod. Include semantic ownership, not its JSON formatting.
         let mut content = Sha256::new();
@@ -373,12 +389,13 @@ impl AssetPack {
             .chain(crate::rom_data::text_assets::STORY_NAME_SEARCHES)
             .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
             .chain(crate::rom_data::clan_roster_assets::CODE_CHANGES)
+            .chain(crate::rom_data::race_assets::CODE_CHANGES)
             .filter(|(at, _)| changes(*at))
             .map(|(_, function)| function)
             .collect();
         Ok(Self {
             interpreted,
-            rom_sha256: data[12..44].try_into().unwrap(),
+            rom_sha256,
             dataset_sha256: data[44..76].try_into().unwrap(),
             id: digest.iter().map(|b| format!("{b:02x}")).collect(),
             content_sha256: content.finalize().into(),

@@ -23,6 +23,7 @@ pub struct Ownership {
 pub struct Active<'a> {
     pub items: Option<&'a items::Owners>,
     pub characters: Option<&'a characters::Owners>,
+    pub expanded_clan: bool,
 }
 
 impl<'a> Active<'a> {
@@ -30,6 +31,7 @@ impl<'a> Active<'a> {
         Self {
             items: pack.and_then(|pack| pack.item_owners()),
             characters: pack.and_then(|pack| pack.character_owners()),
+            expanded_clan: pack.is_some_and(|pack| pack.expanded_clan()),
         }
     }
 }
@@ -37,6 +39,10 @@ impl<'a> Active<'a> {
 impl Active<'_> {
     pub fn has_characters(self) -> bool {
         self.characters.is_some_and(|owners| !owners.is_empty())
+    }
+
+    pub fn validate_layout(self, bytes: &[u8]) -> Result<(), String> {
+        gba_core::rom_data::clan_save_assets::validate_flash_layout(bytes, self.expanded_clan)
     }
 }
 
@@ -322,6 +328,7 @@ pub struct Session {
     expected: Option<Vec<u8>>,
     items: Option<items::Owners>,
     characters: Option<characters::Owners>,
+    expanded_clan: bool,
     allow_unknown: bool,
 }
 
@@ -330,11 +337,17 @@ impl Session {
         let ledger = Locked::open(path)?;
         let (bytes, ownership) = ledger.inspect()?;
         if bytes.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
+        if let Some(bytes) = &bytes { active.validate_layout(bytes)?; }
         compatible(&ownership.unwrap_or_else(|| blank(active)), active, allow_unknown)?;
-        Ok(Self { path: path.into(), expected: bytes, items: active.items.cloned(), characters: active.characters.cloned(), allow_unknown })
+        Ok(Self {
+            path: path.into(), expected: bytes, items: active.items.cloned(),
+            characters: active.characters.cloned(), expanded_clan: active.expanded_clan, allow_unknown,
+        })
     }
 
-    pub fn active(&self) -> Active<'_> { Active { items: self.items.as_ref(), characters: self.characters.as_ref() } }
+    pub fn active(&self) -> Active<'_> {
+        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), expanded_clan: self.expanded_clan }
+    }
     pub fn allow_unknown(&self) -> bool { self.allow_unknown }
     pub fn path(&self) -> &Path { &self.path }
     pub fn expected(&self) -> Option<&[u8]> { self.expected.as_deref() }

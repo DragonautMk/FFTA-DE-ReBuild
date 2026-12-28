@@ -196,7 +196,9 @@ impl GameSaves {
                 return Err("Game save is occupied. Confirm replacement first.".into());
             }
             // Validate the existing save; protect it when automatic backups are enabled.
-            read_save(&path, bytes.len())?;
+            if let Some(existing) = read_save(&path, bytes.len())? {
+                gba_core::rom_data::clan_save_assets::validate_flash_layout(&existing, machine.bus.expanded_clan())?;
+            }
             if self.automatic_backups {
                 self.prepare_backups(&path)?.capture_startup()?;
             }
@@ -297,7 +299,7 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters) }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), expanded_clan: false }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];

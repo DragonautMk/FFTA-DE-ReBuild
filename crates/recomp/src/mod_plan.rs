@@ -157,6 +157,7 @@ impl<'a, 'n> Planner<'a, 'n> {
                 requires: new.requires.clone(),
                 options: new.options.clone(),
                 chosen: at.map(|at| self.installed[at].chosen.clone()).unwrap_or_default(),
+                expanded_clan: new.expanded_clan,
             };
             match at {
                 Some(at) => self.installed[at] = found,
