@@ -159,8 +159,27 @@ development phase. Native Windows remains unverified.
     - [x] Verify its logical-image binding against all three EUR save paths.
     - [x] Test opt-in cartridge backing, legacy record import and format guards.
     - [x] Test staged cartridge/roster commits, rollback and pending snapshots.
+    - [x] Guest save hooks in `clan_fifty_hooks.rs` keep the live, loaded and
+      pre-mission copies of all 50 members, with digest and Flash-failure checks.
+    - [x] Verify original and 27-member saves load and migrate at the next save
+      with the EUR interpreter in a managed unit.
+    - [ ] Integrate desktop save profiles and backup/restore for the 50-member layout.
   - [ ] Expand the 50-member Party, icon allocation, roster consumers and
     deployment paths; test and publish the resulting mod.
+  - [ ] Remaining 50-member work, from static analysis:
+    - [x] Share the ordering, menu and dispatch layout between 27 and 50
+      members and exercise dispatch candidate selection at slot 50.
+    - [ ] Close the remaining paths in the [24-slot inventory](#char-2-24-slot-inventory).
+    - Party: relocate rows and flags, use a 24-slot icon cache, and move rows
+      24 and above off the fixed sprites 24-26.
+    - [x] Replay EUR recruitment, paid dispatch and mission return using member 50.
+    - [ ] Cover ordinary battle deployment and post-battle state, then integrate
+      and validate the installable `clan_capacity = 50` mod.
+  - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
+    rows from the 25th share cursor sprites; some loads or copied saves may
+    lose members beyond the 24th.
+  - [x] Recover the Party, dispatch and pub fixtures through the original
+    validation receipts and rerun their 27-member tests.
   - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded
     slots, save-profile routing and refusal with the mod disabled.
     See [Clan Expansion][clan-runtime].
@@ -185,6 +204,62 @@ development phase. Native Windows remains unverified.
 [clan-admission]: ../changes/2026-12-28-clan-recruit-and-dispatch.json
 [clan-runtime]: ../changes/2026-12-28-clan-expansion-mod-runtime.json
 [clan-release]: https://github.com/DragonautMk/ffta-clan-expansion/releases/tag/v0.1.0
+
+### CHAR-2: 24-slot inventory
+
+European ROM offsets in hexadecimal; add `0x08000000` for the address. This
+The inventory started with 26 candidates and 8 additional function groups.
+Static matches may be incomplete. Confirm the array, stride, bound and
+downstream pointer or buffer use before patching a candidate.
+
+Roster-reader audit:
+
+| Function | Bound | Notes |
+| --- | --- | --- |
+| 19fbc | 19fe4, 1a008 | Extended and exercised at member 50, with the original mission pointer. |
+| 242cc | 24310 | Covered by the shared reset at `0809e068`. |
+| 2eaec | 2eaf0 | Roster loop extended. The separate guest loop keeps its original base and length. |
+| 2ebfc | 2ec0c | Roster literal and bound extended. |
+| 2ee68 | 2eea6 | Tested the reset at member 50 and the separate bank of twelve guest units. |
+| 2f120 | 2f18c | Member 50 matched by its mission reference. |
+| 31324 | 313c4 | Inner roster loop tested at member 50. The 24-entry outer list at 313d0 keeps its original bound. |
+| 31600 | 31bc0 | Roster update extended. Full event execution remains open. |
+| 489fc | 4912e | 4960e in this function is already patched for 27 |
+| 64204 | 6423c, 6426a | Both selection branches reach member 50 and accept original pointers for the first 24 records. |
+| 98930 (site) | 98932 | Covered by the shared reset at `0809e068`. |
+| 9a2bc | 9a35e | |
+| 9c9f8 | 9ca16 | Uses a passed game base. The direct caller at 9e22c passes live EWRAM. Check callback and battle limits before extending. |
+| cd74c | cd7ce, cd7d8 | |
+| d0670 | d06b2 | The flag scan finds an eligible unit in member slot 50. |
+| d6a3c | d6a4a | The occupancy scan uses the full roster. Its event behavior remains open. |
+| 12611c | 1261d4 | Two roster literals: 12614c, 1261c8 |
+| 127350 | 12736e | Covered by the shared reset at `0809e068`. |
+| 127924 | 127a8e | Clears a unit flag at +0x28 |
+| 127dc4 | 127ed0 | |
+| 127fa4 | 127fe4 | The marked-unit search uses the 50-member roster. Full event execution remains open. |
+| 1293f0 | 1293f8 | |
+| 12fc54 | 12fcf6 | The original loop is followed by cleanup of the matching live or staged overflow. An unrelated buffer keeps the original 24-record scope. |
+| 135830 | 13584c | Pointer membership accepts original stock pointers and aligned expanded roster pointers. Tests reject the bag, guest array and non-record pointers. |
+
+To recheck; some constants may be unrelated to the roster:
+
+| Function | Constants or reason |
+| --- | --- |
+| 78dd0 | 79200 counts all 50 records. Recheck 78e8a, 78e92, 78eaa, 7948e, 7950a, 797d6. |
+| 79e5c | 7a576 and 7aa92 count all 50 records. Recheck 7ae40. |
+| 7b0bc | 7b42a counts all 50 records. Recheck 7b12e, 7b3c2, 7b62c. |
+| 82bd8 | 83240 counts occupied records and 83252 compares the count to the limit. Trace the destination pointer read through 02002C78 and recheck 82c52, 82efc, 83152, 83160, 831b8, 831c6 and 832f6. |
+| 89324 | 89400, 894f0, 89564, 895ca, 8962e, 89692, 896a2, 89702, 89780 |
+| 9e22c | No bound found; calls into 9c9f8 |
+| 125c70 | No bound found; site 125cf2 |
+| 12fd94 | Calls the mission cleanup at 12fc54 with the staging save. Audit other consumers of that buffer. |
+
+Leave the 24-entry list at `0x02003C3C` unchanged: it is not the roster.
+Offsets of about 0x1940-0x3410 from the alias base fall in the overflow area
+and need their literals rebased.
+The constants at 3694a, 89ab6 and 7a50e are passed to the UI initializer
+`08011838`, which stores them in its UI context at `+0x1a`. They are not
+roster iteration limits.
 
 ## CHAR-3: race management and creation
 

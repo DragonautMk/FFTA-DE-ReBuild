@@ -1,18 +1,19 @@
 //! European roster readers for the expanded clan workspace.
 use super::{
     clan_save_assets::{
-        self, CLAN_CAPACITY, DISPATCH_INDICES, DISPATCH_POINTERS, MENU_LIST, ROSTER_ALIAS,
+        self, CLAN_CAPACITY, DISPATCH_POINTERS, MENU_LIST, ROSTER_ALIAS,
     },
     thumb_asm::{cond, Asm},
 };
 use crate::{
     asset_pack::{Extension, Segment},
-    ffta_units::CLAN_SLOTS,
+    ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE},
 };
 
 const LAST: u8 = CLAN_CAPACITY as u8 - 1;
-const SORT_WORDS: u8 = CLAN_CAPACITY as u8 * 2;
 const ALIAS_BASE: u32 = ROSTER_ALIAS - 0x80;
+const MISSION_CLEANUP_CONTINUATION: u32 = 0x12fd10;
+const STAGED_SAVE: u32 = 0x0200_3cb0;
 
 fn word(offset: u32, value: u32) -> Segment {
     Segment {
@@ -50,15 +51,16 @@ fn redirect(
 }
 
 const FILTER_CONTEXT_BYTES: u32 = 0x2fa0;
-const INDEX_WORDS: u8 = CLAN_CAPACITY.div_ceil(4) as u8;
-
 fn extend_ordered_readers(
     segments: &mut Vec<Segment>,
     extension: &mut Extension,
+    capacity: u8,
 ) -> Result<(), String> {
+    let index_words = capacity.div_ceil(4);
+    let last = capacity - 1;
     segments.push(word(
         0x56534,
-        FILTER_CONTEXT_BYTES + u32::from(INDEX_WORDS) * 4,
+        FILTER_CONTEXT_BYTES + u32::from(index_words) * 4,
     ));
     // Both filtered-menu lists share this allocation. The original list
     // is immediately followed by the count and the current selection.
@@ -81,13 +83,13 @@ fn extend_ordered_readers(
         segments.push(word(offset, ALIAS_BASE));
     }
     segments.extend([
-        halfword(0x565ea, 0x80 | INDEX_WORDS, 0xb0),
-        halfword(0x5664e, INDEX_WORDS, 0xb0),
-        halfword(0x56648, LAST, 0x2d),
-        halfword(0x5666a, 0x80 | INDEX_WORDS, 0xb0),
-        halfword(0x566ee, INDEX_WORDS, 0xb0),
-        halfword(0x566e8, LAST, 0x2d),
-        halfword(0x59756, LAST, 0x29),
+        halfword(0x565ea, 0x80 | index_words, 0xb0),
+        halfword(0x5664e, index_words, 0xb0),
+        halfword(0x56648, last, 0x2d),
+        halfword(0x5666a, 0x80 | index_words, 0xb0),
+        halfword(0x566ee, index_words, 0xb0),
+        halfword(0x566e8, last, 0x2d),
+        halfword(0x59756, last, 0x29),
         // This routine uses the original list offset to derive a stats field.
         halfword(0x58ad2, ((0x58d40 - 0x58ad4) / 4) as u8, 0x4c),
     ]);
@@ -102,15 +104,15 @@ fn extend_ordered_readers(
     // The equipment list has room for 376 pointers. Its index stack and
     // per-row eligibility flags needed extra space for the larger clan.
     segments.extend([
-        halfword(0x6a3fa, 0x80 | (INDEX_WORDS + 1), 0xb0),
-        halfword(0x6a428, INDEX_WORDS, 0x92),
-        halfword(0x6a432, INDEX_WORDS, 0x9a),
-        halfword(0x6a460, LAST, 0x2e),
-        halfword(0x6a466, INDEX_WORDS + 1, 0xb0),
+        halfword(0x6a3fa, 0x80 | (index_words + 1), 0xb0),
+        halfword(0x6a428, index_words, 0x92),
+        halfword(0x6a432, index_words, 0x9a),
+        halfword(0x6a460, last, 0x2e),
+        halfword(0x6a466, index_words + 1, 0xb0),
         word(0x6a474, ROSTER_ALIAS),
         Segment {
             offset: 0x3978f8,
-            bytes: vec![CLAN_CAPACITY as u8],
+            bytes: vec![capacity],
         },
     ]);
 
@@ -119,10 +121,10 @@ fn extend_ordered_readers(
     // for the original list and its roster indices.
     segments.extend([
         word(0x96624, ROSTER_ALIAS),
-        halfword(0x9660e, CLAN_CAPACITY as u8, 0x22),
-        halfword(0xbb9fc, INDEX_WORDS * 4, 0x20),
+        halfword(0x9660e, capacity, 0x22),
+        halfword(0xbb9fc, index_words * 4, 0x20),
         word(0xbba78, ROSTER_ALIAS),
-        halfword(0xbba8a, LAST, 0x2e),
+        halfword(0xbba8a, last, 0x2e),
     ]);
     Ok(())
 }
@@ -309,16 +311,16 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
     extend_party_icons(segments, extension)
 }
 
-fn extend_dispatch_results(segments: &mut Vec<Segment>) {
+fn extend_dispatch_results(segments: &mut Vec<Segment>, last: u8) {
     const CURRENT_MISSION: u32 = 0x0200_20d0;
     // The result screen matches the mission ID at unit + 0x16. Its list
     // already uses MENU_LIST. The finalizer clears the mission and away flag
     // at the end of the experience and reward sequence.
     segments.extend([
         word(0x49658, (ROSTER_ALIAS + 0x16).wrapping_sub(CURRENT_MISSION)),
-        halfword(0x4960e, LAST, 0x29),
+        halfword(0x4960e, last, 0x29),
         word(0xd2d38, ROSTER_ALIAS),
-        halfword(0xd2c7c, LAST, 0x21),
+        halfword(0xd2c7c, last, 0x21),
     ]);
 
     // The result branches read the returning unit for dialogue and AP. Two
@@ -363,14 +365,18 @@ pub fn build_fifty_admission(rom_sha256: &str) -> Result<Vec<Segment>, String> {
     Ok(segments)
 }
 
-/// The save hooks and admission patches of the 50-member layout. Menus and
-/// other roster consumers are still absent, so this is not a playable mod.
+/// Build the experimental 50-member save hooks and shared roster consumers.
+/// The separate Party renderer still requires a capacity-aware implementation.
 pub fn build_fifty_save(
     rom_sha256: &str,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     let mut segments = build_fifty_admission(rom_sha256)?;
     segments.extend(super::clan_fifty_hooks::build(extension)?);
+    let capacity = clan_save_assets::NEXT_CLAN_CAPACITY as u8;
+    extend_shared_readers(&mut segments, extension, capacity)?;
+    extend_dispatch_results(&mut segments, capacity - 1);
+    extend_fifty_confirmed_readers(&mut segments, extension, capacity)?;
     Ok(segments)
 }
 
@@ -381,6 +387,20 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     let mut segments = clan_save_assets::build(rom_sha256, extension)?;
     extend_admission(&mut segments, CLAN_CAPACITY as u8);
 
+    extend_shared_readers(&mut segments, extension, CLAN_CAPACITY as u8)?;
+    extend_party(&mut segments, extension)?;
+    extend_dispatch_results(&mut segments, LAST);
+    Ok(segments)
+}
+
+fn extend_shared_readers(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+    capacity: u8,
+) -> Result<(), String> {
+    let last = capacity - 1;
+    let sort_words = capacity * 2;
+    let dispatch_indices = clan_save_assets::dispatch_indices(u32::from(capacity));
     // The ordering modes enumerate the roster and sort eight-byte entries.
     for offset in [
         0x743a0, 0x74408, 0x74470, 0x744e4, 0x7454c, 0x745ac, 0x7460c, 0x74644,
@@ -390,27 +410,27 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     for offset in [
         0x74372, 0x743da, 0x74442, 0x744b6, 0x7451e, 0x74582, 0x74604, 0x74632,
     ] {
-        segments.push(halfword(offset, LAST, 0x2b));
+        segments.push(halfword(offset, last, 0x2b));
     }
     segments.extend([
-        halfword(0x742e6, 0x80 | SORT_WORDS, 0xb0),
-        halfword(0x74636, SORT_WORDS, 0xb0),
-        halfword(0x742fe, LAST, 0x30),
-        halfword(0x745c4, LAST, 0x23),
-        halfword(0x8ab92, 0x80 | (SORT_WORDS + 2), 0xb0),
-        halfword(0x8acea, SORT_WORDS + 2, 0xb0),
-        halfword(0x8abac, LAST, 0x23),
-        halfword(0x8ab96, SORT_WORDS, 0x91),
-        halfword(0x8aba6, SORT_WORDS + 1, 0x90),
-        halfword(0x8abba, SORT_WORDS, 0x9e),
-        halfword(0x8ac22, SORT_WORDS, 0x98),
-        halfword(0x8ac2a, SORT_WORDS, 0x99),
-        halfword(0x8ac40, SORT_WORDS + 1, 0x99),
-        halfword(0x8ac62, SORT_WORDS, 0x9e),
-        halfword(0x8accc, SORT_WORDS, 0x98),
-        halfword(0x8acd4, SORT_WORDS, 0x99),
-        halfword(0x634a2, CLAN_CAPACITY as u8 * 4, 0x21),
-        halfword(0x6353e, LAST, 0x2d),
+        halfword(0x742e6, 0x80 | sort_words, 0xb0),
+        halfword(0x74636, sort_words, 0xb0),
+        halfword(0x742fe, last, 0x30),
+        halfword(0x745c4, last, 0x23),
+        halfword(0x8ab92, 0x80 | (sort_words + 2), 0xb0),
+        halfword(0x8acea, sort_words + 2, 0xb0),
+        halfword(0x8abac, last, 0x23),
+        halfword(0x8ab96, sort_words, 0x91),
+        halfword(0x8aba6, sort_words + 1, 0x90),
+        halfword(0x8abba, sort_words, 0x9e),
+        halfword(0x8ac22, sort_words, 0x98),
+        halfword(0x8ac2a, sort_words, 0x99),
+        halfword(0x8ac40, sort_words + 1, 0x99),
+        halfword(0x8ac62, sort_words, 0x9e),
+        halfword(0x8accc, sort_words, 0x98),
+        halfword(0x8acd4, sort_words, 0x99),
+        halfword(0x634a2, capacity * 4, 0x21),
+        halfword(0x6353e, last, 0x2d),
     ]);
 
     // The menu's original 24-byte list ends at its clan progress pointer.
@@ -422,8 +442,8 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     segments.extend([
         word(0x47b50, ALIAS_BASE),
         word(0x47bb8, ALIAS_BASE),
-        halfword(0x47b3a, LAST, 0x2a),
-        halfword(0x47baa, LAST, 0x2b),
+        halfword(0x47b3a, last, 0x2a),
+        halfword(0x47baa, last, 0x2b),
     ]);
 
     // Both dispatch callers used a 23-pointer list inside the menu context.
@@ -431,14 +451,14 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     segments.extend([
         word(0x5f4fc, DISPATCH_POINTERS),
         copy_register(0x5f494, 0, 2),
-        halfword(0x5f498, CLAN_CAPACITY as u8 * 4, 0x21),
+        halfword(0x5f498, capacity * 4, 0x21),
         word(0x60294, DISPATCH_POINTERS),
         copy_register(0x6024a, 1, 3),
-        word(0x60298, DISPATCH_INDICES),
+        word(0x60298, dispatch_indices),
         copy_register(0x6024e, 2, 0),
         word(0x6053c, DISPATCH_POINTERS),
         copy_register(0x60510, 1, 0),
-        word(0x60540, DISPATCH_INDICES),
+        word(0x60540, dispatch_indices),
         copy_register(0x60514, 2, 3),
         word(0x60b38, DISPATCH_POINTERS),
         copy_register(0x60af0, 1, 5),
@@ -451,14 +471,174 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     list_and_count.ldr_word(0, DISPATCH_POINTERS);
     list_and_count.ldr_word(2, 0x11a8);
     list_and_count.jump(3, 0x0806_0ef0);
-    redirect(&mut segments, extension, 0x60ee8, 3, list_and_count)?;
-    extend_ordered_readers(&mut segments, extension)?;
-    extend_party(&mut segments, extension)?;
-    extend_dispatch_results(&mut segments);
-    Ok(segments)
+    redirect(segments, extension, 0x60ee8, 3, list_and_count)?;
+    extend_ordered_readers(segments, extension, capacity)
 }
 
-pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 34] = [
+// The first 24 records can still reach these callers through the original
+// EWRAM addresses. Normalize only that range, never the bag or guest units.
+fn alias_stock_pointer(a: &mut Asm, pointer: u16, scratch: u16) {
+    let done = a.label();
+    a.ldr_word(scratch, CLAN_UNITS);
+    a.cmp_reg(pointer, scratch);
+    a.b_if(cond::CC, done);
+    a.ldr_word(scratch, CLAN_UNITS + CLAN_SLOTS * SLOT_STRIDE);
+    a.cmp_reg(pointer, scratch);
+    a.b_if(cond::CS, done);
+    a.ldr_word(scratch, ROSTER_ALIAS - CLAN_UNITS);
+    a.add3(pointer, pointer, scratch);
+    a.at(done);
+}
+
+fn extend_fifty_confirmed_readers(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+    capacity: u8,
+) -> Result<(), String> {
+    let last = capacity - 1;
+    // Both overworld passes use a 0x108-byte stride starting at 02000080.
+    // They also visit a separate bank of guest units. Leave that bank intact.
+    segments.extend([
+        // The mission-name search also derives its current-mission pointer
+        // from the roster literal. Keep that pointer in ordinary EWRAM.
+        word(0x19fd8, ROSTER_ALIAS),
+        word(0x19fdc, 0x0200_20d0u32.wrapping_sub(ROSTER_ALIAS)),
+        halfword(0x19fe4, last, 0x2c),
+        halfword(0x1a008, capacity, 0x2c),
+        word(0x2eb40, ROSTER_ALIAS),
+        halfword(0x2eaf0, last, 0x25),
+        word(0x2ecac, ROSTER_ALIAS),
+        halfword(0x2ec0c, last, 0x25),
+        word(0x2ef10, ROSTER_ALIAS),
+        word(0x2ef14, crate::ffta_units::OTHER_UNITS.wrapping_sub(ROSTER_ALIAS)),
+        halfword(0x2eea6, last, 0x24),
+        word(0x2f1bc, ROSTER_ALIAS),
+        halfword(0x2f18c, last, 0x2c),
+        // Only the inner loop walks roster records. The outer loop reads the
+        // independent 24-entry list at 02003C3C.
+        word(0x313b4, ROSTER_ALIAS),
+        halfword(0x313c4, last, 0x2f),
+        word(0x31c10, ROSTER_ALIAS),
+        halfword(0x31bc0, last, 0x25),
+        word(0xd06a8, ALIAS_BASE),
+        halfword(0xd06b2, last, 0x2a),
+        word(0xd6a6c, ALIAS_BASE),
+        halfword(0xd6a4a, last, 0x21),
+        word(0x127fec, ROSTER_ALIAS),
+        halfword(0x127fe4, last, 0x2b),
+    ]);
+    // These UI predicates count occupied records but do not allocate by count.
+    for (bound, literal) in [(0x79200, 0x79228), (0x7a576, 0x7a5a8), (0x7aa92, 0x7aabc), (0x7b42a, 0x7b45c)] {
+        segments.push(halfword(bound, last, 0x21));
+        segments.push(word(literal, ALIAS_BASE));
+    }
+
+    // Both branches compare the selected pointer with each roster record.
+    // A reference to a temporary unit must continue to miss the roster.
+    let mut selected = Asm::default();
+    selected.ldr_word(1, 0x0200_f450);
+    selected.ldr(1, 1, 0);
+    selected.ldr(2, 1, 0x60);
+    selected.ldr(4, 1, 0x5c);
+    alias_stock_pointer(&mut selected, 2, 1);
+    selected.jump(1, 0x0806_421c);
+    redirect(segments, extension, 0x64214, 1, selected)?;
+    segments.extend([
+        word(0x6422c, ROSTER_ALIAS),
+        word(0x64344, ROSTER_ALIAS),
+        halfword(0x6423c, last, 0x28),
+        halfword(0x6426a, last, 0x28),
+    ]);
+
+    let mut membership = Asm::default();
+    alias_stock_pointer(&mut membership, 0, 1);
+    membership.ldr_word(1, ROSTER_ALIAS);
+    membership.ldr_word(3, SLOT_STRIDE);
+    membership.mov(2, capacity);
+    let scan = membership.label();
+    let found = membership.label();
+    membership.at(scan);
+    membership.cmp_reg(1, 0);
+    membership.b_if(cond::EQ, found);
+    membership.add3(1, 1, 3);
+    membership.sub(2, 1);
+    membership.b_if(cond::NE, scan);
+    membership.mov(0, 0);
+    membership.bx(14);
+    membership.at(found);
+    membership.mov(0, 1);
+    membership.bx(14);
+    redirect(segments, extension, 0x135830, 1, membership)?;
+
+    // The three known callers pass the original roster and its exact length.
+    // Preserve the generic reset routine for any other buffer or count.
+    let mut reset = Asm::default();
+    let original = reset.label();
+    let empty = reset.label();
+    reset.cmp(1, CLAN_SLOTS as u8);
+    reset.b_if(cond::NE, original);
+    reset.ldr_word(2, CLAN_UNITS);
+    reset.cmp_reg(0, 2);
+    reset.b_if(cond::NE, original);
+    reset.ldr_word(0, ROSTER_ALIAS);
+    reset.mov(1, capacity);
+    reset.at(original);
+    reset.code(0xb5f0); // push {r4-r7, lr}
+    reset.copy(4, 0);
+    reset.cmp(1, 0);
+    reset.b_if(cond::LE, empty);
+    reset.jump(3, 0x0809_e070);
+    reset.at(empty);
+    reset.jump(3, 0x0809_e0b4);
+    redirect(segments, extension, 0x9e068, 3, reset)?;
+
+    // The guest already cleared matching mission IDs in the first 24 records
+    // of the supplied save buffer. Continue with the overflow copy belonging
+    // to that buffer. An unrelated buffer has only the original records.
+    let mut cleanup = Asm::default();
+    let loaded = cleanup.label();
+    let scan = cleanup.label();
+    let next = cleanup.label();
+    let finish = cleanup.label();
+    cleanup.mov_hi(0, 8);
+    cleanup.ldr_word(1, STAGED_SAVE);
+    cleanup.cmp_reg(0, 1);
+    cleanup.b_if(cond::EQ, loaded);
+    cleanup.ldr_word(1, CLAN_UNITS - 0x80);
+    cleanup.cmp_reg(0, 1);
+    cleanup.b_if(cond::NE, finish);
+    cleanup.ldr_word(1, clan_save_assets::OVERFLOW + 0x16);
+    cleanup.b(scan);
+    cleanup.at(loaded);
+    cleanup.ldr_word(1, clan_save_assets::FIFTY_LOADED + 0x16);
+    cleanup.at(scan);
+    cleanup.mov(4, capacity - CLAN_SLOTS as u8);
+    cleanup.ldr_word(5, SLOT_STRIDE);
+    let compare = cleanup.label();
+    cleanup.at(compare);
+    cleanup.ldrh(0, 1, 0);
+    cleanup.cmp_reg(0, 3);
+    cleanup.b_if(cond::NE, next);
+    cleanup.code(0x800e); // strh r6, [r1]: original zero value
+    cleanup.ldrh(0, 1, 0x12);
+    cleanup.mov_hi(2, 9);
+    cleanup.code(0x4010); // ands r0, r2: original flag mask
+    cleanup.code(0x8248); // strh r0, [r1, #0x12]
+    cleanup.at(next);
+    cleanup.add3(1, 1, 5);
+    cleanup.sub(4, 1);
+    cleanup.b_if(cond::NE, compare);
+    cleanup.at(finish);
+    // Replay the four instructions at the continuation site.
+    cleanup.code(0x9e00); // ldr r6, [sp]
+    cleanup.ldrb(1, 6, 2);
+    cleanup.mov(0, 7);
+    cleanup.code(0x4008); // ands r0, r1
+    cleanup.jump(2, 0x0800_0000 + MISSION_CLEANUP_CONTINUATION + 8);
+    redirect(segments, extension, MISSION_CLEANUP_CONTINUATION, 0, cleanup)
+}
+
+pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 52] = [
     (0x374b4, 0x37498..0x374c0),
     (0x6a512, 0x6a50c..0x6a554),
     (0xcbd4e, 0xcbd24..0xcbd74),
@@ -493,4 +673,87 @@ pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 34] = [
     (0x76020, 0x75cf0..0x7673c),
     (0x8a940, 0x8a920..0x8aa4c),
     (0x8cdb0, 0x8cd98..0x8cdb4),
+    (0x19fe4, 0x19fbc..0x1a030),
+    (0x2eaf0, 0x2eaec..0x2ebfc),
+    (0x2ec0c, 0x2ebfc..0x2ecc8),
+    (0x2eea6, 0x2ee68..0x2ef28),
+    (0x2f18c, 0x2f120..0x2f1d8),
+    (0x313c4, 0x31324..0x313e4),
+    (0x31bc0, 0x31600..0x3227c),
+    (0x64214, 0x64204..0x6441c),
+    (0xd06b2, 0xd0670..0xd06c0),
+    (0xd6a4a, 0xd6a3c..0xd6a88),
+    (0x127fe4, 0x127fa4..0x128084),
+    (0x135830, 0x135830..0x135858),
+    (0x9e068, 0x9e068..0x9e0c0),
+    (0x79200, 0x78dd0..0x79e5c),
+    (0x7a576, 0x79e5c..0x7b0bc),
+    (0x7aa92, 0x79e5c..0x7b0bc),
+    (0x7b42a, 0x7b0bc..0x7bba0),
+    (MISSION_CLEANUP_CONTINUATION, 0x12fc54..0x12fd94),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{asset_pack, ffta_rom, rom_data::clan_fifty_save, Bus, Machine};
+    use std::sync::Arc;
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn european_mission_cleanup_uses_the_matching_fifty_member_save_copy() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let hash = ffta_rom::digest(&rom);
+        assert_eq!(hash, ffta_rom::EUROPE_SHA256);
+        let digest = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
+        let segments = build_fifty_save(&hash, &mut Extension::default()).unwrap();
+        let pack = asset_pack::encode(digest, [0; 32], segments).unwrap();
+        let mut machine = Machine::new(rom);
+        clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+        machine.bus.set_asset_pack(Some(Arc::new(asset_pack::AssetPack::decode(&pack).unwrap()))).unwrap();
+        assert!(machine.bus.code_changed(0x0812_fc54));
+
+        const MISSION_ID: u16 = 182;
+        const LIVE_SAVE: u32 = CLAN_UNITS - 0x80;
+        let offset = clan_save_assets::FIFTY_EXTRA_BYTES - SLOT_STRIDE + 0x16;
+        let live = clan_save_assets::OVERFLOW + offset;
+        let staged = clan_save_assets::FIFTY_LOADED + offset;
+        let mask = machine.bus.read32(0x0812_fd84) as u16;
+        assert_ne!(mask, 0xffff);
+
+        for (base, selected) in [(STAGED_SAVE, Some(staged)), (LIVE_SAVE, Some(live)), (0x0202_4000, None)] {
+            let stock = base + 0x96;
+            let guard = base + 0x1940;
+            machine.bus.write32(guard, 0x14e3_37b9);
+            for record in [live, staged, stock] {
+                machine.bus.write16(record, MISSION_ID);
+                machine.bus.write16(record + 0x12, 0xffff);
+            }
+            for record in [live - SLOT_STRIDE, staged - SLOT_STRIDE] {
+                machine.bus.write16(record, MISSION_ID + 1);
+                machine.bus.write16(record + 0x12, 0xffff);
+            }
+            machine.cpu.cpsr = 0xbf;
+            machine.cpu.regs[13] = 0x0300_7c00;
+            machine.cpu.regs[15] = 0x0812_fce8;
+            machine.cpu.regs[8] = base;
+            machine.cpu.regs[3] = MISSION_ID.into();
+            for _ in 0..4_000 {
+                machine.step();
+                if machine.cpu.regs[15] == 0x0812_fd18 {
+                    break;
+                }
+            }
+            assert_eq!(machine.cpu.regs[15], 0x0812_fd18);
+            assert_eq!(machine.bus.read16(stock), 0);
+            assert_eq!(machine.bus.read16(stock + 0x12), mask);
+            assert_eq!(machine.bus.read32(guard), 0x14e3_37b9);
+            for record in [live, staged] {
+                let cleared = selected == Some(record);
+                assert_eq!(machine.bus.read16(record), if cleared { 0 } else { MISSION_ID });
+                assert_eq!(machine.bus.read16(record + 0x12), if cleared { mask } else { 0xffff });
+                assert_eq!(machine.bus.read16(record - SLOT_STRIDE), MISSION_ID + 1);
+            }
+        }
+    }
+}

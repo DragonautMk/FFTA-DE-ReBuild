@@ -32044,3 +32044,26 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 
 - Outcome: staged cartridge transaction completed; guest hooks and durable publication remain open.
 - Evidence: managed unit `clan-fifty-transaction-verified-bz19c6er` PASS; `docs/changes/2026-12-28-clan-fifty-save-transaction.json`.
+
+### CHAR-2-FIFTY-ADMISSION
+
+- Outcome: isolated EUR admission, lookup and compaction complete.
+- Evidence: managed unit `clan-fifty-admission-6yyxv0sm` PASS; `docs/changes/2026-12-28-clan-fifty-admission.json`.
+
+### CHAR-2-FIFTY-READERS
+
+- Outcome: completed shared ordering, dispatch, selection and first batch of confirmed 24-slot routines.
+- Evidence: managed unit `clan-fifty-shared-retry-r97e9n90` PASS for 50-member readers and guest saves plus 27-member regression.
+- Limits: Party renderer, further consumers and save profile integration remain open.
+
+### CHAR-2-FIFTY-READER-FOLLOWUP
+
+- Outcome: completed occupied counts, mission-name/reference scans and missing-item cleanup.
+- Evidence: managed units `clan-fifty-overflow-corrected-16si657p` and `clan-fifty-live-replays-x5z1zmyd` PASS.
+- Limits: remaining inventory candidates, Party and desktop save profiles stay open.
+
+### CHAR-2-FIFTY-STAGED-MISSION
+
+- Outcome: completed mission cleanup for the matching live or staged overflow.
+- Evidence: managed unit `clan-fifty-loaded-mission-9of14foc` PASS; `docs/changes/2026-12-28-clan-fifty-eur-readers-and-saves.json`.
+- Limits: other consumers of the staged save remain open in the 24-slot inventory.

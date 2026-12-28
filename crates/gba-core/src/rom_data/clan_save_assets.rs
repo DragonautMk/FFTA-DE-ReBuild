@@ -20,10 +20,13 @@ pub const OVERFLOW: u32 = ROSTER_ALIAS + CLAN_SLOTS * SLOT_STRIDE;
 pub const SAVE_BUFFER: u32 = 0x0240_4000;
 pub const MENU_LIST: u32 = 0x0240_8100;
 pub const DISPATCH_POINTERS: u32 = 0x0240_8200;
-pub const DISPATCH_INDICES: u32 = DISPATCH_POINTERS + (CLAN_CAPACITY * 4).next_multiple_of(16);
+pub const DISPATCH_INDICES: u32 = dispatch_indices(CLAN_CAPACITY);
+pub const fn dispatch_indices(capacity: u32) -> u32 {
+    DISPATCH_POINTERS + (capacity * 4).next_multiple_of(16)
+}
 const SAVE_BUFFER_BYTES: u32 = SECTORS_BYTES + 4;
 const fn workspace_regions(capacity: u32) -> [(u32, u32); 5] {
-    let indices = DISPATCH_POINTERS + (capacity * 4).next_multiple_of(16);
+    let indices = dispatch_indices(capacity);
     let index_bytes = capacity.next_multiple_of(4);
     [
         (OVERFLOW, (capacity - CLAN_SLOTS) * SLOT_STRIDE),

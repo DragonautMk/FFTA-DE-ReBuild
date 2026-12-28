@@ -8443,35 +8443,27 @@ and a separate Flash transfer area with additional RAM.
 
 A separate experimental workspace reserves room for 50 records and resizes
 the dispatch lists without changing the existing 27-record layout. A machine
-cannot switch between these layouts in place; snapshots require a matching
-workspace size. This workspace is not connected to a mod or a 50-record save
-format and does not by itself increase the playable clan limit.
+cannot switch between these layouts in place, and snapshots require a matching
+workspace size. The 50-member layout is enabled in the European test pack.
 
 For a larger persistent roster, the original writer fills a slot header with
 its slot number and save counter, obtains a list of physical sectors, and uses
 that list while writing the four chunks (`0813F420` through `0813F4C4`). An
 extension cannot assume that one logical slot always occupies a fixed 0x4000
 range of the cartridge file. The existing managed save profiles also require
-the exact backup size, and the 64 KiB Flash chip-erase operation clears its
-entire backing vector. Any larger format must address those behaviors, guard
-against older runtimes truncating it, and associate additional records with a
-verified logical save generation before it can be enabled.
+the exact backup size. The original Flash sectors and the additional roster
+must belong to the same verified logical save generation.
 
 The experimental `clan_fifty_save` codec stores 26 serialized records for
 each of the three tested logical slots, retaining two generations per slot.
 It binds each roster to the supplied logical save image, verifies its header
 and records, rejects conflicting rosters for the same image, and can prepare
-stock or 27-member imports in an unused slot. It does not read Flash, publish
-files, connect to the game, or decide which bytes from the guest are stable;
-those integrations and their atomicity and recovery checks remain open.
+stock or 27-member imports in an unused slot.
 The fingerprint normalizes header bytes `0x12..0x16`: the EUR reader clears
 these sector-list bytes before verifying the checksum, while the writer's
-buffer contains the selected physical sectors. The existing 27-member EUR
-transport wrote and read matching normalized images for both ordinary slots
-and the suspend slot; the 50-member guest transport remains unimplemented.
-The caller also needs a marker in the logical save to distinguish an actual
-legacy slot from a 50-member slot whose extension is missing; an empty codec
-alone is not evidence that no extra members were saved.
+buffer contains the selected physical sectors. The 50-member guest transport
+adds a marker and a roster digest to the logical save, so a save that has
+lost its appended extension fails to load.
 
 An opt-in EUR machine backend can append this extension to a 64 KiB Flash
 image, restore checked extensions, and expose serialized roster import and
@@ -8479,16 +8471,25 @@ lookup. Stock and 27-member sessions reject the longer image. Flash chip
 erase affects the emulated hardware capacity rather than the appended data.
 During a staged transaction, cartridge-save readers receive the last complete
 image until both Flash and roster changes are committed. The retained image is
-integrity-checked; failed transactions can be aborted, and snapshots preserve
-the pending state. Guest save hooks, a logical-save marker, frontend profile
-migration and durable publication checks remain necessary before the backend
-can safely serve a playable mod.
+integrity-checked. Failed transactions can be aborted, and snapshots preserve
+the pending state. The original guest paths preserve three copies of the
+overflow roster for live play, staged loads and battle retries. A successful
+save migrates an original or 27-member slot. Desktop save-profile routing
+and backup/restore remain to be integrated for 50 members.
+
+The post-load mission cleanup at `0812FC54` runs the original 24-record pass
+then clears matching mission IDs and flags in the corresponding overflow.
+Live saves use the live roster, and staged saves use the loaded roster. Other
+buffers keep the 24-record pass. Removed-item cleanup similarly handles the
+loaded overflow and only updates the active clan on a live load.
 
 An isolated 50-member EUR admission patch expands the original free-slot,
 count, lookup, average-level and compaction routines. A guest-interpreter test
 filled all 50 records, found the last slot and compacted it without changing
-the item bag. The existing 27-member guest regression also passed. This patch
-does not yet include the 50-member menus or save hooks.
+the item bag. The 50-member test pack uses the same capacity-aware ordering,
+menu lists and dispatch buffers as the 27-member pack. Its common ordering
+routine and both dispatch selection paths reach member 50. The 50-member
+Party renderer remains open.
 
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for

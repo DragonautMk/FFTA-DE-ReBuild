@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-readers-and-saves",
+  "title": "Exercise fifty-member roster readers and guest saves",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Share capacity-aware ordering, menu and dispatch allocations across the 27- and 50-member packs. Adapt confirmed roster scans and preserve pointers to the original records and separate guest arrays.",
+    "Verify the existing experimental 50-member guest transport across live, staged and pre-mission copies, including migration on the next save.",
+    "Scan all loaded overflow records for equipment from inactive mods. Keep the live roster untouched during save previews.",
+    "Extend the original mission cleanup to the live or staged overflow selected by the save buffer."
+  ],
+  "validation": [
+    "Managed unit clan-fifty-shared-retry-r97e9n90 passed four EUR guest tests for slot 50, all three save slots, legacy migration and the 27-member regression. The initial 6ui1h0s4 build was reused after correcting its fixture path.",
+    "Managed unit clan-twenty-seven-recovered-fixtures-bzdn86pd passed the Party, paid dispatch, mission return and recruitment replays with their recovered EUR fixtures.",
+    "Managed unit clan-fifty-live-replays-x5z1zmyd passed two isolated EUR replays using the initial reader build. Recruitment filled slot 50, the pub dispatched member 50 for 600 gil, and the return granted the expected AP and item rewards and cleared the away flag.",
+    "Managed unit clan-fifty-overflow-corrected-16si657p passed the extended reader proof, removed-item tests, guest save and migration tests and the 27-member regression after correcting the non-roster fixture byte.",
+    "Managed unit clan-fifty-loaded-mission-9of14foc passed the EUR mission cleanup test for live, staged and unrelated buffers, with adjacent records and inventory left intact."
+  ],
+  "limitations": [
+    "A test pack exercises the expanded readers. Full Party graphics, remaining roster consumers, desktop save profiles, Windows and the installable 50-member mod remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/thumb_asm.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_hooks.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/gba-core/src/ffta_lost_items.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

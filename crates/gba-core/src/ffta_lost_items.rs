@@ -3,7 +3,10 @@
 use crate::bus::Bus;
 use crate::ffta_units::{CLAN_SLOTS, SLOT_STRIDE as UNIT_BYTES};
 use crate::machine::Machine;
-use crate::rom_data::clan_save_assets::{CLAN_CAPACITY, OVERFLOW};
+use crate::rom_data::{
+    clan_fifty_save,
+    clan_save_assets::{CLAN_CAPACITY, FIFTY_LOADED, NEXT_CLAN_CAPACITY, OVERFLOW},
+};
 use crate::rom_data::items::{RECORD_BYTES, SOURCE_OFFSET};
 use crate::rom_data::new_item_assets::{NUMBERS, SHOP_KINDS_LAST, TABLE_WORDS};
 
@@ -49,34 +52,47 @@ impl Machine {
             return 0;
         }
         let last = self.bus.read32(0x0800_0000 + SHOP_KINDS_LAST);
-        let mut places: Vec<u32> = (0..BAG_ENTRIES).map(|at| BAG + at * 4).collect();
-        let units = (0..CLAN_SLOTS).map(|at| UNITS + at * UNIT_BYTES);
-        // A preview reads only the original records into a temporary buffer.
-        // The extra records belong to the live clan after a successful load.
-        let overflow = if base == SAVE_BASE && self.bus.clan_workspace_at(OVERFLOW) {
-            CLAN_CAPACITY - CLAN_SLOTS
-        } else {
-            0
-        };
-        let extra = (0..overflow).map(|at| OVERFLOW - SAVE_BASE + at * UNIT_BYTES);
-        let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 }).map(|at| BATTLE_UNITS + at * UNIT_BYTES);
-        places.extend(units.chain(extra).chain(fighting).flat_map(|unit| (0..5).map(move |at| unit + WORN + at * 2)));
-        places.extend((0..OFFER_COUNT).flat_map(|at| [0, 2].map(|reward| OFFERS + at * 16 + REWARDS + reward)));
+        let bag = base + BAG..base + BAG + BAG_ENTRIES * 4;
+        let mut places: Vec<u32> = bag.clone().step_by(4).collect();
+        let units = (0..CLAN_SLOTS).map(|at| base + UNITS + at * UNIT_BYTES);
+        let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 })
+            .map(|at| base + BATTLE_UNITS + at * UNIT_BYTES);
+        places.extend(units.chain(fighting).flat_map(equipment));
+        places.extend((0..OFFER_COUNT).flat_map(|at| [0, 2].map(|reward| base + OFFERS + at * 16 + REWARDS + reward)));
+        // The 50-member loader fills its staging buffer on every successful
+        // read. It also publishes the same records to the live clan when the
+        // destination is the live game. A preview must not change that clan.
+        let fifty = clan_fifty_save::is_prepared(&self.bus);
+        if fifty {
+            let staged = (0..NEXT_CLAN_CAPACITY - CLAN_SLOTS)
+                .map(|index| FIFTY_LOADED + index * UNIT_BYTES);
+            places.extend(staged.flat_map(equipment));
+        }
+        if base == SAVE_BASE && self.bus.clan_workspace_at(OVERFLOW) {
+            let capacity = if fifty { NEXT_CLAN_CAPACITY } else { CLAN_CAPACITY };
+            let extras = (0..capacity - CLAN_SLOTS)
+                .map(|index| OVERFLOW + index * UNIT_BYTES);
+            places.extend(extras.flat_map(equipment));
+        }
         let mut lost = 0;
         for place in places {
-            let item = u32::from(self.bus.read16(base + place));
+            let item = u32::from(self.bus.read16(place));
             // The first field of an item is its name, which a missing one does not have.
             let known = item <= last && self.bus.read16(table + item * RECORD_BYTES as u32) != 0;
             if NUMBERS.contains(&(item as usize)) && !known {
-                self.bus.write16(base + place, 0);
-                if (BAG..BAG + BAG_ENTRIES * 4).contains(&place) {
-                    self.bus.write16(base + place + 2, 0);
+                self.bus.write16(place, 0);
+                if bag.contains(&place) {
+                    self.bus.write16(place + 2, 0);
                 }
                 lost += 1;
             }
         }
         lost
     }
+}
+
+fn equipment(unit: u32) -> impl Iterator<Item = u32> {
+    (0..5).map(move |at| unit + WORN + at * 2)
 }
 
 #[cfg(test)]
@@ -109,5 +125,32 @@ mod tests {
         // Files 1 and 2 have no fighting units, and another version of the game has no such table.
         assert_eq!(loaded(0x0800_0000 + SOURCE_OFFSET, 0).1, 3);
         assert_eq!(loaded(0x1234_5678, 0).1, 0);
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn fifty_member_load_cleans_the_last_units_equipment() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let mut machine = Machine::new(rom);
+        clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+        let offset = (NEXT_CLAN_CAPACITY - CLAN_SLOTS - 1) * UNIT_BYTES + WORN;
+        let live = OVERFLOW + offset;
+        let staged = FIFTY_LOADED + offset;
+        let bag = SAVE_BASE + BAG;
+        for address in [live, staged] {
+            machine.bus.write16(address, 601);
+        }
+        machine.bus.write16(bag, 20);
+        (machine.cpu.regs[0], machine.cpu.regs[7], machine.cpu.regs[9]) = (1, 0x0200_3cb0, 0);
+        assert_eq!(machine.forget_lost_items(), 1);
+        assert_eq!(machine.bus.read16(staged), 0);
+        assert_eq!(machine.bus.read16(live), 601);
+
+        machine.bus.write16(staged, 601);
+        machine.cpu.regs[7] = SAVE_BASE;
+        assert_eq!(machine.forget_lost_items(), 2);
+        assert_eq!(machine.bus.read16(staged), 0);
+        assert_eq!(machine.bus.read16(live), 0);
+        assert_eq!(machine.bus.read16(bag), 20);
     }
 }

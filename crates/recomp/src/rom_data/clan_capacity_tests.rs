@@ -6,7 +6,7 @@ use gba_core::{
     rom_data::{
         clan_roster_assets,
         clan_save_assets::{
-            self, CLAN_CAPACITY as CAPACITY, DISPATCH_INDICES, DISPATCH_POINTERS, MENU_LIST,
+            self, CLAN_CAPACITY as CAPACITY, DISPATCH_POINTERS, MENU_LIST,
             ROSTER_ALIAS as ROSTER, SAVE_BUFFER as TRANSFER,
         },
     },
@@ -87,20 +87,21 @@ fn run_prefix_for(machine: &mut Machine, entry: u32, stop: u32, regs: &[(usize, 
     );
 }
 
-fn check_dispatch_context(machine: &mut Machine, last: u32) {
+fn check_dispatch_context(machine: &mut Machine, last: u32, capacity: u32) {
     const CONTEXT_PTR: u32 = 0x0200_f448;
     const CONTEXT: u32 = 0x0202_c000;
     machine.bus.write32(CONTEXT_PTR, CONTEXT);
+    let dispatch_indices = clan_save_assets::dispatch_indices(capacity);
     let guards = [
         (CONTEXT + 0x1248, 0xf135_7bd9),
         (CONTEXT + 0x14b4, 0x7d8f_b361),
-        (DISPATCH_POINTERS + CAPACITY * 4, 0x12d4_56ab),
-        (DISPATCH_INDICES + CAPACITY.next_multiple_of(4), 0x59ef_6ef3),
+        (DISPATCH_POINTERS + capacity * 4, 0x12d4_56ab),
+        (dispatch_indices + capacity.next_multiple_of(4), 0x59ef_6ef3),
     ];
     for (address, value) in guards {
         machine.bus.write32(address, value);
     }
-    let tail = DISPATCH_POINTERS + (CAPACITY - 1) * 4;
+    let tail = DISPATCH_POINTERS + (capacity - 1) * 4;
     machine.bus.write32(tail, 0x1726_abc5);
     run_prefix(
         machine,
@@ -119,7 +120,7 @@ fn check_dispatch_context(machine: &mut Machine, last: u32) {
         (0x0806_050a, 0x0806_0522, &[(9, 0)][..]),
     ] {
         run_prefix(machine, entry, stop, registers);
-        assert_eq!(u32::from(machine.bus.read8(CONTEXT + 0x11a8)), CAPACITY - 1);
+        assert_eq!(u32::from(machine.bus.read8(CONTEXT + 0x11a8)), capacity - 1);
         assert_eq!(machine.bus.read32(tail - 4), last);
         for (address, value) in guards {
             assert_eq!(machine.bus.read32(address), value);
@@ -129,13 +130,13 @@ fn check_dispatch_context(machine: &mut Machine, last: u32) {
         machine,
         0x0806_0ae4,
         0x0806_0af8,
-        &[(0, CAPACITY - 2), (4, CONTEXT_PTR)],
+        &[(0, capacity - 2), (4, CONTEXT_PTR)],
     );
     assert_eq!(machine.bus.read32(CONTEXT + 0x1454), last);
     run_prefix(machine, 0x0806_0ee8, 0x0806_0ef4, &[(4, CONTEXT_PTR)]);
-    assert_eq!(machine.cpu.regs[..2], [DISPATCH_POINTERS, CAPACITY - 1]);
+    assert_eq!(machine.cpu.regs[..2], [DISPATCH_POINTERS, capacity - 1]);
     println!(
-        "Both mission dispatch callers selected the 27th unit without changing adjacent fields"
+        "Both mission dispatch callers selected the last clan member without changing adjacent fields"
     );
 }
 
@@ -410,6 +411,109 @@ fn fifty_pack(rom: &[u8], build: impl FnOnce(&str, &mut Extension) -> Result<Vec
     let digest: [u8; 32] = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
     let segments = build(hash, &mut Extension::default()).unwrap();
     Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap())
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_fifty_member_readers_reach_the_last_slot() {
+    use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    let capacity = NEXT_CLAN_CAPACITY;
+    let last = ROSTER + (capacity - 1) * SLOT_STRIDE;
+    let starter = read(&mut machine, ROSTER, SLOT_STRIDE);
+    let inventory = read(&mut machine, BAG, 0x624);
+    for slot in 0..capacity {
+        let address = ROSTER + slot * SLOT_STRIDE;
+        put(&mut machine, address, &starter);
+        machine.bus.write8(address + 4, if slot == 0 { 2 } else { 1 });
+        machine.bus.write16(address + 0x28, 0);
+    }
+
+    const MEMBERSHIP: u32 = 0x0813_5830;
+    for address in [CLAN_UNITS, CLAN_UNITS + 23 * SLOT_STRIDE, ROSTER, last] {
+        assert_eq!(call(&mut machine, MEMBERSHIP, [address, 0, 0], 4_000), 1);
+    }
+    for address in [BAG, OTHER_UNITS, last + SLOT_STRIDE, last + 4] {
+        assert_eq!(call(&mut machine, MEMBERSHIP, [address, 0, 0], 4_000), 0);
+    }
+    const FLAGS_READER: u32 = 0x080d_0670;
+    assert_eq!(call(&mut machine, FLAGS_READER, [0; 3], 4_000), 0);
+    machine.bus.write8(last + 0xf0, 0);
+    machine.bus.write16(last + 0x28, 8);
+    assert_eq!(call(&mut machine, FLAGS_READER, [0; 3], 4_000), 1);
+    machine.bus.write16(last + 0x28, 0);
+
+    const DISMISS_CONTEXT: u32 = 0x0202_c000;
+    machine.bus.write32(0x0200_f450, DISMISS_CONTEXT);
+    for (chosen, expected) in [(last, last), (CLAN_UNITS, ROSTER)] {
+        machine.bus.write32(DISMISS_CONTEXT + 0x60, chosen);
+        for (mode, stop) in [(0, 0x0806_4246), (1, 0x0806_427a)] {
+            run_prefix(&mut machine, 0x0806_4204, stop, &[(0, mode)]);
+            assert_eq!(machine.cpu.regs[7], expected);
+        }
+    }
+
+    machine.bus.write16(last + 0xd0, 0x1234);
+    machine.bus.write16(last + 0xd4, 0x5678);
+    call(&mut machine, 0x0809_e068, [CLAN_UNITS, CLAN_SLOTS, 0], 1_000_000);
+    assert_eq!(machine.bus.read16(last + 0xd0), 0);
+    assert_eq!(machine.bus.read16(last + 0xd4), 0);
+
+    let expected: Vec<_> = (0..capacity as u8).collect();
+    put(&mut machine, LIST + capacity, &[0x71; 16]);
+    for mode in [0, 1, 2, 3, 4, 5, 6, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86] {
+        call(&mut machine, ORDERED_ROSTER, [mode, LIST, 0], 350_000);
+        let mut order = read(&mut machine, LIST, capacity);
+        order.sort_unstable();
+        assert_eq!(order, expected, "sort mode {mode}");
+        assert_eq!(read(&mut machine, LIST + capacity, 16), [0x71; 16]);
+    }
+    machine.bus.write8(0x0200_20e4, 0x80);
+    check_dispatch_context(&mut machine, last, capacity);
+
+    for (entry, stop) in [
+        (0x0807_91f4, 0x0807_9212),
+        (0x0807_a56a, 0x0807_a588),
+        (0x0807_aa86, 0x0807_aaa4),
+        (0x0807_b41e, 0x0807_b43c),
+    ] {
+        run_prefix(&mut machine, entry, stop, &[]);
+        assert_eq!(machine.cpu.regs[3], capacity, "occupancy loop {entry:08x}");
+    }
+
+    machine.bus.write32(0x0200_20d0, 0);
+    machine.bus.write16(0x0200_20dc, 182);
+    machine.bus.write16(last + 0x16, 182);
+    run_prefix(&mut machine, 0x0801_9fbc, 0x0801_a01c, &[(0, 0)]);
+    assert_eq!(machine.cpu.regs[3], last);
+    assert_eq!(machine.cpu.regs[4], capacity - 1);
+    assert_eq!(machine.cpu.regs[5], 0x0200_20d0);
+
+    for address in [last, OTHER_UNITS, OTHER_UNITS + 12 * SLOT_STRIDE] {
+        machine.bus.write8(address + 0x104, 0x71);
+    }
+    run_prefix(&mut machine, 0x0802_ee96, 0x0802_eed6, &[]);
+    assert_eq!(machine.bus.read8(last + 0x104), 0xff);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 0x104), 0xff);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 12 * SLOT_STRIDE + 0x104), 0x71);
+    machine.bus.write8(last + 0x104, 5);
+    machine.bus.write16(last + 0x28, 0x80);
+    machine.bus.write8(DESC, 5);
+    run_prefix(&mut machine, 0x0802_f15e, 0x0802_f1b6, &[(5, DESC)]);
+    assert_eq!(machine.cpu.regs[2], last);
+    machine.bus.write8(0x0200_3c3c, 0x55);
+    machine.bus.write8(0x0200_3c3d, 0);
+    run_prefix(&mut machine, 0x0803_1324, 0x0803_136a, &[(0, 0)]);
+    assert_eq!(machine.cpu.regs[4], last);
+    assert_eq!(machine.bus.read16(0x0803_13d0), 0x2817);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
 }
 
 #[test]
@@ -1079,7 +1183,7 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
         guards[..16]
     );
     println!("All 14 ordering choices and the dispatch candidate list reached the extra slots");
-    check_dispatch_context(&mut machine, place(CAPACITY - 1));
+    check_dispatch_context(&mut machine, place(CAPACITY - 1), CAPACITY);
 
     // The guest calls the usual save path; the wrapper stages the extra rows.
     let old_range = read(&mut machine, ROSTER, CLAN_SLOTS * SLOT_STRIDE);

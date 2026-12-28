@@ -24,6 +24,7 @@ pub mod cond {
     pub const CC: u16 = 3;
     pub const HI: u16 = 8;
     pub const LS: u16 = 9;
+    pub const LE: u16 = 13;
 }
 
 #[derive(Default)]
