@@ -293,10 +293,10 @@ function animNote(a) {
 
 // ------------------------------------------------------------------ texts
 
-const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-// What {insert:N}, {icon:N} and unnamed commands mean, from data/texts.json ("markup"); a '?' marks a guess.
-let textMeanings = { insert: {}, icon: {}, commands: {} };
-const GLYPHS = { lbrace: '{', rbrace: '}', square_left: '◧', square_right: '◨', small2: '²', small3: '³', small4: '⁴', small5: '⁵' };
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// The codes in braces, from data/texts.json ("markup", a copy of ffta2/opcodes.json): name -> byte, comment, values.
+let textCodes = {};
+const codeTitle = (all, c) => `${all}${c ? `  (byte ${c.byte}): ${c.comment}` : ': not known yet'}`;
 
 // Markup of ffta2-text-1 (and ffta-text-1) as boxes: {more}, {wait} or {hold}, then {clear}, end a page.
 function textBoxes(text, find) {
@@ -320,22 +320,24 @@ function markup(body, find) {
   // A choice: {choice:N} then answers each ended by {option}.
   const choice = body.match(/^([\s\S]*?)\{choice(?::(\d+))?\}([\s\S]*)$/);
   if (choice) {
-    const answers = choice[3].split('{option}');
+    // value / 16 + 2 answers; value % 16 is 0 or the answer picked by default (see opcodes.json).
+    const answers = choice[3].split('{option}'), value = Number(choice[2] || 0), picked = value % 16;
     const rest = answers.pop();
-    return markup(choice[1], find) + mark(`choice${choice[2] ? ' ' + choice[2] : ''}`, `{choice:${choice[2] || 0}}: answers follow`)
-      + `<ul class="options">${answers.map(a => `<li>${markup(a, find)}</li>`).join('')}</ul>` + markup(rest, find);
+    return markup(choice[1], find) + mark(`choice${value ? ' ' + value : ''}`, codeTitle(`{choice:${value}}`, textCodes.choice))
+      + `<ul class="options">${answers.map((a, i) => `<li${picked && i === picked ? ' class="default" title="picked by default?"' : ''}>${markup(a, find)}</li>`).join('')}</ul>`
+      + markup(rest, find);
   }
   let out = esc(body).replace(/\{([a-z_0-9]+)(?::([0-9a-f]+))?\}/g, (all, name, value) => {
-    if (name in GLYPHS) return GLYPHS[name];
-    if (name === 'clear') return mark('⌫', '{clear}: empty the box', false);
-    if (name === 'skip') return `<span title="${all}" style="display:inline-block;width:${Number(value || 0)}px"></span>`;
+    const c = textCodes[name];
+    if (c && c.shows) return `<span title="${esc(codeTitle(all, c))}">${esc(c.shows)}</span>`;
+    if (name === 'clear') return mark('⌫', codeTitle(all, c), false);
+    if (name === 'skip') return `<span title="${esc(codeTitle(all, c))}" style="display:inline-block;width:${Number(value || 0)}px"></span>`;
     if (name === 'insert' || name === 'icon') {
-      const n = Number(value || 0), what = textMeanings[name][n];
+      const n = Number(value || 0), what = c && c.values && c.values[n];
       const label = what ? (name === 'icon' ? `[${what}]` : `‹${what}›`) : `${name} ${n}`;
-      return mark(label, `${all}${what ? '' : ': not known yet'}`, !!what && !what.endsWith('?'));
+      return mark(label, `${all}: ${what || 'this value is not known yet'}\n${codeTitle(name, c)}`, !!what && !what.endsWith('?'));
     }
-    const what = textMeanings.commands[name];
-    return mark(what ? `${name}${value ? ' ' + value : ''}` : all.slice(1, -1), what ? `${all}: ${what}` : `${all}: not known yet`, false);
+    return mark(all.slice(1, -1), codeTitle(all, c), false);
   });
   if (!find) return out;
   const pattern = new RegExp(esc(find).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
@@ -380,7 +382,7 @@ class Pane {
     const [sprites, portraits, mapsJson, rom, palettes, texts] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json'].map(path => getJson(folder, path)));
     this.texts = texts ? texts.tables : {};
-    if (texts && texts.markup) textMeanings = texts.markup;
+    if (texts && texts.markup && texts.markup.codes) textCodes = texts.markup.codes;
     this.textTables = new Map();
     const locale = this.q('.text-locale');
     locale.innerHTML = '';

@@ -231,6 +231,19 @@ class TextTest(unittest.TestCase):
         self.assertEqual(text.encode('{skip:12}A{c6:ff}{hold}{clear}'), data)
         self.assertIn(4, text.MEANINGS['icon'])
 
+    def test_opcodes_file(self):
+        # Every code of opcodes.json has a comment and its own byte, and comes back as itself.
+        codes = text.OPCODES['codes']
+        self.assertEqual(len({c['byte'] for c in codes.values()}), len(codes))
+        for name, c in codes.items():
+            self.assertTrue(c['comment'], name)
+            byte = int(c['byte'], 16)
+            # A string ends with 00, or with {clear}, whose value 00 ends it.
+            data = bytes([byte, 0]) if byte < 0xC0 or name == 'clear' else bytes([byte, 0, 0])
+            self.assertEqual(text.decode(data), '{%s}' % name)
+            self.assertEqual(text.encode('{%s}' % name), data)
+        self.assertEqual(text.MEANINGS['icon'][17], 'Fire')
+
     def test_lines(self):
         self.assertEqual(text.lines_of('a\nb\nc{more}{clear}d{wait}{clear}'), 3)
         self.assertEqual(text.lines_of('Go?\n{choice:1}Yes{option}No{option}{clear}'), 3)

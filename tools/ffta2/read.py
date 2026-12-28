@@ -209,7 +209,7 @@ def read_texts(rom, out, log):
                     index[kind] = text.index_entry(kind.capitalize(), list(value['entries'].values()))
         counts[locale] = n
     write_json(out / 'data' / 'texts.json', {'schema': 'ffta2-texts-1', 'locales': list(counts),
-                                                  'markup': text.MEANINGS, 'tables': index})
+                                                  'markup': text.OPCODES, 'tables': index})
     log('texts: %s' % ', '.join('%s %d' % kv for kv in counts.items()))
     return {'texts': counts, 'failed': failed}
 

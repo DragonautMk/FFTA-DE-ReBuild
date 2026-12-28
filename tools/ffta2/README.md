@@ -78,12 +78,15 @@ keep everything else so that nothing is lost:
 
 - **Texts.** The European ROM has English, German, Spanish and French (`en`, `de`, `es`, `fr`). One byte is one
   character; the markup is FFTA's where FFTA2 does the same: a newline is `\n`, `{more}{clear}` separates the
-  pages of a message and `{wait}{clear}` ends it. `{choice:N}` starts answers, each ended by `{option}`;
+  pages of a message and `{wait}{clear}` ends it. `{choice:N}` starts answers, each ended by `{option}` (N / 16 + 2 answers; N % 16 the default one);
   `{insert:N}` puts in a name or number, `{icon:N}` a button or element icon, `{hold}` leaves the box until
   the game closes it, `{skip:N}` moves N pixels right. What each `insert` and `icon` number shows was read
-  from the texts that use them and is listed in `data/texts.json` (`markup`); a `?` marks a guess. Commands
-  not understood yet are written by number: `{ce:N}` (0 to 3, at the start of a page in dialogue: maybe the
-  speaker's expression) and `{c6:ff}` (three times, in a diary). All 132,792 texts of the four languages give the
+  from the texts that use them. Commands not understood yet are written by number: `{ce:N}` (0 to 3, at the
+  start of a page in dialogue: maybe the speaker's expression) and `{c6:ff}` (three times, in a diary).
+  **[`ffta2/opcodes.json`](ffta2/opcodes.json)** lists every code in braces with its byte, how its value is
+  written, how often it is used and a comment, and what each `insert` and `icon` value shows (a `?` marks a
+  guess). The reader, the writer and the viewer all take the codes from it, and `data/texts.json` carries a copy
+  (`markup`); to name a code, edit that one file. All 132,792 texts of the four languages give the
   same bytes back. `lines`, the height the game gives a box, is only kept where it differs from what the text
   needs (6 texts); `box_lines` false marks tables without it. The titles of the `strings` tables are those of
   Rurusachi's FFTA2 Editor; empty where nobody knows yet.
