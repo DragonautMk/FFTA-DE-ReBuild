@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-texts",
+  "title": "FFTA2 tools: read all texts in four languages and show them as text boxes",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "read.py reads FFTA2's texts into raw/text/<lang>/ (schema ffta2-text-1): the 47 tables of names, descriptions and menus (strings/NN.json, titled as Rurusachi's FFTA2 Editor names them), the texts of quests, rumors and notices, and the dialogue of each event (events/NNNN.json), for English, German, Spanish and French. The markup follows FFTA's ffta-text-1 where the command does the same ({more}{clear}, {wait}{clear}, newline); choices, inserted names and button icons have names, other commands are kept by number. data/texts.json lists the tables for the viewer, which gets a Texts kind: each entry as the boxes the game draws, one per page, choices as lists, a language selector, search, and two languages side by side with Compare."
+  ],
+  "validation": [
+    "All 132,792 texts of the four languages (33,198 each) give the same bytes back from their markup; no byte is outside the character set. The stored line count of a box differs from what the text needs in 6 texts, which keep it. A missing language number can land on another file's place in the archive, so a language is only taken when its file counts match English's. Checked in Edge: event 0034 in English beside German, the pub's quest choice. New tests in scripts/tests/test_ffta2_reader.py; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "Who speaks a line and in which order lines are shown is in the event scripts, which are not read. The meaning of {ce:N}, {c9}, {c6:N} and {cd:N} is unknown; several string tables have no title yet."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/text.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

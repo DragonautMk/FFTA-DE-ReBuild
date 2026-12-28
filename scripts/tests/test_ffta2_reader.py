@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import png  # noqa: E402
+from ffta2 import png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -212,6 +212,38 @@ class MapTest(unittest.TestCase):
     def test_control(self):
         data = b'MapCtrl '.ljust(20, b'\0') + struct.pack('<HBB', 3006, 1, 2) + bytes(16)
         self.assertEqual(control(data), [{'number': 3006, 'textures': 1, 'palettes': 2, 'rest': '00' * 16}])
+
+
+class TextTest(unittest.TestCase):
+    def test_markup_both_ways(self):
+        # "Hi" newline "Al", a page, a choice of two answers, an inserted name, a literal brace, end of message.
+        data = bytes([0x09, 0x24, 0xC0, 0, 0x02, 0x27, 0xC3, 0, 0xC1, 0, 0xC7, 18, 0x1A, 0xC8, 0, 0x0F, 0xC8, 0,
+                      0xCA, 3, 0x8A, 0xCE, 2, 0xC2, 0, 0xC1, 0])
+        markup = 'Hi\nAl{more}{clear}{choice:18}Y{option}N{option}{insert:3}{lbrace}{ce:02}{wait}{clear}'
+        self.assertEqual(text.decode(data), markup)
+        self.assertEqual(text.encode(markup), data)
+        # A name ends with 00 instead.
+        self.assertEqual(text.decode(bytes([0x14, 0x30, 0])), 'Su')
+        self.assertEqual(text.encode('Su'), bytes([0x14, 0x30, 0]))
+
+    def test_lines(self):
+        self.assertEqual(text.lines_of('a\nb\nc{more}{clear}d{wait}{clear}'), 3)
+        self.assertEqual(text.lines_of('Go?\n{choice:1}Yes{option}No{option}{clear}'), 3)
+
+    def test_table_and_single(self):
+        strings = [text.encode('Sword'), text.encode('Ok{wait}{clear}')]
+        head, body = struct.pack('<H', 2), b''
+        offset = 2 + 10 * 2
+        for s in strings:
+            head += struct.pack('<IIH', len(s), offset + len(body), 1)
+            body += s
+        self.assertEqual(text.read_table(head + body), [('Sword', 1), ('Ok{wait}{clear}', 1)])
+        single = struct.pack('<HHIIH', 0, 1, len(strings[1]), 12, 1) + strings[1]
+        self.assertEqual(text.read_single(single), ('Ok{wait}{clear}', 1, [0, 1, 12]))
+        value = text.table_json('en', 'strings/11', 'Item names', [('Sword', 0), ('Axe', 0)])
+        self.assertEqual(value['entries'], {'0000': 'Sword', '0001': 'Axe'})
+        self.assertFalse(value['box_lines'])
+        self.assertEqual(text.index_entry('', ['AAAA', 'Hello {insert:1}\nthere']), {'entries': 2, 'first': 'Hello there'})
 
 
 if __name__ == '__main__':

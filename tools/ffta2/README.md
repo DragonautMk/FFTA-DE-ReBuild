@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
@@ -36,6 +36,10 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/maps.json` | `ffta2-maps-1` | For each map: its number in the game, picture `size` and `position`, `panels`, `heights`, and the other bytes of each panel |
 | `data/maps/NNNN.json` | `ffta2-map-1` | Pieces, palettes and the remaining sections of one map |
 | `data/portraits.json` | `ffta2-portraits-1` | For each face: `size`, `colors_used`, and the `pieces` of the packed texture it is put together from |
+| `text/<lang>/strings/NN.json` | `ffta2-text-1` | The 47 tables of names, descriptions and menu texts, such as `00` characters, `01` jobs, `03` abilities, `11` items |
+| `text/<lang>/quests.json`, `rumors.json`, `notices.json` | `ffta2-text-1` | The text of each quest, rumor and notice, by its number |
+| `text/<lang>/events/NNNN.json` | `ffta2-text-1` | The dialogue of each event, in the order the event numbers its lines |
+| `data/texts.json` | `ffta2-texts-1` | The languages, and the title, size and first words of each table |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -71,6 +75,15 @@ keep everything else so that nothing is lost:
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
   height `h` is at `(512 + 16(x - y), 256 - 8h + 8(x + y))` in map coordinates, where `position` is the
   picture's top left: the pieces of each panel start there. Map numbers are the game's (`3006` is Adventurer's Rest).
+
+- **Texts.** The European ROM has English, German, Spanish and French (`en`, `de`, `es`, `fr`). One byte is one
+  character; the markup is FFTA's where FFTA2 does the same: a newline is `\n`, `{more}{clear}` separates the
+  pages of a message and `{wait}{clear}` ends it. `{choice:N}` starts answers, each ended by `{option}`;
+  `{insert:N}` puts in a name or number, `{icon:N}` a button. Commands not understood yet are written by
+  number, such as `{ce:02}` (before a box, 0 to 3) or `{c9}`. All 132,792 texts of the four languages give the
+  same bytes back. `lines`, the height the game gives a box, is only kept where it differs from what the text
+  needs (6 texts); `box_lines` false marks tables without it. The titles of the `strings` tables are those of
+  Rurusachi's FFTA2 Editor; empty where nobody knows yet.
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
@@ -128,8 +141,12 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits or maps. Maps are shown whole, as wide as the pane (**Zoom** `fit`), with
-  their heights on the picture; **Grid at** moves the grid.
+- **Kind** switches to portraits, maps or texts.
+- **Texts** shows each entry as the boxes the game draws, one per page, with choices as lists and marks for
+  inserted names and buttons. **Language** picks one of the ROM's; with **Compare** two languages stand side
+  by side. **Find** searches the table, **Markup** shows the text as it is in the file.
+- Maps are shown whole, as wide as the pane (**Zoom** `fit`), with their heights on the picture; **Grid at**
+  moves the grid.
 - FFTA2 maps are drawn from their pieces, which split into FFTA's two layers: a piece goes to the **front
   layer** if it would cover a unit standing on a panel behind it. **Show** draws one layer, **Colour** marks
   the front layer, the depth of the panels or the groups, and a click moves a piece to the other layer.
@@ -138,7 +155,7 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
-`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (each also as `left_…` or `right_…`) opens folders by address; with `right` the two are side by side. Browsers allow this
+`index.html?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits` (texts: `kind=texts&sprite=events/0034&lang=de`) (each also as `left_…` or `right_…`) opens folders by address; with `right` the two are side by side. Browsers allow this
 through a local web server, or for `file://` addresses when started with `--allow-file-access-from-files`.
 
 ## To do
@@ -157,11 +174,13 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Layers:** keep the pieces moved by hand, and pass the two layers to the converter.
 - **Events:** which groups a battle shows at the start and when doors open is likely in the battle and event
   scripts, which are not read yet.
-- **Not read yet:** texts, game data (jobs, abilities, items), events, music; the map sections TEX, PLTT, BACK
+- **Texts:** who speaks each line of an event, and in which order, is in the event scripts: with them, an
+  event can be shown as a conversation or a flow.
+- **Not read yet:** game data (jobs, abilities, items, missions), events, music; the map sections TEX, PLTT, BACK
   and CLIP and the FX pieces.
 
 ## Credits
 
-The ROM layouts (archive, unit sprites) follow Rurusachi's
-[FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor) (MIT). Final Fantasy Tactics A2 and its content
+The ROM layouts (archive, unit sprites, texts) and the character set of `ffta2/text.py` follow Rurusachi's
+[FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor) (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content
 belong to Square Enix.

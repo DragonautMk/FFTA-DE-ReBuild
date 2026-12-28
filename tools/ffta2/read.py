@@ -14,6 +14,9 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/maps.json               schema ffta2-maps-1: size, heights and panels of each battle map
     raw/data/maps/NNNN.json          schema ffta2-map-1: pieces, animations, palettes and other sections of a map
     raw/graphics/maps/NNNN.png       each map put together; NNNN_texture.png the texture it is cut from
+    raw/data/texts.json              schema ffta2-texts-1: languages, and title, size and first words of each table
+    raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
+                                     quests.json, rumors.json, notices.json, events/NNNN.json (dialogue)
 
 It is not a mod: FFTA cannot show it as it is. Nothing of the ROM goes into the repository (see .gitignore).
 Only the Python standard library is needed.
@@ -27,8 +30,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import faces, maps, png  # noqa: E402
-from ffta2.rom import Rom  # noqa: E402
+from ffta2 import faces, maps, png, text  # noqa: E402
+from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
 READER_VERSION = 1
@@ -151,6 +154,65 @@ def read_maps(rom, out, log):
     return {'maps': len(entries), 'failed': failed}
 
 
+def read_texts(rom, out, log):
+    counts, failed, index = {}, {}, {}
+    sizes = {}
+    for number, locale in enumerate(text.LOCALES):
+        files = {}
+        for kind, (idx, pak) in text.PACKS.items():
+            try:
+                found = idx_pak(rom.archive.get(idx % number), rom.archive.get(pak % number))
+            except (KeyError, ValueError, struct.error):
+                found = None
+            # A name that is not in the ROM can land on another file's place: the count must match English.
+            if found is None or sizes.setdefault(kind, len(found)) != len(found):
+                continue
+            files[kind] = found
+        if not files:
+            continue
+        folder = out / 'text' / locale
+        n = 0
+        first = number == 0
+        for kind, found in files.items():
+            single = {}
+            for k, data in enumerate(found):
+                if not data:
+                    continue
+                try:
+                    if kind in text.SINGLE:
+                        t, lines, head = text.read_single(data)
+                        single['%04d' % k] = (t, lines, head)
+                        n += 1
+                        continue
+                    items = text.read_table(data)
+                except (ValueError, IndexError, struct.error) as error:
+                    failed['%s/%s/%d' % (locale, kind, k)] = str(error)
+                    continue
+                name = '%02d' % k if kind == 'strings' else '%04d' % k
+                title = text.STRING_TABLES[k] if kind == 'strings' and k < len(text.STRING_TABLES) else ''
+                write_json(folder / kind / (name + '.json'), text.table_json(locale, '%s/%s' % (kind, name), title, items))
+                n += len(items)
+                if first:
+                    index['%s/%s' % (kind, name)] = text.index_entry(title, [t for t, _ in items])
+            if single:
+                value = text.table_json(locale, kind, '', [(t, lines) for t, lines, _ in single.values()])
+                value['entries'] = {k: t for k, (t, _, _) in single.items()}
+                odd = {k: lines for k, (t, lines, _) in single.items() if lines != max(1, text.lines_of(t))}
+                value.pop('lines', None)
+                if odd:
+                    value['lines'] = odd
+                heads = {k: head for k, (_, _, head) in single.items() if head != [0, 1, 12]}
+                if heads:
+                    value['heads'] = heads
+                write_json(folder / (kind + '.json'), value)
+                if first:
+                    index[kind] = text.index_entry(kind.capitalize(), list(value['entries'].values()))
+        counts[locale] = n
+    write_json(out / 'data' / 'texts.json', {'schema': 'ffta2-texts-1', 'locales': list(counts), 'tables': index})
+    log('texts: %s' % ', '.join('%s %d' % kv for kv in counts.items()))
+    return {'texts': counts, 'failed': failed}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -162,7 +224,7 @@ def main(argv=None):
     rom = Rom(data)
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
-                'maps': read_maps(rom, args.out, print)}
+                'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},
