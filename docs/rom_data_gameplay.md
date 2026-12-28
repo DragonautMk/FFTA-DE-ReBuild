@@ -8499,6 +8499,22 @@ pointers for stock and guest records. The scripted battle paths at
 search the clan in slot order for the marked member, and clear the pending
 flags. These paths cover the 50-slot roster and keep the guest bank separate.
 
+Ordinary battle deployment allocates a separate candidate list. The original
+context stores pointers starting at +0x0C, with menu state beginning at +0x9C.
+The experimental 50-member selector allocates 0x3A4 bytes and stores the list
+at +0x2AC, referenced through the word at +0x0C. The constructor still uses the
+original eligibility filter and roster order. It retains the alias while
+comparing sort keys and publishes original addresses for stock members before
+the menu calls the battle-object builder. Overflow candidates keep their
+workspace addresses. Existing selection and placement state keeps its offsets.
+
+For scripted battle exits, `081293F0` removes occupied units with flag
+0x100 and records the result at `02003C24`. It now walks the 50-member
+alias while keeping that result word in ordinary EWRAM. Its caller then
+uses `0802F020` to count qualifying clan units for each result entry.
+Only the inner roster scan expands. The outer result list at `02003C3C`
+still has 24 entries.
+
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
 an ordinary slot and 0x3CA8 bytes for suspend. The extended transfer preserves

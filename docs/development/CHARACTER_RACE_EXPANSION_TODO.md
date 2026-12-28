@@ -34,84 +34,84 @@ development phase. Native Windows remains unverified.
 ## CHAR-1: new character definitions
 
 - [x] Inspect the [Vaan/Penelo mod](https://github.com/KilianDargel/ffta-sky-pirate-vaan)
-  without modifying it. Its README and `data/characters.json` identify
-  character IDs 0076 and 0093, sprites 0058 and 0055, portraits 0100 and
-  0067, and recruit list `quin` as replacements. Its current Vaan recruit is
-  a generic Thief; enabling new definitions alone does not migrate that mod.
+      without modifying it. Its README and `data/characters.json` identify
+      character IDs 0076 and 0093, sprites 0058 and 0055, portraits 0100 and
+      0067, and recruit list `quin` as replacements. Its current Vaan recruit is
+      a generic Thief; enabling new definitions alone does not migrate that mod.
 - [ ] Inventory original character ID widths, reserved/sentinel values and all
-  readers/writers in events, recruitment, battle, graphics and dialogue.
-  Prove the supported region and safe expansion boundary before using IDs.
+      readers/writers in events, recruitment, battle, graphics and dialogue.
+      Prove the supported region and safe expansion boundary before using IDs.
   - [x] On the exact EUR ROM, a temporary pack redirects the 11 authenticated
-    table literals to an extension containing original rows and synthetic IDs
-    95 and 96. The interpreter reads five getter results for IDs 2, 94, 95
-    and 96 and reaches the initializer prefix for the two added IDs with and
-    without a job override; memory guards pass. The getter cases also pass with
-    native translation and interpreter fallback (34 native block dispatches).
-    This does not establish a global ID range, native construction, full
-    initialization or save support.
-    [Test](../../crates/recomp/src/rom_data/metadata14_tests.rs).
+        table literals to an extension containing original rows and synthetic IDs
+        95 and 96. The interpreter reads five getter results for IDs 2, 94, 95
+        and 96 and reaches the initializer prefix for the two added IDs with and
+        without a job override; memory guards pass. The getter cases also pass with
+        native translation and interpreter fallback (34 native block dispatches).
+        This does not establish a global ID range, native construction, full
+        initialization or save support.
+        [Test](../../crates/recomp/src/rom_data/metadata14_tests.rs).
   - [ ] Cover three further EUR base-pointer uses found after that probe:
-    `08073C3A` (palette fields), `0808AAB8` (job byte), and `0812983A`
-    (portrait fields). Their literal loads and original target are authenticated;
-    interpreter paths with seeded entry conditions pass for IDs 2, 94, 95 and
-    96 when all 14 literals are redirected. The portrait selector accepts
-    2–128 at its checked branch; tests cover 1, 2, 128 and 129. Actual scene
-    reachability and complete routines remain unverified. A separate Linux
-    harness observed native redirected pointer and indexed reads for palette and
-    job, plus the job store, for the four IDs on fresh machines
-    (`char-table-callback-isolation-g_ghfh5f`); the integrated regression also
-    passed (`char-table-native-isolated-wnw8bc41`). Native portrait execution
-    and event-adjacent fallback remain unverified.
+        `08073C3A` (palette fields), `0808AAB8` (job byte), and `0812983A`
+        (portrait fields). Their literal loads and original target are authenticated;
+        interpreter paths with seeded entry conditions pass for IDs 2, 94, 95 and
+        96 when all 14 literals are redirected. The portrait selector accepts
+        2–128 at its checked branch; tests cover 1, 2, 128 and 129. Actual scene
+        reachability and complete routines remain unverified. A separate Linux
+        harness observed native redirected pointer and indexed reads for palette and
+        job, plus the job store, for the four IDs on fresh machines
+        (`char-table-callback-isolation-g_ghfh5f`); the integrated regression also
+        passed (`char-table-native-isolated-wnw8bc41`). Native portrait execution
+        and event-adjacent fallback remain unverified.
 - [ ] Define a namespaced character identity and allocation contract using the
-  shared [mod dependency and ID checklist](MOD_ID_CHECKLIST.md): collisions,
-  explicit overrides, references, selected options, exhaustion and updates.
-  Review the API level and catalog together; do not silently reuse frozen names.
+      shared [mod dependency and ID checklist](MOD_ID_CHECKLIST.md): collisions,
+      explicit overrides, references, selected options, exhaustion and updates.
+      Review the API level and catalog together; do not silently reuse frozen names.
   - [x] Define fixed claims and qualified battle references in
-    [mod API 6](../asset_pack.md#additional-characters). Keep the original mod
-    and stable key through direct overrides.
+        [mod API 6](../asset_pack.md#additional-characters). Keep the original mod
+        and stable key through direct overrides.
   - [x] Synchronize the local mod catalog with API 6, including the file
-    and qualified reference checks. Catalog publication remains open.
+        and qualified reference checks. Catalog publication remains open.
   - [x] Asset packs can carry each added row's owning mod and stable local key.
-    The pack decoder rejects duplicate IDs and identities, and snapshots
-    distinguish changed owners or keys; old pack versions remain readable
-    (`char-owner-pack-xbyo6_hg`). The EUR reader probe also passed using a
-    version 3 pack with both the relocated rows and their identities
-    (`char-table-owner-integrated-lr6m_c17`).
+        The pack decoder rejects duplicate IDs and identities, and snapshots
+        distinguish changed owners or keys; old pack versions remain readable
+        (`char-owner-pack-xbyo6_hg`). The EUR reader probe also passed using a
+        version 3 pack with both the relocated rows and their identities
+        (`char-table-owner-integrated-lr6m_c17`).
 - [ ] Implement creation and runtime access beyond the original table without
-  overwriting existing characters; include names, jobs, portraits, sprites,
-  palettes and references from supported events and encounters.
+      overwriting existing characters; include names, jobs, portraits, sprites,
+      palettes and references from supported events and encounters.
   - [x] Add a low-level EUR relocation builder that preserves provided edits
-    to original rows, fills unused gaps, and redirects the 14 probed literals.
-    Synthetic bounds/offset tests and the original reader probe passed
-    (`char-table-builder-qbbodft8`).
+        to original rows, fills unused gaps, and redirects the 14 probed literals.
+        Synthetic bounds/offset tests and the original reader probe passed
+        (`char-table-builder-qbbodft8`).
   - [x] Connect declarations to relocated rows and story names, pack ownership
-    and battle templates. The original new-game routine appended IDs 95 and
-    128 alongside all six original members in the controlled interpreter run
-    (`char-original-starting-clan-dnp5b5zf`).
+        and battle templates. The original new-game routine appended IDs 95 and
+        128 alongside all six original members in the controlled interpreter run
+        (`char-original-starting-clan-dnp5b5zf`).
   - [ ] Extend event speakers and post-mission recruits. Those selectors retain
-    their original bounds. `data/recruits.json` uses a fixed set of story
-    names and the candidate kind distinguishes ordinary and story recruits.
+        their original bounds. `data/recruits.json` uses a fixed set of story
+        names and the candidate kind distinguishes ordinary and story recruits.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
-  Verify load order, collisions, disabled options and missing dependencies.
-  Start a new clan from the resulting pack in the original EUR interpreter
-  and check all six original members plus the two authored characters.
-  See the [change record][authored-characters].
+      Verify load order, collisions, disabled options and missing dependencies.
+      Start a new clan from the resulting pack in the original EUR interpreter
+      and check all six original members plus the two authored characters.
+      See the [change record][authored-characters].
 - [ ] Verify save and snapshot identity in real gameplay across load-order
-  changes, restart, update and removal, including wrong and missing owners.
+      changes, restart, update and removal, including wrong and missing owners.
   - [x] Add an isolated, save-byte-bound character identity journal. It
-    rejects changed, missing and renumbered identities, preserves unknown
-    provenance and recovers interrupted writes and copies. Eight synthetic
-    tests and seven existing item-journal tests passed in the release binary
-    (`char-save-owner-batch-q0qx96uu`); no actual saves were modified.
+        rejects changed, missing and renumbered identities, preserves unknown
+        provenance and recovers interrupted writes and copies. Eight synthetic
+        tests and seven existing item-journal tests passed in the release binary
+        (`char-save-owner-batch-q0qx96uu`); no actual saves were modified.
   - [x] Connect the shared journal to startup, autosave, exit, slot operations,
-    backup and restore. Verify byte-bound ownership and unknown-provenance
-    behavior in the release test binary. See the [change record][owned-saves].
+        backup and restore. Verify byte-bound ownership and unknown-provenance
+        behavior in the release test binary. See the [change record][owned-saves].
   - [x] Save the two added members through the original EUR Flash writer and
-    reload the resulting cartridge bytes into a fresh interpreter. Both IDs
-    and story names survive, including a custom locale in the name test
-    (`char-cartridge-roundtrip-6j8vt8xp`).
+        reload the resulting cartridge bytes into a fresh interpreter. Both IDs
+        and story names survive, including a custom locale in the name test
+        (`char-cartridge-roundtrip-6j8vt8xp`).
   - [ ] Verify the in-window save, slot and recovery paths with a generated
-    character mod on Wine and native Windows.
+        character mod on Wine and native Windows.
 
 [owned-saves]: ../changes/2026-12-27-character-mod-save-lifecycle.json
 [authored-characters]: ../changes/2026-12-27-add-authored-story-characters.json
@@ -119,85 +119,87 @@ development phase. Native Windows remains unverified.
 ## CHAR-2: more clan members
 
 - [ ] Map the original clan array, capacity checks and every affected reader,
-  writer, menu, recruitment, battle selection and save/restore path. Identify
-  the actual memory and storage limits before choosing a supported capacity.
-  Known consumers to include are the average-level routine `080CDAD8`, the
-  mission roster builder `0806349C`, and the host's missing-item cleanup in
-  `ffta_lost_items.rs`, which scans 24 unit records in the loaded save. These
-  are starting points, not an exhaustive reader inventory.
+      writer, menu, recruitment, battle selection and save/restore path. Identify
+      the actual memory and storage limits before choosing a supported capacity.
+      Known consumers to include are the average-level routine `080CDAD8`, the
+      mission roster builder `0806349C`, and the host's missing-item cleanup in
+      `ffta_lost_items.rs`, which scans 24 unit records in the loaded save. These
+      are starting points, not an exhaustive reader inventory.
   - [x] Locate the EUR cartridge roster loops. The writer at `0813F1D0`
-    converts 24 name pointers to indices before publication and rebinds them
-    afterward. The reader at `0813F588` also decodes exactly 24 roster
-    records. The save writer computes the checksum over a 0x2FC4-byte block for the
-    ordinary slots and a 0x3CA8-byte block for the suspend slot. Expanded
-    storage must preserve these existing ranges and the item bag.
+        converts 24 name pointers to indices before publication and rebinds them
+        afterward. The reader at `0813F588` also decodes exactly 24 roster
+        records. The save writer computes the checksum over a 0x2FC4-byte block for the
+        ordinary slots and a 0x3CA8-byte block for the suspend slot. Expanded
+        storage must preserve these existing ranges and the item bag.
   - [x] Relocate the main menu's list and both dispatch lists. Verify the
-    two original dispatch callers select the 27th unit and preserve the
-    adjacent context fields. See the [roster-reader record][clan-readers].
+        two original dispatch callers select the 27th unit and preserve the
+        adjacent context fields. See the [roster-reader record][clan-readers].
   - [x] Resize the filtered-menu, equipment and event-picker callers of
-    the common ordering routine. The original guest prefixes build their
-    expanded outputs with bounded allocations. See the [ordering record][clan-ordering].
+        the common ordering routine. The original guest prefixes build their
+        expanded outputs with bounded allocations. See the [ordering record][clan-ordering].
   - [x] Expand the Party screen's separate ordering list and display entries.
-    Verify its allocation, ordering and seventh-row reads in the
-    [Party record][clan-party].
+        Verify its allocation, ordering and seventh-row reads in the
+        [Party record][clan-party].
   - [x] Provide conflict-free Party icon tiles and verify navigation and
-    selection in the seventh row during a game. See [Party icons][party-icons].
+        selection in the seventh row during a game. See [Party icons][party-icons].
 - [ ] Design and implement expanded storage and iteration, including safe
-  migration and compatibility with ordinary saves and snapshots. Existing
-  24-member behavior must remain correct with the feature disabled.
+      migration and compatibility with ordinary saves and snapshots. Existing
+      24-member behavior must remain correct with the feature disabled.
   - [x] Verify the 27-member workspace, Flash transport, legacy slot import,
-    snapshot isolation, rejected damaged reads and preview behavior in the
-    release interpreter. See the [storage record][clan-storage].
+        snapshot isolation, rejected damaged reads and preview behavior in the
+        release interpreter. See the [storage record][clan-storage].
   - [x] Reserve and verify a distinct experimental 50-member workspace,
-    preserving the 27-member layout and rejecting cross-layout snapshots.
+        preserving the 27-member layout and rejecting cross-layout snapshots.
   - [x] Verify isolated EUR 50-member admission, count, lookup and compaction.
   - [ ] Implement and validate persistent 50-member saves, migration from
-    stock and 27-member saves, and protection when the mod is disabled.
-    Account for the game's selected Flash sectors, save generation, profile
-    size checks, backup/restore and older runtimes.
+        stock and 27-member saves, and protection when the mod is disabled.
+        Account for the game's selected Flash sectors, save generation, profile
+        size checks, backup/restore and older runtimes.
     - [x] Test an isolated generation-bound storage codec and stock/27 import.
     - [x] Verify its logical-image binding against all three EUR save paths.
     - [x] Test opt-in cartridge backing, legacy record import and format guards.
     - [x] Test staged cartridge/roster commits, rollback and pending snapshots.
     - [x] Guest save hooks in `clan_fifty_hooks.rs` keep the live, loaded and
-      pre-mission copies of all 50 members, with digest and Flash-failure checks.
+          pre-mission copies of all 50 members, with digest and Flash-failure checks.
     - [x] Verify original and 27-member saves load and migrate at the next save
-      with the EUR interpreter in a managed unit.
+          with the EUR interpreter in a managed unit.
     - [ ] Integrate desktop save profiles and backup/restore for the 50-member layout.
   - [ ] Expand the 50-member Party, icon allocation, roster consumers and
-    deployment paths; test and publish the resulting mod.
+        deployment paths; test and publish the resulting mod.
   - [ ] Remaining 50-member work, from static analysis:
     - [x] Share the ordering, menu and dispatch layout between 27 and 50
-      members and exercise dispatch candidate selection at slot 50.
+          members and exercise dispatch candidate selection at slot 50.
     - [ ] Close the remaining paths in the [24-slot inventory](#char-2-24-slot-inventory).
     - [x] Expand Party rows, icon allocation and cursor handling. Verify
-      navigation to member 50, dismissal and return to the world map.
-      See the [50-member Party record][clan-fifty-party].
+          navigation to member 50, dismissal and return to the world map.
+          See the [50-member Party record][clan-fifty-party].
     - [x] Replay EUR recruitment, paid dispatch and mission return using member 50.
     - [x] Extend the battle setup, restoration and scripted clan flag
-      routines. Verify slot 50 at the relevant guest boundaries.
-    - [ ] Relocate the ordinary battle deployment list and verify selection,
-      deployment and post-battle state in the IN-08 replay.
+          routines. Verify slot 50 at the relevant guest boundaries.
+    - [x] Relocate the ordinary battle deployment list and select and deploy
+          member 50 in the EUR Giza Plains replay.
+    - [x] Verify the scripted battle exit's removal and survivor count at slot 50.
+    - [ ] Verify ordinary post-battle state for member 50 through a live replay.
     - [ ] Integrate and validate the installable `clan_capacity = 50` mod.
   - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
-    rows from the 25th share cursor sprites; some loads or copied saves may
-    lose members beyond the 24th.
+        rows from the 25th share cursor sprites; some loads or copied saves may
+        lose members beyond the 24th.
   - [x] Recover the Party, dispatch and pub fixtures through the original
-    validation receipts and rerun their 27-member tests.
+        validation receipts and rerun their 27-member tests.
   - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded
-    slots, save-profile routing and refusal with the mod disabled.
-    See [Clan Expansion][clan-runtime].
+        slots, save-profile routing and refusal with the mod disabled.
+        See [Clan Expansion][clan-runtime].
 - [x] Package, verify and publish [Clan Expansion 0.1.0][clan-release] as a
-  separately installable API 7 preview.
+      separately installable API 7 preview.
 - [ ] Test filling past the original boundary, scrolling and selection,
-  recruit/dismiss, deployment and return, restart and save/load, including
-  empty, full, overflow and mod-removal cases. Preserve user saves during tests.
+      recruit/dismiss, deployment and return, restart and save/load, including
+      empty, full, overflow and mod-removal cases. Preserve user saves during tests.
   - [x] Dismiss member 27 from the Party detail menu and return to the world
-    map with restored tiles and an unchanged item bag. See [Party icons][party-icons].
+        map with restored tiles and an unchanged item bag. See [Party icons][party-icons].
   - [x] Return member 27 from a real EUR dispatch with the original AP and
-    item rewards. See [Dispatch return][clan-return].
+        item rewards. See [Dispatch return][clan-return].
   - [x] Accept a recruit into slot 27 and pay to dispatch the 27th member
-    in the EUR pub. See [Recruitment and dispatch][clan-admission].
+        in the EUR pub. See [Recruitment and dispatch][clan-admission].
 
 [clan-storage]: ../changes/2026-12-28-clan-capacity-workspace-and-flash.json
 [clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
@@ -219,46 +221,47 @@ downstream pointer or buffer use before patching a candidate.
 
 Roster-reader audit:
 
-| Function | Bound | Notes |
-| --- | --- | --- |
-| 19fbc | 19fe4, 1a008 | Extended and exercised at member 50, with the original mission pointer. |
-| 242cc | 24310 | Covered by the shared reset at `0809e068`. |
-| 2eaec | 2eaf0 | Roster loop extended. The separate guest loop keeps its original base and length. |
-| 2ebfc | 2ec0c | Roster literal and bound extended. |
-| 2ee68 | 2eea6 | Tested the reset at member 50 and the separate bank of twelve guest units. |
-| 2f120 | 2f18c | Member 50 matched by its mission reference. |
-| 31324 | 313c4 | Inner roster loop tested at member 50. The 24-entry outer list at 313d0 keeps its original bound. |
-| 31600 | 31bc0 | Roster update extended. Full event execution remains open. |
-| 489fc | 4912e | 4960e in this function is already patched for 27 |
-| 64204 | 6423c, 6426a | Both selection branches reach member 50 and accept original pointers for the first 24 records. |
-| 98930 (site) | 98932 | Covered by the shared reset at `0809e068`. |
-| 9a2bc | 9a35e | Battle setup clears bit 0 for 50 clan members and the original guest bank. |
-| 9c9f8 | 9ca16 | Live restoration reaches slot 50 at the battle-object callback; an unrelated buffer retains the original scan. |
-| bb988 | bb9e0, bba26 | Ordinary battle deployment stores pointers inline at context +0x0C. State begins at +0x9C, leaving room for 36 pointers. Relocate the pointer list, including direct and derived offsets in the `080BBC9C` menu loop. IN-08 right/left replay reaches the readers at `080BC4DC` and `080BC5BE`. |
-| cd74c | cd7ce, cd7d8 | |
-| d0670 | d06b2 | The flag scan finds an eligible unit in member slot 50. |
-| d6a3c | d6a4a | The occupancy scan uses the full roster. Its event behavior remains open. |
-| 12611c | 1261d4 | Script marks both an original roster pointer and slot 50. Guest pointers miss. |
-| 127350 | 12736e | Covered by the shared reset at `0809e068`. |
-| 127924 | 127a8e | Script clears both pending clan flags at slot 50. |
-| 127dc4 | 127ed0 | Script finds a pending unit at slot 50 and preserves the original pointer for stock units. |
-| 127fa4 | 127fe4 | The marked-unit search uses the 50-member roster. Full event execution remains open. |
-| 1293f0 | 1293f8 | |
-| 12fc54 | 12fcf6 | The original loop is followed by cleanup of the matching live or staged overflow. An unrelated buffer keeps the original 24-record scope. |
-| 135830 | 13584c | Pointer membership accepts original stock pointers and aligned expanded roster pointers. Tests reject the bag, guest array and non-record pointers. |
+| Function     | Bound        | Notes                                                                                                                                                                                                                                                                                           |
+| ------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 19fbc        | 19fe4, 1a008 | Extended and exercised at member 50, with the original mission pointer.                                                                                                                                                                                                                         |
+| 242cc        | 24310        | Covered by the shared reset at `0809e068`.                                                                                                                                                                                                                                                      |
+| 2eaec        | 2eaf0        | Roster loop extended. The separate guest loop keeps its original base and length.                                                                                                                                                                                                               |
+| 2ebfc        | 2ec0c        | Roster literal and bound extended.                                                                                                                                                                                                                                                              |
+| 2ee68        | 2eea6        | Tested the reset at member 50 and the separate bank of twelve guest units.                                                                                                                                                                                                                      |
+| 2f120        | 2f18c        | Member 50 matched by its mission reference.                                                                                                                                                                                                                                                     |
+| 31324        | 313c4        | Inner roster loop tested at member 50. The 24-entry outer list at 313d0 keeps its original bound.                                                                                                                                                                                               |
+| 31600        | 31bc0        | Roster update extended. Full event execution remains open.                                                                                                                                                                                                                                      |
+| 489fc        | 4912e        | 4960e in this function is already patched for 27                                                                                                                                                                                                                                                |
+| 64204        | 6423c, 6426a | Both selection branches reach member 50 and accept original pointers for the first 24 records.                                                                                                                                                                                                  |
+| 98930 (site) | 98932        | Covered by the shared reset at `0809e068`.                                                                                                                                                                                                                                                      |
+| 9a2bc        | 9a35e        | Battle setup clears bit 0 for 50 clan members and the original guest bank.                                                                                                                                                                                                                      |
+| 9c9f8        | 9ca16        | Live restoration reaches slot 50 at the battle-object callback; an unrelated buffer retains the original scan.                                                                                                                                                                                  |
+| bb988        | bb9e0, bba26 | The relocated selector lists all 50 eligible members and retains member 50 when the EUR Giza Plains battle starts. |
+| cd74c        | cd7ce, cd7d8 |                                                                                                                                                                                                                                                                                                 |
+| d0670        | d06b2        | The flag scan finds an eligible unit in member slot 50.                                                                                                                                                                                                                                         |
+| d6a3c        | d6a4a        | The occupancy scan uses the full roster. Its event behavior remains open.                                                                                                                                                                                                                       |
+| 12611c       | 1261d4       | Script marks both an original roster pointer and slot 50. Guest pointers miss.                                                                                                                                                                                                                  |
+| 127350       | 12736e       | Covered by the shared reset at `0809e068`.                                                                                                                                                                                                                                                      |
+| 127924       | 127a8e       | Script clears both pending clan flags at slot 50.                                                                                                                                                                                                                                               |
+| 127dc4       | 127ed0       | Script finds a pending unit at slot 50 and preserves the original pointer for stock units.                                                                                                                                                                                                      |
+| 127fa4       | 127fe4       | The marked-unit search uses the 50-member roster. Full event execution remains open.                                                                                                                                                                                                            |
+| 1293f0       | 1293f8       | Scripted exit removes marked members through slot 50 and preserves the result word and guest bank. |
+| 2f020        | 2f04e        | The inner survivor scan reaches slot 50. The 24-entry outer list keeps its original bound. |
+| 12fc54       | 12fcf6       | The original loop is followed by cleanup of the matching live or staged overflow. An unrelated buffer keeps the original 24-record scope.                                                                                                                                                       |
+| 135830       | 13584c       | Pointer membership accepts original stock pointers and aligned expanded roster pointers. Tests reject the bag, guest array and non-record pointers.                                                                                                                                             |
 
 To recheck; some constants may be unrelated to the roster:
 
-| Function | Constants or reason |
-| --- | --- |
-| 78dd0 | 79200 counts all 50 records. Recheck 78e8a, 78e92, 78eaa, 7948e, 7950a, 797d6. |
-| 79e5c | 7a576 and 7aa92 count all 50 records. Recheck 7ae40. |
-| 7b0bc | 7b42a counts all 50 records. Recheck 7b12e, 7b3c2, 7b62c. |
-| 82bd8 | 83240 counts occupied records and 83252 compares the count to the limit. Trace the destination pointer read through 02002C78 and recheck 82c52, 82efc, 83152, 83160, 831b8, 831c6 and 832f6. |
-| 89324 | 89400, 894f0, 89564, 895ca, 8962e, 89692, 896a2, 89702, 89780 |
-| 9e22c | No bound found; calls into 9c9f8 |
-| 125c70 | No bound found; site 125cf2 |
-| 12fd94 | Calls the mission cleanup at 12fc54 with the staging save. Audit other consumers of that buffer. |
+| Function | Constants or reason                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 78dd0    | 79200 counts all 50 records. Recheck 78e8a, 78e92, 78eaa, 7948e, 7950a, 797d6.                                                                                                               |
+| 79e5c    | 7a576 and 7aa92 count all 50 records. Recheck 7ae40.                                                                                                                                         |
+| 7b0bc    | 7b42a counts all 50 records. Recheck 7b12e, 7b3c2, 7b62c.                                                                                                                                    |
+| 82bd8    | 83240 counts occupied records and 83252 compares the count to the limit. Trace the destination pointer read through 02002C78 and recheck 82c52, 82efc, 83152, 83160, 831b8, 831c6 and 832f6. |
+| 89324    | 89400, 894f0, 89564, 895ca, 8962e, 89692, 896a2, 89702, 89780                                                                                                                                |
+| 9e22c    | No bound found; calls into 9c9f8                                                                                                                                                             |
+| 125c70   | No bound found; site 125cf2                                                                                                                                                                  |
+| 12fd94   | Calls the mission cleanup at 12fc54 with the staging save. Audit other consumers of that buffer.                                                                                             |
 
 Leave the 24-entry list at `0x02003C3C` unchanged: it is not the roster.
 Offsets of about 0x1940-0x3410 from the alias base fall in the overflow area
@@ -270,23 +273,23 @@ roster iteration limits.
 ## CHAR-3: race management and creation
 
 - [ ] Map race IDs, categories, jobs, equipment, abilities, palettes, sprites,
-  portraits, recruitment, laws and UI consumers; distinguish existing
-  playable races from monster categories and reserved values.
+      portraits, recruitment, laws and UI consumers; distinguish existing
+      playable races from monster categories and reserved values.
 - [ ] Define mod-owned race IDs and dependencies, collision/override and save
-  semantics; integrate their contract into the shared mod API inventory.
+      semantics; integrate their contract into the shared mod API inventory.
 - [ ] Implement editing existing races and defining additional races with the
-  required jobs, abilities, equipment and presentation. Reject missing or
-  incompatible references with actionable diagnostics.
+      required jobs, abilities, equipment and presentation. Reject missing or
+      incompatible references with actionable diagnostics.
 - [ ] Verify two independent race mods, cross-mod references and overrides,
-  disabled dependencies, exhaustion and save lifecycle. Exercise an added
-  race through creation/recruitment, menus and battle.
+      disabled dependencies, exhaustion and save lifecycle. Exercise an added
+      race through creation/recruitment, menus and battle.
 
 ## Completion
 
 - [ ] Validate applicable original behavior and unchanged saves against the
-  project's [original-code-first workflow](ORIGINAL_CODE_WORKFLOW.md); keep
-  any unmatched behavior explicitly partial.
+      project's [original-code-first workflow](ORIGINAL_CODE_WORKFLOW.md); keep
+      any unmatched behavior explicitly partial.
 - [ ] Validate runtime, author CLI, dependency diagnostics and save lifecycle
-  on Linux and Windows; distinguish Wine from native Windows.
+      on Linux and Windows; distinguish Wine from native Windows.
 - [ ] Update the modding guide, schemas, API/catalog inventory, change record
-  and this checklist as each integrated result is verified.
+      and this checklist as each integrated result is verified.

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-battle-exit",
+  "title": "Extend European post-battle roster cleanup to slot 50",
+  "kind": "fixed",
+  "platforms": [
+    "EUR guest interpreter on Linux"
+  ],
+  "changes": [
+    "Extend the scripted battle exit's removal and survivor scans to the 50-member clan alias."
+  ],
+  "validation": [
+    "Managed clan-fifty-battle-exit-jwfat9i7 PASS. The guest routines counted the 50th member, skipped it after marking, then removed it and set the result flag. The adjacent clan member, guest bank, 24-entry result list and inventory passed guards. The battle roster scan regression passed."
+  ],
+  "limitations": [
+    "Controlled guest routine calls only. A complete live battle and return to the map remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

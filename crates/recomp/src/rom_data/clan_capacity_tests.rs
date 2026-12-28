@@ -645,6 +645,108 @@ fn european_battle_roster_scans_reach_fifty_members() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_deployment_selector_builds_fifty_entries() {
+    use clan_save_assets::NEXT_CLAN_CAPACITY;
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    let template = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    let inventory = read(&mut machine, BAG, 0x624);
+    for slot in 0..NEXT_CLAN_CAPACITY {
+        let address = ROSTER + slot * SLOT_STRIDE;
+        put(&mut machine, address, &template);
+        machine.bus.write8(address + 4, 1);
+        machine.bus.write16(address + 0x28, 0);
+    }
+
+    const HEAP: u32 = 0x0202_4000;
+    call(&mut machine, 0x0800_712c, [HEAP, 0x10000, 0], 350_000);
+    machine.bus.write32(0x0200_f434, HEAP);
+    for mode in [0, 0x80] {
+        machine.bus.write8(0x0200_20e4, mode);
+        // Stop before opening the battle widgets, which require a live scene.
+        run_prefix(
+            &mut machine, 0x080b_b988, 0x080b_bc62,
+            &[(0, 0), (1, ROSTER), (2, NEXT_CLAN_CAPACITY)],
+        );
+        let context = machine.cpu.regs[7];
+        assert!((HEAP..HEAP + 0x10000 - 0x3a4).contains(&context));
+        let size = call(&mut machine, 0x0800_71e0, [HEAP, context, 0], 8_000);
+        assert_eq!(size, 0x3a4);
+        let list = machine.bus.read32(context + 12);
+        assert_eq!(list, context + 0x2ac);
+        assert_eq!(machine.bus.read8(context + 0x260), NEXT_CLAN_CAPACITY as u8);
+        assert_eq!(machine.bus.read32(context + 0x9c), 0);
+        let mut order: Vec<_> = (0..NEXT_CLAN_CAPACITY)
+            .map(|index| machine.bus.read32(list + index * 4))
+            .collect();
+        order.sort_unstable();
+        let stock = (0..CLAN_SLOTS).map(|slot| CLAN_UNITS + slot * SLOT_STRIDE);
+        let overflow = (CLAN_SLOTS..NEXT_CLAN_CAPACITY).map(|slot| ROSTER + slot * SLOT_STRIDE);
+        assert_eq!(order, stock.chain(overflow).collect::<Vec<_>>());
+        assert_eq!(machine.bus.read32(list + NEXT_CLAN_CAPACITY * 4), 0);
+        call(&mut machine, 0x0802_39c4, [context, 0, 0], 8_000);
+    }
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_battle_exit_checks_the_fiftieth_member() {
+    use clan_save_assets::NEXT_CLAN_CAPACITY;
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    const REMOVE: u32 = 0x0812_93f0;
+    const SURVIVORS: u32 = 0x0802_f020;
+    const RESULTS: u32 = 0x0200_3c3c;
+    const RESULT_FLAGS: u32 = 0x0200_3c24;
+    let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
+    let inventory = read(&mut machine, BAG, 0x624);
+    let mut unit = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    unit[4] = 1;
+    unit[0x28..0x34].fill(0);
+    unit[0x28] = 0x40;
+    unit[0x104] = 10;
+    put(&mut machine, last, &unit);
+    // Both the last entry and the guard after it match slot 50. Only the
+    // last entry belongs to the result list.
+    let mut results = vec![0x1b, 0, 0, 0].repeat(25);
+    results[23 * 4] = 0x1a;
+    results[24 * 4] = 0x1a;
+    put(&mut machine, RESULTS, &results);
+    assert_eq!(call(&mut machine, SURVIVORS, [0; 3], 350_000), 1);
+    machine.bus.write16(last + 0x28, 0x140);
+    assert_eq!(call(&mut machine, SURVIVORS, [0; 3], 350_000), 0);
+
+    put(&mut machine, last - SLOT_STRIDE, &unit);
+    put(&mut machine, OTHER_UNITS, &unit);
+    machine.bus.write16(OTHER_UNITS + 0x28, 0x140);
+    let guest = read(&mut machine, OTHER_UNITS, SLOT_STRIDE);
+    machine.bus.write32(RESULT_FLAGS, 0x80);
+    call(&mut machine, REMOVE, [0; 3], 350_000);
+    assert_eq!(read(&mut machine, last, SLOT_STRIDE), vec![0; SLOT_STRIDE as usize]);
+    assert_eq!(read(&mut machine, last - SLOT_STRIDE, SLOT_STRIDE), unit);
+    assert_eq!(read(&mut machine, OTHER_UNITS, SLOT_STRIDE), guest);
+    assert_eq!(machine.bus.read32(RESULT_FLAGS), 0x88);
+    assert_eq!(read(&mut machine, RESULTS, results.len() as u32), results);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
     use gba_core::rom_data::clan_fifty_save::{prepare_cartridge, CARTRIDGE_BYTES, ROSTER_BYTES};
     use gba_core::rom_data::clan_save_assets::{FIFTY_LOADED, FIFTY_RETRY, NEXT_CLAN_CAPACITY, OVERFLOW};
@@ -880,6 +982,82 @@ fn enter_party(machine: &mut Machine) -> u32 {
     let context = machine.bus.read32(0x0300_2818);
     assert!((0x0200_0000..0x0204_0000).contains(&context));
     context
+}
+
+#[test]
+#[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
+fn european_deployment_enters_battle_with_the_fiftieth_member() {
+    use clan_save_assets::NEXT_CLAN_CAPACITY;
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let state = fs::read(std::env::var_os("FFTA_CLAN_DEPLOYMENT_STATE").unwrap()).unwrap();
+    let mut machine = Machine::new(rom.clone());
+    crate::save_state::load_bytes(&mut machine, &state).unwrap();
+    let stock_flash = machine.bus.save_data().unwrap().to_vec();
+    let mut fresh = Machine::new(rom.clone());
+    prepare_cartridge(&mut fresh.bus).unwrap();
+    fresh.bus.load_cartridge_save(&stock_flash).unwrap();
+    clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
+    machine.bus.flash = fresh.bus.flash.take();
+    machine.bus.set_asset_pack(Some(fifty_pack(&rom, clan_roster_assets::build_fifty_party))).unwrap();
+    machine.bus.write8(0x0200_20e4, 0x80);
+    let template = read(&mut machine, CLAN_UNITS + SLOT_STRIDE, SLOT_STRIDE);
+    let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
+    let inventory = read(&mut machine, BAG, 0x624);
+    for slot in 1..NEXT_CLAN_CAPACITY {
+        let address = ROSTER + slot * SLOT_STRIDE;
+        if slot >= CLAN_SLOTS || machine.bus.read8(address + 4) == 0 {
+            put(&mut machine, address, &template);
+            machine.bus.write8(address + 4, 1);
+            machine.bus.write16(address + 0x28, 0);
+        }
+    }
+
+    let mut selected = false;
+    let mut object = None;
+    let mut confirming = false;
+    let mut started = false;
+    let inputs = [
+        // Open the mission and dismiss its deployment and law notices.
+        (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
+        // Wrap left to member 50, deploy, confirm facing, and start.
+        (0x20, 55), (1, 55), (1, 65), (8, 75), (1, 160), (8, 50), (1, 250),
+    ];
+    for (key, release_frames) in inputs {
+        for (held, frames) in [(key, 3), (0, release_frames)] {
+            let end = machine.bus.frames + frames;
+            machine.bus.keys = 0x3ff ^ held;
+            for _ in 0..frames * 1_000_000 {
+                if machine.bus.frames >= end {
+                    break;
+                }
+                match machine.cpu.regs[15] {
+                    0x0809_6614 => {
+                        let context = machine.cpu.regs[0];
+                        let list = machine.bus.read32(context + 12);
+                        assert_eq!(machine.bus.read8(context + 0x260), NEXT_CLAN_CAPACITY as u8);
+                        assert_eq!(machine.bus.read32(list + 4 * (NEXT_CLAN_CAPACITY - 1)), last);
+                    }
+                    0x080b_c5be => {
+                        selected |= machine.bus.read32(machine.cpu.regs[0]) == last;
+                    }
+                    0x080b_d0c4 => confirming = machine.cpu.regs[1] == last,
+                    0x080b_d0c8 if confirming => object = Some(machine.cpu.regs[0]),
+                    0x0809_6644 if object.is_some() => started = true,
+                    _ => {}
+                }
+                machine.bus.frame_ready = false;
+                machine.step();
+            }
+            assert_eq!(machine.bus.frames, end);
+        }
+    }
+    assert!(selected && started);
+    assert_eq!(machine.bus.read32(object.unwrap()), last);
+    assert_ne!(machine.bus.read16(last + 0x28) & 1, 0);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+    println!("Member 50 was selected, placed and retained when the battle started");
 }
 
 #[test]

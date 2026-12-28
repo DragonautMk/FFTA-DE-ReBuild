@@ -32079,3 +32079,15 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed the EUR battle setup, restoration scan and three scripted clan flag readers for the 50-slot experiment.
 - Evidence: managed units `clan-fifty-battle-roster-hcyxhcrg` and `clan-fifty-battle-script-flags-mhhgl124` PASS; `docs/changes/2026-12-28-clan-fifty-eur-battle-readers.json`.
 - Limits: tested restoration at the battle-object callback boundary. The separate deployment selector and live post-battle path remain open.
+
+### CHAR-2-FIFTY-DEPLOYMENT
+
+- Outcome: completed ordinary EUR deployment selection and combat entry with member 50.
+- Evidence: managed unit `clan-fifty-deployment-integrated-y5ov54xd` PASS; `docs/changes/2026-12-28-clan-fifty-eur-deployment.json`.
+- Limits: the replay ends at battle start. Post-battle state, Windows, save profiles and installation remain open.
+
+### CHAR-2-FIFTY-BATTLE-EXIT
+
+- Outcome: completed the EUR scripted battle exit's removal and survivor count at slot 50.
+- Evidence: managed unit `clan-fifty-battle-exit-jwfat9i7` PASS; `docs/changes/2026-12-28-clan-fifty-eur-battle-exit.json`.
+- Limits: controlled guest calls. Full live battle resolution and return to the map remain open.

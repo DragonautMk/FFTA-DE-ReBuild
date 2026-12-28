@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-DEPLOYMENT, 50-member clan mod.
-- Last verified result: Party PASS (tf5m330i); battle scans PASS (mhhgl124); IN-08 list traced (t0d8sbhh).
-- Remaining work: live deployment and return, profiles, remaining readers, installable mod.
-- Errors or blockers: ordinary battle list shares a context with state at +0x9C.
-- Next action: relocate the list and its direct and derived accesses; reuse the protected IN-08 prefix.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-readers record.
+- Task: CHAR-2-FIFTY-BATTLE-RETURN, 50-member clan mod.
+- Last verified result: live deployment PASS (y5ov54xd); exit removal and count PASS (jwfat9i7).
+- Remaining work: live return to map, profiles, remaining readers, installable mod.
+- Errors or blockers: current Giza replay stops at battle start.
+- Next action: continue Giza from combat start through resolution and verify member 50 after returning to the map.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-exit record.

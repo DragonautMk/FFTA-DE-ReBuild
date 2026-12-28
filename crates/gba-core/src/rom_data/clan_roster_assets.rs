@@ -551,7 +551,103 @@ pub fn build_fifty_save(
     extend_dispatch_results(&mut segments, capacity - 1);
     extend_fifty_confirmed_readers(&mut segments, extension, capacity)?;
     extend_fifty_battle_readers(&mut segments, extension)?;
+    extend_fifty_deployment(&mut segments, extension)?;
     Ok(segments)
+}
+
+fn extend_fifty_deployment(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+) -> Result<(), String> {
+    const CONTEXT_BYTES: u32 = 0x2ac;
+    const LIST_FIELD: u16 = 12;
+    const COUNT_FIELD: u32 = 0x260;
+    const ALLOCATION_BYTES: u32 = CONTEXT_BYTES + (NEXT_CLAN_CAPACITY + 12) * 4;
+
+    segments.extend([
+        halfword(0xbb99a, (ALLOCATION_BYTES / 4) as u8, 0x24),
+        halfword(0xbba26, 0, 0x20), // Sorting starts at the first new entry.
+    ]);
+
+    let mut initialize = Asm::default();
+    let empty = initialize.label();
+    initialize.ldr_word(0, CONTEXT_BYTES);
+    initialize.add3(0, 7, 0);
+    initialize.str(0, 7, LIST_FIELD);
+    initialize.mov(4, 0);
+    initialize.mov_hi(0, 8);
+    initialize.cmp(0, 0);
+    initialize.b_if(cond::LE, empty);
+    initialize.jump(3, 0x080b_b9bc);
+    initialize.at(empty);
+    initialize.jump(3, 0x080b_b9f4);
+    redirect(segments, extension, 0xbb9b4, 3, initialize)?;
+
+    // The inline array ended at +0x9c. Replace calculations of its base
+    // with a pointer load, including the path that derived it from +0xb0.
+    for (offset, register, context) in [
+        (0xbb9de, 0, 7),
+        (0xbc28c, 1, 6),
+        (0xbc4d6, 1, 6),
+        (0xbc5b8, 0, 6),
+        (0xbc5d0, 0, 6),
+        (0xbce2a, 0, 6),
+        (0xbd034, 0, 6),
+        (0xbd880, 1, 6),
+        (0xbdd88, 7, 6),
+        (0xbddaa, 0, 6),
+        (0xbdf90, 1, 7),
+    ] {
+        segments.push(halfword(offset, 0xc0 | context << 3 | register, 0x68));
+        segments.push(halfword(offset + 2, 0xc0, 0x46)); // nop
+    }
+    segments.push(halfword(0xbcd08, 0xf1, 0x68)); // ldr r1, [r6, #12]
+
+    let mut sort = Asm::default();
+    sort.ldr(3, 7, LIST_FIELD);
+    sort.add3(3, 3, 1);
+    sort.copy(5, 3);
+    sort.ldr_word(0, ROSTER_ALIAS);
+    sort.mov_hi(9, 0);
+    sort.jump(0, 0x080b_ba4c);
+    redirect(segments, extension, 0xbba44, 3, sort)?;
+
+    // Sorting compares expanded alias pointers. Once that comparison is
+    // done, publish stock pointers in the representation the battle objects
+    // use, while leaving overflow pointers in the workspace.
+    let mut publish = Asm::default();
+    let scan = publish.label();
+    let next = publish.label();
+    let done = publish.label();
+    publish.ldr(2, 7, LIST_FIELD);
+    publish.ldr_word(1, COUNT_FIELD);
+    publish.add3(1, 1, 7);
+    publish.ldrb(4, 1, 0);
+    publish.cmp(4, 0);
+    publish.b_if(cond::EQ, done);
+    publish.ldr_word(5, ROSTER_ALIAS);
+    publish.ldr_word(6, clan_save_assets::OVERFLOW);
+    publish.at(scan);
+    publish.ldr(0, 2, 0);
+    publish.cmp_reg(0, 5);
+    publish.b_if(cond::CC, next);
+    publish.cmp_reg(0, 6);
+    publish.b_if(cond::CS, next);
+    publish.ldr_word(1, ROSTER_ALIAS - CLAN_UNITS);
+    publish.sub3(0, 0, 1);
+    publish.str(0, 2, 0);
+    publish.at(next);
+    publish.add(2, 4);
+    publish.sub(4, 1);
+    publish.b_if(cond::NE, scan);
+    publish.at(done);
+    // Replay the first original widget pointer initialization.
+    publish.ldr_word(1, 0x17c);
+    publish.add3(1, 1, 7);
+    publish.ldr_word(0, 0x0839_5060);
+    publish.str(0, 1, 0);
+    publish.jump(3, 0x080b_baa8);
+    redirect(segments, extension, 0xbbaa0, 3, publish)
 }
 
 fn extend_fifty_battle_readers(
@@ -569,6 +665,13 @@ fn extend_fifty_battle_readers(
         halfword(0x9a35e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
         halfword(0x1261d4, (NEXT_CLAN_CAPACITY - 1) as u8, 0x2d),
         halfword(0x127a8e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
+        // The script clears flagged members, then counts matching survivors.
+        // The result flag and the outer 24-entry result list stay in stock RAM.
+        word(0x129450, ROSTER_ALIAS),
+        word(0x129454, 0x0200_3c24u32.wrapping_sub(ROSTER_ALIAS)),
+        halfword(0x1293f8, (NEXT_CLAN_CAPACITY - 1) as u8, 0x25),
+        word(0x2f0d4, ROSTER_ALIAS),
+        halfword(0x2f04e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x25),
     ]);
 
     // The restoration scan takes a game buffer and hands each eligible unit
