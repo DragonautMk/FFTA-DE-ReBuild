@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities, jobs and races |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities, jobs |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
@@ -45,6 +45,8 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/item_icons.json` | `ffta2-item-icons-1` | The palette of each icon and the three palettes |
 | `data/abilities.json` | `ffta2-abilities-1` | Each ability by number: actives with effects, flags, races and animation; reactions and passives. `unit_actions`: which abilities and sets play each sprite action. `terms`: a copy of `ffta2/ability_terms.json` |
 | `data/ability_lists.json` | `ffta2-ability-lists-1` | The 96 ability sets of the jobs: races, and each ability with its cast animation and AP |
+| `data/jobs.json` | `ffta2-jobs-1` | Each job by number: race, stats and growth, movement, elements, what it can equip, its ability set, portraits and sprites; `races` with their jobs |
+| `data/job_requirements.json` | `ffta2-job-requirements-1` | What unlocks a job: counts of abilities of sets, a story flag, characters |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -132,6 +134,16 @@ keep everything else so that nothing is lost:
   Reading writes abilities and sets back and compares (`lossless` in `rom.json`). Three entries of the set
   table belong to no set; they are kept in `unlisted`.
 
+- **Jobs and races.** 163 jobs, named by `strings/01` and described by `strings/38`; the field names are FFTA's
+  where they mean the same (`move`, `jump`, `evade`, `base_hp`, `growth_hp`, `affinity_fire`,
+  `unarmed_attack`, `sprite`, `alternate_sprite`, `portrait`). `equip` lists the item types a job can wear,
+  `ability_set` is a set of `ability_lists.json`, `sprite` a unit sprite and `portrait` a face of `raw/`. A
+  race is a field of a job, as in FFTA; `races` in `jobs.json` gathers the jobs of each, and the seven of the
+  clan are named by `strings/09` (92 Hume to 98 Gria). Monster races keep the editor's names. The editor reads
+  speed as base 7, growth 50 for the Soldier, where the other stats have base about ten times growth: which of
+  the two is which is not sure. `job_requirements.json`: Ninja needs 4 abilities of Thievery, Gladiator 2 of
+  Arts of War; some need a story `flag` or `characters`. Reading writes both files back and compares.
+
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
 ## Convert it
@@ -188,7 +200,10 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits, maps, texts, items or abilities.
+- **Kind** switches to portraits, maps, texts, items, abilities or jobs.
+- **Jobs** lists the races; the table shows portraits, move, jump, evade, base and growth (`+`) of each stat; a
+  click shows the description, what unlocks the job, its ability set and what it can equip. FFTA's `jobs.json`
+  opens too.
 - **Abilities** lists all abilities, each ability set, reactions, passives, and each unit action. The table
   shows MP, power, range, area, effects and the animations (in a set also its cast animation and AP); a click
   shows the description and help, the effects in words, the races and the sets that teach the ability. FFTA's
@@ -233,11 +248,11 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Texts:** who speaks each line of an event, and in which order, is not in the texts but in the event
   scripts (`event/rom/ev_all.pak`, one per event, next to `ev_msg`): with them, an event can be shown as a
   conversation with portraits, or as a flow. `{ce:N}` may then turn out to be the portrait's expression.
-- **Not read yet:** game data (jobs, races, characters, missions), events, music; the map sections TEX, PLTT, BACK
+- **Not read yet:** game data (characters, missions), events, music; the map sections TEX, PLTT, BACK
   and CLIP and the FX pieces.
 
 ## Credits
 
-The ROM layouts (archive, unit sprites, texts, items, abilities), the names in `ffta2/ability_terms.json` and
+The ROM layouts (archive, unit sprites, texts, items, abilities, jobs), the names in `ffta2/ability_terms.json` and
 the character set of `ffta2/text.py` follow Rurusachi's [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor)
 (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content belong to Square Enix.

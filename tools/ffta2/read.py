@@ -21,6 +21,9 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/abilities.json          schema ffta2-abilities-1: actives with effects and animation, reactions, passives;
                                      unit_actions: which abilities and ability sets play each unit action
     raw/data/ability_lists.json      schema ffta2-ability-lists-1: the ability sets with races, cast animation and AP
+    raw/data/jobs.json               schema ffta2-jobs-1: stats, growth, movement, elements, equipment, sprites of each
+                                     job; races with their jobs
+    raw/data/job_requirements.json   schema ffta2-job-requirements-1: what unlocks a job
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
                                      quests.json, rumors.json, notices.json, events/NNNN.json (dialogue)
 
@@ -36,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import abilities, faces, items, maps, png, text  # noqa: E402
+from ffta2 import abilities, faces, items, jobs, maps, png, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -288,6 +291,22 @@ def read_abilities(rom, out, log):
     return {'abilities': len(found), 'sets': len(sets), 'lossless': lossless}
 
 
+def read_jobs(rom, out, log):
+    sysdata = rom.pak(jobs.SYSDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    names, menu = ([t for t, _ in text.read_table(english[n])] for n in (jobs.NAME_TABLE, jobs.RACE_NAME_TABLE))
+    found, requirements, races = jobs.read_jobs(sysdata, names, menu)
+    lossless = jobs.pack_jobs(found, requirements) == (sysdata[jobs.JOB_FILE], sysdata[jobs.REQUIREMENT_FILE])
+    write_json(out / 'data' / 'jobs.json', {
+        'schema': 'ffta2-jobs-1', 'names': 'text/<lang>/strings/01.json', 'descriptions': 'text/<lang>/strings/38.json',
+        'jobs': {'%04d' % n: j for n, j in found.items()}, 'races': {'%02d' % k: r for k, r in races.items()}})
+    write_json(out / 'data' / 'job_requirements.json', {
+        'schema': 'ffta2-job-requirements-1', 'requirements': {'%02d' % k: r for k, r in requirements.items()}})
+    log('jobs: %d jobs, %d requirements, %d races%s' % (len(found), len(requirements), len(races),
+                                                        '' if lossless else ', NOT LOSSLESS'))
+    return {'jobs': len(found), 'requirements': len(requirements), 'races': len(races), 'lossless': lossless}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -300,7 +319,8 @@ def main(argv=None):
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
-                'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print)}
+                'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
+                'jobs': read_jobs(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},

@@ -59,6 +59,8 @@
   .item-table img, .item-detail img.icon { image-rendering: pixelated; width: 32px; height: 32px; vertical-align: middle; }
   .item-detail { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
   .item-detail .k { color: var(--dim); }
+  .item-table.faces img { width: auto; height: 36px; }
+  .item-detail img.icon.face { width: auto; height: 96px; }
 </style>
 </head>
 <body>
@@ -75,9 +77,9 @@
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
       <button class="close" hidden>Close</button>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option></select></label>
-      <label class="for-texts for-items for-abilities" hidden>Language <select class="text-locale"></select></label>
-      <label class="for-texts for-items for-abilities" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option></select></label>
+      <label class="for-texts for-items for-abilities for-jobs" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities for-jobs" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
       <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
       <span class="status">No folder open.</span>
     </div>
@@ -136,7 +138,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items for-abilities" hidden><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities for-jobs" hidden><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -389,7 +391,27 @@ const ITEM_COLUMNS = [
 
 // ------------------------------------------------------------------ abilities
 
-const TABLE_KINDS = ['items', 'abilities'];
+const TABLE_KINDS = ['items', 'abilities', 'jobs'];
+
+// Groups of data/jobs.json for the list: all, then each race (FFTA2) with its jobs.
+function jobGroups(data) {
+  const groups = { all: byNumber(data.jobs).filter(n => Number(n) > 0 || data.jobs[n].name.trim()) };
+  for (const r of byNumber(data.races || {})) groups[`${data.races[r].name}`] = data.races[r].jobs.map(n => String(n).padStart(4, '0'));
+  return groups;
+}
+
+const JOB_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'race', label: 'race', get: j => j.race || '' },
+  { key: 'move', label: 'Mv', title: 'move', get: j => j.move },
+  { key: 'jump', label: 'Jmp', title: 'jump', get: j => j.jump },
+  { key: 'evade', label: 'Eva', title: 'evade', get: j => j.evade },
+  ...[['hp', 'HP'], ['mp', 'MP'], ['speed', 'Spd'], ['attack', 'Atk'], ['defense', 'Def'], ['magic_power', 'Mag'], ['magic_resistance', 'Res']]
+    .flatMap(([s, l]) => [{ key: 'base_' + s, label: l, title: 'base_' + s, get: j => j['base_' + s] },
+      { key: 'growth_' + s, label: '+' + l, title: 'growth_' + s, get: j => j['growth_' + s] }]),
+  { key: 'ability_set', label: 'set', get: j => j.ability_set },
+  { key: 'sprite', label: 'sprite', get: j => j.sprite },
+];
 
 // Groups of data/abilities.json for the list: all, each ability set of data/ability_lists.json (FFTA2), reactions,
 // passives, and each unit action with the abilities and sets that play it. setOf: group -> set number.
@@ -488,9 +510,12 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson] = await Promise.all(
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
-        'data/abilities.json', 'data/ability_lists.json'].map(path => getJson(folder, path)));
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json'].map(path => getJson(folder, path)));
+    this.jobData = jobsJson;
+    this.jobGroups = jobsJson ? jobGroups(jobsJson) : {};
+    this.jobRequirements = requirementsJson && requirementsJson.requirements && requirementsJson.schema.startsWith('ffta2') ? requirementsJson.requirements : null;
     this.itemData = itemsJson;
     this.itemGroups = itemsJson ? itemGroups(itemsJson.items) : {};
     this.abilityData = abilitiesJson;
@@ -505,7 +530,7 @@ class Pane {
     const locale = this.q('.text-locale');
     locale.innerHTML = '';
     // FFTA's export has no index of its texts: offer its five languages when it has items.
-    const ffta = [itemsJson, abilitiesJson].some(j => j && j.schema.startsWith('ffta-'));
+    const ffta = [itemsJson, abilitiesJson, jobsJson].some(j => j && j.schema.startsWith('ffta-'));
     const locales = texts ? texts.locales : ffta ? ['en', 'de', 'es', 'fr', 'it'] : [];
     for (const l of locales) locale.add(new Option(l, l));
     // FFTA's unit palettes: the game shows a sheet in the palette of the job, of the team or of a status.
@@ -513,30 +538,31 @@ class Pane {
     for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
       if (/^(units|special)\//.test(name)) this.unitPalettes[name] = p.lcd_a || p.all || Object.values(p)[0];
     }
-    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
+    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson && !jobsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
     this.maps = mapsJson ? mapsJson.maps : {};
     this.mapImages = new Map();
     this.entries = sprites ? sprites.sprites : {};
     this.faces = portraits ? portraits.portraits : {};
     this.facePalettes = portraits && portraits.palettes || {};
-    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson).schema.startsWith('ffta2');
+    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson || jobsJson).schema.startsWith('ffta2');
     this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
     for (const el of this.root.querySelectorAll('.ffta2only')) el.style.display = this.ffta2 ? '' : 'none';
     this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
       + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps, ${Object.keys(this.texts).length} text tables, `
-      + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+      + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities, `
+      + `${jobsJson ? Object.keys(jobsJson.jobs).length : 0} jobs` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
   setKind(kind) {
     this.kind = kind;
     this.q('.kind').value = kind;
-    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities'))
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs'))
       el.hidden = !el.classList.contains('for-' + kind);
     this.fillList();
   }
 
-  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups }[this.kind] || this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups }[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
@@ -698,8 +724,12 @@ class Pane {
 
   // What the Items and Abilities kinds show: records by number, groups for the list, columns, texts.
   spec(kind = this.kind) {
+    const pad = v => String(v).padStart(4, '0');
+    if (kind === 'jobs') return { records: this.jobData && this.jobData.jobs, groups: this.jobGroups, columns: JOB_COLUMNS,
+      icons: true, icon: (n, job) => job.portrait ? `graphics/portraits/${pad(job.portrait)}.png` : '',
+      texts: l => this.loadJobTexts(l), detail: (n, job, t) => this.jobDetail(n, job, t) };
     return kind === 'items' ? { records: this.itemData && this.itemData.items, groups: this.itemGroups, columns: ITEM_COLUMNS,
-      icons: true, texts: l => this.loadItemTexts(l), detail: (n, item, t) => this.itemDetail(n, item, t) }
+      icons: true, icon: n => `graphics/item_icons/${n}.png`, texts: l => this.loadItemTexts(l), detail: (n, item, t) => this.itemDetail(n, item, t) }
       : { records: this.abilityData && this.abilityData.abilities, groups: this.abilityGroups, columns: ABILITY_COLUMNS,
         icons: false, texts: l => this.loadAbilityTexts(l), detail: (n, item, t) => this.abilityDetail(n, item, t) };
   }
@@ -742,9 +772,11 @@ class Pane {
   }
 
   async icon(n) {
-    if (!this.icons.has(n)) this.icons.set(n, this.folder.get(`graphics/item_icons/${n}.png`)
+    const spec = this.spec(), path = spec.icon ? spec.icon(n, spec.records[n]) : '';
+    if (!path) return '';
+    if (!this.icons.has(path)) this.icons.set(path, this.folder.get(path)
       .then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : ''));
-    return this.icons.get(n);
+    return this.icons.get(path);
   }
 
   drawTable() {
@@ -759,6 +791,7 @@ class Pane {
     const sort = table.sort, col = columns.find(c => c.key === sort[0]) || columns[0];
     numbers.sort((a, b) => { const x = get(col, a), y = get(col, b); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
     const box = this.q('.item-table');
+    box.classList.toggle('faces', this.kind === 'jobs');
     box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => `<th data-key="${c.key}" title="${esc(c.title || c.key)}">${esc(c.label)}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>`
       + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
         + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
@@ -779,14 +812,15 @@ class Pane {
     if (!item) return;
     const texts = table.texts || {}, rows = [];
     const description = (texts.descriptions && texts.descriptions[n]) || item.description;
-    rows.push(['', `${spec.icons ? `<img class="icon" data-icon="${n}" alt=""> ` : ''}<b>${esc(this.recordName(n))}</b> <span class="k">#${n}</span>`]);
+    rows.push(['', `${spec.icons ? `<img class="icon${this.kind === 'jobs' ? ' face' : ''}" data-icon="${n}" alt=""> ` : ''}<b>${esc(this.recordName(n))}</b> <span class="k">#${n}</span>`]);
     if (description) rows.push(['description', `<div class="boxes">${textBoxes(description, '')}</div>`]);
+    // What the record does not hold itself (help, sets, unlocked by) comes first, then its fields.
     const special = spec.detail(n, item, texts);
+    for (const [key, v] of Object.entries(special)) if (!(key in item)) rows.push([key, v]);
     for (const [key, v] of Object.entries(item)) {
       if (key === 'name' || key === 'description') continue;
       rows.push([key, key in special ? special[key] : esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))]);
     }
-    for (const [key, v] of Object.entries(special)) if (!(key in item)) rows.push([key, v]);
     box.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${v}</div>`).join('');
     const img = box.querySelector('img[data-icon]');
     if (img) this.icon(n).then(url => { if (url) img.src = url; });
@@ -801,6 +835,25 @@ class Pane {
       return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
         + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
     }).join('<br>') || 'nothing' };
+  }
+
+  // FFTA2 jobs: names strings/01, descriptions strings/38, ability sets strings/02.
+  async loadJobTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, sets] = await Promise.all(['01', '38', '02'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+    return { names: e(names), descriptions: e(descriptions), sets: e(sets) };
+  }
+
+  jobDetail(n, job, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const setName = s => (texts.sets && texts.sets[pad(s)]) || `set ${s}`;
+    if (job.ability_set !== undefined) out.ability_set = `${esc(setName(job.ability_set))} ${k('#' + job.ability_set)}`;
+    if (job.equip) out.equip = esc(job.equip.join(', ')) || 'nothing';
+    const reqs = this.jobRequirements ? Object.values(this.jobRequirements).filter(r => r.job === Number(n)) : [];
+    if (reqs.length) out.unlocked_by = reqs.map(r => (r.needs.map(x => `${x.abilities} ${k('abilities of')} ${esc(setName(x.set))}`).join(', ') || k('nothing listed'))
+      + (r.flag ? ` ${k('story flag ' + r.flag)}` : '') + (r.characters.some(c => c) ? ` ${k('characters ' + r.characters.join(', '))}` : '')).join('<br>');
+    return out;
   }
 
   abilityDetail(n, item, texts) {

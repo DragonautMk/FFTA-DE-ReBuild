@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import abilities, items, png, text  # noqa: E402
+from ffta2 import abilities, items, jobs, png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -345,6 +345,31 @@ class AbilitiesTest(unittest.TestCase):
         found = abilities.read_abilities(sysdata)
         self.assertEqual(abilities.unit_actions(found, sets), {7: {'performs': [], 'casts': [0]},
                                                                62: {'performs': [0], 'casts': []}})
+
+
+class JobsTest(unittest.TestCase):
+    def test_jobs_both_ways(self):
+        soldier = {'name': '', 'race': 'hume', 'gender': 'male', 'ability_set': 1, 'move': 4, 'jump': 2,
+                   'move_type': 'grounded', 'water': 'stands_in', 'evade': 100, 'resilience': 60, 'unarmed_attack': 18}
+        for k, stat in enumerate(jobs.STATS):
+            soldier['base_' + stat], soldier['growth_' + stat] = 50 + k, k
+        soldier.update({'affinity_' + e: 'normal' for e in jobs.ELEMENTS})
+        soldier.update({'affinity_ice': 'absorb', 'equip': ['sword', 'shield', 'accessory', 'bit_39'],
+                        'flags': ['can_change_jobs', 'bit_5'], 'portrait': 1, 'enemy_portrait': 2, 'sprite': 0,
+                        'alternate_sprite': 249, 'enemy_sprite': 0, 'enemy_alternate_sprite': -1, 'palette': 0,
+                        'enemy_palette': 1, 'top_sprite': 1, 'enemy_top_sprite': 2, 'x2a': 20, 'x41': 1})
+        data = jobs.pack_job(soldier)
+        self.assertEqual(len(data), jobs.JOB_SIZE)
+        need = {'job': 1, 'order': 0, 'flag': 655, 'characters': [6, 0], 'needs': [{'set': 2, 'abilities': 4}]}
+        sysdata = [b''] * 46
+        sysdata[jobs.JOB_FILE] = bytes(jobs.JOB_SIZE) + data
+        sysdata[jobs.REQUIREMENT_FILE] = jobs.pack_requirement(need)
+        menu = [''] * 92 + ['Hume']
+        found, requirements, races = jobs.read_jobs(sysdata, ['', 'Soldier'], menu)
+        self.assertEqual(dict(found[1], name=''), soldier)
+        self.assertEqual(requirements, {0: need})
+        self.assertEqual(races, {1: {'name': 'Hume', 'jobs': [1]}})
+        self.assertEqual(jobs.pack_jobs(found, requirements), (sysdata[1], sysdata[19]))
 
 
 if __name__ == '__main__':
