@@ -253,6 +253,8 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   links come from an optional `data/mission_links.json` (schema `ffta2-mission-links-1`: `source`, and for each
   mission `after`, the missions it needs, with `post_game` and `month` where they apply). It is not read from
   the ROM and none is shipped; it can be written from a guide for your own use, and later from the events.
+  If `data/quest-report.png` exists (a picture of the game's report, 20 by 20 places; not read from the ROM
+  and not shipped), it is shown to the right with the same highlights and hover on top.
 - **Battles** are named by their missions; a click shows where the clan starts and a table of the units with
   their names, jobs, levels, places, abilities, reaction and passive, and items. FFTA's `missions.json` and
   `battles.json` open too.

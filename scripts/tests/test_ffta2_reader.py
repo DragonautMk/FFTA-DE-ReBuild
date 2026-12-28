@@ -452,6 +452,7 @@ class ViewerTest(unittest.TestCase):
         self.assertIn('new Array(400)', viewer)
         self.assertIn('cells[m.report - 1] = n', viewer)
         self.assertIn("c.addEventListener('click', () => this.pick(c.dataset.n))", viewer)
+        self.assertIn("this.folder.get('data/quest-report.png')", viewer)
 
 
 if __name__ == '__main__':

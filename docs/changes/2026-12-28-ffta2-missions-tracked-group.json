@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-missions-tracked-group",
+  "title": "FFTA2 viewer: mission group renamed to Tracked in Wiki",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The Missions group of the 300 missions with a Quest Report place, in report order, is called 'Tracked in Wiki' instead of 'in the Quest Report'."
+  ],
+  "validation": [
+    "Checked in Edge: the group lists the 300 missions in report order. The CI selection of scripts/tests passed."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/viewer/index.html"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

@@ -66,6 +66,13 @@
   .report { margin: 6px 0 10px; }
   .report .grid { display: grid; grid-template-columns: repeat(20, 22px); gap: 2px; width: max-content; }
   .report .cell, .report .legend i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff8; cursor: pointer; }
+  .report .sides { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .report .picture { position: relative; width: 478px; }
+  .report .picture img { display: block; width: 478px; height: 478px; image-rendering: auto; }
+  .report .picture .grid.over { position: absolute; left: 0; top: 0; }
+  .report .over .cell { background: transparent; }
+  .report .over .empty { background: transparent; }
+  .report .picture .k { font-size: 11px; color: var(--dim); }
   .report .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--dim); align-items: center; }
   .report .legend span { display: inline-flex; gap: 4px; align-items: center; }
   .report .legend i { width: 14px; height: 14px; cursor: default; }
@@ -422,7 +429,7 @@ function missionGroups(data) {
   if (!data.schema.startsWith('ffta2')) return groups;
   groups['with a battle'] = all.filter(n => data.missions[n].battle);
   groups['without a battle'] = all.filter(n => !data.missions[n].battle);
-  groups['in the Quest Report'] = all.filter(n => data.missions[n].report).sort((x, y) => data.missions[x].report - data.missions[y].report);
+  groups['Tracked in Wiki'] = all.filter(n => data.missions[n].report).sort((x, y) => data.missions[x].report - data.missions[y].report);
   for (const t of [...new Set(all.map(n => data.missions[n].type))].sort((x, y) => x - y)) groups[`type ${t}`] = all.filter(n => data.missions[n].type === t);
   return groups;
 }
@@ -955,7 +962,7 @@ class Pane {
     for (const [n, m] of Object.entries(missions)) if (m.report) cells[m.report - 1] = n;
     const code = i => { const r = Math.floor(i / 20), c = i % 20; return `${'ABCDE'[Math.floor(c / 4)]}${Math.floor(r / 4) + 1}-${String((r % 4) * 4 + c % 4 + 1).padStart(2, '0')}`; };
     const typeName = t => ((texts.menu || {})[pad(35 + t)] || `type ${t}`);
-    box.innerHTML = `<div class="grid">${cells.map((n, i) => {
+    const grid = over => `<div class="grid${over ? ' over' : ''}">${cells.map((n, i) => {
       if (!n) return '<span class="cell empty"></span>';
       const m = missions[n], cls = ['cell', 'qt' + (m.quest_type || 0)];
       if (m.type === 1) cls.push('story');
@@ -964,11 +971,21 @@ class Pane {
       else if (deps.story === n) cls.push('dep-story');
       else if (unlocks.after.includes(n)) cls.push('unlocks');
       else if (unlocks.story.includes(n)) cls.push('unlocks-story');
-      return `<span class="${cls.join(' ')}" data-n="${n}" title="${esc(`${code(i)}  ${this.recordName(n)} #${Number(n)}\n${typeName(m.quest_type || 0)}, rank ${m.rank}${m.type === 1 ? ', story' : ''}`)}">${m.type === 1 ? '★' : ''}</span>`;
-    }).join('')}</div><div class="legend">${[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(t => `<span><i class="cell qt${t}"></i>${esc(typeName(t))}</span>`).join('')}`
+      return `<span class="${cls.join(' ')}" data-n="${n}" title="${esc(`${code(i)}  ${this.recordName(n)} #${Number(n)}\n${typeName(m.quest_type || 0)}, rank ${m.rank}${m.type === 1 ? ', story' : ''}`)}">${m.type === 1 && !over ? '★' : ''}</span>`;
+    }).join('')}</div>`;
+    // An optional picture of the game's Quest Report (data/quest-report.png, not shipped), with the same cells on top.
+    box.innerHTML = `<div class="sides">${grid(false)}<div class="picture" hidden><img alt="">${grid(true)}<div class="k">data/quest-report.png</div></div></div><div class="legend">${[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(t => `<span><i class="cell qt${t}"></i>${esc(typeName(t))}</span>`).join('')}`
       + `<span>★ story</span><span><i class="cell picked"></i>picked</span><span><i class="cell dep"></i>depends on</span><span><i class="cell dep-story"></i>story point (derived)</span>`
       + `<span><i class="cell unlocks"></i>unlocks</span>${this.missionLinks ? `<span class="k">links: ${esc(this.missionLinks.source || '')}</span>` : ''}</div>`;
     for (const c of box.querySelectorAll('.cell[data-n]')) c.addEventListener('click', () => this.pick(c.dataset.n));
+    if (!this.reportPicture) this.reportPicture = this.folder.get('data/quest-report.png')
+      .then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : '');
+    this.reportPicture.then(url => {
+      const picture = box.querySelector('.picture');
+      if (!url || !picture) return;
+      picture.querySelector('img').src = url;
+      picture.hidden = false;
+    });
   }
 
   async drawRecord() {
