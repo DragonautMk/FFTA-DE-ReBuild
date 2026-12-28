@@ -131,15 +131,37 @@ development phase. Native Windows remains unverified.
     records. The save writer computes the checksum over a 0x2FC4-byte block for the
     ordinary slots and a 0x3CA8-byte block for the suspend slot. Expanded
     storage must preserve these existing ranges and the item bag.
+  - [x] Relocate the main menu's list and both dispatch lists. Verify the
+    two original dispatch callers select the 27th unit and preserve the
+    adjacent context fields. See the [roster-reader record][clan-readers].
+  - [x] Resize the filtered-menu, equipment and event-picker callers of
+    the common ordering routine. The original guest prefixes build their
+    expanded outputs with bounded allocations. See the [ordering record][clan-ordering].
+  - [x] Expand the Party screen's separate ordering list and display entries.
+    Verify its allocation, ordering and seventh-row reads in the
+    [Party record][clan-party].
+  - [ ] Provide conflict-free Party icon tiles. Verify navigation and
+    selection in the seventh row during a game.
 - [ ] Design and implement expanded storage and iteration, including safe
   migration and compatibility with ordinary saves and snapshots. Existing
   24-member behavior must remain correct with the feature disabled.
+  - [x] Verify the 27-member workspace, Flash transport, legacy slot import,
+    snapshot isolation, rejected damaged reads and preview behavior in the
+    release interpreter. See the [storage record][clan-storage].
+  - [ ] Wire the storage to an installable mod after the remaining
+    roster consumers are covered. Verify mixed stock/expanded slots,
+    save-profile routing and opening an expanded save with the mod disabled.
 - [ ] Package the clan-capacity expansion as a separately installable mod;
   verify its version, dependencies, installation and removal behavior, then
   publish the verified mod as requested. Do not publish an untested pack.
 - [ ] Test filling past the original boundary, scrolling and selection,
   recruit/dismiss, deployment and return, restart and save/load, including
   empty, full, overflow and mod-removal cases. Preserve user saves during tests.
+
+[clan-storage]: ../changes/2026-12-28-clan-capacity-workspace-and-flash.json
+[clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
+[clan-ordering]: ../changes/2026-12-28-clan-ordering-callers.json
+[clan-party]: ../changes/2026-12-28-clan-party-rows.json
 
 ## CHAR-3: race management and creation
 

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-ordering-callers",
+  "title": "Give the European clan ordering callers room for 27 members",
+  "kind": "fixed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Resize filtered-menu stack and context lists, equipment indices and eligibility flags, and the battle-script picker allocation and pointer comparisons."
+  ],
+  "validation": [
+    "Release unit clan-ordering-integrated-v2bpa0wb passed 77 tests. The original filtered lists, equipment switch and battle-script picker reached the additional members while preserving adjacent fields. The Flash and API 6 regressions passed in the same binary."
+  ],
+  "limitations": [
+    "Controlled European guest calls. Full Party rendering, gameplay, runtime opt-in, Windows and publication are open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

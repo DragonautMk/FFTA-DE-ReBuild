@@ -31943,3 +31943,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 6 fixed claims, qualified encounter references, selected options and stable save identity. Two added members join all six original members in an authored EUR starting clan.
 - Evidence: release unit char-authoring-starting-clan-5xb10vfk, 76 passes, and original Flash write/load unit char-cartridge-roundtrip-6j8vt8xp. Local catalog and namespace parity pass.
 - Limits: in-window and Windows, event speakers, mission recruits, clan capacity and races are open. Catalog changes are local.
+
+### CHAR-2-STORAGE
+
+- Outcome: completed
+- Verified criteria: separate EWRAM and four-sector Flash transport for 27 members; ordinary and suspend slot reload, legacy open, state, preview, corrupted data and new-game reset.
+- Evidence: release unit clan-workspace-flash-ackio03w, 77 passing tests. [Record](../changes/2026-12-28-clan-capacity-workspace-and-flash.json).
+- Limits: controlled EUR interpreter. Full menu, recruit/battle, install and Windows remain open under CHAR-2.
+
+### CHAR-2-ROSTER-READERS
+
+- Outcome: completed
+- Verified criteria: both main clan menu builders reached 27; both original dispatch caller prefixes selected member 27. Adjacent menu and dispatch fields, locale reload and retired-item handling passed.
+- Evidence: release unit `clan-dispatch-readers-bhwp0g5f` passed 77 tests. `docs/changes/2026-12-28-clan-roster-readers.json`.
+- Limits: bounded EUR guest tests. Other ordering callers, complete menus, recruitment, battle return and the playable mod remain open.
+
+### CHAR-2-ORDERED-CALLERS
+
+- Outcome: completed
+- Verified criteria: both filtered list builders, the equipment case with original flag allocation, and the battle-script picker reached the expanded slots with intact bounds.
+- Evidence: `clan-ordering-integrated-v2bpa0wb` passed 77 tests. `docs/changes/2026-12-28-clan-ordering-callers.json`.
+- Limits: bounded EUR guest tests. The Party sorter and its display storage, complete menus, recruitment, battle return and playable mod remain open.
+
+### CHAR-2-PARTY-ROWS
+
+- Outcome: completed
+- Verified criteria: both Party allocations, all 14 ordering modes and the last-row lookup and scroll readers reached 27 with intact context fields.
+- Evidence: `clan-party-integrated-t8avs6z4` passed 77 tests. `clan-party-icon-boundary-kvjem3ea` reproduced the stock OBJ overlap. `docs/changes/2026-12-28-clan-party-rows.json`.
+- Limits: bounded EUR guest checks. Correct icon uploads, full Party interaction, recruitment, battle return, Windows and the playable mod remain open.

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-roster-readers",
+  "title": "Extend the European clan menu and dispatch lists",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Give the original clan menu and mission dispatch paths space for 27 entries. Extend locale rebinding and retired-item cleanup to the additional units."
+  ],
+  "validation": [
+    "Release unit clan-dispatch-readers-bhwp0g5f passed 77 tests. Both menu builders emitted 27 indices and both original mission dispatch caller prefixes selected member 27 with intact adjacent fields. The same guest test covered locale changes, retired items, the two ordinary saves and suspend.",
+    "The controlled original new-game routine initialized 27 starter descriptors and recovered the roster after a fresh Flash load, with an item bag identical to stock (clan-starting-27-kqopk3gg)."
+  ],
+  "limitations": [
+    "Test pack only. Other ordering callers, full menu and mission flows, installation and publication are open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/ffta_lost_items.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

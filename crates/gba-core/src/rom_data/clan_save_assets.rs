@@ -2,7 +2,7 @@
 //!
 //! The normal and suspend formats both use four Flash sectors. Their stock
 //! ranges remain in place while three more units fit after the suspend range.
-//! The live roster workspace and its save buffer use distinct EWRAM aliases.
+//! The additional units, save buffer and roster lists occupy distinct aliases.
 use super::thumb_asm::{cond, Asm, Label};
 use crate::{
     asset_pack::{Extension, Segment},
@@ -17,17 +17,34 @@ const EXTRA_BYTES: u32 = EXTRA_SLOTS * SLOT_STRIDE;
 pub const ROSTER_ALIAS: u32 = 0x0240_0000 + (CLAN_UNITS - GAME);
 pub const OVERFLOW: u32 = ROSTER_ALIAS + CLAN_SLOTS * SLOT_STRIDE;
 pub const SAVE_BUFFER: u32 = 0x0240_4000;
+pub const MENU_LIST: u32 = 0x0240_8100;
+pub const DISPATCH_POINTERS: u32 = 0x0240_8200;
+pub const DISPATCH_INDICES: u32 = DISPATCH_POINTERS + (CLAN_CAPACITY * 4).next_multiple_of(16);
 const SAVE_BUFFER_BYTES: u32 = SECTORS_BYTES + 4;
-const WORKSPACE_BYTES: usize = (EXTRA_BYTES + SAVE_BUFFER_BYTES) as usize;
+const INDEX_BYTES: u32 = CLAN_CAPACITY.next_multiple_of(4);
+const WORKSPACE_REGIONS: [(u32, u32); 5] = [
+    (OVERFLOW, EXTRA_BYTES),
+    (SAVE_BUFFER, SAVE_BUFFER_BYTES),
+    (MENU_LIST, INDEX_BYTES),
+    (DISPATCH_POINTERS, CLAN_CAPACITY * 4),
+    (DISPATCH_INDICES, INDEX_BYTES),
+];
 
 pub(crate) fn workspace_offset(address: u32) -> Option<usize> {
-    if (OVERFLOW..OVERFLOW + EXTRA_BYTES).contains(&address) {
-        Some(STOCK_EWRAM_BYTES + (address - OVERFLOW) as usize)
-    } else if (SAVE_BUFFER..SAVE_BUFFER + SAVE_BUFFER_BYTES).contains(&address) {
-        Some(STOCK_EWRAM_BYTES + (EXTRA_BYTES + address - SAVE_BUFFER) as usize)
-    } else {
-        None
+    let mut offset = STOCK_EWRAM_BYTES;
+    for (start, bytes) in WORKSPACE_REGIONS {
+        if (start..start + bytes).contains(&address) {
+            return Some(offset + (address - start) as usize);
+        }
+        offset += bytes as usize;
     }
+    None
+}
+
+pub(crate) fn intersects_workspace(first: u32, last: u32) -> bool {
+    WORKSPACE_REGIONS
+        .into_iter()
+        .any(|(start, bytes)| first < start + bytes && last >= start)
 }
 
 /// Reserve the additional memory before running a program that uses the
@@ -36,7 +53,11 @@ pub fn prepare_workspace(bus: &mut MemMap) -> Result<(), String> {
     if ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
         return Err("The clan roster workspace requires the exact European ROM".into());
     }
-    bus.ewram.resize(STOCK_EWRAM_BYTES + WORKSPACE_BYTES, 0);
+    let extra: usize = WORKSPACE_REGIONS
+        .iter()
+        .map(|(_, length)| *length as usize)
+        .sum();
+    bus.ewram.resize(STOCK_EWRAM_BYTES + extra, 0);
     Ok(())
 }
 

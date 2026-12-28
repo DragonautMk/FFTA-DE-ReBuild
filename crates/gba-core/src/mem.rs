@@ -1517,17 +1517,17 @@ impl MemMap {
     }
 
     #[inline]
-    fn clan_workspace_at(&self, address: u32) -> bool {
+    pub(crate) fn clan_workspace_at(&self, address: u32) -> bool {
         address >> 18 == clan_save_assets::ROSTER_ALIAS >> 18
             && self.ewram.len() > STOCK_EWRAM_BYTES
     }
 
     #[inline]
     fn ewram_byte_offset(&self, address: u32) -> usize {
-        if self.clan_workspace_at(address)
-            && let Some(offset) = clan_save_assets::workspace_offset(address)
-        {
-            return offset;
+        if self.clan_workspace_at(address) {
+            if let Some(offset) = clan_save_assets::workspace_offset(address) {
+                return offset;
+            }
         }
         address as usize & (STOCK_EWRAM_BYTES - 1)
     }
@@ -1537,7 +1537,11 @@ impl MemMap {
         if self.clan_workspace_at(address) {
             let first = self.ewram_byte_offset(address);
             let distance = u32::try_from(length.saturating_sub(1)).ok()?;
-            let last = self.ewram_byte_offset(address.checked_add(distance)?);
+            let end = address.checked_add(distance)?;
+            if first < STOCK_EWRAM_BYTES && clan_save_assets::intersects_workspace(address, end) {
+                return None;
+            }
+            let last = self.ewram_byte_offset(end);
             return (first + distance as usize == last).then_some(first);
         }
         let offset = address as usize & (STOCK_EWRAM_BYTES - 1);

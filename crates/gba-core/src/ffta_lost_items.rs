@@ -1,7 +1,9 @@
 //! New items in a save whose mod is gone. The game would read other data as theirs and stop, so
 //! they leave the bag, the units and the rewards as soon as the save is in memory.
 use crate::bus::Bus;
+use crate::ffta_units::{CLAN_SLOTS, SLOT_STRIDE as UNIT_BYTES};
 use crate::machine::Machine;
+use crate::rom_data::clan_save_assets::{CLAN_CAPACITY, OVERFLOW};
 use crate::rom_data::items::{RECORD_BYTES, SOURCE_OFFSET};
 use crate::rom_data::new_item_assets::{NUMBERS, SHOP_KINDS_LAST, TABLE_WORDS};
 
@@ -11,8 +13,7 @@ const LOADED: u32 = 0x0813_f5b4;
 const BATTLE: u32 = 2;
 
 const UNITS: u32 = 0x80;
-const UNIT_BYTES: u32 = 0x108;
-const UNIT_COUNT: u32 = 24;
+const SAVE_BASE: u32 = 0x0200_0000;
 const WORN: u32 = 0x2a;
 const BAG: u32 = 0x1940;
 const BAG_ENTRIES: u32 = 361;
@@ -49,9 +50,17 @@ impl Machine {
         }
         let last = self.bus.read32(0x0800_0000 + SHOP_KINDS_LAST);
         let mut places: Vec<u32> = (0..BAG_ENTRIES).map(|at| BAG + at * 4).collect();
-        let units = (0..UNIT_COUNT).map(|at| UNITS + at * UNIT_BYTES);
+        let units = (0..CLAN_SLOTS).map(|at| UNITS + at * UNIT_BYTES);
+        // A preview reads only the original records into a temporary buffer.
+        // The extra records belong to the live clan after a successful load.
+        let overflow = if base == SAVE_BASE && self.bus.clan_workspace_at(OVERFLOW) {
+            CLAN_CAPACITY - CLAN_SLOTS
+        } else {
+            0
+        };
+        let extra = (0..overflow).map(|at| OVERFLOW - SAVE_BASE + at * UNIT_BYTES);
         let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 }).map(|at| BATTLE_UNITS + at * UNIT_BYTES);
-        places.extend(units.chain(fighting).flat_map(|unit| (0..5).map(move |at| unit + WORN + at * 2)));
+        places.extend(units.chain(extra).chain(fighting).flat_map(|unit| (0..5).map(move |at| unit + WORN + at * 2)));
         places.extend((0..OFFER_COUNT).flat_map(|at| [0, 2].map(|reward| OFFERS + at * 16 + REWARDS + reward)));
         let mut lost = 0;
         for place in places {

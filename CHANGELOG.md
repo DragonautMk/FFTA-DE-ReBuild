@@ -5,6 +5,10 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-28 — Extend the European clan menu and dispatch lists ([record](docs/changes/2026-12-28-clan-roster-readers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Extend the European Party screen roster records ([record](docs/changes/2026-12-28-clan-party-rows.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Give the European clan ordering callers room for 27 members ([record](docs/changes/2026-12-28-clan-ordering-callers.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Preserve an expanded clan in the European cartridge format ([record](docs/changes/2026-12-28-clan-capacity-workspace-and-flash.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — Preserve mod ownership while copying and switching save slots ([record](docs/changes/2026-12-27-ownership-aware-save-slots.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — Preserve mod ownership in save backups ([record](docs/changes/2026-12-27-ownership-aware-save-backups.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — Preserve character mod identities throughout cartridge saves ([record](docs/changes/2026-12-27-character-mod-save-lifecycle.json), [details](docs/changelog/2026-12.md))

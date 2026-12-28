@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-party-rows",
+  "title": "Extend the European Party screen roster records",
+  "kind": "changed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Resize both Party allocations and relocate their sorted indices, display records and icon metadata. Extend the original sorter, row counter and scroll readers to the seventh row."
+  ],
+  "validation": [
+    "Release unit clan-party-integrated-t8avs6z4 passed 77 tests. Both original Party constructors allocated the enlarged context. All 14 order modes retained 27 entries and the seventh-row lookups reached the added records with intact adjacent fields.",
+    "The controlled icon probe clan-party-icon-boundary-kvjem3ea reproduced the overlap with two labels and the OBJ mirror when the upload loop alone was raised to 27."
+  ],
+  "limitations": [
+    "The Party proof stops at bounded guest readers. Conflict-free icon allocation, live navigation, recruitment and return, Windows, install and publication remain pending."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

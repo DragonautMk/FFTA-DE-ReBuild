@@ -8428,6 +8428,62 @@ At that checkpoint no reader had been found for the three-bit number at +03
 bit 7 or +41 bit 1. The later [mission region-filter trace](#mission-region-filter-eur)
 identifies direct readers of the first field; the second remains unresolved.
 
+## European clan storage expansion
+
+The original clan occupies 24 records of 0x108 bytes at `02000080`. The item
+bag begins at `02001940`, immediately after the final record. The expanded
+workspace gives roster readers an alias at `02400080`. Its first 24 records
+still address the original roster. The emulator backs the next three records
+and a separate Flash transfer area with additional RAM.
+
+The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
+slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
+an ordinary slot and 0x3CA8 bytes for suspend. The extended transfer preserves
+those prefixes and stores three serialized records after 0x3CA8. The extended
+checksum covers 0x3FC0 bytes. The game still uses the original sector
+allocation and the same 64 KiB cartridge file. The transport converts each
+added unit's name with the original name helpers before saving and after
+loading. A legacy slot can open through its original checksum with empty
+overflow records. A slot preview leaves the active overflow roster in place.
+
+The clan menu's original index list begins at `0201F518` and ends at the
+progress pointer at `0201F530`. The trial uses a separate 27-entry list at
+`02408100` for both original builders and their menu consumers. The
+mission dispatch context similarly has 23 pointer entries at offset
+`0x11EC` before the temporary unit record at `0x1248`. It has 24 indices at
+`0x149C`. The clear, both candidate builders and selection now use
+separate storage for the pointers and indices. The list count remains at
+context offset `0x11A8`.
+
+The original language switch rebinds names in the three additional
+records. Loading an actual cartridge slot clears removed mod items from
+their equipment as it does for the first 24 records. Preview reads leave
+the equipment of the active overflow roster in place. The original
+new-game initializer can also create 27 members using expanded starter
+descriptors. The trial's ordinary roster and item bag keep their positions.
+
+The equipment selection path at `0806A3F8` reserves 28 bytes for indices
+before its saved count. Its caller also allocates eligibility flags for
+27 entries. The filters at `080565E8` and `08056668` now write indices at
+the end of an enlarged context. This keeps the original count, cursor and
+statistics fields at their original offsets. The battle-script picker at
+`080BB988` allocates a 28-byte ordering list and compares roster pointers
+through the same alias that its caller uses.
+
+The Party screen has a separate sorter at `08074648`. Its two constructors
+now reserve 0x751C bytes for the trial, with the sorted indices, 20-byte
+display records and icon metadata in the enlarged tail. The row initializer
+and scroll readers accept the seventh row, which begins at vertical position
+248 before applying the scroll offset.
+
+The original icon uploader at `0808A920` has 24 tile destinations. A
+controlled extension to 27 made its last three uploads write 640 bytes each
+at `06017B00`, `06017D80` and `06018000`. The first two overwrite the
+Party labels and the third reaches the OBJ mirror. The earlier OBJ area at
+`06010100` also has a writer in the original menu at `08032872`. A safe
+allocation must account for the active screen and its transitions. The
+playable mod remains gated on that allocation and its live validation.
+
 ## Battle unit fields
 
 Read on 2026-12-12 in the EUR code, for the 2,850 [encounter templates](#european-encounter-unit-templates-and-shared-ownership):
