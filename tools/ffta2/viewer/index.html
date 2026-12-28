@@ -96,6 +96,7 @@
         <div class="row ffta2only map-layers">
           <label>Show <select class="map-layer"><option value="all">all pieces</option><option value="back">back layer</option><option value="front">front layer</option></select></label>
           <label>Colour <select class="map-colour"><option value="">none</option><option value="front">front layer</option><option value="depth">depth</option><option value="group">group</option></select></label>
+          <label>Animate <select class="map-anim"><option value="">off</option><option value="loops" selected>loops</option><option value="all">loops and events</option></select></label>
           <span class="info">Click a piece to move it between back and front.</span>
         </div>
         <div class="map-groups row ffta2only"></div>
@@ -262,6 +263,15 @@ function heightGrid(entry) {
 
 const total = steps => steps.reduce((n, s) => n + (s.time || 1), 0);
 
+// ANIM entry of a group, for the Groups list: kind 1 is played by events (doors), kind 3 loops by itself.
+function animNote(a) {
+  if (!a) return '';
+  const parts = [];
+  if (a.frames > 1) parts.push(`${a.frames} frames`);
+  if (a.kind === 1) parts.push('event');
+  return parts.length ? ` <span class="info">${parts.join(', ')}</span>` : '';
+}
+
 // ------------------------------------------------------------------ pane
 
 class Pane {
@@ -286,6 +296,7 @@ class Pane {
     this.q('.map').addEventListener('mousemove', e => this.hoverMap(e));
     this.q('.map').addEventListener('click', e => this.clickMap(e));
     for (const c of ['.map-layer', '.map-colour']) this.q(c).addEventListener('change', () => this.drawMap());
+    this.q('.map-anim').addEventListener('change', () => { this.mapT = 0; });
     this.kind = 'sprites';
     this.sizeStage();
   }
@@ -588,7 +599,9 @@ class Pane {
     }
     // Of two groups that cover the same spots the game shows one; the reader lists them as [shown, hidden].
     const alternatives = img.detail.alternatives || [];
-    this.pieces = { order, position: [px, py], hidden: new Set(alternatives.map(a => a[1])), moved: new Set(), canvases: new Map() };
+    const anims = img.detail.animations || [];
+    this.pieces = { order, position: [px, py], hidden: new Set(alternatives.map(a => a[1])), moved: new Set(), canvases: new Map(), anims, current: new Map() };
+    this.mapT = 0;
     const groups = new Map();
     for (const p of order) groups.set(p.group, (groups.get(p.group) || 0) + 1);
     box.append('Groups: ');
@@ -596,7 +609,8 @@ class Pane {
       const label = document.createElement('label');
       const pair = alternatives.find(a => a.includes(g));
       label.innerHTML = `<input type="checkbox"${this.pieces.hidden.has(g) ? '' : ' checked'}> ${g} (${count})`
-        + (pair ? ` <span class="info">or ${pair[0] === g ? pair[1] : pair[0]}</span>` : '');
+        + (pair ? ` <span class="info">or ${pair[0] === g ? pair[1] : pair[0]}</span>` : '')
+        + animNote(anims.find(a => a.group === g));
       label.firstChild.addEventListener('change', ev => { ev.target.checked ? this.pieces.hidden.delete(g) : this.pieces.hidden.add(g); this.drawMap(); });
       box.append(label);
     }
@@ -615,7 +629,8 @@ class Pane {
     for (const p of P.order) {
       if (P.hidden.has(p.group)) continue;
       const front = this.isFront(p);
-      const [sx, sy, sw, sh] = p.source, [tx, ty] = p.target, x = tx - P.position[0], y = ty - P.position[1];
+      const [sx, sy] = P.current.get(p.index) || p.source, [, , sw, sh] = p.source;
+      const [tx, ty] = p.target, x = tx - P.position[0], y = ty - P.position[1];
       ctx.globalAlpha = layer === 'all' || (layer === 'front') === front ? 1 : 0.15;
       let piece = P.texture;
       let fill = null;
@@ -673,7 +688,25 @@ class Pane {
     this.drawMap();
   }
 
+  // ANIM: every frame of a group moves its pieces to other spots of the texture. Ticks are taken as 1/60 s.
+  tickMap(dt) {
+    const P = this.pieces, mode = this.q('.map-anim').value;
+    if (!P || !P.anims.length) return;
+    this.mapT += dt * 60 / 1000;
+    const current = new Map();
+    for (const a of P.anims) {
+      if (a.frames < 2 || !mode || (mode === 'loops' && a.kind !== 3)) continue;
+      const f = Math.floor((this.mapT + (a.b04 || 0)) / a.ticks) % a.frames;
+      for (const part of a.parts) current.set(part[0], part[1 + f]);
+    }
+    const key = JSON.stringify([...current]);
+    if (key === P.animKey) return;
+    P.animKey = key; P.current = current;
+    this.drawMap();
+  }
+
   async tick(dt) {
+    if (this.kind === 'maps') return this.tickMap(dt);
     if (!this.entry || this.kind !== 'sprites') return;
     const layers = this.layers(), useOffset = this.ffta2 && this.q('.offset').checked;
     const length = Math.max(1, ...layers.map(l => total(l.steps)));
@@ -760,7 +793,7 @@ setSplit(params.has('left') ? params.has('right') : remembered === '1');
   if (kind) panes[i].setKind(kind);
   const pick = params.get(side + '_sprite') || params.get('sprite');
   if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour']) {
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour', 'map-anim']) {
     const value = params.get(`${side}_${key}`) || params.get(key);
     if (!value) continue;
     const el = panes[i].q('.' + key);

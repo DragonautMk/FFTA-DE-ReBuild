@@ -1,7 +1,8 @@
 """Battle maps: map/rom/MapData (pieces, panels), TexData (pixels), PlttData (colours) and MapCtrl.bin.
 
 A map file is a list of sections, each a 4-letter name and its size. PRTS holds the pieces that put the picture
-together from the texture, PANL the grid of panels. The others are kept as they are.
+together from the texture, PANL the grid of panels, ANIM the groups of pieces that are animated or switched.
+The others are kept as they are.
 """
 import struct
 
@@ -40,6 +41,53 @@ def control(data):
         number, textures, palettes = struct.unpack_from('<HBB', entry, 0)
         entries.append({'number': number, 'textures': textures, 'palettes': palettes, 'rest': entry[4:].hex()})
     return entries
+
+
+def animations(data):
+    """Entries of the ANIM section: the groups of pieces that the game animates or switches.
+
+    The section is a count and one offset per entry. 8 bytes before each offset: u8 group, u8 frames,
+    u16 ticks per frame, u16 b04 (on map 3017 it differs between neighbouring spectators, likely a start
+    offset), u16 number of pieces. At the offset: u32 size of a piece record, u32 kind (3: loops by itself,
+    1: played by events, such as doors), u32 20. Then one record per piece: u32 piece, frames x (u16 x, u16 y)
+    of the texture. The first frame is the piece's own source.
+    """
+    if len(data) < 4:
+        return []
+    count = struct.unpack_from('<I', data, 0)[0]
+    out = []
+    for offset in struct.unpack_from('<%dI' % count, data, 4):
+        group, frames, ticks, b04, pieces = struct.unpack_from('<BBHHH', data, offset - 8)
+        size, kind, start = struct.unpack_from('<III', data, offset)
+        if size != 4 + 4 * frames or start != 20:
+            raise ValueError('ANIM entry at %d: record size %d for %d frames' % (offset, size, frames))
+        entry = {'group': group, 'kind': kind, 'frames': frames, 'ticks': ticks}
+        if b04:
+            entry['b04'] = b04
+        entry['parts'] = []
+        for k in range(pieces):
+            p = offset + 12 + size * k
+            xy = struct.unpack_from('<%dH' % (2 * frames), data, p + 4)
+            entry['parts'].append([struct.unpack_from('<I', data, p)[0]] + [list(xy[2 * f:2 * f + 2]) for f in range(frames)])
+        out.append(entry)
+    return out
+
+
+def animation_bytes(entries):
+    """The ANIM section of the entries given by animations()."""
+    head = struct.pack('<I', len(entries))
+    bodies, offset = [], 4 + 4 * len(entries)
+    offsets = []
+    for e in entries:
+        frames = e['frames']
+        body = struct.pack('<BBHHH', e['group'], frames, e['ticks'], e.get('b04', 0), len(e['parts']))
+        body += struct.pack('<III', 4 + 4 * frames, e['kind'], 20)
+        for part in e['parts']:
+            body += struct.pack('<I', part[0]) + b''.join(struct.pack('<HH', *xy) for xy in part[1:])
+        offsets.append(offset + 8)
+        offset += len(body)
+        bodies.append(body)
+    return head + struct.pack('<%dI' % len(offsets), *offsets) + b''.join(bodies)
 
 
 class Part:
@@ -92,6 +140,10 @@ class Map:
         self.panel_head = panl[:4]
         w, h = self.panel_size
         self.panels = [panl[4 + PANEL_SIZE * i:4 + PANEL_SIZE * (i + 1)] for i in range(w * h)]
+        try:
+            self.animations = animations(self.sections.get('ANIM', b''))
+        except (ValueError, struct.error):
+            self.animations = []  # not understood: the reader keeps the section as it is
 
     def alternatives(self):
         """Pairs of groups that cover exactly the same rectangles: the game shows one of them at a time.

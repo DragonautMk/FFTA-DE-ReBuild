@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
 from ffta2 import png  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
-from ffta2.maps import Map, control  # noqa: E402
+from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -193,6 +193,18 @@ class MapTest(unittest.TestCase):
         game_map = Map(b'MapData '.ljust(32, b'\0') + prts, bytes(texture), [])
         self.assertEqual(game_map.alternatives(), [[4, 0]])
         self.assertEqual(game_map.picture()[2], bytes([0, 2, 2, 2] * 2))
+
+    def test_animations(self):
+        # One door (kind 1) with 2 frames on parts 3 and 4, and one still group; it reads back byte for byte.
+        door = struct.pack('<BBHHH', 2, 2, 10, 0, 2) + struct.pack('<III', 12, 1, 20)
+        door += struct.pack('<IHHHH', 3, 0, 8, 16, 8) + struct.pack('<IHHHH', 4, 0, 16, 16, 16)
+        still = struct.pack('<BBHHH', 5, 1, 4, 7, 1) + struct.pack('<III', 8, 3, 20) + struct.pack('<IHH', 9, 32, 0)
+        data = struct.pack('<III', 2, 12 + 8, 12 + len(door) + 8) + door + still
+        entries = animations(data)
+        self.assertEqual(entries[0], {'group': 2, 'kind': 1, 'frames': 2, 'ticks': 10,
+                                      'parts': [[3, [0, 8], [16, 8]], [4, [0, 16], [16, 16]]]})
+        self.assertEqual(entries[1], {'group': 5, 'kind': 3, 'frames': 1, 'ticks': 4, 'b04': 7, 'parts': [[9, [32, 0]]]})
+        self.assertEqual(animation_bytes(entries), data)
 
     def test_control(self):
         data = b'MapCtrl '.ljust(20, b'\0') + struct.pack('<HBB', 3006, 1, 2) + bytes(16)

@@ -12,7 +12,7 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/portraits.json          schema ffta2-portraits-1: size, colours and pieces of each face
     raw/graphics/portraits/NNNN.png  each face, with its 256 colours
     raw/data/maps.json               schema ffta2-maps-1: size, heights and panels of each battle map
-    raw/data/maps/NNNN.json          schema ffta2-map-1: pieces, palettes and other sections of a map
+    raw/data/maps/NNNN.json          schema ffta2-map-1: pieces, animations, palettes and other sections of a map
     raw/graphics/maps/NNNN.png       each map put together; NNNN_texture.png the texture it is cut from
 
 It is not a mod: FFTA cannot show it as it is. Nothing of the ROM goes into the repository (see .gitignore).
@@ -130,6 +130,9 @@ def read_maps(rom, out, log):
         (folder / (name + '_texture.png')).write_bytes(
             png.indexed(maps.TEXTURE_WIDTH, tex_height, texture[:maps.TEXTURE_WIDTH * tex_height], colors))
         grids = game_map.panel_grids()
+        decoded = {'PRTS', 'PANL'}
+        if maps.animation_bytes(game_map.animations) == game_map.sections.get('ANIM'):
+            decoded.add('ANIM')
         entries[name] = {'number': ctrl['number'], 'size': [width, height], 'position': list(origin),
                          'panels': list(game_map.panel_size), 'heights': game_map.heights(),
                          'panel_bytes': {k: maps.rows(v) for k, v in grids.items() if k != 'b00'}}
@@ -140,7 +143,8 @@ def read_maps(rom, out, log):
             'panel_head': game_map.panel_head.hex(),
             'alternatives': game_map.alternatives(),
             'parts': [p.info() for p in game_map.parts],
-            'sections': {k: v.hex() for k, v in game_map.sections.items() if k not in ('PRTS', 'PANL')},
+            'animations': game_map.animations,
+            'sections': {k: v.hex() for k, v in game_map.sections.items() if k not in decoded},
         })
     write_json(out / 'data' / 'maps.json', {'schema': 'ffta2-maps-1', 'maps': entries})
     log('maps: %d maps%s' % (len(entries), ', %d failed' % len(failed) if failed else ''))

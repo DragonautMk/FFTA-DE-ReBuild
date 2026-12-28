@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-map-animations",
+  "title": "FFTA2 maps: animated and event-played groups are read and played",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The reader decodes the ANIM section of FFTA2 maps into animations in data/maps/NNNN.json: per group its kind (3 loops by itself, such as water or cheering spectators; 1 is played by events, such as a door opening), number of frames, ticks per frame, an unknown b04 (likely a start offset) and per piece its texture spot in each frame. The raw ANIM hex is only dropped when the decoded entries write back to the same bytes. The viewer gets Animate (off, loops, loops and events) and shows the frames and event groups in the Groups list."
+  ],
+  "validation": [
+    "All 45 maps with an ANIM section write back byte for byte; every entry lists exactly the pieces of its group and frame 1 is always the piece's own source. Checked by eye: the doors of maps 0000 and 0001 open in 4 frames, the spectators of 0046 (#3017) cheer, the water of 0008 flows. New test; the 15 tests of scripts/tests/test_ffta2_reader.py passed; the viewer plays map 0046 in Edge."
+  ],
+  "limitations": [
+    "Ticks are taken as 1/60 s and b04 as a start offset, both unchecked against the game. ANIM has no start state for alternative groups such as Adventurer's Rest's wells and boulders; that is likely in the battle scripts, which are not read."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

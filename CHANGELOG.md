@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-28 — FFTA2 maps: animated and event-played groups are read and played ([record](docs/changes/2026-12-28-ffta2-map-animations.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 maps: of two groups on the same spots only one is shown ([record](docs/changes/2026-12-28-ffta2-map-alternatives.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 viewer: one folder at a time, Compare for two ([record](docs/changes/2026-12-27-ffta2-viewer-single-pane.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: a reader for your own ROM and a sprite viewer ([record](docs/changes/2026-12-27-ffta2-reader-viewer.json), [details](docs/changelog/2026-12.md))

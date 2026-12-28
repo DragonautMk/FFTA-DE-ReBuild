@@ -58,7 +58,12 @@ keep everything else so that nothing is lost:
   Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group. Two groups
   that cover exactly the same rectangles are `alternatives` (on 8 maps): the game shows one of them, here
   the wells, so the picture leaves the other out; the one later in its panel is taken as shown, which is
-  only checked on Adventurer's Rest. `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
+  only checked on Adventurer's Rest; `ANIM` holds no start state for them, so it is likely set by the
+  battle's script. `animations` (the `ANIM` section, on 45 maps) list per group its `kind` (3 loops by
+  itself, such as water or cheering spectators; 1 is played by events, such as a door opening), the
+  number of `frames`, `ticks` per frame (taken as 1/60 s) and per piece its texture spot in each frame;
+  `b04` differs between neighbouring spectators and is likely a start offset. The picture shows frame 1.
+  `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
   panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
   is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
@@ -85,6 +90,7 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   layer** if it would cover a unit standing on a panel behind it. **Show** draws one layer, **Colour** marks
   the front layer, the depth of the panels or the groups, and a click moves a piece to the other layer.
   **Groups** switch objects on and off; of two alternatives (marked "or"), the hidden one starts unticked.
+  **Animate** plays the groups that loop by themselves, or also those that events play (doors).
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 
@@ -101,10 +107,12 @@ through a local web server, or for `file://` addresses when started with `--allo
   - all 12 bytes of the panel under the mouse;
   - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
     Adventurer's Rest.
-- **Layers:** keep the pieces moved by hand, and pass the two layers to the converter. Find out which groups
-  the game shows at the start (from `ANIM`) and what bits 4-7 of byte 0 mean.
-- **Not read yet:** texts, game data (jobs, abilities, items), music; the map sections ANIM, TEX and PLTT and
-  the FX pieces.
+- **Layers:** keep the pieces moved by hand, and pass the two layers to the converter. Find out what bits 4-7
+  of byte 0 mean.
+- **Events:** which groups a battle shows at the start and when doors open is likely in the battle and event
+  scripts, which are not read yet.
+- **Not read yet:** texts, game data (jobs, abilities, items), events, music; the map sections TEX, PLTT, BACK
+  and CLIP and the FX pieces.
 
 ## Credits
 
