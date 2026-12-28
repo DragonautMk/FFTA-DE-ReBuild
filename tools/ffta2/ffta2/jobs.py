@@ -26,10 +26,10 @@ AFFINITY = ['weak', 'normal', 'half', 'null', 'absorb']
 MOVE_TYPES = ['none', 'grounded', 'flying', 'teleport']
 WATER = ['none', 'cannot_enter', 'stands_in', 'stands_on', 'floats_over', 'dummy']
 GENDERS = ['male', 'female', 'none']
-FLAGS = {2: 'can_change_jobs', 3: 'undead', 6: 'can_always_use_items', 7: 'cannot_attack'}
+FLAGS = {2: 'can_change_jobs', 3: 'undead', 5: 'unit?', 6: 'can_always_use_items', 7: 'cannot_attack'}
 # Fields named by offset are left out when they are 0.
 UNKNOWN = ['x2a', 'x2b', 'x2c', 'x2f', 'x31', 'x32', 'x34', 'x35', 'x36', 'x37', 'x38', 'x39', 'x3a', 'x3b', 'x3c',
-           'x3d', 'x3e', 'x41']
+           'x3d', 'x3e']
 
 
 def _named(table, value):
@@ -47,7 +47,7 @@ def job(data, n, names):
     stats, affinity = v[13:27], v[27:35]
     (evade, x2a, x2b, x2c, resilience, ability_set, x2f, unarmed, x31, x32, gender) = v[35:46]
     x34_3b = v[46:54]
-    x3c, x3d, x3e, top, enemy_top, x41, flags, equip = v[54:62]
+    x3c, x3d, x3e, top, enemy_top, requirement, flags, equip = v[54:62]
     out = {'name': names[n] if n < len(names) else '', 'race': abilities.term('race', race),
            'gender': _named(GENDERS, gender), 'ability_set': ability_set, 'move': move, 'jump': jump,
            'move_type': _named(MOVE_TYPES, move_type), 'water': _named(WATER, water), 'evade': evade,
@@ -63,8 +63,9 @@ def job(data, n, names):
     out['flags'] = [FLAGS.get(b, 'bit_%d' % b) for b in range(8) if flags >> b & 1]
     out.update({'portrait': portrait, 'enemy_portrait': enemy_portrait, 'sprite': sprite, 'alternate_sprite': alternate,
                 'enemy_sprite': enemy_sprite, 'enemy_alternate_sprite': enemy_alternate, 'palette': palette,
-                'enemy_palette': enemy_palette, 'top_sprite': top, 'enemy_top_sprite': enemy_top})
-    raw = dict(zip(UNKNOWN, (x2a, x2b, x2c, x2f, x31, x32) + tuple(x34_3b) + (x3c, x3d, x3e, x41)))
+                'enemy_palette': enemy_palette, 'top_sprite': top, 'enemy_top_sprite': enemy_top,
+                'job_requirement': requirement})
+    raw = dict(zip(UNKNOWN, (x2a, x2b, x2c, x2f, x31, x32) + tuple(x34_3b) + (x3c, x3d, x3e)))
     out.update({k: value for k, value in raw.items() if value})
     return out
 
@@ -87,7 +88,7 @@ def pack_job(item):
         *(_number(AFFINITY, item['affinity_' + e]) for e in ELEMENTS), item['evade'], x[0], x[1], x[2],
         item['resilience'], item['ability_set'], x[3], item['unarmed_attack'], x[4], x[5],
         _number(GENDERS, item['gender']), *x[6:14], x[14], x[15], x[16], item['top_sprite'], item['enemy_top_sprite'],
-        x[17], flags, mask.to_bytes(5, 'little'))
+        item['job_requirement'], flags, mask.to_bytes(5, 'little'))
 
 
 def requirement(data, k):

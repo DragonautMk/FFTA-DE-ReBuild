@@ -47,6 +47,7 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/ability_lists.json` | `ffta2-ability-lists-1` | The 96 ability sets of the jobs: races, and each ability with its cast animation and AP |
 | `data/jobs.json` | `ffta2-jobs-1` | Each job by number: race, stats and growth, movement, elements, what it can equip, its ability set, portraits and sprites; `races` with their jobs |
 | `data/job_requirements.json` | `ffta2-job-requirements-1` | What unlocks a job: counts of abilities of sets, a story flag, characters |
+| `data/fields.json` | `ffta2-fields-1` | A copy of `ffta2/fields.json`: what is known and guessed about each field whose meaning is not sure |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -143,6 +144,13 @@ keep everything else so that nothing is lost:
   speed as base 7, growth 50 for the Soldier, where the other stats have base about ten times growth: which of
   the two is which is not sure. `job_requirements.json`: Ninja needs 4 abilities of Thievery, Gladiator 2 of
   Arts of War; some need a story `flag` or `characters`. Reading writes both files back and compares.
+
+- **Unsure fields.** What is known about a field and the best guess are noted in
+  [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
+  is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields
+  named by offset (`x2a`) and flags named by bit (`bit_4`) are not known; their note says what their values
+  show. The viewer marks all of these with **?**: hover shows the note, a click opens it. Write a finding there
+  and rename the field in the reader once it is sure.
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 

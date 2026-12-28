@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-field-notes",
+  "title": "FFTA2 tools: notes on unsure fields, marked with ? in the viewer",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/ffta2/fields.json (schema ffta2-fields-1) holds, per kind of record (items, abilities, jobs), what is known and the best guess about each field whose meaning is not sure; read.py copies it to raw/data/fields.json. The viewer marks those fields, plus fields named by offset (xNN) and flags named by bit (bit_N), with a ?: hover shows the note, a click opens it under the value; table headers show it on hover. Jobs: byte 0x41 is now job_requirement (the job's entry in job_requirements.json, as FFTA's field) and flag bit 5 is unit? (on every job but the Gimmick Units and the Moogletron)."
+  ],
+  "validation": [
+    "Every note was checked against the data read from the ROM (counts and examples); every key of fields.json is a field or flag value present in the data. job_requirement points to the requirement of the same job for 64 of 65 jobs. Jobs still pack back identical (lossless). Checked in Edge: Soldier and Elixir show the marks. New test in scripts/tests/test_ffta2_reader.py; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "The notes are hypotheses; most raw job bytes remain unexplained."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/ffta2/jobs.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

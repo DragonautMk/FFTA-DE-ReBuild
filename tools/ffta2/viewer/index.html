@@ -59,6 +59,8 @@
   .item-table img, .item-detail img.icon { image-rendering: pixelated; width: 32px; height: 32px; vertical-align: middle; }
   .item-detail { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
   .item-detail .k { color: var(--dim); }
+  .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
+  .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
   .item-table.faces img { width: auto; height: 36px; }
   .item-detail img.icon.face { width: auto; height: 96px; }
 </style>
@@ -393,6 +395,21 @@ const ITEM_COLUMNS = [
 
 const TABLE_KINDS = ['items', 'abilities', 'jobs'];
 
+// Notes of data/fields.json (FFTA2 only) for a field of a record: [[key, note]]. Covers 'key', 'key.sub' and
+// 'key:value' for values the record has, raw fields named by offset (x2a) and flags named by bit (bit_4).
+function fieldNotes(fields, kind, key, value, exact) {
+  if (!fields) return [];
+  const notes = fields[kind] || {}, out = [];
+  const values = Array.isArray(value) ? value.map(String) : [];
+  for (const [k, t] of Object.entries(notes)) {
+    if (k === key || (!exact && k.startsWith(key + '.'))) out.push([k, t]);
+    else if (!exact && k.startsWith(key + ':') && values.includes(k.slice(key.length + 1))) out.push([k.slice(key.length + 1), t]);
+  }
+  if (!out.length && /^x[0-9a-f]{2}$/.test(key)) out.push([key, 'Not known: named by its offset in the record.']);
+  for (const v of values) if (/^bit_\d+$/.test(v) && !(`${key}:${v}` in notes)) out.push([v, 'Not known: named by its bit.']);
+  return out;
+}
+
 // Groups of data/jobs.json for the list: all, then each race (FFTA2) with its jobs.
 function jobGroups(data) {
   const groups = { all: byNumber(data.jobs).filter(n => Number(n) > 0 || data.jobs[n].name.trim()) };
@@ -510,9 +527,10 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson] = await Promise.all(
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
-        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json'].map(path => getJson(folder, path)));
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json'].map(path => getJson(folder, path)));
+    this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
     this.jobData = jobsJson;
     this.jobGroups = jobsJson ? jobGroups(jobsJson) : {};
     this.jobRequirements = requirementsJson && requirementsJson.requirements && requirementsJson.schema.startsWith('ffta2') ? requirementsJson.requirements : null;
@@ -792,8 +810,10 @@ class Pane {
     numbers.sort((a, b) => { const x = get(col, a), y = get(col, b); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
     const box = this.q('.item-table');
     box.classList.toggle('faces', this.kind === 'jobs');
-    box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => `<th data-key="${c.key}" title="${esc(c.title || c.key)}">${esc(c.label)}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>`
-      + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
+    const headNote = c => fieldNotes(this.fields, this.kind, c.key, undefined, true).concat(c.title ? fieldNotes(this.fields, this.kind, c.title.split(':')[0], undefined, true) : []);
+    box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => { const notes = headNote(c);
+      return `<th data-key="${c.key}" title="${esc([c.title || c.key, ...notes.map(([, t]) => t)].join('\n'))}">${esc(c.label)}${notes.length ? '<span class="q">?</span>' : ''}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('')}</tr></thead><tbody>`
+      + numbers.map(n => `<tr data-n=""${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
         + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
       + '</tbody></table>';
     for (const img of box.querySelectorAll('img[data-icon]')) this.icon(img.dataset.icon).then(url => { if (url) img.src = url; });
@@ -821,7 +841,15 @@ class Pane {
       if (key === 'name' || key === 'description') continue;
       rows.push([key, key in special ? special[key] : esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))]);
     }
-    box.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${v}</div>`).join('');
+    // Fields whose meaning is not sure (data/fields.json, xNN, bit_N) get a '?': hover or click shows the note.
+    box.innerHTML = rows.map(([k, v]) => {
+      const notes = k ? fieldNotes(this.fields, this.kind, k, item[k]) : [];
+      if (!notes.length) return `<div class="k">${esc(k)}</div><div>${v}</div>`;
+      const text = notes.map(([key, t]) => (key === k ? '' : key + ': ') + t);
+      return `<div class="k">${esc(k)} <span class="q" title="${esc(text.join('\n'))}">?</span></div>`
+        + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
+    }).join('');
+    for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
     const img = box.querySelector('img[data-icon]');
     if (img) this.icon(n).then(url => { if (url) img.src = url; });
   }

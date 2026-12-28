@@ -1,4 +1,5 @@
 """Tests of tools/ffta2 with small synthetic data; no ROM is needed or included."""
+import json
 import struct
 import sys
 import unittest
@@ -355,9 +356,9 @@ class JobsTest(unittest.TestCase):
             soldier['base_' + stat], soldier['growth_' + stat] = 50 + k, k
         soldier.update({'affinity_' + e: 'normal' for e in jobs.ELEMENTS})
         soldier.update({'affinity_ice': 'absorb', 'equip': ['sword', 'shield', 'accessory', 'bit_39'],
-                        'flags': ['can_change_jobs', 'bit_5'], 'portrait': 1, 'enemy_portrait': 2, 'sprite': 0,
+                        'flags': ['can_change_jobs', 'bit_4', 'unit?'], 'portrait': 1, 'enemy_portrait': 2, 'sprite': 0,
                         'alternate_sprite': 249, 'enemy_sprite': 0, 'enemy_alternate_sprite': -1, 'palette': 0,
-                        'enemy_palette': 1, 'top_sprite': 1, 'enemy_top_sprite': 2, 'x2a': 20, 'x41': 1})
+                        'enemy_palette': 1, 'top_sprite': 1, 'enemy_top_sprite': 2, 'job_requirement': 1, 'x2a': 20})
         data = jobs.pack_job(soldier)
         self.assertEqual(len(data), jobs.JOB_SIZE)
         need = {'job': 1, 'order': 0, 'flag': 655, 'characters': [6, 0], 'needs': [{'set': 2, 'abilities': 4}]}
@@ -370,6 +371,21 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(requirements, {0: need})
         self.assertEqual(races, {1: {'name': 'Hume', 'jobs': [1]}})
         self.assertEqual(jobs.pack_jobs(found, requirements), (sysdata[1], sysdata[19]))
+
+
+class FieldsTest(unittest.TestCase):
+    def test_notes_name_fields_of_the_readers(self):
+        notes = json.loads((Path(jobs.__file__).parent / 'fields.json').read_text())
+        self.assertEqual(notes['schema'], 'ffta2-fields-1')
+        self.assertIn('job_requirement', notes['jobs'])
+        self.assertIn('flags:unit?', notes['jobs'])
+        self.assertEqual(jobs.FLAGS[5], 'unit?')
+        for key in notes['jobs']:
+            if key.startswith('x'):
+                self.assertIn(key, jobs.UNKNOWN)
+        for key in notes['abilities']:
+            if key.startswith('animation.'):
+                self.assertIn(key.split('.')[1], abilities.ANIMATION_FIELDS)
 
 
 if __name__ == '__main__':

@@ -24,6 +24,8 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/jobs.json               schema ffta2-jobs-1: stats, growth, movement, elements, equipment, sprites of each
                                      job; races with their jobs
     raw/data/job_requirements.json   schema ffta2-job-requirements-1: what unlocks a job
+    raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
+                                     about the fields whose meaning is not sure
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
                                      quests.json, rumors.json, notices.json, events/NNNN.json (dialogue)
 
@@ -307,6 +309,11 @@ def read_jobs(rom, out, log):
     return {'jobs': len(found), 'requirements': len(requirements), 'races': len(races), 'lossless': lossless}
 
 
+def write_fields(out):
+    """Copy ffta2/fields.json, the notes on unsure fields, for the viewer."""
+    write_json(out / 'data' / 'fields.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'fields.json').read_text()))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -321,6 +328,7 @@ def main(argv=None):
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
                 'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
                 'jobs': read_jobs(rom, args.out, print)}
+    write_fields(args.out)
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},
