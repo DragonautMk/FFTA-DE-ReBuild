@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-installable-manifest",
+  "title": "Add an installable 50-member clan manifest",
+  "kind": "added",
+  "platforms": [
+    "Desktop"
+  ],
+  "changes": [
+    "Compile a 50-member request into pack version 5 through mod API 8, coalescing matching requests and rejecting mixed capacities."
+  ],
+  "validation": [
+    "Verified the ZIP contents and manifest for the local example.",
+    "EUR manifest tests passed for APIs 7 and 8, including matching claims, a missing dependency and mixed-capacity refusal. The first suite exposed a missing API 8 heading in the published names fixture, which was corrected.",
+    "Managed char-fifty-manifest-final-d4h3exz3 passed the final desktop and EUR suite. The proposed ffta-mods API 8 validator passed 11 tests in an isolated copy and accepted the ZIP."
+  ],
+  "limitations": [
+    "Catalog publication, catalog-wide compatibility and Windows validation remain open."
+  ],
+  "files": [
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "examples/mods/clan-expansion-50/mod.toml",
+    "examples/mods/clan-expansion-50/README.md",
+    "crates/recomp/fixtures/assets/published_names.txt"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/asset_pack.md"
+  ]
+}

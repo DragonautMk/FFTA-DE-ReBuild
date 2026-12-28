@@ -415,6 +415,90 @@ fn fifty_pack(rom: &[u8], build: impl FnOnce(&str, &mut Extension) -> Result<Vec
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_duplicate_unit_search_checks_member_fifty_before_guests() {
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let mut machine = Machine::new(rom);
+    gba_core::rom_data::clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    let candidate = 0x1234_5678;
+    let last = ROSTER + 49 * SLOT_STRIDE;
+    let guest = OTHER_UNITS + 11 * SLOT_STRIDE;
+    let registers = [(3, candidate), (8, GAME), (10, OTHER_UNITS)];
+
+    machine.bus.write32(last, candidate);
+    machine.bus.write32(guest, candidate);
+    run_prefix_for(&mut machine, 0x080c_d7b8, 0x080c_d778, &registers, 600);
+    assert_eq!(machine.cpu.regs[2], 49);
+
+    machine.bus.write32(last, 0);
+    run_prefix_for(&mut machine, 0x080c_d7b8, 0x080c_d778, &registers, 600);
+    assert_eq!(machine.cpu.regs[2], 11);
+
+    machine.bus.write32(guest, 0);
+    run_prefix_for(&mut machine, 0x080c_d7b8, 0x080c_d800, &registers, 600);
+    assert_eq!(machine.cpu.regs[2], 12);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_dispatch_result_mission_lookup_and_published_pointer_cover_slot_fifty() {
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let mut machine = Machine::new(rom);
+    gba_core::rom_data::clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    const INDEX: u32 = 0x0201_f4fc;
+    const MISSION_ID: u32 = 0x0201_f4fa;
+    machine.bus.write16(MISSION_ID, 0x123);
+    for slot in [0, 23, 24, 49] {
+        let member = ROSTER + slot * SLOT_STRIDE;
+        machine.bus.write16(member + 0x16, 0x123);
+        run_prefix_for(&mut machine, 0x0804_9118, 0x0804_9146, &[(2, INDEX), (4, MISSION_ID)], 700);
+        assert_eq!(machine.bus.read16(INDEX), slot as u16);
+        for (start, stop) in [(0x0804_97f0, 0x0804_9804), (0x0804_9a50, 0x0804_9a64)] {
+            run_prefix_for(&mut machine, start, stop, &[], 30);
+            assert_eq!(machine.bus.read32(0x0200_20d4), member);
+        }
+        machine.bus.write16(member + 0x16, 0);
+    }
+    machine.bus.write32(0x0300_2810, DESC);
+    machine.bus.write16(INDEX, 0);
+    run_prefix_for(&mut machine, 0x0804_9118, 0x0804_917c, &[(2, INDEX), (4, MISSION_ID)], 700);
+    assert_eq!(machine.cpu.regs[4], DESC);
+    assert_eq!(machine.bus.read16(INDEX), 0);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_pub_recruit_copies_into_slot_fifty_and_rejects_full_clan() {
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let mut machine = Machine::new(rom);
+    gba_core::rom_data::clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    for slot in 0..49 {
+        machine.bus.write8(ROSTER + slot * SLOT_STRIDE + 4, 1);
+    }
+    let last = ROSTER + 49 * SLOT_STRIDE;
+    // The scenario writer stores the address returned by the free-slot helper.
+    let destination = call(&mut machine, FIND_EMPTY, [0; 3], 700);
+    assert_eq!(destination, last);
+    machine.bus.write32(0x0200_2c78, destination);
+    machine.bus.write32(0x0300_2818, DESC);
+    machine.bus.write32(DESC + 0x1d10, POINTERS);
+    let recruit = vec![1; SLOT_STRIDE as usize];
+    put(&mut machine, POINTERS, &recruit);
+    run_prefix_for(&mut machine, 0x0808_3232, 0x0808_326e, &[], 10_000);
+    assert_eq!(read(&mut machine, last, SLOT_STRIDE), recruit);
+
+    run_prefix_for(&mut machine, 0x0808_3232, 0x0808_3310, &[], 700);
+    assert_eq!(machine.cpu.regs[3], 50);
+    assert_eq!(read(&mut machine, last, SLOT_STRIDE), recruit);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_party_layout_reaches_fifty_members() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 

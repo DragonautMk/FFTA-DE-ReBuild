@@ -899,7 +899,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 7, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 8, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -933,6 +933,7 @@ the format reference together.
 | 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
 | 6 | [Additional characters](asset_pack.md#additional-characters) and qualified encounter references |
 | 7 | [27-member clan profiles](#clan-expansion) via `clan_capacity = 27` in `mod.toml` |
+| 8 | [50-member clan profiles](#clan-expansion) via `clan_capacity = 50` in `mod.toml` |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -950,14 +951,20 @@ API table must be updated together when a namespace or API level is added.
 ### Clan expansion
 
 Set `api = 7`, `game = "eur"` and `clan_capacity = 27` in `mod.toml`.
-See the [Clan Expansion manifest](../examples/mods/clan-expansion/mod.toml).
-Any active request for 27 members enables the same shared layout. The
+For 50 members, set `api = 8` and `clan_capacity = 50`. See the
+[27-member manifest](../examples/mods/clan-expansion/mod.toml) and the
+[50-member manifest](../examples/mods/clan-expansion-50/mod.toml).
+Identical active requests share one layout. Combining 27 and 50 returns an
+error that names both mods. Dependencies, load order and selected asset
+options cannot override a capacity declaration. The
 declaration applies to the whole mod and remains active across its option
 choices and updates while that field is present. Use `requires` with a
 version constraint when a mod depends on a specific expansion mod. The load
 order does not change the layout, and invalid capacities are rejected.
 
-The expanded game uses its own profile saves under `ExpandedClanSaves`.
+The expanded game uses its own profile saves under `ExpandedClanSaves`
+for 27 members or `ExpandedClan50Saves` for 50. The 50-member profile can
+import a copy of an existing 27-member save.
 For a new profile with an existing standard save, the game copies the
 standard save. When authored characters are enabled, the corresponding
 expanded character profile starts with its own ownership journal.

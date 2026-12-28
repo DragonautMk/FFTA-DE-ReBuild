@@ -1466,3 +1466,6 @@ new character: fields
 
 # Mod API 7, next release
 [mod.toml] clan_capacity
+
+# Mod API 8
+# Extends the existing clan_capacity field with the 50-member layout.

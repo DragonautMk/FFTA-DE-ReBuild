@@ -32104,3 +32104,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: compiled pack v5 binds 50-member EUR cartridge storage. Desktop profile copies, numbered slots, ownership journals and backup restore handle legacy and extended saves.
 - Evidence: managed units `char-fifty-profiles-y5vfz7mt` and `char-fifty-profiles-final-70kqbjf6` PASS; `docs/changes/2026-12-28-clan-fifty-desktop-profiles.json`.
 - Limits: Linux release tests and interpreted EUR ROM code. Remaining roster readers, the installable manifest, catalog publication and Windows validation stay open.
+
+### CHAR-2-FIFTY-CD74C
+
+- Outcome: completed
+- Verified criteria: the EUR duplicate search detects member 50, still checks all 12 guests on a clan miss, and accepts an unmatched candidate.
+- Evidence: managed unit char-fifty-cd74c-cv3840gi PASS.
+- Limits: controlled interpreter test. Other readers and release validation remain open.
+
+### CHAR-2-FIFTY-RESULT-LOOKUP
+
+- Outcome: completed
+- Verified criteria: dispatch result lookup reaches slot 50, exits safely on a miss, and both result branches publish the selected unit pointer.
+- Evidence: managed unit char-fifty-result-lookup-kbbmw_kf PASS.
+- Limits: controlled EUR interpreter boundaries. Complete result-menu replay and other audit candidates remain open.
+
+### CHAR-2-FIFTY-PUB-CAPACITY
+
+- Outcome: completed
+- Verified criteria: the Pub recruit path copies a record into slot 50 and takes the original full-clan exit at capacity.
+- Evidence: managed unit char-fifty-pub-capacity-8abrxcbw PASS. UI constants are classified in the reader inventory.
+- Limits: controlled EUR interpreter boundaries. Other event and staged-save consumers and release validation remain open.
+
+### CHAR-2-FIFTY-MANIFEST
+
+- Outcome: completed
+- Verified criteria: API 8 builds the local 50-member manifest, coalesces equal capacities, rejects mixed capacities and preserves API 7 builds.
+- Evidence: managed unit char-fifty-manifest-final-d4h3exz3 PASS; ZIP integrity and the proposed catalog validator verified.
+- Limits: local desktop package. Windows, catalog-wide compatibility and publication remain open.

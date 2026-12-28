@@ -775,6 +775,65 @@ pub fn build_fifty_party(
     )?;
     extend_fifty_party_icons(&mut segments, extension)?;
     extend_fifty_party_sprites(&mut segments, extension)?;
+
+    // Rebase the occupancy cursor while keeping r5 on the original game
+    // state, where the script saved the destination returned by FindEmpty.
+    let mut count = Asm::default();
+    count.ldr_word(2, ROSTER_ALIAS + 4);
+    count.ldr_word(4, SLOT_STRIDE);
+    count.mov(1, (NEXT_CLAN_CAPACITY - 1) as u8);
+    count.jump(0, 0x0808_3242);
+    redirect(&mut segments, extension, 0x83238, 2, count)?;
+    segments.push(halfword(0x83252, (NEXT_CLAN_CAPACITY - 1) as u8, 0x2b));
+
+    // Keep the original guest bank and retry path. Only the clan search uses
+    // the expanded address range.
+    let mut scan = Asm::default();
+    let next = scan.label();
+    let found = scan.label();
+    scan.ldr_word(1, ROSTER_ALIAS);
+    scan.ldr_word(4, SLOT_STRIDE);
+    scan.mov(2, 0);
+    scan.at(next);
+    scan.ldr(0, 1, 0);
+    scan.cmp_reg(0, 3);
+    scan.b_if(cond::EQ, found);
+    scan.add3(1, 1, 4);
+    scan.add(2, 1);
+    scan.cmp(2, NEXT_CLAN_CAPACITY as u8);
+    scan.b_if(cond::NE, next);
+    scan.jump(0, 0x080c_d7dc);
+    scan.at(found);
+    scan.jump(0, 0x080c_d778);
+    redirect(&mut segments, extension, 0xcd7b8, 0, scan)?;
+
+    // This result branch compares the roster's mission IDs and saves the
+    // selected index. A missing match must never become a unit pointer.
+    let mut mission = Asm::default();
+    let next = mission.label();
+    let found = mission.label();
+    mission.ldr_word(1, ROSTER_ALIAS + 0x16);
+    mission.mov(3, 0);
+    mission.at(next);
+    mission.ldrh(0, 1, 0);
+    mission.ldrh(7, 4, 0);
+    mission.cmp_reg(0, 7);
+    mission.b_if(cond::EQ, found);
+    mission.add(1, 255);
+    mission.add(1, (SLOT_STRIDE - 255) as u8);
+    mission.add(3, 1);
+    mission.cmp(3, NEXT_CLAN_CAPACITY as u8);
+    mission.b_if(cond::NE, next);
+    mission.ldr_word(4, 0x0300_2810);
+    mission.ldr(4, 4, 0);
+    mission.jump(0, 0x0804_917c);
+    mission.at(found);
+    mission.code(0x8013); // strh r3, [r2]
+    mission.jump(0, 0x0804_9146);
+    redirect(&mut segments, extension, 0x49118, 1, mission)?;
+    for offset in [0x49828, 0x49a8c] {
+        segments.push(word(offset, ROSTER_ALIAS.wrapping_sub(0x0200_20d0)));
+    }
     Ok(segments)
 }
 

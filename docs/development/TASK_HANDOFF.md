@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-PROFILES completed for the requested 50-slot mod.
-- Last verified result: pack v5, profile routing, backups, owned saves and EUR migration PASS (70kqbjf6).
-- Remaining work: unresolved 24-slot readers, installable manifest, catalog publication and Windows.
-- Errors or blockers: no blockers in the profile unit.
-- Next action: confirm what 080CD74C and the other open bounds read before patching.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; ../changes/2026-12-28-clan-fifty-desktop-profiles.json.
+- Task: CHAR-2-FIFTY-MANIFEST completed for local distribution.
+- Last verified result: API 8 pack, capacity conflicts and EUR saves PASS (d4h3exz3).
+- Remaining work: Windows verification, catalog compatibility and publication.
+- Errors or blockers: catalog API 8 patch validated locally, deployment pending.
+- Next action: validate the API 8 build and catalog update before publishing the ZIP.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; ../changes/2026-12-28-clan-fifty-installable-manifest.json.

@@ -107,6 +107,34 @@ fn clan_capacity_compiles_once_and_follows_active_dependencies() {
 }
 
 #[test]
+#[ignore = "requires the private exact EUR dataset"]
+fn fifty_member_manifest_compiles_and_rejects_mixed_capacities() {
+    let path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset = Dataset::open(Path::new(&path)).unwrap();
+    let folder = folders(&[
+        ("old/mod.toml", "id = \"old\"\napi = 7\nclan_capacity = 27"),
+        ("wrong-api/mod.toml", "id = \"wrong-api\"\napi = 7\nclan_capacity = 50"),
+        ("first/mod.toml", "id = \"first\"\nname = \"First\"\napi = 8\nclan_capacity = 50"),
+        ("second/mod.toml", "id = \"second\"\napi = 8\nclan_capacity = 50\nrequires = [\"first = 1\"]"),
+    ]);
+    let compile_folders = |names: &[&str]| {
+        let paths: Vec<_> = names.iter().map(|name| folder.path().join(name)).collect();
+        resolve(&paths).and_then(|resolved| compile(&dataset, resolved))
+    };
+    assert!(check_new(&folder.path().join("wrong-api")).err().unwrap().contains("api = 8"));
+    let first = compile_folders(&["first"]).unwrap().pack;
+    assert_eq!(gba_core::asset_pack::AssetPack::decode(&first).unwrap().clan_capacity(), 50);
+    assert_eq!(compile_folders(&["second", "first"]).unwrap().pack, first);
+    assert!(compile_folders(&["second"]).err().unwrap().contains("needs the mod"));
+    let error = compile_folders(&["first", "old"]).err().unwrap();
+    assert!(error.contains("First") && error.contains("50") && error.contains("27"), "{error}");
+
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion-50");
+    let sample = compile(&dataset, resolve(&[example]).unwrap()).unwrap();
+    assert_eq!(sample.pack, first);
+}
+
+#[test]
 #[ignore = "requires the EUR dataset and checked-out catalog mods"]
 fn clan_expansion_compiles_with_each_catalog_mod() {
     let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();

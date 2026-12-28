@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-pub-capacity",
+  "title": "Use the 50-member roster for the Pub recruitment capacity check",
+  "kind": "fixed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Count the expanded roster before recruitment and preserve the original destination selected by the free-slot helper."
+  ],
+  "validation": [
+    "Managed char-fifty-pub-capacity-8abrxcbw passed the original guest copy into slot 50, the full-clan branch and legacy save migration."
+  ],
+  "limitations": [
+    "Controlled interpreter test of the affected branch. Other reader candidates and publication remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

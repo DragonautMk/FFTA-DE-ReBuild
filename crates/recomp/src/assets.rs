@@ -771,12 +771,13 @@ pub fn build(
     owners: &new_characters::Owners,
 ) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
-    let clan_segments = if edits.expanded_clan {
-        gba_core::rom_data::clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension)
-            .map_err(|error| vec![error])?
-    } else {
-        Vec::new()
-    };
+    use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
+    let clan_segments = match edits.clan_capacity {
+        Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension),
+        Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), &mut extension),
+        Some(capacity) => Err(format!("Unsupported clan capacity {capacity}")),
+        None => Ok(Vec::new()),
+    }.map_err(|error| vec![error])?;
     let people = &dataset.records[3];
     let new_rows = edits.new_characters.iter().map(|(&id, entry)| {
         new_characters::row(people, id, entry).map(|row| (id as u8, row))

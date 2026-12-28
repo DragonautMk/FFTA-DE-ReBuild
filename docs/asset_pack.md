@@ -2246,10 +2246,9 @@ Slot switching and backup restore accept both the legacy 64 KiB input and
 the checked 50-member image. An empty desktop slot starts with erased Flash.
 Saving in game upgrades the selected guest slot.
 
-Version 5 can be loaded as a compiled pack with `--assets`. ROM code runs
-through the interpreter until translated dispatch boundaries are verified
-for this patch. Authoring an installable manifest for this capacity remains
-tracked in the [expansion checklist](development/CHARACTER_RACE_EXPANSION_TODO.md).
+Version 5 can be loaded as a compiled pack with `--assets` or built from an
+[API 8 manifest](modding.md#clan-expansion). ROM code runs through the
+interpreter until translated dispatch boundaries are verified for this patch.
 
 Namespace API checks apply when a mod actually declares assets in that
 namespace. A mod that does not add languages, items or rumors can keep its

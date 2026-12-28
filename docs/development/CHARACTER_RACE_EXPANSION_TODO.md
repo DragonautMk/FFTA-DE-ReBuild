@@ -182,7 +182,8 @@ development phase. Native Windows remains unverified.
     - [x] Verify the scripted battle exit's removal and survivor count at slot 50.
     - [x] Verify member 50's AP, equipment and return to Party through
           the EUR Giza Plains replay with a controlled battle outcome.
-    - [ ] Integrate and validate the installable `clan_capacity = 50` mod.
+    - [x] Integrate and validate the local installable `clan_capacity = 50` mod.
+    - [ ] Verify the API 8 release on Windows and publish the mod in the catalog.
   - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
         rows from the 25th share cursor sprites; some loads or copied saves may
         lose members beyond the 24th.
@@ -233,13 +234,13 @@ Roster-reader audit:
 | 2f120        | 2f18c        | Member 50 matched by its mission reference.                                                                                                                                                                                                                                                     |
 | 31324        | 313c4        | Inner roster loop tested at member 50. The 24-entry outer list at 313d0 keeps its original bound.                                                                                                                                                                                               |
 | 31600        | 31bc0        | Roster update extended. Full event execution remains open.                                                                                                                                                                                                                                      |
-| 489fc        | 4912e        | 4960e in this function is already patched for 27                                                                                                                                                                                                                                                |
+| 48904        | 4912e        | The dispatch result lookup reaches member 50, and both result branches publish its relocated pointer. A missing mission match exits without using an out-of-range index. |
 | 64204        | 6423c, 6426a | Both selection branches reach member 50 and accept original pointers for the first 24 records.                                                                                                                                                                                                  |
 | 98930 (site) | 98932        | Covered by the shared reset at `0809e068`.                                                                                                                                                                                                                                                      |
 | 9a2bc        | 9a35e        | Battle setup clears bit 0 for 50 clan members and the original guest bank.                                                                                                                                                                                                                      |
 | 9c9f8        | 9ca16        | Live restoration reaches slot 50 at the battle-object callback; an unrelated buffer retains the original scan.                                                                                                                                                                                  |
 | bb988        | bb9e0, bba26 | The relocated selector lists all 50 eligible members and retains member 50 when the EUR Giza Plains battle starts. |
-| cd74c        | cd7ce, cd7d8 |                                                                                                                                                                                                                                                                                                 |
+| cd74c        | cd7ce, cd7d8 | Duplicate candidate search covers slot 50 before the separate 12-unit guest scan. |
 | d0670        | d06b2        | The flag scan finds an eligible unit in member slot 50.                                                                                                                                                                                                                                         |
 | d6a3c        | d6a4a        | The occupancy scan uses the full roster. Its event behavior remains open.                                                                                                                                                                                                                       |
 | 12611c       | 1261d4       | Script marks both an original roster pointer and slot 50. Guest pointers miss.                                                                                                                                                                                                                  |
@@ -257,14 +258,14 @@ To recheck; some constants may be unrelated to the roster:
 
 | Function | Constants or reason                                                                                                                                                                          |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 78dd0    | 79200 counts all 50 records. Recheck 78e8a, 78e92, 78eaa, 7948e, 7950a, 797d6.                                                                                                               |
-| 79e5c    | 7a576 and 7aa92 count all 50 records. Recheck 7ae40.                                                                                                                                         |
-| 7b0bc    | 7b42a counts all 50 records. Recheck 7b12e, 7b3c2, 7b62c.                                                                                                                                    |
-| 82bd8    | 83240 counts occupied records and 83252 compares the count to the limit. Trace the destination pointer read through 02002C78 and recheck 82c52, 82efc, 83152, 83160, 831b8, 831c6 and 832f6. |
-| 89324    | 89400, 894f0, 89564, 895ca, 8962e, 89692, 896a2, 89702, 89780                                                                                                                                |
-| 9e22c    | No bound found; calls into 9c9f8                                                                                                                                                             |
-| 125c70   | No bound found; site 125cf2                                                                                                                                                                  |
-| 12fd94   | Calls the mission cleanup at 12fc54 with the staging save. Audit other consumers of that buffer.                                                                                             |
+| 78dd0 | 79200 counts all 50 records. 78e8a, 78e92, 78eaa, 7948e, 7950a and 797d6 are UI state transitions. |
+| 79e5c | 7a576 and 7aa92 count all 50 records. 7ae40 bounds a UI scroll position at 030009E0 + 0x164. |
+| 7b0bc | 7b42a counts all 50 records. 7b12e and 7b62c are UI state values; 7b3c2 supplies an initializer argument. |
+| 82bd8 | 83240 counts all 50 slots and 83252 gates the recruit copy. The destination at 02002C78 comes from the free-slot helper via 125DDA. 82c52 and 832f6 are UI states; 82efc, 83152, 83160, 831b8 and 831c6 supply UI initializer arguments. |
+| 89324 | 89400, 894f0, 89564, 895ca, 8962e, 89692, 896a2, 89702 and 89780 supply UI initializer arguments. |
+| 9e22c | Wrapper passes the live game base to the already extended restoration routine at 9c9f8. |
+| 125c70 | 125cf2 and 125d46 read the active mission halfword at 02003C28. 125dda uses the expanded free-slot helper. |
+| 12fd94 | 12fe4c calls the extended mission cleanup on the staged save. The surrounding loops traverse seven mission roots and 64 mission descriptors. |
 
 Leave the 24-entry list at `0x02003C3C` unchanged: it is not the roster.
 Offsets of about 0x1940-0x3410 from the alias base fall in the overflow area

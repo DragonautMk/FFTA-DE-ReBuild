@@ -310,8 +310,12 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
         if manifest.api < mod_info::CLAN_CAPACITY_API {
             return Err(format!("clan_capacity needs api = {} or later", mod_info::CLAN_CAPACITY_API));
         }
-        if capacity != gba_core::rom_data::clan_save_assets::CLAN_CAPACITY {
-            return Err("clan_capacity must be 27".into());
+        use gba_core::rom_data::clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY};
+        if capacity == NEXT_CLAN_CAPACITY && manifest.api < mod_info::FIFTY_CLAN_API {
+            return Err(format!("clan_capacity = 50 needs api = {} or later", mod_info::FIFTY_CLAN_API));
+        }
+        if !matches!(capacity, CLAN_CAPACITY | NEXT_CLAN_CAPACITY) {
+            return Err("clan_capacity must be 27 or 50".into());
         }
     }
     for id in &manifest.after {
@@ -2185,7 +2189,7 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
             // Alone first, so that a mistake is reported with the name of its mod.
             let mut check = || {
                 let mut edits = asset_files::parse(&contents[at])?;
-                edits.expanded_clan = layer.manifest.clan_capacity.is_some();
+                edits.clan_capacity = layer.manifest.clan_capacity;
                 character_rules::check_api(&layer.manifest, &edits)?;
                 let own_items = edits.new_items.clone();
                 let own_text = edits.text.clone();
@@ -2311,7 +2315,13 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     };
     let explain = |reasons: Vec<String>| format!("the mods do not work together:\n  {}", reasons.join("\n  "));
     let mut edits = asset_files::parse(&files).map_err(&explain)?;
-    edits.expanded_clan = mods.layers.iter().any(|layer| layer.manifest.clan_capacity.is_some());
+    let mut claims = mods.layers.iter().filter_map(|layer| layer.manifest.clan_capacity.map(|capacity| (layer, capacity)));
+    if let Some((first, capacity)) = claims.next() {
+        if let Some((other, other_capacity)) = claims.find(|&(_, other_capacity)| other_capacity != capacity) {
+            return Err(format!("{} requests a {capacity}-member clan, but {} requests {other_capacity}. Enable only one clan capacity.", first.title(), other.title()));
+        }
+        edits.clan_capacity = Some(capacity);
+    }
     // A selected winner may remove a whole file or entry after claims were checked.
     let present = edits.new_items.numbers();
     result.item_owners.retain(|number, _| present.contains(number));
@@ -2322,12 +2332,12 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     let built = assets::build(dataset, &edits, &character_owners).map_err(explain)?;
     let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
     let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
-    result.pack = if character_owners.is_empty() && !edits.expanded_clan {
+    result.pack = if character_owners.is_empty() && edits.clan_capacity.is_none() {
         gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?
     } else {
-        gba_core::asset_pack::encode_with_roster_layout(
+        gba_core::asset_pack::encode_with_clan_capacity(
             *pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners, &character_owners,
-            edits.expanded_clan,
+            edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS),
         )?
     };
     Ok(result)

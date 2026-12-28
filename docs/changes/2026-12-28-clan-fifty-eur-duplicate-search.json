@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-duplicate-search",
+  "title": "Extend the EUR duplicate-unit search to clan slot 50",
+  "kind": "fixed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Extend the clan candidate comparison while preserving the original guest lookup and retry path."
+  ],
+  "validation": [
+    "Managed char-fifty-cd74c-cv3840gi passed member 50 priority, guest slot 12 fallback, no-match continuation and legacy save migration."
+  ],
+  "limitations": [
+    "Controlled interpreter boundaries only. Other roster readers, the installable mod and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}
