@@ -15,6 +15,7 @@ MAP_CTRL = 'map/rom/MapCtrl.bin'
 TEXTURE_WIDTH = 256
 PART_SIZE = 60
 PANEL_SIZE = 12
+NO_PANEL = 0x7fff
 
 
 def sections(data):
@@ -99,9 +100,11 @@ class Part:
         self.primary = data[p + 51]
         self.fx_index = data[p + 55]
         self.fx = bool(struct.unpack_from('<H', data, p + 56)[0] & 1)
-        # Bytes 48-49: panel column in bits 0-3, row in bits 10-15; bits 4-7 unknown.
-        self.panel = (self.extra[0] & 15, self.extra[1] >> 2)
-        self.order = self.extra[2]
+        # Bytes 48-49: panel column in bits 0-4, height in bits 5-9, row in bits 10-14; 0x7fff: no panel.
+        place = struct.unpack_from('<H', data, p + 48)[0]
+        self.panel = None if place == NO_PANEL else (place & 31, place >> 10 & 31)
+        self.height = place >> 5 & 31
+        self.b50 = self.extra[2]
         self.group = self.extra[6]
         self.alpha = self.extra[4]
 
@@ -112,8 +115,10 @@ class Part:
 
     def info(self):
         target, source = self.rects()
-        value = {'target': list(target), 'source': list(source), 'panel': list(self.panel), 'order': self.order,
-                 'group': self.group}
+        value = {'target': list(target), 'source': list(source)}
+        if self.panel:
+            value.update(panel=list(self.panel), height=self.height)
+        value.update(group=self.group, b50=self.b50)
         if self.alpha != 31:
             value['alpha'] = self.alpha
         if self.fx:
@@ -148,34 +153,28 @@ class Map:
     def alternatives(self):
         """Pairs of groups that cover exactly the same rectangles: the game shows one of them at a time.
 
-        Returns [[shown, hidden], ...]. The one listed later in the panels (higher order) is shown, as on
-        Adventurer's Rest, where stone wells stand on the spots of boulders.
+        Returns [[shown, hidden], ...]. The group with the higher number is taken as shown, as on Adventurer's
+        Rest, where stone wells stand on the spots of boulders; which one the game shows is not in the map file.
         """
-        rects, orders = {}, {}
+        rects = {}
         for p in self.parts:
             rects.setdefault(p.group, set()).add(tuple(p.rects()[0]))
-            orders[p.group] = max(orders.get(p.group, 0), p.order)
         pairs = []
         groups = sorted(rects)
         for i, a in enumerate(groups):
             for b in groups[i + 1:]:
                 if rects[a] == rects[b]:
-                    shown, hidden = (b, a) if (orders[b], b) > (orders[a], a) else (a, b)
-                    pairs.append([shown, hidden])
+                    pairs.append([b, a])
         return pairs
 
     def drawn_parts(self):
         """Parts from back to front, so that the later one covers the earlier. FX parts and the hidden one of
         each pair of alternatives are left out.
 
-        The file lists the panels from front to back (depth x + y goes down) and the parts of one panel from
-        bottom to top, so the panels are reversed and the parts inside a panel keep their order."""
-        panels = {}
+        The file is one list for the whole map from front to back: by depth (x + y of the panel, parts without a
+        panel first), then by group. Drawn in reverse, the nearer part covers the farther one."""
         hidden = {pair[1] for pair in self.alternatives()}
-        for p in self.parts:
-            if not p.fx and p.group not in hidden:
-                panels.setdefault(p.panel, []).append(p)
-        return [p for key in reversed(list(panels)) for p in panels[key]]
+        return [p for p in reversed(self.parts) if not p.fx and p.group not in hidden]
 
     def bounds(self):
         rects = [p.rects()[0] for p in self.parts if not p.fx] or [(0, 0, 0, 0)]

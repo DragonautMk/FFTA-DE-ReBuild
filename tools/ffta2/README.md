@@ -52,17 +52,19 @@ keep everything else so that nothing is lost:
   the face put together, and `pieces` keep the `source` and `target` rectangles (`x`, `y` up from the
   bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47.
 - **Maps.** The picture is put together from `pieces` (`target` and `source` rectangles); pieces marked `fx`
-  are left out. Each piece belongs to a `panel` (`x`, `y`). The file lists the panels from front to back and
-  the pieces of a panel from bottom to top (`order`), so the picture is drawn with the panels reversed. A
-  `group` (byte 6) gathers pieces that the game can switch or animate, listed in the `ANIM` section: on
-  Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group. Two groups
-  that cover exactly the same rectangles are `alternatives` (on 8 maps): the game shows one of them, here
-  the wells, so the picture leaves the other out; the one later in its panel is taken as shown, which is
-  only checked on Adventurer's Rest; `ANIM` holds no start state for them, so it is likely set by the
-  battle's script. `animations` (the `ANIM` section, on 45 maps) list per group its `kind` (3 loops by
-  itself, such as water or cheering spectators; 1 is played by events, such as a door opening), the
-  number of `frames`, `ticks` per frame (taken as 1/60 s) and per piece its texture spot in each frame;
-  `b04` differs between neighbouring spectators and is likely a start offset. The picture shows frame 1.
+  are left out. A piece stands on a `panel` (`x`, `y`) at a `height`, mostly the panel's own (walls and
+  cliffs belong to a lower one); pieces without a panel are drawn over everything. The file is one list
+  for the whole map from front to back, by depth (`x + y`) and then by group (checked on all 89 maps), so
+  the picture is drawn in reverse. A `group` (byte 6) gathers pieces that the game can switch or animate:
+  on Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group. `b50`
+  is the same for all pieces of a group; what it means is not known. Two groups that cover exactly the
+  same rectangles are `alternatives` (on 8 maps): the game shows one of them, here the wells, so the
+  picture leaves the other out. The higher group is taken as shown, which is only checked on Adventurer's
+  Rest; `ANIM` holds no start state for them, so it is likely set by the battle's script. `animations`
+  (the `ANIM` section, on 45 maps) list per group its `kind` (3 loops by itself, such as water or cheering
+  spectators; 1 is played by events, such as a door opening), the number of `frames`, `ticks` per frame
+  (taken as 1/60 s) and per piece its texture spot in each frame; `b04` differs between neighbouring
+  spectators and is likely a start offset. The picture shows frame 1.
   `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
   panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
   is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
@@ -107,8 +109,7 @@ through a local web server, or for `file://` addresses when started with `--allo
   - all 12 bytes of the panel under the mouse;
   - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
     Adventurer's Rest.
-- **Layers:** keep the pieces moved by hand, and pass the two layers to the converter. Find out what bits 4-7
-  of byte 0 mean.
+- **Layers:** keep the pieces moved by hand, and pass the two layers to the converter.
 - **Events:** which groups a battle shows at the start and when doors open is likely in the battle and event
   scripts, which are not read yet.
 - **Not read yet:** texts, game data (jobs, abilities, items), events, music; the map sections TEX, PLTT, BACK

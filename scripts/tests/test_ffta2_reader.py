@@ -159,27 +159,30 @@ class MapTest(unittest.TestCase):
         self.assertEqual(set(game_map.sections), {'PRTS', 'PANL', 'ANIM'})
         self.assertEqual(game_map.palettes[0][1], (255, 0, 0))
 
-    def test_panels_are_drawn_from_back_to_front(self):
-        # The file lists the front panel (1, 1) first; drawn last, it covers the back panel (0, 0).
-        corners = [(0, 0), (0, 2), (4, 2), (4, 0)]
-
-        def part(source_x, column, row, group):
+    def test_parts_are_drawn_from_back_to_front(self):
+        # The file lists the parts from front to back: the piece without a panel, then panel (1, 1) at height 2,
+        # then (0, 0). Drawn in reverse, the earlier covers the later.
+        def part(source_x, width, place, group):
+            corners = [(0, 0), (0, 2), (width, 2), (width, 0)]
             body = b''.join(struct.pack('<hhxxhhxx', x, y, x + source_x, y) for x, y in corners)
-            return body + bytes([column, row << 2, 6, 0, 31, 1, group, 0, 0, 0, 0, 0])
+            return body + struct.pack('<H', place) + bytes([6, 0, 31, 1, group, 0, 0, 0, 0, 0])
 
-        prts = section(b'PRTS', struct.pack('<I', 2) + part(0, 1, 1, 19) + part(4, 0, 0, 3))
+        parts = part(8, 2, 0x7fff, 0) + part(0, 4, 1 | 2 << 5 | 1 << 10, 19) + part(4, 3, 0, 3)
+        prts = section(b'PRTS', struct.pack('<I', 3) + parts)
         panl = section(b'PANL', bytes([2, 2, 0, 0]) + bytes(12 * 4))
         texture = bytearray(256 * 2)
         for row in (0, 1):
-            texture[256 * row:256 * row + 8] = bytes([1, 1, 1, 1, 2, 2, 2, 2])
+            texture[256 * row:256 * row + 10] = bytes([1, 1, 1, 1, 2, 2, 2, 2, 0, 3])
         game_map = Map(b'MapData '.ljust(32, b'\0') + prts + panl, bytes(texture), [])
-        self.assertEqual(game_map.picture()[2], bytes([1] * 8))
-        front = game_map.parts[0].info()
-        self.assertEqual((front['panel'], front['order'], front['group']), ([1, 1], 6, 19))
+        self.assertEqual(game_map.alternatives(), [])
+        self.assertEqual(game_map.picture()[2], bytes([1, 3, 1, 1] * 2))
+        front = game_map.parts[1].info()
+        self.assertEqual((front['panel'], front['height'], front['b50'], front['group']), ([1, 1], 2, 6, 19))
         self.assertNotIn('target_corners', front)
+        self.assertNotIn('panel', game_map.parts[0].info())
 
     def test_alternative_groups(self):
-        # Groups 0 and 4 cover the same rectangle: the one later in the panel (order 1) is shown.
+        # Groups 0 and 4 cover the same rectangle: the higher group is taken as shown.
         corners = [(0, 0), (0, 2), (4, 2), (4, 0)]
 
         def part(source_x, order, group):

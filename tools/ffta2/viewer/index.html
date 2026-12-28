@@ -577,17 +577,12 @@ class Pane {
     this.pieces = null;
     const box = this.q('.map-groups');
     box.innerHTML = '';
-    if (!img.detail || !img.texture || !img.detail.parts[0] || !img.detail.parts[0].panel) return;
+    if (!img.detail || !img.texture || !img.detail.parts.some(p => p.panel)) return;
     const [px, py] = e.position, heights = heightGrid(e).rows;
-    const list = img.detail.parts.map((p, i) => ({ ...p, index: i, depth: p.panel[0] + p.panel[1] }));
-    // File order: panels from front to back, parts of a panel bottom to top. Draw panels back to front.
-    const byPanel = new Map();
-    for (const p of list) if (p.fx === undefined) {
-      const key = p.panel.join(',');
-      if (!byPanel.has(key)) byPanel.set(key, []);
-      byPanel.get(key).push(p);
-    }
-    const order = [...byPanel.values()].reverse().flat();
+    // Parts without a panel come first in the file and are drawn over everything.
+    const list = img.detail.parts.map((p, i) => ({ ...p, index: i, depth: p.panel ? p.panel[0] + p.panel[1] : 99 }));
+    // The file is one list from front to back (depth, then group): drawn in reverse.
+    const order = list.filter(p => p.fx === undefined).reverse();
     // Front: the piece would cover a unit (24x40 above the middle of a panel) standing on a panel behind it.
     for (const p of order) {
       const [tx, ty, tw, th] = p.target;
@@ -625,7 +620,7 @@ class Pane {
     const out = document.createElement('canvas');
     out.width = e.size[0]; out.height = e.size[1];
     const ctx = out.getContext('2d'), layer = this.q('.map-layer').value, colour = this.q('.map-colour').value;
-    const maxDepth = Math.max(1, ...P.order.map(p => p.depth));
+    const maxDepth = Math.max(1, ...P.order.filter(p => p.panel).map(p => p.depth));
     for (const p of P.order) {
       if (P.hidden.has(p.group)) continue;
       const front = this.isFront(p);
@@ -635,7 +630,7 @@ class Pane {
       let piece = P.texture;
       let fill = null;
       if (colour === 'front' && front) fill = 'rgba(255,0,200,0.45)';
-      else if (colour === 'depth') fill = `hsla(${(p.depth / maxDepth) * 280},90%,50%,0.45)`;
+      else if (colour === 'depth') fill = p.panel ? `hsla(${(p.depth / maxDepth) * 280},90%,50%,0.45)` : 'rgba(255,255,255,0.45)';
       else if (colour === 'group') fill = `hsla(${(p.group * 67) % 360},90%,50%,0.45)`;
       if (fill) {
         const t = document.createElement('canvas');
@@ -675,7 +670,7 @@ class Pane {
     const px = Math.floor((e.clientX - r.left) / z), py = Math.floor((e.clientY - r.top) / z);
     const base = this.q('.map-info').textContent.split(' | ')[0];
     const p = this.pieces && this.pieceAt(px, py);
-    const what = p ? ` | piece ${p.index}: panel ${p.panel.join(',')}, order ${p.order}, group ${p.group}, ${this.isFront(p) ? 'front' : 'back'}` : '';
+    const what = p ? ` | piece ${p.index}: ${p.panel ? `panel ${p.panel.join(',')}, height ${p.height}` : 'no panel'}, group ${p.group}, ${this.isFront(p) ? 'front' : 'back'}` : '';
     this.q('.map-info').textContent = `${base} | pixel ${px}, ${py}${what}`;
   }
 
