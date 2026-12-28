@@ -9,7 +9,7 @@ instead of shipping FFTA2's pictures.
 |---|---|---|
 | `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps |
 | `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps |
-| `convert.py` | Turns `raw/` into mod files within FFTA's limits, with a preview of what changed | Planned |
+| `convert.py` | Turns `raw/` into mod files within FFTA's limits, by a recipe | Unit sprites; portraits and maps planned |
 
 Only the Python standard library is needed.
 
@@ -74,6 +74,35 @@ keep everything else so that nothing is lost:
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
+## Convert it
+
+```bash
+python3 tools/ffta2/convert.py tools/ffta2/recipes/vaan.json --ffta path/to/export
+```
+
+`--ffta` is the folder that `recomp assets export` wrote. A **recipe** (`recipes/*.json`, schema
+`ffta2-recipe-1`) holds only numbers, no pictures: which FFTA2 unit sprite (`source`, `source_palette`) draws
+which FFTA sprite (`target`), and how. The FFTA sprite keeps its sheet layout and its animations, with their
+timing and the signals the battle waits for; only its frames are drawn again:
+
+| Field | Meaning |
+|---|---|
+| `target_palette` | The FFTA palette the colours are matched to, such as `units/blue` |
+| `colors` | FFTA2 palette index -> FFTA index, in named groups (hair, skin, ...). Indices the recipe leaves out take the nearest colour, and the report lists them |
+| `outline` | Pixels of these FFTA indices at the edge of the drawing become `to`: FFTA outlines units in black |
+| `frames` | FFTA frame -> FFTA2 frame, or `{"frame", "dx", "dy", "flip", "rotate", "shadow"}`; `{"original": true}` keeps the FFTA frame (a weapon drawn in the sheet), `{"same_as": N}` copies a frame |
+| `columns` | Moves a drawing by up to 3 pixels so it covers no more than this many columns of 8 pixels, and warns otherwise |
+
+Each FFTA2 frame is placed with its feet where the FFTA frame has them; frames with a drawn shadow get the
+shadow of FFTA frame `shadow_frame` (0). `rotate` (90, 180 or 270, counter-clockwise) makes lying poses,
+which FFTA2 does not have. The result goes to `converted/<recipe>/`: `graphics/sprites/NNNN.png` is what a mod
+needs; `data/` holds copies of the FFTA files so that the viewer can show the new sheet with its animations
+and in each unit palette, and `report.json` lists the frames, guessed colours and warnings.
+
+`recipes/vaan.json` draws Vaan (`0065`) into Llednar's sheet (`0055`), which the Sky Pirate job shows. It
+gives the same sheet, pixel for pixel, as the hand-made one of the Sky Pirate Vaan mod, which was tested in
+the game.
+
 ## View it
 
 Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `raw/`, a mod, or the output of
@@ -84,7 +113,8 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   tells which actions use it.
 - **Action** and **View** play the steps of an action from the front, the back or mirrored, as the game
   shows the other two directions. The table marks the step being shown; **Step** goes one at a time.
-- **Palette** switches FFTA2's palettes. **Use x0c, x0e as offset** is a test of what these fields could
+- **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
+  (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
 - **Kind** switches to portraits or maps. Maps are shown whole, as wide as the pane (**Zoom** `fit`), with
   their heights on the picture; **Grid at** moves the grid.
@@ -101,7 +131,10 @@ through a local web server, or for `file://` addresses when started with `--allo
 
 ## To do
 
-- **Converter** (`convert.py`): FFTA2 sprites, portraits and maps within FFTA's limits, with a preview.
+- **Converter** (`convert.py`): propose `frames` from a table of FFTA actions -> FFTA2 actions (FFTA2's own
+  action numbers are not named yet), the water sheet (FFTA units have a second sprite in water; Vaan's FFTA2
+  sheet has no frames in water), then portraits
+  (47 colours, 64x104, facing the other way) and maps (two layers, 638 squares, 6 palettes, ground types).
 - **Panel bytes in the viewer**, to find out what the unknown ones mean:
   - a selector that shows one panel byte (b01 to b09) on the map and in the table instead of the height;
   - a bit mode for the bytes that look like flags (b02, b04, b08, b09): panels where one chosen bit is set;

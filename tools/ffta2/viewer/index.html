@@ -305,8 +305,13 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom] = await Promise.all(
-      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json'].map(path => getJson(folder, path)));
+    const [sprites, portraits, mapsJson, rom, palettes] = await Promise.all(
+      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json'].map(path => getJson(folder, path)));
+    // FFTA's unit palettes: the game shows a sheet in the palette of the job, of the team or of a status.
+    this.unitPalettes = {};
+    for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
+      if (/^(units|special)\//.test(name)) this.unitPalettes[name] = p.lcd_a || p.all || Object.values(p)[0];
+    }
     if (!sprites && !portraits && !mapsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json or maps.json`; return; }
     this.maps = mapsJson ? mapsJson.maps : {};
     this.mapImages = new Map();
@@ -366,7 +371,11 @@ class Pane {
     pal.innerHTML = '';
     const count = this.entry.palettes ? this.entry.palettes.length : 0;
     if (count) for (let i = 0; i < count; i++) pal.add(new Option(i === 0 ? '0 (normal)' : String(i), i));
-    else pal.add(new Option('from the sheet', -1));
+    else {
+      pal.add(new Option('from the sheet', -1));
+      for (const name of Object.keys(this.unitPalettes)) pal.add(new Option(name, name));
+      if (this.unitPalettes[this.entry.palette]) pal.value = this.entry.palette;
+    }
     const act = this.q('.action'), keep = act.value;
     act.innerHTML = '';
     for (const id of byNumber(this.anims.actions)) {
@@ -383,8 +392,12 @@ class Pane {
   }
 
   palette() {
-    const k = Number(this.q('.palette').value);
+    const v = this.q('.palette').value, k = Number(v);
     const base = this.current && this.current.palette ? this.current.palette.map(c => c.slice()) : [];
+    if (this.unitPalettes[v]) {
+      this.unitPalettes[v].forEach((h, i) => { if (i && h !== 'transparent') base[i] = [...hexRgb(h), 255]; });
+      return base;
+    }
     if (k >= 0 && this.entry.palettes) this.entry.palettes[k].forEach((h, i) => { base[this.entry.first_index + i] = [...hexRgb(h), 255]; });
     return base;
   }
