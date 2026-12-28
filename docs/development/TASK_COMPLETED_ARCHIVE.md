@@ -32132,3 +32132,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 8 builds the local 50-member manifest, coalesces equal capacities, rejects mixed capacities and preserves API 7 builds.
 - Evidence: managed unit char-fifty-manifest-final-d4h3exz3 PASS; ZIP integrity and the proposed catalog validator verified.
 - Limits: local desktop package. Windows, catalog-wide compatibility and publication remain open.
+
+### CHAR-2-FIFTY-DISK-SAVE
+
+- Outcome: completed
+- Verified criteria: the current version 5 pack restores distinct slot-50 records from disk into a fresh EUR machine in all three game slots.
+- Evidence: managed char-fifty-disk-save-final-z_pthdxq PASS. The initial run passed assertions but retained scratch because the test save remained.
+- Limits: Linux controlled interpreter test. Windows and catalog publication remain open.
+
+### CHAR-2-FIFTY-PUBLISH
+
+- Outcome: completed
+- Verified criteria: Clan Expansion 50 v0.1.0 is listed on GitHub Pages with the installable mod branch and API 8 metadata.
+- Evidence: DragonautMk/ffta-mods commit 606639350b63fd6a18a4766794625113758c09f2, Index and Pages run 52396258159 passed, live mods.json confirmed.
+- Limits: the published mod requires an API 8 build. Windows and combinations with other catalog mods remain unverified.

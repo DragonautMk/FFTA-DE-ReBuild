@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-MANIFEST completed for local distribution.
-- Last verified result: API 8 pack, capacity conflicts and EUR saves PASS (d4h3exz3).
-- Remaining work: Windows verification, catalog compatibility and publication.
-- Errors or blockers: catalog API 8 patch validated locally, deployment pending.
-- Next action: validate the API 8 build and catalog update before publishing the ZIP.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; ../changes/2026-12-28-clan-fifty-installable-manifest.json.
+- Task: CHAR-2-FIFTY-PUBLISH completed.
+- Last verified result: v0.1.0 is listed in the public ffta-mods catalog.
+- Remaining work: public API 8 runtime release, Windows verification and catalog compatibility.
+- Errors or blockers: current public runtime v1.4.0 predates API 8.
+- Next action: validate the API 8 desktop release and catalog combinations.
+- References: CHARACTER_RACE_EXPANSION_TODO.md.

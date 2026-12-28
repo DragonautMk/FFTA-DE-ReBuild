@@ -183,7 +183,8 @@ development phase. Native Windows remains unverified.
     - [x] Verify member 50's AP, equipment and return to Party through
           the EUR Giza Plains replay with a controlled battle outcome.
     - [x] Integrate and validate the local installable `clan_capacity = 50` mod.
-    - [ ] Verify the API 8 release on Windows and publish the mod in the catalog.
+    - [x] Publish [Clan Expansion 50 v0.1.0][clan-fifty-release] in the mod catalog.
+    - [ ] Verify the API 8 release on Windows and check compatibility with the other catalog mods.
   - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
         rows from the 25th share cursor sprites; some loads or copied saves may
         lose members beyond the 24th.
@@ -208,6 +209,7 @@ development phase. Native Windows remains unverified.
 [clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
 [clan-ordering]: ../changes/2026-12-28-clan-ordering-callers.json
 [clan-party]: ../changes/2026-12-28-clan-party-rows.json
+[clan-fifty-release]: https://github.com/DragonautMk/ffta-mods/tree/mod/clan-expansion-50
 [clan-fifty-party]: ../changes/2026-12-28-clan-fifty-party.json
 [party-icons]: ../changes/2026-12-28-clan-party-icons-and-dismissal.json
 [clan-return]: ../changes/2026-12-28-clan-dispatch-return.json

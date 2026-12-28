@@ -413,6 +413,13 @@ fn fifty_pack(rom: &[u8], build: impl FnOnce(&str, &mut Extension) -> Result<Vec
     Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap())
 }
 
+fn fifty_release_pack(rom: &[u8]) -> Arc<AssetPack> {
+    let candidate = fifty_pack(rom, clan_roster_assets::build_fifty_party);
+    let patches = candidate.segments().map(|(offset, bytes)| asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
+    let compiled = asset_pack::encode_with_clan_capacity(*candidate.rom_sha256(), [0; 32], patches, &Default::default(), &Default::default(), 50).unwrap();
+    Arc::new(AssetPack::decode(&compiled).unwrap())
+}
+
 #[test]
 #[ignore = "requires the private exact European ROM"]
 fn european_duplicate_unit_search_checks_member_fifty_before_guests() {
@@ -832,17 +839,16 @@ fn european_battle_exit_checks_the_fiftieth_member() {
 #[test]
 #[ignore = "requires the private exact European ROM"]
 fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
-    use gba_core::rom_data::clan_fifty_save::{prepare_cartridge, CARTRIDGE_BYTES, ROSTER_BYTES};
+    use gba_core::rom_data::clan_fifty_save::{CARTRIDGE_BYTES, ROSTER_BYTES};
     use gba_core::rom_data::clan_save_assets::{FIFTY_LOADED, FIFTY_RETRY, NEXT_CLAN_CAPACITY, OVERFLOW};
     const STAGING: u32 = 0x0200_3cb0;
     const RETRY_CONTEXT: u32 = 0x0202_8000;
     const EXTRA: u32 = ROSTER_BYTES as u32;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
-    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let pack = fifty_release_pack(&rom);
     let start = |save: Option<&[u8]>| {
         let mut machine = Machine::new(rom.clone());
-        prepare_cartridge(&mut machine.bus).unwrap();
         machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
         if let Some(save) = save {
             machine.bus.load_cartridge_save(save).unwrap();
@@ -890,6 +896,18 @@ fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
     assert!(clan_save_assets::validate_flash_layout(&saved[..0x10000], true).is_err());
 
     // A fresh session, and a load to the staging buffer leaves the live clan alone.
+    let saved = if let Some(directory) = std::env::var_os("FFTA_VALIDATION_WORK") {
+        let path = std::path::PathBuf::from(directory).join("clan-fifty-roundtrip.sav");
+        fs::write(&path, &saved).unwrap();
+        drop(machine);
+        let reopened = fs::read(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        assert_eq!(reopened, saved);
+        println!("Reopened a {}-byte cartridge save from disk", reopened.len());
+        reopened
+    } else {
+        saved
+    };
     let mut restored = start(Some(&saved));
     for kind in 0..3 {
         assert_eq!(call(&mut restored, LOAD_SAVE, [kind, GAME, 0], 20_000_000), 1, "load {kind}");
@@ -995,10 +1013,7 @@ fn european_fifty_member_game_reads_original_and_twenty_seven_member_saves() {
     use gba_core::rom_data::clan_save_assets::OVERFLOW;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
-    let candidate = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
-    let patches = candidate.segments().map(|(offset, bytes)| asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
-    let compiled = asset_pack::encode_with_clan_capacity(*candidate.rom_sha256(), [0; 32], patches, &Default::default(), &Default::default(), 50).unwrap();
-    let fifty = Arc::new(AssetPack::decode(&compiled).unwrap());
+    let fifty = fifty_release_pack(&rom);
     let begin = |machine: &mut Machine| {
         boot(machine);
         machine.bus.write8(LOCALE, 0);

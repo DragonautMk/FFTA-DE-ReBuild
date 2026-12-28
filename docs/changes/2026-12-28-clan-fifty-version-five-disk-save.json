@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-version-five-disk-save",
+  "title": "Verify 50-member saves through the release pack format",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Run the full roster save test using a version 5 pack and reopen its cartridge save from disk in a fresh machine."
+  ],
+  "validation": [
+    "Managed char-fifty-disk-save-final-z_pthdxq passed three distinct EUR logical saves, staged and retry copies, incompatible record refusal, Flash rollback and migration from stock and 27 members."
+  ],
+  "limitations": [
+    "Controlled interpreter test on Linux. No Windows GUI save replay."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}
