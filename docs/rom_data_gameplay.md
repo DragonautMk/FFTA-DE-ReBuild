@@ -8488,8 +8488,16 @@ count, lookup, average-level and compaction routines. A guest-interpreter test
 filled all 50 records, found the last slot and compacted it without changing
 the item bag. The 50-member test pack uses the same capacity-aware ordering,
 menu lists and dispatch buffers as the 27-member pack. Its common ordering
-routine and both dispatch selection paths reach member 50. The 50-member
-Party renderer remains open.
+routine and both dispatch selection paths reach member 50.
+
+The EUR battle setup clears the live clan's battle flag at `0809A35E`.
+Restoration at `0809C9F8` passes eligible stock records, overflow records
+and then the separate guest bank to the battle-object builder. It reaches
+the overflow only for the live game buffer and preserves the original
+pointers for stock and guest records. The scripted battle paths at
+`081261C0`, `08127EB4` and `08127A84` respectively mark a clan member,
+search the clan in slot order for the marked member, and clear the pending
+flags. These paths cover the 50-slot roster and keep the guest bank separate.
 
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
@@ -8531,6 +8539,22 @@ now reserve 0x751C bytes for the trial, with the sorted indices, 20-byte
 display records and icon metadata in the enlarged tail. The row initializer
 and scroll readers accept the seventh row, which begins at vertical position
 248 before applying the scroll offset.
+
+The 50-member Party experiment reserves 0x7734 bytes for either constructor.
+The ordered indices start at context offset 0x7266, the 20-byte records at
+0x72A0, and the per-member palette bytes at 0x7700. The thirteenth row
+begins at vertical position 488 before scrolling. Rows are indexed by
+display position, while the palette and icon data follow the roster index.
+The draw and hide paths assign positions 24 through 49 to sprite records
+27 through 52, reserving records 24 through 26 for the original cursor and
+status overlays.
+
+The 50-member uploader uses the original icon generator to stage 640 bytes
+per member at `02410000`. The draw branches transfer the visible icons to
+the 24 stock OBJ tile ranges using the display position modulo 24. At most
+20 positions pass the original clipping in a draw pass. The staging
+memory belongs to the experimental machine workspace and is included in
+matching snapshots. The cartridge format is unaffected.
 
 The Party icon uploader at `0808A920` and its individual refresh share
 the same tile table as the four draw branches. The 24 original positions

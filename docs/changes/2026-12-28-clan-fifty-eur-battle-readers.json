@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-battle-readers",
+  "title": "Extend European battle roster scans to 50 members",
+  "kind": "fixed",
+  "platforms": [
+    "EUR guest interpreter on Linux"
+  ],
+  "changes": [
+    "Extend the live battle setup, restoration and three scripted clan flag paths to slot 50 while preserving stock and guest pointer identities."
+  ],
+  "validation": [
+    "Managed clan-fifty-battle-roster-hcyxhcrg and clan-fifty-battle-script-flags-mhhgl124 PASS. Confirmed the setup flag write, restoration callback arguments and original buffer behavior, script mark, first-match, no-match and reset paths. The 50-member readers and live Party regression passed."
+  ],
+  "limitations": [
+    "Tested the restoration caller boundary with the battle-object callback intercepted. Ordinary deployment, battle completion and post-battle save/restore still require a live replay."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

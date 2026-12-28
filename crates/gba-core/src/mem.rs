@@ -1960,6 +1960,9 @@ impl Bus for MemMap {
                     if a == clan_save_assets::FIFTY_REQUEST && off >= STOCK_EWRAM_BYTES {
                         crate::rom_data::clan_fifty_save::serve_request(self, value);
                     }
+                    if a == clan_save_assets::FIFTY_PARTY_UPLOAD && off >= STOCK_EWRAM_BYTES {
+                        crate::rom_data::clan_roster_assets::upload_party_icon(self, value);
+                    }
                     return;
                 }
             }

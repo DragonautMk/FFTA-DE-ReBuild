@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-party",
+  "title": "Render and navigate the European 50-member Party",
+  "kind": "added",
+  "platforms": [
+    "EUR guest interpreter on Linux"
+  ],
+  "changes": [
+    "Relocate the separate Party lists and metadata for 50 members and assign visible icons to the stock OBJ tile ranges while reserving the cursor and status sprite records."
+  ],
+  "validation": [
+    "Managed unit clan-fifty-party-render-tf5m330i PASS. Tested both Party allocations, all 14 sort modes, last-row scrolling and selection, and a live EUR dismissal of member 50 with intact inventory, labels and restored map tiles.",
+    "The same test unit passed the 27-member Party replay and workspace/Flash regression."
+  ],
+  "limitations": [
+    "The 50-member Party is part of the experimental EUR build; desktop save profiles, regular battle deployment, Windows validation and mod packaging remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -47,9 +47,14 @@ pub const FIFTY_LOADED: u32 = 0x0240_b000;
 pub const FIFTY_RETRY: u32 = 0x0240_d000;
 /// Storage request word, followed by its result word.
 pub const FIFTY_REQUEST: u32 = 0x0240_f000;
+/// Generated Party icons, followed by a word requesting an OBJ upload.
+pub const FIFTY_PARTY_ICONS: u32 = 0x0241_0000;
+pub const PARTY_ICON_BYTES: u32 = 640;
+pub(crate) const FIFTY_PARTY_UPLOAD: u32 =
+    FIFTY_PARTY_ICONS + NEXT_CLAN_CAPACITY * PARTY_ICON_BYTES;
 
 const WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(CLAN_CAPACITY);
-const NEXT_WORKSPACE_REGIONS: [(u32, u32); 9] = {
+const NEXT_WORKSPACE_REGIONS: [(u32, u32); 10] = {
     let [a, b, c, d, e] = workspace_regions(NEXT_CLAN_CAPACITY);
     [
         a,
@@ -61,6 +66,7 @@ const NEXT_WORKSPACE_REGIONS: [(u32, u32); 9] = {
         (FIFTY_LOADED, FIFTY_EXTRA_BYTES),
         (FIFTY_RETRY, FIFTY_EXTRA_BYTES),
         (FIFTY_REQUEST, 8),
+        (FIFTY_PARTY_ICONS, NEXT_CLAN_CAPACITY * PARTY_ICON_BYTES + 4),
     ]
 };
 

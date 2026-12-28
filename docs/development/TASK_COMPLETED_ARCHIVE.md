@@ -32067,3 +32067,15 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed mission cleanup for the matching live or staged overflow.
 - Evidence: managed unit `clan-fifty-loaded-mission-9of14foc` PASS; `docs/changes/2026-12-28-clan-fifty-eur-readers-and-saves.json`.
 - Limits: other consumers of the staged save remain open in the 24-slot inventory.
+
+### CHAR-2-FIFTY-PARTY
+
+- Outcome: completed EUR Party layout, icon allocation, selection and dismissal for 50 members.
+- Evidence: managed unit `clan-fifty-party-render-tf5m330i` PASS for both capacities; `docs/changes/2026-12-28-clan-fifty-party.json`.
+- Limits: battle deployment, save profiles and installation remain open.
+
+### CHAR-2-FIFTY-BATTLE
+
+- Outcome: completed the EUR battle setup, restoration scan and three scripted clan flag readers for the 50-slot experiment.
+- Evidence: managed units `clan-fifty-battle-roster-hcyxhcrg` and `clan-fifty-battle-script-flags-mhhgl124` PASS; `docs/changes/2026-12-28-clan-fifty-eur-battle-readers.json`.
+- Limits: tested restoration at the battle-object callback boundary. The separate deployment selector and live post-battle path remain open.

@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-PARTY, user wants a 50-member clan mod.
-- Last verified result: EUR readers and saves PASS (16si657p); live replays PASS (x5z1zmyd); staged mission cleanup PASS (9of14foc).
-- Remaining work: Party, save profiles, battle and remaining inventory candidates, installable mod.
-- Errors or blockers: Party rows, OBJ allocation and cursor slot ownership still sized for 27.
-- Next action: relocate Party list/rows/flags and trace visible icon upload and OAM indices.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-readers-and-saves record.
+- Task: CHAR-2-FIFTY-DEPLOYMENT, 50-member clan mod.
+- Last verified result: Party PASS (tf5m330i); battle scans PASS (mhhgl124); IN-08 list traced (t0d8sbhh).
+- Remaining work: live deployment and return, profiles, remaining readers, installable mod.
+- Errors or blockers: ordinary battle list shares a context with state at +0x9C.
+- Next action: relocate the list and its direct and derived accesses; reuse the protected IN-08 prefix.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-readers record.

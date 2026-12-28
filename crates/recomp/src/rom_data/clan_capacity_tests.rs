@@ -234,51 +234,51 @@ fn check_ordering_callers(machine: &mut Machine) {
     println!("The battle script picker allocated and ordered 27 roster pointers");
 }
 
-fn check_party_rows(machine: &mut Machine) {
+fn check_party_rows(machine: &mut Machine, capacity: u32, rows: u32, flags: u32) {
     const HEAP: u32 = 0x0202_4000;
     const CONTEXT_PTR: u32 = 0x0300_2818;
-    const CONTEXT_BYTES: u32 = 0x751c;
+    let context_bytes = flags + capacity.next_multiple_of(4);
     const ORDER: u32 = 0x7266;
-    const ROWS: u32 = 0x7294;
-    const FLAGS: u32 = 0x7500;
     call(machine, 0x0800_712c, [HEAP, 0x10000, 0], 350_000);
     for (entry, stop) in [(0x0807_35ca, 0x0807_35e0), (0x0807_3648, 0x0807_3662)] {
         run_prefix(machine, entry, stop, &[(0, HEAP), (6, 0)]);
         let context = machine.bus.read32(CONTEXT_PTR);
-        assert!((HEAP..HEAP + 0x10000 - CONTEXT_BYTES).contains(&context));
+        assert!((HEAP..HEAP + 0x10000 - context_bytes).contains(&context));
         assert_eq!(
             call(machine, 0x0800_71e0, [HEAP, context, 0], 1_000),
-            CONTEXT_BYTES
+            context_bytes
         );
-        assert_eq!(machine.bus.read32(context + FLAGS + 24), 0);
+        assert_eq!(machine.bus.read32(context + flags + capacity.next_multiple_of(4) - 4), 0);
         call(machine, 0x0800_71d4, [HEAP, context, 0], 8_000);
     }
-    let context = call(machine, 0x0800_719c, [HEAP, CONTEXT_BYTES, 0], 8_000);
-    assert!((HEAP..HEAP + 0x10000 - CONTEXT_BYTES).contains(&context));
+    let context = call(machine, 0x0800_719c, [HEAP, context_bytes, 0], 8_000);
+    assert!((HEAP..HEAP + 0x10000 - context_bytes).contains(&context));
     machine.bus.write32(CONTEXT_PTR, context);
     let list = context + ORDER;
     let next_field = context + 0x0be8;
-    let end_of_list = list + CAPACITY.next_multiple_of(4);
+    let end_of_list = list + capacity.next_multiple_of(4);
     machine.bus.write32(next_field, 0xfde5_9a1d);
     machine.bus.write32(end_of_list, 0x3579_c45d);
     run_prefix(machine, 0x0807_3822, 0x0807_3862, &[(6, ROSTER - 0x80)]);
-    assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), CAPACITY);
-    assert_eq!(machine.bus.read8(context + 0x098a), 7);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), capacity);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x098a)), capacity.div_ceil(4));
     call(machine, 0x0807_5090, [1, 0, 0], 350_000);
-    let last = CAPACITY - 1;
+    let last = capacity - 1;
     let row = last * 20;
+    let y = (8 + (last / 4) * 40) as u16;
+    let scroll = y - 88;
     assert_eq!(machine.bus.read8(list + last), 0xff);
-    assert_eq!(machine.bus.read16(context + ROWS + row + 0x10), 248);
+    assert_eq!(machine.bus.read16(context + rows + row + 0x10), y);
     for mode in [
         0, 1, 2, 3, 4, 5, 6, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86,
     ] {
         machine.bus.write8(0x0200_20e4, mode);
         run_prefix(machine, 0x0807_5160, 0x0807_5170, &[(8, CONTEXT_PTR)]);
-        let mut order = read(machine, list, CAPACITY);
+        let mut order = read(machine, list, capacity);
         order.sort_unstable();
         assert_eq!(
             order,
-            (0..CAPACITY as u8).collect::<Vec<_>>(),
+            (0..capacity as u8).collect::<Vec<_>>(),
             "mode {mode:02x}"
         );
         assert_eq!(machine.bus.read32(next_field), 0xfde5_9a1d);
@@ -286,8 +286,8 @@ fn check_party_rows(machine: &mut Machine) {
     }
 
     machine.bus.write8(list + last, last as u8);
-    machine.bus.write8(context + FLAGS + last, 0x48);
-    machine.bus.write16(context + 0x0998, 160);
+    machine.bus.write8(context + flags + last, 0x48);
+    machine.bus.write16(context + 0x0998, scroll);
     machine.bus.write32(0x0300_7c1c, last);
     machine.bus.write32(0x0300_7c20, row);
     run_prefix(machine, 0x0807_38be, 0x0807_3910, &[]);
@@ -296,12 +296,12 @@ fn check_party_rows(machine: &mut Machine) {
     assert_eq!(machine.cpu.regs[7], 132);
     for (entry, stop) in [(0x0807_6018, 0x0807_6028), (0x0807_62ea, 0x0807_62fa)] {
         run_prefix(machine, entry, stop, &[(0, context + row), (4, context)]);
-        assert_eq!(machine.cpu.regs[5], 248);
-        assert_eq!(machine.cpu.regs[1], 160);
+        assert_eq!(machine.cpu.regs[5], u32::from(y));
+        assert_eq!(machine.cpu.regs[1], u32::from(scroll));
     }
-    println!(
-        "Both Party allocations, all 14 sort modes and the seventh-row scroll readers reached 27"
-    );
+    machine.bus.write16(context + rows + row + 8, last as u16);
+    run_prefix(machine, 0x0807_549c, 0x0807_54a4, &[(2, context), (0, row)]);
+    assert_eq!(machine.cpu.regs[0], last);
 }
 
 fn clan_pack(rom: &[u8]) -> Arc<AssetPack> {
@@ -415,6 +415,31 @@ fn fifty_pack(rom: &[u8], build: impl FnOnce(&str, &mut Extension) -> Result<Vec
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_party_layout_reaches_fifty_members() {
+    use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    let template = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    let inventory = read(&mut machine, BAG, 0x624);
+    for slot in 0..NEXT_CLAN_CAPACITY {
+        let address = ROSTER + slot * SLOT_STRIDE;
+        put(&mut machine, address, &template);
+        machine.bus.write8(address + 4, 1);
+        machine.bus.write8(address + 9, (slot + 1) as u8);
+        machine.bus.write16(address + 0x28, 0x80);
+    }
+    check_party_rows(&mut machine, NEXT_CLAN_CAPACITY, 0x72a0, 0x7700);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_fifty_member_readers_reach_the_last_slot() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 
@@ -513,6 +538,108 @@ fn european_fifty_member_readers_reach_the_last_slot() {
     run_prefix(&mut machine, 0x0803_1324, 0x0803_136a, &[(0, 0)]);
     assert_eq!(machine.cpu.regs[4], last);
     assert_eq!(machine.bus.read16(0x0803_13d0), 0x2817);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_battle_roster_scans_reach_fifty_members() {
+    use clan_save_assets::{NEXT_CLAN_CAPACITY, OVERFLOW};
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
+    let last_guest = OTHER_UNITS + 11 * SLOT_STRIDE;
+    let inventory = vec![0x6d; 0x624];
+    put(&mut machine, BAG, &inventory);
+    for address in [CLAN_UNITS, OVERFLOW, last, OTHER_UNITS, last_guest, last_guest + SLOT_STRIDE] {
+        machine.bus.write16(address + 0x28, 0x841);
+    }
+    run_prefix(&mut machine, 0x0809_a356, 0x0809_a38e, &[]);
+    for address in [CLAN_UNITS, OVERFLOW, last, OTHER_UNITS, last_guest] {
+        assert_eq!(machine.bus.read16(address + 0x28), 0x840);
+    }
+    assert_eq!(machine.bus.read16(last_guest + SLOT_STRIDE + 0x28), 0x841);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+
+    // Observe the arguments at the original battle-object callback. No
+    // scripted battle is required to exercise the selection and restoration.
+    let scan = |machine: &mut Machine, base| {
+        const CONTEXT: u32 = 0x0202_4000;
+        const RETURN: u32 = 0x0800_0300;
+        let mut selected = Vec::new();
+        machine.cpu.cpsr = 0xbf;
+        machine.cpu.regs[0] = CONTEXT;
+        machine.cpu.regs[1] = base;
+        machine.cpu.regs[13] = 0x0300_7c00;
+        machine.cpu.regs[14] = RETURN | 1;
+        machine.cpu.regs[15] = 0x0809_c9f8;
+        for _ in 0..10_000 {
+            match machine.cpu.regs[15] {
+                pc @ (0x0809_ca62 | 0x0809_cad4) => {
+                    assert_eq!(machine.cpu.regs[0], CONTEXT);
+                    selected.push(machine.cpu.regs[1]);
+                    machine.cpu.regs[15] = pc + 4; // Skip the battle-object call.
+                }
+                RETURN => {
+                    assert_eq!(machine.cpu.regs[13], 0x0300_7c00);
+                    return selected;
+                }
+                _ => { machine.step(); }
+            }
+        }
+        panic!("battle roster traversal did not return");
+    };
+
+    // ID 82 exercises the special-unit byte at +0xf8 before the callback.
+    for address in [CLAN_UNITS, last, OTHER_UNITS, last_guest] {
+        machine.bus.write8(address + 4, 82);
+        machine.bus.write16(address + 0x28, 1);
+        machine.bus.write8(address + 0xf8, 2);
+    }
+    machine.bus.write8(OVERFLOW + 4, 82);
+    machine.bus.write16(OVERFLOW + 0x28, 0x21);
+    assert_eq!(scan(&mut machine, GAME), [CLAN_UNITS, last, OTHER_UNITS, last_guest]);
+    for address in [CLAN_UNITS, last, OTHER_UNITS, last_guest] {
+        assert_eq!(machine.bus.read8(address + 0xf8), 0);
+    }
+    const OTHER_BUFFER: u32 = 0x0201_2000;
+    for address in [OTHER_BUFFER + CLAN_UNITS - GAME, OTHER_BUFFER + OTHER_UNITS - GAME] {
+        machine.bus.write8(address + 4, 1);
+        machine.bus.write16(address + 0x28, 1);
+    }
+    assert_eq!(scan(&mut machine, OTHER_BUFFER), [
+        OTHER_BUFFER + CLAN_UNITS - GAME, OTHER_BUFFER + OTHER_UNITS - GAME,
+    ]);
+
+    // The battle script flags a chosen unit, then consumes the first flagged
+    // record in roster order. Guest pointers cannot become clan selections.
+    for (chosen, target) in [
+        (CLAN_UNITS, CLAN_UNITS), (last, last), (OTHER_UNITS, last_guest),
+    ] {
+        machine.bus.write16(target + 0x28, 1);
+        run_prefix(&mut machine, 0x0812_61c0, 0x0812_626c, &[(8, chosen)]);
+        let expected = if chosen == OTHER_UNITS { 1 } else { 0x401 };
+        assert_eq!(machine.bus.read16(target + 0x28), expected);
+    }
+    for (chosen, target) in [(0, CLAN_UNITS), (NEXT_CLAN_CAPACITY - 1, last)] {
+        run_prefix(&mut machine, 0x0812_7eb4, 0x0812_7f00, &[]);
+        assert_eq!(machine.cpu.regs[3], chosen);
+        assert_eq!(machine.cpu.regs[4], target);
+        machine.bus.write16(target + 0x28, 1);
+    }
+    run_prefix(&mut machine, 0x0812_7eb4, 0x0812_7f04, &[]);
+    assert_eq!(machine.cpu.regs[3], NEXT_CLAN_CAPACITY);
+
+    machine.bus.write16(last + 0x28, 0x481);
+    machine.bus.write16(OTHER_UNITS + 0x28, 0x481);
+    run_prefix(&mut machine, 0x0812_7a84, 0x0812_7ac2, &[]);
+    assert_eq!(machine.bus.read16(last + 0x28), 1);
+    assert_eq!(machine.bus.read16(OTHER_UNITS + 0x28), 0x481);
     assert_eq!(read(&mut machine, BAG, 0x624), inventory);
 }
 
@@ -849,6 +976,88 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     party_input(&mut expanded, 2, 130);
     assert_eq!(expanded.bus.vram[EXTRA_TILES], map_tiles);
     println!("Party rendered and dismissed the 27th member and restored the world-map tiles");
+}
+
+#[test]
+#[ignore = "requires the private European ROM and IN-08 world-map fixture"]
+fn european_party_icons_and_dismissal_use_the_fiftieth_member() {
+    use clan_save_assets::{FIFTY_PARTY_ICONS, NEXT_CLAN_CAPACITY, PARTY_ICON_BYTES};
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+
+    const LABELS: std::ops::Range<usize> = 0x17b00..0x18000;
+    const MAP_TILES: std::ops::Range<usize> = 0x10080..0x10800;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let snapshot = fs::read(std::env::var_os("FFTA_CLAN_PARTY_STATE").unwrap()).unwrap();
+    let load = || {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
+        machine.bus.write8(0x0200_20e4, 0x80);
+        machine
+    };
+    let mut stock = load();
+    enter_party(&mut stock);
+    let labels = stock.bus.vram[LABELS].to_vec();
+    party_input(&mut stock, 2, 130);
+    let map_tiles = stock.bus.vram[MAP_TILES].to_vec();
+    let mut machine = load();
+    let original_flash = machine.bus.save_data().unwrap().to_vec();
+    let mut fresh = Machine::new(rom.clone());
+    prepare_cartridge(&mut fresh.bus).unwrap();
+    fresh.bus.load_cartridge_save(&original_flash).unwrap();
+    clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
+    machine.bus.flash = fresh.bus.flash.take();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+
+    let last = NEXT_CLAN_CAPACITY - 1;
+    let last_unit = ROSTER + last * SLOT_STRIDE;
+    let inventory = read(&mut machine, BAG, 0x624);
+    for slot in CLAN_SLOTS..NEXT_CLAN_CAPACITY {
+        let source = ROSTER + (1 + (slot - CLAN_SLOTS) % 23) * SLOT_STRIDE;
+        let mut unit = read(&mut machine, source, SLOT_STRIDE);
+        assert_ne!(unit[4], 0);
+        unit[4] = 1;
+        unit[9] = (slot + 23) as u8;
+        unit[0x28..0x34].fill(0);
+        put(&mut machine, ROSTER + slot * SLOT_STRIDE, &unit);
+    }
+
+    let context = enter_party(&mut machine);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), NEXT_CLAN_CAPACITY);
+    assert_eq!(machine.bus.vram[LABELS], labels);
+    let icon = read(&mut machine, FIFTY_PARTY_ICONS + last * PARTY_ICON_BYTES, PARTY_ICON_BYTES);
+    assert!(icon.iter().any(|&byte| byte != 0));
+    for _ in 0..12 {
+        party_input(&mut machine, 0x80, 40);
+    }
+    party_input(&mut machine, 0x10, 30);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x986)), last);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x987)), last);
+    assert_eq!(machine.bus.read32(context + 0x1d10), last_unit);
+    let sprite_base = machine.bus.read32(0x0300_0e34);
+    let last_sprite = sprite_base + (last + 3) * 28;
+    assert_ne!(machine.bus.read8(last_sprite + 13), 0);
+    let tile = machine.bus.read16(last_sprite + 22);
+    assert_eq!(tile, 0x94);
+    let offset = 0x10000 + usize::from(tile) * 32;
+    assert_eq!(machine.bus.vram[offset..offset + icon.len()], icon);
+    assert_eq!(machine.bus.vram[LABELS], labels);
+
+    party_input(&mut machine, 1, 100);
+    assert_eq!(machine.bus.read32(context + 0x1d10), last_unit);
+    for _ in 0..3 {
+        party_input(&mut machine, 0x80, 20);
+    }
+    party_input(&mut machine, 1, 50);
+    party_input(&mut machine, 0x20, 30);
+    party_input(&mut machine, 1, 200);
+    party_input(&mut machine, 1, 160);
+    assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), last);
+    assert_eq!(machine.bus.read8(last_unit + 4), 0);
+    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
+    party_input(&mut machine, 2, 130);
+    assert_eq!(machine.bus.vram[MAP_TILES], map_tiles);
+    println!("Party rendered and dismissed member 50, preserving inventory and restoring map tiles");
 }
 
 #[test]
@@ -1361,5 +1570,5 @@ fn european_clan_workspace_and_flash_transport_preserve_twenty_seven_units() {
     assert_eq!(reopened.bus.save_data().unwrap(), mixed);
     println!("A fresh expanded session reads mixed cartridge slots; stock rejects the file");
     check_ordering_callers(&mut machine);
-    check_party_rows(&mut machine);
+    check_party_rows(&mut machine, CAPACITY, 0x7294, 0x7500);
 }

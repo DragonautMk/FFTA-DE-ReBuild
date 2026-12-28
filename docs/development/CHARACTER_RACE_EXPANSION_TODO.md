@@ -170,11 +170,15 @@ development phase. Native Windows remains unverified.
     - [x] Share the ordering, menu and dispatch layout between 27 and 50
       members and exercise dispatch candidate selection at slot 50.
     - [ ] Close the remaining paths in the [24-slot inventory](#char-2-24-slot-inventory).
-    - Party: relocate rows and flags, use a 24-slot icon cache, and move rows
-      24 and above off the fixed sprites 24-26.
+    - [x] Expand Party rows, icon allocation and cursor handling. Verify
+      navigation to member 50, dismissal and return to the world map.
+      See the [50-member Party record][clan-fifty-party].
     - [x] Replay EUR recruitment, paid dispatch and mission return using member 50.
-    - [ ] Cover ordinary battle deployment and post-battle state, then integrate
-      and validate the installable `clan_capacity = 50` mod.
+    - [x] Extend the battle setup, restoration and scripted clan flag
+      routines. Verify slot 50 at the relevant guest boundaries.
+    - [ ] Relocate the ordinary battle deployment list and verify selection,
+      deployment and post-battle state in the IN-08 replay.
+    - [ ] Integrate and validate the installable `clan_capacity = 50` mod.
   - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
     rows from the 25th share cursor sprites; some loads or copied saves may
     lose members beyond the 24th.
@@ -199,6 +203,7 @@ development phase. Native Windows remains unverified.
 [clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
 [clan-ordering]: ../changes/2026-12-28-clan-ordering-callers.json
 [clan-party]: ../changes/2026-12-28-clan-party-rows.json
+[clan-fifty-party]: ../changes/2026-12-28-clan-fifty-party.json
 [party-icons]: ../changes/2026-12-28-clan-party-icons-and-dismissal.json
 [clan-return]: ../changes/2026-12-28-clan-dispatch-return.json
 [clan-admission]: ../changes/2026-12-28-clan-recruit-and-dispatch.json
@@ -227,15 +232,16 @@ Roster-reader audit:
 | 489fc | 4912e | 4960e in this function is already patched for 27 |
 | 64204 | 6423c, 6426a | Both selection branches reach member 50 and accept original pointers for the first 24 records. |
 | 98930 (site) | 98932 | Covered by the shared reset at `0809e068`. |
-| 9a2bc | 9a35e | |
-| 9c9f8 | 9ca16 | Uses a passed game base. The direct caller at 9e22c passes live EWRAM. Check callback and battle limits before extending. |
+| 9a2bc | 9a35e | Battle setup clears bit 0 for 50 clan members and the original guest bank. |
+| 9c9f8 | 9ca16 | Live restoration reaches slot 50 at the battle-object callback; an unrelated buffer retains the original scan. |
+| bb988 | bb9e0, bba26 | Ordinary battle deployment stores pointers inline at context +0x0C. State begins at +0x9C, leaving room for 36 pointers. Relocate the pointer list, including direct and derived offsets in the `080BBC9C` menu loop. IN-08 right/left replay reaches the readers at `080BC4DC` and `080BC5BE`. |
 | cd74c | cd7ce, cd7d8 | |
 | d0670 | d06b2 | The flag scan finds an eligible unit in member slot 50. |
 | d6a3c | d6a4a | The occupancy scan uses the full roster. Its event behavior remains open. |
-| 12611c | 1261d4 | Two roster literals: 12614c, 1261c8 |
+| 12611c | 1261d4 | Script marks both an original roster pointer and slot 50. Guest pointers miss. |
 | 127350 | 12736e | Covered by the shared reset at `0809e068`. |
-| 127924 | 127a8e | Clears a unit flag at +0x28 |
-| 127dc4 | 127ed0 | |
+| 127924 | 127a8e | Script clears both pending clan flags at slot 50. |
+| 127dc4 | 127ed0 | Script finds a pending unit at slot 50 and preserves the original pointer for stock units. |
 | 127fa4 | 127fe4 | The marked-unit search uses the 50-member roster. Full event execution remains open. |
 | 1293f0 | 1293f8 | |
 | 12fc54 | 12fcf6 | The original loop is followed by cleanup of the matching live or staged overflow. An unrelated buffer keeps the original 24-record scope. |

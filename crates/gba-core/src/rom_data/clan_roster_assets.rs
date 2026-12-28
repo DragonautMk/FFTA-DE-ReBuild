@@ -1,13 +1,15 @@
 //! European roster readers for the expanded clan workspace.
 use super::{
     clan_save_assets::{
-        self, CLAN_CAPACITY, DISPATCH_POINTERS, MENU_LIST, ROSTER_ALIAS,
+        self, CLAN_CAPACITY, DISPATCH_POINTERS, FIFTY_PARTY_ICONS, FIFTY_PARTY_UPLOAD, MENU_LIST,
+        NEXT_CLAN_CAPACITY, PARTY_ICON_BYTES, ROSTER_ALIAS,
     },
     thumb_asm::{cond, Asm},
 };
 use crate::{
     asset_pack::{Extension, Segment},
     ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE},
+    mem::MemMap,
 };
 
 const LAST: u8 = CLAN_CAPACITY as u8 - 1;
@@ -129,13 +131,15 @@ fn extend_ordered_readers(
     Ok(())
 }
 
-// Follow the original 0x7264-byte Party allocation. Move the sorted
-// indices and display records together because one reader derives a
-// record field from the list offset. Give icon metadata its own region.
+// Keep the original Party state in the first 0x7264 bytes. Place ordered
+// indices, 20-byte display records and icon metadata in disjoint regions.
 const PARTY_LIST: u32 = 0x7266;
-const PARTY_ROW_DELTA: u32 = PARTY_LIST - 0x09be;
-const PARTY_FLAGS: u32 = 0x7500;
-const PARTY_BYTES: u32 = PARTY_FLAGS + CLAN_CAPACITY.next_multiple_of(4);
+const STOCK_PARTY_ROW: u32 = 0x09ec;
+const PARTY_ROW_BYTES: u32 = 20;
+const PARTY_ROWS_27: u32 = 0x7294;
+const PARTY_FLAGS_27: u32 = 0x7500;
+const PARTY_ROWS_50: u32 = 0x72a0;
+const PARTY_FLAGS_50: u32 = 0x7700;
 const OBJ_BASE: u32 = 0x0601_0000;
 const ICON_TILES: u16 = 20;
 const EXTRA_ICON_FIRST: u16 = 4;
@@ -204,30 +208,199 @@ fn extend_party_icons(
     Ok(())
 }
 
-fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Result<(), String> {
+pub(crate) fn upload_party_icon(bus: &mut MemMap, request: u32) {
+    let roster = request >> 8;
+    let cache = (request & 0xff) as u16;
+    if roster >= NEXT_CLAN_CAPACITY || u32::from(cache) >= CLAN_SLOTS {
+        return;
+    }
+    let source = FIFTY_PARTY_ICONS + roster * PARTY_ICON_BYTES;
+    if let Some(offset) = clan_save_assets::workspace_offset(source, bus.ewram.len()) {
+        let tile = 0x10000 + usize::from(party_icon_tile(cache)) * 32;
+        let length = PARTY_ICON_BYTES as usize;
+        bus.vram[tile..tile + length].copy_from_slice(&bus.ewram[offset..offset + length]);
+    }
+}
+
+fn extend_fifty_party_icons(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+) -> Result<(), String> {
+    let last = (NEXT_CLAN_CAPACITY - 1) as u8;
+    let tiles: Vec<_> = (0..CLAN_SLOTS as u16)
+        .flat_map(|slot| party_icon_tile(slot).to_le_bytes())
+        .collect();
+    let table = 0x0800_0000 + extension.add(segments, tiles)?;
     segments.extend([
-        word(0x7362c, PARTY_BYTES),
-        word(0x7370c, PARTY_BYTES),
-        word(0x73630, 0x0100_0000 | (PARTY_BYTES / 2)),
-        word(0x73710, 0x0100_0000 | (PARTY_BYTES / 2)),
+        word(0x8a9bc, ALIAS_BASE),
+        word(0x8aa40, ALIAS_BASE),
+        word(0x8ab08, ALIAS_BASE),
+        halfword(0x8a9a4, last, 0x2d),
+        // Keep the roster index in r4 until the palette lookup.
+        halfword(0x73f54, 17, 0x48), // ldr r0, [pc, #68]
+        halfword(0x73f56, 0, 0x68),  // ldr r0, [r0]
+        halfword(0x73f5e, 0, 0x19),  // adds r0, r0, r4
+        halfword(0x7423e, 0, 0x19),
+    ]);
+
+    // Let the original routine generate every icon or refresh one icon.
+    // Point its CpuSet at scratch memory so it leaves the OBJ cache alone.
+    for (offset, slot, resume) in [(0x8a940, 5, 0x0808_a94c), (0x8a9cc, 2, 0x0808_a9ee)] {
+        let mut upload = Asm::default();
+        let valid = upload.label();
+        upload.cmp(slot, last);
+        upload.b_if(cond::LS, valid);
+        upload.jump(0, 0x0808_aa2c);
+        upload.at(valid);
+        upload.lsl(4, slot, 2);
+        upload.add3(4, 4, slot);
+        upload.lsl(4, 4, 7);
+        upload.ldr_word(0, FIFTY_PARTY_ICONS);
+        upload.add3(4, 4, 0);
+        upload.jump(0, resume);
+        redirect(segments, extension, offset, 0, upload)?;
+    }
+
+    // Clipping permits at most five consecutive rows (20 icons) in all
+    // four draw branches. Map position modulo 24 to the stock OBJ tiles.
+    for (offset, roster, resume) in [
+        (0x73958, 5, 0x0807_3976),
+        (0x73a94, 5, 0x0807_3ab8),
+        (0x73f34, 4, 0x0807_3f54),
+        (0x7420c, 4, 0x0807_4234),
+    ] {
+        let mut draw = Asm::default();
+        draw.code(0xb406); // push {r1, r2}
+        if roster == 5 {
+            draw.code(0x9809); // ldr r0, [sp, #36], original position at sp + 28
+        } else {
+            draw.mov_hi(0, 8);
+        }
+        for _ in 0..2 {
+            let in_range = draw.label();
+            draw.cmp(0, CLAN_SLOTS as u8);
+            draw.b_if(cond::CC, in_range);
+            draw.sub(0, CLAN_SLOTS as u8);
+            draw.at(in_range);
+        }
+        draw.lsl(1, roster, 8);
+        draw.add3(1, 1, 0);
+        draw.ldr_word(2, FIFTY_PARTY_UPLOAD);
+        draw.str(1, 2, 0);
+        load_icon_tile(&mut draw, table, 0, 6);
+        draw.code(0xbc06); // pop {r1, r2}
+        draw.jump(0, resume);
+        redirect(segments, extension, offset, 0, draw)?;
+    }
+    Ok(())
+}
+
+fn map_party_sprite(code: &mut Asm) {
+    let in_range = code.label();
+    code.cmp(1, CLAN_SLOTS as u8);
+    code.b_if(cond::CC, in_range);
+    code.add(1, 3);
+    code.at(in_range);
+}
+
+fn extend_fifty_party_sprites(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+) -> Result<(), String> {
+    const SPRITES: u32 = 0x0300_0e30;
+    // Replay the overwritten argument setup with the row's sprite index
+    // translated past the cursor/status records 24–26. The original sprite
+    // context holds 64 records, so the last row can use record 52.
+    let mut draw = Asm::default();
+    draw.code(0x9b09); // ldr r3, [sp, #36]
+    draw.lsr(1, 3, 16);
+    draw.code(0x9b08); // ldr r3, [sp, #32]
+    draw.add3(2, 2, 3);
+    map_party_sprite(&mut draw);
+    draw.jump(3, 0x0807_39a0);
+    redirect(segments, extension, 0x73998, 1, draw)?;
+
+    let mut draw = Asm::default();
+    draw.ldr_word(3, SPRITES);
+    draw.ldr(0, 3, 4);
+    draw.code(0x9b09); // ldr r3, [sp, #36]
+    draw.lsr(1, 3, 16);
+    map_party_sprite(&mut draw);
+    draw.jump(3, 0x0807_3a0c);
+    redirect(segments, extension, 0x73a04, 3, draw)?;
+
+    for (offset, resume) in [(0x739f0, 0x0807_39f8), (0x73b90, 0x0807_3b98)] {
+        let mut hide = Asm::default();
+        hide.ldr_word(4, SPRITES);
+        hide.ldr(0, 4, 4);
+        hide.code(0x9a09); // ldr r2, [sp, #36]
+        hide.lsr(1, 2, 16);
+        map_party_sprite(&mut hide);
+        hide.jump(3, resume);
+        redirect(segments, extension, offset, 3, hide)?;
+    }
+
+    for (offset, resume) in [
+        (0x73f64, 0x0807_3f6e),
+        (0x73fa8, 0x0807_3fb2),
+        (0x74244, 0x0807_424e),
+        (0x74288, 0x0807_4292),
+    ] {
+        let mut sprite = Asm::default();
+        sprite.ldr_word(0, SPRITES);
+        sprite.ldr(0, 0, 4);
+        sprite.mov_hi(1, 8);
+        map_party_sprite(&mut sprite);
+        sprite.jump(3, resume);
+        redirect(segments, extension, offset, 0, sprite)?;
+    }
+
+    let mut hide_selected = Asm::default();
+    hide_selected.add3(1, 1, 3);
+    hide_selected.ldr_word(0, SPRITES);
+    hide_selected.ldr(0, 0, 4);
+    hide_selected.code(0x7809); // ldrb r1, [r1]
+    map_party_sprite(&mut hide_selected);
+    hide_selected.jump(3, 0x0807_4018);
+    redirect(segments, extension, 0x74010, 0, hide_selected)
+}
+
+fn extend_party_layout(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+    capacity: u32,
+    rows: u32,
+    flags: u32,
+) -> Result<(), String> {
+    assert!(PARTY_LIST + capacity <= rows);
+    assert!(rows + capacity * PARTY_ROW_BYTES <= flags);
+    assert_eq!(flags & 0xff, 0);
+    let bytes = flags + capacity.next_multiple_of(4);
+    let last = (capacity - 1) as u8;
+    let row_delta = rows - STOCK_PARTY_ROW;
+    segments.extend([
+        word(0x7362c, bytes),
+        word(0x7370c, bytes),
+        word(0x73630, 0x0100_0000 | (bytes / 2)),
+        word(0x73710, 0x0100_0000 | (bytes / 2)),
         word(0x73874, ALIAS_BASE),
         word(0x76c14, ALIAS_BASE),
         word(0x8cdb0, PARTY_LIST),
-        halfword(0x7382a, LAST, 0x21),
-        halfword(0x750c4, LAST, 0x2b),
-        halfword(0x75156, LAST, 0x2b),
-        halfword(0x74650, 0x80 | (CLAN_CAPACITY as u8 * 2), 0xb0),
-        halfword(0x74abe, CLAN_CAPACITY as u8 * 2, 0xb0),
-        halfword(0x7466e, LAST, 0x30),
-        halfword(0x7468a, LAST, 0x23),
-        halfword(0x74a4c, LAST, 0x23),
+        halfword(0x7382a, last, 0x21),
+        halfword(0x750c4, last, 0x2b),
+        halfword(0x75156, last, 0x2b),
+        halfword(0x74650, 0x80 | (capacity as u8 * 2), 0xb0),
+        halfword(0x74abe, capacity as u8 * 2, 0xb0),
+        halfword(0x7466e, last, 0x30),
+        halfword(0x7468a, last, 0x23),
+        halfword(0x74a4c, last, 0x23),
         // Read the scroll position from its original offset.
         halfword(0x73902, ((0x73c18 - 0x73904) / 4) as u8, 0x48),
     ]);
     for offset in [
         0x74726, 0x747b2, 0x7483e, 0x748d6, 0x74962, 0x749ea, 0x74a8c, 0x74aba,
     ] {
-        segments.push(halfword(offset, LAST, 0x2b));
+        segments.push(halfword(offset, last, 0x2b));
     }
     for offset in [
         0x746c4, 0x74770, 0x747fc, 0x74888, 0x74920, 0x749ac, 0x74a30, 0x74a94, 0x74acc,
@@ -276,11 +449,12 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
         ),
     ] {
         for &offset in offsets {
-            segments.push(word(offset, field + PARTY_ROW_DELTA));
+            let relocated = if field == 0x09be { PARTY_LIST } else { field + row_delta };
+            segments.push(word(offset, relocated));
         }
     }
     for (offset, register) in [(0x738ee, 4), (0x73f58, 1), (0x74238, 3), (0x8a968, 1)] {
-        segments.push(halfword(offset, (PARTY_FLAGS >> 8) as u8, 0x20 | register));
+        segments.push(halfword(offset, (flags >> 8) as u8, 0x20 | register));
         segments.push(halfword(offset + 2, register * 9, 0x02));
     }
     for (offset, resume, start_with_row) in
@@ -303,12 +477,11 @@ fn extend_party(segments: &mut Vec<Segment>, extension: &mut Extension) -> Resul
     // Read the relocated row and pass its roster index to the stock handler.
     let mut selected = Asm::default();
     selected.add3(0, 2, 0);
-    selected.ldr_word(5, 0x09f4 + PARTY_ROW_DELTA);
+    selected.ldr_word(5, 0x09f4 + row_delta);
     selected.add3(0, 0, 5);
     selected.ldrh(0, 0, 0);
     selected.jump(1, 0x0807_54a4);
-    redirect(segments, extension, 0x7549c, 1, selected)?;
-    extend_party_icons(segments, extension)
+    redirect(segments, extension, 0x7549c, 1, selected)
 }
 
 fn extend_dispatch_results(segments: &mut Vec<Segment>, last: u8) {
@@ -377,6 +550,124 @@ pub fn build_fifty_save(
     extend_shared_readers(&mut segments, extension, capacity)?;
     extend_dispatch_results(&mut segments, capacity - 1);
     extend_fifty_confirmed_readers(&mut segments, extension, capacity)?;
+    extend_fifty_battle_readers(&mut segments, extension)?;
+    Ok(segments)
+}
+
+fn extend_fifty_battle_readers(
+    segments: &mut Vec<Segment>,
+    extension: &mut Extension,
+) -> Result<(), String> {
+    use crate::ffta_units::OTHER_UNITS;
+    use clan_save_assets::{GAME, OVERFLOW};
+
+    // The setup reset clears a battle flag on live clan and guest records.
+    // Extend only the clan loop and keep the original guest bank address.
+    segments.extend([
+        word(0x9a3c8, ROSTER_ALIAS),
+        word(0x9a3cc, OTHER_UNITS.wrapping_sub(ROSTER_ALIAS)),
+        halfword(0x9a35e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
+        halfword(0x1261d4, (NEXT_CLAN_CAPACITY - 1) as u8, 0x2d),
+        halfword(0x127a8e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
+    ]);
+
+    // The restoration scan takes a game buffer and hands each eligible unit
+    // pointer to the battle object builder. Preserve those pointer identities
+    // for stock and guest units. After the live stock pass reaches the item
+    // bag, run the same loop over the overflow before visiting the guest bank.
+    let mut restore = Asm::default();
+    let guests = restore.label();
+    restore.mov_hi(0, 8);
+    restore.ldr_word(1, GAME);
+    restore.cmp_reg(0, 1);
+    restore.b_if(cond::NE, guests);
+    restore.ldr_word(1, CLAN_UNITS + CLAN_SLOTS * SLOT_STRIDE);
+    restore.cmp_reg(5, 1);
+    restore.b_if(cond::NE, guests);
+    restore.ldr_word(5, OVERFLOW);
+    restore.copy(6, 5);
+    restore.add(6, 4);
+    // The special-unit byte at stock game base + 0x178 is unit + 0xf8.
+    restore.copy(7, 5);
+    restore.add(7, 0xf8);
+    restore.mov(2, (NEXT_CLAN_CAPACITY - CLAN_SLOTS - 1) as u8);
+    restore.mov_hi(9, 2);
+    restore.jump(3, 0x0809_ca1a);
+    restore.at(guests);
+    restore.copy(6, 0);
+    restore.ldr_word(5, OTHER_UNITS - GAME);
+    restore.add3(6, 6, 5);
+    restore.copy(7, 6);
+    restore.add(7, 0xf8);
+    restore.add(6, 4);
+    restore.jump(3, 0x0809_ca84);
+    redirect(segments, extension, 0x9ca7c, 3, restore)?;
+
+    // The script marks only the record selected by its pointer. Its pending
+    // flag is a field write, so stock pointers can be compared through the alias.
+    let mut mark = Asm::default();
+    mark.mov_hi(2, 8);
+    alias_stock_pointer(&mut mark, 2, 0);
+    mark.mov_hi(8, 2);
+    mark.ldr_word(2, ROSTER_ALIAS);
+    mark.mov(5, 0);
+    mark.jump(0, 0x0812_61d8);
+    redirect(segments, extension, 0x1261c0, 0, mark)?;
+
+    let mut clear = Asm::default();
+    clear.ldr_word(2, ROSTER_ALIAS);
+    clear.mov(6, 0x80);
+    clear.lsl(6, 6, 3);
+    clear.ldr_word(5, 0xfbff);
+    clear.jump(0, 0x0812_7a8c);
+    redirect(segments, extension, 0x127a84, 0, clear)?;
+
+    // The spawn path passes pointers to the battle-object list. Keep the
+    // stock pointer representation for the first 24, then scan the overflow.
+    let mut spawn = Asm::default();
+    let scan = spawn.label();
+    let found = spawn.label();
+    let overflow = spawn.label();
+    spawn.ldr_word(2, CLAN_UNITS);
+    spawn.mov(3, 0);
+    spawn.mov(6, 178);
+    spawn.mov(4, 0x80);
+    spawn.lsl(4, 4, 3);
+    spawn.at(scan);
+    spawn.ldrh(1, 2, 0x28);
+    spawn.tst(1, 4);
+    spawn.b_if(cond::NE, found);
+    spawn.add(3, 1);
+    spawn.cmp(3, CLAN_SLOTS as u8);
+    spawn.b_if(cond::EQ, overflow);
+    spawn.cmp(3, NEXT_CLAN_CAPACITY as u8);
+    let missing = spawn.label();
+    spawn.b_if(cond::EQ, missing);
+    spawn.ldr_word(0, SLOT_STRIDE);
+    spawn.add3(2, 2, 0);
+    spawn.b(scan);
+    spawn.at(overflow);
+    spawn.ldr_word(2, OVERFLOW);
+    spawn.b(scan);
+    spawn.at(found);
+    spawn.jump(0, 0x0812_7ef0);
+    spawn.at(missing);
+    spawn.jump(0, 0x0812_7f04);
+    redirect(segments, extension, 0x127eb4, 0, spawn)
+}
+
+/// Add Party navigation and rendering to the experimental EUR roster.
+#[doc(hidden)]
+pub fn build_fifty_party(
+    rom_sha256: &str,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    let mut segments = build_fifty_save(rom_sha256, extension)?;
+    extend_party_layout(
+        &mut segments, extension, clan_save_assets::NEXT_CLAN_CAPACITY, PARTY_ROWS_50, PARTY_FLAGS_50,
+    )?;
+    extend_fifty_party_icons(&mut segments, extension)?;
+    extend_fifty_party_sprites(&mut segments, extension)?;
     Ok(segments)
 }
 
@@ -388,7 +679,8 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     extend_admission(&mut segments, CLAN_CAPACITY as u8);
 
     extend_shared_readers(&mut segments, extension, CLAN_CAPACITY as u8)?;
-    extend_party(&mut segments, extension)?;
+    extend_party_layout(&mut segments, extension, CLAN_CAPACITY, PARTY_ROWS_27, PARTY_FLAGS_27)?;
+    extend_party_icons(&mut segments, extension)?;
     extend_dispatch_results(&mut segments, LAST);
     Ok(segments)
 }
