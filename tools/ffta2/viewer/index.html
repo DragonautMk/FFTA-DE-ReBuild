@@ -726,7 +726,7 @@ class Pane {
   spec(kind = this.kind) {
     const pad = v => String(v).padStart(4, '0');
     if (kind === 'jobs') return { records: this.jobData && this.jobData.jobs, groups: this.jobGroups, columns: JOB_COLUMNS,
-      icons: true, icon: (n, job) => job.portrait ? `graphics/portraits/${pad(job.portrait)}.png` : '',
+      icons: true, icon: (n, job) => Number.isInteger(job.portrait) && job.portrait >= 0 ? `graphics/portraits/${pad(job.portrait)}.png` : '',
       texts: l => this.loadJobTexts(l), detail: (n, job, t) => this.jobDetail(n, job, t) };
     return kind === 'items' ? { records: this.itemData && this.itemData.items, groups: this.itemGroups, columns: ITEM_COLUMNS,
       icons: true, icon: n => `graphics/item_icons/${n}.png`, texts: l => this.loadItemTexts(l), detail: (n, item, t) => this.itemDetail(n, item, t) }

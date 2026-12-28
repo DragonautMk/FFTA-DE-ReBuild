@@ -5,6 +5,7 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-28 — FFTA2 viewer: show portrait 0 in the Jobs table ([record](docs/changes/2026-12-28-ffta2-viewer-portrait-zero.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 viewer: FFTA's item names and descriptions in every language ([record](docs/changes/2026-12-28-ffta2-viewer-ffta-item-texts.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: convert a unit into a new FFTA sprite with its own animations ([record](docs/changes/2026-12-28-ffta2-unit-converter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: read all texts in four languages and show them as text boxes ([record](docs/changes/2026-12-28-ffta2-texts.json), [details](docs/changelog/2026-12.md))
