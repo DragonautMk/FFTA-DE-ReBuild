@@ -32097,3 +32097,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed controlled live EUR Giza deployment, rewards and return to Party with 50 members.
 - Evidence: managed unit `clan-fifty-giza-return-integrated-_mz1343l` PASS, with an unmodified EUR reward control `clan-fifty-giza-return-probe-h9emu9uc`; `docs/changes/2026-12-28-clan-fifty-eur-battle-return.json`.
 - Limits: one Linux EUR mission with a seeded enemy outcome. Save profile, installation and Windows remain open.
+
+### CHAR-2-FIFTY-PROFILES
+
+- Outcome: completed
+- Verified criteria: compiled pack v5 binds 50-member EUR cartridge storage. Desktop profile copies, numbered slots, ownership journals and backup restore handle legacy and extended saves.
+- Evidence: managed units `char-fifty-profiles-y5vfz7mt` and `char-fifty-profiles-final-70kqbjf6` PASS; `docs/changes/2026-12-28-clan-fifty-desktop-profiles.json`.
+- Limits: Linux release tests and interpreted EUR ROM code. Remaining roster readers, the installable manifest, catalog publication and Windows validation stay open.

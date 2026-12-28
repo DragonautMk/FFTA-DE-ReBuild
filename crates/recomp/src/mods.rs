@@ -871,6 +871,7 @@ pub fn remove_profile(folder: &Path, id: &str) -> Result<(), String> {
 const SAVE_SUFFIX: &str = "-mods";
 pub const CHARACTER_SAVE_DIRECTORY: &str = "CharacterModSaves";
 const EXPANDED_CLAN_SAVE_DIRECTORY: &str = "ExpandedClanSaves";
+const FIFTY_CLAN_SAVE_DIRECTORY: &str = "ExpandedClan50Saves";
 
 /// Cartridge save of a game with mods, beside the original one, which mods never write. Each
 /// profile has its own.
@@ -894,26 +895,56 @@ pub fn character_save_path(original: &Path, profile: &str) -> PathBuf {
     original.with_file_name(CHARACTER_SAVE_DIRECTORY).join(modded.file_name().unwrap_or_default())
 }
 
-pub fn is_expanded_clan_save(save: &Path) -> bool {
-    save.ancestors().skip(1).any(|ancestor| ancestor.file_name()
-        .is_some_and(|name| name == EXPANDED_CLAN_SAVE_DIRECTORY))
+fn clan_save_family(save: &Path) -> Option<(&Path, u32)> {
+    use gba_core::rom_data::clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY};
+    save.ancestors().skip(1).find_map(|ancestor| {
+        let name = ancestor.file_name()?;
+        if name == EXPANDED_CLAN_SAVE_DIRECTORY {
+            Some((ancestor, CLAN_CAPACITY))
+        } else if name == FIFTY_CLAN_SAVE_DIRECTORY {
+            Some((ancestor, NEXT_CLAN_CAPACITY))
+        } else {
+            None
+        }
+    })
+}
+
+pub fn save_clan_capacity(save: &Path) -> Option<u32> {
+    clan_save_family(save).map(|(_, capacity)| capacity)
 }
 
 pub fn routed_save_path(
     original: &Path,
     profile: &str,
-    expanded: bool,
+    capacity: u32,
     has_characters: bool,
     already_owned: bool,
 ) -> PathBuf {
-    if is_expanded_clan_save(original) || (already_owned && !expanded) {
+    use gba_core::ffta_units::CLAN_SLOTS;
+    use gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY;
+    let family = clan_save_family(original);
+    if family.is_some_and(|(_, source)| source == capacity) || (already_owned && capacity == CLAN_SLOTS) {
         return original.to_path_buf();
     }
-    if !expanded {
+    if capacity == CLAN_SLOTS {
         return if has_characters { character_save_path(original, profile) } else { save_path(original, profile) };
     }
-    let root = original.with_file_name(EXPANDED_CLAN_SAVE_DIRECTORY);
-    let filename = save_path(original, profile);
+    let (root, filename) = if capacity == NEXT_CLAN_CAPACITY {
+        let source_folder = family.map(|(folder, _)| folder).or_else(|| {
+            original.parent().filter(|folder| folder.file_name().is_some_and(|name| name == CHARACTER_SAVE_DIRECTORY))
+        });
+        match source_folder {
+            Some(folder) => (folder.with_file_name(FIFTY_CLAN_SAVE_DIRECTORY), original.to_path_buf()),
+            None => {
+                let source = crate::game_saves::GameSaves::new(original);
+                let filename = crate::game_saves::GameSaves::new(&save_path(source.base_path(), profile))
+                    .path(source.current).expect("the selected slot path");
+                (original.with_file_name(FIFTY_CLAN_SAVE_DIRECTORY), filename)
+            }
+        }
+    } else {
+        (original.with_file_name(EXPANDED_CLAN_SAVE_DIRECTORY), save_path(original, profile))
+    };
     let filename = filename.file_name().unwrap_or_default();
     if has_characters || already_owned {
         root.join(CHARACTER_SAVE_DIRECTORY).join(filename)

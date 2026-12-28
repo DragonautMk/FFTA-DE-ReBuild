@@ -1,5 +1,8 @@
 //! Numbered cartridge saves. Slot 1 keeps the original, unnumbered filename.
-use gba_core::Machine;
+use gba_core::{Machine, rom_data::{
+    clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES},
+    clan_save_assets::{cartridge_size_matches, validate_cartridge_layout},
+}};
 use std::{
     fs::File,
     io::Read,
@@ -160,7 +163,7 @@ impl GameSaves {
         std::fs::create_dir_all(parent(&path)).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(parent(&old_path)).map_err(|e| e.to_string())?;
         let target = read_save(&path, old.len())?;
-        let erased = vec![0xff; old.len()];
+        let erased = erased_save(old.len());
         let fresh = super::save_backups::prepare_boot(
             machine,
             boot,
@@ -197,7 +200,7 @@ impl GameSaves {
             }
             // Validate the existing save; protect it when automatic backups are enabled.
             if let Some(existing) = read_save(&path, bytes.len())? {
-                gba_core::rom_data::clan_save_assets::validate_flash_layout(&existing, machine.bus.expanded_clan())?;
+                validate_cartridge_layout(&existing, machine.bus.clan_capacity())?;
             }
             if self.automatic_backups {
                 self.prepare_backups(&path)?.capture_startup()?;
@@ -224,8 +227,8 @@ impl GameSaves {
         std::fs::create_dir_all(parent(&path)).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(parent(&old_path)).map_err(|e| e.to_string())?;
         let target = self.prepare_backups(&path)?.load_startup_owned(self.automatic_backups, session.active(), session.allow_unknown())?;
-        if target.as_ref().is_some_and(|bytes| bytes.len() != old.len()) { return Err("Unreadable / incompatible size".into()); }
-        let erased = vec![0xff; old.len()];
+        if target.as_ref().is_some_and(|bytes| !cartridge_size_matches(old.len(), bytes.len())) { return Err("Unreadable / incompatible size".into()); }
+        let erased = erased_save(old.len());
         let fresh = super::save_backups::prepare_boot(machine, boot, Some(target.as_deref().unwrap_or(&erased)))?;
         let next = crate::save_mod_owners::Session::begin(&path, target.as_deref(), session.active(), session.allow_unknown())?;
         session.write(&old)?;
@@ -257,7 +260,7 @@ impl GameSaves {
         }
         let target = self.prepare_backups(&path)?.load_startup_owned(self.automatic_backups, session.active(), session.allow_unknown())?;
         if target.is_some() && !overwrite { return Err("Game save is occupied. Confirm replacement first.".into()); }
-        if target.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Unreadable / incompatible size".into()); }
+        if target.as_ref().is_some_and(|old| !cartridge_size_matches(bytes.len(), old.len())) { return Err("Unreadable / incompatible size".into()); }
         let source = crate::save_mod_owners::Locked::open(&source_path)?;
         let destination = crate::save_mod_owners::Locked::open(&path)?;
         destination.copy_live_from(&source, session.expected(), bytes, target.as_deref(), session.active(), session.allow_unknown())?;
@@ -273,6 +276,11 @@ fn same_existing_file(a: &Path, b: &Path) -> bool {
     a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b)
 }
 
+fn erased_save(expected: usize) -> Vec<u8> {
+    let size = if expected == CARTRIDGE_BYTES { FLASH_BYTES } else { expected };
+    vec![0xff; size]
+}
+
 fn read_save(path: &Path, expected: usize) -> Result<Option<Vec<u8>>, String> {
     let file = match File::open(path) {
         Ok(file) => file,
@@ -283,7 +291,7 @@ fn read_save(path: &Path, expected: usize) -> Result<Option<Vec<u8>>, String> {
     file.take(expected as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if expected == 0 || bytes.len() != expected {
+    if !cartridge_size_matches(expected, bytes.len()) {
         return Err("Unreadable / incompatible size".into());
     }
     Ok(Some(bytes))
@@ -299,12 +307,81 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), expanded_clan: false }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];
         rom[256..265].copy_from_slice(b"FLASH_V12");
         super::super::make_machine(rom, None)
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn fifty_member_profile_imports_switches_and_restores_cartridge_saves() {
+        use gba_core::{asset_pack, ffta_rom, rom_data::clan_roster_assets};
+        use std::{fs, sync::Arc};
+
+        let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let hash = ffta_rom::EUROPE_SHA256;
+        let digest = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
+        let patches = clan_roster_assets::build_fifty_party(hash, &mut asset_pack::Extension::default()).unwrap();
+        let bytes = asset_pack::encode_with_clan_capacity(digest, [0; 32], patches, &BTreeMap::new(), &BTreeMap::new(), 50).unwrap();
+        let pack = Arc::new(asset_pack::AssetPack::decode(&bytes).unwrap());
+        let mut machine = Machine::new(rom.clone());
+        machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        assert!(machine.bus.code_changed(0x0800_00c0));
+        assert!(machine.bus.set_asset_pack(None).is_err());
+        assert_eq!(machine.bus.clan_capacity(), 50);
+
+        let temp = tempfile::tempdir().unwrap();
+        let original = temp.path().join("story.sav");
+        let legacy = vec![0x52; FLASH_BYTES];
+        fs::write(&original, &legacy).unwrap();
+        let path = crate::mods::routed_save_path(&original, "", 50, false, false);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let active = crate::save_mod_owners::Active::from_pack(Some(&pack));
+        crate::save_state::copy_legacy_file_checked(&original, &path, |bytes| active.validate_layout(bytes)).unwrap();
+        let mut saves = GameSaves::new(&path);
+        let backups = saves.prepare_backups(&path).unwrap();
+        let (bytes, session) = backups.start_game(true, Some(CARTRIDGE_BYTES), active).unwrap();
+        assert!(session.is_none());
+        machine.bus.load_cartridge_save(&bytes.unwrap()).unwrap();
+        let boot = machine.save_state().unwrap();
+        assert_eq!(machine.bus.save_data().unwrap().len(), CARTRIDGE_BYTES);
+        let imported = machine.bus.save_data().unwrap().to_vec();
+        assert_eq!(&imported[..FLASH_BYTES], &legacy);
+        assert!(Machine::new(rom).bus.load_cartridge_save(&imported).is_err());
+        assert!(saves.choices(CARTRIDGE_BYTES)[0].available);
+
+        saves.switch(&mut machine, &boot, 2).unwrap();
+        let erased = machine.bus.save_data().unwrap();
+        assert!(erased[..FLASH_BYTES].iter().all(|&b| b == 0xff));
+        assert_ne!(erased, imported);
+        assert_eq!(fs::read(&path).unwrap(), imported);
+        let generation = backups.choices(CARTRIDGE_BYTES)[0].generation.unwrap();
+        saves.switch(&mut machine, &boot, 1).unwrap();
+        assert_eq!(machine.bus.save_data().unwrap(), imported);
+        backups.restore(generation, &mut machine, &boot).unwrap();
+        assert_eq!(machine.bus.save_data().unwrap(), imported);
+        assert_eq!(fs::read(&path).unwrap(), legacy);
+        assert_eq!(fs::read(&original).unwrap(), legacy);
+
+        let owned_source = temp.path().join("owned.sav");
+        let prior = crate::save_mod_owners::Active { clan_capacity: 27, ..active };
+        crate::save_mod_owners::Locked::open(&owned_source).unwrap().write(None, &legacy, prior, false).unwrap();
+        let owned_path = crate::mods::routed_save_path(&owned_source, "", 50, false, true);
+        fs::create_dir_all(owned_path.parent().unwrap()).unwrap();
+        let backups = crate::save_backups::Backups::new(&owned_path);
+        backups.import_owned(&owned_source, active).unwrap();
+        let (payload, session) = backups.start_game(true, Some(CARTRIDGE_BYTES), active).unwrap();
+        let mut session = session.unwrap();
+        assert_eq!(payload.unwrap(), legacy);
+        session.write(&imported).unwrap();
+        let generation = backups.choices(CARTRIDGE_BYTES)[0].generation.unwrap();
+        session.restore(&backups, generation, &mut machine, &boot).unwrap();
+        assert_eq!(session.expected(), Some(legacy.as_slice()));
+        assert_eq!(machine.bus.save_data().unwrap(), imported);
+        assert_eq!(fs::read(owned_source).unwrap(), legacy);
     }
 
     #[test]

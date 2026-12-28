@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-desktop-profiles",
+  "title": "Carry the 50-member clan layout through desktop cartridge saves",
+  "kind": "added",
+  "platforms": [
+    "Desktop"
+  ],
+  "changes": [
+    "Bind the 50-member EUR runtime and its cartridge layout to compiled asset pack version 5.",
+    "Route 50-member cartridge files independently and preserve compatible legacy saves and their ownership during imports, slot changes and backup restores."
+  ],
+  "validation": [
+    "Managed Linux release unit char-fifty-profiles-y5vfz7mt passed 16 core and 108 desktop and EUR tests.",
+    "The EUR interpreter imported the original and 27-member formats in all three game slots. The desktop test verified profile copies, a clean numbered slot and restoration of plain and ownership-aware cartridge backups.",
+    "Managed Linux release unit char-fifty-profiles-final-70kqbjf6 passed all 108 desktop and EUR tests after adding the existing CharacterModSaves routing case."
+  ],
+  "limitations": [
+    "Version 5 uses interpreted ROM execution. Installable manifests, catalog publication, remaining reader audits and Windows validation are open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/asset_pack_tests.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

@@ -163,7 +163,8 @@ development phase. Native Windows remains unverified.
           pre-mission copies of all 50 members, with digest and Flash-failure checks.
     - [x] Verify original and 27-member saves load and migrate at the next save
           with the EUR interpreter in a managed unit.
-    - [ ] Integrate desktop save profiles and backup/restore for the 50-member layout.
+    - [x] Integrate desktop save profiles and backup/restore for the 50-member layout.
+          See the [desktop profile record](../changes/2026-12-28-clan-fifty-desktop-profiles.json).
   - [ ] Expand the 50-member Party, icon allocation, roster consumers and
         deployment paths; test and publish the resulting mod.
   - [ ] Remaining 50-member work, from static analysis:

@@ -41,14 +41,31 @@ fn clan_capacity_requires_api_seven_and_uses_its_own_save_family() {
     assert_eq!(found.iter().find(|mod_| mod_.id == "expanded").unwrap().changes(), ["clans"]);
 
     let original = folder.path().join("story.sav");
-    let expanded = routed_save_path(&original, "test", true, false, false);
-    let authored = routed_save_path(&original, "test", true, true, false);
+    let expanded = routed_save_path(&original, "test", 27, false, false);
+    let authored = routed_save_path(&original, "test", 27, true, false);
     assert_eq!(expanded, folder.path().join("ExpandedClanSaves/story-mods-test.sav"));
     assert_eq!(authored, folder.path().join("ExpandedClanSaves/CharacterModSaves/story-mods-test.sav"));
-    assert_eq!(routed_save_path(&original, "test", false, false, false), save_path(&original, "test"));
-    assert_eq!(routed_save_path(&original, "test", false, true, false), character_save_path(&original, "test"));
-    assert!(is_expanded_clan_save(&expanded));
-    assert_eq!(routed_save_path(&expanded, "other", true, false, false), expanded);
+    assert_eq!(routed_save_path(&original, "test", 24, false, false), save_path(&original, "test"));
+    assert_eq!(routed_save_path(&original, "test", 24, true, false), character_save_path(&original, "test"));
+    assert_eq!(save_clan_capacity(&expanded), Some(27));
+    assert_eq!(routed_save_path(&expanded, "other", 27, false, false), expanded);
+}
+
+#[test]
+fn fifty_member_save_routing_preserves_profile_and_slot() {
+    let root = Path::new("saves");
+    let stock = root.join("story-slot-03.sav");
+    let legacy = root.join("ExpandedClanSaves/story-mods-test-slot-03.sav");
+    let fifty = root.join("ExpandedClan50Saves/story-mods-test-slot-03.sav");
+    assert_eq!(routed_save_path(&stock, "test", 50, false, false), fifty);
+    assert_eq!(routed_save_path(&legacy, "other", 50, false, false), fifty);
+    assert_eq!(routed_save_path(&fifty, "other", 50, false, false), fifty);
+    let owned_stock = root.join("CharacterModSaves/story-mods-test-slot-03.sav");
+    let owned_fifty = root.join("ExpandedClan50Saves/CharacterModSaves/story-mods-test-slot-03.sav");
+    assert_eq!(routed_save_path(&owned_stock, "other", 50, true, true), owned_fifty);
+    assert_eq!(save_clan_capacity(&stock), None);
+    assert_eq!(save_clan_capacity(&legacy), Some(27));
+    assert_eq!(save_clan_capacity(&fifty), Some(50));
 }
 
 #[test]
@@ -67,7 +84,7 @@ fn clan_capacity_compiles_once_and_follows_active_dependencies() {
     };
     let one = compile_folders(&[folder.path().join("expanded")]);
     let both = compile_folders(&[folder.path().into()]);
-    assert!(one.expanded_clan());
+    assert_eq!(one.clan_capacity(), 27);
     assert_eq!(one.id(), both.id());
     assert_eq!(one.file().unwrap(), both.file().unwrap());
     let mut machine = gba_core::Machine::new(fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap());
@@ -84,7 +101,7 @@ fn clan_capacity_compiles_once_and_follows_active_dependencies() {
     assert!(resolved.layers.is_empty());
     assert!(reasons(&resolved).contains("expanded"));
     let stock = compile_folders(&[folder.path().into()]);
-    assert!(!stock.expanded_clan());
+    assert_eq!(stock.clan_capacity(), 24);
     machine.bus.set_asset_pack(Some(std::sync::Arc::new(stock))).unwrap();
     assert!(machine.load_state(&expanded_state).is_err());
 }

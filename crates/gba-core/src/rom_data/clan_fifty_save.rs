@@ -48,9 +48,7 @@ pub enum LegacyRoster<'a> {
     TwentySeven(&'a [u8]),
 }
 
-/// Prepare experimental cartridge storage on a fresh EUR machine. The guest
-/// save hooks, frontend migration, and durable publication are still required
-/// before this may be exposed as a playable mod.
+/// Prepare cartridge storage on a fresh EUR machine before loading a save.
 pub fn prepare_cartridge(bus: &mut MemMap) -> Result<(), String> {
     if bus.frames != 0 || bus.clock != 0 || bus.backup != BackupKind::Flash64 {
         return Err("The 50-member cartridge requires a fresh 64 KiB Flash machine".into());

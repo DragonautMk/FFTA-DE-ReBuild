@@ -907,11 +907,14 @@ fn machine_write_fails(machine: &mut Machine) {
 #[test]
 #[ignore = "requires the private exact European ROM"]
 fn european_fifty_member_game_reads_original_and_twenty_seven_member_saves() {
-    use gba_core::rom_data::clan_fifty_save::{prepare_cartridge, CARTRIDGE_BYTES, ROSTER_BYTES};
+    use gba_core::rom_data::clan_fifty_save::{CARTRIDGE_BYTES, ROSTER_BYTES};
     use gba_core::rom_data::clan_save_assets::OVERFLOW;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
-    let fifty = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let candidate = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let patches = candidate.segments().map(|(offset, bytes)| asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
+    let compiled = asset_pack::encode_with_clan_capacity(*candidate.rom_sha256(), [0; 32], patches, &Default::default(), &Default::default(), 50).unwrap();
+    let fifty = Arc::new(AssetPack::decode(&compiled).unwrap());
     let begin = |machine: &mut Machine| {
         boot(machine);
         machine.bus.write8(LOCALE, 0);
@@ -937,7 +940,6 @@ fn european_fifty_member_game_reads_original_and_twenty_seven_member_saves() {
         assert_eq!(legacy.len(), 0x10000);
 
         let mut machine = Machine::new(rom.clone());
-        prepare_cartridge(&mut machine.bus).unwrap();
         machine.bus.set_asset_pack(Some(fifty.clone())).unwrap();
         machine.bus.load_cartridge_save(&legacy).unwrap();
         begin(&mut machine);

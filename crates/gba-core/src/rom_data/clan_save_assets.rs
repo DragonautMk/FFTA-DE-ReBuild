@@ -105,8 +105,7 @@ pub fn prepare_workspace(bus: &mut MemMap) -> Result<(), String> {
     prepare_workspace_for_capacity(bus, CLAN_CAPACITY)
 }
 
-/// Prepare a fresh workspace for a verified capacity. The 50-member layout
-/// is a foundation for a separate mod format and is not yet attached to one.
+/// Prepare a fresh workspace for a verified capacity.
 pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result<(), String> {
     if ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
         return Err("The clan roster workspace requires the exact European ROM".into());
@@ -155,12 +154,25 @@ pub(crate) const FIFTY_IMAGE_BYTES: u32 = FIFTY_MARKER_OFFSET + 8 + 32;
 
 /// Reject expanded cartridge slots before a stock session can open and overwrite them.
 pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String> {
-    if flash.len() == super::clan_fifty_save::CARTRIDGE_BYTES {
-        return Err("This cartridge save needs the 50-member clan support".into());
+    validate_cartridge_layout(flash, if expanded { CLAN_CAPACITY } else { CLAN_SLOTS })
+}
+
+/// Check the host-side layout before loading or preserving a cartridge save.
+pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), String> {
+    use super::clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES, FiftySave};
+    if flash.len() == CARTRIDGE_BYTES {
+        return if capacity == NEXT_CLAN_CAPACITY {
+            FiftySave::decode(&flash[FLASH_BYTES..]).map(|_| ())
+        } else {
+            Err("This cartridge save needs the 50-member clan mod".into())
+        };
+    }
+    if capacity == NEXT_CLAN_CAPACITY && flash.len() != FLASH_BYTES {
+        return Err("Invalid 50-member cartridge save size".into());
     }
     let marker_in_sector = MARKER_OFFSET as usize % SECTOR_BYTES;
     let has = |marker: [u8; 8]| {
-        flash.len() == 0x10000
+        flash.len() == FLASH_BYTES
             && flash.chunks_exact(SECTOR_BYTES).any(|sector| {
                 sector[marker_in_sector..marker_in_sector + marker.len()] == marker
             })
@@ -168,10 +180,16 @@ pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String>
     if has(FIFTY_MARKER) {
         return Err("This cartridge save lost the records of its 50-member clan. Restore a complete copy.".into());
     }
-    if has(MARKER) && !expanded {
+    if has(MARKER) && capacity == CLAN_SLOTS {
         return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
     }
     Ok(())
+}
+
+/// An extended cartridge can also import the original 64 KiB Flash image.
+pub fn cartridge_size_matches(expected: usize, actual: usize) -> bool {
+    use super::clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES};
+    expected != 0 && (actual == expected || (expected == CARTRIDGE_BYTES && actual == FLASH_BYTES))
 }
 
 pub(super) fn call(a: &mut Asm, branch: Label, target: u32) {

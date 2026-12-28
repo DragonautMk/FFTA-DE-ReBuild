@@ -23,7 +23,7 @@ pub struct Ownership {
 pub struct Active<'a> {
     pub items: Option<&'a items::Owners>,
     pub characters: Option<&'a characters::Owners>,
-    pub expanded_clan: bool,
+    pub clan_capacity: u32,
 }
 
 impl<'a> Active<'a> {
@@ -31,7 +31,7 @@ impl<'a> Active<'a> {
         Self {
             items: pack.and_then(|pack| pack.item_owners()),
             characters: pack.and_then(|pack| pack.character_owners()),
-            expanded_clan: pack.is_some_and(|pack| pack.expanded_clan()),
+            clan_capacity: pack.map_or(gba_core::ffta_units::CLAN_SLOTS, |pack| pack.clan_capacity()),
         }
     }
 }
@@ -42,7 +42,19 @@ impl Active<'_> {
     }
 
     pub fn validate_layout(self, bytes: &[u8]) -> Result<(), String> {
-        gba_core::rom_data::clan_save_assets::validate_flash_layout(bytes, self.expanded_clan)
+        gba_core::rom_data::clan_save_assets::validate_cartridge_layout(bytes, self.clan_capacity)
+    }
+
+    fn validate_replacement(self, old: Option<&[u8]>, bytes: &[u8]) -> Result<(), String> {
+        if self.clan_capacity == gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY {
+            self.validate_layout(bytes)?;
+            if let Some(old) = old {
+                self.validate_layout(old)?;
+            }
+        } else if old.is_some_and(|old| old.len() != bytes.len()) {
+            return Err("Cartridge save has an incompatible size".into());
+        }
+        Ok(())
     }
 }
 
@@ -245,7 +257,7 @@ impl Locked {
         if bytes.is_empty() || bytes.len() > MAX_SAVE { return Err("Cartridge save has an invalid size".into()); }
         let (old, owner) = self.inspect()?;
         if old.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
-        if old.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        active.validate_replacement(old.as_deref(), bytes)?;
         let saved = owner.unwrap_or_else(|| blank(active));
         let next = compatible(&saved, active, allow_unknown)?;
         self.publish(old, Some(saved), bytes, next, Operation::Advance)
@@ -268,7 +280,7 @@ impl Locked {
         let source_owner = source_owner.ok_or("The source ownership is missing")?;
         let (old, old_owner) = self.inspect()?;
         if old.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
-        if old.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        active.validate_replacement(old.as_deref(), &bytes)?;
         let next = compatible(&source_owner, active, allow_unknown)?;
         if old.as_deref() == Some(bytes.as_slice()) && old_owner.as_ref().is_some_and(|owner| owner != &next) {
             return Err("Identical save bytes have different ownership; cannot safely replace".into());
@@ -299,12 +311,12 @@ impl Locked {
         if bytes.is_empty() || bytes.len() > MAX_SAVE { return Err("Cartridge save has an invalid size".into()); }
         let (source_bytes, source_owner) = source.inspect()?;
         if source_bytes.as_deref() != expected_source { return Err("The source save changed. Inspect it again.".into()); }
-        if source_bytes.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        active.validate_replacement(source_bytes.as_deref(), bytes)?;
         let source_owner = source_owner.unwrap_or_else(|| blank(active));
         let next = compatible(&source_owner, active, allow_unknown)?;
         let (old, old_owner) = self.inspect()?;
         if old.as_deref() != expected { return Err("The save changed. Inspect it again.".into()); }
-        if old.as_ref().is_some_and(|old| old.len() != bytes.len()) { return Err("Cartridge save has an incompatible size".into()); }
+        active.validate_replacement(old.as_deref(), bytes)?;
         if old.as_deref() == Some(bytes) && old_owner.as_ref().is_some_and(|owner| owner != &next) {
             return Err("Identical save bytes have different ownership; cannot safely replace".into());
         }
@@ -328,7 +340,7 @@ pub struct Session {
     expected: Option<Vec<u8>>,
     items: Option<items::Owners>,
     characters: Option<characters::Owners>,
-    expanded_clan: bool,
+    clan_capacity: u32,
     allow_unknown: bool,
 }
 
@@ -341,12 +353,12 @@ impl Session {
         compatible(&ownership.unwrap_or_else(|| blank(active)), active, allow_unknown)?;
         Ok(Self {
             path: path.into(), expected: bytes, items: active.items.cloned(),
-            characters: active.characters.cloned(), expanded_clan: active.expanded_clan, allow_unknown,
+            characters: active.characters.cloned(), clan_capacity: active.clan_capacity, allow_unknown,
         })
     }
 
     pub fn active(&self) -> Active<'_> {
-        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), expanded_clan: self.expanded_clan }
+        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), clan_capacity: self.clan_capacity }
     }
     pub fn allow_unknown(&self) -> bool { self.allow_unknown }
     pub fn path(&self) -> &Path { &self.path }

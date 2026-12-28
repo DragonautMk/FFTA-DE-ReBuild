@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-PROFILES, 50-member clan mod.
-- Last verified result: Giza return with member 50, AP and rewards PASS (_mz1343l).
-- Remaining work: save profiles, remaining readers, installable mod.
-- Errors or blockers: desktop pack and save routing still encode capacity as a boolean.
-- Next action: carry the numeric capacity through pack metadata and route 50-member saves to a dedicated desktop profile.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-return record.
+- Task: CHAR-2-FIFTY-PROFILES completed for the requested 50-slot mod.
+- Last verified result: pack v5, profile routing, backups, owned saves and EUR migration PASS (70kqbjf6).
+- Remaining work: unresolved 24-slot readers, installable manifest, catalog publication and Windows.
+- Errors or blockers: no blockers in the profile unit.
+- Next action: confirm what 080CD74C and the other open bounds read before patching.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; ../changes/2026-12-28-clan-fifty-desktop-profiles.json.

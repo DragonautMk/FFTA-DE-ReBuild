@@ -323,7 +323,7 @@ mod tests {
             mod_id: "a".into(),
             key: "first".into(),
         })]);
-        let active = Active { items: Some(&items), characters: Some(&characters), expanded_clan: false };
+        let active = Active { items: Some(&items), characters: Some(&characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS };
         begin(&save, &[used("a", "1")]).unwrap();
         Locked::open(&save).unwrap().write(None, b"one", active, false).unwrap();
         begin(&save, &[used("a", "2")]).unwrap();

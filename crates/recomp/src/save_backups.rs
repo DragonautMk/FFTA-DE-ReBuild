@@ -1,6 +1,9 @@
 //! Two automatic startup copies of the selected cartridge save, kept as raw .sav files.
 use crate::save_mod_owners::{self, Active, Locked, Session};
-use gba_core::Machine;
+use gba_core::{Machine, rom_data::{
+    clan_fifty_save::CARTRIDGE_BYTES,
+    clan_save_assets::{NEXT_CLAN_CAPACITY, cartridge_size_matches, validate_cartridge_layout},
+}};
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
@@ -241,6 +244,16 @@ impl Backups {
         self.read_owned(automatic_backups, None, active, allow_unknown)
     }
 
+    /// Seed a separate profile with the original bytes and their exact provenance.
+    pub fn import_owned(&self, source: &Path, active: Active<'_>) -> Result<(), String> {
+        let source = Locked::open(source)?;
+        let (bytes, ownership) = source.inspect()?;
+        let Some(bytes) = bytes else { return Ok(()); };
+        active.validate_layout(&bytes)?;
+        save_mod_owners::compatible(&ownership.ok_or("Save ownership is missing")?, active, false)?;
+        Locked::open(&self.source)?.archive_from(&source, &bytes)
+    }
+
     #[cfg(test)]
     pub fn capture_owned(&self, active: crate::save_mod_owners::Active<'_>, allow_unknown: bool) -> Result<Option<Vec<u8>>, String> {
         self.read_owned(true, None, active, allow_unknown)
@@ -252,7 +265,7 @@ impl Backups {
         let Some(bytes) = bytes else { return Ok(None); };
         active.validate_layout(&bytes)?;
         let ownership = ownership.ok_or("Save ownership is missing")?;
-        if save_size.is_some_and(|size| size != bytes.len()) {
+        if save_size.is_some_and(|size| !cartridge_size_matches(size, bytes.len())) {
             return Err("Cartridge save has an incompatible size".into());
         }
         save_mod_owners::compatible(&ownership, active, allow_unknown)?;
@@ -273,8 +286,11 @@ impl Backups {
 
     fn verified(&self, entry: &Entry, expected: usize) -> Result<Vec<u8>, String> {
         let bytes = read(&entry.path).map_err(|e| e.to_string())?;
-        if bytes.len() != expected || hash(&bytes) != entry.digest {
+        if !cartridge_size_matches(expected, bytes.len()) || hash(&bytes) != entry.digest {
             return Err("Backup is damaged or has an incompatible size".into());
+        }
+        if expected == CARTRIDGE_BYTES {
+            validate_cartridge_layout(&bytes, NEXT_CLAN_CAPACITY)?;
         }
         Ok(bytes)
     }
@@ -504,7 +520,7 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), expanded_clan: false }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];
@@ -527,7 +543,7 @@ mod tests {
             assert!(!backups.has_copies());
             assert_eq!(std::fs::read(&save).unwrap(), bytes);
         }
-        let enabled = Active { expanded_clan: true, ..disabled };
+        let enabled = Active { clan_capacity: gba_core::rom_data::clan_save_assets::CLAN_CAPACITY, ..disabled };
         assert_eq!(backups.start_game(true, Some(65536), enabled).unwrap().0, Some(bytes));
         assert!(backups.has_copies());
     }

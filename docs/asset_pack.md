@@ -2226,6 +2226,31 @@ slots retain their original format and load with an empty overflow roster.
 The host refuses cartridge saves that identify the expanded layout when
 the expansion is disabled.
 
+## Pack file, version 5
+
+Version 5 enables the 50-member clan for the exact EUR ROM. The ownership
+block uses schema 3 with both ownership maps and `"clan_capacity":50`.
+The 50-member patch occupies the first allocations in the extension area.
+The decoder requires the complete patch, including its exact guest bytes.
+Attaching the pack prepares expanded EWRAM and cartridge storage on a fresh
+machine. The capacity participates in snapshot identity. Changing from this
+layout requires restarting with a fresh machine.
+
+The desktop routes ordinary sessions to `ExpandedClan50Saves`, with an
+optional `CharacterModSaves` subdirectory for saves that track character
+ownership. A new profile can start from a copy of the selected original or
+27-member cartridge file. For owned saves the copy preserves proven item
+and character ownership and requires compatibility with the active pack.
+It preserves the selected slot number and leaves the source file in place.
+Slot switching and backup restore accept both the legacy 64 KiB input and
+the checked 50-member image. An empty desktop slot starts with erased Flash.
+Saving in game upgrades the selected guest slot.
+
+Version 5 can be loaded as a compiled pack with `--assets`. ROM code runs
+through the interpreter until translated dispatch boundaries are verified
+for this patch. Authoring an installable manifest for this capacity remains
+tracked in the [expansion checklist](development/CHARACTER_RACE_EXPANSION_TODO.md).
+
 Namespace API checks apply when a mod actually declares assets in that
 namespace. A mod that does not add languages, items or rumors can keep its
 original API level when used alongside newer mods.

@@ -8474,8 +8474,8 @@ image until both Flash and roster changes are committed. The retained image is
 integrity-checked. Failed transactions can be aborted, and snapshots preserve
 the pending state. The original guest paths preserve three copies of the
 overflow roster for live play, staged loads and battle retries. A successful
-save migrates an original or 27-member slot. Desktop save-profile routing
-and backup/restore remain to be integrated for 50 members.
+save migrates an original or 27-member slot. See [the version 5 pack format](asset_pack.md#pack-file-version-5)
+for desktop save profiles and backup compatibility.
 
 The post-load mission cleanup at `0812FC54` runs the original 24-record pass
 then clears matching mission IDs and flags in the corresponding overflow.

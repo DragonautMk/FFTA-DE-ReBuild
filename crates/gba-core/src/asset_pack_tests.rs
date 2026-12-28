@@ -24,6 +24,26 @@ fn encoding_is_order_independent_and_round_trips() {
 }
 
 #[test]
+fn fifty_member_pack_requires_the_complete_european_patch() {
+    let hash = crate::ffta_rom::EUROPE_SHA256;
+    let rom = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
+    let mut segments = clan_roster_assets::build_fifty_party(hash, &mut Extension::default()).unwrap();
+    let items = BTreeMap::new();
+    let characters = BTreeMap::new();
+    let encode = |segments| encode_with_clan_capacity(rom, [0; 32], segments, &items, &characters, NEXT_CLAN_CAPACITY);
+    let bytes = encode(segments.clone()).unwrap();
+    let pack = AssetPack::decode(&bytes).unwrap();
+    assert_eq!(pack.clan_capacity(), 50);
+    assert_eq!(pack.file().unwrap(), bytes);
+    assert!(encode_raw(rom, [0; 32], segments.clone(), Some((FIFTY_CLAN_VERSION,
+        br#"{"schema":3,"items":[],"characters":[],"clan_capacity":27}"#))).is_err());
+    let stock = AssetPack::decode(&encode_with_character_owners(rom, [0; 32], segments.clone(), &items, &characters).unwrap()).unwrap();
+    assert_ne!(pack.content_sha256, stock.content_sha256);
+    segments.pop();
+    assert!(encode(segments).unwrap_err().contains("missing its runtime patch"));
+}
+
+#[test]
 fn ownership_round_trips_and_protects_snapshot_identity() {
     let segments = vec![segment(EXTENSION_START, &[1, 2, 3])];
     let rom_hash = Sha256::digest(rom()).into();

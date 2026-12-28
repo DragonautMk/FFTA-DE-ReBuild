@@ -21,6 +21,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — Award post-battle AP to the 50th European clan member ([record](docs/changes/2026-12-28-clan-fifty-eur-battle-return.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Extend European battle roster scans to 50 members ([record](docs/changes/2026-12-28-clan-fifty-eur-battle-readers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Extend European post-battle roster cleanup to slot 50 ([record](docs/changes/2026-12-28-clan-fifty-eur-battle-exit.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Carry the 50-member clan layout through desktop cartridge saves ([record](docs/changes/2026-12-28-clan-fifty-desktop-profiles.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Prepare protected cartridge backing for larger clans ([record](docs/changes/2026-12-28-clan-fifty-cartridge-backend.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Extend European clan admission to fifty records ([record](docs/changes/2026-12-28-clan-fifty-admission.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Enable 27-member clan profiles through mod API 7 ([record](docs/changes/2026-12-28-clan-expansion-mod-runtime.json), [details](docs/changelog/2026-12.md))
