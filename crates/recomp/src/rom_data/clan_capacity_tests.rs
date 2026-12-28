@@ -64,13 +64,17 @@ fn read(machine: &mut Machine, addr: u32, bytes: u32) -> Vec<u8> {
 }
 
 fn run_prefix(machine: &mut Machine, entry: u32, stop: u32, regs: &[(usize, u32)]) {
+    run_prefix_for(machine, entry, stop, regs, 350_000);
+}
+
+fn run_prefix_for(machine: &mut Machine, entry: u32, stop: u32, regs: &[(usize, u32)], steps: usize) {
     machine.cpu.cpsr = 0xbf;
     machine.cpu.regs[13] = 0x0300_7c00;
     machine.cpu.regs[15] = entry;
     for &(reg, value) in regs {
         machine.cpu.regs[reg] = value;
     }
-    for _ in 0..350_000 {
+    for _ in 0..steps {
         machine.bus.frame_ready = false;
         machine.step();
         if machine.cpu.regs[15] == stop {
@@ -398,6 +402,231 @@ fn european_fifty_member_admission_and_compaction_preserve_inventory() {
     assert_eq!(machine.bus.read8(last + 4), 0);
     assert_eq!(read(&mut machine, BAG, 0x624), bag);
     assert_eq!(read(&mut machine, guard, 64), guard_bytes);
+}
+
+fn fifty_pack(rom: &[u8], build: impl FnOnce(&str, &mut Extension) -> Result<Vec<asset_pack::Segment>, String>) -> Arc<AssetPack> {
+    let hash = gba_core::ffta_rom::EUROPE_SHA256;
+    assert_eq!(gba_core::ffta_rom::digest(rom), hash);
+    let digest: [u8; 32] = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
+    let segments = build(hash, &mut Extension::default()).unwrap();
+    Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap())
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
+    use gba_core::rom_data::clan_fifty_save::{prepare_cartridge, CARTRIDGE_BYTES, ROSTER_BYTES};
+    use gba_core::rom_data::clan_save_assets::{FIFTY_LOADED, FIFTY_RETRY, NEXT_CLAN_CAPACITY, OVERFLOW};
+    const STAGING: u32 = 0x0200_3cb0;
+    const RETRY_CONTEXT: u32 = 0x0202_8000;
+    const EXTRA: u32 = ROSTER_BYTES as u32;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let start = |save: Option<&[u8]>| {
+        let mut machine = Machine::new(rom.clone());
+        prepare_cartridge(&mut machine.bus).unwrap();
+        machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        if let Some(save) = save {
+            machine.bus.load_cartridge_save(save).unwrap();
+        }
+        boot(&mut machine);
+        machine.bus.write8(LOCALE, 0);
+        call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+        machine.bus.write16(0x0400_0208, 1);
+        machine
+    };
+    let mut machine = start(None);
+    for entry in [0x0806_712c, 0x0806_6d10, 0x0813_dd74, WRITE_SAVE, LOAD_SAVE] {
+        assert!(machine.bus.code_changed(entry), "{entry:08x}");
+    }
+    let starter = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    let guard = OVERFLOW + EXTRA;
+    put(&mut machine, guard, &[0x6d; 64]);
+    let fill = |machine: &mut Machine, level: u8| {
+        for slot in CLAN_SLOTS..NEXT_CLAN_CAPACITY {
+            let unit = ROSTER + slot * SLOT_STRIDE;
+            put(machine, unit, &starter);
+            machine.bus.write8(unit + 4, 1);
+            machine.bus.write8(unit + 9, level + (slot - CLAN_SLOTS) as u8);
+            machine.bus.write16(unit + 0x40, slot as u16 * 7);
+        }
+        // An empty place among the additional ones stays empty.
+        put(machine, ROSTER + 30 * SLOT_STRIDE, &[0; SLOT_STRIDE as usize]);
+    };
+    let levels = |machine: &mut Machine, at: u32| -> Vec<u8> {
+        (0..NEXT_CLAN_CAPACITY - CLAN_SLOTS).map(|i| machine.bus.read8(at + i * SLOT_STRIDE + 9)).collect()
+    };
+    let expected = |level: u8| -> Vec<u8> {
+        (0..26).map(|i| if i == 6 { 0 } else { level + i }).collect()
+    };
+
+    let mut rosters = Vec::new();
+    for kind in 0..3 {
+        fill(&mut machine, 10 + kind as u8 * 10);
+        assert_eq!(call(&mut machine, WRITE_SAVE, [kind, GAME, 0], 20_000_000), 1, "save {kind}");
+        rosters.push(read(&mut machine, OVERFLOW, EXTRA));
+        assert_eq!(read(&mut machine, guard, 64), [0x6d; 64]);
+    }
+    let saved = machine.bus.save_data().unwrap().to_vec();
+    assert_eq!(saved.len(), CARTRIDGE_BYTES);
+    assert!(clan_save_assets::validate_flash_layout(&saved[..0x10000], true).is_err());
+
+    // A fresh session, and a load to the staging buffer leaves the live clan alone.
+    let mut restored = start(Some(&saved));
+    for kind in 0..3 {
+        assert_eq!(call(&mut restored, LOAD_SAVE, [kind, GAME, 0], 20_000_000), 1, "load {kind}");
+        assert_eq!(read(&mut restored, OVERFLOW, EXTRA), rosters[kind as usize], "load {kind}");
+    }
+    assert_eq!(call(&mut restored, LOAD_SAVE, [0, STAGING, 0], 20_000_000), 1);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(30));
+    assert_eq!(levels(&mut restored, FIFTY_LOADED), expected(10));
+
+    // The menu then makes the staged copy live, with either register layout.
+    for (site, stop, registers) in [
+        (0x0813_eb48, 0x0813_eb52, &[(6, STAGING), (4, GAME)][..]),
+        (0x0813_ebe8, 0x0813_ebf2, &[(8, STAGING), (4, GAME)][..]),
+    ] {
+        put(&mut restored, OVERFLOW, &vec![0; ROSTER_BYTES]);
+        run_prefix(&mut restored, site, stop, registers);
+        assert_eq!(read(&mut restored, OVERFLOW, EXTRA), rosters[0]);
+        assert_eq!(read(&mut restored, GAME + 0x80, 0x1000), read(&mut restored, STAGING + 0x80, 0x1000));
+    }
+
+    // Before a mission the game keeps a copy, and trying again saves that one.
+    restored.bus.write32(0x0200_f450, RETRY_CONTEXT);
+    restored.cpu.regs[14] = 0x0800_0301;
+    run_prefix(&mut restored, 0x0806_712c, 0x0806_7144, &[]);
+    assert_eq!(read(&mut restored, FIFTY_RETRY, EXTRA), rosters[0]);
+    fill(&mut restored, 60);
+    let copy = RETRY_CONTEXT + 0x88c;
+    run_prefix_for(&mut restored, 0x0806_6d32, 0x0806_6d36, &[(0, 1), (1, copy)], 20_000_000);
+    assert_eq!(restored.cpu.regs[0], 1);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(60));
+    run_prefix(&mut restored, 0x0806_6d3e, 0x0806_6d54, &[(4, GAME), (6, RETRY_CONTEXT)]);
+    assert_eq!(restored.cpu.regs[1], 0xca);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(10));
+    assert_eq!(call(&mut restored, LOAD_SAVE, [1, GAME, 0], 20_000_000), 1);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(10));
+
+    // The other tool loads a file, changes it and writes it back while the live clan differs.
+    fill(&mut restored, 60);
+    assert_eq!(call(&mut restored, LOAD_SAVE, [2, STAGING, 0], 20_000_000), 1);
+    run_prefix_for(&mut restored, 0x0813_0074, 0x0813_0078, &[(0, 2), (1, STAGING)], 20_000_000);
+    assert_eq!(restored.cpu.regs[0], 1);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(60));
+    assert_eq!(call(&mut restored, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(levels(&mut restored, OVERFLOW), expected(30));
+
+    // Changing only an additional member is a new save too.
+    let unit = ROSTER + 49 * SLOT_STRIDE;
+    restored.bus.write8(unit + 9, 77);
+    assert_eq!(call(&mut restored, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(call(&mut restored, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(restored.bus.read8(unit + 9), 77);
+
+    // Refuse a save whose normal part belongs to other additional records.
+    let mut mixed = saved.clone();
+    let newer = restored.bus.save_data().unwrap()[0x10000..].to_vec();
+    mixed[0x10000..].copy_from_slice(&newer);
+    // Slot 2 was written twice since `saved`, so its records are gone from both copies.
+    let mut wrong = start(Some(&mixed));
+    fill(&mut wrong, 60);
+    assert_eq!(call(&mut wrong, LOAD_SAVE, [2, GAME, 0], 20_000_000), 0);
+    assert_eq!(levels(&mut wrong, OVERFLOW), expected(60));
+    assert_eq!(call(&mut wrong, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+    assert_eq!(levels(&mut wrong, OVERFLOW), expected(10));
+
+    // A failing Flash chip leaves the last complete save.
+    let before = restored.bus.save_data().unwrap().to_vec();
+    fill(&mut restored, 40);
+    machine_write_fails(&mut restored);
+    assert_eq!(restored.bus.save_data().unwrap(), before);
+    println!("50-member saves kept live, staged and pre-mission clans apart in all three slots");
+}
+
+/// Writes slot 0 with the Flash writer replaced by a failed one after it touched the chip.
+fn machine_write_fails(machine: &mut Machine) {
+    machine.cpu.regs[..3].copy_from_slice(&[0, GAME, 0]);
+    machine.cpu.regs[13] = 0x0300_7c00;
+    machine.cpu.regs[14] = 0x0800_0301;
+    machine.cpu.regs[15] = WRITE_SAVE;
+    machine.cpu.cpsr = 0xbf;
+    let mut failed = false;
+    for _ in 0..20_000_000 {
+        machine.bus.frame_ready = false;
+        machine.step();
+        if machine.cpu.regs[15] == 0x0813_f3b0 {
+            machine.bus.flash.as_mut().unwrap().data[..0x4000].fill(0);
+            machine.cpu.regs[0] = 0;
+            machine.cpu.regs[15] = machine.cpu.regs[14] & !1;
+            failed = true;
+        }
+        if machine.cpu.regs[15] == 0x0800_0300 {
+            assert!(failed);
+            assert_eq!(machine.cpu.regs[0], 0);
+            return;
+        }
+    }
+    panic!("the failed save stopped at {:08x}", machine.cpu.regs[15]);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_fifty_member_game_reads_original_and_twenty_seven_member_saves() {
+    use gba_core::rom_data::clan_fifty_save::{prepare_cartridge, CARTRIDGE_BYTES, ROSTER_BYTES};
+    use gba_core::rom_data::clan_save_assets::OVERFLOW;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let fifty = fifty_pack(&rom, clan_roster_assets::build_fifty_save);
+    let begin = |machine: &mut Machine| {
+        boot(machine);
+        machine.bus.write8(LOCALE, 0);
+        call(machine, 0x0800_97f0, [0; 3], 750_000);
+        machine.bus.write16(0x0400_0208, 1);
+    };
+    for extra in [0u32, 3] {
+        let mut old = Machine::new(rom.clone());
+        if extra > 0 {
+            old.bus.set_asset_pack(Some(build_clan_pack(&rom, true))).unwrap();
+        }
+        begin(&mut old);
+        let starter = read(&mut old, CLAN_UNITS, SLOT_STRIDE);
+        for i in 0..extra {
+            put(&mut old, OVERFLOW + i * SLOT_STRIDE, &starter);
+            old.bus.write8(OVERFLOW + i * SLOT_STRIDE + 9, 41 + i as u8);
+        }
+        for kind in 0..3 {
+            assert_eq!(call(&mut old, WRITE_SAVE, [kind, GAME, 0], 20_000_000), 1);
+        }
+        let wanted = read(&mut old, OVERFLOW, extra * SLOT_STRIDE);
+        let legacy = old.bus.save_data().unwrap().to_vec();
+        assert_eq!(legacy.len(), 0x10000);
+
+        let mut machine = Machine::new(rom.clone());
+        prepare_cartridge(&mut machine.bus).unwrap();
+        machine.bus.set_asset_pack(Some(fifty.clone())).unwrap();
+        machine.bus.load_cartridge_save(&legacy).unwrap();
+        begin(&mut machine);
+        for kind in 0..3 {
+            put(&mut machine, OVERFLOW, &vec![0x55; ROSTER_BYTES]);
+            assert_eq!(call(&mut machine, LOAD_SAVE, [kind, GAME, 0], 20_000_000), 1, "{extra} extra, slot {kind}");
+            assert_eq!(read(&mut machine, CLAN_UNITS, SLOT_STRIDE), starter);
+            let now = read(&mut machine, OVERFLOW, ROSTER_BYTES as u32);
+            assert_eq!(now[..wanted.len()], wanted);
+            assert!(now[wanted.len()..].iter().all(|&b| b == 0));
+        }
+        // Reading imports nothing by itself. The next save stores the new layout.
+        assert_eq!(machine.bus.save_data().unwrap()[..0x10000], legacy);
+        assert_eq!(call(&mut machine, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+        let migrated = machine.bus.save_data().unwrap().to_vec();
+        assert_eq!(migrated.len(), CARTRIDGE_BYTES);
+        for kind in 0..2 {
+            assert_eq!(call(&mut machine, LOAD_SAVE, [kind, GAME, 0], 20_000_000), 1);
+            assert_eq!(read(&mut machine, OVERFLOW, wanted.len() as u32), wanted);
+        }
+    }
+    println!("Original and 27-member saves load in all three slots and move to the new layout on saving");
 }
 
 fn run_input(machine: &mut Machine, key: u16, frames: usize) {

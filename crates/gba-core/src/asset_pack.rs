@@ -388,6 +388,7 @@ impl AssetPack {
         let interpreted = INTERPRETED.into_iter()
             .chain(crate::rom_data::text_assets::STORY_NAME_SEARCHES)
             .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
+            .chain(crate::rom_data::clan_fifty_hooks::CODE_CHANGES)
             .chain(crate::rom_data::clan_roster_assets::CODE_CHANGES)
             .chain(crate::rom_data::race_assets::CODE_CHANGES)
             .filter(|(at, _)| changes(*at))

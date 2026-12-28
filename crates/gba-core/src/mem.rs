@@ -1957,6 +1957,9 @@ impl Bus for MemMap {
             0x02 => {
                 if let Some(off) = self.ewram_offset(a, 4) {
                     self.ewram[off..off + 4].copy_from_slice(&value.to_le_bytes());
+                    if a == clan_save_assets::FIFTY_REQUEST && off >= STOCK_EWRAM_BYTES {
+                        crate::rom_data::clan_fifty_save::serve_request(self, value);
+                    }
                     return;
                 }
             }

@@ -363,6 +363,17 @@ pub fn build_fifty_admission(rom_sha256: &str) -> Result<Vec<Segment>, String> {
     Ok(segments)
 }
 
+/// The save hooks and admission patches of the 50-member layout. Menus and
+/// other roster consumers are still absent, so this is not a playable mod.
+pub fn build_fifty_save(
+    rom_sha256: &str,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    let mut segments = build_fifty_admission(rom_sha256)?;
+    segments.extend(super::clan_fifty_hooks::build(extension)?);
+    Ok(segments)
+}
+
 /// Build the verified EUR roster and save changes for an isolated workspace.
 /// The remaining live menu and battle consumers must be covered before use
 /// in a playable mod.

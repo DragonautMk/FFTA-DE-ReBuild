@@ -14,7 +14,7 @@ use crate::{
 pub const CLAN_CAPACITY: u32 = 27;
 pub const NEXT_CLAN_CAPACITY: u32 = 50;
 const EXTRA_SLOTS: u32 = CLAN_CAPACITY - CLAN_SLOTS;
-const EXTRA_BYTES: u32 = EXTRA_SLOTS * SLOT_STRIDE;
+pub(super) const EXTRA_BYTES: u32 = EXTRA_SLOTS * SLOT_STRIDE;
 pub const ROSTER_ALIAS: u32 = 0x0240_0000 + (CLAN_UNITS - GAME);
 pub const OVERFLOW: u32 = ROSTER_ALIAS + CLAN_SLOTS * SLOT_STRIDE;
 pub const SAVE_BUFFER: u32 = 0x0240_4000;
@@ -34,14 +34,38 @@ const fn workspace_regions(capacity: u32) -> [(u32, u32); 5] {
     ]
 }
 
+/// Bytes of the records beyond the original clan with 50 members.
+pub const FIFTY_EXTRA_BYTES: u32 = (NEXT_CLAN_CAPACITY - CLAN_SLOTS) * SLOT_STRIDE;
+/// Serialized records of the save being written.
+pub const FIFTY_STAGE: u32 = 0x0240_9000;
+/// Records that belong to the save last loaded into the game's staging buffer.
+pub const FIFTY_LOADED: u32 = 0x0240_b000;
+/// Records that belong to the game's pre-mission copy of the clan.
+pub const FIFTY_RETRY: u32 = 0x0240_d000;
+/// Storage request word, followed by its result word.
+pub const FIFTY_REQUEST: u32 = 0x0240_f000;
+
 const WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(CLAN_CAPACITY);
-const NEXT_WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(NEXT_CLAN_CAPACITY);
+const NEXT_WORKSPACE_REGIONS: [(u32, u32); 9] = {
+    let [a, b, c, d, e] = workspace_regions(NEXT_CLAN_CAPACITY);
+    [
+        a,
+        b,
+        c,
+        d,
+        e,
+        (FIFTY_STAGE, FIFTY_EXTRA_BYTES),
+        (FIFTY_LOADED, FIFTY_EXTRA_BYTES),
+        (FIFTY_RETRY, FIFTY_EXTRA_BYTES),
+        (FIFTY_REQUEST, 8),
+    ]
+};
 
 fn workspace_size(regions: &[(u32, u32)]) -> usize {
     regions.iter().map(|(_, length)| *length as usize).sum()
 }
 
-fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32); 5] {
+fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32)] {
     if ewram_bytes == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
         &NEXT_WORKSPACE_REGIONS
     } else {
@@ -78,7 +102,7 @@ pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result
     if ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
         return Err("The clan roster workspace requires the exact European ROM".into());
     }
-    let regions = match capacity {
+    let regions: &[(u32, u32)] = match capacity {
         CLAN_CAPACITY => &WORKSPACE_REGIONS,
         NEXT_CLAN_CAPACITY => &NEXT_WORKSPACE_REGIONS,
         _ => return Err(format!("Unsupported clan workspace capacity {capacity}")),
@@ -95,26 +119,30 @@ pub(crate) fn has_fifty_workspace(bus: &MemMap) -> bool {
     bus.ewram.len() == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS)
 }
 
-const GAME: u32 = 0x0200_0000;
-const NORMAL: u32 = 0x2fc4;
-const SUSPEND: u32 = 0x3ca8;
-const SECTORS_BYTES: u32 = 0x4000;
-const COPY: u32 = 0x0814_7dc1;
+pub(super) const GAME: u32 = 0x0200_0000;
+pub(super) const NORMAL: u32 = 0x2fc4;
+pub(super) const SUSPEND: u32 = 0x3ca8;
+pub(super) const SECTORS_BYTES: u32 = 0x4000;
+pub(super) const COPY: u32 = 0x0814_7dc1;
 const CLEAR_HELPER_WORD: u32 = 0x0837_0eb0;
-const NAME_INDEX: u32 = 0x080c_db55;
-const NAME_POINTER: u32 = 0x080c_dc11;
-const FLASH_WRITE: u32 = 0x0813_f3b1;
-const FLASH_READ: u32 = 0x0813_f6a1;
-const WRITE_CALL: u32 = 0x0813_f2dc;
-const READ_CALL: u32 = 0x0813_f5ac;
-const LOAD_SIZE: u32 = 0x0813_f6b4;
-const NEW_GAME: u32 = 0x0800_97f0;
-const MARKER_OFFSET: u32 = SUSPEND + EXTRA_BYTES;
+pub(super) const NAME_INDEX: u32 = 0x080c_db55;
+pub(super) const NAME_POINTER: u32 = 0x080c_dc11;
+pub(super) const FLASH_WRITE: u32 = 0x0813_f3b1;
+pub(super) const FLASH_READ: u32 = 0x0813_f6a1;
+pub(super) const WRITE_CALL: u32 = 0x0813_f2dc;
+pub(super) const READ_CALL: u32 = 0x0813_f5ac;
+pub(super) const LOAD_SIZE: u32 = 0x0813_f6b4;
+pub(super) const NEW_GAME: u32 = 0x0800_97f0;
+pub(super) const MARKER_OFFSET: u32 = SUSPEND + EXTRA_BYTES;
 const MARKER: [u8; 8] = *b"FFTA27\r\n";
-const MARKER_LOW: u32 = u32::from_le_bytes([MARKER[0], MARKER[1], MARKER[2], MARKER[3]]);
-const MARKER_HIGH: u32 = u32::from_le_bytes([MARKER[4], MARKER[5], MARKER[6], MARKER[7]]);
-const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
+pub(super) const MARKER_LOW: u32 = u32::from_le_bytes([MARKER[0], MARKER[1], MARKER[2], MARKER[3]]);
+pub(super) const MARKER_HIGH: u32 = u32::from_le_bytes([MARKER[4], MARKER[5], MARKER[6], MARKER[7]]);
+pub(super) const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
 const SECTOR_BYTES: usize = 0x1000;
+pub(crate) const FIFTY_MARKER: [u8; 8] = *b"FFTA50\r\n";
+pub(crate) const FIFTY_MARKER_OFFSET: u32 = MARKER_OFFSET;
+/// The logical image of a 50-member save ends with its roster digest.
+pub(crate) const FIFTY_IMAGE_BYTES: u32 = FIFTY_MARKER_OFFSET + 8 + 32;
 
 /// Reject expanded cartridge slots before a stock session can open and overwrite them.
 pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String> {
@@ -122,21 +150,26 @@ pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String>
         return Err("This cartridge save needs the 50-member clan support".into());
     }
     let marker_in_sector = MARKER_OFFSET as usize % SECTOR_BYTES;
-    let has_marker = flash.len() == 0x10000
-        && flash.chunks_exact(SECTOR_BYTES).any(|sector| {
-            sector[marker_in_sector..marker_in_sector + MARKER.len()] == MARKER
-        });
-    if has_marker && !expanded {
+    let has = |marker: [u8; 8]| {
+        flash.len() == 0x10000
+            && flash.chunks_exact(SECTOR_BYTES).any(|sector| {
+                sector[marker_in_sector..marker_in_sector + marker.len()] == marker
+            })
+    };
+    if has(FIFTY_MARKER) {
+        return Err("This cartridge save lost the records of its 50-member clan. Restore a complete copy.".into());
+    }
+    if has(MARKER) && !expanded {
         return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
     }
     Ok(())
 }
 
-fn call(a: &mut Asm, branch: Label, target: u32) {
+pub(super) fn call(a: &mut Asm, branch: Label, target: u32) {
     a.ldr_word(3, target);
     a.bl(branch);
 }
-fn clear(a: &mut Asm, branch: Label, address: u32, length: u32) {
+pub(super) fn clear(a: &mut Asm, branch: Label, address: u32, length: u32) {
     a.ldr_word(0, address);
     a.ldr_word(1, length);
     a.ldr_word(3, CLEAR_HELPER_WORD);
@@ -144,7 +177,7 @@ fn clear(a: &mut Asm, branch: Label, address: u32, length: u32) {
     a.bl(branch);
 }
 // The caller's slot number stays in r4.
-fn stock_size(a: &mut Asm, reg: u16) {
+pub(super) fn stock_size(a: &mut Asm, reg: u16) {
     let normal = a.label();
     a.ldr_word(reg, NORMAL);
     a.cmp(4, 1);
@@ -308,18 +341,18 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.finish()
 }
 
-fn return_to(a: &mut Asm, address: u32) {
+pub(super) fn return_to(a: &mut Asm, address: u32) {
     a.code(0xbcf0); // pop {r4-r7}
     a.code(0xbc08); // pop {r3}
     a.mov_hi(14, 3);
     a.jump(3, address);
 }
 
-fn clear_roster() -> Result<Vec<u8>, String> {
+pub(super) fn clear_roster(extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.code(0xb500); // push {lr}
-    clear(&mut a, branch, OVERFLOW, EXTRA_BYTES);
+    clear(&mut a, branch, OVERFLOW, extra_bytes);
     a.code(0xbc08); // pop {r3}
     a.mov_hi(14, 3);
 
@@ -340,18 +373,32 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     if rom_sha256 != ffta_rom::EUROPE_SHA256 {
         return Err("The clan roster transport requires the exact European ROM".into());
     }
+    let sites = [
+        (WRITE_CALL, write_overlay()?),
+        (READ_CALL, read_overlay()?),
+        (LOAD_SIZE, read_size()?),
+        (NEW_GAME, clear_roster(EXTRA_BYTES)?),
+    ];
+    install(extension, sites, EXPANDED_BYTES)
+}
+
+/// Take the length of the next Flash read from the word after the save buffer.
+pub(super) fn read_size() -> Result<Vec<u8>, String> {
     let mut size = Asm::default();
     size.ldr_word(3, SAVE_BUFFER + SECTORS_BYTES);
     size.ldr(3, 3, 0);
     size.str_sp(3, 0x14);
     size.jump(3, 0x0813_f6c2);
+    size.finish()
+}
+
+pub(super) fn install(
+    extension: &mut Extension,
+    sites: impl IntoIterator<Item = (u32, Vec<u8>)>,
+    image_bytes: u32,
+) -> Result<Vec<Segment>, String> {
     let mut segments = Vec::new();
-    for (site, code) in [
-        (WRITE_CALL, write_overlay()?),
-        (READ_CALL, read_overlay()?),
-        (LOAD_SIZE, size.finish()?),
-        (NEW_GAME, clear_roster()?),
-    ] {
+    for (site, code) in sites {
         let address = 0x0800_0001 + extension.add(&mut segments, code)?;
         let bytes = [0x00, 0x4b, 0x18, 0x47]
             .into_iter()
@@ -362,7 +409,7 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
             bytes,
         });
     }
-    let bytes = EXPANDED_BYTES.to_le_bytes();
+    let bytes = image_bytes.to_le_bytes();
     for offset in [0x13f3f4, 0x13f3f8] {
         segments.push(Segment {
             offset,
@@ -386,7 +433,7 @@ mod tests {
 
     #[test]
     fn both_workspace_layouts_are_disjoint() {
-        for regions in [WORKSPACE_REGIONS, NEXT_WORKSPACE_REGIONS] {
+        for regions in [&WORKSPACE_REGIONS[..], &NEXT_WORKSPACE_REGIONS[..]] {
             for (index, &(start, size)) in regions.iter().enumerate() {
                 assert!(size > 0);
                 for &(other, other_size) in &regions[index + 1..] {

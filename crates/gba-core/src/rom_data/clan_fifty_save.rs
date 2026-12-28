@@ -4,7 +4,10 @@
 //! must supply the *verified logical save image* assembled by the game's Flash
 //! loader, not a guessed contiguous range of physical Flash sectors. The caller
 //! must also serialize unit names using the original game helpers.
-use super::clan_save_assets::NEXT_CLAN_CAPACITY;
+use super::clan_save_assets::{
+    FIFTY_IMAGE_BYTES, FIFTY_LOADED, FIFTY_MARKER, FIFTY_MARKER_OFFSET, FIFTY_REQUEST, FIFTY_STAGE,
+    NEXT_CLAN_CAPACITY, SAVE_BUFFER,
+};
 use crate::{
     backup::BackupKind,
     ffta_units::{CLAN_SLOTS, SLOT_STRIDE},
@@ -237,6 +240,74 @@ pub fn read_roster(bus: &MemMap, slot: usize, logical: &[u8]) -> Result<Option<V
     }
     let store = FiftySave::decode(&flash.data[FLASH_BYTES..CARTRIDGE_BYTES])?;
     Ok(store.get(slot, logical)?.map(<[u8]>::to_vec))
+}
+
+pub(super) const BEGIN: u32 = 1;
+pub(super) const COMMIT: u32 = 2;
+pub(super) const ABORT: u32 = 3;
+pub(super) const READ: u32 = 4;
+
+/// Serve a storage request of the save hooks. The low byte selects the
+/// operation and the next one the logical slot. The result word is 1 only
+/// after the whole operation succeeded.
+pub(crate) fn serve_request(bus: &mut MemMap, request: u32) {
+    let result = run_request(bus, request & 0xff, (request >> 8) as usize);
+    if let Err(error) = &result {
+        eprintln!("[clan] Save request {request:#x} failed: {error}");
+    }
+    let done = u32::from(result.is_ok());
+    let at = workspace(bus, FIFTY_REQUEST + 4, 4).expect("the request has a result word");
+    bus.ewram[at].copy_from_slice(&done.to_le_bytes());
+}
+
+fn workspace(bus: &MemMap, address: u32, bytes: usize) -> Result<std::ops::Range<usize>, String> {
+    let start = bus
+        .ewram_offset(address, bytes)
+        .ok_or("The 50-member workspace is not prepared")?;
+    Ok(start..start + bytes)
+}
+
+fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), String> {
+    if !is_prepared(bus) {
+        return Err("The 50-member cartridge is not prepared".into());
+    }
+    let image = workspace(bus, SAVE_BUFFER, FIFTY_IMAGE_BYTES as usize)?;
+    let stage = workspace(bus, FIFTY_STAGE, ROSTER_BYTES)?;
+    let loaded = workspace(bus, FIFTY_LOADED, ROSTER_BYTES)?;
+    let digest_at = image.start + FIFTY_MARKER_OFFSET as usize + FIFTY_MARKER.len();
+    let active = bus.flash.as_ref().unwrap().data[TRANSACTION_FLAG] != IDLE;
+    match operation {
+        BEGIN => {
+            // A reset between two requests leaves the previous one open.
+            if active {
+                abort_transaction(bus)?;
+            }
+            begin_transaction(bus)?;
+            let check = digest(&bus.ewram[stage]);
+            let marker = image.start + FIFTY_MARKER_OFFSET as usize;
+            bus.ewram[marker..digest_at].copy_from_slice(&FIFTY_MARKER);
+            bus.ewram[digest_at..image.end].copy_from_slice(&check);
+            Ok(())
+        }
+        COMMIT => {
+            let roster = bus.ewram[stage].to_vec();
+            let logical = bus.ewram[image].to_vec();
+            store_roster(bus, slot, &logical, &roster)?;
+            commit_transaction(bus)
+        }
+        ABORT => abort_transaction(bus),
+        READ => {
+            let logical = bus.ewram[image].to_vec();
+            let roster = read_roster(bus, slot, &logical)?
+                .ok_or("The save has no records for its additional clan members")?;
+            if digest(&roster) != logical[logical.len() - DIGEST_BYTES..] {
+                return Err("The additional clan members belong to another save".into());
+            }
+            bus.ewram[loaded].copy_from_slice(&roster);
+            Ok(())
+        }
+        _ => Err("Unknown clan storage request".into()),
+    }
 }
 
 #[derive(Clone, Copy)]
