@@ -245,6 +245,14 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Kind** switches to portraits, maps, texts, items, abilities, jobs or characters.
 - **Missions** lists missions with or without a battle and by `type`; the table shows rank, fee, location, map,
   battle and rewards; a click shows the description, location, map, the battle's size and the rewards by name.
+- **Quest Report.** Above the missions, the report's grid of 20 by 20 as the game shows it, coloured by quest
+  type, story missions marked ★; hover shows the place (A1-01 style: block column, block row, place), name,
+  type and rank, a click picks the mission. The picked mission is outlined white, what it depends on orange,
+  what it unlocks cyan, and the detail lists both as links. From the ROM alone the viewer derives one link:
+  a mission needs a story point, reached by the last story mission that needs less (dashed, "derived"). Exact
+  links come from an optional `data/mission_links.json` (schema `ffta2-mission-links-1`: `source`, and for each
+  mission `after`, the missions it needs, with `post_game` and `month` where they apply). It is not read from
+  the ROM and none is shipped; it can be written from a guide for your own use, and later from the events.
 - **Battles** are named by their missions; a click shows where the clan starts and a table of the units with
   their names, jobs, levels, places, abilities, reaction and passive, and items. FFTA's `missions.json` and
   `battles.json` open too.

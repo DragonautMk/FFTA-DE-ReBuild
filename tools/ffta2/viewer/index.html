@@ -63,6 +63,23 @@
   .item-detail table.units th { color: var(--dim); text-align: left; padding: 1px 6px; }
   .item-detail table.units td { padding: 1px 6px; border-bottom: 1px solid #30333b; vertical-align: top; text-align: left; }
   .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
+  .report { margin: 6px 0 10px; }
+  .report .grid { display: grid; grid-template-columns: repeat(20, 22px); gap: 2px; width: max-content; }
+  .report .cell, .report .legend i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff8; cursor: pointer; }
+  .report .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--dim); align-items: center; }
+  .report .legend span { display: inline-flex; gap: 4px; align-items: center; }
+  .report .legend i { width: 14px; height: 14px; cursor: default; }
+  .report .empty { background: #1b1d22; cursor: default; }
+  .report .qt0 { background: #8a3b3b; } .report .qt1, .report .qt8 { background: #7a4a8a; } .report .qt2 { background: #8a7a3b; }
+  .report .qt3 { background: #3b6a8a; } .report .qt4 { background: #3b8a5a; } .report .qt5 { background: #5a5a8a; }
+  .report .qt6 { background: #4a7a7a; } .report .qt7 { background: #8a5a3b; } .report .qt9 { background: #3b7a3b; } .report .qt10 { background: #a03030; }
+  .report .picked { outline: 3px solid #fff; z-index: 1; }
+  .report .dep { outline: 3px solid #ff9a3c; }
+  .report .dep-story { outline: 2px dashed #ff9a3c; }
+  .report .unlocks { outline: 3px solid #3cd8ff; }
+  .report .unlocks-story { outline: 1px dashed #3cd8ff; }
+  .report .legend i.picked, .report .legend i.dep, .report .legend i.dep-story, .report .legend i.unlocks { background: #2a2d35; outline-offset: -3px; }
+  a.goto { color: #9cc8ff; cursor: pointer; text-decoration: underline; }
   .q.sure { background: #1f4a2a; color: #8fe0a0; }
   .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
   .item-table.faces img { width: auto; height: 36px; }
@@ -144,7 +161,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles" hidden><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -584,13 +601,15 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson] = await Promise.all(
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson, linksJson] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
-        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json'].map(path => getJson(folder, path)));
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json', 'data/mission_links.json'].map(path => getJson(folder, path)));
     this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
     this.jobData = jobsJson;
     this.characterData = charactersJson;
     this.missionData = missionsJson && missionsJson.missions ? missionsJson : null;
+    // Optional links between missions (schema ffta2-mission-links-1), e.g. written from a guide; not read from the ROM.
+    this.missionLinks = linksJson && linksJson.schema === 'ffta2-mission-links-1' ? linksJson : null;
     this.missionGroups = this.missionData ? missionGroups(this.missionData) : {};
     this.battleData = battlesJson && battlesJson.battles ? battlesJson : null;
     this.battleGroups = this.battleData ? battleGroups(this.battleData) : {};
@@ -879,6 +898,7 @@ class Pane {
     const columns = spec.columns.filter(c => c.key === '#' || c.key === 'name' || numbers.some(n => { const v = get(c, n); return v !== '' && v !== 0 && v !== undefined; }));
     const sort = table.sort, col = columns.find(c => c.key === sort[0]) || columns[0];
     numbers.sort((a, b) => { const x = get(col, a), y = get(col, b); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
+    this.drawReport();
     const box = this.q('.item-table');
     box.classList.toggle('faces', this.kind === 'jobs' || this.kind === 'characters');
     const headNote = c => fieldNotes(this.fields, this.kind, c.key, undefined, true).concat(c.title ? fieldNotes(this.fields, this.kind, c.title.split(':')[0], undefined, true) : []);
@@ -893,12 +913,62 @@ class Pane {
       table.sort = [th.dataset.key, sort[0] === th.dataset.key ? -sort[1] : 1];
       this.drawTable();
     });
-    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => {
-      table.picked = tr.dataset.n;
-      this.drawTable();
-      this.q('.item-detail').scrollIntoView({ block: 'nearest' });
-    });
+    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => this.pick(tr.dataset.n));
     this.drawRecord();
+  }
+
+  pick(n) {
+    this.table().picked = n;
+    this.drawTable();
+    this.q('.item-detail').scrollIntoView({ block: 'nearest' });
+  }
+
+  // What mission n depends on: the links of data/mission_links.json, and the story mission that reaches the story
+  // point it needs (story missions need rising story points; the point a mission needs is reached by the last story
+  // mission that needs less). The second is derived, so it is shown apart.
+  missionDeps(n) {
+    const missions = this.missionData.missions, m = missions[n], pad = v => String(v).padStart(4, '0');
+    if (!this.storyMissions) this.storyMissions = byNumber(missions).filter(k => missions[k].type === 1 && missions[k].name.replace(/[\s-]/g, ''))
+      .sort((a, b) => missions[a].story_progress - missions[b].story_progress);
+    const links = this.missionLinks && this.missionLinks.links[n];
+    const story = m && m.story_progress ? this.storyMissions.filter(k => missions[k].story_progress < m.story_progress).pop() : undefined;
+    return { after: links ? links.after.map(pad) : [], story, links };
+  }
+
+  missionDependents(n) {
+    const out = { after: [], story: [] };
+    for (const k of Object.keys(this.missionData.missions)) {
+      const d = this.missionDeps(k);
+      if (d.after.includes(n)) out.after.push(k);
+      else if (d.story === n) out.story.push(k);
+    }
+    return out;
+  }
+
+  // The Quest Report: missions with a report place on its grid of 20 by 20, coloured by quest type.
+  drawReport() {
+    const box = this.q('.report');
+    if (this.kind !== 'missions' || !this.ffta2 || !this.missionData) { box.innerHTML = ''; return; }
+    const missions = this.missionData.missions, picked = this.table().picked, texts = this.table().texts || {}, pad = v => String(v).padStart(4, '0');
+    const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : { after: [], story: [] };
+    const cells = new Array(400).fill(null);
+    for (const [n, m] of Object.entries(missions)) if (m.report) cells[m.report - 1] = n;
+    const code = i => { const r = Math.floor(i / 20), c = i % 20; return `${'ABCDE'[Math.floor(c / 4)]}${Math.floor(r / 4) + 1}-${String((r % 4) * 4 + c % 4 + 1).padStart(2, '0')}`; };
+    const typeName = t => ((texts.menu || {})[pad(35 + t)] || `type ${t}`);
+    box.innerHTML = `<div class="grid">${cells.map((n, i) => {
+      if (!n) return '<span class="cell empty"></span>';
+      const m = missions[n], cls = ['cell', 'qt' + (m.quest_type || 0)];
+      if (m.type === 1) cls.push('story');
+      if (n === picked) cls.push('picked');
+      else if (deps.after.includes(n)) cls.push('dep');
+      else if (deps.story === n) cls.push('dep-story');
+      else if (unlocks.after.includes(n)) cls.push('unlocks');
+      else if (unlocks.story.includes(n)) cls.push('unlocks-story');
+      return `<span class="${cls.join(' ')}" data-n="${n}" title="${esc(`${code(i)}  ${this.recordName(n)} #${Number(n)}\n${typeName(m.quest_type || 0)}, rank ${m.rank}${m.type === 1 ? ', story' : ''}`)}">${m.type === 1 ? '★' : ''}</span>`;
+    }).join('')}</div><div class="legend">${[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(t => `<span><i class="cell qt${t}"></i>${esc(typeName(t))}</span>`).join('')}`
+      + `<span>★ story</span><span><i class="cell picked"></i>picked</span><span><i class="cell dep"></i>depends on</span><span><i class="cell dep-story"></i>story point (derived)</span>`
+      + `<span><i class="cell unlocks"></i>unlocks</span>${this.missionLinks ? `<span class="k">links: ${esc(this.missionLinks.source || '')}</span>` : ''}</div>`;
+    for (const c of box.querySelectorAll('.cell[data-n]')) c.addEventListener('click', () => this.pick(c.dataset.n));
   }
 
   async drawRecord() {
@@ -928,6 +998,7 @@ class Pane {
         + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
     }).join('');
     for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
+    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.pick(a.dataset.goto));
     const img = box.querySelector('img[data-icon]');
     if (img) this.icon(n).then(url => { if (url) img.src = url; });
   }
@@ -978,6 +1049,13 @@ class Pane {
       const ev = await getJson(this.folder, `text/${texts.locale}/events/${pad(m.event_before)}.json`), first = ev && ev.entries && ev.entries['0000'];
       if (first) out.victory = `${esc(first.replace(/\{[^}]*\}/g, ''))} ${k('events/' + pad(m.event_before) + ' #0')}`;
     }
+    const go = x => `<a class="goto" data-goto="${x}">${esc(this.recordName(x) || '#' + Number(x))}</a> ${k('#' + Number(x))}`;
+    const deps = this.missionDeps(n), unlocks = this.missionDependents(n);
+    const after = deps.after.map(go);
+    if (deps.story && !deps.after.includes(deps.story)) after.push(`${go(deps.story)} ${k('(story point ' + m.story_progress + ', derived)')}`);
+    if (deps.links && deps.links.post_game) after.push(k('the game completed'));
+    out.depends_on = after.join('<br>') || k('nothing');
+    if (unlocks.after.length || unlocks.story.length) out.unlocks = unlocks.after.map(go).concat(unlocks.story.length ? [k(`and ${unlocks.story.length} by story point: `) + unlocks.story.map(go).join(', ')] : []).join('<br>');
     if (m.quest_type !== undefined) out.quest_type = `${esc((texts.menu || {})[pad(35 + m.quest_type)] || '')} ${k('strings/17 #' + (35 + m.quest_type))}`;
     if (m.information_fee) out.information_fee = `${m.information_fee * 100} gil ${k('(' + m.information_fee + ' x 100)')}`;
     if (m.reward_ap) out.reward_ap = `${m.reward_ap * 10} AP ${k('(' + m.reward_ap + ' x 10)')}`;
