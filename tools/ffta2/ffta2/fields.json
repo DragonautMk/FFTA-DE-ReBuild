@@ -11,17 +11,19 @@
     "hit_effect": "The effect drawn on the target when hit? 1 on most weapons, 0 on armour.",
     "hit_sound": "The sound of a hit? Numbers differ by weapon type.",
     "attack_palette": "The palette (0 to 2) of attack_sprite, the weapon drawn when attacking.",
-    "progress": "Story progress from which shops sell the consumable? Values 0, 220, 470, 840, 1400 rise with how strong it is.",
-    "rank": "Stars of loot: 2 is no star, 5 three stars (from ffta2-editor).",
-    "teaches": "Each ability is learned by the jobs of its job_group. Group 0 with an ability is only on the 13 Judge-Sal accessories: granted to anyone who wears it?",
+    "progress": "Very likely the story point from which shops sell the consumable: it is on the scale of the missions' story_progress (220, 470, 840), and 1400 is on exactly those the FAQ lists without a price (Elixir, Ether, Dark Matter ...).",
+    "rank": "Sure: loot stars + 2 (no star 2 to three stars 5), as Devin Morgan's FAQ's loot ranks for all 198 loot.",
+    "teaches": "Each ability is learned by the jobs of its job_group (one ability per group, so an item may teach more than the FAQ lists: 414 of 419 FAQ lists are within the ROM's). Sure: group 0 is on the 13 Judge-Sal accessories and is their Scion (Gigas Pendant: Hellfire, 'Summon Belias'), usable by whoever wears it and never learned.",
     "flags:melee_one_hand": "Name from ffta2-editor; set on 192 items including shields, so maybe 'held in one hand' rather than melee only.",
-    "flags:melee_two_hands": "Name from ffta2-editor; set on 27 items."
+    "flags:melee_two_hands": "Name from ffta2-editor; set on 27 items.",
+    "flags:limited_stock": "Sure: shops have only one (the FAQ marks these with *).",
+    "buy_price": "Sure: the shop price (equal to Devin Morgan's FAQ for 385 items; loot sell_price for 197 of 198)."
   },
   "abilities": {
     "x04": "2 on 797 actives, 30 on Potion, Fire and Goblin Attack, 0 on 22 (unused ones, Shadowflare, Light Curtain, ...). Unknown.",
     "races": "slot: one number per race that learns the ability (Fire: Hume and Nu Mou 114, Viera 103, Moogle 105, Flan 65, Bomb 59). The place of the ability in what a unit of that race has mastered?",
     "slot": "As 'slot' of an active's races: the place of the ability in what a unit has mastered?",
-    "blue_magick": "The ability a Blue Mage learns from it, by number? (ffta2-editor: learned ability). Set on monster abilities.",
+    "blue_magick": "Sure: the Blue Mage ability learned from this monster ability (Magick Hammer of a monster teaches the Blue Mage's Magick Hammer); 19 of the 23 Blue Mage abilities of the FAQ have one, the other four are not learned from monsters.",
     "help_raw": "Only ability 0 (empty) has a help number below the first help text.",
     "animation.visual": "The number of the effect drawn (ffta2-editor: animation).",
     "animation.subtype": "Which kind of effect visual is? 1 on 489 abilities, 2 on 152, 3 on 71, up to 8; 255 none.",
@@ -41,7 +43,9 @@
     "flags:ai_checks_damage?": "Guess of ffta2-editor: the AI looks at the damage it does.",
     "flags:ai_checks_healing_buff?": "Guess of ffta2-editor: the AI looks at what it heals or raises.",
     "flags:ai_checks_debuff?": "Guess of ffta2-editor: the AI looks at the status it causes.",
-    "flags:counterable_2?": "A second 'counterable' bit (ffta2-editor: counterable maybe); how it differs is not known."
+    "flags:counterable_2?": "A second 'counterable' bit (ffta2-editor: counterable maybe); how it differs is not known.",
+    "area": "Sure: the number of panels hit, 1, 5 (a cross) or 13 (radius 2); the FAQ writes these as 1, 2, 3 after the range (240 of 268).",
+    "max_ap": "Sure: the AP needed to master is this x 10 (FAQ 150 for 15; 410 of 422)."
   },
   "jobs": {
     "base_speed": "Base and growth of speed may be swapped: other stats have base about ten times growth, speed has base 7 and growth 50 (Soldier). The order is ffta2-editor's.",
@@ -50,7 +54,7 @@
     "water": "Names from ffta2-editor: whether the job enters water, stands in it, on it or floats over it.",
     "top_sprite": "A small sprite of the job, on the world map or in menus? (ffta2-editor: top sprite)",
     "enemy_top_sprite": "As top_sprite, for enemies.",
-    "job_requirement": "The entry of job_requirements.json for this job: in 64 of 65 cases it is the requirement of this very job (FFTA has the same field). 0: none.",
+    "job_requirement": "Sure: the entry of job_requirements.json for this job: in 64 of 65 cases it is the requirement of this very job (FFTA has the same field). 0: none.",
     "x2a": "With x2b and x2c: triples (20, 10, 0) on 60 jobs, (10, 5, 0), (15, 5, 0); (1, 1, 1) on Gimmick Units. Weights for the AI or for level-ups?",
     "x2b": "See x2a.",
     "x2c": "See x2a.",
@@ -65,7 +69,15 @@
     "x3a": "See x34: 20 on 63 jobs, 22, 28, 24, 12 on others.",
     "x3e": "1 + 3 x (race - 1) for clan jobs: Hume 1, Bangaa 4, ..., Moogle 13, Gria 19. 0 on monsters and on the jobs of single characters (Sky Pirate, Heritor, Agent, Nightshade) and Dancer and Bard. An index with three entries per race (voices, menu pictures)?",
     "flags:unit?": "Set on every job except the Gimmick Units and the Moogletron: a real unit, not a battle object?",
-    "flags:bit_4": "Set only on the Gimmick Units, the Moogletron and two empty jobs: a battle object?"
+    "flags:bit_4": "Set only on the Gimmick Units, the Moogletron and two empty jobs: a battle object?",
+    "affinity_fire": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_wind": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_earth": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_water": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_ice": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_lightning": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_holy": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air').",
+    "affinity_dark": "Sure: what the element does to the job; the eight affinities agree with the FAQ's monster weaknesses and absorptions (it calls wind 'Air')."
   },
   "characters": {
     "name": "Empty where name_entry is 2 (Cid) on an entry other than Cid's: from entry 48 on, faces show other people, so 2 only fills the field. Their names may come from missions or formations.",
@@ -82,9 +94,9 @@
     "rank": "Sure: the rank the game shows (equal to the FAQ for 293 of 300 quests).",
     "group": "ffta2-editor: quest group; 0 on 411 missions.",
     "regions": "Where the mission is offered (names from ffta2-editor). bit_0 is set on most missions that are not trials; story? on the story missions.",
-    "story_progress": "The story progress from which the mission is offered? (ffta2-editor: story requirement)",
-    "flag": "A story flag the mission needs (ffta2-editor: flag requirement).",
-    "requirement_index": "ffta2-editor: an unknown requirement, with requirement_value.",
+    "story_progress": "Sure: the story point from which the mission is offered: 20 at the start, 70 after Stranger in the Woods, 130 after A Paw Full of Feathers, 160 after The Yellow Wings, 220 after You Say Tomato, 340 after Wanted: Gilmunto, 380 after Now That's a Fire! (the FAQ's 'Appears').",
+    "flag": "A story flag that must be set. 14: the game was completed and the save reloaded (all 7 such quests of the FAQ are post-game); 140: Bonga Bugle - Silversun done. Job requirements use the same flags: 644 to 661 and 1884 to 1888 are set by the job quests (644 To Be a Fighter, 652 The Nu Mou Nobles, 1888 Geomancer's Way - Mist).",
+    "requirement_index": "A counter of the game, and requirement_value the value it must reach: 489 counts the Seal quests (The Moon Seal needs 1, The Sun Seal 2, The Stone With No Name 3).",
     "requirement_value": "See requirement_index.",
     "information_fee": "Sure: the fee is this x 100 gil (FAQ: 200 Gil for 2).",
     "days": "Sure for most: the days the game shows (FAQ agrees for 267 quests).",
@@ -105,7 +117,10 @@
     "reward_aptitude": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
     "reward_teamwork": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
     "reward_adaptability": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
-    "reward_exp": "60 on most missions: experience for the units that fought? The FAQ does not list it."
+    "reward_exp": "60 on most missions: experience for the units that fought? The FAQ does not list it.",
+    "month": "Sure: the month in which the mission is offered (the FAQ's 'during the month of', 294 of 300).",
+    "day": "0 on all 512 missions: unused.",
+    "required_ability": "Sure: an ability a unit must have mastered (FAQ: 'having Adelle master the ... ability'; 6 of 7, the 7th named differently)."
   },
   "battles": {
     "x02": "3 on 186 battles, 1 on 113, 2, 0: unknown.",
