@@ -19,17 +19,17 @@ JOB_SIZE, REQUIREMENT_SIZE = 72, 12
 NAME_TABLE, DESCRIPTION_TABLE, RACE_NAME_TABLE, RACE_NAME_FIRST = 1, 38, 9, 91
 CLAN_RACES = 7   # Hume to Gria: race N is named by entry 91 + N of strings/09
 
-JOB = '<HHhhhhBBBBBBB14B8BBBBBBBBBBBB8BBBBBBBB5s'
+JOB = '<HHhhhhBBBBBBB14B8BBBBBBBBBBBBB6bBBBBBBBB5s'
 STATS = ['hp', 'mp', 'speed', 'attack', 'defense', 'magic_power', 'magic_resistance']
 ELEMENTS = items.ELEMENTS[1:]
 AFFINITY = ['weak', 'normal', 'half', 'null', 'absorb']
 MOVE_TYPES = ['none', 'grounded', 'flying', 'teleport']
-WATER = ['none', 'cannot_enter', 'stands_in', 'stands_on', 'floats_over', 'dummy']
+WATER = ['none', 'cannot_enter', 'stands_in', 'stands_on', 'floats_over', 'galmia_shoes']
 GENDERS = ['male', 'female', 'none']
-FLAGS = {2: 'can_change_jobs', 3: 'undead', 5: 'unit?', 6: 'can_always_use_items', 7: 'cannot_attack'}
-# Fields named by offset are left out when they are 0.
-UNKNOWN = ['x2a', 'x2b', 'x2c', 'x2f', 'x31', 'x32', 'x34', 'x35', 'x36', 'x37', 'x38', 'x39', 'x3a', 'x3b', 'x3c',
-           'x3d', 'x3e']
+FLAGS = {2: 'can_change_jobs', 3: 'undead', 4: 'battle_object', 5: 'full_unit', 6: 'can_always_use_items', 7: 'cannot_attack'}
+# Left out when they are 0. effect_N_x/y: where spell effects attach to the unit (signed).
+UNKNOWN = ['x2a', 'x2b', 'x2c', 'x2f', 'voice', 'size', 'x34', 'effect_1_x', 'effect_1_y', 'effect_2_x', 'effect_2_y',
+           'effect_3_x', 'effect_3_y', 'x3b', 'x3c', 'x3d', 'dialogue_role']
 
 
 def _named(table, value):

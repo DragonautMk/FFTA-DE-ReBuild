@@ -64,29 +64,42 @@ keep everything else so that nothing is lost:
   versions for status effects. `pieces` are the rectangles the DS draws, `boxes` the part of each cell a
   frame uses.
 - **Animations.** An action has `front` and `back`, mirrored for the other two directions as in FFTA, and
-  `front_2`, `back_2` and so on for further layers. A step has `frame`, `time` in sixtieths of a second and
-  `flip`. Fields not understood yet are named after their place in the 16-byte step (`x00`, `flags`, `x04`,
-  `x08`, `x0a`, `x0c`, `x0e`); a missing one is 0. Action numbers are FFTA2's, not FFTA's.
+  `front_2`, `back_2` and so on for further layers. A step has `frame`, `time` in sixtieths of a second,
+  `flip` (`x`, `y`), `op`, `flags`, `at` (an offset in pixels), `palette`, `depth` and `event`; a missing one is 0.
+  After the decompilation: `op` 1 shows `frame` (the other ops keep the frame shown), 5 only changes the
+  palette, 6 hides the layer for the step, 8 sends `event` to the battle (0 and 2 the weapon's effect, sound
+  and the arrow's release, 11 and 16 sounds: FFTA's hit signals); `flags` bit 0 draws the layer, bits 1 and 2
+  flip it; `x0e` is never read. `values` per view give `alpha` (drawn as (31 - alpha) / 31) and `texture`
+  (0 A3I5, 1 A5I3, 2 256 colours); `header` is not read by the game. Action numbers are FFTA2's, not FFTA's.
 - **Portraits.** FFTA2 keeps a face as a packed texture plus rectangles that put it together; the PNG is
   the face put together, and `pieces` keep the `source` and `target` rectangles (`x`, `y` up from the
-  bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47.
+  bottom, width, height). Most faces use more than 200 of their 256 colours, where FFTA allows 47. The file's
+  head (palette size, texture format 2: 256 colours) is kept as `header` only where it differs, `rest` is the
+  padding after the palette.
 - **Maps.** The picture is put together from `pieces` (`target` and `source` rectangles); pieces marked `fx`
   are left out. A piece stands on a `panel` (`x`, `y`) at a `height`, mostly the panel's own (walls and
   cliffs belong to a lower one); pieces without a panel are drawn over everything. The file is one list
   for the whole map from front to back, by depth (`x + y`) and then by group (checked on all 89 maps), so
   the picture is drawn in reverse. A `group` (byte 6) gathers pieces that the game can switch or animate:
-  on Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group. `b50`
-  is the same for all pieces of a group; what it means is not known. Two groups that cover exactly the
+  on Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group; event and
+  battle-script commands hide and show groups (decomp: visibility groups 0 to 63). `texture` (byte 50) is the
+  texture descriptor a piece uses, the same for all pieces of a group. Two groups that cover exactly the
   same rectangles are `alternatives` (on 8 maps): the game shows one of them, here the wells, so the
   picture leaves the other out. The higher group is taken as shown, which is only checked on Adventurer's
   Rest; `ANIM` holds no start state for them, so it is likely set by the battle's script. `animations`
-  (the `ANIM` section, on 45 maps) list per group its `kind` (3 loops by itself, such as water or cheering
-  spectators; 1 is played by events, such as a door opening), the number of `frames`, `ticks` per frame
-  (taken as 1/60 s) and per piece its texture spot in each frame; `b04` differs between neighbouring
-  spectators and is likely a start offset. The picture shows frame 1.
+  (the `ANIM` section, on 45 maps) list per group its `kind` (bit 0 runs from the start, bit 1 loops: 3 loops
+  by itself, such as water or cheering spectators; 1 runs once and holds its last frame, and events start it
+  again, such as a door opening), the number of `frames`, `ticks` per frame (taken as 1/60 s), the `delay`
+  before the first frame (it differs between neighbouring spectators) and per piece its texture spot in each
+  frame: an animation only moves the texture spots. The picture shows frame 1.
   `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
-  panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
-  is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
+  panel: they are byte 0 of the 12-byte panels. The other bytes are kept as `panel_bytes`; after the
+  decompilation, byte 1 (one less on 603 panels, slopes or steps) is never read; byte 2 bits 2 to 5 move units
+  next to the panel in depth; bytes 4 to 7 are one 32-bit set of panel flags: bits 0, 2 and 3 off the field
+  (2 and 3 cannot be chosen), bits 1, 4 and 9 block movement by movement type, bit 6 (with 7 and 8) a slope,
+  bit 13 shading for a unit on it, bits 16 to 19 the ground some abilities need (the nearest to FFTA's ground
+  types), bit 31 (byte 7 = 128) no panel; bytes 8 and 9 sort the cursor and highlight in depth; bytes 3, 10
+  and 11 are never read. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
   height `h` is at `(512 + 16(x - y), 256 - 8h + 8(x + y))` in map coordinates, where `position` is the
   picture's top left: the pieces of each panel start there. Map numbers are the game's (`3006` is Adventurer's Rest).
@@ -96,8 +109,9 @@ keep everything else so that nothing is lost:
   pages of a message and `{wait}{clear}` ends it. `{choice:N}` starts answers, each ended by `{option}` (N / 16 + 2 answers; N % 16 the default one);
   `{insert:N}` puts in a name or number, `{icon:N}` a button or element icon, `{hold}` leaves the box until
   the game closes it, `{skip:N}` moves N pixels right. What each `insert` and `icon` number shows was read
-  from the texts that use them. Commands not understood yet are written by number: `{ce:N}` (0 to 3, at the
-  start of a page in dialogue: maybe the speaker's expression) and `{c6:ff}` (three times, in a diary).
+  from the texts that use them. After the decompilation, `{sound:N}` (0 to 3, at the start of a page in
+  dialogue) plays one of four sounds and silences the typing sound for the page, and `{pause:N}` waits N
+  frames (three times, in a diary).
   **[`ffta2/opcodes.json`](ffta2/opcodes.json)** lists every code in braces with its byte, how its value is
   written, how often it is used and a comment, and what each `insert` and `icon` value shows (a `?` marks a
   guess). The reader, the writer and the viewer all take the codes from it, and `data/texts.json` carries a copy
@@ -181,7 +195,15 @@ keep everything else so that nothing is lost:
   `event_before` (`text/<lang>/events/NNNN.json`) is the victory condition. A battle's `law` is an entry of
   `strings/14`. Rank, fee, days, AP, clan points, gil, items, talents, quest types and laws were checked
   against Devin Morgan's FAQ (see below) and agree for nearly all 300 quests; where they differ is noted in
-  `ffta2/fields.json`. Reading writes both back and compares.
+  `ffta2/fields.json`. Reading writes both back and compares. After the decompilation: `type` 0 is unused, 5
+  a further battle of a `group` (one quest of several battles); `listing_days` are the days a notice stays,
+  `days` the days to finish it once taken, then `retry_delay_days` (not finished) or `repeat_delay_days`
+  (finished) count down: 255 brings it back on its date a year later, 254 never, 253 as soon as its conditions
+  hold again. Every reward item is given (a count of 0 is none), reward 4 only for the bonus condition of
+  `result_flag`; `reward_exp` is experience (100 is a level); `battle_script` is a program of
+  `btscr_all.pak`, `stream` and `music` the battle's music. A battle's units have a `facing`, an `ai` program
+  and `flags` (strong, guest, reserve, clan_member, statuses); the header has 12 `player_places`, 4
+  `spawn_places` and up to 8 map `objects`.
 - **Events:** 966 event scripts of `event/rom/ev_all.pak`, numbered like their dialogue and the missions'
   `event_before`/`event_after`. `data/events/NNNN.json` lists each command (offset, name, operand bytes) and
   keeps the bytes between them, so the file is rebuilt exactly; the 185 commands with their lengths and
@@ -204,7 +226,12 @@ keep everything else so that nothing is lost:
   animation `flinch_glee` and `script` (a battle script); the races and `slot` of abilities (where a unit keeps
   its AP); and the missions' conditions, save operations, `dispatch` and the `in_report` region bit.
   `reward_4_flag` is now `result_flag`, `animation.x0c` `result_animation` and `animation.target_state`
-  `script`. A job's unlock flag links to the mission that sets it.
+  `script`. A job's unlock flag links to the mission that sets it. A second pass named most of the rest:
+  missions `x0d` (`listing_days`), `info_x02` (`battle_script`), x24 to x2c, x2e, x30 to x32, x62 and x63;
+  battles `x02`, places 12 to 15, x24 to x43, the units' x06 to x0d, `faction` (`flags`) and `x3b`
+  (`flags_2`); jobs x31, x32, x35 to x3a, x3e and flag bits 4 and 5; the guessed ability flags; the items'
+  Doublehand and Monkey Grip flags; the animation steps; the maps' `b50` and `b04`; the text codes `{ce}` and
+  `{c6}`. The converter now keeps the frame shown through steps of other ops.
 - **Unsure fields.** What is known about a field and the best guess are noted in
   [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
   is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields
@@ -282,12 +309,15 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   If `data/quest-report.png` exists (a picture of the game's report, 20 by 20 places; not read from the ROM
   and not shipped), it is shown to the right with the same highlights and hover on top.
 - **Battles** are named by their missions; a click shows where the clan starts and a table of the units with
-  their names, jobs, levels, places, abilities, reaction and passive, and items. FFTA's `missions.json` and
+  their names, jobs, levels, places and facing, abilities, reaction and passive, items, flags and AI program,
+  with the spawn places and map objects. FFTA's `missions.json` and
   `battles.json` open too.
 - **Events** lists the event scripts, of missions or not, and those that set story points or write flags; the
   table shows the missions, commands, flags written and tested, story points and battles. A click shows the
   missions it belongs to, the flags it writes with the missions that need them, the dialogue as text boxes,
-  and the commands with their operands (hover the bytes for the operand layout).
+  and the commands with their operands (hover the bytes for the operand layout). Above the list, a folded
+  command reference gives the 185 commands with their operands and how often and in how many events each is
+  used; a click on a command lists the events that use it, and a command in a script opens its row.
 - **Characters** lists named characters and looks without a name; the table shows portrait, job, gender,
   sprite, portrait number and voice; a click shows the character's own job name and description and the
   jobs it unlocks. FFTA's `characters.json` opens too.
@@ -321,28 +351,24 @@ through a local web server, or for `file://` addresses when started with `--allo
 
 ## To do
 
-- **Converter** (`convert.py`): hit signals, lying poses and water sprites for units; portraits (47 colours,
+- **Converter** (`convert.py`): hit signals (the steps' `event`) and offsets (`at`), lying poses and water sprites for units; portraits (47 colours,
   64x104, facing the other way) and maps (two layers, 638 squares, 6 palettes, ground types).
 - **Names of FFTA2's actions:** the ability data links abilities to the unit action they play
   (`unitAnimation` in Rurusachi's ffta2-editor), which would name them; it needs FFTA2's ability data and texts.
-- **Panel bytes in the viewer**, to find out what the unknown ones mean:
-  - a selector that shows one panel byte (b01 to b09) on the map and in the table instead of the height;
-  - a bit mode for the bytes that look like flags (b02, b04, b08, b09): panels where one chosen bit is set;
-  - b08 and b09 drawn as lines on the sides of the panel, in case they are walls or edges per direction;
-  - all 12 bytes of the panel under the mouse;
-  - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
-    Adventurer's Rest.
+- **Panel flags in the viewer:** show the panel flags (bytes 4 to 7: off the field, blocked, slope, ground for
+  abilities) on the map instead of the height, and compare bits 16 to 19 with FFTA's `ground` on maps that exist
+  in both games, such as Adventurer's Rest.
 - **Layers:** keep the pieces moved by hand, and pass the two layers to the converter.
 - **Events:** which groups a battle shows at the start and when doors open, and the units events place and
   move, are in the event commands; the battle scripts (`event/rom/btscr_all.pak`, ScriptVm programs) are not
   read yet.
 - **Texts:** who speaks each line of an event, and in which order, is in the message commands of the event
-  scripts: with them, an event can be shown as a conversation with portraits, or as a flow. `{ce:N}` may then
-  turn out to be the portrait's expression.
+  scripts: with them, an event can be shown as a conversation with portraits, or as a flow.
 - **Quest links:** story points set by scenes that no mission names (74 of the FAQ's prerequisites); following
   scene transitions would find them.
-- **Not read yet:** game data (rumors, notices, loot, laws, bazaar), battle scripts, music; the map sections TEX,
-  PLTT, BACK and CLIP and the FX pieces.
+- **Not read yet:** game data (rumors, notices, loot and stock records, laws, bazaar, auction, the menu entries
+  of sysdata 14), battle scripts and AI programs, music; the map sections TEX, PLTT, BACK (weather and
+  backdrop) and CLIP and the FX pieces.
 
 ## Credits
 

@@ -64,7 +64,7 @@ def animations(data):
             raise ValueError('ANIM entry at %d: record size %d for %d frames' % (offset, size, frames))
         entry = {'group': group, 'kind': kind, 'frames': frames, 'ticks': ticks}
         if b04:
-            entry['b04'] = b04
+            entry['delay'] = b04
         entry['parts'] = []
         for k in range(pieces):
             p = offset + 12 + size * k
@@ -81,7 +81,7 @@ def animation_bytes(entries):
     offsets = []
     for e in entries:
         frames = e['frames']
-        body = struct.pack('<BBHHH', e['group'], frames, e['ticks'], e.get('b04', 0), len(e['parts']))
+        body = struct.pack('<BBHHH', e['group'], frames, e['ticks'], e.get('delay', 0), len(e['parts']))
         body += struct.pack('<III', 4 + 4 * frames, e['kind'], 20)
         for part in e['parts']:
             body += struct.pack('<I', part[0]) + b''.join(struct.pack('<HH', *xy) for xy in part[1:])
@@ -118,7 +118,7 @@ class Part:
         value = {'target': list(target), 'source': list(source)}
         if self.panel:
             value.update(panel=list(self.panel), height=self.height)
-        value.update(group=self.group, b50=self.b50)
+        value.update(group=self.group, texture=self.b50)
         if self.alpha != 31:
             value['alpha'] = self.alpha
         if self.fx:

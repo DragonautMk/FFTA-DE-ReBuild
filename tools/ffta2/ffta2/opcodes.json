@@ -60,13 +60,13 @@
       "byte": "cd", "value": "decimal", "uses": 16,
       "comment": "Move this many pixels to the right, to line up columns. Only in the German, Spanish and French lists of clan skills (strings/45). FFTA's {skip}."
     },
-    "ce": {
-      "byte": "ce", "value": "hex", "uses": 7374,
-      "comment": "Not known. Values 0 to 3, nearly always at the start of a page of event dialogue (1,216 at the start of a line, 601 right after {more}{clear}, 2 elsewhere), and changing with the mood of the line: the speaker's expression?"
+    "sound": {
+      "byte": "ce", "value": "decimal", "uses": 7374,
+      "comment": "Plays sound effect 17 + N when the letter before it shows, and turns off the typing sound for the page (decomp: code 14, Sound_PlayMenuEffect). Values 0 to 3, nearly always at the start of a page of event dialogue, changing with the mood of the line: four mood sounds. Which sounds they are is not known."
     },
-    "c6": {
-      "byte": "c6", "value": "hex", "uses": 12,
-      "comment": "Not known. Only {c6:ff}, at the end of three diary lines of event 0153 (each language): a pause or an effect?"
+    "pause": {
+      "byte": "c6", "value": "decimal", "uses": 12,
+      "comment": "Waits N frames after the letter before it shows (decomp: code 6). Only {pause:255} (about 4 seconds), at the end of three diary lines of event 0153 (each language)."
     },
     "lbrace": {
       "byte": "8a", "shows": "{", "uses": 4,

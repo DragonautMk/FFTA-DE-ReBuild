@@ -81,6 +81,11 @@
   .report .qt3 { background: #3b6a8a; } .report .qt4 { background: #3b8a5a; } .report .qt5 { background: #5a5a8a; }
   .report .qt6 { background: #4a7a7a; } .report .qt7 { background: #8a5a3b; } .report .qt9 { background: #3b7a3b; } .report .qt10 { background: #a03030; }
   .report .grid:not(.over) { position: relative; }
+  .report details.commands { margin-bottom: 8px; }
+  .report details.commands summary { cursor: pointer; color: var(--hi); }
+  .report details.commands p { max-width: 70em; }
+  .report details.commands table { max-height: 24em; display: block; overflow-y: auto; }
+  .report tr.hit td { background: #4a4020; }
   .report svg.lines { position: absolute; left: 0; top: 0; pointer-events: none; }
   .report svg.lines line { stroke: #d8e4f0; stroke-width: 2; stroke-linecap: round; opacity: .75; }
   .report .picked { outline: 3px solid #fff; z-index: 1; }
@@ -134,7 +139,6 @@
           <button class="prev">&lt; Step</button>
           <button class="next">Step &gt;</button>
           <label>Speed <select class="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
-          <label class="ffta2only"><input type="checkbox" class="offset"> Use x0c, x0e as offset</label>
         </div>
         <canvas class="stage"></canvas>
         <div class="info"></div>
@@ -300,17 +304,22 @@ function layersOf(action, base) {
   return ['', '_2', '_3'].map(s => base + s).filter(k => Array.isArray(action[k])).map(k => ({ name: k, steps: action[k] }));
 }
 
-function stateAt(steps, t, useOffset) {
+// FFTA2 steps have an op: only op 1 loads a frame; offset, flip and whether the layer is drawn are per step.
+function stateAt(steps, t) {
   const s = { frame: null, at: [0, 0], flip: '', hide: false, sheet: null, step: -1, start: 0 };
   let start = 0;
   for (let i = 0; i < steps.length; i++) {
     if (start > t && i > 0) break;
     const st = steps[i];
-    if ('frame' in st) { s.frame = st.frame; s.flip = st.flip || ''; s.sheet = st.sheet || null; s.hide = false; }
-    if (st.at) s.at = st.at;
-    if (useOffset) s.at = [st.x0c || 0, st.x0e || 0];
-    if (st.turn) s.flip = st.turn;
-    if (st.hide) s.hide = true;
+    if ('op' in st) {
+      if (st.op === 1) { s.frame = st.frame; s.sheet = st.sheet || null; }
+      s.flip = st.flip || ''; s.at = st.at || [0, 0]; s.hide = st.op === 6 || !(st.flags & 1);
+    } else {
+      if ('frame' in st) { s.frame = st.frame; s.flip = st.flip || ''; s.sheet = st.sheet || null; s.hide = false; }
+      if (st.at) s.at = st.at;
+      if (st.turn) s.flip = st.turn;
+      if (st.hide) s.hide = true;
+    }
     s.step = i; s.start = start;
     start += st.time || 1;
   }
@@ -608,7 +617,7 @@ class Pane {
     this.q('.folder').addEventListener('change', e => this.open(folderFromFiles(e.target.files)));
     this.q('.filter').addEventListener('input', () => this.fillList());
     this.q('.list').addEventListener('change', () => this.select(this.q('.list').value));
-    for (const c of ['.action', '.view', '.offset']) this.q(c).addEventListener('change', () => { this.t = 0; this.drawSteps(); });
+    for (const c of ['.action', '.view']) this.q(c).addEventListener('change', () => { this.t = 0; this.drawSteps(); });
     this.q('.palette').addEventListener('change', () => { this.painted = new Map(); this.drawSheet(); });
     this.q('.zoom').addEventListener('change', () => { this.sizeStage(); this.drawSheet(); });
     this.q('.play').addEventListener('click', () => { this.playing = !this.playing; this.q('.play').textContent = this.playing ? 'Pause' : 'Play'; });
@@ -985,6 +994,35 @@ class Pane {
     return this.missionUnlocks[n] || [];
   }
 
+  // Above the events: the 185 event commands as a reference, folded unless opened.
+  drawCommands(box) {
+    const uses = this.eventData.command_uses || {}, find = this.q('.text-find').value;
+    const rows = Object.entries(this.eventOpcodes).map(([op, c]) => {
+      const [count, events] = uses[c.name] || [0, 0];
+      return `<tr data-cmd="${esc(c.name)}"${find === c.name ? ' class="hit"' : ''}><td class="n">0x${op}</td><td><a class="goto" data-find="${esc(c.name)}">${esc(c.name)}</a></td>`
+        + `<td class="n">${c.length}</td><td>${esc(c.operands || '')}</td><td>${esc(c.flow || '')}</td><td class="n">${count}</td><td class="n">${events}</td></tr>`;
+    }).join('');
+    box.innerHTML = `<details class="commands"${this.commandsOpen ? ' open' : ''}><summary>Command reference: the ${Object.keys(this.eventOpcodes).length} event commands</summary>`
+      + `<p class="k">The event scripts are a reference to look things up in, not to read like a story: an event has hundreds of commands that place and move units, `
+      + `move the view, wait, play sounds and open message windows, and the flags and story points it writes are summed up in its detail. The commands, their `
+      + `lengths and operands are those of itsporkchopper's FFTA2 decompilation (ffta2/event_opcodes.json): a command is a 16-bit opcode and operands, [n] is the `
+      + `byte offset in the command. Click a command to list the events that use it (Find); in an event's script, a click on a command shows it here.</p>`
+      + `<table class="units"><tr><th>op</th><th>command</th><th>bytes</th><th>operands</th><th>flow</th><th>uses</th><th>events</th></tr>${rows}</table></details>`;
+    const details = box.querySelector('details');
+    details.addEventListener('toggle', () => { this.commandsOpen = details.open; });
+    for (const a of box.querySelectorAll('[data-find]')) a.addEventListener('click', () => { this.q('.text-find').value = a.dataset.find; this.drawTable(); });
+  }
+
+  showCommand(name) {
+    this.commandsOpen = true;
+    const box = this.q('.report'), details = box.querySelector('details');
+    if (!details) return;
+    details.open = true;
+    for (const tr of box.querySelectorAll('tr.hit')) tr.classList.remove('hit');
+    const row = [...box.querySelectorAll('tr[data-cmd]')].find(tr => tr.dataset.cmd === name);
+    if (row) { row.classList.add('hit'); row.scrollIntoView({ block: 'center' }); }
+  }
+
   // The missions whose on_success sets a save flag, as links (FFTA2).
   flagSetters(flag) {
     const missions = this.missionData && this.missionData.missions;
@@ -1004,6 +1042,7 @@ class Pane {
   // The Quest Report: missions with a report place on its grid of 20 by 20, coloured by quest type.
   drawReport() {
     const box = this.q('.report');
+    if (this.kind === 'events' && this.eventData) return this.drawCommands(box);
     if (this.kind !== 'missions' || !this.ffta2 || !this.missionData) { box.innerHTML = ''; return; }
     const missions = this.missionData.missions, picked = this.table().picked, texts = this.table().texts || {}, pad = v => String(v).padStart(4, '0');
     const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : [];
@@ -1067,6 +1106,7 @@ class Pane {
         + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
     }).join('');
     for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
+    for (const a of box.querySelectorAll('a[data-cmd]')) a.addEventListener('click', () => this.showCommand(a.dataset.cmd));
     for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => a.dataset.kind ? this.showRecord(a.dataset.kind, a.dataset.goto) : this.pick(a.dataset.goto));
     const img = box.querySelector('img[data-icon]');
     if (img) this.icon(n).then(url => { if (url) img.src = url; });
@@ -1118,7 +1158,7 @@ class Pane {
       const shown = listing.commands.slice(0, 600), op = name => Object.values(this.eventOpcodes).find(o => o.name === name) || {};
       out.script = `<table class="units"><tr><th>offset</th><th>command</th><th>operands</th></tr>${shown.map(([o, name, args]) => {
         const spec = op(name).operands;
-        return `<tr><td class="n">${o}</td><td>${esc(name)}</td><td>${esc(eventOperands(spec, args).join(', '))} <span class="k" title="${esc(spec || '')}">${args}</span></td></tr>`; }).join('')}</table>`
+        return `<tr><td class="n">${o}</td><td><a class="goto" data-cmd="${esc(name)}">${esc(name)}</a></td><td>${esc(eventOperands(spec, args).join(', '))} <span class="k" title="${esc(spec || '')}">${args}</span></td></tr>`; }).join('')}</table>`
         + (listing.commands.length > shown.length ? k(`first ${shown.length} of ${listing.commands.length} commands`) : '') + ` ${k(`data/events/${n}.json`)}`;
     }
     return out;
@@ -1186,12 +1226,14 @@ class Pane {
     if (b.law !== undefined) out.law = `${esc(((texts.laws || {})[pad(b.law)] || '').replace(/\{[^}]*\}\s*/g, ''))} ${k('strings/14 #' + b.law)}`;
     if (b.missions) out.missions = b.missions.map(m => `${esc((texts.missions || {})[pad(m)] || '')} ${k('#' + m)}`).join('<br>') || 'none';
     if (b.player_places) out.player_places = b.player_places.map(p => p ? p.join(',') : '-').join(' ') || 'none';
+    if (b.spawn_places) out.spawn_places = b.spawn_places.map(p => p ? p.join(',') : '-').join(' ');
+    if (b.objects) out.objects = b.objects.map(o => o.kind ? `${k('kind')} ${o.kind} ${k('at')} ${o.x},${o.y} ${k('value')} ${o.value}` : '-').join('<br>');
     const unitName = u => u.character ? this.refName('character', u.character) : u.name ? `${esc(u.name)} <span class="k">name ${u.name_entry}</span>` : '';
-    out.units = `<table class="units"><tr>${['', 'name', 'job', 'level', 'place', 'abilities', 'second set', 'reaction / passive', 'items', 'faction'].map(h => `<th>${h}</th>`).join('')}</tr>`
+    out.units = `<table class="units"><tr>${['', 'name', 'job', 'level', 'place', 'abilities', 'second set', 'reaction / passive', 'items', 'flags', 'AI'].map(h => `<th>${h}</th>`).join('')}</tr>`
       + b.units.map((u, i) => `<tr><td>${i}</td><td>${unitName(u)}</td><td>${u.job ? this.refName('job', u.job) : k('own')}</td>`
-        + `<td>${u.level_min === u.level_max ? u.level_min : u.level_min + '–' + u.level_max}</td><td>${u.x},${u.y}</td>`
+        + `<td>${u.level_min === u.level_max ? u.level_min : u.level_min + '–' + u.level_max}</td><td>${u.x},${u.y} ${k('facing ' + u.facing)}</td>`
         + `<td>${names('ability', u.abilities)}</td><td>${u.second_set ? this.refName('set', u.second_set) + (u.second_abilities.length ? ': ' + names('ability', u.second_abilities) : '') : ''}</td>`
-        + `<td>${[u.reaction, u.passive].filter(Boolean).map(a => this.refName('ability', a)).join(', ')}</td><td>${names('item', u.items)}</td><td>${u.faction}</td></tr>`).join('')
+        + `<td>${[u.reaction, u.passive].filter(Boolean).map(a => this.refName('ability', a)).join(', ')}</td><td>${names('item', u.items)}</td><td>${esc((u.flags || []).concat(u.flags_2 || []).join(', '))}</td><td>${u.ai === 255 ? k('default') : u.ai}</td></tr>`).join('')
       + '</table>';
     return out;
   }
@@ -1516,7 +1558,7 @@ class Pane {
     const current = new Map();
     for (const a of P.anims) {
       if (a.frames < 2 || !mode || (mode === 'loops' && a.kind !== 3)) continue;
-      const f = Math.floor((this.mapT + (a.b04 || 0)) / a.ticks) % a.frames;
+      const f = Math.floor((this.mapT + (a.delay || 0)) / a.ticks) % a.frames;
       for (const part of a.parts) current.set(part[0], part[1 + f]);
     }
     const key = JSON.stringify([...current]);
@@ -1528,7 +1570,7 @@ class Pane {
   async tick(dt) {
     if (this.kind === 'maps') return this.tickMap(dt);
     if (!this.entry || this.kind !== 'sprites') return;
-    const layers = this.layers(), useOffset = this.ffta2 && this.q('.offset').checked;
+    const layers = this.layers();
     const length = Math.max(1, ...layers.map(l => total(l.steps)));
     if (this.playing) this.t = (this.t + dt * 60 / 1000 * Number(this.q('.speed').value)) % length;
     const c = this.q('.stage'), ctx = c.getContext('2d'), z = Number(this.q('.zoom').value);
@@ -1543,7 +1585,7 @@ class Pane {
     if (this.q('.view').value.endsWith('/m')) { ctx.translate(2 * ANCHOR[0], 0); ctx.scale(-1, 1); }
     const now = [];
     for (const l of layers) {
-      const s = stateAt(l.steps, this.t, useOffset);
+      const s = stateAt(l.steps, this.t);
       now.push([l.name, s.step]);
       if (s.hide || s.frame === null) continue;
       const number = s.sheet || this.number, entry = this.entries[number] || this.entry;

@@ -103,20 +103,25 @@ class UnitSprite:
                 continue
             offset = self.nodes[key]
             data = lz10(self.sst, offset + 4)[0]
-            count, value = struct.unpack_from('<Hh', data, 0)
+            count, alpha, texture = struct.unpack_from('<HBB', data, 0)
             steps = []
             for k in range(count):
-                x00, time, x04, flags, frame, x08, x0a, x0c, x0e = struct.unpack_from('<hhhBBhhhh', data, 4 + 16 * k)
+                op, palette, time, depth, flags, frame, event, x, y, x0e = struct.unpack_from('<BBhhBBhhhh', data,
+                                                                                            4 + 16 * k)
                 step = {'frame': frame, 'time': time}
-                if flags & 2:
-                    step['flip'] = 'x'
-                step.update({'x00': x00, 'flags': flags})
-                step.update({k: v for k, v in (('x04', x04), ('x08', x08), ('x0a', x0a), ('x0c', x0c), ('x0e', x0e)) if v})
+                flip = ('x' if flags & 2 else '') + ('y' if flags & 4 else '')
+                if flip:
+                    step['flip'] = flip
+                step.update({'op': op, 'flags': flags})
+                if x or y:
+                    step['at'] = [x, y]
+                step.update({k: v for k, v in (('palette', palette), ('depth', depth), ('event', event), ('x0e', x0e))
+                             if v})
                 steps.append(step)
             action = actions.setdefault('%02d' % (key >> 8), {})
             view = VIEWS.get(key & 0xFF, 'view_%02x' % (key & 0xFF))
             action[view] = steps
             header = self.sst[offset + 2:offset + 4].hex()
-            if value or header != '0300':
-                action.setdefault('values', {})[view] = {'x02': value, 'header': header}
+            if alpha or texture or header != '0300':
+                action.setdefault('values', {})[view] = {'alpha': alpha, 'texture': texture, 'header': header}
         return actions

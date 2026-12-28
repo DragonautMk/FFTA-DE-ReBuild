@@ -371,7 +371,7 @@ def read_events(rom, out, log):
     owners = quest_links.event_missions(found_missions, summaries)
     write_json(out / 'data' / 'events.json', {
         'schema': 'ffta2-events-1', 'opcodes': 'ffta2/event_opcodes.json (copied to data/event_opcodes.json)',
-        'dialogue': 'text/<lang>/events/NNNN.json',
+        'dialogue': 'text/<lang>/events/NNNN.json', 'command_uses': events.command_uses(found),
         'events': {'%04d' % n: dict(s, missions=owners.get(n, [])) for n, s in summaries.items()}})
     write_json(out / 'data' / 'event_opcodes.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'event_opcodes.json').read_text()))
     links = quest_links.quest_links(found_missions, summaries)

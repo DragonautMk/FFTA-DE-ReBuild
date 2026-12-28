@@ -114,9 +114,10 @@ def pack_event(event):
 
 
 def summary(event):
-    """Flags written ([flag, value]) and tested ([flag, wanted]), story points set, missions and battles named."""
+    """Flags written ([flag, value]) and tested ([flag, wanted]), story points set, missions and battles named, and
+    the commands it uses."""
     out = {'commands': len(event['commands']), 'writes_flags': [], 'tests_flags': [], 'story_points': [],
-           'quests': [], 'battles': []}
+           'quests': [], 'battles': [], 'uses': sorted({name for _, name, _ in event['commands']})}
     for _, name, args in event['commands']:
         a = bytes.fromhex(args)
         op = NAMES[name]
@@ -136,6 +137,18 @@ def summary(event):
             v = a[p] | a[p + 1] << 8
             if 0 < v < 512 and v not in out['quests']:
                 out['quests'].append(v)
+    return out
+
+
+def command_uses(found):
+    """{name: [commands in all events, events that use it]} for every opcode."""
+    out = {v['name']: [0, 0] for v in OPCODES.values()}
+    for event in found.values():
+        names = [name for _, name, _ in event['commands']]
+        for name in names:
+            out[name][0] += 1
+        for name in set(names):
+            out[name][1] += 1
     return out
 
 

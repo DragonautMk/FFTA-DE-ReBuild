@@ -125,15 +125,19 @@ def convert_unit(recipe, source, source_actions, colors):
         shadow = ours in shadow_actions
         out = {}
         for view in ('front', 'back'):
-            steps = []
+            steps, current = [], None
             for step in action.get(view, []):
                 if 'frame' not in step:
+                    continue
+                if step.get('op', 1) == 1:   # FFTA2: only op 1 shows a new frame, the others keep it
+                    current = step['frame']
+                if current is None:
                     continue
                 time = step.get('time', 1)
                 if time < 1:   # FFTA needs at least one sixtieth; FFTA2 has steps of none
                     report['dropped_steps'] += 1
                     continue
-                key = (step['frame'], shadow)
+                key = (current, shadow)
                 frames.setdefault(key, len(frames))
                 while time > 0:
                     steps.append({'frame': frames[key], 'at': list(AT), 'time': min(time, 255)})
@@ -146,7 +150,7 @@ def convert_unit(recipe, source, source_actions, colors):
     # Frames: feet of the standing frame on FFTA's row, origin over origin.
     fw, fh = FRAME_SIZE
     standing = resolve(source_actions, recipe['actions'].get('00', '00')) or {}
-    first_frame = next((s['frame'] for s in standing.get('front', []) if 'frame' in s), 0)
+    first_frame = next((s['frame'] for s in standing.get('front', []) if 'frame' in s and s.get('op', 1) == 1), 0)
     keep = lambda v: v and table.get(v - first) != BLACK   # noqa: E731
     dx = ORIGIN[0] - recipe['origin'][0]
     dy = FEET_ROW - feet(source.frame(first_frame), keep)

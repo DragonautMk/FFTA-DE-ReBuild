@@ -116,7 +116,7 @@ class UnitSpriteTest(unittest.TestCase):
 
     def test_animations(self):
         self.assertEqual(synthetic_unit().animations(),
-                         {'01': {'front': [{'frame': 0, 'time': 5, 'flip': 'x', 'x00': 1, 'flags': 3}]}})
+                         {'01': {'front': [{'frame': 0, 'time': 5, 'flip': 'x', 'op': 1, 'flags': 3}]}})
 
 
 class FaceTest(unittest.TestCase):
@@ -178,7 +178,7 @@ class MapTest(unittest.TestCase):
         self.assertEqual(game_map.alternatives(), [])
         self.assertEqual(game_map.picture()[2], bytes([1, 3, 1, 1] * 2))
         front = game_map.parts[1].info()
-        self.assertEqual((front['panel'], front['height'], front['b50'], front['group']), ([1, 1], 2, 6, 19))
+        self.assertEqual((front['panel'], front['height'], front['texture'], front['group']), ([1, 1], 2, 6, 19))
         self.assertNotIn('target_corners', front)
         self.assertNotIn('panel', game_map.parts[0].info())
 
@@ -207,7 +207,7 @@ class MapTest(unittest.TestCase):
         entries = animations(data)
         self.assertEqual(entries[0], {'group': 2, 'kind': 1, 'frames': 2, 'ticks': 10,
                                       'parts': [[3, [0, 8], [16, 8]], [4, [0, 16], [16, 16]]]})
-        self.assertEqual(entries[1], {'group': 5, 'kind': 3, 'frames': 1, 'ticks': 4, 'b04': 7, 'parts': [[9, [32, 0]]]})
+        self.assertEqual(entries[1], {'group': 5, 'kind': 3, 'frames': 1, 'ticks': 4, 'delay': 7, 'parts': [[9, [32, 0]]]})
         self.assertEqual(animation_bytes(entries), data)
 
     def test_control(self):
@@ -220,7 +220,7 @@ class TextTest(unittest.TestCase):
         # "Hi" newline "Al", a page, a choice of two answers, an inserted name, a literal brace, end of message.
         data = bytes([0x09, 0x24, 0xC0, 0, 0x02, 0x27, 0xC3, 0, 0xC1, 0, 0xC7, 18, 0x1A, 0xC8, 0, 0x0F, 0xC8, 0,
                       0xCA, 3, 0x8A, 0xCE, 2, 0xC2, 0, 0xC1, 0])
-        markup = 'Hi\nAl{more}{clear}{choice:18}Y{option}N{option}{insert:3}{lbrace}{ce:02}{wait}{clear}'
+        markup = 'Hi\nAl{more}{clear}{choice:18}Y{option}N{option}{insert:3}{lbrace}{sound:2}{wait}{clear}'
         self.assertEqual(text.decode(data), markup)
         self.assertEqual(text.encode(markup), data)
         # A name ends with 00 instead.
@@ -228,8 +228,8 @@ class TextTest(unittest.TestCase):
         self.assertEqual(text.encode('Su'), bytes([0x14, 0x30, 0]))
         # Named commands keep decimal values; unnamed ones are written by number in hex.
         data = bytes([0xCD, 12, 0x02, 0xC6, 0xFF, 0xC9, 0, 0xC1, 0])
-        self.assertEqual(text.decode(data), '{skip:12}A{c6:ff}{hold}{clear}')
-        self.assertEqual(text.encode('{skip:12}A{c6:ff}{hold}{clear}'), data)
+        self.assertEqual(text.decode(data), '{skip:12}A{pause:255}{hold}{clear}')
+        self.assertEqual(text.encode('{skip:12}A{pause:255}{hold}{clear}'), data)
         self.assertIn(4, text.MEANINGS['icon'])
 
     def test_opcodes_file(self):
@@ -311,7 +311,7 @@ class AbilitiesTest(unittest.TestCase):
                 'weapon': 'none', 'special': 'none', 'area_type': 'none', 'range': 4, 'area': 5, 'height': 1,
                 'menu': 'none', 'x04': 30,
                 'effects': [{'targets': 'all', 'effect': 'hp_damage', 'accuracy': 'normal', 'modifier': 97}],
-                'flags': ['is_magickal', 'bit_23'], 'races': [{'race': 'hume', 'slot': 114}],
+                'flags': ['is_magickal', 'listed_without_stock'], 'races': [{'race': 'hume', 'slot': 114}],
                 'animation': {'visual': 16, 'subtype': 1, 'start': 255, 'unit': 62, 'second': 255, 'until_third': 0,
                               'third': 255, 'until_fourth': 0, 'fourth': 255, 'until_end': 0, 'result_animation': 21,
                               'flinch_glee': 19, 'script': 0, 'x16': 0}}
@@ -356,7 +356,7 @@ class JobsTest(unittest.TestCase):
             soldier['base_' + stat], soldier['growth_' + stat] = 50 + k, k
         soldier.update({'affinity_' + e: 'normal' for e in jobs.ELEMENTS})
         soldier.update({'affinity_ice': 'absorb', 'equip': ['sword', 'shield', 'accessory', 'bit_39'],
-                        'flags': ['can_change_jobs', 'bit_4', 'unit?'], 'portrait': 1, 'enemy_portrait': 2, 'sprite': 0,
+                        'flags': ['can_change_jobs', 'battle_object', 'full_unit'], 'portrait': 1, 'enemy_portrait': 2, 'sprite': 0,
                         'alternate_sprite': 249, 'enemy_sprite': 0, 'enemy_alternate_sprite': -1, 'palette': 0,
                         'enemy_palette': 1, 'top_sprite': 1, 'enemy_top_sprite': 2, 'job_requirement': 1, 'x2a': 20})
         data = jobs.pack_job(soldier)
@@ -389,18 +389,18 @@ class CharactersTest(unittest.TestCase):
 
 class MissionsTest(unittest.TestCase):
     def test_missions_both_ways(self):
-        grounded = {'name': '', 'battle': 10, 'info_x02': 0, 'event_before': 121, 'event_after': 120, 'type': 1,
+        grounded = {'name': '', 'battle': 10, 'battle_script': 0, 'event_before': 121, 'event_after': 120, 'type': 1,
                     'group': 0, 'rank': 21, 'story_progress': 470, 'flag': 0, 'requirement_index': 0,
-                    'requirement_value': 0, 'month': 'skyfrost', 'day': 0, 'required_ability': 0, 'days': 0,
+                    'requirement_value': 0, 'month': 'skyfrost', 'day': 0, 'listing_days': 0, 'required_ability': 0, 'days': 0,
                     'retry_delay_days': 0, 'repeat_delay_days': 254, 'information_fee': 4, 'required_item_1': 3,
                     'required_item_1_count': 1, 'required_item_2': 0, 'required_item_2_count': 0, 'negotiation': 0,
                     'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
-                    'x24': 1, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
+                    'palette_variant': 1, 'result_unlock': 255, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
                     'reward_negotiation': 1, 'reward_aptitude': 0, 'reward_teamwork': 0, 'reward_adaptability': 2,
                     'reward_cp': 42, 'result_flag': 0, 'reward_exp': 60, 'report_order': 290,
                     'on_success_1_flag': 644, 'on_success_1': 0, 'on_success_1_change': 'set', 'on_success_1_value': 0,
                     'on_failure_1_flag': 0, 'on_failure_1': 489, 'on_failure_1_change': 'add', 'on_failure_1_value': 1,
-                    'regions': ['in_report', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
+                    'regions': ['in_report', 'targ', 'retry_on_defeat?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
                                                                         {'item': 585, 'count': 63}],
                     'report': 290, 'report_lines': ['east', 'southwest']}
         info, data = missions.pack_mission(grounded)
@@ -422,13 +422,18 @@ class MissionsTest(unittest.TestCase):
 
     def test_battles_both_ways(self):
         ed = {'name': 'Genius Ed', 'character': 0, 'job': 31, 'level_min': 19, 'level_max': 24, 'name_entry': 2,
-              'x': 4, 'y': 7, 'x0c': 2, 'x0d': 255, 'second_set': 15, 'reaction': 822, 'passive': 863, 'x32': 5,
-              'x33': 10, 'faction': 1, 'abilities': [190, 0, 241], 'second_abilities': [92], 'items': [265, 374],
+              'title_entry': 0, 'help_entry': 0x9503, 'x': 4, 'y': 7, 'facing': 2, 'ai': 255, 'second_set': 15,
+              'reaction': 822, 'passive': 863, 'x32': 5, 'x33': 10, 'flags': ['strong', 'reserve'],
+              'flags_2': ['cannot_fall'], 'abilities': [190, 0, 241], 'second_abilities': [92], 'items': [265, 374],
               'loot': [5, 14, 28, 42, 59, 67]}
-        fight = {'law': 23, 'party_limit': 5, 'player_places': [[1, 6], None, [2, 5]], 'x02': 2, 'units': [ed]}
+        fight = {'law': 23, 'party_limit': 5, 'player_facing': 2, 'player_places': [[1, 6], None, [2, 5]],
+                 'spawn_places': [None, [6, 9]], 'objects': [{'kind': 1, 'x': 3, 'y': 4, 'value': 25}], 'units': [ed]}
         header, units = battles.pack_battle(fight)
         self.assertEqual((len(header), len(units)), (68, 60))
         self.assertEqual(header[4:10], bytes([1, 6, 255, 255, 2, 5]))
+        self.assertEqual(header[0x1c:0x24], bytes([255, 255, 6, 9, 255, 255, 255, 255]))
+        self.assertEqual(header[0x24:0x2c], bytes([1, 3, 4, 25, 0, 0, 0, 0]))
+        self.assertEqual(units[0x3a:0x3c], bytes([0b101, 0b10]))
         found = battles.read_battles([header, units, header[:1] + bytes([2]) + header[2:], units], ['', '', 'Genius Ed'])
         self.assertEqual(found[0], fight)
         self.assertEqual(found[1]['unit_count'], 2)
@@ -440,8 +445,8 @@ class FieldsTest(unittest.TestCase):
         notes = json.loads((Path(jobs.__file__).parent / 'fields.json').read_text())
         self.assertEqual(notes['schema'], 'ffta2-fields-1')
         self.assertIn('job_requirement', notes['jobs'])
-        self.assertIn('flags:unit?', notes['jobs'])
-        self.assertEqual(jobs.FLAGS[5], 'unit?')
+        self.assertIn('flags:full_unit', notes['jobs'])
+        self.assertEqual(jobs.FLAGS[5], 'full_unit')
         for key in notes['jobs']:
             if key.startswith('x'):
                 self.assertIn(key, jobs.UNKNOWN)

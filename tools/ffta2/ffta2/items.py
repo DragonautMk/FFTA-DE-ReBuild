@@ -26,7 +26,7 @@ TYPES = ['none', 'knife', 'sword', 'blade', 'saber', 'knightsword', 'rapier', 'g
          'heavy_armor', 'light_armor', 'robe', 'boots', 'gloves', 'accessory']
 PLACES = ['none', 'hands', 'head', 'body', 'feet', 'arms', 'accessory']
 ELEMENTS = ['none', 'fire', 'wind', 'earth', 'water', 'ice', 'lightning', 'holy', 'dark']
-FLAGS = ['two_hands', 'dual_wield', 'melee_one_hand', 'melee_two_hands', 'sellable', 'limited_stock',
+FLAGS = ['two_hands', 'dual_wield', 'doublehand_ok', 'monkey_grip_ok', 'sellable', 'limited_stock',
          'starts_in_shop', 'bow', 'bladed', 'piercing', 'blunt', 'ranged', 'instrument_or_book', 'female_only']
 LOOT_CATEGORIES = ['none', 'magicite', 'metals', 'skins', 'bones', 'flora', 'timber', 'philtres', 'cloth']
 STATS = ['attack', 'defense', 'magic_power', 'magic_resistance', 'speed', 'evade', 'move', 'jump']

@@ -27,29 +27,34 @@ on_success_1). File 15, the save operations and the conditions are read as itspo
 (ffta2-decomp-public, CC0) documents them (EntryGridCellRecord, MenuEntryDefinition).
 """
 from ffta2 import abilities
-from ffta2.records import Layout, unknown
+from ffta2.records import Layout
 
 SYSDATA = abilities.SYSDATA
 INFO_FILE, DATA_FILE, GRID_FILE = 10, 11, 15
 NAME_TABLE, DESCRIPTION_TABLE, LOCATION_TABLE, REGION_TABLE = 6, 35, 5, 4
 
-INFO = Layout([('battle', 'H'), ('info_x02', 'H'), ('event_before', 'H'), ('event_after', 'H')])
+INFO = Layout([('battle', 'H'), ('battle_script', 'H'), ('event_before', 'H'), ('event_after', 'H')])
 DATA = Layout([
     ('type', 'B'), ('group', 'B'), ('rank', 'B'), ('region_bits', 'B'), ('story_progress', 'H'), ('flag', 'H'),
-    ('requirement_index', 'H'), ('requirement_value', 'B'), ('month', 'B'), ('day', 'B'), ('x0d', 'B'),
+    ('requirement_index', 'H'), ('requirement_value', 'B'), ('month', 'B'), ('day', 'B'), ('listing_days', 'B'),
     ('required_ability', 'H'), ('days', 'B'), ('retry_delay_days', 'B'), ('repeat_delay_days', 'B'),
     ('information_fee', 'B'), ('required_item_1', 'H'), ('required_item_1_count', 'B'), ('x17', 'B'),
     ('required_item_2', 'H'), ('required_item_2_count', 'B'), ('x1b', 'B'),
     ('negotiation', 'B'), ('aptitude', 'B'), ('teamwork', 'B'), ('adaptability', 'B'), ('x20', 'B'),
-    ('location', 'B'), ('map', 'H'), *unknown(0x24, 0x29), ('dispatch', 'B'), *unknown(0x2b, 0x2c),
-    ('quest_type', 'B'), ('x2e', 'B'),
-    ('dispatch_favored_job', 'B'), *unknown(0x30, 0x33),
+    ('location', 'B'), ('map', 'H'), ('palette_variant', 'B'), ('map_effect', 'B'), ('map_effect_sequence', 'B'),
+    ('stream', 'B'), ('music', 'B'), ('unit_slots', 'B'), ('dispatch', 'B'), ('result_message', 'B'),
+    ('result_unlock', 'B'), ('quest_type', 'B'), ('dispatch_scale', 'B'),
+    ('dispatch_favored_job', 'B'), ('dispatch_favored_job_2', 'B'), ('dispatch_second_job', 'B'),
+    ('dispatch_second_job_2', 'B'), ('x33', 'B'),
     *[(f'{when}{suffix}', fmt) for when in ('on_success_1', 'on_success_2', 'on_failure_1', 'on_failure_2')
       for suffix, fmt in (('_flag', 'H'), ('', 'H'), ('_change', 'B'), ('_value', 'B'))],
     ('reward_gil', 'H'), ('reward_ap', 'B'), ('reward_cp', 'B'),
     ('reward_1', 'H'), ('reward_2', 'H'), ('reward_3', 'H'), ('reward_4', 'H'), ('result_flag', 'H'),
     ('reward_negotiation', 'B'), ('reward_aptitude', 'B'), ('reward_teamwork', 'B'), ('reward_adaptability', 'B'),
-    ('reward_exp', 'B'), ('x5f', 'B'), ('report_order', 'H'), *unknown(0x62, 0x63)])
+    ('reward_exp', 'B'), ('x5f', 'B'), ('report_order', 'H'), ('listed_as_one', 'B'), ('dispatch_days', 'B')],
+    optional=('palette_variant', 'map_effect', 'map_effect_sequence', 'stream', 'music', 'unit_slots',
+              'result_message', 'dispatch_scale', 'dispatch_favored_job_2', 'dispatch_second_job',
+              'dispatch_second_job_2', 'listed_as_one', 'dispatch_days'))
 GRID = Layout([('column', 'B'), ('row', 'B'), ('line_bits', 'B'), ('x03', 'B')])
 assert INFO.size == 8 and DATA.size == 100 and GRID.size == 4
 SAVE_OPERATIONS = ('on_success_1', 'on_success_2', 'on_failure_1', 'on_failure_2')
@@ -58,7 +63,7 @@ CHANGES = ['set', 'add', 'subtract', 'change_3']
 LINES = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast']
 GRID_SIZE = 20
 
-REGIONS = ['in_report', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'story?']
+REGIONS = ['in_report', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'retry_on_defeat?']
 MONTHS = ['none', 'blackfrost', 'skyfrost', 'greenfire', 'bloodfire', 'rosefire', 'coppersun', 'goldsun',
           'silversun', 'ashleaf', 'mistleaf', 'emberleaf', 'plumfrost']
 
