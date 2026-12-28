@@ -402,5 +402,13 @@ class FieldsTest(unittest.TestCase):
                 self.assertIn(key.split('.')[1], abilities.ANIMATION_FIELDS)
 
 
+class ViewerTest(unittest.TestCase):
+    def test_table_rows_carry_their_number(self):
+        # A click on a row picks the record by data-n; an empty data-n makes rows unselectable.
+        viewer = (Path(jobs.__file__).parents[1] / 'viewer' / 'index.html').read_text()
+        self.assertIn('<tr data-n="${n}"', viewer)
+        self.assertIn('table.picked = tr.dataset.n', viewer)
+
+
 if __name__ == '__main__':
     unittest.main()

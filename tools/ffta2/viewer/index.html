@@ -834,7 +834,7 @@ class Pane {
     const headNote = c => fieldNotes(this.fields, this.kind, c.key, undefined, true).concat(c.title ? fieldNotes(this.fields, this.kind, c.title.split(':')[0], undefined, true) : []);
     box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => { const notes = headNote(c);
       return `<th data-key="${c.key}" title="${esc([c.title || c.key, ...notes.map(([, t]) => t)].join('\n'))}">${esc(c.label)}${notes.length ? '<span class="q">?</span>' : ''}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('')}</tr></thead><tbody>`
-      + numbers.map(n => `<tr data-n=""${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
+      + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
         + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
       + '</tbody></table>';
     for (const img of box.querySelectorAll('img[data-icon]')) this.icon(img.dataset.icon).then(url => { if (url) img.src = url; });
@@ -842,7 +842,11 @@ class Pane {
       table.sort = [th.dataset.key, sort[0] === th.dataset.key ? -sort[1] : 1];
       this.drawTable();
     });
-    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => { table.picked = tr.dataset.n; this.drawTable(); });
+    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => {
+      table.picked = tr.dataset.n;
+      this.drawTable();
+      this.q('.item-detail').scrollIntoView({ block: 'nearest' });
+    });
     this.drawRecord();
   }
 
