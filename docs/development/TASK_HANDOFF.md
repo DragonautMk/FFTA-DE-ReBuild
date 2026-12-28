@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-CATALOG, user requests catalog publication and conflict checks.
-- Last verified result: API 7 ZIP and Wine tests passed; remote advanced by two index commits.
-- Remaining work: compare catalog mods, publish API support and index entry, verify Pages. CHAR-3 is interrupted.
-- Errors or blockers: API 7 runtime is not in the public game; other mod compatibility needs evidence.
-- Next action: test each catalog mod against Clan Expansion, publish reconciled catalog and monitor workflow.
+- Task: CHAR-3-RACE-TABLE, user requested races after the clan mod.
+- Last verified result: clan catalog published; six pairwise and combined checks ne363a7a passed.
+- Remaining work: validate draft EUR race bank, then implement race authoring and saves.
+- Errors or blockers: current public game 1.4.0 does not support API 7.
+- Next action: test draft bank and original callers before integrating new race IDs.
 - References: CHARACTER_RACE_EXPANSION_TODO.md; asset_pack.md.

@@ -32011,3 +32011,11 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: public preview v0.1.0 has a tested standalone two-file ZIP; GitHub digest 31966bdece3df16f1a8b123d00f58a66fcfdf26412b46541d43c2e4f193351cb matches the local artifact.
 - Evidence: [Release](https://github.com/DragonautMk/ffta-clan-expansion/releases/tag/v0.1.0), `clan-mod-zip-jddfxze6`, `clan-mod-zip-install-7tnmvrn4`.
 - Limits: requires API 7. The public base game and mod index update remain separate.
+
+
+### CHAR-2-CATALOG
+
+- Outcome: completed
+- Verified criteria: catalog API 7 support and Clan Expansion 0.1.0 entry published; GitHub Pages deployment succeeded. All six catalog mods compiled individually and together with Clan Expansion with no reported conflicts.
+- Evidence: catalog commit `617a9ae`, index commit `c9e9d5a`, issue 6, `clan-catalog-all-mods-ne363a7a`.
+- Limits: compilation checks only, using the checked-out versions; combined gameplay and native Windows remain open. The public game does not yet support API 7.
