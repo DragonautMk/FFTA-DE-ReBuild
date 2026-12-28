@@ -506,6 +506,30 @@ fn european_pub_recruit_copies_into_slot_fifty_and_rejects_full_clan() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_story_recruit_guards_check_the_fiftieth_member() {
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_release_pack(&rom);
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    let last = ROSTER + 49 * SLOT_STRIDE + 4;
+    for (start, accept, id) in [
+        (0x080d_6036, 0x080d_6052, 10),
+        (0x080d_60ba, 0x080d_60d8, 9),
+        (0x080d_6150, 0x080d_616e, 4),
+        (0x080d_61d8, 0x080d_61f6, 12),
+        (0x080d_6274, 0x080d_6292, 94),
+    ] {
+        machine.bus.write8(last, id);
+        run_prefix_for(&mut machine, start, 0x080d_5f8e, &[], 700);
+        assert_eq!(machine.cpu.regs[1], 49);
+        machine.bus.write8(last, 0);
+        run_prefix_for(&mut machine, start, accept, &[], 700);
+        assert_eq!(machine.cpu.regs[1], 50);
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_party_layout_reaches_fifty_members() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 

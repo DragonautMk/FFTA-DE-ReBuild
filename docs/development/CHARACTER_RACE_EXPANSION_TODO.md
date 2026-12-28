@@ -91,6 +91,11 @@ development phase. Native Windows remains unverified.
   - [ ] Extend event speakers and post-mission recruits. Those selectors retain
         their original bounds. `data/recruits.json` uses a fixed set of story
         names and the candidate kind distinguishes ordinary and story recruits.
+    - [x] Verify all five original story-recruit duplicate checks against slot 50.
+    - [ ] Authenticate a candidate encoding for qualified authored recruits and
+          connect it to the common initializer. The stock EUR table uses
+          0, 1 and even values 138–158. The story switch at `080D5FCE`
+          handles 150–158, then falls back to the ordinary constructor.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
       Verify load order, collisions, disabled options and missing dependencies.
       Start a new clan from the resulting pack in the original EUR interpreter

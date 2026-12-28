@@ -776,6 +776,15 @@ pub fn build_fifty_party(
     extend_fifty_party_icons(&mut segments, extension)?;
     extend_fifty_party_sprites(&mut segments, extension)?;
 
+    // Story recruit offers each reject a character already in the live clan.
+    for (literal, bound) in [
+        (0xd6090, 0xd604e), (0xd6124, 0xd60d4), (0xd61b4, 0xd616a),
+        (0xd6248, 0xd61f2), (0xd62d0, 0xd628e),
+    ] {
+        segments.push(word(literal, ALIAS_BASE));
+        segments.push(halfword(bound, (NEXT_CLAN_CAPACITY - 1) as u8, 0x29));
+    }
+
     // Rebase the occupancy cursor while keeping r5 on the original game
     // state, where the script saved the destination returned by FindEmpty.
     let mut count = Asm::default();

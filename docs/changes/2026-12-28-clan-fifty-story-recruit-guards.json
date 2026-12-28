@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-story-recruit-guards",
+  "title": "Check all 50 clan slots before offering an original story recruit",
+  "kind": "fixed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Extend duplicate checks on all five story-recruit paths while retaining the original offer and rejection branches."
+  ],
+  "validation": [
+    "Managed char-story-recruit-guard-bbgtvskj passed five EUR slot-50 duplicate and miss paths plus legacy save migration."
+  ],
+  "limitations": [
+    "Qualified authored recruits, event speakers and Windows are open. Existing standalone version 5 packs need to be rebuilt with the added runtime segments."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

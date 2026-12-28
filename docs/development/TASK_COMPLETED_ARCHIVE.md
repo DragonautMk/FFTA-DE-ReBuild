@@ -32146,3 +32146,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: Clan Expansion 50 v0.1.0 is listed on GitHub Pages with the installable mod branch and API 8 metadata.
 - Evidence: DragonautMk/ffta-mods commit 606639350b63fd6a18a4766794625113758c09f2, Index and Pages run 52396258159 passed, live mods.json confirmed.
 - Limits: the published mod requires an API 8 build. Windows and combinations with other catalog mods remain unverified.
+
+### CHAR-1-RECRUIT-GUARD
+
+- Outcome: completed
+- Verified criteria: each of the five EUR story-recruit checks rejects a duplicate in slot 50 and still accepts a clan miss.
+- Evidence: managed unit char-story-recruit-guard-bbgtvskj PASS. Catalog issue 7 closed and the public index retains only the 50-member listing.
+- Limits: controlled interpreter boundaries. Authored recruit selectors and event speakers remain open.

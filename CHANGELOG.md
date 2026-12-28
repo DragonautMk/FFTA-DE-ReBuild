@@ -13,6 +13,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — Give the European clan ordering callers room for 27 members ([record](docs/changes/2026-12-28-clan-ordering-callers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Reserve a separate workspace for fifty clan members ([record](docs/changes/2026-12-28-clan-fifty-workspace.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Verify 50-member saves through the release pack format ([record](docs/changes/2026-12-28-clan-fifty-version-five-disk-save.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — Check all 50 clan slots before offering an original story recruit ([record](docs/changes/2026-12-28-clan-fifty-story-recruit-guards.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Stage larger-clan cartridge updates safely ([record](docs/changes/2026-12-28-clan-fifty-save-transaction.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Prepare generation-bound storage for larger clans ([record](docs/changes/2026-12-28-clan-fifty-save-codec.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Render and navigate the European 50-member Party ([record](docs/changes/2026-12-28-clan-fifty-party.json), [details](docs/changelog/2026-12.md))

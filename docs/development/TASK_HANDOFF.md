@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-PUBLISH completed.
-- Last verified result: v0.1.0 is listed in the public ffta-mods catalog.
-- Remaining work: public API 8 runtime release, Windows verification and catalog compatibility.
-- Errors or blockers: current public runtime v1.4.0 predates API 8.
-- Next action: validate the API 8 desktop release and catalog combinations.
+- Task: CHAR-1-RECRUIT-GUARD completed. The 27-member listing was removed.
+- Last verified result: five EUR story guards and save migration PASS (bbgtvskj).
+- Remaining work: authored recruit selectors, speakers and Windows verification.
+- Errors or blockers: custom candidate encoding needs proof.
+- Next action: trace the common recruit initializer from 080D6422 and verify a distinct candidate range.
 - References: CHARACTER_RACE_EXPANSION_TODO.md.
