@@ -443,7 +443,15 @@ class ViewerTest(unittest.TestCase):
         # A click on a row picks the record by data-n; an empty data-n makes rows unselectable.
         viewer = (Path(jobs.__file__).parents[1] / 'viewer' / 'index.html').read_text()
         self.assertIn('<tr data-n="${n}"', viewer)
-        self.assertIn('table.picked = tr.dataset.n', viewer)
+        self.assertIn('this.pick(tr.dataset.n)', viewer)
+        self.assertIn('this.table().picked = n', viewer)
+
+    def test_report_cells_pick_missions(self):
+        # The Quest Report grid has 400 places; a click on a cell picks its mission like a table row.
+        viewer = (Path(jobs.__file__).parents[1] / 'viewer' / 'index.html').read_text()
+        self.assertIn('new Array(400)', viewer)
+        self.assertIn('cells[m.report - 1] = n', viewer)
+        self.assertIn("c.addEventListener('click', () => this.pick(c.dataset.n))", viewer)
 
 
 if __name__ == '__main__':
