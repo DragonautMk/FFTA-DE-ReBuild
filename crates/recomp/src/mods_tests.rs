@@ -1146,6 +1146,48 @@ fn character_declarations_and_references_require_the_new_api() {
     }
 }
 
+const AUTHORED_RECRUIT: &str = r#"{"schema":"ffta-recruits-1","lists":{"quin":{"01":{"character":"owner:aster","chance":100}}}}"#;
+
+#[test]
+fn qualified_recruits_require_api_nine() {
+    for api in [8, 9] {
+        let manifest = format!("id = \"offer\"\napi = {api}");
+        let folder = folders(&[("mod.toml", &manifest), ("data/recruits.json", AUTHORED_RECRUIT)]);
+        let result = check_new(folder.path());
+        if api == 8 {
+            assert!(result.err().unwrap().contains("needs mod API 9"));
+        } else {
+            assert!(result.is_ok());
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact EUR dataset"]
+fn qualified_recruits_compile_only_with_selected_dependency_characters() {
+    use gba_core::{asset_pack::AssetPack, rom_data::recruit_assets};
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let folder = folders(&[
+        ("owner/mod.toml", "id = \"owner\"\napi = 6"),
+        ("owner/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("offer/mod.toml", "id = \"offer\"\napi = 9\nrequires = [\"owner\"]"),
+        ("offer/data/recruits.json", AUTHORED_RECRUIT),
+        ("unrelated/mod.toml", "id = \"unrelated\"\napi = 9"),
+        ("unrelated/data/recruits.json", AUTHORED_RECRUIT),
+    ]);
+    let compile_folders = |names: &[&str]| {
+        let paths: Vec<_> = names.iter().map(|name| folder.path().join(name)).collect();
+        resolve(&paths).and_then(|resolved| compile(&dataset, resolved))
+    };
+    let compiled = compile_folders(&["offer", "owner"]).unwrap();
+    let pack = AssetPack::decode(&compiled.pack).unwrap();
+    assert_eq!(pack.character_owners().unwrap()[&95].key, "aster");
+    assert_eq!(pack.byte(recruit_assets::SOURCE as usize + 146 * 12 + 2), Some(160));
+    assert!(pack.covers(0x0d_5fd4));
+    assert!(compile_folders(&["offer"]).err().unwrap().contains("needs the mod"));
+    assert!(compile_folders(&["owner", "unrelated"]).err().unwrap().contains("selected mod-id:key"));
+}
+
 #[test]
 #[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
 fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {

@@ -92,10 +92,16 @@ development phase. Native Windows remains unverified.
         their original bounds. `data/recruits.json` uses a fixed set of story
         names and the candidate kind distinguishes ordinary and story recruits.
     - [x] Verify all five original story-recruit duplicate checks against slot 50.
-    - [ ] Authenticate a candidate encoding for qualified authored recruits and
-          connect it to the common initializer. The stock EUR table uses
-          0, 1 and even values 138–158. The story switch at `080D5FCE`
-          handles 150–158, then falls back to the ordinary constructor.
+    - [x] Verify the original recruit constructor call at `080D6422` accepts
+          relocated IDs 95 and 128 with the expected job and level. The stock
+          EUR recruit table uses no candidate kind in 160–193.
+    - [x] Route selected candidate kinds 160–193 to the EUR constructor for
+          enabled IDs 95–128. Controlled tests cover both endpoints, disabled
+          IDs, a duplicate in slot 50, and both original constructor paths.
+    - [x] Compile qualified references in `data/recruits.json` through selected
+          mod dependencies and emit the candidate rows and runtime dispatch
+          together. See the [API 9 change record](../changes/2026-12-28-authored-character-recruit-data.json).
+    - [ ] Verify an actual post-mission offer and acceptance using a compiled mod.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
       Verify load order, collisions, disabled options and missing dependencies.
       Start a new clan from the resulting pack in the original EUR interpreter

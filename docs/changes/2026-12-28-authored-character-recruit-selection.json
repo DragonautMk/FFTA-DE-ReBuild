@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "authored-character-recruit-selection",
+  "title": "Route selected EUR recruit candidates to authored character rows",
+  "kind": "added",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Decode the selected weighted row using a bounded map of authored IDs, reject disabled or duplicate characters and reuse the original constructor and level calculation."
+  ],
+  "validation": [
+    "Managed char-recruit-selection-final-m7odw8p1 passed IDs 95 and 128, slot 50 duplicate refusal, disabled IDs, and original story and ordinary dispatch."
+  ],
+  "limitations": [
+    "Controlled interpreter boundaries with a prototype pack. File format, dependency resolution, actual offers and event speakers remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

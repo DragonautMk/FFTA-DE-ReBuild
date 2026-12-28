@@ -1469,3 +1469,6 @@ new character: fields
 
 # Mod API 8
 # Extends the existing clan_capacity field with the 50-member layout.
+
+# Mod API 9
+# Extends recruit character values with qualified authored character references.

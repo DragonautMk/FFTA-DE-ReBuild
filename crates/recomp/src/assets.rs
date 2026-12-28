@@ -894,7 +894,20 @@ pub fn build(
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
-        parts.push(dataset.recruits().map_err(|e| vec![e]).and_then(|table| table.build(&names, &edits.recruits)));
+        let characters = battle_characters.iter().map(|(name, character)| (name.clone(), character.id)).collect();
+        let recruits = dataset.recruits().map_err(|e| vec![e])
+            .and_then(|table| table.build_with_characters(&names, &edits.recruits, &characters))
+            .and_then(|mut segments| {
+                let ids: Vec<_> = edits.recruits.authored_references()
+                    .filter_map(|(_, _, reference)| characters.get(reference).copied()).collect();
+                if !ids.is_empty() {
+                    let capacity = edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS);
+                    segments.extend(recruit_assets::build_authored_dispatch(&hex(&dataset.rom_sha256), &ids, capacity, &mut extension)
+                        .map_err(|error| vec![error])?);
+                }
+                Ok(segments)
+            });
+        parts.push(recruits);
     }
     if !edits.audio.is_empty() {
         let audio = dataset.audio().map_err(|e| vec![e])?;

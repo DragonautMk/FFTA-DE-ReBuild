@@ -580,10 +580,16 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 |---|---|
 | `name` | Label: the original job or character |
 | `chance` | Out of 100 in an ordinary mission. What the list leaves below 100 is the chance that nobody comes; above 100 is an error |
-| `character` | `none`, or a name of the third and fourth row of the table, such as `eldena` or `ritz` |
+| `character` | `none`, an original recruit name such as `eldena` or `ritz`, or a qualified `mod-id:key` with API 9 |
 | `job` | Job number, 2 to 43. It also decides the race |
 | `level` | Added to the average level of the clan, from -3 to 99 |
 | `abilities` | Two at most, already mastered, by their English names. They must belong to the race of the job |
+
+A qualified recruit uses the selected definition from the same mod or its
+dependency graph. The compiler emits the candidate and the matching EUR
+dispatch together. The original level calculation applies, and the offer
+is suppressed while the same character is in the clan. The candidate must
+omit `job` and `abilities`.
 
 - The export shows how many candidates each list has, from 1 to 26. Their number cannot change: use chance 0 for those you do not want.
 - A new job of another race needs its `abilities` too, even if empty.

@@ -11,6 +11,9 @@ pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -
     if !edits.new_characters.is_empty() || new_characters::battle_references(&edits.battles).next().is_some() {
         namespace_contract(manifest, "new-character")?;
     }
+    if edits.recruits.authored_references().next().is_some() {
+        namespace_contract(manifest, "authored-recruit")?;
+    }
     Ok(())
 }
 
@@ -59,7 +62,8 @@ pub(super) fn inherit(
     owners: &Owners,
     edits: &mut asset_files::FolderEdits,
 ) -> Result<Owners, Vec<String>> {
-    if edits.new_characters.is_empty() && new_characters::battle_references(&edits.battles).next().is_none() {
+    if edits.new_characters.is_empty() && new_characters::battle_references(&edits.battles).next().is_none()
+        && edits.recruits.authored_references().next().is_none() {
         return Ok(Owners::new());
     }
     let needed = dependency_layers(mods, at);
@@ -79,6 +83,12 @@ pub(super) fn inherit(
         .map(|(&id, owner)| (id, owner.clone())).collect();
     if let Some(error) = reference_error(&edits.battles, &allowed) {
         return Err(vec![error]);
+    }
+    let active: BTreeSet<_> = allowed.values().map(new_characters::battle_reference).collect();
+    if let Some((list, number, reference)) = edits.recruits.authored_references()
+        .find(|(_, _, reference)| !active.contains(*reference))
+    {
+        return Err(vec![format!("data/recruits.json {list} {number}: character {reference:?} needs a selected mod-id:key definition from this mod or a required mod")]);
     }
     edits.new_characters = scoped;
     Ok(allowed)

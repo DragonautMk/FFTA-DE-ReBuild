@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "authored-character-recruit-constructor",
+  "title": "Verify the EUR recruit constructor with authored character IDs",
+  "kind": "changed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Exercise the original recruitment call with relocated character rows at IDs 95 and 128. Check that the stock candidate table does not use 160 through 193."
+  ],
+  "validation": [
+    "Managed char-recruit-constructor-08jmbdom passed the controlled constructor test for both IDs, imported job fields and level."
+  ],
+  "limitations": [
+    "The test provides the descriptor directly. Manifest references, weighted selection, duplicate handling for authored characters and event speakers remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

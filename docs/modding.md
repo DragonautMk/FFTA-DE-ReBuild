@@ -569,6 +569,14 @@ Make the Paladin of the `human` list more likely, stronger and already trained, 
 `level` is added to the average of the clan. The chances of a list make 100 at most, and what is missing is the chance that nobody
 comes. The file needs `api = 2`. [Lists and rules](asset_pack.md#recruits).
 
+With `api = 9`, a candidate can reference an added character by its owning
+mod ID and stable key. For example, set `"character": "sky-crew:vaan"` on
+an existing candidate row. If another mod owns the definition, include that
+mod in `requires` or depend on a mod that requires it. The selected files must
+provide the character definition. Leave out `job` and `abilities` because
+the authored recruit uses its own character data.
+
+
 ### The start of a new game
 
 More gil and 20 Potions, in `data/new_game.json`:
@@ -899,7 +907,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 8, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 9, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -934,6 +942,7 @@ the format reference together.
 | 6 | [Additional characters](asset_pack.md#additional-characters) and qualified encounter references |
 | 7 | [27-member clan profiles](#clan-expansion) via `clan_capacity = 27` in `mod.toml` |
 | 8 | [50-member clan profiles](#clan-expansion) via `clan_capacity = 50` in `mod.toml` |
+| 9 | [Qualified authored recruits](#who-may-ask-to-join) in `data/recruits.json` |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,

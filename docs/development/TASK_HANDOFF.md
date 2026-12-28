@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-1-RECRUIT-GUARD completed. The 27-member listing was removed.
-- Last verified result: five EUR story guards and save migration PASS (bbgtvskj).
-- Remaining work: authored recruit selectors, speakers and Windows verification.
-- Errors or blockers: custom candidate encoding needs proof.
-- Next action: trace the common recruit initializer from 080D6422 and verify a distinct candidate range.
+- Task: CHAR-1-RECRUIT-DATA completed.
+- Last verified result: API 9 qualified recruitment compiles with scoped character ownership (lm925bdh).
+- Remaining work: full mission offer and acceptance replay, event speakers, Windows and API 9 catalog support.
+- Errors or blockers: current validation runs controlled EUR boundaries.
+- Next action: replay a mission offer from the compiled qualified recruit pack.
 - References: CHARACTER_RACE_EXPANSION_TODO.md.

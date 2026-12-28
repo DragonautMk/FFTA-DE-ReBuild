@@ -63,6 +63,104 @@ fn characters() -> impl Iterator<Item = (u8, &'static str)> {
     lists().filter(|list| list.0 >= 138).map(|(row, name)| (row as u8, name))
 }
 
+/// The exact EUR recruit table uses no candidate kind in 160 through 193.
+const FIRST_AUTHORED_KIND: u8 = 160;
+const FIRST_AUTHORED_ID: u8 = 95;
+const AUTHORED_COUNT: u8 =
+    super::metadata14::PORTRAIT_SELECTOR_LAST_ID - FIRST_AUTHORED_ID + 1;
+const AUTHORED_DISPATCH: u32 = 0x0d_5fd4;
+pub(crate) const AUTHORED_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (AUTHORED_DISPATCH, 0x0d_5f3c..0x0d_64e0);
+
+/// Route selected authored candidates to the existing story-unit constructor.
+/// Only the enabled character IDs may enter this route.
+#[doc(hidden)]
+pub fn build_authored_dispatch(
+    rom: &str,
+    ids: &[u8],
+    capacity: u32,
+    extension: &mut crate::asset_pack::Extension,
+) -> Result<Vec<Segment>, String> {
+    use crate::ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE};
+    use super::clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY, ROSTER_ALIAS};
+    use super::thumb_asm::{cond, Asm};
+    if rom != crate::ffta_rom::EUROPE_SHA256 {
+        return Err("Authored recruits require the exact European ROM".into());
+    }
+    let base = match capacity {
+        CLAN_SLOTS => CLAN_UNITS,
+        CLAN_CAPACITY | NEXT_CLAN_CAPACITY => ROSTER_ALIAS,
+        _ => return Err(format!("Unsupported clan capacity {capacity}")),
+    };
+    let mut enabled = vec![0; usize::from(AUTHORED_COUNT)];
+    for &id in ids {
+        let index = id.wrapping_sub(FIRST_AUTHORED_ID) as usize;
+        let slot = enabled.get_mut(index).ok_or("Invalid authored recruit ID")?;
+        *slot = id;
+    }
+
+    let mut code = Asm::default();
+    let stock = code.label();
+    let missing = code.label();
+    let scan = code.label();
+    let table = code.data(enabled);
+    code.code(0x4640); // mov r0, r8, the selected row
+    code.ldrb(0, 0, KIND as u16);
+    code.sub(0, FIRST_AUTHORED_KIND);
+    code.cmp(0, AUTHORED_COUNT - 1);
+    code.b_if(cond::HI, stock);
+    code.adr(1, table);
+    code.ldrb_reg(6, 1, 0);
+    code.cmp(6, 0);
+    code.b_if(cond::EQ, missing);
+    code.ldr_word(1, base + 4);
+    code.ldr_word(2, SLOT_STRIDE);
+    code.mov(0, capacity as u8);
+    code.at(scan);
+    code.ldrb(3, 1, 0);
+    code.cmp_reg(3, 6);
+    code.b_if(cond::EQ, missing);
+    code.add3(1, 1, 2);
+    code.sub(0, 1);
+    code.b_if(cond::NE, scan);
+    code.strb(6, 4, 0);
+    code.strb(0, 4, 1);
+    code.strb(0, 4, 2);
+    code.jump(0, 0x080d_63f8);
+    code.at(missing);
+    code.jump(0, 0x080d_5f8e);
+
+    code.at(stock);
+    code.copy(0, 6);
+    code.sub(0, FIRST_OF_STORY);
+    code.cmp(0, 8);
+    let ordinary = code.label();
+    code.b_if(cond::HI, ordinary);
+    code.lsl(0, 0, 2);
+    code.ldr_word(1, 0x080d_5fe8);
+    code.jump(3, 0x080d_5fdc);
+    code.at(ordinary);
+    code.jump(0, 0x080d_62d4);
+
+    let mut segments = Vec::new();
+    let target = 0x0800_0000 + extension.add(&mut segments, code.finish()?)?;
+    let mut entry = Asm::default();
+    entry.jump(1, target);
+    segments.push(Segment { offset: AUTHORED_DISPATCH, bytes: entry.finish()? });
+    Ok(segments)
+}
+
+impl Recruits {
+    pub fn authored_references(&self) -> impl Iterator<Item = (&str, &str, &str)> {
+        self.lists.iter().flat_map(|(list, candidates)| {
+            candidates.iter().filter_map(move |(number, candidate)| {
+                let reference = candidate.character.as_deref().filter(|name| name.contains(':'))?;
+                Some((list.as_str(), number.as_str(), reference))
+            })
+        })
+    }
+}
+
 /// Original rows.
 pub struct Table(Vec<u8>);
 
@@ -106,6 +204,12 @@ impl Table {
     }
 
     pub fn build(&self, names: &Names, edits: &Recruits) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_with_characters(names, edits, &BTreeMap::new())
+    }
+
+    pub fn build_with_characters(
+        &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, u8>,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let mut new = self.0.clone();
         let mut errors = Vec::new();
         for (list, candidates) in &edits.lists {
@@ -122,7 +226,7 @@ impl Table {
                     continue;
                 };
                 let row = start + at - 1;
-                match change(names, self.row(row), edit) {
+                match change(names, self.row(row), edit, characters) {
                     Ok(record) => new[row * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&record),
                     Err(problems) => errors.extend(problems.into_iter().map(|e| format!("{place}: {e}"))),
                 }
@@ -145,7 +249,7 @@ fn known(abilities: &AbilityLists, record: &[u8]) -> Result<Vec<String>, String>
     rows(record).into_iter().map(|row| abilities.label(abilities.race(record[JOB]), record[JOB], row, None)).collect()
 }
 
-fn change(names: &Names, original: &[u8], edit: &Candidate) -> Result<Vec<u8>, Vec<String>> {
+fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_reference: &BTreeMap<String, u8>) -> Result<Vec<u8>, Vec<String>> {
     let lists = names.original;
     let mut errors = Vec::new();
     let mut record = original.to_vec();
@@ -167,6 +271,14 @@ fn change(names: &Names, original: &[u8], edit: &Candidate) -> Result<Vec<u8>, V
         // The original keeps some other number for an ordinary unit.
         Some("none") if characters().all(|character| character.0 != original[KIND]) => {}
         Some("none") => record[KIND] = ORDINARY,
+        Some(name) if name.contains(':') => {
+            match characters_by_reference.get(name).copied() {
+                Some(id) if (FIRST_AUTHORED_ID..FIRST_AUTHORED_ID + AUTHORED_COUNT).contains(&id) => {
+                    record[KIND] = FIRST_AUTHORED_KIND + (id - FIRST_AUTHORED_ID);
+                }
+                _ => errors.push(format!("character {name:?} needs a selected mod-id:key definition")),
+            }
+        }
         Some(name) => match characters().find(|character| character.1 == name) {
             Some((kind, _)) => record[KIND] = kind,
             None => errors.push(format!("character must be one of none, {}", characters().map(|c| c.1).collect::<Vec<_>>().join(", "))),

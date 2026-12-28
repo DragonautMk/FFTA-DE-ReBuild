@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = FIFTY_CLAN_API;
+pub const MOD_API: i64 = AUTHORED_RECRUIT_API;
+pub const AUTHORED_RECRUIT_API: i64 = 9;
 pub const FIFTY_CLAN_API: i64 = 8;
 pub const CLAN_CAPACITY_API: i64 = 7;
 /// Mods written for a lower level no longer work. It only rises when an old format is dropped.
@@ -32,6 +33,7 @@ pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "mod", introduced_api: 1, declaration: "mod.toml id", scope: "global active set", identity: "mod id", collision: "duplicate active ids refused", save: "profiles and mod history" },
     ApiNamespace { id: "new-item", introduced_api: 2, declaration: "data/new_items.json key", scope: "global item number", identity: "number", collision: "fixed ID; independent claims collide", save: "cartridge item number; ownership unknown in legacy saves" },
     ApiNamespace { id: "new-character", introduced_api: 6, declaration: "data/new_characters.json entry", scope: "global story character number", identity: "mod id + stable key", collision: "fixed ID; overrides require the owner", save: "separate profile and byte-bound ownership journal" },
+    ApiNamespace { id: "authored-recruit", introduced_api: AUTHORED_RECRUIT_API, declaration: "data/recruits.json character = mod-id:key", scope: "candidate list and row", identity: "referenced character owner and stable key", collision: "existing candidate merge rules; definition must be selected and scoped to dependencies", save: "existing character ownership journal" },
     ApiNamespace { id: "clan-capacity", introduced_api: CLAN_CAPACITY_API, declaration: "mod.toml clan_capacity = 27 (API 7), 50 (API 8)", scope: "active profile", identity: "roster capacity", collision: "identical requests share one layout; mixed capacities are rejected", save: "separate save family and per-slot layout marker" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
@@ -275,7 +277,7 @@ mod tests {
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
         assert_eq!(ids, BTreeSet::from([
-            "mod", "new-item", "new-character", "clan-capacity", "song", "sample", "effect", "instrument",
+            "mod", "new-item", "new-character", "clan-capacity", "authored-recruit", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
             "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
         ]));

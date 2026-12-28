@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "authored-character-recruit-data",
+  "title": "Compile qualified recruit references in mod API 9",
+  "kind": "added",
+  "platforms": [
+    "Desktop"
+  ],
+  "changes": [
+    "Resolve authored recruits through selected character owners and compile the candidate rows and dispatch together."
+  ],
+  "validation": [
+    "Managed char-recruit-api9-final-lm925bdh passed 63 tests, including qualified compilation, API 9 gating, dependency rejection, EUR selection and legacy save migration. The initial suite identified a missing namespace inventory entry, corrected in the final run."
+  ],
+  "limitations": [
+    "A full post-mission interaction, Windows and event speakers remain open. The public catalog has not been updated to API 9."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

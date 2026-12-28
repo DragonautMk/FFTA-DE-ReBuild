@@ -32153,3 +32153,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: each of the five EUR story-recruit checks rejects a duplicate in slot 50 and still accepts a clan miss.
 - Evidence: managed unit char-story-recruit-guard-bbgtvskj PASS. Catalog issue 7 closed and the public index retains only the 50-member listing.
 - Limits: controlled interpreter boundaries. Authored recruit selectors and event speakers remain open.
+
+### CHAR-1-RECRUIT-CONSTRUCTOR
+
+- Outcome: completed
+- Verified criteria: the original EUR recruit constructor accepts descriptors for relocated IDs 95 and 128, preserving the expected identity, job and level.
+- Evidence: managed unit char-recruit-constructor-08jmbdom PASS. The original recruitment table does not use candidate kinds 160–193.
+- Limits: direct descriptor input. Candidate encoding and references, real offers, event speakers and Windows remain open.
+
+### CHAR-1-RECRUIT-SELECTION
+
+- Outcome: completed
+- Verified criteria: selected EUR candidate rows route to IDs 95 and 128, reject disabled and already present IDs, and preserve stock dispatch branches.
+- Evidence: managed char-recruit-selection-final-m7odw8p1 PASS. The initial test exposed a list ID versus selected row distinction.
+- Limits: controlled pack. Data integration, full mission replay and event speakers remain open.
+
+### CHAR-1-RECRUIT-DATA
+
+- Outcome: completed
+- Verified criteria: API 9 compiles selected qualified recruits into matching candidate and dispatch bytes, with dependency checks.
+- Evidence: managed unit char-recruit-api9-final-lm925bdh PASS.
+- Limits: full mission offer replay, event speakers, Windows and API 9 catalog support remain open.

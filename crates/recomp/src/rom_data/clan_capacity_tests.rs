@@ -530,6 +530,87 @@ fn european_story_recruit_guards_check_the_fiftieth_member() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_recruit_constructor_accepts_relocated_character_ids() {
+    use gba_core::rom_data::{metadata14, recruit_assets};
+    const RECRUIT_CALL: u32 = 0x080d_6422;
+    const RECRUIT_RETURN: u32 = 0x080d_6426;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let source = recruit_assets::SOURCE as usize;
+    let kinds = rom[source..source + 160 * 12].chunks_exact(12).map(|row| row[2]);
+    assert!(kinds.clone().all(|kind| !(160..=193).contains(&kind)));
+    assert!(kinds.clone().any(|kind| kind == 158));
+
+    let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
+    let first = catalog.decoded.records[0].source_bytes();
+    let last = catalog.decoded.records[1].source_bytes();
+    let rows = [(95, first), (128, last)].into_iter().collect();
+    let pack = fifty_pack(&rom, |hash, extension| catalog.decoded.build_relocated(hash, &rows, extension));
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+
+    for (id, row) in [(95, first), (128, last)] {
+        let mut descriptor = [0; 48];
+        descriptor[0] = id;
+        put(&mut machine, DESC, &descriptor);
+        run_prefix_for(&mut machine, RECRUIT_CALL, RECRUIT_RETURN, &[(0, POINTERS), (1, DESC), (2, 17)], 750_000);
+        assert_eq!(machine.bus.read8(POINTERS + 4), id);
+        assert_eq!(machine.bus.read8(POINTERS + 5), row[1]);
+        assert_eq!(machine.bus.read8(POINTERS + 7), row[2]);
+        assert_eq!(machine.bus.read8(POINTERS + 9), 17);
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_weighted_recruit_selection_routes_authored_ids() {
+    use gba_core::rom_data::{metadata14, recruit_assets};
+    const START: u32 = 0x080d_64c6;
+    const NO_OFFER: u32 = 0x080d_5f8e;
+    const STACK: u32 = 0x0300_7c00;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
+    let first = catalog.decoded.records[0].source_bytes();
+    let last = catalog.decoded.records[1].source_bytes();
+    let rows = [(95, first), (128, last)].into_iter().collect();
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = catalog.decoded.build_relocated(hash, &rows, extension)?;
+        segments.extend(recruit_assets::build_authored_dispatch(hash, &[95, 128], 50, extension)?);
+        Ok(segments)
+    });
+    let mut machine = Machine::new(rom);
+    gba_core::rom_data::clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert!(machine.bus.code_changed(0x080d_5f3c));
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    let overflow_id = ROSTER + 49 * SLOT_STRIDE + 4;
+
+    for (kind, id, row) in [(160, 95, first), (193, 128, last)] {
+        put(&mut machine, DESC, &[100, 3, kind, 0]);
+        machine.bus.write32(STACK + 0x30, POINTERS);
+        run_prefix_for(&mut machine, START, 0x080d_6426, &[(8, DESC)], 750_000);
+        assert_eq!(machine.bus.read8(POINTERS + 4), id);
+        assert_eq!(machine.bus.read8(POINTERS + 7), row[2]);
+
+        machine.bus.write8(overflow_id, id);
+        run_prefix_for(&mut machine, START, NO_OFFER, &[(8, DESC)], 10_000);
+        machine.bus.write8(overflow_id, 0);
+    }
+    for (kind, list, original_path) in [
+        (161, 1, NO_OFFER),
+        (150, 150, 0x080d_6010),
+        (1, 1, 0x080d_62d4),
+        (194, 1, 0x080d_62d4),
+    ] {
+        put(&mut machine, DESC, &[100, 3, kind, 0]);
+        run_prefix_for(&mut machine, START, original_path, &[(6, list), (8, DESC)], 10_000);
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_party_layout_reaches_fifty_members() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 

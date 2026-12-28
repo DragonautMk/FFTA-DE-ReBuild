@@ -430,6 +430,7 @@ impl AssetPack {
             .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
             .chain(crate::rom_data::clan_fifty_hooks::CODE_CHANGES)
             .chain(crate::rom_data::clan_roster_assets::CODE_CHANGES)
+            .chain([crate::rom_data::recruit_assets::AUTHORED_CODE_CHANGE])
             .chain(crate::rom_data::race_assets::CODE_CHANGES)
             .filter(|(at, _)| changes(*at))
             .map(|(_, function)| function)
