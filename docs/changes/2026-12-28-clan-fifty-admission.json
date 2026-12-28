@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-admission",
+  "title": "Extend European clan admission to fifty records",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Share the EUR clan admission, count, lookup, average-level and compaction patches between the existing 27-member build and an isolated 50-member trial."
+  ],
+  "validation": [
+    "Managed release unit clan-fifty-admission-6yyxv0sm passed original EUR guest tests for a full 50-member roster, last-slot lookup, compaction and unchanged inventory, plus the 27-member workspace, Flash, roster and Party regression."
+  ],
+  "limitations": [
+    "Experimental admission only: 50-member guest save hooks, menus, full gameplay, Windows and a distributable mod remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

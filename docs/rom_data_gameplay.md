@@ -8457,6 +8457,39 @@ entire backing vector. Any larger format must address those behaviors, guard
 against older runtimes truncating it, and associate additional records with a
 verified logical save generation before it can be enabled.
 
+The experimental `clan_fifty_save` codec stores 26 serialized records for
+each of the three tested logical slots, retaining two generations per slot.
+It binds each roster to the supplied logical save image, verifies its header
+and records, rejects conflicting rosters for the same image, and can prepare
+stock or 27-member imports in an unused slot. It does not read Flash, publish
+files, connect to the game, or decide which bytes from the guest are stable;
+those integrations and their atomicity and recovery checks remain open.
+The fingerprint normalizes header bytes `0x12..0x16`: the EUR reader clears
+these sector-list bytes before verifying the checksum, while the writer's
+buffer contains the selected physical sectors. The existing 27-member EUR
+transport wrote and read matching normalized images for both ordinary slots
+and the suspend slot; the 50-member guest transport remains unimplemented.
+The caller also needs a marker in the logical save to distinguish an actual
+legacy slot from a 50-member slot whose extension is missing; an empty codec
+alone is not evidence that no extra members were saved.
+
+An opt-in EUR machine backend can append this extension to a 64 KiB Flash
+image, restore checked extensions, and expose serialized roster import and
+lookup. Stock and 27-member sessions reject the longer image. Flash chip
+erase affects the emulated hardware capacity rather than the appended data.
+During a staged transaction, cartridge-save readers receive the last complete
+image until both Flash and roster changes are committed. The retained image is
+integrity-checked; failed transactions can be aborted, and snapshots preserve
+the pending state. Guest save hooks, a logical-save marker, frontend profile
+migration and durable publication checks remain necessary before the backend
+can safely serve a playable mod.
+
+An isolated 50-member EUR admission patch expands the original free-slot,
+count, lookup, average-level and compaction routines. A guest-interpreter test
+filled all 50 records, found the last slot and compacted it without changing
+the item bag. The existing 27-member guest regression also passed. This patch
+does not yet include the 50-member menus or save hooks.
+
 The European Flash writer at `0813F3B0` writes four 4 KiB sectors per in-game
 slot, including ordinary saves. The stock checksum ranges are 0x2FC4 bytes for
 an ordinary slot and 0x3CA8 bytes for suspend. The extended transfer preserves

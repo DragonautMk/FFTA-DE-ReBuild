@@ -132,7 +132,8 @@ impl Flash {
             (Erase, 0x5555, 0xAA) => self.state = EraseCmd1,
             (EraseCmd1, 0x2AAA, 0x55) => self.state = EraseCmd2,
             (EraseCmd2, 0x5555, 0x10) => {
-                self.data.fill(0xFF);
+                let chip_bytes = if self.two_banks { 0x2_0000 } else { 0x1_0000 };
+                self.data[..chip_bytes].fill(0xFF);
                 self.state = Ready;
             }
             (EraseCmd2, _, 0x30) => {

@@ -322,6 +322,84 @@ fn build_clan_pack(rom: &[u8], expanded: bool) -> Arc<AssetPack> {
     Arc::new(AssetPack::decode(&bytes).unwrap())
 }
 
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_logical_save_images_bind_fifty_member_extension() {
+    use gba_core::rom_data::clan_fifty_save::{FiftySave, ROSTER_BYTES};
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let mut machine = Machine::new(rom.clone());
+    machine.bus.set_asset_pack(Some(build_clan_pack(&rom, true))).unwrap();
+    boot(&mut machine);
+    machine.bus.write8(LOCALE, 0);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    machine.bus.write16(0x0400_0208, 1);
+
+    let mut extension = FiftySave::default();
+    for kind in 0..=2 {
+        assert_eq!(call(&mut machine, WRITE_SAVE, [kind, GAME, 0], 16_000_000), 1);
+        let written = read(&mut machine, TRANSFER, 0x3fc8);
+        let roster = vec![(kind + 1) as u8; ROSTER_BYTES];
+        extension.put(kind as usize, &written, &roster).unwrap();
+        put(&mut machine, TRANSFER, &vec![0xa5; 0x3fc8]);
+        assert_eq!(call(&mut machine, LOAD_SAVE, [kind, GAME, 0], 16_000_000), 1);
+        let loaded = read(&mut machine, TRANSFER, 0x3fc8);
+        let unexpected = loaded.iter().zip(&written).enumerate()
+            .filter_map(|(offset, (a, b))| (a != b && !(0x12..0x17).contains(&offset)).then_some(offset))
+            .collect::<Vec<_>>();
+        assert!(unexpected.is_empty(), "unexpected changed offsets for save slot {kind}: {unexpected:x?}");
+        assert_eq!(extension.get(kind as usize, &loaded).unwrap().unwrap(), roster);
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_fifty_member_admission_and_compaction_preserve_inventory() {
+    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+    use gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let hash = gba_core::ffta_rom::EUROPE_SHA256;
+    assert_eq!(gba_core::ffta_rom::digest(&rom), hash);
+    let digest: [u8; 32] = hash.as_bytes().chunks_exact(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect::<Vec<_>>().try_into().unwrap();
+    let segments = clan_roster_assets::build_fifty_admission(hash).unwrap();
+    let pack = Arc::new(AssetPack::decode(&asset_pack::encode(digest, [0; 32], segments).unwrap()).unwrap());
+    let mut machine = Machine::new(rom);
+    prepare_cartridge(&mut machine.bus).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    machine.bus.write8(LOCALE, 0);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    let starter = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    let bag = read(&mut machine, BAG, 0x624);
+    let guard = ROSTER + NEXT_CLAN_CAPACITY * SLOT_STRIDE;
+    let guard_bytes = vec![0x6d; 64];
+    put(&mut machine, guard, &guard_bytes);
+    for slot in 0..NEXT_CLAN_CAPACITY {
+        let address = ROSTER + slot * SLOT_STRIDE;
+        put(&mut machine, address, &starter);
+        machine.bus.write8(address + 4, if slot == 0 { 2 } else { 1 });
+        machine.bus.write8(address + 9, 10);
+    }
+    let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
+    assert_eq!(call(&mut machine, COUNT, [0; 3], 8000), NEXT_CLAN_CAPACITY - 1);
+    assert_eq!(call(&mut machine, FIND_EMPTY, [0; 3], 4000), 0);
+    assert_eq!(call(&mut machine, AVERAGE_LEVEL, [0; 3], 8000), 10);
+    machine.bus.write8(last + 4, 0);
+    assert_eq!(call(&mut machine, FIND_EMPTY, [0; 3], 4000), last);
+    machine.bus.write8(last + 4, 94);
+    assert_eq!(call(&mut machine, LOOKUP, [94, 0, 0], 4000), last);
+    let moved = read(&mut machine, last, SLOT_STRIDE);
+    machine.bus.write8(last - SLOT_STRIDE + 4, 0);
+    call(&mut machine, COMPACT, [0; 3], 350_000);
+    assert_eq!(read(&mut machine, last - SLOT_STRIDE, SLOT_STRIDE), moved);
+    assert_eq!(machine.bus.read8(last + 4), 0);
+    assert_eq!(read(&mut machine, BAG, 0x624), bag);
+    assert_eq!(read(&mut machine, guard, 64), guard_bytes);
+}
+
 fn run_input(machine: &mut Machine, key: u16, frames: usize) {
     machine.bus.keys = 0x3ff ^ key;
     for _ in 0..frames {

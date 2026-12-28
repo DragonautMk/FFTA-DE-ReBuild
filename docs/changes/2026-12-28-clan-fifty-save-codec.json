@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-save-codec",
+  "title": "Prepare generation-bound storage for larger clans",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an isolated checked storage codec for 26 extra clan records in three logical slots, preserving two generations and rejecting conflicting or damaged data.",
+    "Prepare imports of verified stock and 27-member records without overwriting existing extension slots.",
+    "Normalize the European sector-list bytes before binding a roster to its logical save image."
+  ],
+  "validation": [
+    "Managed release unit clan-fifty-save-binding-normalized-88l08t_o passed five codec, generation, sector normalization, corruption and import tests."
+  ],
+  "limitations": [
+    "Experimental codec only: cartridge integration, atomic autosave, actual save migration, 50-member gameplay, Windows and publication remain unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

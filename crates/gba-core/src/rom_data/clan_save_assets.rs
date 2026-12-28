@@ -91,6 +91,10 @@ pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result
     Ok(())
 }
 
+pub(crate) fn has_fifty_workspace(bus: &MemMap) -> bool {
+    bus.ewram.len() == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS)
+}
+
 const GAME: u32 = 0x0200_0000;
 const NORMAL: u32 = 0x2fc4;
 const SUSPEND: u32 = 0x3ca8;
@@ -114,6 +118,9 @@ const SECTOR_BYTES: usize = 0x1000;
 
 /// Reject expanded cartridge slots before a stock session can open and overwrite them.
 pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String> {
+    if flash.len() == super::clan_fifty_save::CARTRIDGE_BYTES {
+        return Err("This cartridge save needs the 50-member clan support".into());
+    }
     let marker_in_sector = MARKER_OFFSET as usize % SECTOR_BYTES;
     let has_marker = flash.len() == 0x10000
         && flash.chunks_exact(SECTOR_BYTES).any(|sector| {

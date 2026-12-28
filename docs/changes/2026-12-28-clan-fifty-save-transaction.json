@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-save-transaction",
+  "title": "Stage larger-clan cartridge updates safely",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Stage Flash and serialized clan records together, exposing the previously committed image while a transaction is pending and requiring staged roster data before commit.",
+    "Check the retained full cartridge image before publication or rollback, and reject incompatible or corrupted pending snapshots."
+  ],
+  "validation": [
+    "Managed release unit clan-fifty-transaction-verified-bz19c6er passed six synthetic tests and the private EUR cartridge test, including pending autosave view, commit, rollback, backup corruption and snapshot restoration."
+  ],
+  "limitations": [
+    "Experimental API only: guest save hooks, a logical-save marker, frontend profile migration, durable publication checks, 50-member gameplay, Windows and release remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

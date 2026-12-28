@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-SAVE, user requests at least 50 clan members.
-- Last verified result: 50-slot workspace/snapshot isolation PASS (pew3m_k9); writer selects physical Flash sectors.
-- Remaining work: 50-slot saves/migration, Party, gameplay, mod and races.
-- Errors or blockers: Flash capacity/sector mapping and Party OBJ allocation.
-- Next action: design generation-bound extension for three verified logical slots; cover migration, corruption and autosave.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan_save_assets.rs; clan-fifty-workspace change record.
+- Task: CHAR-2-FIFTY-ADMISSION, user requests at least 50 clan members.
+- Last verified result: Transaction, backup integrity and snapshots PASS (bz19c6er).
+- Remaining work: 50-slot transport/integration, migration, Party, gameplay, mod and races.
+- Errors or blockers: Guest save hooks and Party OBJ unproven; guard original 27 behavior.
+- Next action: Test running: clan-fifty-admission-6yyxv0sm; collect receipt before acting.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan_save_assets.rs; clan-fifty-save-transaction record.

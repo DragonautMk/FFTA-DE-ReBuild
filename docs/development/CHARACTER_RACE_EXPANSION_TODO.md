@@ -150,10 +150,15 @@ development phase. Native Windows remains unverified.
     release interpreter. See the [storage record][clan-storage].
   - [x] Reserve and verify a distinct experimental 50-member workspace,
     preserving the 27-member layout and rejecting cross-layout snapshots.
+  - [x] Verify isolated EUR 50-member admission, count, lookup and compaction.
   - [ ] Implement and validate persistent 50-member saves, migration from
     stock and 27-member saves, and protection when the mod is disabled.
     Account for the game's selected Flash sectors, save generation, profile
     size checks, backup/restore and older runtimes.
+    - [x] Test an isolated generation-bound storage codec and stock/27 import.
+    - [x] Verify its logical-image binding against all three EUR save paths.
+    - [x] Test opt-in cartridge backing, legacy record import and format guards.
+    - [x] Test staged cartridge/roster commits, rollback and pending snapshots.
   - [ ] Expand the 50-member Party, icon allocation, roster consumers and
     deployment paths; test and publish the resulting mod.
   - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded

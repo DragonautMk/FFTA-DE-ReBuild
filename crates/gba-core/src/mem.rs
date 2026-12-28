@@ -397,6 +397,9 @@ impl MemMap {
         {
             return Err("Invalid or incompatible machine state".into());
         }
+        if crate::rom_data::clan_fifty_save::is_prepared(current) {
+            crate::rom_data::clan_fifty_save::validate_snapshot(self)?;
+        }
         Ok(())
     }
     pub fn new(rom: Vec<u8>) -> MemMap {
@@ -506,6 +509,9 @@ impl MemMap {
             BackupKind::None => None,
             BackupKind::Sram => Some(&self.sram),
             BackupKind::Flash64 | BackupKind::Flash128 => {
+                if crate::rom_data::clan_fifty_save::is_prepared(self) {
+                    return crate::rom_data::clan_fifty_save::committed_cartridge(self);
+                }
                 self.flash.as_ref().map(|f| f.data.as_slice())
             }
             BackupKind::Eeprom => self.eeprom.as_ref().map(|e| e.data.as_slice()),
@@ -514,6 +520,9 @@ impl MemMap {
 
     /// Restore backup-media contents from a .sav file.
     pub fn load_cartridge_save(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if crate::rom_data::clan_fifty_save::is_prepared(self) {
+            return crate::rom_data::clan_fifty_save::load_cartridge(self, bytes);
+        }
         clan_save_assets::validate_flash_layout(bytes, self.expanded_clan())?;
         self.load_save_data(bytes);
         Ok(())

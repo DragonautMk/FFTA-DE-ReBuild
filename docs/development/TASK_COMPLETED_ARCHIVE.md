@@ -32024,3 +32024,23 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 
 - Outcome: completed workspace foundation; 50-member gameplay and persistence remain open.
 - Evidence: managed unit `clan-fifty-workspace-stable-pew3m_k9` PASS; `docs/changes/2026-12-28-clan-fifty-workspace.json`.
+
+### CHAR-2-FIFTY-SAVE-CODEC
+
+- Outcome: experimental storage codec completed; runtime integration remains open.
+- Evidence: managed unit `clan-fifty-save-migration-ci4clahd` PASS; `docs/changes/2026-12-28-clan-fifty-save-codec.json`.
+
+### CHAR-2-FIFTY-SAVE-BINDING
+
+- Outcome: EUR logical binding proof completed; cartridge integration remains open.
+- Evidence: managed unit `clan-fifty-save-binding-normalized-88l08t_o` PASS; `docs/changes/2026-12-28-clan-fifty-eur-save-binding.json`.
+
+### CHAR-2-FIFTY-SAVE-BACKEND
+
+- Outcome: opt-in cartridge backend completed; guest integration and atomic publication remain open.
+- Evidence: managed unit `clan-fifty-cartridge-guarded-s2qc1viu` PASS; `docs/changes/2026-12-28-clan-fifty-cartridge-backend.json`.
+
+### CHAR-2-FIFTY-SAVE-TRANSACTION
+
+- Outcome: staged cartridge transaction completed; guest hooks and durable publication remain open.
+- Evidence: managed unit `clan-fifty-transaction-verified-bz19c6er` PASS; `docs/changes/2026-12-28-clan-fifty-save-transaction.json`.

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-cartridge-backend",
+  "title": "Prepare protected cartridge backing for larger clans",
+  "kind": "added",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Add an opt-in experimental European cartridge backend for 26 extra roster records, legacy image and roster import, checked extension restoration and early rejection in unsupported sessions.",
+    "Preserve appended extension bytes when erasing a 64 KiB Flash chip while retaining normal 128 KiB chip-erase behavior."
+  ],
+  "validation": [
+    "Managed release unit clan-fifty-cartridge-guarded-s2qc1viu passed six synthetic tests and one private EUR ROM test covering legacy image and record import, damaged-extension isolation, snapshot compatibility, unsupported sessions and both Flash erase sizes."
+  ],
+  "limitations": [
+    "Experimental backend is not connected to guest save routines or a mod; atomic save publication, frontend profile migration, actual gameplay, Windows and publication remain unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/backup.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

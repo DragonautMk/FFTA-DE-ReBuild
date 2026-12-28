@@ -331,11 +331,8 @@ fn extend_dispatch_results(segments: &mut Vec<Segment>) {
     }
 }
 
-/// Build the verified EUR roster and save changes for an isolated workspace.
-/// The remaining live menu and battle consumers must be covered before use
-/// in a playable mod.
-pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
-    let mut segments = clan_save_assets::build(rom_sha256, extension)?;
+fn extend_admission(segments: &mut Vec<Segment>, capacity: u8) {
+    let last = capacity - 1;
     // Admission, count, lookup, average level and removal/compaction.
     for offset in [0x374ac, 0x6a550, 0xcbd70, 0xcdb18, 0x6355c, 0xcd854] {
         segments.push(word(offset, ROSTER_ALIAS));
@@ -343,16 +340,35 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
     segments.push(word(0x8c020, ALIAS_BASE));
     segments.push(word(0x098ec, ROSTER_ALIAS));
     segments.extend([
-        halfword(0x374b4, LAST, 0x2a),
-        halfword(0x6a512, LAST, 0x25),
-        halfword(0xcbd4e, CLAN_CAPACITY as u8, 0x24),
-        halfword(0xcdae6, LAST, 0x23),
-        halfword(0x8bfcc, LAST - 1, 0x25),
-        halfword(0x8bfe0, CLAN_CAPACITY as u8, 0x2e),
-        halfword(0x8c036, LAST, 0x2d),
+        halfword(0x374b4, last, 0x2a),
+        halfword(0x6a512, last, 0x25),
+        halfword(0xcbd4e, capacity, 0x24),
+        halfword(0xcdae6, last, 0x23),
+        halfword(0x8bfcc, last - 1, 0x25),
+        halfword(0x8bfe0, capacity, 0x2e),
+        halfword(0x8c036, last, 0x2d),
         // The language switch visits all occupied story and generic units.
-        halfword(0xcd920, LAST, 0x29),
+        halfword(0xcd920, last, 0x29),
     ]);
+}
+
+/// Admission-related patches for isolated EUR 50-member experiments. This is
+/// not a playable mod: save hooks, menus and other roster consumers are absent.
+pub fn build_fifty_admission(rom_sha256: &str) -> Result<Vec<Segment>, String> {
+    if rom_sha256 != crate::ffta_rom::EUROPE_SHA256 {
+        return Err("The 50-member clan trial requires the exact European ROM".into());
+    }
+    let mut segments = Vec::new();
+    extend_admission(&mut segments, clan_save_assets::NEXT_CLAN_CAPACITY as u8);
+    Ok(segments)
+}
+
+/// Build the verified EUR roster and save changes for an isolated workspace.
+/// The remaining live menu and battle consumers must be covered before use
+/// in a playable mod.
+pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
+    let mut segments = clan_save_assets::build(rom_sha256, extension)?;
+    extend_admission(&mut segments, CLAN_CAPACITY as u8);
 
     // The ordering modes enumerate the roster and sort eight-byte entries.
     for offset in [
