@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
@@ -40,6 +40,9 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `text/<lang>/quests.json`, `rumors.json`, `notices.json` | `ffta2-text-1` | The text of each quest, rumor and notice, by its number |
 | `text/<lang>/events/NNNN.json` | `ffta2-text-1` | The dialogue of each event, in the order the event numbers its lines |
 | `data/texts.json` | `ffta2-texts-1` | The languages, and the title, size and first words of each table |
+| `data/items.json` | `ffta2-items-1` | Each item by number: equipment, consumables, loot; also `tables` (four items each, which battle units drop) and `job_groups` |
+| `graphics/item_icons/NNNN.png` | | The 16x16 menu icon of item NNNN, in its palette |
+| `data/item_icons.json` | `ffta2-item-icons-1` | The palette of each icon and the three palettes |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -90,6 +93,23 @@ keep everything else so that nothing is lost:
   same bytes back. `lines`, the height the game gives a box, is only kept where it differs from what the text
   needs (6 texts); `box_lines` false marks tables without it. The titles of the `strings` tables are those of
   Rurusachi's FFTA2 Editor; empty where nobody knows yet.
+
+- **Items.** 635 items: 0 to 411 are equipment, 412 to 430 consumables, 431 to 634 loot; item N is named by
+  `strings/11` and described by `strings/39`. Field names are those of FFTA's `items.json` where they mean the
+  same (`type`, `place`, `buy_price`, `attack`, `evade`, `element`, `range`, `flags`, `attack_sprite`). Others:
+  - `teaches`: up to three abilities, each learned by the jobs of a `job_group` (Jackknife teaches Steal Gil
+    to Thieves, Gil Toss to Jugglers). Group 0 is only on the 13 Judge-Sal accessories (Hellfire, Ultima, ...).
+  - `bonus`: an effect while equipped, such as Blood Sword's "On Hit: Steal HP" (`bonus_name`, from
+    `strings/18`).
+  - `order`: the place in the menus. Consumables have `progress`, the point of the story from which shops sell
+    them; loot has a `category` and a `rank` (2 is no star, 5 three stars).
+  - `attack_effect`, `hit_effect`, `hit_sound`: numbers for the battle, not read yet.
+
+  Reading writes the items back and compares: `rom.json` says `lossless`. The stats match FFTA's for the
+  items of both games (Kris: Res 5; Khukuri: Spd 2; Cinquedea: Res 5).
+- **Item icons.** Unlike FFTA, every item has its own icon: icon N is item N, 16x16, one of three palettes of
+  15 colours, as FFTA's. Icon 635 is a save icon; the slots after it are filled with one colour and are kept
+  only as a note (`unused`).
 
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
@@ -147,7 +167,11 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits, maps or texts.
+- **Kind** switches to portraits, maps, texts or items.
+- **Items** lists the types; a table shows their items with icons, sorted by any column (click its head), and
+  **Find** searches it. A click on an item shows all of it: its description as a text box in the chosen
+  **Language**, and what it teaches to whom. It reads FFTA's `items.json` too, so FFTA's and FFTA2's swords can
+  be compared side by side. Add `&kind=items&sprite=sword&item=0020` to open one.
 - **Texts** shows each entry as the boxes the game draws, one per page, with choices as lists and marks for
   inserted names and buttons. **Language** picks one of the ROM's; with **Compare** two languages stand side
   by side. **Find** searches the table, **Markup** shows the text as it is in the file.
@@ -183,11 +207,11 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Texts:** who speaks each line of an event, and in which order, is not in the texts but in the event
   scripts (`event/rom/ev_all.pak`, one per event, next to `ev_msg`): with them, an event can be shown as a
   conversation with portraits, or as a flow. `{ce:N}` may then turn out to be the portrait's expression.
-- **Not read yet:** game data (jobs, abilities, items, missions), events, music; the map sections TEX, PLTT, BACK
+- **Not read yet:** game data (jobs, abilities, missions), events, music; the map sections TEX, PLTT, BACK
   and CLIP and the FX pieces.
 
 ## Credits
 
-The ROM layouts (archive, unit sprites, texts) and the character set of `ffta2/text.py` follow Rurusachi's
+The ROM layouts (archive, unit sprites, texts, items) and the character set of `ffta2/text.py` follow Rurusachi's
 [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor) (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content
 belong to Square Enix.

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import png, text  # noqa: E402
+from ffta2 import items, png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -262,6 +262,46 @@ class TextTest(unittest.TestCase):
         self.assertEqual(value['entries'], {'0000': 'Sword', '0001': 'Axe'})
         self.assertFalse(value['box_lines'])
         self.assertEqual(text.index_entry('', ['AAAA', 'Hello {insert:1}\nthere']), {'entries': 2, 'first': 'Hello there'})
+
+
+class ItemsTest(unittest.TestCase):
+    def test_items_both_ways(self):
+        sword = {'name': '', 'kind': 'equipment', 'type': 'sword', 'place': 'hands', 'order': 21, 'element': 'holy',
+                 'range': 1, 'buy_price': 1850, 'sell_price': 925, 'attack': 22, 'defense': 0, 'magic_power': 0,
+                 'magic_resistance': 5, 'speed': 0, 'evade': 4, 'move': 0, 'jump': 0, 'bonus': 2,
+                 'teaches': [{'ability': 45, 'job_group': 1}, {'ability': 165, 'job_group': 16}],
+                 'flags': ['dual_wield', 'bladed', 'bit_20'], 'attack_sprite': 167, 'attack_palette': 1,
+                 'attack_effect': 375, 'hit_effect': 1, 'hit_sound': 12}
+        data = items.pack_equipment(sword)
+        self.assertEqual(len(data), items.EQUIPMENT_SIZE)
+        self.assertEqual(data[0:2], b'\x02\x00')
+        effects = [''] * items.BONUS_FIRST + ['Absorb: {icon:17} Fire', 'Immune: {icon:17} Fire']
+        sword['bonus_name'] = 'Immune: Fire'
+        sysdata = [b''] * 46
+        sysdata[items.EQUIPMENT_FILE] = data
+        sysdata[items.CONSUMABLE_FILE] = struct.pack('<4H', 30, 15, 1, 220)
+        sysdata[items.LOOT_FILE] = struct.pack('<HHBBH', 1400, 700, 1, 3, 0)
+        sysdata[items.TABLE_FILE] = struct.pack('<4H', 2, 1, 0, 0)
+        sysdata[items.JOB_GROUP_FILE] = bytes([0, 0, 0, 0, 1, 0, 0, 0])
+        found, tables, groups = items.read_items(sysdata, ['', 'Potion', 'Tarkov Crystal'], effects)
+        got = dict(found[0], name='')
+        self.assertEqual({k: got[k] for k in sword}, sword)
+        self.assertEqual(found[1], {'name': 'Potion', 'kind': 'consumable', 'buy_price': 30, 'sell_price': 15,
+                                    'order': 1, 'progress': 220})
+        self.assertEqual((found[2]['category'], found[2]['rank']), ('magicite', 3))
+        self.assertEqual((tables, groups), ([[2, 1, 0, 0]], [[0, 0, 0, 0], [1, 0, 0, 0]]))
+        self.assertEqual(items.pack_items(found), tuple(sysdata[n] for n in (16, 17, 18)))
+
+    def test_icons(self):
+        # Icon 0 and 1 of a file; icon 1 uses palette 2. Two pixels a byte, the left one in the low half.
+        pak = bytearray(256)
+        pak[128] = 0x21
+        head = bytes([0, 1, 0x80, 3, 0x20])
+        icons = items.read_icons([bytes(pak)], [head])
+        self.assertEqual(icons[1][1], 2)
+        self.assertEqual(icons[1][0][:2], bytes([1, 2]))
+        self.assertEqual(items.pack_icons(icons), [bytes(pak)])
+        self.assertEqual(items.icon_palettes(struct.pack('<16H', 0x7FFF, *[31] * 15))[0][:2], [(255, 255, 255), (255, 0, 0)])
 
 
 if __name__ == '__main__':

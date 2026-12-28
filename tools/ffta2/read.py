@@ -15,6 +15,9 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/maps/NNNN.json          schema ffta2-map-1: pieces, animations, palettes and other sections of a map
     raw/graphics/maps/NNNN.png       each map put together; NNNN_texture.png the texture it is cut from
     raw/data/texts.json              schema ffta2-texts-1: languages, and title, size and first words of each table
+    raw/data/items.json              schema ffta2-items-1: equipment, consumables and loot; item tables, job groups
+    raw/data/item_icons.json         schema ffta2-item-icons-1: palette of each icon, the three palettes
+    raw/graphics/item_icons/NNNN.png the 16x16 icon of item NNNN
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
                                      quests.json, rumors.json, notices.json, events/NNNN.json (dialogue)
 
@@ -30,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import faces, maps, png, text  # noqa: E402
+from ffta2 import faces, items, maps, png, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -214,6 +217,47 @@ def read_texts(rom, out, log):
     return {'texts': counts, 'failed': failed}
 
 
+def read_items(rom, out, log):
+    sysdata = rom.pak(items.SYSDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    names, effects = ([t for t, _ in text.read_table(english[n])] for n in (items.NAME_TABLE, items.EFFECT_TABLE))
+    found, tables, job_groups = items.read_items(sysdata, names, effects)
+    packed = items.pack_items(found)
+    lossless = packed == tuple(sysdata[n] for n in (items.EQUIPMENT_FILE, items.CONSUMABLE_FILE, items.LOOT_FILE))
+    write_json(out / 'data' / 'items.json', {
+        'schema': 'ffta2-items-1', 'names': 'text/<lang>/strings/11.json',
+        'descriptions': 'text/<lang>/strings/39.json',
+        'items': {'%04d' % n: item for n, item in found.items()},
+        'tables': {'%03d' % k: t for k, t in enumerate(tables)},
+        'job_groups': {'%02d' % k: g for k, g in enumerate(job_groups)}})
+
+    heads = [rom.archive.get(name) for name in items.ICON_HEADS]
+    paks = [rom.archive.get(name) for name in items.ICON_PAKS]
+    icons = items.read_icons(paks, heads)
+    palettes = items.icon_palettes(rom.archive.get(items.ICON_PALETTES))
+    # The slots after the last icon are filled with colour 1: they are kept as a note, not as pictures.
+    used = len(icons)
+    while used and len(set(icons[used - 1][0])) == 1:
+        used -= 1
+    filler = {'first': used, 'color': icons[used][0][0], 'palettes': [p for _, p in icons[used:]]} if used < len(icons) else None
+    lossless = lossless and b''.join(items.pack_icons(icons)) == b''.join(paks)
+    icons = icons[:used]
+    folder = out / 'graphics' / 'item_icons'
+    folder.mkdir(parents=True, exist_ok=True)
+    entries = {}
+    for n, (pixels, palette) in enumerate(icons):
+        name = '%04d' % n
+        colors = palettes[palette] if palette < len(palettes) else palettes[0]
+        (folder / (name + '.png')).write_bytes(png.indexed(items.ICON_SIZE, items.ICON_SIZE, pixels, colors))
+        entries[name] = {'name': names[n] if n < len(names) else '', 'palette': palette}
+    write_json(out / 'data' / 'item_icons.json', {
+        'schema': 'ffta2-item-icons-1', 'heads': [h[:4].hex() for h in heads],
+        'palettes': [['#%02x%02x%02x' % c for c in p] for p in palettes], 'icons': entries,
+        **({'unused': filler} if filler else {})})
+    log('items: %d items, %d icons%s' % (len(found), len(icons), '' if lossless else ', NOT LOSSLESS'))
+    return {'items': len(found), 'icons': len(icons), 'lossless': lossless}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -225,7 +269,8 @@ def main(argv=None):
     rom = Rom(data)
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
-                'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print)}
+                'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
+                'items': read_items(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},
