@@ -38,7 +38,7 @@
   .entry .id .lines { display: block; color: #c08060; }
   .boxes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
   .box { background: linear-gradient(#2d3a63, #1d2645); border: 2px solid #c9cfe0; border-radius: 6px; padding: 4px 8px;
-         min-width: 14em; max-width: 26em; white-space: pre-wrap; font: 13px/1.35 ui-monospace, monospace; color: #f4f4f4; }
+         min-width: 14em; white-space: pre; font: 13px/1.35 ui-monospace, monospace; color: #f4f4f4; }
   .box.plain { background: none; border: 1px dashed var(--line); color: var(--text); }
   .box .end { color: var(--dim); font-size: 11px; display: block; text-align: right; }
   .mark { font-size: 11px; border-radius: 3px; padding: 0 3px; margin: 0 1px; background: #4b4128; color: var(--hi); }
@@ -294,20 +294,26 @@ function animNote(a) {
 // ------------------------------------------------------------------ texts
 
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const TEXT_MARKS = { insert: 'name or number', icon: 'button', lbrace: '{', rbrace: '}', square_left: '◧', square_right: '◨' };
+// What {insert:N}, {icon:N} and unnamed commands mean, from data/texts.json ("markup"); a '?' marks a guess.
+let textMeanings = { insert: {}, icon: {}, commands: {} };
+const GLYPHS = { lbrace: '{', rbrace: '}', square_left: '◧', square_right: '◨', small2: '²', small3: '³', small4: '⁴', small5: '⁵' };
 
-// Markup of ffta2-text-1 (and ffta-text-1) as boxes: {more}{clear} and {wait}{clear} end a page.
+// Markup of ffta2-text-1 (and ffta-text-1) as boxes: {more}, {wait} or {hold}, then {clear}, end a page.
 function textBoxes(text, find) {
-  const pages = text.split(/(\{(?:more|wait)\}\{clear\})/);
+  const pages = text.split(/(\{(?:more|wait|hold)\}\{clear\})/);
   let html = '';
   for (let i = 0; i < pages.length; i += 2) {
     const body = pages[i], end = pages[i + 1] || '';
     if (!body && !end) continue;
-    const boxed = /\{(?:more|wait)\}/.test(end) || /\n/.test(body);
-    html += `<div class="box${boxed ? '' : ' plain'}">${markup(body, find)}`
-      + (end ? `<span class="end">${end.startsWith('{more}') ? '▼ more' : '■ end'}</span>` : '') + '</div>';
+    const boxed = !!end || /\n/.test(body);
+    const how = end.startsWith('{more}') ? '▼ more' : end.startsWith('{hold}') ? '■ hold' : '■ end';
+    html += `<div class="box${boxed ? '' : ' plain'}">${markup(body, find)}` + (end ? `<span class="end">${how}</span>` : '') + '</div>';
   }
   return html;
+}
+
+function mark(label, title, known = true) {
+  return `<span class="mark${known ? '' : ' unknown'}" title="${esc(title)}">${esc(label)}</span>`;
 }
 
 function markup(body, find) {
@@ -316,15 +322,20 @@ function markup(body, find) {
   if (choice) {
     const answers = choice[3].split('{option}');
     const rest = answers.pop();
-    return markup(choice[1], find) + `<span class="mark" title="choice, value ${choice[2] || 0}">choice${choice[2] ? ' ' + choice[2] : ''}</span>`
+    return markup(choice[1], find) + mark(`choice${choice[2] ? ' ' + choice[2] : ''}`, `{choice:${choice[2] || 0}}: answers follow`)
       + `<ul class="options">${answers.map(a => `<li>${markup(a, find)}</li>`).join('')}</ul>` + markup(rest, find);
   }
   let out = esc(body).replace(/\{([a-z_0-9]+)(?::([0-9a-f]+))?\}/g, (all, name, value) => {
-    if (name === 'clear') return '<span class="mark unknown" title="clear">⌫</span>';
-    if (name === 'lbrace' || name === 'rbrace' || name.startsWith('square') || name.startsWith('small'))
-      return TEXT_MARKS[name] || name;
-    const known = TEXT_MARKS[name];
-    return `<span class="mark${known ? '' : ' unknown'}" title="${all}">${known ? `${known}${value ? ' ' + value : ''}` : all.slice(1, -1)}</span>`;
+    if (name in GLYPHS) return GLYPHS[name];
+    if (name === 'clear') return mark('⌫', '{clear}: empty the box', false);
+    if (name === 'skip') return `<span title="${all}" style="display:inline-block;width:${Number(value || 0)}px"></span>`;
+    if (name === 'insert' || name === 'icon') {
+      const n = Number(value || 0), what = textMeanings[name][n];
+      const label = what ? (name === 'icon' ? `[${what}]` : `‹${what}›`) : `${name} ${n}`;
+      return mark(label, `${all}${what ? '' : ': not known yet'}`, !!what && !what.endsWith('?'));
+    }
+    const what = textMeanings.commands[name];
+    return mark(what ? `${name}${value ? ' ' + value : ''}` : all.slice(1, -1), what ? `${all}: ${what}` : `${all}: not known yet`, false);
   });
   if (!find) return out;
   const pattern = new RegExp(esc(find).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
@@ -369,6 +380,7 @@ class Pane {
     const [sprites, portraits, mapsJson, rom, palettes, texts] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json'].map(path => getJson(folder, path)));
     this.texts = texts ? texts.tables : {};
+    if (texts && texts.markup) textMeanings = texts.markup;
     this.textTables = new Map();
     const locale = this.q('.text-locale');
     locale.innerHTML = '';

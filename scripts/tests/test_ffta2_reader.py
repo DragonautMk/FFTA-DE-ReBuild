@@ -225,6 +225,11 @@ class TextTest(unittest.TestCase):
         # A name ends with 00 instead.
         self.assertEqual(text.decode(bytes([0x14, 0x30, 0])), 'Su')
         self.assertEqual(text.encode('Su'), bytes([0x14, 0x30, 0]))
+        # Named commands keep decimal values; unnamed ones are written by number in hex.
+        data = bytes([0xCD, 12, 0x02, 0xC6, 0xFF, 0xC9, 0, 0xC1, 0])
+        self.assertEqual(text.decode(data), '{skip:12}A{c6:ff}{hold}{clear}')
+        self.assertEqual(text.encode('{skip:12}A{c6:ff}{hold}{clear}'), data)
+        self.assertIn(4, text.MEANINGS['icon'])
 
     def test_lines(self):
         self.assertEqual(text.lines_of('a\nb\nc{more}{clear}d{wait}{clear}'), 3)

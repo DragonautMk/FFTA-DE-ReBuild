@@ -19,9 +19,35 @@ CHARACTERS = (
 GLYPHS = {0x96: '{square_left}', 0x97: '{square_right}', 0x98: '♪', 0x99: '↓', 0x9A: '←', 0x9B: '↑', 0x9C: '→',
           0x9D: '™', 0x9E: '®', 0x9F: '©', 0xA0: '{small2}', 0xA1: '{small3}', 0xA2: '{small4}', 0xA3: '{small5}',
           0xA4: '<', 0xA5: '>', 0xA6: '≠', 0xA7: '≤', 0xA8: '≥'}
-# Commands by what they do; the others are written by number, {c6:ff}. A value of 0 is left out.
-COMMANDS = {0xC1: 'clear', 0xC2: 'wait', 0xC3: 'more', 0xC7: 'choice', 0xC8: 'option', 0xCA: 'insert', 0xCB: 'icon'}
+# Commands by what they do, named as in FFTA where they do the same; the others are written by number, such as
+# {ce:02}. A value of 0 is left out. Values are decimal, except those of commands written by number.
+COMMANDS = {0xC1: 'clear', 0xC2: 'wait', 0xC3: 'more', 0xC7: 'choice', 0xC8: 'option', 0xC9: 'hold',
+            0xCA: 'insert', 0xCB: 'icon', 0xCD: 'skip'}
 NAMES = {v: k for k, v in COMMANDS.items()}
+DECIMAL = {'insert', 'icon', 'choice', 'skip'}
+
+# What the values of {insert:N} and {icon:N} show, and what the unnamed commands seem to do: read from the texts
+# that use them (in English). A '?' marks a guess.
+MEANINGS = {
+    'insert': {
+        0: "hero's name", 1: 'clan name', 2: 'unit that must be in the party', 3: 'job or race that must be in the party?',
+        4: 'item', 5: 'how many', 6: 'item', 7: 'how many', 12: 'quest fee (gil)', 13: 'winner (clan)',
+        14: 'clan points', 15: 'auction lot or region?', 17: 'quest name', 19: 'price (gil)', 20: 'item given',
+        21: 'item obtained', 24: 'job', 25: 'gil', 26: 'how many', 27: 'round', 29: 'number', 31: 'clan points (CP)',
+        32: 'what was mastered?', 33: 'reward', 34: 'ability', 37: 'days', 40: 'unit name', 45: 'status effect?',
+    },
+    'icon': {
+        2: 'Control Pad', 4: 'A button', 5: 'B button', 6: 'X button?', 7: 'Y button?', 8: 'L button?', 9: 'R button?',
+        10: 'item', 12: '1-coin token', 13: '2-coin token', 14: '3-coin token', 15: '5-coin token', 17: 'Fire',
+        18: 'Wind', 19: 'Earth', 20: 'Water', 21: 'Ice', 22: 'Lightning', 23: 'Holy', 24: 'Dark', 25: 'saving',
+    },
+    'commands': {
+        'hold': 'leave the box until the game closes it (quest texts, "Loading data.")',
+        'skip': 'move right by this many pixels, to line up columns',
+        'ce': "speaker's expression? 0 to 3 at the start of a page, changing with the mood of the line",
+        'c6': 'pause? (ff, in a diary)',
+    },
+}
 
 DECODE = {i + 1: c for i, c in enumerate(CHARACTERS)}
 DECODE.update(GLYPHS)
@@ -42,7 +68,7 @@ def decode(data):
                 out.append('\n')
                 continue
             name = COMMANDS.get(b, 'c%x' % (b & 0xF))
-            if name in ('insert', 'icon', 'choice'):
+            if name in DECIMAL:
                 out.append('{%s:%d}' % (name, value) if value else '{%s}' % name)
             else:
                 out.append('{%s:%02x}' % (name, value) if value else '{%s}' % name)
@@ -73,7 +99,7 @@ def encode(text):
             out.append(int(name[1:], 16))
         elif name in NAMES or (name and re.fullmatch('c[0-9a-f]', name)):
             code = NAMES[name] if name in NAMES else 0xC0 + int(name[1:], 16)
-            base = 10 if name in ('insert', 'icon', 'choice') else 16
+            base = 10 if name in DECIMAL else 16
             out += bytes([code, int(value, base) if value else 0])
             last_command = code == 0xC1
         else:

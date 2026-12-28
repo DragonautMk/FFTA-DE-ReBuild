@@ -53,7 +53,7 @@ def dumps(value, indent=''):
         return json.dumps(value, ensure_ascii=False, separators=(', ', ': '))
     inner = indent + '  '
     if isinstance(value, dict):
-        items = ['%s%s: %s' % (inner, json.dumps(k), dumps(v, inner)) for k, v in value.items()]
+        items = ['%s%s: %s' % (inner, json.dumps(str(k)), dumps(v, inner)) for k, v in value.items()]
         return '{\n' + ',\n'.join(items) + '\n' + indent + '}'
     return '[\n' + ',\n'.join(inner + dumps(v, inner) for v in value) + '\n' + indent + ']'
 
@@ -208,7 +208,8 @@ def read_texts(rom, out, log):
                 if first:
                     index[kind] = text.index_entry(kind.capitalize(), list(value['entries'].values()))
         counts[locale] = n
-    write_json(out / 'data' / 'texts.json', {'schema': 'ffta2-texts-1', 'locales': list(counts), 'tables': index})
+    write_json(out / 'data' / 'texts.json', {'schema': 'ffta2-texts-1', 'locales': list(counts),
+                                                  'markup': text.MEANINGS, 'tables': index})
     log('texts: %s' % ', '.join('%s %d' % kv for kv in counts.items()))
     return {'texts': counts, 'failed': failed}
 

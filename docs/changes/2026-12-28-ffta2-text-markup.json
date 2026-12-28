@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-text-markup",
+  "title": "FFTA2 tools: name the text commands and what inserts and icons show",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "ffta2/text.py names two more commands, {hold} (C9, the box stays until the game closes it) and {skip:N} (CD, moves N pixels right), and lists what each {insert:N} and {icon:N} value shows (the hero's name, quest fee, item, A button, Fire, ...), read from the texts that use them; guesses carry a '?'. read.py writes this list into data/texts.json (markup), and the viewer shows inserts as <what> and icons as [what], with the raw command on hover; guesses and unknown commands are dimmed. Text boxes keep their line breaks, and {hold}{clear} ends a page. read.py's JSON writer now quotes number keys."
+  ],
+  "validation": [
+    "All 132,792 texts of the four languages still give the same bytes back. Every insert and icon value used in English was looked at in context: the twelve elements and the four coin tokens follow table 18, the buttons the tutorial texts. Checked in Edge on tables 09, 18, 37, 45 and event 0034. Tests in scripts/tests/test_ffta2_reader.py extended; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "{ce:N} (0 to 3 at the start of a dialogue page) and {c6:ff} are not understood; X, Y, L and R are guessed from menu texts. Who speaks a line is in the event scripts, not in the texts."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/text.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}
