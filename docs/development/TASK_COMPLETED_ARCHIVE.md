@@ -32091,3 +32091,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed the EUR scripted battle exit's removal and survivor count at slot 50.
 - Evidence: managed unit `clan-fifty-battle-exit-jwfat9i7` PASS; `docs/changes/2026-12-28-clan-fifty-eur-battle-exit.json`.
 - Limits: controlled guest calls. Full live battle resolution and return to the map remain open.
+
+### CHAR-2-FIFTY-BATTLE-RETURN
+
+- Outcome: completed controlled live EUR Giza deployment, rewards and return to Party with 50 members.
+- Evidence: managed unit `clan-fifty-giza-return-integrated-_mz1343l` PASS, with an unmodified EUR reward control `clan-fifty-giza-return-probe-h9emu9uc`; `docs/changes/2026-12-28-clan-fifty-eur-battle-return.json`.
+- Limits: one Linux EUR mission with a seeded enemy outcome. Save profile, installation and Windows remain open.

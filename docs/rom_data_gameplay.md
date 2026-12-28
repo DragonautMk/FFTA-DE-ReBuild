@@ -8508,6 +8508,11 @@ comparing sort keys and publishes original addresses for stock members before
 the menu calls the battle-object builder. Overflow candidates keep their
 workspace addresses. Existing selection and placement state keeps its offsets.
 
+The battle-start participant sweep at `08128A90` marks deployed units with
+flag 0x80 for the original mission reward reader at `08047AC4`. Its
+roster pointer and loop bound now cover the overflow. The sweep still
+decrements the counter at unit +0xF0 and clears the byte at +0x101.
+
 For scripted battle exits, `081293F0` removes occupied units with flag
 0x100 and records the result at `02003C24`. It now walks the 50-member
 alias while keeping that result word in ordinary EWRAM. Its caller then

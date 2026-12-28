@@ -179,7 +179,8 @@ development phase. Native Windows remains unverified.
     - [x] Relocate the ordinary battle deployment list and select and deploy
           member 50 in the EUR Giza Plains replay.
     - [x] Verify the scripted battle exit's removal and survivor count at slot 50.
-    - [ ] Verify ordinary post-battle state for member 50 through a live replay.
+    - [x] Verify member 50's AP, equipment and return to Party through
+          the EUR Giza Plains replay with a controlled battle outcome.
     - [ ] Integrate and validate the installable `clan_capacity = 50` mod.
   - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
         rows from the 25th share cursor sprites; some loads or copied saves may
@@ -245,6 +246,7 @@ Roster-reader audit:
 | 127924       | 127a8e       | Script clears both pending clan flags at slot 50.                                                                                                                                                                                                                                               |
 | 127dc4       | 127ed0       | Script finds a pending unit at slot 50 and preserves the original pointer for stock units.                                                                                                                                                                                                      |
 | 127fa4       | 127fe4       | The marked-unit search uses the 50-member roster. Full event execution remains open.                                                                                                                                                                                                            |
+| 128a90       | 128a92       | The participation sweep marks member 50 for mission AP. The controlled Giza replay earned the original reward and returned to Party. |
 | 1293f0       | 1293f8       | Scripted exit removes marked members through slot 50 and preserves the result word and guest bank. |
 | 2f020        | 2f04e        | The inner survivor scan reaches slot 50. The 24-entry outer list keeps its original bound. |
 | 12fc54       | 12fcf6       | The original loop is followed by cleanup of the matching live or staged overflow. An unrelated buffer keeps the original 24-record scope.                                                                                                                                                       |

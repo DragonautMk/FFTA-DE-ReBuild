@@ -986,8 +986,9 @@ fn enter_party(machine: &mut Machine) -> u32 {
 
 #[test]
 #[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
-fn european_deployment_enters_battle_with_the_fiftieth_member() {
+fn european_deployment_and_return_keep_the_fiftieth_member() {
     use clan_save_assets::NEXT_CLAN_CAPACITY;
+    use gba_core::ffta_units::{OTHER_SLOTS, TURN_STRUCT};
     use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
@@ -1004,7 +1005,6 @@ fn european_deployment_enters_battle_with_the_fiftieth_member() {
     machine.bus.write8(0x0200_20e4, 0x80);
     let template = read(&mut machine, CLAN_UNITS + SLOT_STRIDE, SLOT_STRIDE);
     let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
-    let inventory = read(&mut machine, BAG, 0x624);
     for slot in 1..NEXT_CLAN_CAPACITY {
         let address = ROSTER + slot * SLOT_STRIDE;
         if slot >= CLAN_SLOTS || machine.bus.read8(address + 4) == 0 {
@@ -1013,16 +1013,27 @@ fn european_deployment_enters_battle_with_the_fiftieth_member() {
             machine.bus.write16(address + 0x28, 0);
         }
     }
+    const GIL: u32 = GAME + 0x1f64;
+    const ABILITY: u32 = 0x40 + 9;
+    let gil = machine.bus.read32(GIL);
+    let ability = machine.bus.read8(last + ABILITY);
+    let equipment = read(&mut machine, last + 0x2a, 10);
+    let inventory = read(&mut machine, BAG, 0x624);
 
     let mut selected = false;
     let mut object = None;
     let mut confirming = false;
     let mut started = false;
+    let mut resolved = false;
+    let mut defeated_opponents = 0;
     let inputs = [
         // Open the mission and dismiss its deployment and law notices.
         (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
         // Wrap left to member 50, deploy, confirm facing, and start.
         (0x20, 55), (1, 55), (1, 65), (8, 75), (1, 160), (8, 50), (1, 250),
+        // Finish the intro and confirm the original battle results.
+        (1, 160), (1, 160), (1, 600), (8, 150), (1, 220), (1, 220),
+        (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220),
     ];
     for (key, release_frames) in inputs {
         for (held, frames) in [(key, 3), (0, release_frames)] {
@@ -1044,7 +1055,43 @@ fn european_deployment_enters_battle_with_the_fiftieth_member() {
                     }
                     0x080b_d0c4 => confirming = machine.cpu.regs[1] == last,
                     0x080b_d0c8 if confirming => object = Some(machine.cpu.regs[0]),
-                    0x0809_6644 if object.is_some() => started = true,
+                    0x0809_6644 if object.is_some() => {
+                        assert_eq!(machine.bus.read32(object.unwrap()), last);
+                        assert_ne!(machine.bus.read16(last + 0x28) & 1, 0);
+                        started = true;
+                    }
+                    0x080a_1694 if started && defeated_opponents == 0 => {
+                        // Prepare the outcome in scratch at the first CT tick.
+                        // Only the active enemy records and their verified turn
+                        // copies change. The normal win and reward scripts run.
+                        assert_eq!(machine.cpu.regs[0], TURN_STRUCT);
+                        assert_ne!(machine.bus.read16(last + 0x28) & 0x80, 0);
+                        let count = machine.bus.read32(TURN_STRUCT);
+                        assert_eq!(count, 7);
+                        for slot in 0..OTHER_SLOTS {
+                            let unit = OTHER_UNITS + slot * SLOT_STRIDE;
+                            let flags = machine.bus.read16(unit + 0x28);
+                            let hp = machine.bus.read16(unit + 0x18);
+                            if hp == 0 || flags & 0x8001 != 0x8001 {
+                                continue;
+                            }
+                            let index = machine.bus.read8(unit + 0xfb);
+                            let copies: Vec<_> = (0..count)
+                                .map(|i| TURN_STRUCT + 4 + i * SLOT_STRIDE)
+                                .filter(|&copy| {
+                                    machine.bus.read8(copy + 0xfb) == index
+                                        && machine.bus.read16(copy + 0x18) == hp
+                                        && machine.bus.read16(copy + 0x28) == flags
+                                })
+                                .collect();
+                            assert_eq!(copies.len(), 1);
+                            machine.bus.write16(unit + 0x18, 0);
+                            machine.bus.write16(copies[0] + 0x18, 0);
+                            defeated_opponents += 1;
+                        }
+                        assert_eq!(defeated_opponents, 5);
+                    }
+                    0x0812_93f0 if started => resolved = true,
                     _ => {}
                 }
                 machine.bus.frame_ready = false;
@@ -1053,11 +1100,27 @@ fn european_deployment_enters_battle_with_the_fiftieth_member() {
             assert_eq!(machine.bus.frames, end);
         }
     }
-    assert!(selected && started);
-    assert_eq!(machine.bus.read32(object.unwrap()), last);
-    assert_ne!(machine.bus.read16(last + 0x28) & 1, 0);
-    assert_eq!(read(&mut machine, BAG, 0x624), inventory);
-    println!("Member 50 was selected, placed and retained when the battle started");
+    assert!(selected && started && resolved);
+    assert_eq!(defeated_opponents, 5);
+    let context = enter_party(&mut machine);
+    assert_eq!(machine.bus.read8(context + 0x095c), NEXT_CLAN_CAPACITY as u8);
+    assert!(read(&mut machine, context + 0x7266, NEXT_CLAN_CAPACITY)
+        .contains(&((NEXT_CLAN_CAPACITY - 1) as u8)));
+    assert_eq!(machine.bus.read8(last + 4), 1);
+    assert_eq!(machine.bus.read16(last + 0x28), 1);
+    assert_eq!(machine.bus.read8(last + ABILITY), ability + 4);
+    assert_eq!(machine.bus.read32(GIL), gil + 1600);
+    assert_eq!(read(&mut machine, last + 0x2a, 10), equipment);
+    // Giza adds one item 0x156 and ten items 0x16b to the fixture's bag.
+    // Compare every other byte as well to detect changes outside the rewards.
+    let mut rewarded_inventory = inventory;
+    rewarded_inventory[0x4a] += 1;
+    rewarded_inventory[0x5c8..0x5cc].copy_from_slice(&[0x6b, 0x01, 10, 0]);
+    assert!(
+        read(&mut machine, BAG, 0x624) == rewarded_inventory,
+        "unexpected inventory change after the Giza Plains rewards"
+    );
+    println!("Member 50 returned to Party with 4 AP, and the clan received 1600 gil");
 }
 
 #[test]

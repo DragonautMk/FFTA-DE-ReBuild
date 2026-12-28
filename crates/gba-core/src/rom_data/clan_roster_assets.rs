@@ -665,6 +665,10 @@ fn extend_fifty_battle_readers(
         halfword(0x9a35e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
         halfword(0x1261d4, (NEXT_CLAN_CAPACITY - 1) as u8, 0x2d),
         halfword(0x127a8e, (NEXT_CLAN_CAPACITY - 1) as u8, 0x24),
+        // Mark deployed members for the mission's AP award and reset the
+        // per-member counters using the same loop over the expanded clan.
+        word(0x128af0, ROSTER_ALIAS),
+        halfword(0x128a92, (NEXT_CLAN_CAPACITY - 1) as u8, 0x26),
         // The script clears flagged members, then counts matching survivors.
         // The result flag and the outer 24-entry result list stay in stock RAM.
         word(0x129450, ROSTER_ALIAS),

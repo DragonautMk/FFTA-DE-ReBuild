@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "clan-fifty-eur-battle-return",
+  "title": "Award post-battle AP to the 50th European clan member",
+  "kind": "fixed",
+  "platforms": [
+    "EUR guest interpreter on Linux"
+  ],
+  "changes": [
+    "Extend the battle-start participation sweep from 24 to 50 records so the original reward path processes deployed overflow units."
+  ],
+  "validation": [
+    "The unmodified EUR control in clan-fifty-giza-return-probe-h9emu9uc awarded 4 AP, 1,600 gil and two inventory rewards. The managed experimental replay clan-fifty-giza-return-integrated-_mz1343l matched those rewards at slot 50, kept its equipment, cleared the participation flag and reopened Party with 50 members. The 50-member Party and exit checks and the 27-member regression also passed."
+  ],
+  "limitations": [
+    "The replay uses ordinary controller input for deployment, result confirmation and return. It seeds the outcome by clearing active enemy HP in the live test records and their corresponding turn copies at the first CT tick. Coverage is one EUR mission on Linux. Save profiles, installation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

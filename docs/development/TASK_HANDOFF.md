@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-2-FIFTY-BATTLE-RETURN, 50-member clan mod.
-- Last verified result: live deployment PASS (y5ov54xd); exit removal and count PASS (jwfat9i7).
-- Remaining work: live return to map, profiles, remaining readers, installable mod.
-- Errors or blockers: current Giza replay stops at battle start.
-- Next action: continue Giza from combat start through resolution and verify member 50 after returning to the map.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-exit record.
+- Task: CHAR-2-FIFTY-PROFILES, 50-member clan mod.
+- Last verified result: Giza return with member 50, AP and rewards PASS (_mz1343l).
+- Remaining work: save profiles, remaining readers, installable mod.
+- Errors or blockers: desktop pack and save routing still encode capacity as a boolean.
+- Next action: carry the numeric capacity through pack metadata and route 50-member saves to a dedicated desktop profile.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-eur-battle-return record.
