@@ -24,6 +24,8 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/jobs.json               schema ffta2-jobs-1: stats, growth, movement, elements, equipment, sprites of each
                                      job; races with their jobs
     raw/data/job_requirements.json   schema ffta2-job-requirements-1: what unlocks a job
+    raw/data/characters.json         schema ffta2-characters-1: name, default job, gender, voice, portraits and
+                                     sprites of each named unit
     raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
                                      about the fields whose meaning is not sure
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
@@ -41,7 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import abilities, faces, items, jobs, maps, png, text  # noqa: E402
+from ffta2 import abilities, characters, faces, items, jobs, maps, png, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -309,6 +311,20 @@ def read_jobs(rom, out, log):
     return {'jobs': len(found), 'requirements': len(requirements), 'races': len(races), 'lossless': lossless}
 
 
+def read_characters(rom, out, log):
+    sysdata = rom.pak(characters.SYSDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    names = [t for t, _ in text.read_table(english[characters.NAME_TABLE])]
+    found = characters.read_characters(sysdata, names)
+    lossless = characters.pack_characters(found) == sysdata[characters.CHARACTER_FILE]
+    write_json(out / 'data' / 'characters.json', {
+        'schema': 'ffta2-characters-1', 'names': 'text/<lang>/strings/00.json',
+        'job_names': 'text/<lang>/strings/01.json', 'job_descriptions': 'text/<lang>/strings/38.json',
+        'characters': {'%04d' % n: c for n, c in found.items()}})
+    log('characters: %d characters%s' % (len(found), '' if lossless else ', NOT LOSSLESS'))
+    return {'characters': len(found), 'lossless': lossless}
+
+
 def write_fields(out):
     """Copy ffta2/fields.json, the notes on unsure fields, for the viewer."""
     write_json(out / 'data' / 'fields.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'fields.json').read_text()))
@@ -327,7 +343,7 @@ def main(argv=None):
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
                 'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
-                'jobs': read_jobs(rom, args.out, print)}
+                'jobs': read_jobs(rom, args.out, print), 'characters': read_characters(rom, args.out, print)}
     write_fields(args.out)
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,

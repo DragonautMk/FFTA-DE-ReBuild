@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import abilities, items, jobs, png, text  # noqa: E402
+from ffta2 import abilities, characters, items, jobs, png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -371,6 +371,20 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(requirements, {0: need})
         self.assertEqual(races, {1: {'name': 'Hume', 'jobs': [1]}})
         self.assertEqual(jobs.pack_jobs(found, requirements), (sysdata[1], sysdata[19]))
+
+
+class CharactersTest(unittest.TestCase):
+    def test_characters_both_ways(self):
+        look = {'dialogue_role': 0, 'gender': 'male', 'portrait': 230, 'enemy_portrait': 230, 'sprite': 128,
+                'alternate_sprite': 128, 'enemy_sprite': 128, 'enemy_alternate_sprite': -1, 'palette': 3,
+                'enemy_palette': 3, 'name_entry': 2, 'job': 111, 'voice': 8, 'top_sprite': 186, 'enemy_top_sprite': 186}
+        ewen = dict(look, name_entry=3, job=9, voice=1, job_name=163, job_description=163, x1b=4)
+        data = bytes(characters.CHARACTER_SIZE) + characters.pack_character(look) + characters.pack_character(ewen)
+        self.assertEqual(data[2 * characters.CHARACTER_SIZE + 20:2 * characters.CHARACTER_SIZE + 24], struct.pack('<HH', 1163, 38163))
+        found = characters.read_characters([data], ['', 'Luso', 'Cid', 'Ewen'])
+        self.assertEqual(found[1], dict(look, name=''))
+        self.assertEqual(found[2], dict(ewen, name='Ewen'))
+        self.assertEqual(characters.pack_characters(found), data)
 
 
 class FieldsTest(unittest.TestCase):
