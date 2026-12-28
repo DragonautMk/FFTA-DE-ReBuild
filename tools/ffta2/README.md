@@ -9,7 +9,7 @@ instead of shipping FFTA2's pictures.
 |---|---|---|
 | `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps |
 | `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps |
-| `convert.py` | Turns `raw/` into mod files within FFTA's limits, by a recipe | Unit sprites; portraits and maps planned |
+| `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
 
@@ -80,28 +80,40 @@ Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait 
 python3 tools/ffta2/convert.py tools/ffta2/recipes/vaan.json --ffta path/to/export
 ```
 
-`--ffta` is the folder that `recomp assets export` wrote. A **recipe** (`recipes/*.json`, schema
-`ffta2-recipe-1`) holds only numbers, no pictures: which FFTA2 unit sprite (`source`, `source_palette`) draws
-which FFTA sprite (`target`), and how. The FFTA sprite keeps its sheet layout and its animations, with their
-timing and the signals the battle waits for; only its frames are drawn again:
+The converter shows that FFTA2's own pictures and steps fit FFTA's formats and limits. It makes a **new** unit
+sprite; no FFTA sprite is used or replaced. `--ffta` is the folder that `recomp assets export` wrote, of which
+only the unit palettes are read. A **recipe** (`recipes/*.json`, schema `ffta2-recipe-1`) holds only numbers;
+`recipes/vaan.json` is the example:
 
 | Field | Meaning |
 |---|---|
-| `target_palette` | The FFTA palette the colours are matched to, such as `units/blue` |
-| `colors` | FFTA2 palette index -> FFTA index, in named groups (hair, skin, ...). Indices the recipe leaves out take the nearest colour, and the report lists them |
-| `outline` | Pixels of these FFTA indices at the edge of the drawing become `to`: FFTA outlines units in black |
-| `frames` | FFTA frame -> FFTA2 frame, or `{"frame", "dx", "dy", "flip", "rotate", "shadow"}`; `{"original": true}` keeps the FFTA frame (a weapon drawn in the sheet), `{"same_as": N}` copies a frame |
-| `columns` | Moves a drawing by up to 3 pixels so it covers no more than this many columns of 8 pixels, and warns otherwise |
+| `name`, `title` | File name of the result, and who it is |
+| `sprite.source`, `source_palette` | The FFTA2 unit sprite and which of its palettes |
+| `sprite.palette` | The FFTA unit palette the colours go to, such as `units/blue`: the game swaps it for enemies and status effects |
+| `sprite.colors` | FFTA2 palette index -> FFTA index, in named groups (hair, skin, ...). Indices left out take the nearest colour, and the report lists them |
+| `sprite.outline` | Pixels of these FFTA indices at the edge of the drawing become `to`: FFTA outlines units in black |
+| `sprite.actions` | FFTA action -> FFTA2 action: which FFTA2 animation plays when FFTA asks for standing, walking, a hit, ... |
+| `sprite.shadow` | FFTA actions whose frames get FFTA's drawn shadow; by default `00` and `32`, as on FFTA's own sheets |
 
-Each FFTA2 frame is placed with its feet where the FFTA frame has them; frames with a drawn shadow get the
-shadow of FFTA frame `shadow_frame` (0). `rotate` (90, 180 or 270, counter-clockwise) makes lying poses,
-which FFTA2 does not have. The result goes to `converted/<recipe>/`: `graphics/sprites/NNNN.png` is what a mod
-needs; `data/` holds copies of the FFTA files so that the viewer can show the new sheet with its animations
-and in each unit palette, and `report.json` lists the frames, guessed colours and warnings.
+What the converter does, with FFTA's format taken from Marche's sheet (`0043`):
 
-`recipes/vaan.json` draws Vaan (`0065`) into Llednar's sheet (`0055`), which the Sky Pirate job shows. It
-gives the same sheet, pixel for pixel, as the hand-made one of the Sky Pirate Vaan mod, which was tested in
-the game.
+- **Frames.** Every FFTA2 frame that a mapped action shows becomes a 32x40 frame standing on (16, 40), in
+  the order they are first shown. FFTA2's origin goes over FFTA's, and the standing frame's feet end on row 33,
+  where FFTA's units stand. Frames of standing actions get FFTA's shadow (a 16x6 ellipse that FFTA2 draws
+  apart), so an FFTA2 frame that is also walked on becomes two frames.
+- **Animations.** The steps of each FFTA2 action, under FFTA's action number, each drawn 8 pixels lower
+  (`at`) as FFTA draws its units. Steps of no time are left out, as FFTA needs at least one sixtieth of a second;
+  steps longer than 255 are split.
+- **Limits.** The report gives each frame's squares of 8x8 pixels (the fewest over every placing of the grid,
+  as the build counts; FFTA allows 16), pixels that fall outside the frame, and colours that were guessed.
+
+Vaan comes out as 30 frames and 19 actions in 12 of the 15 colours, with at most 11 squares a frame. Not
+converted yet: the signals that tell the battle when a hit lands (which field of FFTA2's steps holds them is
+not known), lying poses for FFTA's "fallen" actions (FFTA2 has none), and sprites in water.
+
+The result goes to `converted/<recipe>/`: `graphics/sprites/<name>.png`, `data/animations/<name>.json`, and
+`data/sprites.json` with `data/palettes.json` so that the viewer can open the folder; `report.json` holds the
+checks.
 
 ## View it
 
@@ -131,10 +143,10 @@ through a local web server, or for `file://` addresses when started with `--allo
 
 ## To do
 
-- **Converter** (`convert.py`): propose `frames` from a table of FFTA actions -> FFTA2 actions (FFTA2's own
-  action numbers are not named yet), the water sheet (FFTA units have a second sprite in water; Vaan's FFTA2
-  sheet has no frames in water), then portraits
-  (47 colours, 64x104, facing the other way) and maps (two layers, 638 squares, 6 palettes, ground types).
+- **Converter** (`convert.py`): hit signals, lying poses and water sprites for units; portraits (47 colours,
+  64x104, facing the other way) and maps (two layers, 638 squares, 6 palettes, ground types).
+- **Names of FFTA2's actions:** the ability data links abilities to the unit action they play
+  (`unitAnimation` in Rurusachi's ffta2-editor), which would name them; it needs FFTA2's ability data and texts.
 - **Panel bytes in the viewer**, to find out what the unknown ones mean:
   - a selector that shows one panel byte (b01 to b09) on the map and in the table instead of the height;
   - a bit mode for the bytes that look like flags (b02, b04, b08, b09): panels where one chosen bit is set;

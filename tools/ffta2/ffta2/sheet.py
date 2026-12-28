@@ -1,15 +1,23 @@
-"""FFTA2 unit sprite -> FFTA sprite sheet, by a recipe (schema ffta2-recipe-1).
+"""FFTA2 unit sprite -> a new FFTA unit sprite, by a recipe (schema ffta2-recipe-1).
 
-The FFTA sheet keeps its layout and animations; each of its frames is drawn again from an FFTA2 frame, with the
-feet where the FFTA frame has them. Colours go from the FFTA2 palette to the 15 of the FFTA sheet by the recipe's
-table, the rest by the nearest colour.
+The result is a sheet and animations in the formats of `recomp assets export` (ffta-sprites-1,
+ffta-animations-1): FFTA2's frames, recoloured into one of FFTA's unit palettes and placed as FFTA places its
+units, and FFTA2's steps under FFTA's action numbers. Nothing of an FFTA sprite is used.
 """
 from . import png
 
-MARK = (0x60, 0x00, 0x60)   # dark purple: places that the original frame does not use
-SHADOW_ROWS = range(29, 35)  # rows of the drawn shadow in a 40-pixel-high FFTA frame
+# FFTA's unit format, as Marche's sheet (0043) has it: 32x40 frames standing on (16, 40), at most 16 squares of
+# 8x8 pixels per frame. Units stand with their feet ending on row 33 and are drawn 8 pixels lower (`at`).
+FRAME_SIZE = (32, 40)
+ORIGIN = (16, 40)
+SQUARES = 16
+FEET_ROW = 33
+AT = [0, 8]
+# The shadow FFTA draws into standing frames: (row, first x, last x) from the origin, the same on every unit sheet.
+SHADOW = [(29, -7, 6), (30, -8, 7), (31, -8, 7), (32, -8, 7), (33, -7, 6), (34, -4, 3)]
+SHADOW_ACTIONS = ['00', '32']   # standing, and standing with Defend: the only actions with a drawn shadow
 BLACK = 1
-BLACK_RUN = bytes([BLACK] * 10)
+PER_ROW = 16
 
 
 class Sheet:
@@ -29,8 +37,10 @@ class Sheet:
         for y, row in enumerate(rows):
             self.pixels[(y0 + y) * self.width + x0:(y0 + y) * self.width + x0 + self.fw] = bytes(row)
 
-    def count(self):
-        return self.per_row * (self.height // self.fh)
+
+def read_sheet(path, frame_size):
+    width, height, pixels, palette = png.read(path.read_bytes())
+    return Sheet(width, height, pixels, palette, frame_size)
 
 
 def flat_colors(table):
@@ -50,14 +60,10 @@ def nearest(color, palette):
     return min(range(1, 16), key=lambda i: sum((a - b) ** 2 for a, b in zip(color, palette[i])))
 
 
-def anchor(rows, keep, last=6):
-    """Feet of a figure: x = mean of the kept pixels in its lowest `last` rows, y = one below the lowest kept row."""
+def feet(rows, keep):
+    """Row below the lowest pixel of the figure."""
     ys = [y for y, row in enumerate(rows) if any(keep(v) for v in row)]
-    if not ys:
-        return len(rows[0]) // 2, len(rows)
-    bottom = ys[-1]
-    xs = [x for y in range(max(0, bottom - last + 1), bottom + 1) for x, v in enumerate(rows[y]) if keep(v)]
-    return round(sum(xs) / len(xs)), bottom + 1
+    return ys[-1] + 1 if ys else len(rows)
 
 
 def outline(rows, sources, to):
@@ -72,101 +78,90 @@ def outline(rows, sources, to):
     return out
 
 
-def turn(rows, degrees):
-    """Rows turned counter-clockwise by 90, 180 or 270 degrees."""
-    for _ in range(degrees // 90 % 4):
-        w = len(rows[0])
-        rows = [[rows[y][w - 1 - x] for y in range(len(rows))] for x in range(w)]
-    return rows
+def squares(rows):
+    """Fewest 8x8 squares that cover the drawing, over every placing of the grid, as the build counts them."""
+    points = [(x, y) for y, row in enumerate(rows) for x, v in enumerate(row) if v]
+    return min(len({((x + ox) // 8, (y + oy) // 8) for x, y in points}) for ox in range(8) for oy in range(8))
 
 
-def bbox(rows):
-    xs = [x for row in rows for x, v in enumerate(row) if v]
-    ys = [y for y, row in enumerate(rows) if any(row)]
-    return (min(xs), min(ys), max(xs) + 1, max(ys) + 1) if xs else None
+def resolve(actions, action):
+    """The action itself, or the one its same_as leads to."""
+    seen = set()
+    while action in actions and 'same_as' in actions[action] and action not in seen:
+        seen.add(action)
+        action = actions[action]['same_as']
+    return actions.get(action)
 
 
-def convert_sprite(recipe, source, target, target_colors):
-    """Draw the frames of `target` (a Sheet of the FFTA sprite) again from `source` (a Sheet of the FFTA2 sprite).
+def convert_unit(recipe, source, source_actions, colors):
+    """A new FFTA sprite from an FFTA2 one.
 
-    recipe: the `sprite` part of a recipe. source.palette holds the FFTA2 colours, the pixels the indices
-    first_index + k. target_colors: the 16 colours of the FFTA palette that the colours are matched to.
-    Returns (sheet, report).
+    recipe: the `sprite` part of a recipe, with `first_index` and `origin` of the FFTA2 sheet added.
+    source: Sheet of the FFTA2 sprite, its palette holding the FFTA2 colours at first_index + k.
+    source_actions: `actions` of its ffta2-animations-1 file. colors: the 16 colours of the FFTA palette.
+    Returns (sheet, actions, report).
     """
     first = recipe.get('first_index', 0)
-    colors = flat_colors(recipe.get('colors', {}))
-    used, guessed = set(), {}
-    for v in set(source.pixels):
-        if v:
-            k = v - first
-            used.add(k)
-            if k not in colors:
-                colors[k] = guessed[k] = nearest(source.palette[v], target_colors)
+    table = flat_colors(recipe.get('colors', {}))
+    guessed = {}
+    for v in sorted(set(source.pixels)):
+        if v and v - first not in table:
+            table[v - first] = guessed[v - first] = nearest(source.palette[v], colors)
     rule = recipe.get('outline')
-    mark = next((i for i, c in enumerate(target.palette) if tuple(c) == MARK), None)
-    shadow_frame = target.frame(recipe.get('shadow_frame', 0))
-    shadow = {y: [x for x, v in enumerate(shadow_frame[y]) if v == BLACK] for y in SHADOW_ROWS}
-    shadow = {y: (min(xs), max(xs)) for y, xs in shadow.items() if xs}
-    fw, fh = target.fw, target.fh
-    columns = recipe.get('columns')
-    result = Sheet(target.width, target.height, bytes(len(target.pixels)), target.palette, (fw, fh))
-    report = {'colors_guessed': {str(k): v for k, v in sorted(guessed.items())}, 'frames': {}, 'warnings': []}
-    frames = recipe['frames']
+    shadow_actions = set(recipe.get('shadow', SHADOW_ACTIONS))
+    report = {'colors_guessed': {str(k): v for k, v in guessed.items()}, 'frames': [], 'dropped_steps': 0,
+              'warnings': []}
 
-    def has_shadow(rows):   # a run of 10 black pixels in the shadow rows
-        return any(BLACK_RUN in bytes(rows[y]) for y in SHADOW_ROWS)
+    # Steps: FFTA2's, under FFTA's action numbers. A frame shown by a standing action gets the shadow, so the
+    # same FFTA2 frame may become two FFTA frames.
+    frames, actions = {}, {}
+    for ours, theirs in recipe['actions'].items():
+        if ours.startswith('_'):
+            continue
+        action = resolve(source_actions, theirs)
+        if not action:
+            report['warnings'].append('FFTA action %s: FFTA2 action %s not found' % (ours, theirs))
+            continue
+        shadow = ours in shadow_actions
+        out = {}
+        for view in ('front', 'back'):
+            steps = []
+            for step in action.get(view, []):
+                if 'frame' not in step:
+                    continue
+                time = step.get('time', 1)
+                if time < 1:   # FFTA needs at least one sixtieth; FFTA2 has steps of none
+                    report['dropped_steps'] += 1
+                    continue
+                key = (step['frame'], shadow)
+                frames.setdefault(key, len(frames))
+                while time > 0:
+                    steps.append({'frame': frames[key], 'at': list(AT), 'time': min(time, 255)})
+                    time -= 255
+            if steps:
+                out[view] = steps
+        if out:
+            actions[ours] = out
 
-    for key in sorted(frames, key=int):
-        n, pose = int(key), frames[key]
-        pose = {'frame': pose} if isinstance(pose, int) else pose
-        original = target.frame(n)
-        if pose.get('original'):
-            result.put(n, original)
-            report['frames'][key] = {'original': True}
-            continue
-        if 'same_as' in pose:
-            result.put(n, result.frame(int(pose['same_as'])))
-            report['frames'][key] = {'same_as': int(pose['same_as'])}
-            continue
-        tx, ty = anchor(original, lambda v: v not in (0, BLACK, mark))
-        out = [[0] * fw for _ in range(fh)]
-        if pose.get('shadow', has_shadow(original)):
-            for y, (x0, x1) in shadow.items():
-                for x in range(x0, x1 + 1):
-                    out[y][x] = BLACK
-        cell = [[colors[v - first] if v else 0 for v in row] for row in source.frame(pose['frame'])]
+    # Frames: feet of the standing frame on FFTA's row, origin over origin.
+    fw, fh = FRAME_SIZE
+    standing = resolve(source_actions, recipe['actions'].get('00', '00')) or {}
+    first_frame = next((s['frame'] for s in standing.get('front', []) if 'frame' in s), 0)
+    keep = lambda v: v and table.get(v - first) != BLACK   # noqa: E731
+    dx = ORIGIN[0] - recipe['origin'][0]
+    dy = FEET_ROW - feet(source.frame(first_frame), keep)
+    rows_needed = (len(frames) + PER_ROW - 1) // PER_ROW
+    result = Sheet(PER_ROW * fw, rows_needed * fh, bytes(PER_ROW * fw * rows_needed * fh), [], FRAME_SIZE)
+    for (frame, shadow), n in frames.items():
+        cell = [[table[v - first] if v else 0 for v in row] for row in source.frame(frame)]
         if rule:
             cell = outline(cell, set(rule['from']), rule['to'])
-        if pose.get('flip'):
-            cell = [row[::-1] for row in cell]
-        if pose.get('rotate'):
-            cell = turn(cell, pose['rotate'])
-        sx, sy = anchor(cell, lambda v: v not in (0, BLACK))
-        dx, dy = tx - sx + pose.get('dx', 0), ty - sy + pose.get('dy', 0)
-        bx0, by0, bx1, by1 = bbox(cell) or (0, 0, 0, 0)
-        if 'dx' not in pose:   # keep the drawing inside the frame, moving it sideways as little as possible
-            if bx1 + dx > fw:
-                dx -= bx1 + dx - fw
-            if bx0 + dx < 0:
-                dx -= bx0 + dx
-        drawn = [x for x in range(fw) if any(out[y][x] for y in range(fh))]   # the shadow, if any
-
-        def span(d):   # 8-pixel columns covered by the drawing and the shadow when moved by d
-            xs = drawn + [bx0 + d, bx1 - 1 + d]
-            return max(xs) // 8 - min(xs) // 8 + 1
-        if columns and bx1 > bx0 and span(dx) > columns:
-            # the game cuts a frame into 8x8 squares; a drawing that spills into one more column needs wider
-            # pieces, which vanish at the edge of the screen
-            if 'dx' in pose:
-                report['warnings'].append('frame %d: covers %d columns of 8 pixels with its dx' % (n, span(dx)))
-            else:
-                for d in (1, -1, 2, -2, 3, -3):
-                    if span(dx + d) <= columns and bx0 + dx + d >= 0 and bx1 + dx + d <= fw:
-                        dx += d
-                        break
-                else:
-                    report['warnings'].append('frame %d: covers %d columns of 8 pixels' % (n, span(dx)))
-        lost = 0
+        out = [[0] * fw for _ in range(fh)]
+        if shadow:
+            for y, x0, x1 in SHADOW:
+                for x in range(ORIGIN[0] + x0, ORIGIN[0] + x1 + 1):
+                    out[y][x] = BLACK
+        cut = 0
         for y, row in enumerate(cell):
             for x, v in enumerate(row):
                 if v:
@@ -174,24 +169,13 @@ def convert_sprite(recipe, source, target, target_colors):
                     if 0 <= X < fw and 0 <= Y < fh:
                         out[Y][X] = v
                     else:
-                        lost += 1
-        if mark is not None:
-            for y in range(fh):
-                for x in range(fw):
-                    if not out[y][x] and original[y][x] == mark:
-                        out[y][x] = mark
+                        cut += 1
         result.put(n, out)
-        shift = dx - (tx - sx)
-        report['frames'][key] = {'frame': pose['frame'], 'feet': [tx, ty], 'moved': shift, 'cut': lost}
-        if lost:
-            report['warnings'].append('frame %d: %d pixels cut off at the edge of the frame' % (n, lost))
-    missing = [n for n in range(target.count()) if str(n) not in frames and any(any(r) for r in target.frame(n))]
-    if missing:
-        report['warnings'].append('frames without a source, left empty: %s' % missing)
-    report['colors_used'] = sorted(used)
-    return result, report
-
-
-def read_sheet(path, frame_size):
-    width, height, pixels, palette = png.read(path.read_bytes())
-    return Sheet(width, height, pixels, palette, frame_size)
+        count = squares(out)
+        report['frames'].append({'frame': n, 'source': frame, 'shadow': shadow, 'squares': count, 'cut': cut})
+        if count > SQUARES:
+            report['warnings'].append('frame %d (FFTA2 %d): %d squares of 8x8, FFTA allows %d' % (n, frame, count, SQUARES))
+        if cut:
+            report['warnings'].append('frame %d (FFTA2 %d): %d pixels outside the %dx%d frame' % (n, frame, cut, fw, fh))
+    report['placed'] = [dx, dy]
+    return result, actions, report
