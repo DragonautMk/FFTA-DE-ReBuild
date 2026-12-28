@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-mission-report",
+  "title": "FFTA2 tools: name the Quest Report place of missions",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The two bytes at 0x60 of a mission, read as x60 and x61 so far, are its place in the Quest Report: 1 to 400 on the report's grid of 20 by 20, row by row, 0 for missions not listed. missions.json now has report; the viewer shows it as a column and groups the missions in the report."
+  ],
+  "validation": [
+    "The 300 missions with a number all differ; the numbers match the Quest Report grid of thonky.com's guide for 294 of 300 quests (four of its last row are swapped in pairs, two are named differently). Missions still pack back identical (lossless). Test in scripts/tests/test_ffta2_reader.py updated; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/ffta2/missions.py",
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

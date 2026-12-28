@@ -404,6 +404,7 @@ function missionGroups(data) {
   if (!data.schema.startsWith('ffta2')) return groups;
   groups['with a battle'] = all.filter(n => data.missions[n].battle);
   groups['without a battle'] = all.filter(n => !data.missions[n].battle);
+  groups['in the Quest Report'] = all.filter(n => data.missions[n].report).sort((x, y) => data.missions[x].report - data.missions[y].report);
   for (const t of [...new Set(all.map(n => data.missions[n].type))].sort((x, y) => x - y)) groups[`type ${t}`] = all.filter(n => data.missions[n].type === t);
   return groups;
 }
@@ -423,6 +424,7 @@ const MISSION_COLUMNS = [
   { key: 'reward_gil', label: 'gil', title: 'reward_gil', get: m => m.reward_gil }, { key: 'reward_ap', label: 'AP', title: 'reward_ap', get: m => m.reward_ap },
   { key: 'reward_cp', label: 'CP', title: 'reward_cp', get: m => m.reward_cp }, { key: 'reward_exp', label: 'exp', title: 'reward_exp', get: m => m.reward_exp },
   { key: 'rewards', label: 'items', title: 'rewards', get: m => (m.rewards || []).length },
+  { key: 'report', label: 'report', title: 'report: place in the Quest Report grid (20 by 20)', get: m => m.report || '' },
 ];
 
 const BATTLE_COLUMNS = [

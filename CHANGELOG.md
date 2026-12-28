@@ -14,6 +14,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — FFTA2 tools: name the text commands and what inserts and icons show ([record](docs/changes/2026-12-28-ffta2-text-markup.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: convert a unit sprite into an FFTA sheet by a recipe ([record](docs/changes/2026-12-28-ffta2-sprite-converter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: read missions and battles, browse them ([record](docs/changes/2026-12-28-ffta2-missions-battles.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — FFTA2 tools: name the Quest Report place of missions ([record](docs/changes/2026-12-28-ffta2-mission-report.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 maps: pieces drawn in the order of the file, panel height read ([record](docs/changes/2026-12-28-ffta2-map-draw-order.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 maps: animated and event-played groups are read and played ([record](docs/changes/2026-12-28-ffta2-map-animations.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 maps: of two groups on the same spots only one is shown ([record](docs/changes/2026-12-28-ffta2-map-alternatives.json), [details](docs/changelog/2026-12.md))

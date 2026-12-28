@@ -396,7 +396,7 @@ class MissionsTest(unittest.TestCase):
                     'required_item_1_count': 1, 'required_item_2': 0, 'required_item_2_count': 0, 'negotiation': 0,
                     'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
                     'x24': 1, 'dispatch': 0, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
-                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'x60': 190,
+                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'report': 290,
                     'regions': ['bit_0', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
                                                                         {'item': 585, 'count': 63}]}
         info, data = missions.pack_mission(grounded)

@@ -164,7 +164,9 @@ keep everything else so that nothing is lost:
   Frimelda: level range, learned abilities, reaction, passive, items; Vaan level 28 to 50 with Shadow Stalk,
   Razor's Edge, Salvage, Steal, Sticky Fingers, Vigilance), then a recruit per job. Field names are FFTA's
   where they mean the same (`information_fee`, `reward_gil`, `character`, `job`, `name_entry`, `x`, `y`).
-  Events are numbers until events are read. Reading writes both back and compares.
+  `report` is the mission's place in the Quest Report, 1 to 400 on its grid of 20 by 20 (checked against the
+  grid of [thonky.com's guide](https://www.thonky.com/ffta2/quest-report)). Events are numbers until events
+  are read. Reading writes both back and compares.
 - **Unsure fields.** What is known about a field and the best guess are noted in
   [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
   is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields

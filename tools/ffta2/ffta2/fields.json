@@ -99,7 +99,8 @@
     "reward_cp": "Clan points? ffta2-editor: CP reward.",
     "reward_exp": "60 on most missions: experience for the units that fought?",
     "reward_4_flag": "ffta2-editor: a flag that goes with the fourth item reward.",
-    "rewards": "item and count; a count of 0 may mean one."
+    "rewards": "item and count; a count of 0 may mean one.",
+    "report": "Sure: the place in the Quest Report, 1 to 400 on a grid of 20 by 20, row by row (300 missions have one). It matches the grid of thonky.com's guide for 294 of 300 quests; four of the last row are swapped in pairs there, and two are named differently."
   },
   "battles": {
     "x02": "3 on 186 battles, 1 on 113, 2, 0: unknown.",

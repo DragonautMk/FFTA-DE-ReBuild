@@ -3,7 +3,8 @@
 Mission N is named by entry N of strings/06 and described by strings/35. Sysdata file 10 holds 8 bytes per
 mission: its battle (an entry of entrydata, see battles.py) and the events before and after it. File 11 holds
 100 bytes per mission: kind, rank, regions, what must be done or owned to take it, fee, days, dispatch stats,
-the map it is fought on, and the rewards. `location` is an entry of strings/05; `map` the number of a map of
+the map it is fought on, the rewards, and its place in the Quest Report (`report`: 1 to 400 on its grid of
+20 by 20, row by row; 0 for missions not listed there). `location` is an entry of strings/05; `map` the number of a map of
 maps.json (`number`). An item reward is 16 bits: item in the low 10, count in the high 6.
 
 The layout and the names follow Rurusachi's ffta2-editor (MIT License, Copyright (c) 2025 Rurusachi); FFTA's
@@ -28,7 +29,7 @@ DATA = Layout([
     ('dispatch_favored_job', 'B'), *unknown(0x30, 0x4b),
     ('reward_gil', 'H'), ('reward_ap', 'B'), ('reward_cp', 'B'),
     ('reward_1', 'H'), ('reward_2', 'H'), ('reward_3', 'H'), ('reward_4', 'H'), ('reward_4_flag', 'H'),
-    *unknown(0x5a, 0x5d), ('reward_exp', 'B'), *unknown(0x5f, 0x63)])
+    *unknown(0x5a, 0x5d), ('reward_exp', 'B'), ('x5f', 'B'), ('report', 'H'), *unknown(0x62, 0x63)])
 assert INFO.size == 8 and DATA.size == 100
 
 REGIONS = ['bit_0', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'story?']
