@@ -395,7 +395,8 @@ class MissionsTest(unittest.TestCase):
                     'retry_delay_days': 0, 'repeat_delay_days': 254, 'information_fee': 4, 'required_item_1': 3,
                     'required_item_1_count': 1, 'required_item_2': 0, 'required_item_2_count': 0, 'negotiation': 0,
                     'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
-                    'x24': 1, 'dispatch': 0, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
+                    'x24': 1, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
+                    'reward_negotiation': 1, 'reward_aptitude': 0, 'reward_teamwork': 0, 'reward_adaptability': 2,
                     'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'report': 290,
                     'regions': ['bit_0', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
                                                                         {'item': 585, 'count': 63}]}

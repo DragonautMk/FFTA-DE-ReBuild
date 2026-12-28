@@ -78,35 +78,41 @@
     "enemy_top_sprite": "As top_sprite, for enemies."
   },
   "missions": {
-    "type": "The kind of mission? 1: the story missions (Stranger in the Woods ...), 3: most side missions, 4: training and dispatch (General Training, Negotiation), 5: special ones (From the Rift, Popocho's Chocobos, Camoa Cup), 2: some Moogle and duel missions, 0: empty.",
-    "rank": "The recommended level? It rises with the levels of the enemies (rank 21: their lowest levels average 18).",
+    "type": "1: story battles; 2: the quests of the Quest Report; 3: side quests (those of the FAQ's side quest chapter); 4: the 14 clan trials; 5: further battles of quests with several (the Cups, Popocho's Chocobos)? 0: empty.",
+    "rank": "Sure: the rank the game shows (equal to the FAQ for 293 of 300 quests).",
     "group": "ffta2-editor: quest group; 0 on 411 missions.",
     "regions": "Where the mission is offered (names from ffta2-editor). bit_0 is set on most missions that are not trials; story? on the story missions.",
     "story_progress": "The story progress from which the mission is offered? (ffta2-editor: story requirement)",
     "flag": "A story flag the mission needs (ffta2-editor: flag requirement).",
     "requirement_index": "ffta2-editor: an unknown requirement, with requirement_value.",
     "requirement_value": "See requirement_index.",
-    "information_fee": "0 to 5 here, while fees in the game are hundreds of gil: a tier of fee, or hundreds?",
-    "days": "Days a dispatch takes? ffta2-editor: days.",
+    "information_fee": "Sure: the fee is this x 100 gil (FAQ: 200 Gil for 2).",
+    "days": "Sure for most: the days the game shows (FAQ agrees for 267 quests).",
     "retry_delay_days": "Days before the mission comes back after a failure (ffta2-editor: cooldown failure). FFTA's name.",
     "repeat_delay_days": "Days before the mission comes back after success (ffta2-editor: cooldown success); 254 or 255 maybe never.",
-    "negotiation": "Dispatch: the needed negotiation, with aptitude, teamwork and adaptability (ffta2-editor).",
-    "dispatch": "1 on 194 missions, with or without a battle: the mission can be done by dispatching a unit?",
+    "negotiation": "Sure: the clan talent needed (FAQ 'Required Talents': Negotiation = 3), with aptitude, teamwork and adaptability.",
+    "dispatch": "1 on 194 missions: the mission can be done by dispatching a unit? The FAQ does not say.",
     "dispatch_favored_job": "The job recommended for dispatch (ffta2-editor: recommended dispatch).",
     "info_x02": "With battle and the events in sysdata file 10. 123 on 197 missions, 0 on 160, 5, 276, 264, 488: an event or a text?",
-    "event_before": "The event played before the battle; events are not read yet.",
+    "event_before": "The event played before the battle: its text is text/<lang>/events/NNNN.json, and its first line is the victory condition.",
     "event_after": "The event played after the battle.",
-    "reward_cp": "Clan points? ffta2-editor: CP reward.",
-    "reward_exp": "60 on most missions: experience for the units that fought?",
+    "reward_cp": "Sure: clan points (FAQ agrees for 291 quests).",
     "reward_4_flag": "ffta2-editor: a flag that goes with the fourth item reward.",
     "rewards": "item and count; a count of 0 may mean one.",
-    "report": "Sure: the place in the Quest Report, 1 to 400 on a grid of 20 by 20, row by row (300 missions have one). It matches the grid of thonky.com's guide for 294 of 300 quests; four of the last row are swapped in pairs there, and two are named differently."
+    "report": "Sure: the place in the Quest Report, 1 to 400 on a grid of 20 by 20, row by row (300 missions have one). It matches the grid of thonky.com's guide for 294 of 300 quests; four of the last row are swapped in pairs there, and two are named differently. The FAQ's quest codes are the same grid in blocks of 4 x 4: letter A to E the block's column, digit 1 to 5 its row, the number the place inside (A1-01 is 1). In the EU ROM four quests of the last row (B5-14 to B5-16, C5-13) are in other places than in both guides, which describe the US game.",
+    "quest_type": "Sure: named by entry 35 + this of strings/17: 0 Battle, 1 and 8 Headhunt, 2 Item Recovery, 3 Investigation, 4 Delivery, 5 Meet Objectives, 6 Satisfy Petitioner, 7 Uphold the Law, 9 Escort, 10 Defeat Mark (the FAQ's 'Quest Type' for 278 of 300).",
+    "reward_negotiation": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
+    "reward_aptitude": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
+    "reward_teamwork": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
+    "reward_adaptability": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
+    "reward_exp": "60 on most missions: experience for the units that fought? The FAQ does not list it."
   },
   "battles": {
     "x02": "3 on 186 battles, 1 on 113, 2, 0: unknown.",
     "party_limit": "How many units of the clan may fight (ffta2-editor: party limit).",
     "player_places": "Where the clan's units may start, as x,y; '-' is a free slot (255, 255).",
     "units": "Each unit: character (0: none), job (0: the character's own), level_min to level_max, name_entry (strings/00), x, y, abilities of its job's set, second_set with second_abilities, reaction, passive, items, loot (item tables of items.json: four levels, consumable, gil; ffta2-editor), faction. Unsure: x0c (0 to 3: facing?), x0d (255 on most), x32 (5 on most), x33 (10 on most), faction (0 on most enemies, 1 on Genius Ed, the leader of battle 10: the team or the target?).",
-    "missions": "Not in the ROM: the missions whose battle this is, gathered by the reader. Battle 0 is the clan's members: Luso and the starting party, then who joins (Adelle, Cid, Hurdy, Vaan, Penelo, Al-Cid, Montblanc, Frimelda) with levels, abilities and items, then recruits per job."
+    "missions": "Not in the ROM: the missions whose battle this is, gathered by the reader. Battle 0 is the clan's members: Luso and the starting party, then who joins (Adelle, Cid, Hurdy, Vaan, Penelo, Al-Cid, Montblanc, Frimelda) with levels, abilities and items, then recruits per job.",
+    "law": "Sure: an entry of strings/14 (the laws), as the FAQ's 'Forbidden'."
   }
 }

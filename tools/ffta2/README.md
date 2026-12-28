@@ -165,8 +165,14 @@ keep everything else so that nothing is lost:
   Razor's Edge, Salvage, Steal, Sticky Fingers, Vigilance), then a recruit per job. Field names are FFTA's
   where they mean the same (`information_fee`, `reward_gil`, `character`, `job`, `name_entry`, `x`, `y`).
   `report` is the mission's place in the Quest Report, 1 to 400 on its grid of 20 by 20 (checked against the
-  grid of [thonky.com's guide](https://www.thonky.com/ffta2/quest-report)). Events are numbers until events
-  are read. Reading writes both back and compares.
+  grid of [thonky.com's guide](https://www.thonky.com/ffta2/quest-report)). The game shows the fee as
+  `information_fee` x 100 gil and the AP as `reward_ap` x 10; `quest_type` is named by entry 35 + its value of
+  `strings/17` (Battle ... Defeat Mark); `reward_negotiation` to `reward_adaptability` are the clan talents
+  gained. The notice of mission N is entry N of `text/<lang>/quests.json`, and the first line of the event
+  `event_before` (`text/<lang>/events/NNNN.json`) is the victory condition. A battle's `law` is an entry of
+  `strings/14`. Rank, fee, days, AP, clan points, gil, items, talents, quest types and laws were checked
+  against Devin Morgan's FAQ (see below) and agree for nearly all 300 quests; where they differ is noted in
+  `ffta2/fields.json`. Reading writes both back and compares.
 - **Unsure fields.** What is known about a field and the best guess are noted in
   [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
   is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields
@@ -294,3 +300,7 @@ through a local web server, or for `file://` addresses when started with `--allo
 The ROM layouts (archive, unit sprites, texts, items, abilities, jobs, characters, missions, battles), the names in `ffta2/ability_terms.json` and
 the character set of `ffta2/text.py` follow Rurusachi's [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor)
 (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content belong to Square Enix.
+Meanings of mission fields were checked against Devin Morgan's *Final Fantasy Tactics A2 FAQ/Walkthrough*
+(v1.25, 2011, [GameFAQs](https://gamefaqs.gamespot.com/ds/937330-final-fantasy-tactics-a2-grimoire-of-the-rift/faqs/53627);
+Copyright (c) 2008-2011 Devin Morgan, not copied here) and the Quest Report of
+[thonky.com](https://www.thonky.com/ffta2/quest-report).

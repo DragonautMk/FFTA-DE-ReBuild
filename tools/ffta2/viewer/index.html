@@ -63,6 +63,7 @@
   .item-detail table.units th { color: var(--dim); text-align: left; padding: 1px 6px; }
   .item-detail table.units td { padding: 1px 6px; border-bottom: 1px solid #30333b; vertical-align: top; text-align: left; }
   .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
+  .q.sure { background: #1f4a2a; color: #8fe0a0; }
   .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
   .item-table.faces img { width: auto; height: 36px; }
   .item-detail img.icon.face { width: auto; height: 96px; }
@@ -882,7 +883,8 @@ class Pane {
     box.classList.toggle('faces', this.kind === 'jobs' || this.kind === 'characters');
     const headNote = c => fieldNotes(this.fields, this.kind, c.key, undefined, true).concat(c.title ? fieldNotes(this.fields, this.kind, c.title.split(':')[0], undefined, true) : []);
     box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => { const notes = headNote(c);
-      return `<th data-key="${c.key}" title="${esc([c.title || c.key, ...notes.map(([, t]) => t)].join('\n'))}">${esc(c.label)}${notes.length ? '<span class="q">?</span>' : ''}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('')}</tr></thead><tbody>`
+      const sure = notes.length && notes.every(([, t]) => t.startsWith('Sure'));
+      return `<th data-key="${c.key}" title="${esc([c.title || c.key, ...notes.map(([, t]) => t)].join('\n'))}">${esc(c.label)}${notes.length ? `<span class="q${sure ? ' sure' : ''}">${sure ? 'i' : '?'}</span>` : ''}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('')}</tr></thead><tbody>`
       + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
         + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
       + '</tbody></table>';
@@ -899,7 +901,7 @@ class Pane {
     this.drawRecord();
   }
 
-  drawRecord() {
+  async drawRecord() {
     const spec = this.spec(), table = this.table(), box = this.q('.item-detail'), n = table.picked;
     const item = n && spec.records && spec.records[n];
     box.innerHTML = '';
@@ -909,7 +911,8 @@ class Pane {
     rows.push(['', `${spec.icons ? `<img class="icon${this.kind === 'jobs' || this.kind === 'characters' ? ' face' : ''}" data-icon="${n}" alt=""> ` : ''}<b>${esc(this.recordName(n))}</b> <span class="k">#${n}</span>`]);
     if (description) rows.push(['description', `<div class="boxes">${textBoxes(description, '')}</div>`]);
     // What the record does not hold itself (help, sets, unlocked by) comes first, then its fields.
-    const special = spec.detail(n, item, texts);
+    const special = await spec.detail(n, item, texts);
+    if (table.picked !== n) return;
     for (const [key, v] of Object.entries(special)) if (!(key in item)) rows.push([key, v]);
     for (const [key, v] of Object.entries(item)) {
       if (key === 'name' || key === 'description') continue;
@@ -920,7 +923,8 @@ class Pane {
       const notes = k ? fieldNotes(this.fields, this.kind, k, item[k]) : [];
       if (!notes.length) return `<div class="k">${esc(k)}</div><div>${v}</div>`;
       const text = notes.map(([key, t]) => (key === k ? '' : key + ': ') + t);
-      return `<div class="k">${esc(k)} <span class="q" title="${esc(text.join('\n'))}">?</span></div>`
+      const sure = notes.every(([, t]) => t.startsWith('Sure'));
+      return `<div class="k">${esc(k)} <span class="q${sure ? ' sure' : ''}" title="${esc(text.join('\n'))}">${sure ? 'i' : '?'}</span></div>`
         + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
     }).join('');
     for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
@@ -943,18 +947,20 @@ class Pane {
   async loadMissionTexts(locale) {
     if (!this.ffta2) return {};
     const e = t => (t && t.entries) || {};
-    const [names, descriptions, locations] = (await Promise.all(['06', '35', '05'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
-    return { names, descriptions, locations };
+    const [names, descriptions, locations, menu] = (await Promise.all(['06', '35', '05', '17'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
+    const notices = e(await getJson(this.folder, `text/${locale}/quests.json`));
+    return { names, descriptions, locations, menu, notices, locale };
   }
 
   // A battle is named by the missions that use it.
   async loadBattleTexts(locale) {
     if (!this.ffta2) return {};
     const missions = (await getJson(this.folder, `text/${locale}/strings/06.json`) || {}).entries || {}, pad = v => String(v).padStart(4, '0');
+    const laws = (await getJson(this.folder, `text/${locale}/strings/14.json`) || {}).entries || {};
     const names = {};
     for (const [n, b] of Object.entries(this.battleData.battles)) if (b.missions.length) names[n] = b.missions.map(m => missions[pad(m)]).filter(Boolean).join(' / ');
     if (this.battleData.battles['0000']) names['0000'] = 'Clan members (who joins, with what)';
-    return { names, missions };
+    return { names, missions, laws };
   }
 
   // Names of records of the other files, for the detail of missions and battles.
@@ -965,8 +971,16 @@ class Pane {
     return `${esc((r && r.name) || '')} <span class="k">#${n}</span>`;
   }
 
-  missionDetail(n, m, texts) {
+  async missionDetail(n, m, texts) {
     const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    if (texts.notices && texts.notices[n]) out.notice = `<div class="boxes">${textBoxes(texts.notices[n], '')}</div> ${k('quests #' + Number(n))}`;
+    if (m.event_before) {
+      const ev = await getJson(this.folder, `text/${texts.locale}/events/${pad(m.event_before)}.json`), first = ev && ev.entries && ev.entries['0000'];
+      if (first) out.victory = `${esc(first.replace(/\{[^}]*\}/g, ''))} ${k('events/' + pad(m.event_before) + ' #0')}`;
+    }
+    if (m.quest_type !== undefined) out.quest_type = `${esc((texts.menu || {})[pad(35 + m.quest_type)] || '')} ${k('strings/17 #' + (35 + m.quest_type))}`;
+    if (m.information_fee) out.information_fee = `${m.information_fee * 100} gil ${k('(' + m.information_fee + ' x 100)')}`;
+    if (m.reward_ap) out.reward_ap = `${m.reward_ap * 10} AP ${k('(' + m.reward_ap + ' x 10)')}`;
     if (m.location !== undefined) out.location = `${esc((texts.locations || {})[pad(m.location)] || '')} ${k('strings/05 #' + m.location)}`;
     if (m.map) {
       const map = Object.entries(this.maps || {}).find(([, x]) => x.number === m.map);
@@ -986,6 +1000,7 @@ class Pane {
   battleDetail(n, b, texts) {
     const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
     const names = (kind, list) => list.map(x => this.refName(kind, x)).join(', ');
+    if (b.law !== undefined) out.law = `${esc(((texts.laws || {})[pad(b.law)] || '').replace(/\{[^}]*\}\s*/g, ''))} ${k('strings/14 #' + b.law)}`;
     if (b.missions) out.missions = b.missions.map(m => `${esc((texts.missions || {})[pad(m)] || '')} ${k('#' + m)}`).join('<br>') || 'none';
     if (b.player_places) out.player_places = b.player_places.map(p => p ? p.join(',') : '-').join(' ') || 'none';
     const unitName = u => u.character ? this.refName('character', u.character) : u.name ? `${esc(u.name)} <span class="k">name ${u.name_entry}</span>` : '';

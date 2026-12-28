@@ -7,6 +7,12 @@ the map it is fought on, the rewards, and its place in the Quest Report (`report
 20 by 20, row by row; 0 for missions not listed there). `location` is an entry of strings/05; `map` the number of a map of
 maps.json (`number`). An item reward is 16 bits: item in the low 10, count in the high 6.
 
+In the game the fee is information_fee x 100 gil and the AP reward_ap x 10. `quest_type` is named by entry
+35 + quest_type of strings/17 (Battle, Headhunt, Item Recovery, ..., Defeat Mark). The notice of mission N is
+entry N of the text table quests; the first line of the text of its event_before is the victory condition.
+These were checked against Devin Morgan's FFTA2 FAQ (GameFAQs, 2011): rank, fee, days, AP, clan points, gil,
+items, the four clan talents rewarded and needed, and the quest types agree for nearly all 300 quests.
+
 The layout and the names follow Rurusachi's ffta2-editor (MIT License, Copyright (c) 2025 Rurusachi); FFTA's
 names are used where they mean the same (information_fee, reward_gil, required_item_1, dispatch_favored_job).
 """
@@ -25,11 +31,13 @@ DATA = Layout([
     ('information_fee', 'B'), ('required_item_1', 'H'), ('required_item_1_count', 'B'), ('x17', 'B'),
     ('required_item_2', 'H'), ('required_item_2_count', 'B'), ('x1b', 'B'),
     ('negotiation', 'B'), ('aptitude', 'B'), ('teamwork', 'B'), ('adaptability', 'B'), ('x20', 'B'),
-    ('location', 'B'), ('map', 'H'), *unknown(0x24, 0x29), ('dispatch', 'B'), *unknown(0x2b, 0x2e),
+    ('location', 'B'), ('map', 'H'), *unknown(0x24, 0x29), ('dispatch', 'B'), *unknown(0x2b, 0x2c),
+    ('quest_type', 'B'), ('x2e', 'B'),
     ('dispatch_favored_job', 'B'), *unknown(0x30, 0x4b),
     ('reward_gil', 'H'), ('reward_ap', 'B'), ('reward_cp', 'B'),
     ('reward_1', 'H'), ('reward_2', 'H'), ('reward_3', 'H'), ('reward_4', 'H'), ('reward_4_flag', 'H'),
-    *unknown(0x5a, 0x5d), ('reward_exp', 'B'), ('x5f', 'B'), ('report', 'H'), *unknown(0x62, 0x63)])
+    ('reward_negotiation', 'B'), ('reward_aptitude', 'B'), ('reward_teamwork', 'B'), ('reward_adaptability', 'B'),
+    ('reward_exp', 'B'), ('x5f', 'B'), ('report', 'H'), *unknown(0x62, 0x63)])
 assert INFO.size == 8 and DATA.size == 100
 
 REGIONS = ['bit_0', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'story?']
