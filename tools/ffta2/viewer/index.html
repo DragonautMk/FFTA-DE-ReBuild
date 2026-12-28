@@ -59,6 +59,9 @@
   .item-table img, .item-detail img.icon { image-rendering: pixelated; width: 32px; height: 32px; vertical-align: middle; }
   .item-detail { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
   .item-detail .k { color: var(--dim); }
+  .item-detail table.units { border-collapse: collapse; font-size: 12px; }
+  .item-detail table.units th { color: var(--dim); text-align: left; padding: 1px 6px; }
+  .item-detail table.units td { padding: 1px 6px; border-bottom: 1px solid #30333b; vertical-align: top; text-align: left; }
   .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
   .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
   .item-table.faces img { width: auto; height: 36px; }
@@ -79,9 +82,9 @@
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
       <button class="close" hidden>Close</button>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters" hidden>Language <select class="text-locale"></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
       <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
       <span class="status">No folder open.</span>
     </div>
@@ -140,7 +143,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items for-abilities for-jobs for-characters" hidden><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles" hidden><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -393,7 +396,42 @@ const ITEM_COLUMNS = [
 
 // ------------------------------------------------------------------ abilities
 
-const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters'];
+const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles'];
+
+// Groups of data/missions.json: all, with a battle, without (dispatch and others), each rank of 'type'.
+function missionGroups(data) {
+  const all = byNumber(data.missions).filter(n => Number(n) > 0), groups = { all };
+  if (!data.schema.startsWith('ffta2')) return groups;
+  groups['with a battle'] = all.filter(n => data.missions[n].battle);
+  groups['without a battle'] = all.filter(n => !data.missions[n].battle);
+  for (const t of [...new Set(all.map(n => data.missions[n].type))].sort((x, y) => x - y)) groups[`type ${t}`] = all.filter(n => data.missions[n].type === t);
+  return groups;
+}
+
+function battleGroups(data) {
+  const all = byNumber(data.battles);
+  if (!data.schema.startsWith('ffta2')) return { all };
+  return { all, 'used by missions': all.filter(n => data.battles[n].missions.length), 'not used by a mission': all.filter(n => !data.battles[n].missions.length) };
+}
+
+const MISSION_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'rank', label: 'rank', get: m => m.rank }, { key: 'type', label: 'type', get: m => m.type },
+  { key: 'information_fee', label: 'fee', title: 'information_fee', get: m => m.information_fee },
+  { key: 'days', label: 'days', get: m => m.days }, { key: 'location', label: 'loc', title: 'location', get: m => m.location },
+  { key: 'map', label: 'map', get: m => m.map }, { key: 'battle', label: 'battle', get: m => m.battle },
+  { key: 'reward_gil', label: 'gil', title: 'reward_gil', get: m => m.reward_gil }, { key: 'reward_ap', label: 'AP', title: 'reward_ap', get: m => m.reward_ap },
+  { key: 'reward_cp', label: 'CP', title: 'reward_cp', get: m => m.reward_cp }, { key: 'reward_exp', label: 'exp', title: 'reward_exp', get: m => m.reward_exp },
+  { key: 'rewards', label: 'items', title: 'rewards', get: m => (m.rewards || []).length },
+];
+
+const BATTLE_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'law', label: 'law', get: b => b.law }, { key: 'units', label: 'units', get: b => Object.keys(b.units || {}).length },
+  { key: 'party_limit', label: 'clan', title: 'party_limit', get: b => b.party_limit },
+  { key: 'map', label: 'map', get: b => b.map === undefined ? '' : b.map },
+  { key: 'missions', label: 'missions', get: b => (b.missions || []).length },
+];
 
 // Groups of data/characters.json: all; FFTA2 also named ones and looks without a name.
 function characterGroups(data) {
@@ -543,12 +581,16 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson] = await Promise.all(
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
-        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json'].map(path => getJson(folder, path)));
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json'].map(path => getJson(folder, path)));
     this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
     this.jobData = jobsJson;
     this.characterData = charactersJson;
+    this.missionData = missionsJson && missionsJson.missions ? missionsJson : null;
+    this.missionGroups = this.missionData ? missionGroups(this.missionData) : {};
+    this.battleData = battlesJson && battlesJson.battles ? battlesJson : null;
+    this.battleGroups = this.battleData ? battleGroups(this.battleData) : {};
     this.characterGroups = charactersJson ? characterGroups(charactersJson) : {};
     this.jobGroups = jobsJson ? jobGroups(jobsJson) : {};
     this.jobRequirements = requirementsJson && requirementsJson.requirements && requirementsJson.schema.startsWith('ffta2') ? requirementsJson.requirements : null;
@@ -574,31 +616,32 @@ class Pane {
     for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
       if (/^(units|special)\//.test(name)) this.unitPalettes[name] = p.lcd_a || p.all || Object.values(p)[0];
     }
-    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson && !jobsJson && !charactersJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
+    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson && !jobsJson && !charactersJson && !missionsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
     this.maps = mapsJson ? mapsJson.maps : {};
     this.mapImages = new Map();
     this.entries = sprites ? sprites.sprites : {};
     this.faces = portraits ? portraits.portraits : {};
     this.facePalettes = portraits && portraits.palettes || {};
-    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson || jobsJson || charactersJson).schema.startsWith('ffta2');
+    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson || jobsJson || charactersJson || missionsJson).schema.startsWith('ffta2');
     this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
     for (const el of this.root.querySelectorAll('.ffta2only')) el.style.display = this.ffta2 ? '' : 'none';
     this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
       + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps, ${Object.keys(this.texts).length} text tables, `
       + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities, `
-      + `${jobsJson ? Object.keys(jobsJson.jobs).length : 0} jobs, ${charactersJson ? Object.keys(charactersJson.characters).length : 0} characters` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+      + `${jobsJson ? Object.keys(jobsJson.jobs).length : 0} jobs, ${charactersJson ? Object.keys(charactersJson.characters).length : 0} characters, `
+      + `${this.missionData ? Object.keys(this.missionData.missions).length : 0} missions, ${this.battleData ? Object.keys(this.battleData.battles).length : 0} battles` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
   setKind(kind) {
     this.kind = kind;
     this.q('.kind').value = kind;
-    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters'))
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles'))
       el.hidden = !el.classList.contains('for-' + kind);
     this.fillList();
   }
 
-  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups }[this.kind] || this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups }[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
@@ -761,6 +804,10 @@ class Pane {
   // What the Items and Abilities kinds show: records by number, groups for the list, columns, texts.
   spec(kind = this.kind) {
     const pad = v => String(v).padStart(4, '0');
+    if (kind === 'missions') return { records: this.missionData && this.missionData.missions, groups: this.missionGroups,
+      columns: MISSION_COLUMNS, texts: l => this.loadMissionTexts(l), detail: (n, m, t) => this.ffta2 ? this.missionDetail(n, m, t) : {} };
+    if (kind === 'battles') return { records: this.battleData && this.battleData.battles, groups: this.battleGroups,
+      columns: BATTLE_COLUMNS, texts: l => this.loadBattleTexts(l), detail: (n, b, t) => this.ffta2 ? this.battleDetail(n, b, t) : {} };
     if (kind === 'characters') return { records: this.characterData && this.characterData.characters, groups: this.characterGroups,
       columns: CHARACTER_COLUMNS, icons: true, icon: (n, c) => Number.isInteger(c.portrait) && c.portrait >= 0 ? `graphics/portraits/${pad(c.portrait)}.png` : '',
       texts: l => this.loadCharacterTexts(l), detail: (n, c, t) => this.characterDetail(n, c, t) };
@@ -888,6 +935,65 @@ class Pane {
       return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
         + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
     }).join('<br>') || 'nothing' };
+  }
+
+  // FFTA2 missions: names strings/06, descriptions strings/35, locations strings/05, regions strings/04.
+  async loadMissionTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, locations] = (await Promise.all(['06', '35', '05'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
+    return { names, descriptions, locations };
+  }
+
+  // A battle is named by the missions that use it.
+  async loadBattleTexts(locale) {
+    if (!this.ffta2) return {};
+    const missions = (await getJson(this.folder, `text/${locale}/strings/06.json`) || {}).entries || {}, pad = v => String(v).padStart(4, '0');
+    const names = {};
+    for (const [n, b] of Object.entries(this.battleData.battles)) if (b.missions.length) names[n] = b.missions.map(m => missions[pad(m)]).filter(Boolean).join(' / ');
+    if (this.battleData.battles['0000']) names['0000'] = 'Clan members (who joins, with what)';
+    return { names, missions };
+  }
+
+  // Names of records of the other files, for the detail of missions and battles.
+  refName(kind, n) {
+    const pad = v => String(v).padStart(4, '0'), data = { item: this.itemData && this.itemData.items, ability: this.abilityData && this.abilityData.abilities,
+      job: this.jobData && this.jobData.jobs, character: this.characterData && this.characterData.characters, set: this.abilityLists && this.abilityLists.sets }[kind];
+    const r = data && data[kind === 'set' ? String(n).padStart(2, '0') : pad(n)];
+    return `${esc((r && r.name) || '')} <span class="k">#${n}</span>`;
+  }
+
+  missionDetail(n, m, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    if (m.location !== undefined) out.location = `${esc((texts.locations || {})[pad(m.location)] || '')} ${k('strings/05 #' + m.location)}`;
+    if (m.map) {
+      const map = Object.entries(this.maps || {}).find(([, x]) => x.number === m.map);
+      out.map = map ? `${k('map')} ${map[0]} ${k('(number ' + m.map + ')')}` : String(m.map);
+    }
+    if (m.battle) {
+      const b = this.battleData && this.battleData.battles[pad(m.battle)];
+      out.battle = `${m.battle} ${k(b ? `${b.units.length} units, law ${b.law}, up to ${b.party_limit} of the clan` : '')}`;
+    }
+    if (m.rewards) out.rewards = m.rewards.map(r => r.item ? `${this.refName('item', r.item)} ${k('×' + r.count)}` : k('none')).join('<br>') || 'none';
+    for (const i of [1, 2]) if (m[`required_item_${i}`]) out[`required_item_${i}`] = this.refName('item', m[`required_item_${i}`]);
+    if (m.required_ability) out.required_ability = this.refName('ability', m.required_ability);
+    if (m.dispatch_favored_job) out.dispatch_favored_job = this.refName('job', m.dispatch_favored_job);
+    return out;
+  }
+
+  battleDetail(n, b, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const names = (kind, list) => list.map(x => this.refName(kind, x)).join(', ');
+    if (b.missions) out.missions = b.missions.map(m => `${esc((texts.missions || {})[pad(m)] || '')} ${k('#' + m)}`).join('<br>') || 'none';
+    if (b.player_places) out.player_places = b.player_places.map(p => p ? p.join(',') : '-').join(' ') || 'none';
+    const unitName = u => u.character ? this.refName('character', u.character) : u.name ? `${esc(u.name)} <span class="k">name ${u.name_entry}</span>` : '';
+    out.units = `<table class="units"><tr>${['', 'name', 'job', 'level', 'place', 'abilities', 'second set', 'reaction / passive', 'items', 'faction'].map(h => `<th>${h}</th>`).join('')}</tr>`
+      + b.units.map((u, i) => `<tr><td>${i}</td><td>${unitName(u)}</td><td>${u.job ? this.refName('job', u.job) : k('own')}</td>`
+        + `<td>${u.level_min === u.level_max ? u.level_min : u.level_min + '–' + u.level_max}</td><td>${u.x},${u.y}</td>`
+        + `<td>${names('ability', u.abilities)}</td><td>${u.second_set ? this.refName('set', u.second_set) + (u.second_abilities.length ? ': ' + names('ability', u.second_abilities) : '') : ''}</td>`
+        + `<td>${[u.reaction, u.passive].filter(Boolean).map(a => this.refName('ability', a)).join(', ')}</td><td>${names('item', u.items)}</td><td>${u.faction}</td></tr>`).join('')
+      + '</table>';
+    return out;
   }
 
   // FFTA2 characters: name entry of strings/00; their own job name and description from strings/01 and strings/38.

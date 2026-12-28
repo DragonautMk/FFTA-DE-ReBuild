@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import abilities, characters, items, jobs, png, text  # noqa: E402
+from ffta2 import abilities, battles, characters, items, jobs, missions, png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -385,6 +385,41 @@ class CharactersTest(unittest.TestCase):
         self.assertEqual(found[1], dict(look, name=''))
         self.assertEqual(found[2], dict(ewen, name='Ewen'))
         self.assertEqual(characters.pack_characters(found), data)
+
+
+class MissionsTest(unittest.TestCase):
+    def test_missions_both_ways(self):
+        grounded = {'name': '', 'battle': 10, 'info_x02': 0, 'event_before': 121, 'event_after': 120, 'type': 1,
+                    'group': 0, 'rank': 21, 'story_progress': 470, 'flag': 0, 'requirement_index': 0,
+                    'requirement_value': 0, 'month': 'skyfrost', 'day': 0, 'required_ability': 0, 'days': 0,
+                    'retry_delay_days': 0, 'repeat_delay_days': 254, 'information_fee': 4, 'required_item_1': 3,
+                    'required_item_1_count': 1, 'required_item_2': 0, 'required_item_2_count': 0, 'negotiation': 0,
+                    'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
+                    'x24': 1, 'dispatch': 0, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
+                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'x60': 190,
+                    'regions': ['bit_0', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
+                                                                        {'item': 585, 'count': 63}]}
+        info, data = missions.pack_mission(grounded)
+        self.assertEqual((len(info), len(data)), (8, 100))
+        self.assertEqual(data[0x22:0x24], struct.pack('<H', 1601))
+        found = missions.read_missions([b''] * 10 + [bytes(8) + info, bytes(100) + data], ['', 'Grounded!'])
+        self.assertEqual(found[1], dict(grounded, name='Grounded!'))
+        self.assertEqual(found[0]['rewards'], [])
+        self.assertEqual(missions.pack_missions(found), (bytes(8) + info, bytes(100) + data))
+
+    def test_battles_both_ways(self):
+        ed = {'name': 'Genius Ed', 'character': 0, 'job': 31, 'level_min': 19, 'level_max': 24, 'name_entry': 2,
+              'x': 4, 'y': 7, 'x0c': 2, 'x0d': 255, 'second_set': 15, 'reaction': 822, 'passive': 863, 'x32': 5,
+              'x33': 10, 'faction': 1, 'abilities': [190, 0, 241], 'second_abilities': [92], 'items': [265, 374],
+              'loot': [5, 14, 28, 42, 59, 67]}
+        fight = {'law': 23, 'party_limit': 5, 'player_places': [[1, 6], None, [2, 5]], 'x02': 2, 'units': [ed]}
+        header, units = battles.pack_battle(fight)
+        self.assertEqual((len(header), len(units)), (68, 60))
+        self.assertEqual(header[4:10], bytes([1, 6, 255, 255, 2, 5]))
+        found = battles.read_battles([header, units, header[:1] + bytes([2]) + header[2:], units], ['', '', 'Genius Ed'])
+        self.assertEqual(found[0], fight)
+        self.assertEqual(found[1]['unit_count'], 2)
+        self.assertEqual(battles.pack_battles(found), [header, units, header[:1] + bytes([2]) + header[2:], units])
 
 
 class FieldsTest(unittest.TestCase):

@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities, jobs and races, characters |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities, jobs, characters |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities, jobs and races, characters, missions and battles |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities, jobs, characters, missions, battles |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
@@ -48,6 +48,8 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/jobs.json` | `ffta2-jobs-1` | Each job by number: race, stats and growth, movement, elements, what it can equip, its ability set, portraits and sprites; `races` with their jobs |
 | `data/job_requirements.json` | `ffta2-job-requirements-1` | What unlocks a job: counts of abilities of sets, a story flag, characters |
 | `data/characters.json` | `ffta2-characters-1` | Each named unit by number: name, default job, gender, voice, its own job name and description, portraits, sprites and palettes |
+| `data/missions.json` | `ffta2-missions-1` | Each mission by number: kind, rank, regions, what it needs, fee, dispatch stats, location, map, battle, events, rewards |
+| `data/battles.json` | `ffta2-battles-1` | Each battle (formation) by number: law, how many of the clan fight and where they start, and each unit: character, job, levels, name, place, abilities, items, loot. `missions`: the missions that use it |
 | `data/fields.json` | `ffta2-fields-1` | A copy of `ffta2/fields.json`: what is known and guessed about each field whose meaning is not sure |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
@@ -154,6 +156,15 @@ keep everything else so that nothing is lost:
   are most of 0190 to 0283, the ones no job uses. The `characters` of `job_requirements.json` are these
   numbers: Sky Pirate needs Vaan, Dancer Penelo, Bard Hurdy. Levels, abilities and equipment are not in this
   table; they come with the battles that place the units. Reading writes the file back and compares.
+- **Missions and battles.** 512 missions, named by `strings/06` and described by `strings/35`; `location` is
+  an entry of `strings/05`, `map` the `number` of a map in `maps.json` (map 0046 is 3017), `battle` an entry of
+  `battles.json`. 400 battles from `system/rom/entrydata.pak`, two files each (a header, then 60 bytes per
+  unit), 2637 units. **Battle 0 is not a fight but the clan's members:** Luso and the starting party with
+  their equipment, then who joins and with what (Adelle, Cid, Hurdy, Vaan, Penelo, Al-Cid, Montblanc,
+  Frimelda: level range, learned abilities, reaction, passive, items; Vaan level 28 to 50 with Shadow Stalk,
+  Razor's Edge, Salvage, Steal, Sticky Fingers, Vigilance), then a recruit per job. Field names are FFTA's
+  where they mean the same (`information_fee`, `reward_gil`, `character`, `job`, `name_entry`, `x`, `y`).
+  Events are numbers until events are read. Reading writes both back and compares.
 - **Unsure fields.** What is known about a field and the best guess are noted in
   [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
   is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields
@@ -218,6 +229,11 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
 - **Kind** switches to portraits, maps, texts, items, abilities, jobs or characters.
+- **Missions** lists missions with or without a battle and by `type`; the table shows rank, fee, location, map,
+  battle and rewards; a click shows the description, location, map, the battle's size and the rewards by name.
+- **Battles** are named by their missions; a click shows where the clan starts and a table of the units with
+  their names, jobs, levels, places, abilities, reaction and passive, and items. FFTA's `missions.json` and
+  `battles.json` open too.
 - **Characters** lists named characters and looks without a name; the table shows portrait, job, gender,
   sprite, portrait number and voice; a click shows the character's own job name and description and the
   jobs it unlocks. FFTA's `characters.json` opens too.
@@ -268,11 +284,11 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Texts:** who speaks each line of an event, and in which order, is not in the texts but in the event
   scripts (`event/rom/ev_all.pak`, one per event, next to `ev_msg`): with them, an event can be shown as a
   conversation with portraits, or as a flow. `{ce:N}` may then turn out to be the portrait's expression.
-- **Not read yet:** game data (missions, formations), events, music; the map sections TEX, PLTT, BACK
+- **Not read yet:** game data (rumors, notices, loot, laws, bazaar), events, music; the map sections TEX, PLTT, BACK
   and CLIP and the FX pieces.
 
 ## Credits
 
-The ROM layouts (archive, unit sprites, texts, items, abilities, jobs, characters), the names in `ffta2/ability_terms.json` and
+The ROM layouts (archive, unit sprites, texts, items, abilities, jobs, characters, missions, battles), the names in `ffta2/ability_terms.json` and
 the character set of `ffta2/text.py` follow Rurusachi's [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor)
 (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content belong to Square Enix.

@@ -26,6 +26,10 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/job_requirements.json   schema ffta2-job-requirements-1: what unlocks a job
     raw/data/characters.json         schema ffta2-characters-1: name, default job, gender, voice, portraits and
                                      sprites of each named unit
+    raw/data/missions.json           schema ffta2-missions-1: what each mission needs, where it is fought, its
+                                     battle, events and rewards
+    raw/data/battles.json            schema ffta2-battles-1: the units of each battle (character, job, levels,
+                                     place, abilities, items, loot) and where the clan starts
     raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
                                      about the fields whose meaning is not sure
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
@@ -43,7 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import abilities, characters, faces, items, jobs, maps, png, text  # noqa: E402
+from ffta2 import abilities, battles, characters, faces, items, jobs, maps, missions, png, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -325,6 +329,31 @@ def read_characters(rom, out, log):
     return {'characters': len(found), 'lossless': lossless}
 
 
+def read_missions(rom, out, log):
+    sysdata, entrydata = rom.pak(missions.SYSDATA), rom.pak(battles.ENTRYDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    names, unit_names = ([t for t, _ in text.read_table(english[n])] for n in (missions.NAME_TABLE, battles.NAME_TABLE))
+    found = missions.read_missions(sysdata, names)
+    fights = battles.read_battles(entrydata, unit_names)
+    lossless = (missions.pack_missions(found) == (sysdata[missions.INFO_FILE], sysdata[missions.DATA_FILE])
+                and battles.pack_battles(fights) == list(entrydata))
+    used = {}
+    for n, m in found.items():
+        if m['battle']:
+            used.setdefault(m['battle'], []).append(n)
+    write_json(out / 'data' / 'missions.json', {
+        'schema': 'ffta2-missions-1', 'names': 'text/<lang>/strings/06.json',
+        'descriptions': 'text/<lang>/strings/35.json', 'locations': 'text/<lang>/strings/05.json',
+        'regions': 'text/<lang>/strings/04.json', 'missions': {'%04d' % n: m for n, m in found.items()}})
+    write_json(out / 'data' / 'battles.json', {
+        'schema': 'ffta2-battles-1', 'unit_names': 'text/<lang>/strings/00.json',
+        'battles': {'%04d' % n: dict(b, missions=used.get(n, [])) for n, b in fights.items()}})
+    units = sum(len(b['units']) for b in fights.values())
+    log('missions: %d missions, %d battles with %d units%s' % (len(found), len(fights), units,
+                                                               '' if lossless else ', NOT LOSSLESS'))
+    return {'missions': len(found), 'battles': len(fights), 'units': units, 'lossless': lossless}
+
+
 def write_fields(out):
     """Copy ffta2/fields.json, the notes on unsure fields, for the viewer."""
     write_json(out / 'data' / 'fields.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'fields.json').read_text()))
@@ -343,7 +372,8 @@ def main(argv=None):
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
                 'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
-                'jobs': read_jobs(rom, args.out, print), 'characters': read_characters(rom, args.out, print)}
+                'jobs': read_jobs(rom, args.out, print), 'characters': read_characters(rom, args.out, print),
+                'missions': read_missions(rom, args.out, print)}
     write_fields(args.out)
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
