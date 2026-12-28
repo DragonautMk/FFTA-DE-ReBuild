@@ -440,7 +440,9 @@ class Pane {
     this.textTables = new Map();
     const locale = this.q('.text-locale');
     locale.innerHTML = '';
-    for (const l of texts ? texts.locales : []) locale.add(new Option(l, l));
+    // FFTA's export has no index of its texts: offer its five languages when it has items.
+    const locales = texts ? texts.locales : itemsJson && itemsJson.schema.startsWith('ffta-') ? ['en', 'de', 'es', 'fr', 'it'] : [];
+    for (const l of locales) locale.add(new Option(l, l));
     // FFTA's unit palettes: the game shows a sheet in the palette of the job, of the team or of a status.
     this.unitPalettes = {};
     for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
@@ -627,12 +629,25 @@ class Pane {
   async selectItems(group) {
     this.itemGroup = group;
     const locale = this.q('.text-locale').value;
-    if (!this.itemTexts && this.ffta2 && locale) {
-      const [names, descriptions, jobs, abilities] = await Promise.all(['11', '39', '01', '03'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
-      const e = t => t && t.entries;
-      this.itemTexts = { names: e(names), descriptions: e(descriptions), jobs: e(jobs), abilities: e(abilities) };
-    }
+    if (!this.itemTexts && locale) this.itemTexts = await this.loadItemTexts(locale);
     this.drawItems();
+  }
+
+  // Names and descriptions by item number, in a language. FFTA2: entry N of strings/11 and strings/39.
+  // FFTA's export: entry N + 123 of strings/names and entry N - 1 of archives/archive_24 (docs/asset_pack.md).
+  async loadItemTexts(locale) {
+    const e = t => (t && t.entries) || {}, key = n => String(n).padStart(4, '0');
+    if (this.ffta2) {
+      const [names, descriptions, jobs, abilities] = await Promise.all(['11', '39', '01', '03'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+      return { names: e(names), descriptions: e(descriptions), jobs: e(jobs), abilities: e(abilities) };
+    }
+    const [names, help] = await Promise.all(['strings/names', 'archives/archive_24'].map(t => getJson(this.folder, `text/${locale}/${t}.json`)));
+    const out = { names: {}, descriptions: {} };
+    for (const n of Object.keys(this.itemData.items)) {
+      out.names[n] = e(names)[key(Number(n) + 123)];
+      out.descriptions[n] = e(help)[key(Number(n) - 1)];
+    }
+    return out;
   }
 
   itemName(n) {

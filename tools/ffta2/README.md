@@ -171,7 +171,8 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Items** lists the types; a table shows their items with icons, sorted by any column (click its head), and
   **Find** searches it. A click on an item shows all of it: its description as a text box in the chosen
   **Language**, and what it teaches to whom. It reads FFTA's `items.json` too, so FFTA's and FFTA2's swords can
-  be compared side by side. Add `&kind=items&sprite=sword&item=0020` to open one.
+  be compared side by side, with FFTA's names and descriptions in its five languages (item N: entry N + 123 of
+  `strings/names`, entry N - 1 of `archives/archive_24`). Add `&kind=items&sprite=sword&item=0020` to open one.
 - **Texts** shows each entry as the boxes the game draws, one per page, with choices as lists and marks for
   inserted names and buttons. **Language** picks one of the ROM's; with **Compare** two languages stand side
   by side. **Find** searches the table, **Markup** shows the text as it is in the file.
