@@ -55,8 +55,10 @@ keep everything else so that nothing is lost:
   are left out. Each piece belongs to a `panel` (`x`, `y`). The file lists the panels from front to back and
   the pieces of a panel from bottom to top (`order`), so the picture is drawn with the panels reversed. A
   `group` (byte 6) gathers pieces that the game can switch or animate, listed in the `ANIM` section: on
-  Adventurer's Rest the stone posts and the boulders under them are such groups, the ground is one large
-  group. `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
+  Adventurer's Rest the stone wells and boulders are such groups, the ground is one large group. Two groups
+  that cover exactly the same rectangles are `alternatives` (on 8 maps): the game shows one of them, here
+  the wells, so the picture leaves the other out; the one later in its panel is taken as shown, which is
+  only checked on Adventurer's Rest. `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
   panel: they are byte 0 of the 12-byte panels. Byte 1 is one less on 603 panels (slopes or steps), byte 7
   is 128 where there is no panel; the other bytes are kept as `panel_bytes` until they are understood. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
@@ -82,7 +84,7 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - FFTA2 maps are drawn from their pieces, which split into FFTA's two layers: a piece goes to the **front
   layer** if it would cover a unit standing on a panel behind it. **Show** draws one layer, **Colour** marks
   the front layer, the depth of the panels or the groups, and a click moves a piece to the other layer.
-  **Groups** switch objects on and off, such as the posts or the boulders under them.
+  **Groups** switch objects on and off; of two alternatives (marked "or"), the hidden one starts unticked.
 - Portraits: **FFTA frame** draws the 64x104 box that FFTA's faces must fit in,
   at the bottom right as the game places them; FFTA's portraits can be shown in each of their palettes.
 

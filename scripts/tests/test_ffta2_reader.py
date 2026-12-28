@@ -178,6 +178,22 @@ class MapTest(unittest.TestCase):
         self.assertEqual((front['panel'], front['order'], front['group']), ([1, 1], 6, 19))
         self.assertNotIn('target_corners', front)
 
+    def test_alternative_groups(self):
+        # Groups 0 and 4 cover the same rectangle: the one later in the panel (order 1) is shown.
+        corners = [(0, 0), (0, 2), (4, 2), (4, 0)]
+
+        def part(source_x, order, group):
+            body = b''.join(struct.pack('<hhxxhhxx', x, y, x + source_x, y) for x, y in corners)
+            return body + bytes([0, 0, order, 0, 31, 0, group, 0, 0, 0, 0, 0])
+
+        prts = section(b'PRTS', struct.pack('<I', 2) + part(0, 0, 0) + part(4, 1, 4))
+        texture = bytearray(256 * 2)
+        for row in (0, 1):
+            texture[256 * row:256 * row + 8] = bytes([1, 1, 1, 1, 0, 2, 2, 2])
+        game_map = Map(b'MapData '.ljust(32, b'\0') + prts, bytes(texture), [])
+        self.assertEqual(game_map.alternatives(), [[4, 0]])
+        self.assertEqual(game_map.picture()[2], bytes([0, 2, 2, 2] * 2))
+
     def test_control(self):
         data = b'MapCtrl '.ljust(20, b'\0') + struct.pack('<HBB', 3006, 1, 2) + bytes(16)
         self.assertEqual(control(data), [{'number': 3006, 'textures': 1, 'palettes': 2, 'rest': '00' * 16}])

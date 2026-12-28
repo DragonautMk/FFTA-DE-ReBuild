@@ -93,14 +93,35 @@ class Map:
         w, h = self.panel_size
         self.panels = [panl[4 + PANEL_SIZE * i:4 + PANEL_SIZE * (i + 1)] for i in range(w * h)]
 
+    def alternatives(self):
+        """Pairs of groups that cover exactly the same rectangles: the game shows one of them at a time.
+
+        Returns [[shown, hidden], ...]. The one listed later in the panels (higher order) is shown, as on
+        Adventurer's Rest, where stone wells stand on the spots of boulders.
+        """
+        rects, orders = {}, {}
+        for p in self.parts:
+            rects.setdefault(p.group, set()).add(tuple(p.rects()[0]))
+            orders[p.group] = max(orders.get(p.group, 0), p.order)
+        pairs = []
+        groups = sorted(rects)
+        for i, a in enumerate(groups):
+            for b in groups[i + 1:]:
+                if rects[a] == rects[b]:
+                    shown, hidden = (b, a) if (orders[b], b) > (orders[a], a) else (a, b)
+                    pairs.append([shown, hidden])
+        return pairs
+
     def drawn_parts(self):
-        """Parts from back to front, so that the later one covers the earlier. FX parts are left out.
+        """Parts from back to front, so that the later one covers the earlier. FX parts and the hidden one of
+        each pair of alternatives are left out.
 
         The file lists the panels from front to back (depth x + y goes down) and the parts of one panel from
         bottom to top, so the panels are reversed and the parts inside a panel keep their order."""
         panels = {}
+        hidden = {pair[1] for pair in self.alternatives()}
         for p in self.parts:
-            if not p.fx:
+            if not p.fx and p.group not in hidden:
                 panels.setdefault(p.panel, []).append(p)
         return [p for key in reversed(list(panels)) for p in panels[key]]
 

@@ -138,6 +138,7 @@ def read_maps(rom, out, log):
             'texture_size': [maps.TEXTURE_WIDTH, tex_height],
             'palettes': [['#%02x%02x%02x' % c for c in p] for p in game_map.palettes],
             'panel_head': game_map.panel_head.hex(),
+            'alternatives': game_map.alternatives(),
             'parts': [p.info() for p in game_map.parts],
             'sections': {k: v.hex() for k, v in game_map.sections.items() if k not in ('PRTS', 'PANL')},
         })

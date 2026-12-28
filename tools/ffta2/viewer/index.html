@@ -586,13 +586,17 @@ class Pane {
         return tx < cx + 12 && tx + tw > cx - 12 && ty < cy && ty + th > cy - 40;
       }));
     }
-    this.pieces = { order, position: [px, py], hidden: new Set(), moved: new Set(), canvases: new Map() };
+    // Of two groups that cover the same spots the game shows one; the reader lists them as [shown, hidden].
+    const alternatives = img.detail.alternatives || [];
+    this.pieces = { order, position: [px, py], hidden: new Set(alternatives.map(a => a[1])), moved: new Set(), canvases: new Map() };
     const groups = new Map();
     for (const p of order) groups.set(p.group, (groups.get(p.group) || 0) + 1);
     box.append('Groups: ');
     for (const [g, count] of [...groups].sort((a, b) => a[0] - b[0])) {
       const label = document.createElement('label');
-      label.innerHTML = `<input type="checkbox" checked> ${g} (${count})`;
+      const pair = alternatives.find(a => a.includes(g));
+      label.innerHTML = `<input type="checkbox"${this.pieces.hidden.has(g) ? '' : ' checked'}> ${g} (${count})`
+        + (pair ? ` <span class="info">or ${pair[0] === g ? pair[1] : pair[0]}</span>` : '');
       label.firstChild.addEventListener('change', ev => { ev.target.checked ? this.pieces.hidden.delete(g) : this.pieces.hidden.add(g); this.drawMap(); });
       box.append(label);
     }
