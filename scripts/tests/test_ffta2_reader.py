@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import items, png, text  # noqa: E402
+from ffta2 import abilities, items, png, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -302,6 +302,49 @@ class ItemsTest(unittest.TestCase):
         self.assertEqual(icons[1][0][:2], bytes([1, 2]))
         self.assertEqual(items.pack_icons(icons), [bytes(pak)])
         self.assertEqual(items.icon_palettes(struct.pack('<16H', 0x7FFF, *[31] * 15))[0][:2], [(255, 255, 255), (255, 0, 0)])
+
+
+class AbilitiesTest(unittest.TestCase):
+    def sysdata(self):
+        fire = {'name': '', 'kind': 'active', 'help': 187, 'element': 'fire', 'mp_cost': 8, 'power': 20,
+                'weapon': 'none', 'special': 'none', 'area_type': 'none', 'range': 4, 'area': 5, 'height': 1,
+                'menu': 'none', 'x04': 30,
+                'effects': [{'targets': 'all', 'effect': 'hp_damage', 'accuracy': 'normal', 'modifier': 97}],
+                'flags': ['is_magickal', 'bit_23'], 'races': [{'race': 'hume', 'slot': 114}],
+                'animation': {'visual': 16, 'subtype': 1, 'start': 255, 'unit': 62, 'second': 255, 'until_third': 0,
+                              'third': 255, 'until_fourth': 0, 'fourth': 255, 'until_end': 0, 'x0c': 21,
+                              'flinch_glee': 19, 'target_state': 0, 'x16': 0}}
+        data, anim = abilities.pack_active(fire)
+        self.assertEqual((len(data), len(anim)), (abilities.ACTIVE_SIZE, abilities.ANIMATION_SIZE))
+        sysdata = [b''] * 46
+        sysdata[abilities.ACTIVE_FILE], sysdata[abilities.ANIMATION_FILE] = data, anim
+        sysdata[abilities.REACTION_FILE] = struct.pack('<BBH', 45, 12, 0)
+        sysdata[abilities.PASSIVE_FILE] = struct.pack('<BBH', 15, 46, 0)
+        # One set (White Magick-like) listing entry 1 of three; entries 0 and 2 belong to no set.
+        sysdata[abilities.SET_FILE] = struct.pack('<hh', 1, 1) + (2 | 1 << 35).to_bytes(6, 'little') + bytes([18, 0])
+        entry = struct.pack('<HhBBBBBBBB', 0, 7, 0, 0, 255, 255, 255, 10, 0, 0)
+        sysdata[abilities.SET_ABILITY_FILE] = entry.replace(b'\x07\x00', b'\xff\x00', 1) * 1 + entry + bytes(12)
+        return fire, sysdata
+
+    def test_abilities_both_ways(self):
+        fire, sysdata = self.sysdata()
+        found = abilities.read_abilities(sysdata, ['Fire', 'Critical: Quicken', 'Attack Up'])
+        self.assertEqual(dict(found[0], name=''), fire)
+        self.assertEqual(found[1], {'name': 'Critical: Quicken', 'kind': 'reaction', 'max_ap': 45, 'slot': 12})
+        self.assertEqual(found[2]['kind'], 'passive')
+        self.assertEqual(abilities.pack_abilities(found), tuple(sysdata[n] for n in (4, 5, 6, 7)))
+
+    def test_sets_and_unit_actions(self):
+        _, sysdata = self.sysdata()
+        sets = abilities.read_sets(sysdata, ['White Magick'])
+        self.assertEqual(sets[0]['races'], ['hume', 'bit_35'])
+        self.assertEqual(sets[0]['abilities'], [{'ability': 0, 'cast_animation': 7, 'max_ap': 10}])
+        spare = abilities.unlisted(sysdata, sets)
+        self.assertEqual(sorted(spare), [0, 2])
+        self.assertEqual(abilities.pack_sets(sets, spare), (sysdata[2], sysdata[3]))
+        found = abilities.read_abilities(sysdata)
+        self.assertEqual(abilities.unit_actions(found, sets), {7: {'performs': [], 'casts': [0]},
+                                                               62: {'performs': [0], 'casts': []}})
 
 
 if __name__ == '__main__':

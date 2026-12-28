@@ -75,9 +75,9 @@
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
       <button class="close" hidden>Close</button>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option></select></label>
-      <label class="for-texts for-items" hidden>Language <select class="text-locale"></select></label>
-      <label class="for-texts for-items" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option></select></label>
+      <label class="for-texts for-items for-abilities" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
       <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
       <span class="status">No folder open.</span>
     </div>
@@ -136,7 +136,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items" hidden><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities" hidden><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -387,6 +387,66 @@ const ITEM_COLUMNS = [
   { key: 'flags', label: 'flags', get: i => (i.flags || []).join(' ') },
 ];
 
+// ------------------------------------------------------------------ abilities
+
+const TABLE_KINDS = ['items', 'abilities'];
+
+// Groups of data/abilities.json for the list: all, each ability set of data/ability_lists.json (FFTA2), reactions,
+// passives, and each unit action with the abilities and sets that play it. setOf: group -> set number.
+function abilityGroups(data, lists, setOf) {
+  const all = byNumber(data.abilities), groups = { all };
+  if (lists) for (const s of byNumber(lists.sets)) {
+    const set = lists.sets[s];
+    if (!set.abilities.length || !set.name.trim()) continue;
+    const key = `set ${s} ${set.name}`;
+    groups[key] = set.abilities.map(e => String(e.ability).padStart(4, '0')).filter(n => data.abilities[n]);
+    setOf[key] = s;
+  }
+  for (const kind of ['reaction', 'passive']) {
+    const found = all.filter(n => data.abilities[n].kind === kind);
+    if (found.length) groups[kind + 's'] = found;
+  }
+  for (const a of byNumber(data.unit_actions || {})) {
+    const used = data.unit_actions[a];
+    const performs = used.performs.map(n => String(n).padStart(4, '0'));
+    const casts = used.casts.flatMap(s => lists ? lists.sets[String(s).padStart(2, '0')].abilities
+      .filter(e => e.cast_animation === Number(a)).map(e => String(e.ability).padStart(4, '0')) : []);
+    groups[`unit action ${a}`] = [...new Set([...performs, ...casts])].filter(n => data.abilities[n]);
+  }
+  return groups;
+}
+
+function setEntries(lists, s) {
+  const out = {};
+  for (const e of lists.sets[s].abilities) out[String(e.ability).padStart(4, '0')] = e;
+  return out;
+}
+
+// What an animation number means: an action of the unit sprites, or one of the codes in terms.animation_codes.
+function animationMeaning(data, v, cast = false) {
+  const codes = (data && data.terms && data.terms.animation_codes) || {};
+  if (v === undefined) return '';
+  if (String(v) in codes) return codes[String(v)];
+  if (v === 0) return cast ? 'none' : 'action 00';
+  return `sprite action ${String(v).padStart(2, '0')}`;
+}
+
+const ABILITY_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'kind', label: 'kind', get: i => i.kind && i.kind !== 'active' ? i.kind : '' },
+  { key: 'element', label: 'element', get: i => i.element && i.element !== 'none' ? i.element : '' },
+  { key: 'mp_cost', label: 'MP', get: i => i.mp_cost },
+  { key: 'power', label: 'power', get: i => i.power },
+  { key: 'range', label: 'Rng', title: 'range', get: i => i.range !== undefined ? i.range : i.horizontal_range },
+  { key: 'area', label: 'area', get: i => i.area !== undefined ? i.area : i.horizontal_area },
+  { key: 'height', label: 'Ht', title: 'height difference', get: i => i.height !== undefined ? i.height : i.vertical_range },
+  { key: 'weapon', label: 'weapon', get: i => i.weapon && i.weapon !== 'none' ? i.weapon : i.weapon_required && i.weapon_required !== 'none' ? i.weapon_required : '' },
+  { key: 'effects', label: 'effects', get: i => (i.effects || []).map(e => typeof e === 'object' ? e.effect : e).join(' + ') },
+  { key: 'unit', label: 'unit anim', title: 'animation.unit: the sprite action the user plays (negative: see terms)', get: i => i.animation ? i.animation.unit : '' },
+  { key: 'cast', label: 'cast anim', title: "the set's cast animation", get: (i, n, e) => e.cast_animation },
+  { key: 'ap', label: 'AP', get: (i, n, e) => e.max_ap !== undefined ? e.max_ap : i.max_ap !== undefined ? i.max_ap : i.ap_cost },
+];
+
 // ------------------------------------------------------------------ pane
 
 class Pane {
@@ -407,11 +467,11 @@ class Pane {
     this.q('.sheet').addEventListener('click', e => this.pickFrame(e));
     this.q('.kind').addEventListener('change', () => this.setKind(this.q('.kind').value));
     this.q('.text-locale').addEventListener('change', () => {
-      if (this.kind === 'items') { this.itemTexts = null; if (this.itemGroup) this.selectItems(this.itemGroup); }
+      if (TABLE_KINDS.includes(this.kind)) { const t = this.table(); t.texts = null; if (t.group) this.selectTable(t.group); }
       else if (this.textName) this.selectText(this.textName);
     });
     for (const c of ['.text-find', '.text-raw']) this.q(c).addEventListener('input', () => {
-      if (this.kind === 'items') { if (this.itemGroup) this.drawItems(); }
+      if (TABLE_KINDS.includes(this.kind)) { if (this.table().group) this.drawTable(); }
       else if (this.textTable) this.drawText();
     });
     for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
@@ -428,12 +488,16 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson] = await Promise.all(
-      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json']
-        .map(path => getJson(folder, path)));
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson] = await Promise.all(
+      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
+        'data/abilities.json', 'data/ability_lists.json'].map(path => getJson(folder, path)));
     this.itemData = itemsJson;
     this.itemGroups = itemsJson ? itemGroups(itemsJson.items) : {};
-    this.itemTexts = null;
+    this.abilityData = abilitiesJson;
+    this.abilityLists = listsJson && listsJson.sets && listsJson.schema.startsWith('ffta2') ? listsJson : null;
+    this.abilitySetOf = {};
+    this.abilityGroups = abilitiesJson ? abilityGroups(abilitiesJson, this.abilityLists, this.abilitySetOf) : {};
+    this.tables = {};
     this.icons = new Map();
     this.texts = texts ? texts.tables : {};
     if (texts && texts.markup && texts.markup.codes) textCodes = texts.markup.codes;
@@ -441,42 +505,43 @@ class Pane {
     const locale = this.q('.text-locale');
     locale.innerHTML = '';
     // FFTA's export has no index of its texts: offer its five languages when it has items.
-    const locales = texts ? texts.locales : itemsJson && itemsJson.schema.startsWith('ffta-') ? ['en', 'de', 'es', 'fr', 'it'] : [];
+    const ffta = [itemsJson, abilitiesJson].some(j => j && j.schema.startsWith('ffta-'));
+    const locales = texts ? texts.locales : ffta ? ['en', 'de', 'es', 'fr', 'it'] : [];
     for (const l of locales) locale.add(new Option(l, l));
     // FFTA's unit palettes: the game shows a sheet in the palette of the job, of the team or of a status.
     this.unitPalettes = {};
     for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
       if (/^(units|special)\//.test(name)) this.unitPalettes[name] = p.lcd_a || p.all || Object.values(p)[0];
     }
-    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
+    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
     this.maps = mapsJson ? mapsJson.maps : {};
     this.mapImages = new Map();
     this.entries = sprites ? sprites.sprites : {};
     this.faces = portraits ? portraits.portraits : {};
     this.facePalettes = portraits && portraits.palettes || {};
-    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson).schema.startsWith('ffta2');
+    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson).schema.startsWith('ffta2');
     this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
     for (const el of this.root.querySelectorAll('.ffta2only')) el.style.display = this.ffta2 ? '' : 'none';
     this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
       + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps, ${Object.keys(this.texts).length} text tables, `
-      + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+      + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
   setKind(kind) {
     this.kind = kind;
     this.q('.kind').value = kind;
-    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items'))
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities'))
       el.hidden = !el.classList.contains('for-' + kind);
     this.fillList();
   }
 
-  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups }[this.kind] || this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups }[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
     if (this.kind === 'texts') return `${n}  ${e.title || e.first || ''}  (${e.entries})`;
-    if (this.kind === 'items') return `${n}  (${e.length})`;
+    if (TABLE_KINDS.includes(this.kind)) return `${n}  (${e.length})`;
     const what = this.kind === 'portraits' ? (e.size ? e.size.join('x') : '')
       : this.kind === 'maps' ? `${e.number !== undefined ? '#' + e.number + ', ' : ''}${heightGrid(e).width}x${heightGrid(e).rows.length} panels` : e.frames;
     return `${n}  ${who.slice(0, 3).join(', ')}${who.length > 3 ? ', ...' : ''}${what ? `  (${what})` : ''}`;
@@ -488,7 +553,7 @@ class Pane {
     list.innerHTML = '';
     const order = ['strings', 'quests', 'rumors', 'notices', 'events'], group = n => order.indexOf(n.split('/')[0]);
     const names = this.kind === 'texts' ? Object.keys(this.list()).sort((a, b) => group(a) - group(b) || (a < b ? -1 : 1))
-      : this.kind === 'items' ? Object.keys(this.list()) : byNumber(this.list());
+      : TABLE_KINDS.includes(this.kind) ? Object.keys(this.list()) : byNumber(this.list());
     for (const n of names) {
       const text = this.label(n);
       if (f && !text.toLowerCase().includes(f)) continue;
@@ -505,7 +570,7 @@ class Pane {
     if (this.kind === 'portraits') return this.selectFace(n);
     if (this.kind === 'maps') return this.selectMap(n);
     if (this.kind === 'texts') return this.selectText(n);
-    if (this.kind === 'items') return this.selectItems(n);
+    if (TABLE_KINDS.includes(this.kind)) return this.selectTable(n);
     this.number = n; this.entry = this.entries[n];
     this.painted = new Map();
     this.anims = (await getJson(this.folder, `data/animations/${n}.json`)) || { actions: {} };
@@ -624,13 +689,26 @@ class Pane {
     this.q('.info').textContent = `Frame ${i}: used by actions ${uses.join(', ') || 'none'}`;
   }
 
-  // ---- items: a table of a group (a type, consumables, a kind of loot), and one item in full.
+  // ---- items and abilities: a table of a group (a type, an ability set, ...), and one record in full.
 
-  async selectItems(group) {
-    this.itemGroup = group;
-    const locale = this.q('.text-locale').value;
-    if (!this.itemTexts && locale) this.itemTexts = await this.loadItemTexts(locale);
-    this.drawItems();
+  table() {
+    this.tables = this.tables || {};
+    return this.tables[this.kind] = this.tables[this.kind] || { sort: ['#', 1] };
+  }
+
+  // What the Items and Abilities kinds show: records by number, groups for the list, columns, texts.
+  spec(kind = this.kind) {
+    return kind === 'items' ? { records: this.itemData && this.itemData.items, groups: this.itemGroups, columns: ITEM_COLUMNS,
+      icons: true, texts: l => this.loadItemTexts(l), detail: (n, item, t) => this.itemDetail(n, item, t) }
+      : { records: this.abilityData && this.abilityData.abilities, groups: this.abilityGroups, columns: ABILITY_COLUMNS,
+        icons: false, texts: l => this.loadAbilityTexts(l), detail: (n, item, t) => this.abilityDetail(n, item, t) };
+  }
+
+  async selectTable(group) {
+    const table = this.table(), locale = this.q('.text-locale').value;
+    table.group = group;
+    if (!table.texts && locale) table.texts = await this.spec().texts(locale);
+    this.drawTable();
   }
 
   // Names and descriptions by item number, in a language. FFTA2: entry N of strings/11 and strings/39.
@@ -650,9 +728,17 @@ class Pane {
     return out;
   }
 
-  itemName(n) {
-    const t = this.itemTexts && this.itemTexts.names;
-    return (t && t[n]) || this.itemData.items[n].name || '';
+  // FFTA2 abilities: names strings/03, descriptions strings/31, help strings/47, sets strings/02.
+  async loadAbilityTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, help, sets] = await Promise.all(['03', '31', '47', '02'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+    return { names: e(names), descriptions: e(descriptions), help: e(help), sets: e(sets) };
+  }
+
+  recordName(n) {
+    const t = this.table().texts, records = this.spec().records;
+    return (t && t.names && t.names[n]) || records[n].name || '';
   }
 
   async icon(n) {
@@ -661,54 +747,78 @@ class Pane {
     return this.icons.get(n);
   }
 
-  drawItems() {
-    const items = this.itemData.items, find = this.q('.text-find').value.toLowerCase();
-    const numbers = this.itemGroups[this.itemGroup].filter(n => !find || n.includes(find)
-      || this.itemName(n).toLowerCase().includes(find) || JSON.stringify(items[n]).toLowerCase().includes(find));
-    const sort = this.itemSort || ['#', 1];
-    const value = (n, c) => c.key === '#' ? Number(n) : c.key === 'name' ? this.itemName(n) : c.get(items[n], n);
-    const columns = ITEM_COLUMNS.filter(c => c.key === '#' || c.key === 'name' || numbers.some(n => { const v = c.get(items[n], n); return v !== '' && v !== 0 && v !== undefined; }));
-    const col = columns.find(c => c.key === sort[0]) || columns[0];
-    numbers.sort((a, b) => { const x = value(a, col), y = value(b, col); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
+  drawTable() {
+    const spec = this.spec(), table = this.table(), records = spec.records, find = this.q('.text-find').value.toLowerCase();
+    if (!records || !spec.groups[table.group]) return;
+    // In an ability set, each ability has the set's cast animation and AP.
+    const entries = this.kind === 'abilities' && this.abilitySetOf[table.group] !== undefined ? setEntries(this.abilityLists, this.abilitySetOf[table.group]) : {};
+    const get = (c, n) => c.key === '#' ? Number(n) : c.key === 'name' ? this.recordName(n) : c.get(records[n], n, entries[n] || {});
+    const numbers = spec.groups[table.group].filter(n => !find || n.includes(find)
+      || this.recordName(n).toLowerCase().includes(find) || JSON.stringify(records[n]).toLowerCase().includes(find));
+    const columns = spec.columns.filter(c => c.key === '#' || c.key === 'name' || numbers.some(n => { const v = get(c, n); return v !== '' && v !== 0 && v !== undefined; }));
+    const sort = table.sort, col = columns.find(c => c.key === sort[0]) || columns[0];
+    numbers.sort((a, b) => { const x = get(col, a), y = get(col, b); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
     const box = this.q('.item-table');
-    box.innerHTML = `<table><thead><tr><th></th>${columns.map(c => `<th data-key="${c.key}" title="${esc(c.title || c.key)}">${esc(c.label)}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>`
-      + numbers.map(n => `<tr data-n="${n}"${n === this.itemPicked ? ' class="picked"' : ''}><td><img data-icon="${n}" alt=""></td>`
-        + columns.map(c => { const v = value(n, c); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
+    box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => `<th data-key="${c.key}" title="${esc(c.title || c.key)}">${esc(c.label)}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>`
+      + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
+        + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
       + '</tbody></table>';
     for (const img of box.querySelectorAll('img[data-icon]')) this.icon(img.dataset.icon).then(url => { if (url) img.src = url; });
     for (const th of box.querySelectorAll('th[data-key]')) th.addEventListener('click', () => {
-      this.itemSort = [th.dataset.key, sort[0] === th.dataset.key ? -sort[1] : 1];
-      this.drawItems();
+      table.sort = [th.dataset.key, sort[0] === th.dataset.key ? -sort[1] : 1];
+      this.drawTable();
     });
-    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => { this.itemPicked = tr.dataset.n; this.drawItems(); });
-    this.drawItem();
+    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => { table.picked = tr.dataset.n; this.drawTable(); });
+    this.drawRecord();
   }
 
-  drawItem() {
-    const box = this.q('.item-detail'), n = this.itemPicked, item = n && this.itemData.items[n];
+  drawRecord() {
+    const spec = this.spec(), table = this.table(), box = this.q('.item-detail'), n = table.picked;
+    const item = n && spec.records && spec.records[n];
     box.innerHTML = '';
     if (!item) return;
-    const texts = this.itemTexts || {}, rows = [];
+    const texts = table.texts || {}, rows = [];
     const description = (texts.descriptions && texts.descriptions[n]) || item.description;
-    rows.push(['', `<img class="icon" data-icon="${n}" alt=""> <b>${esc(this.itemName(n))}</b> <span class="k">#${n}</span>`]);
+    rows.push(['', `${spec.icons ? `<img class="icon" data-icon="${n}" alt=""> ` : ''}<b>${esc(this.recordName(n))}</b> <span class="k">#${n}</span>`]);
     if (description) rows.push(['description', `<div class="boxes">${textBoxes(description, '')}</div>`]);
-    const groups = this.itemData.job_groups;
+    const special = spec.detail(n, item, texts);
     for (const [key, v] of Object.entries(item)) {
       if (key === 'name' || key === 'description') continue;
-      let shown = esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v));
-      if (key === 'teaches') {
-        const name = (table, n) => (texts[table] && texts[table][String(n).padStart(4, '0')]) || `#${n}`;
-        shown = v.map(t => {
-          const jobs = [...new Set(((groups && groups[String(t.job_group).padStart(2, '0')]) || []).filter(j => j))];
-          return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
-            + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
-        }).join('<br>') || 'nothing';
-      }
-      rows.push([key, shown]);
+      rows.push([key, key in special ? special[key] : esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))]);
     }
+    for (const [key, v] of Object.entries(special)) if (!(key in item)) rows.push([key, v]);
     box.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${v}</div>`).join('');
     const img = box.querySelector('img[data-icon]');
-    this.icon(n).then(url => { if (url) img.src = url; });
+    if (img) this.icon(n).then(url => { if (url) img.src = url; });
+  }
+
+  itemDetail(n, item, texts) {
+    if (!item.teaches) return {};
+    const groups = this.itemData.job_groups;
+    const name = (table, k) => (texts[table] && texts[table][String(k).padStart(4, '0')]) || `#${k}`;
+    return { teaches: item.teaches.map(t => {
+      const jobs = [...new Set(((groups && groups[String(t.job_group).padStart(2, '0')]) || []).filter(j => j))];
+      return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
+        + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
+    }).join('<br>') || 'nothing' };
+  }
+
+  abilityDetail(n, item, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`;
+    if (item.help !== undefined && texts.help && texts.help[String(item.help).padStart(4, '0')])
+      out.help = `<div class="boxes">${textBoxes(texts.help[String(item.help).padStart(4, '0')], '')}</div> ${k('strings/47 #' + item.help)}`;
+    if (item.effects) out.effects = item.effects.map(e => `${esc(e.effect)} ${k('on')} ${esc(e.targets)} ${k('accuracy')} ${esc(e.accuracy)} ${k('modifier')} ${esc(e.modifier)}`).join('<br>') || 'none';
+    if (item.races) out.races = item.races.map(r => `${esc(r.race)} ${k('slot ' + r.slot)}`).join(', ') || 'none';
+    if (item.animation) out.animation = Object.entries(item.animation).map(([key, v]) => `${k(key)} ${esc(String(v))}`
+      + (key === 'unit' ? ` ${k('(' + animationMeaning(this.abilityData, v) + ')')}` : '')).join(', ');
+    if (this.abilityLists) {
+      const sets = byNumber(this.abilityLists.sets).map(s => [s, this.abilityLists.sets[s]]).filter(([, set]) => set.abilities.some(e => e.ability === Number(n)));
+      out.sets = sets.map(([s, set]) => {
+        const e = set.abilities.find(x => x.ability === Number(n));
+        return `${esc((texts.sets && texts.sets[s.padStart(4, '0')]) || set.name)} ${k(`#${s}, cast animation ${e.cast_animation} (${animationMeaning(this.abilityData, e.cast_animation, true)}), AP ${e.max_ap}`)}`;
+      }).join('<br>') || 'none';
+    }
+    return out;
   }
 
   // ---- texts: each entry as the boxes the game shows, one per page.
@@ -1065,7 +1175,7 @@ setSplit(params.has('left') ? params.has('right') : remembered === '1');
   if (locale) panes[i].q('.text-locale').value = locale;
   const pick = params.get(side + '_sprite') || params.get('sprite');
   const item = params.get(side + '_item') || params.get('item');
-  if (item) panes[i].itemPicked = item;
+  if (item) panes[i].table().picked = item;
   if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
   for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour', 'map-anim']) {
     const value = params.get(`${side}_${key}`) || params.get(key);

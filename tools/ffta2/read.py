@@ -18,6 +18,9 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/items.json              schema ffta2-items-1: equipment, consumables and loot; item tables, job groups
     raw/data/item_icons.json         schema ffta2-item-icons-1: palette of each icon, the three palettes
     raw/graphics/item_icons/NNNN.png the 16x16 icon of item NNNN
+    raw/data/abilities.json          schema ffta2-abilities-1: actives with effects and animation, reactions, passives;
+                                     unit_actions: which abilities and ability sets play each unit action
+    raw/data/ability_lists.json      schema ffta2-ability-lists-1: the ability sets with races, cast animation and AP
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
                                      quests.json, rumors.json, notices.json, events/NNNN.json (dialogue)
 
@@ -33,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import faces, items, maps, png, text  # noqa: E402
+from ffta2 import abilities, faces, items, maps, png, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -258,6 +261,33 @@ def read_items(rom, out, log):
     return {'items': len(found), 'icons': len(icons), 'lossless': lossless}
 
 
+def read_abilities(rom, out, log):
+    sysdata = rom.pak(abilities.SYSDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    names, set_names = ([t for t, _ in text.read_table(english[n])]
+                        for n in (abilities.NAME_TABLE, abilities.SET_NAME_TABLE))
+    found = abilities.read_abilities(sysdata, names)
+    sets = abilities.read_sets(sysdata, set_names)
+    spare = abilities.unlisted(sysdata, sets)
+    lossless = (abilities.pack_abilities(found) == tuple(sysdata[n] for n in (
+        abilities.ACTIVE_FILE, abilities.ANIMATION_FILE, abilities.REACTION_FILE, abilities.PASSIVE_FILE))
+        and abilities.pack_sets(sets, spare) == (sysdata[abilities.SET_FILE], sysdata[abilities.SET_ABILITY_FILE]))
+    actions = abilities.unit_actions(found, sets)
+    write_json(out / 'data' / 'abilities.json', {
+        'schema': 'ffta2-abilities-1', 'names': 'text/<lang>/strings/03.json',
+        'descriptions': 'text/<lang>/strings/31.json', 'help': 'text/<lang>/strings/47.json',
+        'terms': abilities.TERMS,
+        'abilities': {'%04d' % n: a for n, a in found.items()},
+        'unit_actions': {'%02d' % k: v for k, v in actions.items()}})
+    write_json(out / 'data' / 'ability_lists.json', {
+        'schema': 'ffta2-ability-lists-1', 'names': 'text/<lang>/strings/02.json',
+        'descriptions': 'text/<lang>/strings/30.json',
+        'sets': {'%02d' % n: v for n, v in sets.items()}, 'unlisted': {'%03d' % k: v for k, v in spare.items()}})
+    log('abilities: %d abilities, %d sets, %d unit actions named%s'
+        % (len(found), len(sets), len(actions), '' if lossless else ', NOT LOSSLESS'))
+    return {'abilities': len(found), 'sets': len(sets), 'lossless': lossless}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('rom', type=Path, help='your FFTA2 ROM (.nds)')
@@ -270,7 +300,7 @@ def main(argv=None):
     print('%s (%s), sha1 %s' % (rom.nds.title, rom.nds.game_code, hashlib.sha1(data).hexdigest()))
     contents = {'sprites': read_sprites(rom, args.out, print), 'portraits': read_portraits(rom, args.out, print),
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
-                'items': read_items(rom, args.out, print)}
+                'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print)}
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,
         'rom': {'title': rom.nds.title, 'game_code': rom.nds.game_code, 'sha1': hashlib.sha1(data).hexdigest()},

@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.
@@ -43,6 +43,8 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/items.json` | `ffta2-items-1` | Each item by number: equipment, consumables, loot; also `tables` (four items each, which battle units drop) and `job_groups` |
 | `graphics/item_icons/NNNN.png` | | The 16x16 menu icon of item NNNN, in its palette |
 | `data/item_icons.json` | `ffta2-item-icons-1` | The palette of each icon and the three palettes |
+| `data/abilities.json` | `ffta2-abilities-1` | Each ability by number: actives with effects, flags, races and animation; reactions and passives. `unit_actions`: which abilities and sets play each sprite action. `terms`: a copy of `ffta2/ability_terms.json` |
+| `data/ability_lists.json` | `ffta2-ability-lists-1` | The 96 ability sets of the jobs: races, and each ability with its cast animation and AP |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
 keep everything else so that nothing is lost:
@@ -111,6 +113,25 @@ keep everything else so that nothing is lost:
   15 colours, as FFTA's. Icon 635 is a save icon; the slots after it are filled with one colour and are kept
   only as a note (`unused`).
 
+- **Abilities.** 891 abilities: 0 to 821 are active, 822 to 850 reactions, 851 to 890 passive; ability N is
+  named by `strings/03` and described by `strings/31`, `help` is an entry of `strings/47`. Item effects are
+  abilities: Potion is ability 1. Each active ability has up to four `effects` (`targets`, `effect`,
+  `accuracy`, `modifier`), `flags`, the `races` that can learn it, and its `animation`. The names of these
+  numbers are in [`ffta2/ability_terms.json`](ffta2/ability_terms.json), from Rurusachi's FFTA2 Editor; a
+  number without a name is written as a number.
+- **Which sprite action is what.** Two numbers name the actions of the unit sprites:
+  - `animation.unit` of an ability is what the user does: 62 for every dance, 14 for every steal, 58 for
+    tosses, 64 for spinning attacks; `-1` is the attack of the weapon held, `-2` the cast animation of the set.
+  - `cast_animation` of each ability in a set (`ability_lists.json`): 7 for White, Black, Time and Green Magick,
+    48 Ninjutsu, 49 Sleight of Hand, 53 Turning, 54 Arcane, 55 Elemental, 56 Summoning Magick.
+
+  `unit_actions` in `abilities.json` lists for each action the abilities and sets that play it; the viewer
+  shows them as groups "unit action NN". Sprites such as Vaan's (`0065`) have exactly these actions, so a
+  recipe can now choose FFTA2 actions by what the game plays them for.
+
+  Reading writes abilities and sets back and compares (`lossless` in `rom.json`). Three entries of the set
+  table belong to no set; they are kept in `unlisted`.
+
 Some numbers to start with: unit sprite `0065` is Vaan, `0066` Penelo; portrait `0215` is Vaan, `0216` Penelo.
 
 ## Convert it
@@ -167,7 +188,11 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits, maps, texts or items.
+- **Kind** switches to portraits, maps, texts, items or abilities.
+- **Abilities** lists all abilities, each ability set, reactions, passives, and each unit action. The table
+  shows MP, power, range, area, effects and the animations (in a set also its cast animation and AP); a click
+  shows the description and help, the effects in words, the races and the sets that teach the ability. FFTA's
+  `abilities.json` opens too, as one list.
 - **Items** lists the types; a table shows their items with icons, sorted by any column (click its head), and
   **Find** searches it. A click on an item shows all of it: its description as a text box in the chosen
   **Language**, and what it teaches to whom. It reads FFTA's `items.json` too, so FFTA's and FFTA2's swords can
@@ -208,11 +233,11 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Texts:** who speaks each line of an event, and in which order, is not in the texts but in the event
   scripts (`event/rom/ev_all.pak`, one per event, next to `ev_msg`): with them, an event can be shown as a
   conversation with portraits, or as a flow. `{ce:N}` may then turn out to be the portrait's expression.
-- **Not read yet:** game data (jobs, abilities, missions), events, music; the map sections TEX, PLTT, BACK
+- **Not read yet:** game data (jobs, races, characters, missions), events, music; the map sections TEX, PLTT, BACK
   and CLIP and the FX pieces.
 
 ## Credits
 
-The ROM layouts (archive, unit sprites, texts, items) and the character set of `ffta2/text.py` follow Rurusachi's
-[FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor) (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content
-belong to Square Enix.
+The ROM layouts (archive, unit sprites, texts, items, abilities), the names in `ffta2/ability_terms.json` and
+the character set of `ffta2/text.py` follow Rurusachi's [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor)
+(MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content belong to Square Enix.

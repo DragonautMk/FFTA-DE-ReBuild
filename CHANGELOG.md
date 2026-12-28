@@ -15,6 +15,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — FFTA2 maps: animated and event-played groups are read and played ([record](docs/changes/2026-12-28-ffta2-map-animations.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 maps: of two groups on the same spots only one is shown ([record](docs/changes/2026-12-28-ffta2-map-alternatives.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: read all items and their icons, and browse them ([record](docs/changes/2026-12-28-ffta2-items.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — FFTA2 tools: read all abilities and ability sets, and name the sprite actions ([record](docs/changes/2026-12-28-ffta2-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 viewer: one folder at a time, Compare for two ([record](docs/changes/2026-12-27-ffta2-viewer-single-pane.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: a reader for your own ROM and a sprite viewer ([record](docs/changes/2026-12-27-ffta2-reader-viewer.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 tools: portraits in the reader and the viewer ([record](docs/changes/2026-12-27-ffta2-portraits.json), [details](docs/changelog/2026-12.md))
