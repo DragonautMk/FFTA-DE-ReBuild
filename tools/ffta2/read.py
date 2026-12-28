@@ -30,6 +30,10 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
                                      battle, events and rewards
     raw/data/battles.json            schema ffta2-battles-1: the units of each battle (character, job, levels,
                                      place, abilities, items, loot) and where the clan starts
+    raw/data/events.json             schema ffta2-events-1: what each event script writes and tests (save flags,
+                                     story points) and which missions and battles it names
+    raw/data/events/NNNN.json        schema ffta2-event-1: the commands of event NNNN, and its other bytes
+    raw/data/quest_links.json        schema ffta2-quest-links-1: what each mission needs and which missions provide it
     raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
                                      about the fields whose meaning is not sure
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
@@ -47,7 +51,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import abilities, battles, characters, faces, items, jobs, maps, missions, png, text  # noqa: E402
+from ffta2 import abilities, battles, characters, events, faces, items, jobs, maps, missions, png, quest_links, text  # noqa: E402
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -336,6 +340,7 @@ def read_missions(rom, out, log):
     found = missions.read_missions(sysdata, names)
     fights = battles.read_battles(entrydata, unit_names)
     lossless = (missions.pack_missions(found) == (sysdata[missions.INFO_FILE], sysdata[missions.DATA_FILE])
+                and missions.pack_report_grid(found) == sysdata[missions.GRID_FILE]
                 and battles.pack_battles(fights) == list(entrydata))
     used = {}
     for n, m in found.items():
@@ -352,6 +357,31 @@ def read_missions(rom, out, log):
     log('missions: %d missions, %d battles with %d units%s' % (len(found), len(fights), units,
                                                                '' if lossless else ', NOT LOSSLESS'))
     return {'missions': len(found), 'battles': len(fights), 'units': units, 'lossless': lossless}
+
+
+def read_events(rom, out, log):
+    files = rom.pak(events.ARCHIVE)
+    found = events.read_events(files)
+    lossless = all(events.pack_event(e) == files[n] for n, e in found.items())
+    for n, e in found.items():
+        write_json(out / 'data' / 'events' / ('%04d.json' % n), dict({'schema': 'ffta2-event-1'}, **e))
+    summaries = {n: events.summary(e) for n, e in found.items()}
+    sysdata = rom.pak(missions.SYSDATA)
+    found_missions = missions.read_missions(sysdata)
+    owners = quest_links.event_missions(found_missions, summaries)
+    write_json(out / 'data' / 'events.json', {
+        'schema': 'ffta2-events-1', 'opcodes': 'ffta2/event_opcodes.json (copied to data/event_opcodes.json)',
+        'dialogue': 'text/<lang>/events/NNNN.json',
+        'events': {'%04d' % n: dict(s, missions=owners.get(n, [])) for n, s in summaries.items()}})
+    write_json(out / 'data' / 'event_opcodes.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'event_opcodes.json').read_text()))
+    links = quest_links.quest_links(found_missions, summaries)
+    write_json(out / 'data' / 'quest_links.json', {
+        'schema': 'ffta2-quest-links-1', 'done_flag': 'finishing mission N sets flag %d + N' % quest_links.DONE_FLAG,
+        'missions': {'%04d' % n: {'needs': needs} for n, needs in links.items()}})
+    commands = sum(len(e['commands']) for e in found.values())
+    log('events: %d scripts, %d commands, %d missions linked%s' % (len(found), commands, len(links),
+                                                                  '' if lossless else ', NOT LOSSLESS'))
+    return {'events': len(found), 'commands': commands, 'linked_missions': len(links), 'lossless': lossless}
 
 
 def write_fields(out):
@@ -373,7 +403,7 @@ def main(argv=None):
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
                 'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
                 'jobs': read_jobs(rom, args.out, print), 'characters': read_characters(rom, args.out, print),
-                'missions': read_missions(rom, args.out, print)}
+                'missions': read_missions(rom, args.out, print), 'events': read_events(rom, args.out, print)}
     write_fields(args.out)
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,

@@ -94,10 +94,10 @@
     "rank": "Sure: the rank the game shows (equal to the FAQ for 293 of 300 quests).",
     "group": "ffta2-editor: quest group; 0 on 411 missions.",
     "regions": "Where the mission is offered (names from ffta2-editor). bit_0 is set on most missions that are not trials; story? on the story missions.",
-    "story_progress": "Sure: the story point from which the mission is offered: 20 at the start, 70 after Stranger in the Woods, 130 after A Paw Full of Feathers, 160 after The Yellow Wings, 220 after You Say Tomato, 340 after Wanted: Gilmunto, 380 after Now That's a Fire! (the FAQ's 'Appears').",
-    "flag": "A story flag that must be set. 14: the game was completed and the save reloaded (all 7 such quests of the FAQ are post-game); 140: Bonga Bugle - Silversun done. Job requirements use the same flags: 644 to 661 and 1884 to 1888 are set by the job quests (644 To Be a Fighter, 652 The Nu Mou Nobles, 1888 Geomancer's Way - Mist).",
-    "requirement_index": "A counter of the game, and requirement_value the value it must reach: 489 counts the Seal quests (The Moon Seal needs 1, The Sun Seal 2, The Stone With No Name 3).",
-    "requirement_value": "See requirement_index.",
+    "story_progress": "Sure: the story point from which the mission is offered (decomp: requiredEventState, the game compares it with the saved event state). Events set it (SetSavedEventState; events.json story_points): 20 at the start, 70 after Stranger in the Woods, 130 after A Paw Full of Feathers ... (the FAQ's 'Appears').",
+    "flag": "Sure: a save flag that must be set (decomp: requiredSaveFlagId). Flags 737 to 1247 are 'mission N done' (finishing mission N sets 736 + N); others are set by a mission's on_success (644 to 661 and 1884 to 1888: the job quests) or written by events (WriteSaveFlag). 14: the game was completed and the save reloaded. quest_links.json lists who sets it.",
+    "requirement_index": "Sure: a byte counter of the save (decomp: requiredByteVariableId) that must reach requirement_value. Missions change counters with on_success/on_failure: 489 counts the Seal quests (The Moon Seal needs 1, The Sun Seal 2, The Stone With No Name 3).",
+    "requirement_value": "Sure: see requirement_index (decomp: requiredByteVariableMin).",
     "information_fee": "Sure: the fee is this x 100 gil (FAQ: 200 Gil for 2).",
     "days": "Sure for most: the days the game shows (FAQ agrees for 267 quests).",
     "retry_delay_days": "Days before the mission comes back after a failure (ffta2-editor: cooldown failure). FFTA's name.",
@@ -106,12 +106,12 @@
     "dispatch": "1 on 194 missions: the mission can be done by dispatching a unit? The FAQ does not say.",
     "dispatch_favored_job": "The job recommended for dispatch (ffta2-editor: recommended dispatch).",
     "info_x02": "With battle and the events in sysdata file 10. 123 on 197 missions, 0 on 160, 5, 276, 264, 488: an event or a text?",
-    "event_before": "The event played before the battle: its text is text/<lang>/events/NNNN.json, and its first line is the victory condition.",
-    "event_after": "The event played after the battle.",
+    "event_before": "Sure: the event script and dialogue before the battle (data/events/NNNN.json, text/<lang>/events/NNNN.json); its first line is the victory condition.",
+    "event_after": "Sure: the event script and dialogue after the battle.",
     "reward_cp": "Sure: clan points (FAQ agrees for 291 quests).",
-    "reward_4_flag": "ffta2-editor: a flag that goes with the fourth item reward.",
+    "reward_4_flag": "Decomp: resultSaveFlagId, a save flag checked after the result (a finished mission whose flag is set changes its result code 2 to 3) and cleared when the mission's days start counting. Not a part of the fourth reward.",
     "rewards": "item and count; a count of 0 may mean one.",
-    "report": "Sure: the place in the Quest Report, 1 to 400 on a grid of 20 by 20, row by row (300 missions have one). It matches the grid of thonky.com's guide for 294 of 300 quests; four of the last row are swapped in pairs there, and two are named differently. The FAQ's quest codes are the same grid in blocks of 4 x 4: letter A to E the block's column, digit 1 to 5 its row, the number the place inside (A1-01 is 1). In the EU ROM four quests of the last row (B5-14 to B5-16, C5-13) are in other places than in both guides, which describe the US game.",
+    "report": "Sure: the place in the Quest Report, 1 to 400 on its grid of 20 by 20, row by row (300 missions have one), from sysdata file 15 (decomp: EntryGridCellRecord). The game draws the mission there; thonky.com's grid agrees for all 300.",
     "quest_type": "Sure: named by entry 35 + this of strings/17: 0 Battle, 1 and 8 Headhunt, 2 Item Recovery, 3 Investigation, 4 Delivery, 5 Meet Objectives, 6 Satisfy Petitioner, 7 Uphold the Law, 9 Escort, 10 Defeat Mark (the FAQ's 'Quest Type' for 278 of 300).",
     "reward_negotiation": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
     "reward_aptitude": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
@@ -119,8 +119,14 @@
     "reward_adaptability": "Sure: the clan talent gained (FAQ 'Clan Rewards', e.g. Negotiation +1; 292 to 300 of 300 agree).",
     "reward_exp": "60 on most missions: experience for the units that fought? The FAQ does not list it.",
     "month": "Sure: the month in which the mission is offered (the FAQ's 'during the month of', 294 of 300).",
-    "day": "0 on all 512 missions: unused.",
-    "required_ability": "Sure: an ability a unit must have mastered (FAQ: 'having Adelle master the ... ability'; 6 of 7, the 7th named differently)."
+    "day": "Sure: the calendar day the mission is offered, 0 = any day (the FFTA2 decompilation (ffta2-decomp-public)); 0 on all 512 missions.",
+    "required_ability": "Sure: an ability a unit must have mastered (FAQ: 'having Adelle master the ... ability'; 6 of 7, the 7th named differently).",
+    "report_lines": "Sure: the neighbours the game draws a line to in the Quest Report (one bit per direction, sysdata file 15); each line is held by both ends. 157 lines, all in thonky.com's picture of the report.",
+    "report_order": "Sure: the order of the missions in the Quest Report (decomp: gridOrder, bytes 0x60 to 0x61); it is the place for all but four: the EU ROM orders Lethean Draught, Devil's Pact, One Last Memory and A Lasting Peace differently from where it draws them.",
+    "on_success_1": "Sure: applied when the mission is done (with flag 736 + N); sets save flag _flag to 1 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...).",
+    "on_success_2": "Sure: applied when the mission is done (with flag 736 + N); sets save flag _flag to 1 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...).",
+    "on_failure_1": "Sure: applied when the mission is done (otherwise: failed or given up); sets save flag _flag to 1 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...).",
+    "on_failure_2": "Sure: applied when the mission is done (otherwise: failed or given up); sets save flag _flag to 0 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...)."
   },
   "battles": {
     "x02": "3 on 186 battles, 1 on 113, 2, 0: unknown.",
@@ -129,5 +135,13 @@
     "units": "Each unit: character (0: none), job (0: the character's own), level_min to level_max, name_entry (strings/00), x, y, abilities of its job's set, second_set with second_abilities, reaction, passive, items, loot (item tables of items.json: four levels, consumable, gil; ffta2-editor), faction. Unsure: x0c (0 to 3: facing?), x0d (255 on most), x32 (5 on most), x33 (10 on most), faction (0 on most enemies, 1 on Genius Ed, the leader of battle 10: the team or the target?).",
     "missions": "Not in the ROM: the missions whose battle this is, gathered by the reader. Battle 0 is the clan's members: Luso and the starting party, then who joins (Adelle, Cid, Hurdy, Vaan, Penelo, Al-Cid, Montblanc, Frimelda) with levels, abilities and items, then recruits per job.",
     "law": "Sure: an entry of strings/14 (the laws), as the FAQ's 'Forbidden'."
+  },
+  "events": {
+    "writes_flags": "Sure: [flag, value] of each WriteSaveFlag command (opcode 0x20) the script can reach (the FFTA2 decompilation (ffta2-decomp-public)).",
+    "tests_flags": "Sure: [flag, wanted] of each BranchOnSaveFlag (0x64): the script branches when the flag has the wanted value.",
+    "story_points": "Sure: the values of SetSavedEventState (0x35), the story point that missions' story_progress is compared with.",
+    "quests": "The missions named by quest commands (SetOrClearEntryMapping, ClearFlaggedEntryDayCountdown, WriteSavedThreeBitValue, SetTransitionEntryAndQueuedScript). An event no mission lists belongs to these.",
+    "battles": "The battles (entrydata pairs) the script loads (BeginEntryDataPairLoads).",
+    "missions": "The missions the event belongs to: those that list it as event_before or event_after, else its quests."
   }
 }

@@ -48,8 +48,12 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/jobs.json` | `ffta2-jobs-1` | Each job by number: race, stats and growth, movement, elements, what it can equip, its ability set, portraits and sprites; `races` with their jobs |
 | `data/job_requirements.json` | `ffta2-job-requirements-1` | What unlocks a job: counts of abilities of sets, a story flag, characters |
 | `data/characters.json` | `ffta2-characters-1` | Each named unit by number: name, default job, gender, voice, its own job name and description, portraits, sprites and palettes |
-| `data/missions.json` | `ffta2-missions-1` | Each mission by number: kind, rank, regions, what it needs, fee, dispatch stats, location, map, battle, events, rewards |
+| `data/missions.json` | `ffta2-missions-1` | Each mission by number: kind, rank, regions, what it needs, fee, dispatch stats, location, map, battle, events, what it sets when done, rewards, place and lines in the Quest Report |
 | `data/battles.json` | `ffta2-battles-1` | Each battle (formation) by number: law, how many of the clan fight and where they start, and each unit: character, job, levels, name, place, abilities, items, loot. `missions`: the missions that use it |
+| `data/events.json` | `ffta2-events-1` | Each event script by number: commands, save flags written and tested, story points set, missions and battles named, and the missions it belongs to |
+| `data/events/NNNN.json` | `ffta2-event-1` | The commands of event NNNN (offset, name, operand bytes) and the other bytes of the file |
+| `data/event_opcodes.json` | `ffta2-event-opcodes-1` | A copy of `ffta2/event_opcodes.json`: length, name and operands of the 185 event commands |
+| `data/quest_links.json` | `ffta2-quest-links-1` | For each mission, what it needs and which missions provide it |
 | `data/fields.json` | `ffta2-fields-1` | A copy of `ffta2/fields.json`: what is known and guessed about each field whose meaning is not sure |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
@@ -164,8 +168,13 @@ keep everything else so that nothing is lost:
   Frimelda: level range, learned abilities, reaction, passive, items; Vaan level 28 to 50 with Shadow Stalk,
   Razor's Edge, Salvage, Steal, Sticky Fingers, Vigilance), then a recruit per job. Field names are FFTA's
   where they mean the same (`information_fee`, `reward_gil`, `character`, `job`, `name_entry`, `x`, `y`).
-  `report` is the mission's place in the Quest Report, 1 to 400 on its grid of 20 by 20 (checked against the
-  grid of [thonky.com's guide](https://www.thonky.com/ffta2/quest-report)). The game shows the fee as
+  `report` is the mission's place in the Quest Report, 1 to 400 on its grid of 20 by 20, and `report_lines` the
+  neighbours the game draws a line to (sysdata file 15; all agree with [thonky.com's
+  guide](https://www.thonky.com/ffta2/quest-report)); `report_order` is the order of the report. A mission is
+  offered when the story point reaches `story_progress`, save flag `flag` is set and counter `requirement_index`
+  reaches `requirement_value` (and `month`, `day`, `required_ability`). Finishing mission N sets flag 736 + N and
+  applies `on_success_1` and `_2` (each sets its `_flag` and can set, add to or subtract from a counter);
+  otherwise `on_failure_1` and `_2` apply. The game shows the fee as
   `information_fee` x 100 gil and the AP as `reward_ap` x 10; `quest_type` is named by entry 35 + its value of
   `strings/17` (Battle ... Defeat Mark); `reward_negotiation` to `reward_adaptability` are the clan talents
   gained. The notice of mission N is entry N of `text/<lang>/quests.json`, and the first line of the event
@@ -173,6 +182,15 @@ keep everything else so that nothing is lost:
   `strings/14`. Rank, fee, days, AP, clan points, gil, items, talents, quest types and laws were checked
   against Devin Morgan's FAQ (see below) and agree for nearly all 300 quests; where they differ is noted in
   `ffta2/fields.json`. Reading writes both back and compares.
+- **Events:** 966 event scripts of `event/rom/ev_all.pak`, numbered like their dialogue and the missions'
+  `event_before`/`event_after`. `data/events/NNNN.json` lists each command (offset, name, operand bytes) and
+  keeps the bytes between them, so the file is rebuilt exactly; the 185 commands with their lengths and
+  operands are in [`ffta2/event_opcodes.json`](ffta2/event_opcodes.json). `data/events.json` sums up what each
+  event writes and tests (save flags), the story points it sets, and the missions and battles it names.
+  `data/quest_links.json` puts this together: for each mission, what it needs and which missions provide it
+  (done flag, `on_success`, or an event of the mission that writes the flag or sets the story point). These
+  agree with 347 of the 421 prerequisites of Devin Morgan's FAQ; the others come from story scenes no mission
+  names.
 - **Checked against a FAQ.** Prices and equipment stats, loot ranks (`rank` = stars + 2), the abilities items
   teach, MP, range and `area` (panels hit: 1, 5, 13), AP to master (`max_ap` x 10), Blue Magick
   (`blue_magick` points to the Blue Mage ability learned from a monster ability), element affinities, races
@@ -242,22 +260,26 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits, maps, texts, items, abilities, jobs or characters.
+- **Kind** switches to portraits, maps, texts, items, abilities, jobs, characters, missions, battles or events.
 - **Missions** lists missions with or without a battle and by `type`; the table shows rank, fee, location, map,
   battle and rewards; a click shows the description, location, map, the battle's size and the rewards by name.
 - **Quest Report.** Above the missions, the report's grid of 20 by 20 as the game shows it, coloured by quest
   type, story missions marked ★; hover shows the place (A1-01 style: block column, block row, place), name,
   type and rank, a click picks the mission. The picked mission is outlined white, what it depends on orange,
-  what it unlocks cyan, and the detail lists both as links. From the ROM alone the viewer derives one link:
-  a mission needs a story point, reached by the last story mission that needs less (dashed, "derived"). Exact
-  links come from an optional `data/mission_links.json` (schema `ffta2-mission-links-1`: `source`, and for each
-  mission `after`, the missions it needs, with `post_game` and `month` where they apply). It is not read from
-  the ROM and none is shipped; it can be written from a guide for your own use, and later from the events.
+  what it unlocks cyan, and the detail lists both as links with the reason (done, `on_success`, or the event
+  and the flag or story point), from `data/quest_links.json`. The lines the game draws between quests are
+  drawn too. An optional `data/mission_links.json` (schema `ffta2-mission-links-1`: `source`, and for each
+  mission `after`, the missions it needs, with `post_game` and `month`) is shown apart as `guide_says`; it is
+  not read from the ROM and none is shipped (it can be written from a guide for your own use).
   If `data/quest-report.png` exists (a picture of the game's report, 20 by 20 places; not read from the ROM
   and not shipped), it is shown to the right with the same highlights and hover on top.
 - **Battles** are named by their missions; a click shows where the clan starts and a table of the units with
   their names, jobs, levels, places, abilities, reaction and passive, and items. FFTA's `missions.json` and
   `battles.json` open too.
+- **Events** lists the event scripts, of missions or not, and those that set story points or write flags; the
+  table shows the missions, commands, flags written and tested, story points and battles. A click shows the
+  missions it belongs to, the flags it writes with the missions that need them, the dialogue as text boxes,
+  and the commands with their operands (hover the bytes for the operand layout).
 - **Characters** lists named characters and looks without a name; the table shows portrait, job, gender,
   sprite, portrait number and voice; a click shows the character's own job name and description and the
   jobs it unlocks. FFTA's `characters.json` opens too.
@@ -303,19 +325,25 @@ through a local web server, or for `file://` addresses when started with `--allo
   - FFTA's `ground` in the same selector, to compare with FFTA2's b06 on maps that exist in both games, such as
     Adventurer's Rest.
 - **Layers:** keep the pieces moved by hand, and pass the two layers to the converter.
-- **Events:** which groups a battle shows at the start and when doors open is likely in the battle and event
-  scripts, which are not read yet.
-- **Texts:** who speaks each line of an event, and in which order, is not in the texts but in the event
-  scripts (`event/rom/ev_all.pak`, one per event, next to `ev_msg`): with them, an event can be shown as a
-  conversation with portraits, or as a flow. `{ce:N}` may then turn out to be the portrait's expression.
-- **Not read yet:** game data (rumors, notices, loot, laws, bazaar), events, music; the map sections TEX, PLTT, BACK
-  and CLIP and the FX pieces.
+- **Events:** which groups a battle shows at the start and when doors open, and the units events place and
+  move, are in the event commands; the battle scripts (`event/rom/btscr_all.pak`, ScriptVm programs) are not
+  read yet.
+- **Texts:** who speaks each line of an event, and in which order, is in the message commands of the event
+  scripts: with them, an event can be shown as a conversation with portraits, or as a flow. `{ce:N}` may then
+  turn out to be the portrait's expression.
+- **Quest links:** story points set by scenes that no mission names (74 of the FAQ's prerequisites); following
+  scene transitions would find them.
+- **Not read yet:** game data (rumors, notices, loot, laws, bazaar), battle scripts, music; the map sections TEX,
+  PLTT, BACK and CLIP and the FX pieces.
 
 ## Credits
 
 The ROM layouts (archive, unit sprites, texts, items, abilities, jobs, characters, missions, battles), the names in `ffta2/ability_terms.json` and
 the character set of `ffta2/text.py` follow Rurusachi's [FFTA2 Editor](https://github.com/Rurusachi/ffta2-editor)
 (MIT License, Copyright (c) 2025 Rurusachi). Final Fantasy Tactics A2 and its content belong to Square Enix.
+The event script format, the 185 event commands of `ffta2/event_opcodes.json`, the Quest Report grid (sysdata
+file 15) and the meaning of the missions' conditions and save operations follow itsporkchopper's matching
+decompilation of FFTA2, [ffta2-decomp-public](https://github.com/itsporkchopper/ffta2-decomp-public) (CC0).
 Meanings of item, ability, job and mission fields were checked against Devin Morgan's *Final Fantasy Tactics A2 FAQ/Walkthrough*
 (v1.25, 2011, [GameFAQs](https://gamefaqs.gamespot.com/ds/937330-final-fantasy-tactics-a2-grimoire-of-the-rift/faqs/53627);
 Copyright (c) 2008-2011 Devin Morgan, not copied here) and the Quest Report of

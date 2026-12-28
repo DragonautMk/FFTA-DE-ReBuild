@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import abilities, battles, characters, items, jobs, missions, png, text  # noqa: E402
+from ffta2 import abilities, battles, characters, events, items, jobs, missions, png, quest_links, text  # noqa: E402
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -397,16 +397,28 @@ class MissionsTest(unittest.TestCase):
                     'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
                     'x24': 1, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
                     'reward_negotiation': 1, 'reward_aptitude': 0, 'reward_teamwork': 0, 'reward_adaptability': 2,
-                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'report': 290,
+                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'report_order': 290,
+                    'on_success_1_flag': 644, 'on_success_1': 0, 'on_success_1_change': 'set', 'on_success_1_value': 0,
+                    'on_failure_1_flag': 0, 'on_failure_1': 489, 'on_failure_1_change': 'add', 'on_failure_1_value': 1,
                     'regions': ['bit_0', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
-                                                                        {'item': 585, 'count': 63}]}
+                                                                        {'item': 585, 'count': 63}],
+                    'report': 290, 'report_lines': ['east', 'southwest']}
         info, data = missions.pack_mission(grounded)
         self.assertEqual((len(info), len(data)), (8, 100))
         self.assertEqual(data[0x22:0x24], struct.pack('<H', 1601))
-        found = missions.read_missions([b''] * 10 + [bytes(8) + info, bytes(100) + data], ['', 'Grounded!'])
+        self.assertEqual(data[0x34:0x3a], struct.pack('<HHBB', 644, 0, 0, 0))
+        self.assertEqual(data[0x40:0x46], struct.pack('<HHBB', 0, 489, 1, 1))
+        grid = missions.pack_report(grounded)
+        self.assertEqual(grid, bytes([9, 14, 0b100001, 0]))  # place 290: column 9, row 14
+        unplaced = bytes([255, 255, 0, 0])
+        sysdata = [b''] * 10 + [bytes(8) + info, bytes(100) + data] + [b''] * 3 + [unplaced + grid]
+        found = missions.read_missions(sysdata, ['', 'Grounded!'])
         self.assertEqual(found[1], dict(grounded, name='Grounded!'))
         self.assertEqual(found[0]['rewards'], [])
+        self.assertEqual((found[0]['report'], found[0]['report_lines']), (0, []))
+        self.assertNotIn('on_success_1_flag', found[0])
         self.assertEqual(missions.pack_missions(found), (bytes(8) + info, bytes(100) + data))
+        self.assertEqual(missions.pack_report_grid(found), unplaced + grid)
 
     def test_battles_both_ways(self):
         ed = {'name': 'Genius Ed', 'character': 0, 'job': 31, 'level_min': 19, 'level_max': 24, 'name_entry': 2,
@@ -436,6 +448,62 @@ class FieldsTest(unittest.TestCase):
         for key in notes['abilities']:
             if key.startswith('animation.'):
                 self.assertIn(key.split('.')[1], abilities.ANIMATION_FIELDS)
+        fields = {name for name, _ in missions.INFO.fields + missions.DATA.fields} | {'regions', 'rewards', 'report', 'report_lines'}
+        for key in notes['missions']:
+            self.assertIn(key.split(':')[0], fields)
+
+
+def event_file(commands):
+    """An event: header; at 0x10 a program table with one entry, the program (End) and fill; at 0x18 a script table
+    with one entry, then the commands of the script."""
+    body = b''.join(struct.pack('<H', events.NAMES[name]) + args for name, args in commands)
+    return struct.pack('<4I', 16, 16, 16, 0x18) + struct.pack('<I', 4) + struct.pack('<H', 0x1e) + b'\xff\xff' + struct.pack('<I', 4) + body
+
+
+class EventsTest(unittest.TestCase):
+    def test_opcodes(self):
+        self.assertEqual(len(events.OPCODES), 185)
+        self.assertEqual(events.OPCODES[0x20], {'length': 5, 'name': 'WriteSaveFlag', 'operands': '[2]u16; [4]u8'})
+        self.assertEqual(events.OPCODES[0x1e]['length'], 2)
+
+    def test_event_both_ways(self):
+        # The program (0x10 + 8) ends at once; the script writes flags, sets a story point, branches over a
+        # command and ends; the fill after End is kept as data.
+        d = event_file([('WriteSaveFlag', struct.pack('<HB', 644, 1)), ('SetSavedEventState', struct.pack('<H', 380)),
+                        ('BranchOnSaveFlag', struct.pack('<Hh', 0x8000 | 140, 5)), ('WriteSaveFlag', struct.pack('<HB', 58, 0)),
+                        ('SetOrClearEntryMapping', struct.pack('<BH', 255, 7)), ('End', b'')]) + b'\xff\xff'
+        e = events.read_event(d)
+        self.assertEqual([c[1] for c in e['commands']], ['End', 'WriteSaveFlag', 'SetSavedEventState', 'BranchOnSaveFlag',
+                                                         'WriteSaveFlag', 'SetOrClearEntryMapping', 'End'])
+        self.assertEqual(e['data'], [[0x16, 'ffff'], [len(d) - 2, 'ffff']])
+        self.assertEqual(events.pack_event(e), d)
+        s = events.summary(e)
+        self.assertEqual(s['writes_flags'], [[644, 1], [58, 0]])
+        self.assertEqual(s['tests_flags'], [[140, 1]])
+        self.assertEqual((s['story_points'], s['quests']), ([380], [7]))
+
+    def test_branch_target_is_followed(self):
+        # The script jumps over 6 bytes of data to a WriteSaveFlag; the data is not read as commands.
+        d = event_file([('JumpRelative', struct.pack('<hH', 6, 0))]) + bytes(6) + struct.pack('<HHB', 0x20, 70, 1) + struct.pack('<H', 0x1e)
+        e = events.read_event(d)
+        self.assertEqual([c[1] for c in e['commands']], ['End', 'JumpRelative', 'WriteSaveFlag', 'End'])
+        self.assertEqual(events.pack_event(e), d)
+
+
+class QuestLinksTest(unittest.TestCase):
+    def test_what_provides_a_mission(self):
+        found = {1: {'event_after': 30, 'on_success_1_flag': 644, 'on_success_1': 489},
+                 2: {'flag': 737}, 3: {'flag': 644}, 4: {'requirement_index': 489, 'requirement_value': 1},
+                 5: {'story_progress': 370}, 6: {'flag': 58}, 52: {}}
+        summaries = {30: {'writes_flags': [[58, 1]], 'story_points': [380], 'quests': []},
+                     31: {'writes_flags': [], 'story_points': [400], 'quests': [52]}}
+        links = quest_links.quest_links(found, summaries)
+        self.assertEqual(links[2], [{'mission': 1, 'by': 'done', 'flag': 737}])
+        self.assertEqual(links[3], [{'mission': 1, 'by': 'on_success', 'flag': 644}])
+        self.assertEqual(links[4], [{'mission': 1, 'by': 'on_success', 'counter': 489}])
+        self.assertEqual(links[5], [{'mission': 1, 'by': 'event', 'event': 30, 'story_point': 380}])
+        self.assertEqual(links[6], [{'mission': 1, 'by': 'event', 'event': 30, 'flag': 58}])
+        self.assertEqual(quest_links.event_missions(found, summaries)[31], [52])
 
 
 class ViewerTest(unittest.TestCase):

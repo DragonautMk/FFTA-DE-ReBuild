@@ -1,0 +1,906 @@
+{
+ "schema": "ffta2-event-opcodes-1",
+ "source": "itsporkchopper's FFTA2 decompilation (github.com/itsporkchopper/ffta2-decomp-public, CC0), docs/formats/eventscript.md: a command is a 16-bit opcode and operands; [n] is the byte offset in the command",
+ "opcodes": {
+  "00": {
+   "length": 6,
+   "name": "RequestSceneTransition",
+   "operands": "[2]u16; [4]u8; [5]u8 bits"
+  },
+  "01": {
+   "length": 2,
+   "name": "RequestMapUnloadAndWait"
+  },
+  "02": {
+   "length": 7,
+   "name": "ForkThread",
+   "operands": "[2]u8; [3]s32 fork",
+   "flow": "fork"
+  },
+  "03": {
+   "length": 6,
+   "name": "ForkAnonymousThread",
+   "operands": "[2]s32 fork",
+   "flow": "fork"
+  },
+  "04": {
+   "length": 2,
+   "name": "EndThread"
+  },
+  "05": {
+   "length": 3,
+   "name": "WaitThread",
+   "operands": "[2]u8"
+  },
+  "06": {
+   "length": 2,
+   "name": "KillThreads"
+  },
+  "07": {
+   "length": 5,
+   "name": "ConfigureAndWaitScreenFade",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "08": {
+   "length": 6,
+   "name": "CreateUnitChoiceWindow",
+   "operands": "[2]u16; [4]u8; [5]u8; [6]u8 bits; reads beyond length: 6; via EventScript_CreateChoiceWindowTask"
+  },
+  "09": {
+   "length": 3,
+   "name": "WaitFramesU8",
+   "operands": "[2]u8"
+  },
+  "0a": {
+   "length": 4,
+   "name": "WaitFramesU16",
+   "operands": "[2]u16"
+  },
+  "0b": {
+   "length": 6,
+   "name": "WaitFramesU32",
+   "operands": "[2]u32"
+  },
+  "0c": {
+   "length": 3,
+   "name": "SetOriginScene",
+   "operands": "[2]u8"
+  },
+  "0d": {
+   "length": 7,
+   "name": "QueryBinaryValue",
+   "operands": "[2]u8; [3]u16; [5]u16"
+  },
+  "0e": {
+   "length": 3,
+   "name": "DeferSelectedUnitRemovalUntilQueuesEmpty",
+   "operands": "[2]u8"
+  },
+  "0f": {
+   "length": 8,
+   "name": "MoveMapView",
+   "operands": "[2]s16; [4]s16; [6]u8; [7]u8"
+  },
+  "10": {
+   "length": 5,
+   "name": "MoveMapViewToUnit",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "11": {
+   "length": 3,
+   "name": "StartSceneRuntime",
+   "operands": "[2]u8"
+  },
+  "12": {
+   "length": 4,
+   "name": "PlayStream",
+   "operands": "[2]u8; [3]u8"
+  },
+  "13": {
+   "length": 2,
+   "name": "DrainStream"
+  },
+  "14": {
+   "length": 5,
+   "name": "FadeStreamVolume",
+   "operands": "[2]u16; [4]u8"
+  },
+  "15": {
+   "length": 3,
+   "name": "LoadMidi",
+   "operands": "[2]u8"
+  },
+  "16": {
+   "length": 2,
+   "name": "UnloadMidi"
+  },
+  "17": {
+   "length": 2,
+   "name": "StartMidi"
+  },
+  "18": {
+   "length": 5,
+   "name": "FadeMidiVolume",
+   "operands": "[2]u16; [4]u8"
+  },
+  "19": {
+   "length": 3,
+   "name": "LoadSoundEffects",
+   "operands": "[2]u8"
+  },
+  "1a": {
+   "length": 2,
+   "name": "UnloadSoundEffects"
+  },
+  "1b": {
+   "length": 3,
+   "name": "PlaySoundEffect",
+   "operands": "[2]u8"
+  },
+  "1c": {
+   "length": 5,
+   "name": "FadeSoundEffectVolume",
+   "operands": "[2]u16; [4]u8"
+  },
+  "1d": {
+   "length": 9,
+   "name": "QueryTernaryValue",
+   "operands": "[2]u8; [3]u16; [5]u16; [7]u16"
+  },
+  "1e": {
+   "length": 2,
+   "name": "End"
+  },
+  "1f": {
+   "length": 6,
+   "name": "JumpRelative",
+   "operands": "[2]s16(of 4 bytes) jump",
+   "flow": "jump"
+  },
+  "20": {
+   "length": 5,
+   "name": "WriteSaveFlag",
+   "operands": "[2]u16; [4]u8"
+  },
+  "21": {
+   "length": 5,
+   "name": "WriteSavedByte",
+   "operands": "[2]u16; [4]u8"
+  },
+  "22": {
+   "length": 4,
+   "name": "EnqueueScript",
+   "operands": "[2]s16"
+  },
+  "23": {
+   "length": 3,
+   "name": "BeginSceneModeSequence",
+   "operands": "[2]u8"
+  },
+  "24": {
+   "length": 7,
+   "name": "CreateAndPlaceUnit",
+   "operands": "[2]u8; [3]u8 bits; [4]u8 bits; [5]u8; [6]u8"
+  },
+  "25": {
+   "length": 4,
+   "name": "QueueUnitStateAnimation",
+   "operands": "[2]u8; [3]u8"
+  },
+  "26": {
+   "length": 4,
+   "name": "TurnUnit",
+   "operands": "[2]u8; [3]u8"
+  },
+  "27": {
+   "length": 5,
+   "name": "BuildStraightPath",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "28": {
+   "length": 5,
+   "name": "QueueUnitMoveFromPathAndWait",
+   "operands": "[2]u8; [3]u8 bits; [4]s8 bits"
+  },
+  "29": {
+   "length": 6,
+   "name": "LoadPathDefinitions",
+   "operands": "[2]s32 data",
+   "flow": "data"
+  },
+  "2a": {
+   "length": 4,
+   "name": "ConcatenatePaths",
+   "operands": "[2]u8 bits; [3]u8 bits"
+  },
+  "2b": {
+   "length": 4,
+   "name": "AppendEffectAttachmentTile",
+   "operands": "[2]u8; [3]u8 bits"
+  },
+  "2c": {
+   "length": 2,
+   "name": "LoadCommonSceneResources"
+  },
+  "2d": {
+   "length": 2,
+   "name": "StopMidi"
+  },
+  "2e": {
+   "length": 4,
+   "name": "BeginEntryDataPairLoads",
+   "operands": "[2]u16"
+  },
+  "2f": {
+   "length": 3,
+   "name": "PlaceTemplateUnitsAndObjectsAndWait",
+   "operands": "[2]u8"
+  },
+  "30": {
+   "length": 2,
+   "name": "ReleaseCommonSceneResources"
+  },
+  "31": {
+   "length": 4,
+   "name": "31NoOp",
+   "operands": "[2]u8; [3]u8"
+  },
+  "32": {
+   "length": 4,
+   "name": "32NoOp",
+   "operands": "[2]u8; [3]u8"
+  },
+  "33": {
+   "length": 5,
+   "name": "AdjustInventoryQuantity",
+   "operands": "[2]u16; [4]s8"
+  },
+  "34": {
+   "length": 6,
+   "name": "PlayUnitAnimation",
+   "operands": "[2]u8; [3]u16; [5]u8"
+  },
+  "35": {
+   "length": 4,
+   "name": "SetSavedEventState",
+   "operands": "[2]u16"
+  },
+  "36": {
+   "length": 2,
+   "name": "StopSoundEffects"
+  },
+  "37": {
+   "length": 12,
+   "name": "CreateUnitPositionTask",
+   "operands": "[2]u8; [3]u16; [5]u16; [7]u16; [9]u8; [10]u16; via EventScript_CreateUnitPositionTask (implicit)"
+  },
+  "38": {
+   "length": 6,
+   "name": "LoadCurrentEffectResource",
+   "operands": "[2]u8; [3]u16; [5]u8"
+  },
+  "39": {
+   "length": 4,
+   "name": "AppendSelectionValues",
+   "operands": "[2]u8; [3]u8"
+  },
+  "3a": {
+   "length": 3,
+   "name": "CreateSelectedEfxInstance",
+   "operands": "[2]u8 bits"
+  },
+  "3b": {
+   "length": 2,
+   "name": "WaitCurrentEffectPlayback"
+  },
+  "3c": {
+   "length": 2,
+   "name": "ReleaseCurrentEffectResource"
+  },
+  "3d": {
+   "length": 4,
+   "name": "SetQuadVisibilityOrWaitSavedAnimations",
+   "operands": "[2]u8; [3]u8"
+  },
+  "3e": {
+   "length": 6,
+   "name": "StartMapTextureAnimation",
+   "operands": "[2]u8; [3]s8; [4]s8; [5]u8"
+  },
+  "3f": {
+   "length": 3,
+   "name": "StopMapTextureAnimation",
+   "operands": "[2]u8"
+  },
+  "40": {
+   "length": 5,
+   "name": "SetUnitTilePositionAndTurn",
+   "operands": "[2]u8; [3]u8 bits; [4]u8"
+  },
+  "41": {
+   "length": 10,
+   "name": "QueueUnitPositionMove",
+   "operands": "[2]u8; [3]s16; [5]s16; [7]u8; [8]s16"
+  },
+  "42": {
+   "length": 3,
+   "name": "SyncUnitActorDirectionAndPlacement",
+   "operands": "[2]u8"
+  },
+  "43": {
+   "length": 2,
+   "name": "BeginOverlayLoadHandshakeAndWait"
+  },
+  "44": {
+   "length": 4,
+   "name": "SetUnitOpacityEnabled",
+   "operands": "[2]u8; [3]u8"
+  },
+  "45": {
+   "length": 7,
+   "name": "SetUnitAppearance",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]u8; [6]u8"
+  },
+  "46": {
+   "length": 4,
+   "name": "SetPaletteTransform",
+   "operands": "[2]u8; [3]u8"
+  },
+  "47": {
+   "length": 4,
+   "name": "SetUnitDepthOffset",
+   "operands": "[2]u8; [3]s8"
+  },
+  "48": {
+   "length": 3,
+   "name": "StartCurrentEfxSequence",
+   "operands": "[2]u8"
+  },
+  "49": {
+   "length": 6,
+   "name": "PlayUnitAnimationWithLayerPalettes",
+   "operands": "[2]u8; [3]u16; [5]u8"
+  },
+  "4a": {
+   "length": 3,
+   "name": "SetRemappedSceneActionMode",
+   "operands": "[2]u8"
+  },
+  "4b": {
+   "length": 7,
+   "name": "CreateTemplateChoiceWindow",
+   "operands": "[2]u16; [4]u8; [5]u8; [6]u8 bits; via EventScript_CreateChoiceWindowTask"
+  },
+  "4c": {
+   "length": 2,
+   "name": "ApplyEntryGroupResult"
+  },
+  "4d": {
+   "length": 3,
+   "name": "SetOrClearCurrentSceneEntryMapping",
+   "operands": "[2]u8"
+  },
+  "4e": {
+   "length": 5,
+   "name": "SetTransitionEntryAndQueuedScript",
+   "operands": "[2]u16; [4]u8"
+  },
+  "4f": {
+   "length": 8,
+   "name": "ApplyAuxPlaybackPositions",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]u8; [6]u8; [7]u8"
+  },
+  "50": {
+   "length": 3,
+   "name": "ReleaseSavedAuxPlaybackNode",
+   "operands": "[2]u8"
+  },
+  "51": {
+   "length": 5,
+   "name": "QueryUnaryValue",
+   "operands": "[2]u8; [3]u16"
+  },
+  "52": {
+   "length": 11,
+   "name": "CallVmFunction",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]s16; [7]s16; [9]s16"
+  },
+  "53": {
+   "length": 5,
+   "name": "SelectUnitFacing",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "54": {
+   "length": 3,
+   "name": "PlayMenuEffect",
+   "operands": "[2]u8"
+  },
+  "55": {
+   "length": 5,
+   "name": "ConcatenatePathsAndQueueUnitMove",
+   "operands": "[2]u8; [3]u8 bits; [4]u8 bits"
+  },
+  "56": {
+   "length": 5,
+   "name": "UpdateSavedTileFlagRectangle",
+   "operands": "[2]u8 bits; [3]u8 bits; [4]u8 bits"
+  },
+  "57": {
+   "length": 4,
+   "name": "AssignOrClearUnitSelector",
+   "operands": "[2]u8; [3]u8"
+  },
+  "58": {
+   "length": 3,
+   "name": "DeferFilteredBattleUnitRemovalUntilQueuesEmpty",
+   "operands": "[2]u8"
+  },
+  "59": {
+   "length": 7,
+   "name": "CreateMessageWindowTask",
+   "operands": "[2]u16; [4]u8 bits; [6]u8; unproven 5; via EventScript_CreateMessageWindowTask (implicit)"
+  },
+  "5a": {
+   "length": 3,
+   "name": "WaitForEffectSignaledUnit",
+   "operands": "[2]u8"
+  },
+  "5b": {
+   "length": 3,
+   "name": "SetActorPaletteEffectsAndWait",
+   "operands": "[2]u8"
+  },
+  "5c": {
+   "length": 5,
+   "name": "OrUnitFlags",
+   "operands": "[2]u8; [3]u16"
+  },
+  "5d": {
+   "length": 4,
+   "name": "SetTileFlagGridPrefixByte",
+   "operands": "[2]u8; [3]u8"
+  },
+  "5e": {
+   "length": 5,
+   "name": "SetUnitVisualTaskAndWait",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "5f": {
+   "length": 3,
+   "name": "InterruptOrRestoreMapEfxSequence",
+   "operands": "[2]u8"
+  },
+  "60": {
+   "length": 10,
+   "name": "CreateEfxOffsetMoveTask",
+   "operands": "[2]u16; [4]u16; [6]u16; [8]u16; via EventScript_CreateEffectPositionOffsetTask (implicit)"
+  },
+  "61": {
+   "length": 5,
+   "name": "CreateUnitRemovalTask",
+   "operands": "[2]u8; [3]u8; [4]u8; via EventScript_CreateUnitRemovalTask (implicit)"
+  },
+  "62": {
+   "length": 8,
+   "name": "62NoOp",
+   "operands": "unproven 2,3,4,5,6,7"
+  },
+  "63": {
+   "length": 9,
+   "name": "CreateUnitEntranceTask",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]u8; [6]u8; [7]u8; [8]u8 bits; [9]u8; reads beyond length: 9; via EventScript_CreateUnitEntranceTask (implicit)"
+  },
+  "64": {
+   "length": 6,
+   "name": "BranchOnSaveFlag",
+   "operands": "[2]u16; [4]s16 branch",
+   "flow": "branch"
+  },
+  "65": {
+   "length": 9,
+   "name": "BranchOnValueComparison",
+   "operands": "[2]u32; [6]u8; [7]s16 branch",
+   "flow": "branch"
+  },
+  "66": {
+   "length": 9,
+   "name": "BranchOnUnitOrSceneCondition",
+   "operands": "[2]u16; [4]u16; [6]u8; [7]s16 branch",
+   "flow": "branch"
+  },
+  "67": {
+   "length": 2,
+   "name": "ClearTrackedEfxSequences"
+  },
+  "68": {
+   "length": 4,
+   "name": "CreateTrackedEfxInstance",
+   "operands": "[2]u8; [3]u8"
+  },
+  "69": {
+   "length": 3,
+   "name": "WaitTrackedCommonEfxSequence",
+   "operands": "[2]u8"
+  },
+  "6a": {
+   "length": 3,
+   "name": "TryReleaseTrackedEfxByKey",
+   "operands": "[2]u8"
+  },
+  "6b": {
+   "length": 4,
+   "name": "StartTrackedCommonEfxSequence",
+   "operands": "[2]u8; [3]u8"
+  },
+  "6c": {
+   "length": 5,
+   "name": "WriteSavedThreeBitValue",
+   "operands": "[2]u16; [4]u8"
+  },
+  "6d": {
+   "length": 2,
+   "name": "LoadSubTilemaps"
+  },
+  "6e": {
+   "length": 3,
+   "name": "LoadOrReleaseSignalTexture",
+   "operands": "[2]u8"
+  },
+  "6f": {
+   "length": 2,
+   "name": "MarkEligibleUnitsForEntryPlacement"
+  },
+  "70": {
+   "length": 2,
+   "name": "PlaceMarkedRosterUnitsAndWait"
+  },
+  "71": {
+   "length": 4,
+   "name": "AddClampedSavedValue",
+   "operands": "[2]s16"
+  },
+  "72": {
+   "length": 3,
+   "name": "SetWorldMapShipLineTravelMode",
+   "operands": "[2]u8"
+  },
+  "73": {
+   "length": 3,
+   "name": "ConfigureFullscreenOverlay",
+   "operands": "[2]u8"
+  },
+  "74": {
+   "length": 3,
+   "name": "SetMapObjectAuxPlaybackEnabled",
+   "operands": "[2]u8"
+  },
+  "75": {
+   "length": 3,
+   "name": "RemoveMapObjectByIndex",
+   "operands": "[2]u8"
+  },
+  "76": {
+   "length": 4,
+   "name": "SetUnitActorVisible",
+   "operands": "[2]u8; [3]u8"
+  },
+  "77": {
+   "length": 3,
+   "name": "StartUnitPresentationAndWait",
+   "operands": "[2]u8"
+  },
+  "78": {
+   "length": 5,
+   "name": "ConfigureMainScreenFadeAndWait",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "79": {
+   "length": 8,
+   "name": "PlaceConfiguredUnitAndWait",
+   "operands": "[2]u8 bits; [3]u8; [4]u8; [5]u8; [6]u16; [8]u8; reads beyond length: 8; via EventScript_PlaceUnitFromCompactCommand"
+  },
+  "7a": {
+   "length": 6,
+   "name": "CreateArgumentMessageWindowTask",
+   "operands": "[2]u8; [3]u16; [5]u8; via EventScript_CreateArgumentMessageWindowTask (implicit)"
+  },
+  "7b": {
+   "length": 5,
+   "name": "AssociateEntrySlotUnit",
+   "operands": "[2]u16; [4]u8"
+  },
+  "7c": {
+   "length": 6,
+   "name": "QueueWeaponAnimation",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]u8"
+  },
+  "7d": {
+   "length": 5,
+   "name": "UpdateAdjacentSavedTileFlags",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "7e": {
+   "length": 2,
+   "name": "DisableMainScreenFadeOverlay"
+  },
+  "7f": {
+   "length": 5,
+   "name": "SetUnitAiProgramIndex",
+   "operands": "[2]u8; [3]u16"
+  },
+  "80": {
+   "length": 5,
+   "name": "LoadUnitAnimationBindingsAndWait",
+   "operands": "[2]u8; [3]u16"
+  },
+  "81": {
+   "length": 3,
+   "name": "LoadCommonSoundBank",
+   "operands": "[2]u8"
+  },
+  "82": {
+   "length": 3,
+   "name": "OpenFiveChoiceWindowAndWait",
+   "operands": "[2]u8"
+  },
+  "83": {
+   "length": 3,
+   "name": "SetEfxSceneRuntimeState",
+   "operands": "[2]u8"
+  },
+  "84": {
+   "length": 3,
+   "name": "ResetUnitTypeAndBaseProperties",
+   "operands": "[2]u8"
+  },
+  "85": {
+   "length": 3,
+   "name": "OpenSavedCounterAdjustmentWindowAndWait",
+   "operands": "[2]u8"
+  },
+  "86": {
+   "length": 10,
+   "name": "StartUnitEntranceAndWait",
+   "operands": "[2]u8; [3]u8; [4]u8; [5]u8; [6]u8; [7]u8; [8]u8 bits; [9]u8; via EventScript_CreateUnitEntranceTask (implicit)"
+  },
+  "87": {
+   "length": 2,
+   "name": "ApplySceneUnitCountAndFlagChecks"
+  },
+  "88": {
+   "length": 3,
+   "name": "RestoreSceneAndResumeScript",
+   "operands": "[2]u8",
+   "flow": "measure"
+  },
+  "89": {
+   "length": 9,
+   "name": "PlaceUnitAndWaitForActorQueues",
+   "operands": "[2]u8 bits; [3]u8; [4]u8; [5]u8; [6]u16; [8]u8; via EventScript_PlaceUnitFromCompactCommand"
+  },
+  "8a": {
+   "length": 5,
+   "name": "SetOrClearEntryMapping",
+   "operands": "[2]u8; [3]u16"
+  },
+  "8b": {
+   "length": 2,
+   "name": "StartSavedSubDisplaySetupAndWait"
+  },
+  "8c": {
+   "length": 3,
+   "name": "RemoveUnitToBackup",
+   "operands": "[2]u8"
+  },
+  "8d": {
+   "length": 2,
+   "name": "RestoreUnitFromBackup"
+  },
+  "8e": {
+   "length": 4,
+   "name": "PrepareTemplateUnitMenu",
+   "operands": "[3]u8; unproven 2"
+  },
+  "8f": {
+   "length": 3,
+   "name": "StartNameEntry",
+   "operands": "[2]u8"
+  },
+  "90": {
+   "length": 3,
+   "name": "90NoOp",
+   "operands": "unproven 2"
+  },
+  "91": {
+   "length": 3,
+   "name": "SetSelectedUnitReadinessAboveOrderLeader",
+   "operands": "[2]u8"
+  },
+  "92": {
+   "length": 3,
+   "name": "OpenDefaultNumericWindowAndWait",
+   "operands": "[2]u8"
+  },
+  "93": {
+   "length": 2,
+   "name": "CloseDefaultNumericWindowAndWait"
+  },
+  "94": {
+   "length": 4,
+   "name": "AdjustDefaultAnimatedNumberAndWait",
+   "operands": "[2]s16"
+  },
+  "95": {
+   "length": 6,
+   "name": "RequestWirelessOverlayCommand",
+   "operands": "[2]u32"
+  },
+  "96": {
+   "length": 2,
+   "name": "WaitForWirelessOverlayResult"
+  },
+  "97": {
+   "length": 8,
+   "name": "BranchOnWirelessOverlayResultEquals",
+   "operands": "[2]u32; [6]s16 branch",
+   "flow": "branch"
+  },
+  "98": {
+   "length": 4,
+   "name": "PlaySelectedSoundEffect",
+   "operands": "[2]u8; unproven 3"
+  },
+  "99": {
+   "length": 3,
+   "name": "StopSelectedSoundEffect",
+   "operands": "[2]u8"
+  },
+  "9a": {
+   "length": 6,
+   "name": "FadeSelectedSoundEffectVolume",
+   "operands": "[2]u16; [4]u8; [5]u8"
+  },
+  "9b": {
+   "length": 4,
+   "name": "SetPendingSceneResourceEntry",
+   "operands": "[2]u16"
+  },
+  "9c": {
+   "length": 2,
+   "name": "StartCharaMakeAndWait"
+  },
+  "9d": {
+   "length": 5,
+   "name": "AssignSelectorToUnitAtTile",
+   "operands": "[2]u8; [3]u8; [4]u8"
+  },
+  "9e": {
+   "length": 4,
+   "name": "SetOrClearMessageImageOrderAndFlag",
+   "operands": "[2]u8; [3]u8"
+  },
+  "9f": {
+   "length": 4,
+   "name": "ClearFlaggedEntryDayCountdown",
+   "operands": "[2]u16"
+  },
+  "a0": {
+   "length": 5,
+   "name": "LearnUnitAbility",
+   "operands": "[2]u8; [3]u16"
+  },
+  "a1": {
+   "length": 3,
+   "name": "SelectMessageRecord",
+   "operands": "[2]u8"
+  },
+  "a2": {
+   "length": 2,
+   "name": "WaitForResourceAndActorQueues"
+  },
+  "a3": {
+   "length": 3,
+   "name": "AdvanceCalendarDays",
+   "operands": "[2]u8"
+  },
+  "a4": {
+   "length": 2,
+   "name": "ReleaseSceneResourcesAndWaitForShutdown"
+  },
+  "a5": {
+   "length": 2,
+   "name": "SetSecondarySaveBitFourteen"
+  },
+  "a6": {
+   "length": 4,
+   "name": "SetUnitDisplacementBlockFlag",
+   "operands": "[2]u8; [3]u8"
+  },
+  "a7": {
+   "length": 3,
+   "name": "DuckStreamVolume",
+   "operands": "[2]u8"
+  },
+  "a8": {
+   "length": 3,
+   "name": "WaitUnitActorQueue",
+   "operands": "[2]u8"
+  },
+  "a9": {
+   "length": 2,
+   "name": "ShowAllActorsOpaque"
+  },
+  "aa": {
+   "length": 5,
+   "name": "SetUnitAiProgramOverride",
+   "operands": "[2]u8; [3]s8; [4]s8"
+  },
+  "ab": {
+   "length": 2,
+   "name": "StartSaveWriteOverlayAndWait"
+  },
+  "ac": {
+   "length": 3,
+   "name": "SetReadChunkSizeAfterPendingReads",
+   "operands": "[2]u8"
+  },
+  "ad": {
+   "length": 3,
+   "name": "ADNoOp",
+   "operands": "unproven 2"
+  },
+  "ae": {
+   "length": 3,
+   "name": "StartOrRequestInputFadeOutTaskExit",
+   "operands": "[2]u8"
+  },
+  "af": {
+   "length": 3,
+   "name": "StartWorldMapMusicChange",
+   "operands": "[2]u8"
+  },
+  "b0": {
+   "length": 6,
+   "name": "QueueUnitAnimation",
+   "operands": "[2]u8; [3]u16; [5]u8"
+  },
+  "b1": {
+   "length": 3,
+   "name": "QueueUnitAnimationWait",
+   "operands": "[2]u8"
+  },
+  "b2": {
+   "length": 3,
+   "name": "SetEntryResultRosterFallbackRequested",
+   "operands": "[2]u8"
+  },
+  "b3": {
+   "length": 7,
+   "name": "CreateCustomArgumentMessageWindowTask",
+   "operands": "[2]u16; [4]u16; [6]u8; via EventScript_CreateCustomArgumentMessageWindowTask (implicit)"
+  },
+  "b4": {
+   "length": 2,
+   "name": "ReleaseCurrentActionList"
+  },
+  "b5": {
+   "length": 3,
+   "name": "ClearUnitEntryPlacementFlag",
+   "operands": "[2]u8"
+  },
+  "b6": {
+   "length": 2,
+   "name": "SetStaffRollReturnToTitle"
+  },
+  "b7": {
+   "length": 4,
+   "name": "SetUnitAlphaFactorLocked",
+   "operands": "[2]u8; [3]u8"
+  },
+  "b8": {
+   "length": 4,
+   "name": "StoreMatchingUnitCount",
+   "operands": "[2]u16"
+  }
+ }
+}

@@ -80,12 +80,13 @@
   .report .qt0 { background: #8a3b3b; } .report .qt1, .report .qt8 { background: #7a4a8a; } .report .qt2 { background: #8a7a3b; }
   .report .qt3 { background: #3b6a8a; } .report .qt4 { background: #3b8a5a; } .report .qt5 { background: #5a5a8a; }
   .report .qt6 { background: #4a7a7a; } .report .qt7 { background: #8a5a3b; } .report .qt9 { background: #3b7a3b; } .report .qt10 { background: #a03030; }
+  .report .grid:not(.over) { position: relative; }
+  .report svg.lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .report svg.lines line { stroke: #d8e4f0; stroke-width: 2; stroke-linecap: round; opacity: .75; }
   .report .picked { outline: 3px solid #fff; z-index: 1; }
   .report .dep { outline: 3px solid #ff9a3c; }
-  .report .dep-story { outline: 2px dashed #ff9a3c; }
   .report .unlocks { outline: 3px solid #3cd8ff; }
-  .report .unlocks-story { outline: 1px dashed #3cd8ff; }
-  .report .legend i.picked, .report .legend i.dep, .report .legend i.dep-story, .report .legend i.unlocks { background: #2a2d35; outline-offset: -3px; }
+  .report .legend i.picked, .report .legend i.dep, .report .legend i.unlocks { background: #2a2d35; outline-offset: -3px; }
   a.goto { color: #9cc8ff; cursor: pointer; text-decoration: underline; }
   .q.sure { background: #1f4a2a; color: #8fe0a0; }
   .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
@@ -107,9 +108,9 @@
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
       <button class="close" hidden>Close</button>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles" hidden>Language <select class="text-locale"></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option><option value="events">Events</option></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
       <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
       <span class="status">No folder open.</span>
     </div>
@@ -168,7 +169,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -421,7 +422,7 @@ const ITEM_COLUMNS = [
 
 // ------------------------------------------------------------------ abilities
 
-const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles'];
+const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles', 'events'];
 
 // Groups of data/missions.json: all, with a battle, without (dispatch and others), each rank of 'type'.
 function missionGroups(data) {
@@ -459,6 +460,35 @@ const BATTLE_COLUMNS = [
   { key: 'map', label: 'map', get: b => b.map === undefined ? '' : b.map },
   { key: 'missions', label: 'missions', get: b => (b.missions || []).length },
 ];
+
+// Groups of data/events.json (FFTA2 event scripts).
+function eventGroups(data) {
+  const all = byNumber(data.events), e = data.events;
+  return { all, 'of missions': all.filter(n => e[n].missions.length), 'without a mission': all.filter(n => !e[n].missions.length),
+    'set story points': all.filter(n => e[n].story_points.length), 'write flags': all.filter(n => e[n].writes_flags.length) };
+}
+
+const EVENT_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'missions' },
+  { key: 'commands', label: 'commands', get: e => e.commands },
+  { key: 'writes_flags', label: 'writes', title: 'writes_flags: save flags written', get: e => e.writes_flags.length },
+  { key: 'tests_flags', label: 'tests', title: 'tests_flags: save flags tested', get: e => e.tests_flags.length },
+  { key: 'story_points', label: 'story points', get: e => e.story_points.join(' ') },
+  { key: 'battles', label: 'battles', get: e => e.battles.join(' ') },
+];
+
+// An operand of an event command, as event_opcodes.json gives them: "[2]u16; [4]u8" (offsets in the command).
+function eventOperands(spec, args) {
+  const b = args.match(/../g) || [], at = o => parseInt(b[o - 2] || '0', 16), out = [];
+  for (const [, o, t] of (spec || '').matchAll(/\[(\d+)\]\s*([us]\d+)/g)) {
+    const off = Number(o), bits = Number(t.slice(1));
+    let v = 0;
+    for (let i = bits / 8 - 1; i >= 0; i--) v = v * 256 + at(off + i);
+    if (t[0] === 's' && v >= 2 ** (bits - 1)) v -= 2 ** bits;
+    out.push(v);
+  }
+  return out;
+}
 
 // Groups of data/characters.json: all; FFTA2 also named ones and looks without a name.
 function characterGroups(data) {
@@ -608,15 +638,21 @@ class Pane {
     this.folder = folder;
     this.sheets = new Map();
     this.faceSheets = new Map();
-    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson, linksJson] = await Promise.all(
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson, linksJson, questLinksJson, eventsJson, opcodesJson] = await Promise.all(
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
-        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json', 'data/mission_links.json'].map(path => getJson(folder, path)));
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json', 'data/mission_links.json', 'data/quest_links.json', 'data/events.json', 'data/event_opcodes.json'].map(path => getJson(folder, path)));
     this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
     this.jobData = jobsJson;
     this.characterData = charactersJson;
     this.missionData = missionsJson && missionsJson.missions ? missionsJson : null;
     // Optional links between missions (schema ffta2-mission-links-1), e.g. written from a guide; not read from the ROM.
     this.missionLinks = linksJson && linksJson.schema === 'ffta2-mission-links-1' ? linksJson : null;
+    // What each mission needs and which missions provide it, read from the ROM (schema ffta2-quest-links-1).
+    this.questLinks = questLinksJson && questLinksJson.schema === 'ffta2-quest-links-1' ? questLinksJson : null;
+    this.missionUnlocks = null;
+    this.eventData = eventsJson && eventsJson.events ? eventsJson : null;
+    this.eventGroups = this.eventData ? eventGroups(this.eventData) : {};
+    this.eventOpcodes = opcodesJson && opcodesJson.opcodes ? opcodesJson.opcodes : {};
     this.missionGroups = this.missionData ? missionGroups(this.missionData) : {};
     this.battleData = battlesJson && battlesJson.battles ? battlesJson : null;
     this.battleGroups = this.battleData ? battleGroups(this.battleData) : {};
@@ -658,19 +694,19 @@ class Pane {
       + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps, ${Object.keys(this.texts).length} text tables, `
       + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities, `
       + `${jobsJson ? Object.keys(jobsJson.jobs).length : 0} jobs, ${charactersJson ? Object.keys(charactersJson.characters).length : 0} characters, `
-      + `${this.missionData ? Object.keys(this.missionData.missions).length : 0} missions, ${this.battleData ? Object.keys(this.battleData.battles).length : 0} battles` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+      + `${this.missionData ? Object.keys(this.missionData.missions).length : 0} missions, ${this.battleData ? Object.keys(this.battleData.battles).length : 0} battles${this.eventData ? `, ${Object.keys(this.eventData.events).length} events` : ''}` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
     this.fillList();
   }
 
   setKind(kind) {
     this.kind = kind;
     this.q('.kind').value = kind;
-    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles'))
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles, .for-events'))
       el.hidden = !el.classList.contains('for-' + kind);
     this.fillList();
   }
 
-  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups }[this.kind] || this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups, events: this.eventGroups }[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
@@ -837,6 +873,8 @@ class Pane {
       columns: MISSION_COLUMNS, texts: l => this.loadMissionTexts(l), detail: (n, m, t) => this.ffta2 ? this.missionDetail(n, m, t) : {} };
     if (kind === 'battles') return { records: this.battleData && this.battleData.battles, groups: this.battleGroups,
       columns: BATTLE_COLUMNS, texts: l => this.loadBattleTexts(l), detail: (n, b, t) => this.ffta2 ? this.battleDetail(n, b, t) : {} };
+    if (kind === 'events') return { records: this.eventData && this.eventData.events, groups: this.eventGroups,
+      columns: EVENT_COLUMNS, texts: l => this.loadEventTexts(l), detail: (n, e, t) => this.eventDetail(n, e, t) };
     if (kind === 'characters') return { records: this.characterData && this.characterData.characters, groups: this.characterGroups,
       columns: CHARACTER_COLUMNS, icons: true, icon: (n, c) => Number.isInteger(c.portrait) && c.portrait >= 0 ? `graphics/portraits/${pad(c.portrait)}.png` : '',
       texts: l => this.loadCharacterTexts(l), detail: (n, c, t) => this.characterDetail(n, c, t) };
@@ -930,26 +968,29 @@ class Pane {
     this.q('.item-detail').scrollIntoView({ block: 'nearest' });
   }
 
-  // What mission n depends on: the links of data/mission_links.json, and the story mission that reaches the story
-  // point it needs (story missions need rising story points; the point a mission needs is reached by the last story
-  // mission that needs less). The second is derived, so it is shown apart.
+  // What mission n depends on: data/quest_links.json (read from the ROM) and, apart, an optional
+  // data/mission_links.json (e.g. written from a guide). Without the first, the second is used for the grid.
   missionDeps(n) {
-    const missions = this.missionData.missions, m = missions[n], pad = v => String(v).padStart(4, '0');
-    if (!this.storyMissions) this.storyMissions = byNumber(missions).filter(k => missions[k].type === 1 && missions[k].name.replace(/[\s-]/g, ''))
-      .sort((a, b) => missions[a].story_progress - missions[b].story_progress);
-    const links = this.missionLinks && this.missionLinks.links[n];
-    const story = m && m.story_progress ? this.storyMissions.filter(k => missions[k].story_progress < m.story_progress).pop() : undefined;
-    return { after: links ? links.after.map(pad) : [], story, links };
+    const pad = v => String(v).padStart(4, '0');
+    const needs = this.questLinks && this.questLinks.missions[n] ? this.questLinks.missions[n].needs : [];
+    const links = this.missionLinks && this.missionLinks.links[n], guide = links ? links.after.map(pad) : [];
+    return { after: [...new Set(this.questLinks ? needs.map(x => pad(x.mission)) : guide)], needs, guide, links };
   }
 
   missionDependents(n) {
-    const out = { after: [], story: [] };
-    for (const k of Object.keys(this.missionData.missions)) {
-      const d = this.missionDeps(k);
-      if (d.after.includes(n)) out.after.push(k);
-      else if (d.story === n) out.story.push(k);
+    if (!this.missionUnlocks) {
+      this.missionUnlocks = {};
+      for (const k of byNumber(this.missionData.missions)) for (const a of this.missionDeps(k).after) (this.missionUnlocks[a] = this.missionUnlocks[a] || []).push(k);
     }
-    return out;
+    return this.missionUnlocks[n] || [];
+  }
+
+  async showRecord(kind, n) {
+    this.setKind(kind);
+    this.table().picked = n;
+    this.q('.list').value = 'all';
+    await this.selectTable('all');
+    this.q('.item-detail').scrollIntoView({ block: 'nearest' });
   }
 
   // The Quest Report: missions with a report place on its grid of 20 by 20, coloured by quest type.
@@ -957,26 +998,29 @@ class Pane {
     const box = this.q('.report');
     if (this.kind !== 'missions' || !this.ffta2 || !this.missionData) { box.innerHTML = ''; return; }
     const missions = this.missionData.missions, picked = this.table().picked, texts = this.table().texts || {}, pad = v => String(v).padStart(4, '0');
-    const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : { after: [], story: [] };
+    const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : [];
     const cells = new Array(400).fill(null);
     for (const [n, m] of Object.entries(missions)) if (m.report) cells[m.report - 1] = n;
     const code = i => { const r = Math.floor(i / 20), c = i % 20; return `${'ABCDE'[Math.floor(c / 4)]}${Math.floor(r / 4) + 1}-${String((r % 4) * 4 + c % 4 + 1).padStart(2, '0')}`; };
     const typeName = t => ((texts.menu || {})[pad(35 + t)] || `type ${t}`);
+    // The lines the game draws between neighbouring places (report_lines), centre to centre.
+    const step = { east: [1, 0], northeast: [1, -1], north: [0, -1], northwest: [-1, -1], west: [-1, 0], southwest: [-1, 1], south: [0, 1], southeast: [1, 1] };
+    const at = v => v * 24 + 11, lines = `<svg class="lines" width="478" height="478">${cells.map((n, i) => n ? (missions[n].report_lines || [])
+      .filter(d => ['east', 'northeast', 'north', 'northwest'].includes(d)).map(d => { const c = i % 20, r = Math.floor(i / 20), [dx, dy] = step[d];
+        return `<line x1="${at(c)}" y1="${at(r)}" x2="${at(c + dx)}" y2="${at(r + dy)}"/>`; }).join('') : '').join('')}</svg>`;
     const grid = over => `<div class="grid${over ? ' over' : ''}">${cells.map((n, i) => {
       if (!n) return '<span class="cell empty"></span>';
       const m = missions[n], cls = ['cell', 'qt' + (m.quest_type || 0)];
       if (m.type === 1) cls.push('story');
       if (n === picked) cls.push('picked');
       else if (deps.after.includes(n)) cls.push('dep');
-      else if (deps.story === n) cls.push('dep-story');
-      else if (unlocks.after.includes(n)) cls.push('unlocks');
-      else if (unlocks.story.includes(n)) cls.push('unlocks-story');
+      else if (unlocks.includes(n)) cls.push('unlocks');
       return `<span class="${cls.join(' ')}" data-n="${n}" title="${esc(`${code(i)}  ${this.recordName(n)} #${Number(n)}\n${typeName(m.quest_type || 0)}, rank ${m.rank}${m.type === 1 ? ', story' : ''}`)}">${m.type === 1 && !over ? '★' : ''}</span>`;
-    }).join('')}</div>`;
+    }).join('')}${over ? '' : lines}</div>`;
     // An optional picture of the game's Quest Report (data/quest-report.png, not shipped), with the same cells on top.
     box.innerHTML = `<div class="sides">${grid(false)}<div class="picture" hidden><img alt="">${grid(true)}<div class="k">data/quest-report.png</div></div></div><div class="legend">${[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(t => `<span><i class="cell qt${t}"></i>${esc(typeName(t))}</span>`).join('')}`
-      + `<span>★ story</span><span><i class="cell picked"></i>picked</span><span><i class="cell dep"></i>depends on</span><span><i class="cell dep-story"></i>story point (derived)</span>`
-      + `<span><i class="cell unlocks"></i>unlocks</span>${this.missionLinks ? `<span class="k">links: ${esc(this.missionLinks.source || '')}</span>` : ''}</div>`;
+      + `<span>★ story</span><span><i class="cell picked"></i>picked</span><span><i class="cell dep"></i>depends on</span>`
+      + `<span><i class="cell unlocks"></i>unlocks</span><span class="k">links: ${this.questLinks ? 'the ROM (quest_links.json)' : this.missionLinks ? esc(this.missionLinks.source || 'mission_links.json') : 'none'}</span></div>`;
     for (const c of box.querySelectorAll('.cell[data-n]')) c.addEventListener('click', () => this.pick(c.dataset.n));
     if (!this.reportPicture) this.reportPicture = this.folder.get('data/quest-report.png')
       .then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : '');
@@ -1015,7 +1059,7 @@ class Pane {
         + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
     }).join('');
     for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
-    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.pick(a.dataset.goto));
+    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => a.dataset.kind ? this.showRecord(a.dataset.kind, a.dataset.goto) : this.pick(a.dataset.goto));
     const img = box.querySelector('img[data-icon]');
     if (img) this.icon(n).then(url => { if (url) img.src = url; });
   }
@@ -1038,6 +1082,38 @@ class Pane {
     const [names, descriptions, locations, menu] = (await Promise.all(['06', '35', '05', '17'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
     const notices = e(await getJson(this.folder, `text/${locale}/quests.json`));
     return { names, descriptions, locations, menu, notices, locale };
+  }
+
+  // An event is named by the missions it belongs to.
+  async loadEventTexts(locale) {
+    const missions = (await getJson(this.folder, `text/${locale}/strings/06.json`) || {}).entries || {}, pad = v => String(v).padStart(4, '0');
+    const names = {};
+    for (const [n, e] of Object.entries(this.eventData.events)) names[n] = e.missions.map(m => missions[pad(m)]).filter(Boolean).join(' / ');
+    return { names, missions, locale };
+  }
+
+  async eventDetail(n, e, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const mission = m => `<a class="goto" data-kind="missions" data-goto="${pad(m)}">${esc((texts.missions || {})[pad(m)] || '')}</a> ${k('#' + m)}`;
+    out.belongs_to = e.missions.map(mission).join('<br>') || k('no mission');
+    const needers = flag => byNumber(this.missionData ? this.missionData.missions : {}).filter(m => this.missionData.missions[m].flag === flag).map(Number);
+    if (e.writes_flags.length) out.flags_written = e.writes_flags.map(([f, v]) => { const who = v ? needers(f) : [];
+      return `flag ${f} = ${v}${who.length ? ` ${k('needed by')} ${who.map(mission).join(', ')}` : ''}`; }).join('<br>');
+    if (e.tests_flags.length) out.flags_tested = e.tests_flags.map(([f, v]) => `${f}${v ? '' : ' (clear)'}`).join(', ');
+    const dialogue = texts.locale && await getJson(this.folder, `text/${texts.locale}/events/${n}.json`);
+    if (dialogue && dialogue.entries) {
+      const lines = Object.entries(dialogue.entries);
+      out.dialogue = `<div class="boxes">${lines.slice(0, 30).map(([, t]) => textBoxes(t, '')).join('')}</div>${lines.length > 30 ? k(`and ${lines.length - 30} more, see Texts`) : ''} ${k(`text/${texts.locale}/events/${n}.json`)}`;
+    }
+    const listing = await getJson(this.folder, `data/events/${n}.json`);
+    if (listing) {
+      const shown = listing.commands.slice(0, 600), op = name => Object.values(this.eventOpcodes).find(o => o.name === name) || {};
+      out.script = `<table class="units"><tr><th>offset</th><th>command</th><th>operands</th></tr>${shown.map(([o, name, args]) => {
+        const spec = op(name).operands;
+        return `<tr><td class="n">${o}</td><td>${esc(name)}</td><td>${esc(eventOperands(spec, args).join(', '))} <span class="k" title="${esc(spec || '')}">${args}</span></td></tr>`; }).join('')}</table>`
+        + (listing.commands.length > shown.length ? k(`first ${shown.length} of ${listing.commands.length} commands`) : '') + ` ${k(`data/events/${n}.json`)}`;
+    }
+    return out;
   }
 
   // A battle is named by the missions that use it.
@@ -1067,12 +1143,16 @@ class Pane {
       if (first) out.victory = `${esc(first.replace(/\{[^}]*\}/g, ''))} ${k('events/' + pad(m.event_before) + ' #0')}`;
     }
     const go = x => `<a class="goto" data-goto="${x}">${esc(this.recordName(x) || '#' + Number(x))}</a> ${k('#' + Number(x))}`;
+    const ev = e => `<a class="goto" data-kind="events" data-goto="${pad(e)}">event ${e}</a>`;
     const deps = this.missionDeps(n), unlocks = this.missionDependents(n);
-    const after = deps.after.map(go);
-    if (deps.story && !deps.after.includes(deps.story)) after.push(`${go(deps.story)} ${k('(story point ' + m.story_progress + ', derived)')}`);
-    if (deps.links && deps.links.post_game) after.push(k('the game completed'));
-    out.depends_on = after.join('<br>') || k('nothing');
-    if (unlocks.after.length || unlocks.story.length) out.unlocks = unlocks.after.map(go).concat(unlocks.story.length ? [k(`and ${unlocks.story.length} by story point: `) + unlocks.story.map(go).join(', ')] : []).join('<br>');
+    const why = x => x.by === 'done' ? k(`done (flag ${x.flag})`) : x.by === 'on_success' ? k(x.flag ? `on_success sets flag ${x.flag}` : `on_success changes counter ${x.counter}`)
+      : `${ev(x.event)} ${k(x.story_point ? 'sets story point ' + x.story_point : 'writes flag ' + x.flag)}`;
+    if (this.questLinks) out.depends_on = deps.needs.map(x => `${go(pad(x.mission))} ${why(x)}`).join('<br>') || k('nothing another mission provides');
+    const guide = deps.guide.map(go).concat(deps.links && deps.links.post_game ? [k('the game completed')] : []);
+    if (guide.length) out[this.questLinks ? 'guide_says' : 'depends_on'] = guide.join(', ') + ` ${k('mission_links.json')}`;
+    if (unlocks.length) out.unlocks = unlocks.map(go).join('<br>');
+    const scripts = ['event_before', 'event_after'].filter(e => m[e]).map(e => `${e}: ${ev(m[e])}`);
+    if (scripts.length) out.event_scripts = scripts.join(', ');
     if (m.quest_type !== undefined) out.quest_type = `${esc((texts.menu || {})[pad(35 + m.quest_type)] || '')} ${k('strings/17 #' + (35 + m.quest_type))}`;
     if (m.information_fee) out.information_fee = `${m.information_fee * 100} gil ${k('(' + m.information_fee + ' x 100)')}`;
     if (m.reward_ap) out.reward_ap = `${m.reward_ap * 10} AP ${k('(' + m.reward_ap + ' x 10)')}`;
