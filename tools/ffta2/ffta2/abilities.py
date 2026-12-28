@@ -24,7 +24,7 @@ TERMS = json.loads((Path(__file__).parent / 'ability_terms.json').read_text(enco
 ACTIVE = '<HBBBBhHBBBBBB'
 ANIMATION = '<HBBhBBBBBBHHBBBBHBB'
 ANIMATION_FIELDS = ['visual', 'subtype', 'start', 'unit', 'second', 'until_third', 'third', 'until_fourth', 'fourth',
-                    'until_end', 'x0c', 'flinch_glee', 'x10', 'x11', 'x12', 'x13', 'target_state', 'x16', 'x17']
+                    'until_end', 'result_animation', 'flinch_glee', 'x10', 'x11', 'x12', 'x13', 'script', 'x16', 'x17']
 SET_ENTRY = '<HhBBBBBBBB'
 SET_ENTRY_FIELDS = ['ability', 'cast_animation', 'x04', 'x05', 'x06', 'x07', 'x08', 'max_ap', 'x0a', 'x0b']
 # Fields named by offset are left out when they have these values, which nearly all records have.

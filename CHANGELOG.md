@@ -28,6 +28,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-28 — FFTA2 tools: notes on unsure fields, marked with ? in the viewer ([record](docs/changes/2026-12-28-ffta2-field-notes.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: open questions answered from a FAQ ([record](docs/changes/2026-12-28-ffta2-faq-notes.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: event scripts, the game's Quest Report grid and links between missions ([record](docs/changes/2026-12-28-ffta2-events-quest-links.json), [details](docs/changelog/2026-12.md))
+- 2026-12-28 — FFTA2 tools: open fields checked against the FFTA2 decompilation ([record](docs/changes/2026-12-28-ffta2-decomp-field-pass.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: read characters and browse them ([record](docs/changes/2026-12-28-ffta2-characters.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 tools: read all abilities and ability sets, and name the sprite actions ([record](docs/changes/2026-12-28-ffta2-abilities.json), [details](docs/changelog/2026-12.md))
 - 2026-12-27 — FFTA2 viewer: one folder at a time, Compare for two ([record](docs/changes/2026-12-27-ffta2-viewer-single-pane.json), [details](docs/changelog/2026-12.md))

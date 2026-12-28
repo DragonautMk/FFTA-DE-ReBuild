@@ -47,7 +47,7 @@ DATA = Layout([
     *[(f'{when}{suffix}', fmt) for when in ('on_success_1', 'on_success_2', 'on_failure_1', 'on_failure_2')
       for suffix, fmt in (('_flag', 'H'), ('', 'H'), ('_change', 'B'), ('_value', 'B'))],
     ('reward_gil', 'H'), ('reward_ap', 'B'), ('reward_cp', 'B'),
-    ('reward_1', 'H'), ('reward_2', 'H'), ('reward_3', 'H'), ('reward_4', 'H'), ('reward_4_flag', 'H'),
+    ('reward_1', 'H'), ('reward_2', 'H'), ('reward_3', 'H'), ('reward_4', 'H'), ('result_flag', 'H'),
     ('reward_negotiation', 'B'), ('reward_aptitude', 'B'), ('reward_teamwork', 'B'), ('reward_adaptability', 'B'),
     ('reward_exp', 'B'), ('x5f', 'B'), ('report_order', 'H'), *unknown(0x62, 0x63)])
 GRID = Layout([('column', 'B'), ('row', 'B'), ('line_bits', 'B'), ('x03', 'B')])
@@ -58,7 +58,7 @@ CHANGES = ['set', 'add', 'subtract', 'change_3']
 LINES = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast']
 GRID_SIZE = 20
 
-REGIONS = ['bit_0', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'story?']
+REGIONS = ['in_report', 'targ', 'camoa', 'graszton', 'moorabella', 'fluorgis', 'goug', 'story?']
 MONTHS = ['none', 'blackfrost', 'skyfrost', 'greenfire', 'bloodfire', 'rosefire', 'coppersun', 'goldsun',
           'silversun', 'ashleaf', 'mistleaf', 'emberleaf', 'plumfrost']
 

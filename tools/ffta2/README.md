@@ -197,6 +197,14 @@ keep everything else so that nothing is lost:
   and requirements of jobs, and the story points (`story_progress`; consumables' `progress` is on the same
   scale) and story flags that missions and jobs need agree with Devin Morgan's FAQ (see below). The counts and
   the few differences are in `ffta2/fields.json`.
+- **Checked against the decompilation.** Field names and notes of itsporkchopper's FFTA2 decompilation (see
+  Credits) confirm many fields, now marked sure in `ffta2/fields.json`: the weapon's `attack_sprite`,
+  `attack_effect`, `hit_effect`, `hit_sound`; consumables' `progress` (the story point from which shops sell
+  them); the effect timing of ability animations (cues and delays in frames), `result_animation`, the reaction
+  animation `flinch_glee` and `script` (a battle script); the races and `slot` of abilities (where a unit keeps
+  its AP); and the missions' conditions, save operations, `dispatch` and the `in_report` region bit.
+  `reward_4_flag` is now `result_flag`, `animation.x0c` `result_animation` and `animation.target_state`
+  `script`. A job's unlock flag links to the mission that sets it.
 - **Unsure fields.** What is known about a field and the best guess are noted in
   [`ffta2/fields.json`](ffta2/fields.json), per kind of record (`items`, `abilities`, `jobs`); `animation.unit`
   is a field inside `animation`, `flags:unit?` a value of `flags`. Names ending in `?` are guesses. Fields

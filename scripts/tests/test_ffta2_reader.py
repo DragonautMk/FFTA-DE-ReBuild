@@ -313,8 +313,8 @@ class AbilitiesTest(unittest.TestCase):
                 'effects': [{'targets': 'all', 'effect': 'hp_damage', 'accuracy': 'normal', 'modifier': 97}],
                 'flags': ['is_magickal', 'bit_23'], 'races': [{'race': 'hume', 'slot': 114}],
                 'animation': {'visual': 16, 'subtype': 1, 'start': 255, 'unit': 62, 'second': 255, 'until_third': 0,
-                              'third': 255, 'until_fourth': 0, 'fourth': 255, 'until_end': 0, 'x0c': 21,
-                              'flinch_glee': 19, 'target_state': 0, 'x16': 0}}
+                              'third': 255, 'until_fourth': 0, 'fourth': 255, 'until_end': 0, 'result_animation': 21,
+                              'flinch_glee': 19, 'script': 0, 'x16': 0}}
         data, anim = abilities.pack_active(fire)
         self.assertEqual((len(data), len(anim)), (abilities.ACTIVE_SIZE, abilities.ANIMATION_SIZE))
         sysdata = [b''] * 46
@@ -397,10 +397,10 @@ class MissionsTest(unittest.TestCase):
                     'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
                     'x24': 1, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
                     'reward_negotiation': 1, 'reward_aptitude': 0, 'reward_teamwork': 0, 'reward_adaptability': 2,
-                    'reward_cp': 42, 'reward_4_flag': 0, 'reward_exp': 60, 'report_order': 290,
+                    'reward_cp': 42, 'result_flag': 0, 'reward_exp': 60, 'report_order': 290,
                     'on_success_1_flag': 644, 'on_success_1': 0, 'on_success_1_change': 'set', 'on_success_1_value': 0,
                     'on_failure_1_flag': 0, 'on_failure_1': 489, 'on_failure_1_change': 'add', 'on_failure_1_value': 1,
-                    'regions': ['bit_0', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
+                    'regions': ['in_report', 'targ', 'story?'], 'rewards': [{'item': 607, 'count': 2}, {'item': 0, 'count': 0},
                                                                         {'item': 585, 'count': 63}],
                     'report': 290, 'report_lines': ['east', 'southwest']}
         info, data = missions.pack_mission(grounded)

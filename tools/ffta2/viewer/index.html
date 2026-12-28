@@ -985,6 +985,14 @@ class Pane {
     return this.missionUnlocks[n] || [];
   }
 
+  // The missions whose on_success sets a save flag, as links (FFTA2).
+  flagSetters(flag) {
+    const missions = this.missionData && this.missionData.missions;
+    if (!missions || !flag) return '';
+    const who = byNumber(missions).filter(n => ['on_success_1', 'on_success_2'].some(w => missions[n][w + '_flag'] === flag));
+    return who.length ? ` <span class="k">set by</span> ${who.map(n => `<a class="goto" data-kind="missions" data-goto="${n}">${esc(missions[n].name || '#' + Number(n))}</a>`).join(', ')}` : '';
+  }
+
   async showRecord(kind, n) {
     this.setKind(kind);
     this.table().picked = n;
@@ -1231,7 +1239,7 @@ class Pane {
     if (job.equip) out.equip = esc(job.equip.join(', ')) || 'nothing';
     const reqs = this.jobRequirements ? Object.values(this.jobRequirements).filter(r => r.job === Number(n)) : [];
     if (reqs.length) out.unlocked_by = reqs.map(r => (r.needs.map(x => `${x.abilities} ${k('abilities of')} ${esc(setName(x.set))}`).join(', ') || k('nothing listed'))
-      + (r.flag ? ` ${k('story flag ' + r.flag)}` : '') + (r.characters.some(c => c) ? ` ${k('characters')} ${r.characters.filter(c => c).map(c => esc(this.characterName(c, texts)) + ' ' + k('#' + c)).join(', ')}` : '')).join('<br>');
+      + (r.flag ? ` ${k('story flag ' + r.flag)}${this.flagSetters(r.flag)}` : '') + (r.characters.some(c => c) ? ` ${k('characters')} ${r.characters.filter(c => c).map(c => esc(this.characterName(c, texts)) + ' ' + k('#' + c)).join(', ')}` : '')).join('<br>');
     return out;
   }
 
