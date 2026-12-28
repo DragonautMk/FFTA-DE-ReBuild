@@ -54,6 +54,13 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/events/NNNN.json` | `ffta2-event-1` | The commands of event NNNN (offset, name, operand bytes) and the other bytes of the file |
 | `data/event_opcodes.json` | `ffta2-event-opcodes-1` | A copy of `ffta2/event_opcodes.json`: length, name and operands of the 185 event commands |
 | `data/quest_links.json` | `ffta2-quest-links-1` | For each mission, what it needs and which missions provide it |
+| `data/laws.json` | `ffta2-laws-1` | Each law (named by `strings/14`) with its `seen_flag` and the battles that have it; `bonus_items`: the items for keeping the laws |
+| `data/bazaar.json` | `ffta2-bazaar-1` | `recipes` by item: the loot needed (and the group and grade); `groups`: the rows of the bazaar, with the story point and flag they need and their recipes |
+| `data/auction.json` | `ffta2-auction-1` | Per area: chips, first champion, round and ticks, the lot's items; `houses` with their lots and prizes; `bidders` (clans); `milestones`, `chip_shop`, `holding_bonus` |
+| `data/notices.json` | `ffta2-notices-1` | When each rumor and notice is offered (story point, flag, counter, date, pubs), what reading it sets; the missions that put a notice on the board |
+| `data/clan.json` | `ffta2-clan-1` | Clan privileges with their flags; clan titles with their discounts and talent changes; the answers of a new game |
+| `data/worldmap.json` | `ffta2-worldmap-1` | Areas (their locations, weather, landmass) and locations (exit, marker and when it changes, hidden, menu, missions there) |
+| `data/statuses.json` | `ffta2-statuses-1` | Each status (icon, colour, sprite, pose, counter); per ability effect the statuses it works on and removes; per reaction those it fires with and ends |
 | `data/fields.json` | `ffta2-fields-1` | A copy of `ffta2/fields.json`: what is known and guessed about each field whose meaning is not sure |
 
 The schemas follow `ffta-sprites-1` and `ffta-animations-1` of DE-ReBuild where FFTA2 works the same, and
@@ -213,6 +220,27 @@ keep everything else so that nothing is lost:
   (done flag, `on_success`, or an event of the mission that writes the flag or sets the story point). These
   agree with 347 of the 421 prerequisites of Devin Morgan's FAQ; the others come from story scenes no mission
   names.
+- **Others** (read after itsporkchopper's FFTA2 decompilation; every table is written back and compared):
+  - **Laws.** There is no table of laws: a battle's `law` names one (`strings/14`, described by `strings/42`); what
+    it forbids is checked by the battle program `battle/low/low000.sbn`, not read yet. Sysdata 45 holds the
+    items given for finishing quests without breaking a law (a streak of up to three).
+  - **Bazaar.** 355 recipes (sysdata 26): up to three kinds of loot make an item buyable; 106 groups (sysdata 25,
+    named by `strings/24`) are the rows of the bazaar with their recipes and grades E to A. All 355 agree with
+    Devin Morgan's FAQ.
+  - **Auctions.** Areas are the regions of `strings/04`; five houses (Camoa, Graszton, Moorabella, Fluorgis,
+    Goug) put up their areas from story point 370; each area has chips, a first champion, ticks and eight lot
+    items; 32 bidders are the clans of `strings/13`; milestones, a chip shop and bonuses by areas held.
+  - **Rumors and notices.** Sysdata 13 and 14: when each of the 128 rumors and notices is offered (story point,
+    save flag, byte counter, month and day, pubs) and the flag set when it is read; a mission's
+    `result_unlock` puts a notice on the board.
+  - **Clan.** 65 privileges (sysdata 35, `strings/15`), made available by the clan trials' events; 70 titles
+    (sysdata 12, `strings/07`) with discounts on fees and prices and talent changes; the 27 sets of answers to
+    the questions of a new game (sysdata 44).
+  - **World map.** 21 areas and 138 locations (sysdata 8 and 9, `strings/04` and `strings/05`; missions'
+    `location`): exits, markers and the story points that open roads, hidden locations (flag 106 + N),
+    settlement menus. Missions' `x20` is now `map_marker`, the pin on the location.
+  - **Statuses.** 73 statuses (sysdata 21, `strings/12`), and per ability effect and per reaction the statuses
+    it works with, removes or ends (sysdata 20).
 - **Checked against a FAQ.** Prices and equipment stats, loot ranks (`rank` = stars + 2), the abilities items
   teach, MP, range and `area` (panels hit: 1, 5, 13), AP to master (`max_ap` x 10), Blue Magick
   (`blue_magick` points to the Blue Mage ability learned from a monster ability), element affinities, races
@@ -295,7 +323,14 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
 - **Palette** switches FFTA2's palettes, or FFTA's unit palettes when the folder has `data/palettes.json`
   (an export, or `converted/`). **Use x0c, x0e as offset** is a test of what these fields could
   mean.
-- **Kind** switches to portraits, maps, texts, items, abilities, jobs, characters, missions, battles or events.
+- **Kind** switches to portraits, maps, texts, items, abilities, jobs, characters, missions, battles or events,
+  and under **Others** to laws, bazaar, areas and auctions, locations, clans (bidders), rumors, notices, clan
+  privileges, clan titles and statuses. Records link to each other both ways: an item shows its recipe, the
+  recipes it is used in, the auctions and law rewards that give it; a battle links its law, a mission its
+  location and the notices it opens; save flags name what they stand for (mission done, notice or rumor read,
+  privilege, hidden location) and link the missions and events that set them; abilities show the statuses
+  their effects remove or skip. Laws, areas and titles show tables of the whole kind above the list (law
+  rewards; auction houses, milestones, chip shop; answers of a new game).
 - **Missions** lists missions with or without a battle and by `type`; the table shows rank, fee, location, map,
   battle and rewards; a click shows the description, location, map, the battle's size and the rewards by name.
 - **Quest Report.** Above the missions, the report's grid of 20 by 20 as the game shows it, coloured by quest
@@ -366,9 +401,10 @@ through a local web server, or for `file://` addresses when started with `--allo
   scripts: with them, an event can be shown as a conversation with portraits, or as a flow.
 - **Quest links:** story points set by scenes that no mission names (74 of the FAQ's prerequisites); following
   scene transitions would find them.
-- **Not read yet:** game data (rumors, notices, loot and stock records, laws, bazaar, auction, the menu entries
-  of sysdata 14), battle scripts and AI programs, music; the map sections TEX, PLTT, BACK (weather and
-  backdrop) and CLIP and the FX pieces.
+- **Not read yet:** sysdata 22 (a table of item pairs, likely the cut Mix), 23, 37 (a dispatch score per unit
+  name) and 38 to 43 (older copies of 10 to 15); what each law forbids (battle program low000.sbn); battle
+  scripts and AI programs, music; the map sections TEX, PLTT, BACK (weather and backdrop) and CLIP and the FX
+  pieces.
 
 ## Credits
 

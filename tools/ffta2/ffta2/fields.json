@@ -130,7 +130,6 @@
     "on_failure_1": "Sure: applied when the mission is done (otherwise: failed or given up); sets save flag _flag to 1 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...).",
     "on_failure_2": "Sure: applied when the mission is done (otherwise: failed or given up); sets save flag _flag to 0 and changes the counter it names (_change set, add or subtract _value, clamped to 0 to 255). Decomp: saveOperations, SaveData_ApplyFlagAndByteVariableOperation. FFTA's names (on_success_1 ...).",
     "regions:in_report": "Where the mission is offered (names from ffta2-editor; decomp: bits 1 to 6 are read when listing missions). Sure: in_report (bit 0, decomp shownOnGrid) is set on exactly the 300 missions of the Quest Report. story? (bit 7) is on the story missions; no reader of it was found.",
-    "x20": "Decomp: mappedByteValue: while the mission is taken, written to byte counter 0xe4 + location, and flag 0x58d + location is set; likely read by the location's events (a marker or a kind of scene?). 12 on 354 missions.",
     "regions:retry_on_defeat?": "Where the mission is offered (names from ffta2-editor; decomp: bits 1 to 6 are read when listing missions). Sure: in_report (bit 0, decomp shownOnGrid) is set on exactly the 300 missions of the Quest Report. retry_on_defeat? (bit 7, decomp: queuedActionMode, set on 25 missions, mostly story battles): after a defeat the scene menu shows another message (0x23c7 instead of 0x239a): maybe the offer to try again.",
     "listing_days": "Sure (decomp: countdownStart): the days the notice stays posted; when they run out, retry_delay_days follows. 0: until taken; 40 on 257 missions. FFTA's name.",
     "x17": "Decomp: padding after required_item_1_count; nothing reads it.",
@@ -142,7 +141,7 @@
     "music": "Sure (decomp: midiId): the music sequence loaded when the battle's event asks for sequence 255, the mission's own.",
     "unit_slots": "Sure (decomp: indicatorCount): how many units go: the slots shown on the notice, and what the dispatch score is divided by. 6 on 291 missions, 1 on 161.",
     "result_message": "Sure (decomp: resultMessageOffset): an extra message (0xc07c + this) after the results; 0: none.",
-    "result_unlock": "Decomp: messageImageId: when the result is shown, entry N of sysdata table 14 (decomp: MenuMessageImageRecord) is unlocked by setting flag 0x204 + N; what the entries are is not read yet. 255: none; 105 to 120 on 16 missions.",
+    "result_unlock": "Sure (decomp: messageImageId): when the result is shown, notice N (notices.json) is put on the board and its flag 516 + N set. 255: none; on 16 missions (notices 105 to 112 and 116 to 123).",
     "dispatch_scale": "Sure (decomp: ClanPub_GetEntryEvaluationScale): a percentage that scales the rank and talents a dispatch needs; its last digit picks other values, and it is x 1.5 while byte counter 4 is not 0.",
     "dispatch_favored_job_2": "See dispatch_favored_job.",
     "dispatch_second_job": "See dispatch_favored_job.",
@@ -151,7 +150,8 @@
     "x5f": "Decomp: unk_5f; nothing reads it, 0 on all missions.",
     "listed_as_one": "Sure (decomp: unk_62): the battles of the group are listed and dispatched as one quest; only the first marks the map. On 44 missions.",
     "dispatch_days": "Sure (decomp: initialDayCountdown): the days a dispatch takes; only on type 2 missions, 3 to 16 (5 to 7 on most).",
-    "battle_script": "Sure (decomp: EntryResourceRecord, programEntryIndex): the mission's battle script in battle/btscr_all.pak; 0: none, 123 (on 197 missions) a common one."
+    "battle_script": "Sure (decomp: EntryResourceRecord, programEntryIndex): the mission's battle script in battle/btscr_all.pak; 0: none, 123 (on 197 missions) a common one.",
+    "map_marker": "Sure (decomp: mappedByteValue): the pin on the mission's location on the world map while it is taken (written to byte counter 0xe4 + location, flag 0x58d + location set): 12 on 354 missions, 2, 13, 25, 3 on others; the same numbers as the locations' marker in worldmap.json."
   },
   "battles": {
     "law": "Sure: an entry of strings/14 (the laws), as the FAQ's 'Forbidden'.",
@@ -171,5 +171,85 @@
     "battles": "The battles (entrydata pairs) the script loads (BeginEntryDataPairLoads).",
     "missions": "The missions the event belongs to: those that list it as event_before or event_after, else its quests.",
     "uses": "Sure: the commands of the script; the command reference above the list says what each does."
+  },
+  "laws": {
+    "seen_flag": "Sure: set when a battle with this law starts (decomp: 0x654 + law).",
+    "battles": "Not in the ROM: the battles with this law, gathered by the reader. What a law forbids is checked by the battle program battle/low/low000.sbn, which is not read."
+  },
+  "bazaar": {
+    "ingredients": "Sure: the loot needed, all of them; making the recipe puts the item on sale and takes one of each.",
+    "x06": "Sure: nothing reads it, 0 in all recipes.",
+    "group": "Not in the ROM: the bazaar group (sysdata 25) that lists this recipe.",
+    "grade": "Not in the ROM: the recipe's grade in its group, E to A (the five marks of the row)."
+  },
+  "areas": {
+    "x00": "Decomp: unk_00, always the area's number - 1: likely its point on the world map's route.",
+    "first_node": "Sure: the first location of the area.",
+    "last_node": "Sure: the last location of the area.",
+    "weather_chance": "Sure (decomp: efxChancePercent): the chance in percent each day of the area's effect.",
+    "weather": "Decomp: efxChoice: the effect (1 to 3) shown on days the chance hits, likely weather; 0: none.",
+    "landmass": "Decomp: jumpGroup bits: 1 the west (areas 1 to 9, 15, 16), 2 the east (10 to 14, 17 to 19), 4 Zellea: likely the landmasses, joined by the aerodromes."
+  },
+  "locations": {
+    "x02": "1 to 5 on locations 2 to 6 only (the first area); nothing known reads it: maybe an order for the start of the game.",
+    "exit_to_area": "Sure (decomp: linkedAreaId): the area this exit leads to; 0: not an exit.",
+    "marker": "Sure (decomp: baseEffectChoice): how the location is shown: 0 a spot, 9 an open exit, 10 and 11 closed ones, 5, 6, 8, 17 to 20 settlements with a menu, 7 and 14 special places; 2, 3, 12, 13, 25 the pins of taken missions (their map_marker).",
+    "unlock_1_story_progress": "Sure (decomp): from this story point on, the marker becomes unlock_1_marker (a road opens); unlock_2 is checked after it.",
+    "unlock_1_index": "Sure: or when byte counter unlock_1_index equals unlock_1_value.",
+    "unlock_1_marker": "Sure: the marker once unlocked.",
+    "hidden": "Sure (decomp: hiddenNode): the location shows once save flag 106 + N is set; missions there need that flag.",
+    "menu": "Sure (decomp: WorldMap_RunNodeMenu): what a settlement offers. bit_4 is only on Lezaford's Cottage and bit_5 only on the Waterside Hut; what they open is not known.",
+    "area": "Not in the ROM: the area whose locations include this one.",
+    "missions": "Not in the ROM: the missions at this location."
+  },
+  "bidders": {
+    "progress": "Sure: the story point from which the clan bids (0 for all).",
+    "required_mission": "Decomp (requiredFlagOffset): the clan bids once save flag 736 + N is set, that is mission N is done. Only Duelhorn has one (255); 0 is likely none.",
+    "home_area": "Sure (decomp: requiredAreaId): the clan's home; the area must be open.",
+    "join_chance": "Sure: the chance in percent that the clan joins at each auction house (by the house's area).",
+    "claim_weight": "Sure: how much the clan wants each area (1 to 20) when the areas change hands at the end of an auction period.",
+    "exclude_flag": "Sure (decomp: exclusionSaveFlagId): while this save flag is set the clan does not bid.",
+    "number": "Sure: the clan's own number.",
+    "job": "Sure: the job (jobs.json) whose sprite and palette show the clan.",
+    "reveal_delay": "Sure: how late in a round the clan shows its pick, in percent."
+  },
+  "rumors": {
+    "read_flag": "Always 388 + N: the flag set when the rumor is read; the game computes it itself.",
+    "sets_index": "Sure (decomp: setByteVariableId): a byte counter set to sets_value when the rumor is first read; rumors that need it open then.",
+    "story_progress": "Sure: the story point from which the rumor is offered.",
+    "requirement_index": "Sure: a byte counter that must reach requirement_value (0: none).",
+    "category": "Sure: sorts the list; 15: an unused entry.",
+    "x05": "Always 0."
+  },
+  "notices": {
+    "flag": "Sure: a save flag that must be set: 736 + N mission N done, 516 + N notice N read, or flags of events; 0 none.",
+    "read_flag": "Always 516 + N: the flag set when the notice is read.",
+    "category": "Sure: sorts the notices and picks their picture; 4 has a list of its own. Likely 1 Bonga Bugle, 2 news, 3 lore, 4 letters, 7 logs and books, 8 word on the street, 9 seals.",
+    "pubs": "Sure: the pubs (locations) that show it; none: all.",
+    "keeps_done": "Sure: once read, it stays marked as read (all but the 14 Bonga Bugles).",
+    "month": "Sure: the month it is offered in; 0: any.",
+    "day": "Sure: the day; 0: any.",
+    "missions": "Not in the ROM: the missions whose result_unlock puts this notice on the board."
+  },
+  "privileges": {
+    "restricted": "Decomp (selectionRestriction): nonzero greys the privilege out in some battles (the Bonus AP, Gil and CP ones); exactly when is not known.",
+    "flag": "Sure: the save flag (1819 + N) that makes the privilege available; the clan trials' events write it."
+  },
+  "titles": {
+    "x00": "N + 1 (up to 99) on every title; meaning not known.",
+    "x01": "2 to 9; meaning not known.",
+    "x02": "50 on every title; meaning not known.",
+    "fee_discount": "Sure: the information fee costs this much less, in percent.",
+    "price_discount": "Sure: shop prices are this much lower, in percent.",
+    "negotiation_change": "Sure: when the title is granted, the talent is set to, raised or lowered by _value."
+  },
+  "statuses": {
+    "icon": "Decomp: unk_00: likely the icon over the unit (1 to 22), 0 none.",
+    "palette": "Sure: the colour effect: 1 Stone, 2 Charm, 3 Poison, 4 Confuse.",
+    "sprite": "Sure: a sprite shown instead of the unit's (100: Toad).",
+    "pose": "Sure: the unit's pose (an action of its sprite); 65535 none.",
+    "speed": "Sure: the speed of the unit's animation: 1 Haste, 2 Slow.",
+    "timed": "Likely: a status that lasts a number of turns.",
+    "counter": "Sure: the unit's counter (0 to 23) that counts the status down; 255 none."
   }
 }

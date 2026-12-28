@@ -113,9 +113,9 @@
     <div class="row">
       <input type="file" class="folder" webkitdirectory directory>
       <button class="close" hidden>Close</button>
-      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option><option value="events">Events</option></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden>Language <select class="text-locale"></select></label>
-      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option><option value="events">Events</option><optgroup label="Others"><option value="laws">Laws</option><option value="bazaar">Bazaar</option><option value="areas">Areas and auctions</option><option value="locations">Locations</option><option value="bidders">Clans (bidders)</option><option value="rumors">Rumors</option><option value="notices">Notices</option><option value="privileges">Clan privileges</option><option value="titles">Clan titles</option><option value="statuses">Statuses</option></optgroup></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
       <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
       <span class="status">No folder open.</span>
     </div>
@@ -173,7 +173,7 @@
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
     <div class="map-heights for-maps steps" hidden></div>
     <div class="texts for-texts" hidden></div>
-    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles for-events" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
     <div class="steps for-sprites"></div>
     <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
   </section>
@@ -431,7 +431,90 @@ const ITEM_COLUMNS = [
 
 // ------------------------------------------------------------------ abilities
 
-const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles', 'events'];
+// ---- Others (FFTA2): laws, bazaar, world map and auctions, clans, rumors, notices, clan privileges and titles, statuses.
+const OTHER_KINDS = { laws: 'Laws', bazaar: 'Bazaar', areas: 'Areas and auctions', locations: 'Locations', bidders: 'Clans (bidders)',
+  rumors: 'Rumors', notices: 'Notices', privileges: 'Clan privileges', titles: 'Clan titles', statuses: 'Statuses' };
+const OTHER_FILES = { laws: 'laws', bazaar: 'bazaar', auction: 'auction', notices: 'notices', clan: 'clan', worldmap: 'worldmap', statuses: 'statuses' };
+const TALENTS = ['negotiation', 'aptitude', 'teamwork', 'adaptability'];
+const pad4 = v => String(v).padStart(4, '0');
+const noCodes = s => String(s || '').replace(/\{[^}]*\}\s*/g, '');
+
+function otherRecords(o, kind) {
+  return ({ laws: o.laws && o.laws.laws, bazaar: o.bazaar && o.bazaar.recipes, areas: o.worldmap && o.worldmap.areas,
+    locations: o.worldmap && o.worldmap.locations, bidders: o.auction && o.auction.bidders, rumors: o.notices && o.notices.rumors,
+    notices: o.notices && o.notices.notices, privileges: o.clan && o.clan.privileges, titles: o.clan && o.clan.titles,
+    statuses: o.statuses && o.statuses.statuses })[kind];
+}
+
+function otherGroups(o) {
+  const out = {}, named = r => r.name && r.name !== '-';
+  const simple = (kind, more = {}) => {
+    const r = otherRecords(o, kind);
+    if (r) out[kind] = Object.assign({ all: byNumber(r) }, Object.fromEntries(Object.entries(more).map(([k, f]) => [k, byNumber(r).filter(n => f(r[n]))])));
+  };
+  simple('laws', { 'in battles': r => r.battles.length, 'in no battle': r => !r.battles.length });
+  simple('rumors', { used: r => r.category !== 15 });
+  simple('notices', { 'from missions': r => r.missions.length, 'need a mission done': r => r.flag >= 736 && r.flag < 1248 });
+  simple('privileges', { named });
+  simple('titles', { named });
+  simple('statuses', { named });
+  simple('bidders');
+  if (out.notices) for (const c of [...new Set(Object.values(o.notices.notices).map(r => r.category))].sort((x, y) => x - y))
+    out.notices[`category ${c}`] = out.notices.all.filter(n => o.notices.notices[n].category === c);
+  if (o.bazaar) {
+    const r = o.bazaar.recipes, g = o.bazaar.groups;
+    out.bazaar = { all: byNumber(r) };
+    for (const n of byNumber(g).sort((x, y) => g[x].order - g[y].order))
+      if (g[n].recipes.length) out.bazaar[`#${Number(n)} ${noCodes(g[n].name)}`] = g[n].recipes.map(x => pad4(x.item)).filter(x => r[x]);
+  }
+  if (o.worldmap) {
+    const a = o.worldmap.areas, l = o.worldmap.locations;
+    out.areas = { all: byNumber(a) };
+    if (o.auction) for (const h of Object.values(o.auction.houses)) if (h.area)
+      out.areas[`auction house: ${a[pad4(h.area)].name}`] = h.lots.filter(x => x).map(pad4);
+    out.locations = { all: byNumber(l), 'with missions': byNumber(l).filter(n => l[n].missions.length), hidden: byNumber(l).filter(n => l[n].hidden),
+      exits: byNumber(l).filter(n => l[n].exit_to_area) };
+    for (const n of byNumber(a)) if (Number(n)) out.locations[a[n].name] = byNumber(l).filter(x => l[x].area === Number(n));
+  }
+  if (o.auction && o.worldmap) for (const n of byNumber(o.auction.bidders)) {
+    const home = o.auction.bidders[n].home_area, key = `home: ${home ? o.worldmap.areas[pad4(home)].name : 'none'}`;
+    (out.bidders[key] = out.bidders[key] || []).push(n);
+  }
+  return out;
+}
+
+const talentChange = (r, t) => r[t + '_value'] ? `${({ set: '=', add: '+', subtract: '-' })[r[t + '_change']] || r[t + '_change']}${r[t + '_value']}` : '';
+const OTHER_COLUMNS = {
+  laws: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'battles', label: 'battles', get: r => r.battles.length },
+    { key: 'missions', label: 'missions', get: (r, n, e, v) => v.lawMissions(r).length }],
+  bazaar: [{ key: '#', label: '#' }, { key: 'name', label: 'item' }, { key: 'grade', label: 'grade', get: r => r.grade || '' },
+    { key: 'group', label: 'group', get: (r, n, e, v) => r.group === undefined ? '' : noCodes(v.others.bazaar.groups[pad4(r.group)].name) },
+    { key: 'ingredients', label: 'ingredients', get: (r, n, e, v) => r.ingredients.map(i => v.otherName('items', i)).join(', ') }],
+  areas: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'nodes', label: 'locations', get: r => r.last_node ? `${r.first_node}–${r.last_node}` : '' },
+    { key: 'weather', label: 'weather', get: r => r.weather }, { key: 'weather_chance', label: '%', title: 'weather_chance', get: r => r.weather_chance },
+    { key: 'champion', label: 'champion', get: (r, n, e, v) => { const a = v.auctionArea(n); return a && a.lot && a.lot.items.some(x => x) ? v.otherName('bidders', a.champion) : ''; } },
+    { key: 'lot', label: 'lot items', get: (r, n, e, v) => { const a = v.auctionArea(n); return a && a.lot ? a.lot.items.filter(x => x).length : ''; } }],
+  locations: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'area', label: 'area', get: (r, n, e, v) => r.area ? v.otherName('areas', r.area) : '' },
+    { key: 'marker', label: 'marker', get: r => r.marker }, { key: 'exit_to_area', label: 'exit to', get: (r, n, e, v) => r.exit_to_area ? v.otherName('areas', r.exit_to_area) : '' },
+    { key: 'menu', label: 'menu', get: r => r.menu.join(', ') }, { key: 'hidden', label: 'hidden', get: r => r.hidden ? 'hidden' : '' },
+    { key: 'missions', label: 'missions', get: r => r.missions.length }],
+  bidders: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'home_area', label: 'home', get: (r, n, e, v) => r.home_area ? v.otherName('areas', r.home_area) : '' },
+    { key: 'job', label: 'job', get: (r, n, e, v) => v.otherName('jobs', r.job) }, { key: 'reveal_delay', label: 'reveal', title: 'reveal_delay', get: r => r.reveal_delay }],
+  rumors: [{ key: '#', label: '#' }, { key: 'name', label: 'title' }, { key: 'story_progress', label: 'story', title: 'story_progress', get: r => r.story_progress },
+    { key: 'requirement_index', label: 'counter', title: 'requirement_index', get: r => r.requirement_index }, { key: 'category', label: 'category', get: r => r.category }],
+  notices: [{ key: '#', label: '#' }, { key: 'name', label: 'title' }, { key: 'flag', label: 'flag', get: r => r.flag },
+    { key: 'story_progress', label: 'story', title: 'story_progress', get: r => r.story_progress }, { key: 'category', label: 'category', get: r => r.category },
+    { key: 'missions', label: 'missions', get: r => r.missions.length }],
+  privileges: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'flag', label: 'flag', get: r => r.flag },
+    { key: 'restricted', label: 'restricted', get: r => r.restricted }],
+  titles: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'fee_discount', label: 'discount %', title: 'fee_discount', get: r => r.fee_discount },
+    ...TALENTS.map(t => ({ key: t + '_value', label: t.slice(0, 5), title: t + '_value', get: r => talentChange(r, t) }))],
+  statuses: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'icon', label: 'icon', get: r => r.icon }, { key: 'palette', label: 'palette', get: r => r.palette },
+    { key: 'pose', label: 'pose', get: r => r.pose === 65535 ? '' : r.pose }, { key: 'timed', label: 'timed', get: r => r.timed ? 'timed' : '' },
+    { key: 'counter', label: 'counter', get: r => r.counter === 255 ? '' : r.counter }],
+};
+
+const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles', 'events', ...Object.keys(OTHER_KINDS)];
 
 // Groups of data/missions.json: all, with a battle, without (dispatch and others), each rank of 'type'.
 function missionGroups(data) {
@@ -651,6 +734,9 @@ class Pane {
       ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
         'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json', 'data/mission_links.json', 'data/quest_links.json', 'data/events.json', 'data/event_opcodes.json'].map(path => getJson(folder, path)));
     this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
+    const others = await Promise.all(Object.values(OTHER_FILES).map(f => getJson(folder, `data/${f}.json`)));
+    this.others = Object.fromEntries(Object.keys(OTHER_FILES).map((key, i) => [key, others[i] && others[i].schema === `ffta2-${OTHER_FILES[key]}-1` ? others[i] : null]));
+    this.otherGroups = otherGroups(this.others);
     this.jobData = jobsJson;
     this.characterData = charactersJson;
     this.missionData = missionsJson && missionsJson.missions ? missionsJson : null;
@@ -710,12 +796,12 @@ class Pane {
   setKind(kind) {
     this.kind = kind;
     this.q('.kind').value = kind;
-    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles, .for-events'))
-      el.hidden = !el.classList.contains('for-' + kind);
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles, .for-events, .for-others'))
+      el.hidden = !el.classList.contains(OTHER_KINDS[kind] ? 'for-others' : 'for-' + kind);
     this.fillList();
   }
 
-  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups, events: this.eventGroups }[this.kind] || this.entries) || {}; }
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups, events: this.eventGroups }[this.kind] || (this.otherGroups || {})[this.kind] || this.entries) || {}; }
 
   label(n) {
     const e = this.list()[n], who = e.used_by || [];
@@ -878,6 +964,7 @@ class Pane {
   // What the Items and Abilities kinds show: records by number, groups for the list, columns, texts.
   spec(kind = this.kind) {
     const pad = v => String(v).padStart(4, '0');
+    if (OTHER_KINDS[kind]) return this.otherSpec(kind);
     if (kind === 'missions') return { records: this.missionData && this.missionData.missions, groups: this.missionGroups,
       columns: MISSION_COLUMNS, texts: l => this.loadMissionTexts(l), detail: (n, m, t) => this.ffta2 ? this.missionDetail(n, m, t) : {} };
     if (kind === 'battles') return { records: this.battleData && this.battleData.battles, groups: this.battleGroups,
@@ -1023,6 +1110,191 @@ class Pane {
     if (row) { row.classList.add('hit'); row.scrollIntoView({ block: 'center' }); }
   }
 
+  // ---- Others (FFTA2): a table per kind, with links between them and to items, missions, battles, events.
+  otherSpec(kind) {
+    return { records: otherRecords(this.others || {}, kind), groups: (this.otherGroups || {})[kind] || {}, columns: OTHER_COLUMNS[kind],
+      texts: l => this.loadOtherTexts(kind, l), detail: (n, r, t) => this.otherDetail(kind, n, r, t) };
+  }
+
+  async loadOtherTexts(kind, locale) {
+    const file = async f => ((await getJson(this.folder, `text/${locale}/${/^\d+$/.test(f) ? 'strings/' + f : f}.json`)) || {}).entries || {};
+    const [nameTable, descriptionTable] = { laws: ['14', '42'], bazaar: ['11', '39'], areas: ['04'], locations: ['05'], bidders: ['13', '54'],
+      rumors: ['08', 'rumors'], notices: ['10', 'notices'], privileges: ['15', '43'], titles: ['07'], statuses: ['12'] }[kind];
+    const names = await file(nameTable), out = { locale, names: {}, descriptions: descriptionTable ? await file(descriptionTable) : {} };
+    for (const [n, t] of Object.entries(names)) out.names[n] = noCodes(t);
+    if (kind === 'bazaar') out.groups = await file('53');
+    return out;
+  }
+
+  // The English name of a record of another kind, from its data.
+  otherName(kind, n) {
+    const o = this.others || {}, key = pad4(n);
+    const data = { items: this.itemData && this.itemData.items, jobs: this.jobData && this.jobData.jobs, missions: this.missionData && this.missionData.missions,
+      abilities: this.abilityData && this.abilityData.abilities }[kind] || otherRecords(o, kind);
+    if (kind === 'bidders' && Number(n) === 32) return 'your clan';
+    const r = data && data[key];
+    return r ? noCodes(r.name || r.title || '') || `#${Number(n)}` : `#${Number(n)}`;
+  }
+
+  goto(kind, n, label) {
+    return `<a class="goto" data-kind="${kind}" data-goto="${pad4(n)}">${esc(label === undefined ? this.otherName(kind, n) : label)}</a> <span class="k">#${Number(n)}</span>`;
+  }
+
+  auctionArea(n) { return this.others && this.others.auction && this.others.auction.areas[pad4(n)]; }
+
+  lawMissions(law) {
+    const battles = (this.battleData && this.battleData.battles) || {};
+    return [...new Set(law.battles.flatMap(b => (battles[pad4(b)] || {}).missions || []))];
+  }
+
+  // Events that write a save flag (not 0), as links with their missions.
+  flagEvents(flag) {
+    const events = (this.eventData && this.eventData.events) || {};
+    return byNumber(events).filter(e => events[e].writes_flags.some(([f, v]) => f === flag && v))
+      .map(e => this.goto('events', e, `event ${Number(e)}`) + (events[e].missions.length ? ` (${events[e].missions.map(m => this.goto('missions', m)).join(', ')})` : ''));
+  }
+
+  // What a save flag stands for, where the game numbers it after a record.
+  flagName(flag) {
+    const k = s => `<span class="k">${s}</span>`, ranges = [[106, 138, 'locations', 'location shown'], [388, 128, 'rumors', 'rumor read'],
+      [516, 128, 'notices', 'notice read'], [736, 512, 'missions', 'done'], [1620, 72, 'laws', 'law seen'], [1819, 65, 'privileges', 'privilege']];
+    const hit = ranges.find(([first, count]) => flag >= first && flag < first + count);
+    return hit ? `${k(hit[3] + ':')} ${this.goto(hit[2], flag - hit[0])}` : '';
+  }
+
+  flagNote(flag) {
+    const setters = this.flagEvents(flag), name = this.flagName(flag), k = s => `<span class="k">${s}</span>`;
+    return `${k('flag')} ${flag}${name ? ' ' + name : ''}${this.flagSetters(flag)}${setters.length ? ` ${k('written by')} ${setters.join(', ')}` : ''}`;
+  }
+
+  otherDetail(kind, n, r, texts) {
+    const out = {}, o = this.others, k = s => `<span class="k">${s}</span>`, num = Number(n);
+    const list = (xs, none = 'none') => xs.length ? xs.join('<br>') : k(none);
+    if (kind === 'laws') {
+      const battles = (this.battleData && this.battleData.battles) || {};
+      out.battles = list(r.battles.map(b => `${this.goto('battles', b, 'battle ' + b)} ${((battles[pad4(b)] || {}).missions || []).map(m => this.goto('missions', m)).join(', ')}`));
+      out.seen_flag = this.flagNote(r.seen_flag);
+    } else if (kind === 'bazaar') {
+      const g = o.bazaar.groups[pad4(r.group)];
+      out.item = this.goto('items', n);
+      out.ingredients = list(r.ingredients.map(i => this.goto('items', i)));
+      if (g) {
+        out.group = `${esc(noCodes(g.name))} ${k('#' + r.group + ', grade ' + r.grade)}` + (texts.groups && texts.groups[pad4(r.group)] ? `<div class="boxes">${textBoxes(texts.groups[pad4(r.group)], '')}</div>` : '')
+          + g.recipes.map(x => `${this.goto('bazaar', x.item)} ${k(x.grade)}`).join(', ');
+        if (g.progress) out.from_story_point = String(g.progress);
+        if (g.flag) out.needs_flag = this.flagNote(g.flag);
+      }
+    } else if (kind === 'areas') {
+      const locations = o.worldmap.locations, a = this.auctionArea(n);
+      out.locations = list(byNumber(locations).filter(l => locations[l].area === num).map(l => this.goto('locations', l)));
+      out.reached_by = list(byNumber(locations).filter(l => locations[l].exit_to_area === num).map(l => this.goto('locations', l)));
+      if (a && a.lot && a.lot.items.some(x => x)) {
+        out.auction = `${k('champion at first')} ${this.goto('bidders', a.champion)}<br>${k('chips for every bidder')} ${Object.entries(a.chips).filter(([, c]) => c).map(([p, c]) => `${c}× ${p}`).join(', ')}`
+          + `<br>${k('round')} ${a.round_frames} ${k('frames, ticks at')} ${a.ticks.map(t => `${t.percent}%${t.bonus_rank ? ` (rank ${t.bonus_rank} gets a 5)` : ''}`).join(', ')}`;
+        out.lot_items = list(a.lot.items.map(i => this.goto('items', i)));
+        const houses = Object.values(o.auction.houses).filter(h => h.area && h.lots.includes(num));
+        out.auction_houses = houses.map(h => this.goto('areas', h.area)).join(', ');
+        const bidders = o.auction.bidders, wants = byNumber(bidders).filter(b => bidders[b].claim_weight[num - 1]).sort((x, y) => bidders[y].claim_weight[num - 1] - bidders[x].claim_weight[num - 1]);
+        out.clans_wanting_it = wants.map(b => `${this.goto('bidders', b)} ${k(bidders[b].claim_weight[num - 1])}`).join(', ');
+      }
+      const house = o.auction && Object.values(o.auction.houses).find(h => h.area === num);
+      if (house) out.auction_house = `${k('lots')} ${house.lots.filter(x => x).map(x => this.goto('areas', x)).join(', ')}<br>${k('prize for all lots')} ${house.prize.items.map(i => this.goto('items', i)).join(', ')}`
+        + `<br>${k('from story point')} ${house.progress}, ${k('entry')} ${house.entry_fee_cp} CP, ${k('bidders')} ${house.bidders}–${house.bidder_limit}`;
+    } else if (kind === 'locations') {
+      if (r.area) out.area = this.goto('areas', r.area);
+      if (r.exit_to_area) out.exit_to_area = this.goto('areas', r.exit_to_area);
+      const unlocks = [1, 2].filter(i => r[`unlock_${i}_marker`]).map(i => `${k('then')} ${r[`unlock_${i}_marker`]} ${k(r[`unlock_${i}_index`] ? `when counter ${r[`unlock_${i}_index`]} = ${r[`unlock_${i}_value`]}` : `from story point ${r[`unlock_${i}_story_progress`]}`)}`);
+      out.marker = `${r.marker} ${unlocks.join(' ')}`;
+      const flag = 106 + num, missions = this.missionData ? byNumber(this.missionData.missions).filter(m => this.missionData.missions[m].flag === flag) : [];
+      if (r.hidden) out.hidden = `${k('shown once')} ${this.flagNote(flag)}${missions.length ? `<br>${k('needed by')} ${missions.map(m => this.goto('missions', m)).join(', ')}` : ''}`;
+      out.missions = list(r.missions.map(m => this.goto('missions', m)));
+    } else if (kind === 'bidders') {
+      if (r.home_area) out.home_area = this.goto('areas', r.home_area);
+      out.job = this.goto('jobs', r.job);
+      out.join_chance = Object.entries(r.join_chance).map(([a, c]) => `${this.goto('areas', a)} ${k(c + '%')}`).join(', ');
+      out.claim_weight = r.claim_weight.map((w, i) => w ? `${this.goto('areas', i + 1)} ${k(w)}` : '').filter(x => x).join(', ') || k('none');
+      if (r.required_mission) out.required_mission = `${this.goto('missions', r.required_mission)} ${k('done (flag ' + (736 + r.required_mission) + ')')}`;
+      if (r.exclude_flag) out.exclude_flag = this.flagNote(r.exclude_flag);
+    } else if (kind === 'rumors' || kind === 'notices') {
+      const rumors = o.notices.rumors;
+      if (r.requirement_index) out.requirement_index = `${r.requirement_index} ${k('≥ ' + r.requirement_value)}`
+        + (kind === 'rumors' ? byNumber(rumors).filter(x => rumors[x].sets_index === r.requirement_index).map(x => ` ${k('set by')} ${this.goto('rumors', x)}`).join('') : '');
+      if (r.sets_index) out.sets_index = `${r.sets_index} = ${r.sets_value}` + byNumber(rumors).filter(x => rumors[x].requirement_index === r.sets_index).map(x => ` ${k('opens')} ${this.goto('rumors', x)}`).join('');
+      out.read_flag = this.flagNote(r.read_flag);
+      if (kind === 'notices') {
+        if (r.flag) out.flag = this.flagNote(r.flag);
+        out.missions = list(r.missions.map(m => this.goto('missions', m) + ' ' + k('result_unlock')), 'none');
+        out.pubs = r.pubs.map(l => this.goto('locations', l)).join(', ') || k('all');
+        const opens = byNumber(o.notices.notices).filter(x => o.notices.notices[x].flag === r.read_flag);
+        if (opens.length) out.opens = opens.map(x => this.goto('notices', x)).join(', ');
+      }
+    } else if (kind === 'privileges') {
+      out.flag = this.flagNote(r.flag);
+    } else if (kind === 'titles') {
+      out.talents = TALENTS.map(t => `${k(t)} ${talentChange(r, t) || '0'}`).join(', ');
+    } else if (kind === 'statuses') {
+      const effects = Object.values(o.statuses.effects), named = e => typeof e.effect === 'string' && e.effect !== 'none';
+      out.removed_by = effects.filter(e => named(e) && e.removes.includes(num)).map(e => esc(e.effect)).join(', ') || k('none');
+      out.blocks = effects.filter(e => named(e) && !e.works_on.includes(num)).map(e => esc(e.effect)).join(', ') || k('none');
+      const reactions = o.statuses.reactions;
+      out.stops_reactions = byNumber(reactions).filter(a => !reactions[a].allowed_with.includes(num)).map(a => this.goto('abilities', a)).join(', ') || k('none');
+      out.ended_by_reactions = byNumber(reactions).filter(a => reactions[a].clears.includes(num)).map(a => this.goto('abilities', a)).join(', ') || k('none');
+    }
+    return out;
+  }
+
+  // Above the table of some kinds: what belongs to the kind as a whole.
+  drawOthersReport(box) {
+    const o = this.others || {}, k = s => `<span class="k">${s}</span>`, item = i => i ? this.goto('items', i) : '';
+    const block = (title, intro, head, rows) => `<details class="commands"><summary>${esc(title)}</summary><p class="k">${intro}</p>`
+      + `<table class="units"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></details>`;
+    let html = '';
+    if (this.kind === 'laws' && o.laws) html = block('Items for keeping the laws', 'Each quest finished without breaking a law raises a streak (up to 3); that many of these items are given, slot 1 to 3. The first 10, 20, 30, 40 or 50 entries are used as the story goes on (story points above 200, 400, 680, 1030), in order, then at random (sysdata 45).',
+      ['#', 'slot 1', 'slot 2', 'slot 3'], byNumber(o.laws.bonus_items).map(n => [Number(n), ...o.laws.bonus_items[n].items.map(item)]));
+    if (this.kind === 'areas' && o.auction) {
+      const a = o.auction;
+      html = block('Auction houses', 'Each house puts up the areas of its lots; winning all of them gives one of the prize items, drawn at random (sysdata 32, 34).',
+        ['house', 'lots', 'related houses', 'from story point', 'entry (CP)', 'bidders', 'prize'], Object.values(a.houses).filter(h => h.area).map(h => [this.goto('areas', h.area),
+          h.lots.filter(x => x).map(x => this.goto('areas', x)).join(', '), h.related.filter(x => x).map(x => this.goto('areas', x)).join(', '), h.progress, h.entry_fee_cp,
+          `${h.bidders}–${h.bidder_limit}`, h.prize.items.map(item).join(', ')]))
+        + block('Auction milestones', 'Rewards for the player\'s auction counts (sysdata 29; labels strings/07 128 + N).', ['#', 'threshold', 'reward', 'value'],
+          byNumber(a.milestones).map(n => { const m = a.milestones[n]; return [Number(n), m.threshold, esc(String(m.reward)), m.reward === 'item' ? item(m.value) : m.value]; }))
+        + block('Chip shop', 'Chips bought with clan points once the Token Emporium is open (sysdata 31; entry 5: the champion\'s head start).', ['#', 'points', 'max owned', 'price (CP)'],
+          byNumber(a.chip_shop).map(n => [Number(n), a.chip_shop[n].points, a.chip_shop[n].max_owned, a.chip_shop[n].price_cp]))
+        + block('Bonus by areas held', 'Added to a clan\'s join chance and claim weight by the number of areas it holds (sysdata 30).', ['areas held', 'join bonus', 'claim bonus'],
+          byNumber(a.holding_bonus).map(n => [Number(n), a.holding_bonus[n].join_bonus, a.holding_bonus[n].claim_bonus]));
+    }
+    if (this.kind === 'titles' && o.clan && o.clan.new_game_answers) html = block('Answers of a new game', 'The three questions at the start: per set of answers (each 0 to 2), what is added to the clan talents and which save flags are set (sysdata 44).',
+      ['answers', ...TALENTS, 'flags'], byNumber(o.clan.new_game_answers).map(n => { const a = o.clan.new_game_answers[n];
+        return [String(a.answers).padStart(3, '0').split('').join('-'), ...TALENTS.map(t => a[t]), a.flags.join(', ')]; }));
+    box.innerHTML = html;
+    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto));
+  }
+
+  // Where an item turns up in the bazaar, the auctions and the law rewards (FFTA2).
+  itemOthers(n) {
+    const o = this.others || {}, out = {}, num = Number(n), k = s => `<span class="k">${s}</span>`;
+    if (o.bazaar) {
+      const recipe = o.bazaar.recipes[pad4(n)], recipes = o.bazaar.recipes;
+      if (recipe) out.bazaar_recipe = `${this.goto('bazaar', n, 'recipe')}: ${recipe.ingredients.map(i => this.goto('items', i)).join(', ')}`;
+      const uses = byNumber(recipes).filter(r => recipes[r].ingredients.includes(num));
+      if (uses.length) out.used_in_recipes = uses.map(r => this.goto('bazaar', r)).join(', ');
+    }
+    if (o.auction) {
+      const lots = byNumber(o.auction.areas).filter(a => o.auction.areas[a].lot && o.auction.areas[a].lot.items.includes(num));
+      const prizes = Object.values(o.auction.houses).filter(h => h.prize && h.prize.items.includes(num));
+      const milestones = Object.values(o.auction.milestones).filter(m => m.reward === 'item' && m.value === num);
+      const where = lots.map(a => `${k('lot of')} ${this.goto('areas', a)}`).concat(prizes.map(h => `${k('prize of the house of')} ${this.goto('areas', h.area)}`),
+        milestones.map(m => `${k('milestone')} ${m.threshold}`));
+      if (where.length) out.auctions = where.join(', ');
+    }
+    if (o.laws) {
+      const bonus = byNumber(o.laws.bonus_items).filter(b => o.laws.bonus_items[b].items.includes(num));
+      if (bonus.length) out.law_bonus = `${this.goto('laws', 1, 'for keeping the laws')}: ${k('entries ' + bonus.map(Number).join(', '))}`;
+    }
+    return out;
+  }
+
   // The missions whose on_success sets a save flag, as links (FFTA2).
   flagSetters(flag) {
     const missions = this.missionData && this.missionData.missions;
@@ -1043,6 +1315,7 @@ class Pane {
   drawReport() {
     const box = this.q('.report');
     if (this.kind === 'events' && this.eventData) return this.drawCommands(box);
+    if (OTHER_KINDS[this.kind]) return this.drawOthersReport(box);
     if (this.kind !== 'missions' || !this.ffta2 || !this.missionData) { box.innerHTML = ''; return; }
     const missions = this.missionData.missions, picked = this.table().picked, texts = this.table().texts || {}, pad = v => String(v).padStart(4, '0');
     const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : [];
@@ -1113,14 +1386,14 @@ class Pane {
   }
 
   itemDetail(n, item, texts) {
-    if (!item.teaches) return {};
+    if (!item.teaches) return this.ffta2 ? this.itemOthers(n) : {};
     const groups = this.itemData.job_groups;
     const name = (table, k) => (texts[table] && texts[table][String(k).padStart(4, '0')]) || `#${k}`;
     return { teaches: item.teaches.map(t => {
       const jobs = [...new Set(((groups && groups[String(t.job_group).padStart(2, '0')]) || []).filter(j => j))];
       return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
         + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
-    }).join('<br>') || 'nothing' };
+    }).join('<br>') || 'nothing', ...(this.ffta2 ? this.itemOthers(n) : {}) };
   }
 
   // FFTA2 missions: names strings/06, descriptions strings/35, locations strings/05, regions strings/04.
@@ -1146,8 +1419,8 @@ class Pane {
     out.belongs_to = e.missions.map(mission).join('<br>') || k('no mission');
     const needers = flag => byNumber(this.missionData ? this.missionData.missions : {}).filter(m => this.missionData.missions[m].flag === flag).map(Number);
     if (e.writes_flags.length) out.flags_written = e.writes_flags.map(([f, v]) => { const who = v ? needers(f) : [];
-      return `flag ${f} = ${v}${who.length ? ` ${k('needed by')} ${who.map(mission).join(', ')}` : ''}`; }).join('<br>');
-    if (e.tests_flags.length) out.flags_tested = e.tests_flags.map(([f, v]) => `${f}${v ? '' : ' (clear)'}`).join(', ');
+      return `flag ${f} = ${v} ${this.flagName(f)}${who.length ? ` ${k('needed by')} ${who.map(mission).join(', ')}` : ''}`; }).join('<br>');
+    if (e.tests_flags.length) out.flags_tested = e.tests_flags.map(([f, v]) => `${f}${v ? '' : ' (clear)'} ${this.flagName(f)}`).join(', ');
     const dialogue = texts.locale && await getJson(this.folder, `text/${texts.locale}/events/${n}.json`);
     if (dialogue && dialogue.entries) {
       const lines = Object.entries(dialogue.entries);
@@ -1204,7 +1477,11 @@ class Pane {
     if (m.quest_type !== undefined) out.quest_type = `${esc((texts.menu || {})[pad(35 + m.quest_type)] || '')} ${k('strings/17 #' + (35 + m.quest_type))}`;
     if (m.information_fee) out.information_fee = `${m.information_fee * 100} gil ${k('(' + m.information_fee + ' x 100)')}`;
     if (m.reward_ap) out.reward_ap = `${m.reward_ap * 10} AP ${k('(' + m.reward_ap + ' x 10)')}`;
-    if (m.location !== undefined) out.location = `${esc((texts.locations || {})[pad(m.location)] || '')} ${k('strings/05 #' + m.location)}`;
+    if (m.location !== undefined) out.location = `${this.others && this.others.worldmap ? this.goto('locations', m.location, (texts.locations || {})[pad(m.location)] || '') : esc((texts.locations || {})[pad(m.location)] || '')} ${k('strings/05 #' + m.location)}`;
+    if (m.flag) out.flag = this.flagNote(m.flag);
+    if (m.result_unlock !== undefined && m.result_unlock !== 255 && this.others && this.others.notices) out.result_unlock = `${k('notice')} ${this.goto('notices', m.result_unlock)}`;
+    const notices = this.others && this.others.notices ? byNumber(this.others.notices.notices).filter(x => this.others.notices.notices[x].flag === 736 + Number(n)) : [];
+    if (notices.length) out.opens_notices = notices.map(x => this.goto('notices', x)).join(', ');
     if (m.map) {
       const map = Object.entries(this.maps || {}).find(([, x]) => x.number === m.map);
       out.map = map ? `${k('map')} ${map[0]} ${k('(number ' + m.map + ')')}` : String(m.map);
@@ -1223,7 +1500,7 @@ class Pane {
   battleDetail(n, b, texts) {
     const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
     const names = (kind, list) => list.map(x => this.refName(kind, x)).join(', ');
-    if (b.law !== undefined) out.law = `${esc(((texts.laws || {})[pad(b.law)] || '').replace(/\{[^}]*\}\s*/g, ''))} ${k('strings/14 #' + b.law)}`;
+    if (b.law !== undefined) out.law = `${this.others && this.others.laws ? this.goto('laws', b.law, noCodes((texts.laws || {})[pad(b.law)])) : esc(noCodes((texts.laws || {})[pad(b.law)]))} ${k('strings/14 #' + b.law)}`;
     if (b.missions) out.missions = b.missions.map(m => `${esc((texts.missions || {})[pad(m)] || '')} ${k('#' + m)}`).join('<br>') || 'none';
     if (b.player_places) out.player_places = b.player_places.map(p => p ? p.join(',') : '-').join(' ') || 'none';
     if (b.spawn_places) out.spawn_places = b.spawn_places.map(p => p ? p.join(',') : '-').join(' ');
@@ -1289,7 +1566,16 @@ class Pane {
     const out = {}, k = s => `<span class="k">${s}</span>`;
     if (item.help !== undefined && texts.help && texts.help[String(item.help).padStart(4, '0')])
       out.help = `<div class="boxes">${textBoxes(texts.help[String(item.help).padStart(4, '0')], '')}</div> ${k('strings/47 #' + item.help)}`;
-    if (item.effects) out.effects = item.effects.map(e => `${esc(e.effect)} ${k('on')} ${esc(e.targets)} ${k('accuracy')} ${esc(e.accuracy)} ${k('modifier')} ${esc(e.modifier)}`).join('<br>') || 'none';
+    const bits = this.others && this.others.statuses, statusList = xs => xs.filter(x => x < 73).map(x => this.goto('statuses', x)).join(', ');
+    const effectBits = name => bits && Object.values(bits.effects).find(e => e.effect === name);
+    if (item.effects) out.effects = item.effects.map(e => { const b = effectBits(e.effect), not = b ? byNumber(bits.statuses).map(Number).filter(x => !b.works_on.includes(x) && bits.statuses[pad4(x)].name !== '-') : [];
+      return `${esc(e.effect)} ${k('on')} ${esc(e.targets)} ${k('accuracy')} ${esc(e.accuracy)} ${k('modifier')} ${esc(e.modifier)}`
+        + (b && b.removes.length ? ` ${k('removes')} ${statusList(b.removes)}` : '') + (not.length ? ` ${k('not on')} ${statusList(not)}` : ''); }).join('<br>') || 'none';
+    const reaction = bits && bits.reactions[pad4(n)];
+    if (reaction) {
+      const not = byNumber(bits.statuses).map(Number).filter(x => !reaction.allowed_with.includes(x) && bits.statuses[pad4(x)].name !== '-');
+      out.statuses = `${k('not with')} ${statusList(not) || k('none')}${reaction.clears.length ? ` ${k('ends')} ${statusList(reaction.clears)}` : ''}`;
+    }
     if (item.races) out.races = item.races.map(r => `${esc(r.race)} ${k('slot ' + r.slot)}`).join(', ') || 'none';
     if (item.animation) out.animation = Object.entries(item.animation).map(([key, v]) => `${k(key)} ${esc(String(v))}`
       + (key === 'unit' ? ` ${k('(' + animationMeaning(this.abilityData, v) + ')')}` : '')).join(', ');

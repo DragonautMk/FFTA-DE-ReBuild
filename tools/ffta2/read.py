@@ -34,6 +34,14 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
                                      story points) and which missions and battles it names
     raw/data/events/NNNN.json        schema ffta2-event-1: the commands of event NNNN, and its other bytes
     raw/data/quest_links.json        schema ffta2-quest-links-1: what each mission needs and which missions provide it
+    raw/data/laws.json               schema ffta2-laws-1: the laws with the battles that have them; the items for
+                                     keeping them
+    raw/data/bazaar.json             schema ffta2-bazaar-1: the recipes of the bazaar and its groups of recipes
+    raw/data/auction.json            schema ffta2-auction-1: areas, houses, bidders, milestones of the auctions
+    raw/data/notices.json            schema ffta2-notices-1: when each rumor and notice of the pubs is offered
+    raw/data/clan.json               schema ffta2-clan-1: clan privileges and titles, the answers of a new game
+    raw/data/worldmap.json           schema ffta2-worldmap-1: the areas and locations of the world map
+    raw/data/statuses.json           schema ffta2-statuses-1: statuses; which statuses effects and reactions work with
     raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
                                      about the fields whose meaning is not sure
     raw/text/<lang>/                 schema ffta2-text-1: strings/NN.json (names, descriptions, menus),
@@ -51,7 +59,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ffta2 import abilities, battles, characters, events, faces, items, jobs, maps, missions, png, quest_links, text  # noqa: E402
+from ffta2 import (abilities, auction, battles, bazaar, characters, clan, events, faces, items, jobs, laws, maps,  # noqa: E402
+                   missions, notices, png, quest_links, statuses, text, worldmap)
 from ffta2.rom import Rom, idx_pak  # noqa: E402
 from ffta2.units import UnitSprite  # noqa: E402
 
@@ -384,6 +393,98 @@ def read_events(rom, out, log):
     return {'events': len(found), 'commands': commands, 'linked_missions': len(links), 'lossless': lossless}
 
 
+def read_others(rom, out, log):
+    """Laws, bazaar, auctions, rumors and notices, clan privileges and titles, world map, statuses."""
+    sysdata, entrydata = rom.pak(abilities.SYSDATA), rom.pak(battles.ENTRYDATA)
+    english = rom.pak((text.PACKS['strings'][0] % 0, text.PACKS['strings'][1] % 0))
+    table = lambda n: [t for t, _ in text.read_table(english[n])]  # noqa: E731
+    item_names = table(items.NAME_TABLE)
+
+    fights = battles.read_battles(entrydata, table(battles.NAME_TABLE))
+    found_laws, bonus = laws.read_laws(table(laws.NAME_TABLE), fights), laws.read_bonus_items(sysdata[laws.BONUS_FILE])
+    lossless = laws.pack_bonus_items(bonus) == sysdata[laws.BONUS_FILE]
+    write_json(out / 'data' / 'laws.json', {
+        'schema': 'ffta2-laws-1', 'names': 'text/<lang>/strings/14.json', 'descriptions': 'text/<lang>/strings/42.json',
+        'laws': {'%04d' % n: v for n, v in found_laws.items()},
+        'bonus_items': {'%02d' % n: v for n, v in bonus.items()}})
+
+    groups = bazaar.read_groups(sysdata[bazaar.GROUP_FILE], table(bazaar.NAME_TABLE), item_names)
+    recipes = bazaar.read_recipes(sysdata[bazaar.RECIPE_FILE], item_names)
+    lossless = lossless and bazaar.pack_groups(groups) == sysdata[bazaar.GROUP_FILE] and bazaar.pack_recipes(
+        recipes, len(sysdata[bazaar.RECIPE_FILE]) // bazaar.RECIPE_SIZE) == sysdata[bazaar.RECIPE_FILE]
+    for g, group in groups.items():
+        for r in group['recipes']:
+            if r['item'] in recipes:
+                recipes[r['item']].update(group=g, grade=r['grade'])
+    write_json(out / 'data' / 'bazaar.json', {
+        'schema': 'ffta2-bazaar-1', 'names': 'text/<lang>/strings/24.json', 'descriptions': 'text/<lang>/strings/53.json',
+        'groups': {'%04d' % n: v for n, v in groups.items()}, 'recipes': {'%04d' % n: v for n, v in recipes.items()}})
+
+    auctions = auction.read_auction(sysdata)
+    bidder_names = table(auction.BIDDER_NAMES)
+    for n, b in auctions['bidders'].items():
+        auctions['bidders'][n] = dict({'name': bidder_names[n] if n < len(bidder_names) else ''}, **b)
+    lossless = lossless and auction.pack_auction(auctions) == [sysdata[n] for n in range(auction.AREA_FILE, auction.PRIZE_FILE + 1)]
+    write_json(out / 'data' / 'auction.json', dict({
+        'schema': 'ffta2-auction-1', 'areas_named': 'text/<lang>/strings/04.json', 'bidders_named': 'text/<lang>/strings/13.json',
+        'bidder_descriptions': 'text/<lang>/strings/54.json', 'milestones_named': 'text/<lang>/strings/07.json (128 + N)'},
+        **{key: {'%04d' % n: v for n, v in value.items()} for key, value in auctions.items()}))
+
+    rumors = notices.read_rumors(sysdata[notices.RUMOR_FILE], table(notices.RUMOR_TITLES))
+    found_notices = notices.read_notices(sysdata[notices.NOTICE_FILE], table(notices.NOTICE_TITLES))
+    lossless = lossless and notices.pack_rumors(rumors) == sysdata[notices.RUMOR_FILE] and notices.pack_notices(
+        found_notices) == sysdata[notices.NOTICE_FILE]
+    unlocked = {}
+    for n, m in missions.read_missions(sysdata).items():
+        if m.get('result_unlock', 255) != 255:
+            unlocked.setdefault(m['result_unlock'], []).append(n)
+    write_json(out / 'data' / 'notices.json', {
+        'schema': 'ffta2-notices-1', 'rumor_titles': 'text/<lang>/strings/08.json', 'rumor_texts': 'text/<lang>/rumors.json',
+        'notice_titles': 'text/<lang>/strings/10.json', 'notice_texts': 'text/<lang>/notices.json',
+        'rumors': {'%04d' % n: v for n, v in rumors.items()},
+        'notices': {'%04d' % n: dict(v, missions=unlocked.get(n, [])) for n, v in found_notices.items()}})
+
+    privileges = clan.read_privileges(sysdata[clan.PRIVILEGE_FILE], table(clan.PRIVILEGE_NAMES))
+    titles = clan.read_titles(sysdata[clan.TITLE_FILE], table(clan.TITLE_NAMES))
+    answers = clan.read_answers(sysdata[clan.ANSWER_FILE])
+    lossless = lossless and clan.pack_privileges(privileges) == sysdata[clan.PRIVILEGE_FILE] and clan.pack_titles(
+        titles) == sysdata[clan.TITLE_FILE] and clan.pack_answers(answers) == sysdata[clan.ANSWER_FILE]
+    write_json(out / 'data' / 'clan.json', {
+        'schema': 'ffta2-clan-1', 'privilege_names': 'text/<lang>/strings/15.json',
+        'privilege_descriptions': 'text/<lang>/strings/43.json', 'title_names': 'text/<lang>/strings/07.json',
+        'privileges': {'%04d' % n: v for n, v in privileges.items()}, 'titles': {'%04d' % n: v for n, v in titles.items()},
+        'new_game_answers': {'%02d' % n: v for n, v in answers.items()}})
+
+    areas = worldmap.read_areas(sysdata[worldmap.AREA_FILE], table(worldmap.AREA_NAMES))
+    locations = worldmap.read_locations(sysdata[worldmap.LOCATION_FILE], table(worldmap.LOCATION_NAMES), areas)
+    lossless = lossless and worldmap.pack_areas(areas) == sysdata[worldmap.AREA_FILE] and worldmap.pack_locations(
+        locations) == sysdata[worldmap.LOCATION_FILE]
+    at = {}
+    for n, m in missions.read_missions(sysdata).items():
+        if m['type']:
+            at.setdefault(m['location'], []).append(n)
+    write_json(out / 'data' / 'worldmap.json', {
+        'schema': 'ffta2-worldmap-1', 'area_names': 'text/<lang>/strings/04.json', 'location_names': 'text/<lang>/strings/05.json',
+        'areas': {'%04d' % n: v for n, v in areas.items()},
+        'locations': {'%04d' % n: dict(v, missions=at.get(n, [])) for n, v in locations.items()}})
+
+    found_statuses = statuses.read_statuses(sysdata[statuses.STATUS_FILE], table(statuses.NAME_TABLE))
+    effects, reactions = statuses.read_bits(sysdata[statuses.BITS_FILE])
+    lossless = lossless and statuses.pack_statuses(found_statuses) == sysdata[statuses.STATUS_FILE] and statuses.pack_bits(
+        effects, reactions) == sysdata[statuses.BITS_FILE]
+    write_json(out / 'data' / 'statuses.json', {
+        'schema': 'ffta2-statuses-1', 'names': 'text/<lang>/strings/12.json',
+        'statuses': {'%04d' % n: v for n, v in found_statuses.items()},
+        'effects': {'%04d' % n: v for n, v in effects.items()}, 'reactions': {'%04d' % n: v for n, v in reactions.items()}})
+    counts = {'laws': len(found_laws), 'recipes': len(recipes), 'bazaar_groups': len(groups),
+              'auction_houses': sum(1 for h in auctions['houses'].values() if h['area']),
+              'rumors': len(rumors), 'notices': len(found_notices), 'privileges': len(privileges), 'titles': len(titles),
+              'areas': len(areas), 'locations': len(locations), 'statuses': len(found_statuses)}
+    log('others: %s%s' % (', '.join('%d %s' % (v, k.replace('_', ' ')) for k, v in counts.items()),
+                          '' if lossless else ', NOT LOSSLESS'))
+    return dict(counts, lossless=lossless)
+
+
 def write_fields(out):
     """Copy ffta2/fields.json, the notes on unsure fields, for the viewer."""
     write_json(out / 'data' / 'fields.json', json.loads((Path(__file__).resolve().parent / 'ffta2' / 'fields.json').read_text()))
@@ -403,7 +504,8 @@ def main(argv=None):
                 'maps': read_maps(rom, args.out, print), 'texts': read_texts(rom, args.out, print),
                 'items': read_items(rom, args.out, print), 'abilities': read_abilities(rom, args.out, print),
                 'jobs': read_jobs(rom, args.out, print), 'characters': read_characters(rom, args.out, print),
-                'missions': read_missions(rom, args.out, print), 'events': read_events(rom, args.out, print)}
+                'missions': read_missions(rom, args.out, print), 'events': read_events(rom, args.out, print),
+                'others': read_others(rom, args.out, print)}
     write_fields(args.out)
     write_json(args.out / 'rom.json', {
         'schema': 'ffta2-raw-1', 'reader': READER_VERSION,

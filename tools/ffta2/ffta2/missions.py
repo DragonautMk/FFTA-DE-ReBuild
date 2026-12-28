@@ -40,7 +40,7 @@ DATA = Layout([
     ('required_ability', 'H'), ('days', 'B'), ('retry_delay_days', 'B'), ('repeat_delay_days', 'B'),
     ('information_fee', 'B'), ('required_item_1', 'H'), ('required_item_1_count', 'B'), ('x17', 'B'),
     ('required_item_2', 'H'), ('required_item_2_count', 'B'), ('x1b', 'B'),
-    ('negotiation', 'B'), ('aptitude', 'B'), ('teamwork', 'B'), ('adaptability', 'B'), ('x20', 'B'),
+    ('negotiation', 'B'), ('aptitude', 'B'), ('teamwork', 'B'), ('adaptability', 'B'), ('map_marker', 'B'),
     ('location', 'B'), ('map', 'H'), ('palette_variant', 'B'), ('map_effect', 'B'), ('map_effect_sequence', 'B'),
     ('stream', 'B'), ('music', 'B'), ('unit_slots', 'B'), ('dispatch', 'B'), ('result_message', 'B'),
     ('result_unlock', 'B'), ('quest_type', 'B'), ('dispatch_scale', 'B'),

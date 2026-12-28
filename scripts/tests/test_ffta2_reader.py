@@ -8,7 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'ffta2'))
 
-from ffta2 import abilities, battles, characters, events, items, jobs, missions, png, quest_links, text  # noqa: E402
+from ffta2 import (abilities, auction, battles, bazaar, characters, clan, events, items, jobs, laws, missions,  # noqa: E402
+                   notices, png, quest_links, statuses, text, worldmap)
 from ffta2.faces import Face  # noqa: E402
 from ffta2.maps import Map, animation_bytes, animations, control  # noqa: E402
 from ffta2.rom import Archive, Nds, idx_pak, lz10, name_hash  # noqa: E402
@@ -394,7 +395,7 @@ class MissionsTest(unittest.TestCase):
                     'requirement_value': 0, 'month': 'skyfrost', 'day': 0, 'listing_days': 0, 'required_ability': 0, 'days': 0,
                     'retry_delay_days': 0, 'repeat_delay_days': 254, 'information_fee': 4, 'required_item_1': 3,
                     'required_item_1_count': 1, 'required_item_2': 0, 'required_item_2_count': 0, 'negotiation': 0,
-                    'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'x20': 12, 'location': 61, 'map': 1601,
+                    'aptitude': 0, 'teamwork': 0, 'adaptability': 0, 'map_marker': 12, 'location': 61, 'map': 1601,
                     'palette_variant': 1, 'result_unlock': 255, 'dispatch': 0, 'quest_type': 6, 'dispatch_favored_job': 0, 'reward_gil': 4780, 'reward_ap': 8,
                     'reward_negotiation': 1, 'reward_aptitude': 0, 'reward_teamwork': 0, 'reward_adaptability': 2,
                     'reward_cp': 42, 'result_flag': 0, 'reward_exp': 60, 'report_order': 290,
@@ -526,6 +527,71 @@ class ViewerTest(unittest.TestCase):
         self.assertIn('cells[m.report - 1] = n', viewer)
         self.assertIn("c.addEventListener('click', () => this.pick(c.dataset.n))", viewer)
         self.assertIn("this.folder.get('data/quest-report.png')", viewer)
+
+
+class OthersTest(unittest.TestCase):
+    """Laws, bazaar, auctions, rumors and notices, clan, world map and statuses: read and packed back."""
+
+    def test_bazaar(self):
+        recipes = bytearray(8 * 20)
+        struct.pack_into('<4H', recipes, 8 * 15, 476, 573, 596, 0)
+        groups = bytearray(44 * 2)
+        struct.pack_into('<HHHBBHBB', groups, 44, 0, 2, 15, 1, 0, 305, 2, 0)
+        groups[44 + 0x2b] = 5
+        found = bazaar.read_groups(bytes(groups))
+        self.assertEqual(found[1], {'name': '', 'progress': 0, 'flag': 2, 'order': 5,
+                                    'recipes': [{'item': 15, 'grade': 'E'}, {'item': 305, 'grade': 'D'}]})
+        self.assertEqual(bazaar.pack_groups(found), bytes(groups))
+        self.assertEqual(bazaar.read_recipes(bytes(recipes))[15]['ingredients'], [476, 573, 596])
+        self.assertEqual(bazaar.pack_recipes(bazaar.read_recipes(bytes(recipes)), 20), bytes(recipes))
+
+    def test_auction(self):
+        files = [bytearray(n) for n in (28 * 3, 48 * 2, 4 * 2, 4 * 2, 4 * 2, 16 * 2, 32 * 2, 32 * 2)]
+        struct.pack_into('<HBBBBBBH', files[0], 28, 500, 0, 1, 1, 2, 14, 0, 900)
+        files[0][28 + 10:28 + 12] = bytes([30, 100])
+        files[0][28 + 18] = 2
+        files[1][48 + 0x0d] = 35
+        struct.pack_into('<BBHHBB', files[5], 16, 2, 0, 370, 20, 4, 6)
+        struct.pack_into('<BBH', files[2], 4, 20, 8, 312)
+        sysdata = [b''] * 27 + [bytes(f) for f in files]
+        found = auction.read_auction(sysdata)
+        self.assertEqual(found['areas'][1]['ticks'], [{'percent': 30, 'bonus_rank': 2}, {'percent': 100, 'bonus_rank': 0}])
+        self.assertEqual((found['milestones'][1]['reward'], found['houses'][1]['progress']), ('item', 370))
+        self.assertEqual(auction.pack_auction(found), [bytes(f) for f in files])
+
+    def test_notices_and_rumors(self):
+        rumor = struct.pack('<HHBBHHBB', 391, 511, 1, 0, 170, 0, 0, 8)
+        notice = struct.pack('<HHBBHHBBBBBB', 923, 628, 3, 0x41 | 0x02, 0, 0, 0, 7, 0, 0, 0, 0)
+        found = notices.read_notices(notice)
+        self.assertEqual((found[0]['pubs'], found[0]['keeps_done']), ([3, 7], True))
+        self.assertEqual(notices.pack_notices(found), notice)
+        self.assertEqual(notices.pack_rumors(notices.read_rumors(rumor)), rumor)
+
+    def test_clan_laws_worldmap_statuses(self):
+        title = bytes([2, 2, 50, 0, 210, 0, 32, 0, 5, 5, 5, 1, 4, 2, 3, 0, 4, 1, 4, 0])
+        titles = clan.read_titles(title)
+        self.assertEqual((titles[0]['aptitude_change'], titles[0]['aptitude_value']), ('subtract', 3))
+        self.assertEqual(clan.pack_titles(titles), title)
+        answers = struct.pack('<BbbbbB5H', 220, 2, 2, 2, 3, 0, 1820, 1825, 0, 0, 0)
+        self.assertEqual(clan.read_answers(answers)[0]['flags'], [1820, 1825])
+        self.assertEqual(clan.pack_answers(clan.read_answers(answers)), answers)
+        bonus = struct.pack('<4H', 1, 2, 412, 0)
+        self.assertEqual(laws.pack_bonus_items(laws.read_bonus_items(bonus)), bonus)
+        self.assertEqual(laws.read_laws(['-', 'Fire'], {7: {'law': 1}})[1]['battles'], [7])
+        area = bytes([0, 1, 2, 30, 1, 1, 0, 0]) * 2
+        node = bytearray(24 * 3)
+        struct.pack_into('<BBBBBBHHBB', node, 24, 0, 0, 0, 1, 10, 0, 130, 0, 0, 11)
+        node[24 * 2 + 0x15] = 7
+        areas = worldmap.read_areas(area)
+        found = worldmap.read_locations(bytes(node), areas=areas)
+        self.assertEqual((found[1]['area'], found[2]['menu']), (1, ['shop', 'pub', 'auction_house']))
+        self.assertEqual(worldmap.pack_locations(found), bytes(node))
+        status = struct.pack('<BBHHBB', 0, 1, 0, 0, 0x81, 3)
+        self.assertEqual(statuses.pack_statuses(statuses.read_statuses(status)), status)
+        bits = (0b0110).to_bytes(20, 'little') * 181
+        effects, reactions = statuses.read_bits(bits)
+        self.assertEqual((effects[0]['works_on'], effects[0]['removes'], reactions[822]['clears']), ([1], [0], [0]))
+        self.assertEqual(statuses.pack_bits(effects, reactions), bits)
 
 
 if __name__ == '__main__':
