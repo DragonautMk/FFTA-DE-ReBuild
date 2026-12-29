@@ -93,7 +93,7 @@ fn malformed_stale_duplicate_and_concurrent_inputs_are_refused() {
     ledger.write(None, b"old", Some(&a), false).unwrap();
     assert!(ledger.write(Some(b"bad"), b"new", Some(&a), false).unwrap_err().contains("changed"));
     assert!(ledger.write(Some(b"old"), b"long", Some(&a), false).unwrap_err().contains("size"));
-    assert!(compare(&Ownership::Known(a.clone()), Some(&owners(190, "mod", "first"))).is_err());
+    assert!(compare(&Ownership::Known(a.clone()), Some(&owners(255, "mod", "first"))).is_err());
     assert!(compare(&Ownership::Known(a.clone()), Some(&Owners::from([(95, owner("mod", "first")), (96, owner("mod", "first"))]))).is_err());
     assert!(compare(&Ownership::Known(a.clone()), Some(&owners(95, "con", "first"))).is_err());
     assert_eq!(fs::read(&ledger.save).unwrap(), b"old");

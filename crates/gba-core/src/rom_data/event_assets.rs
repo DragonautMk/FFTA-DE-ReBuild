@@ -31,7 +31,7 @@ pub(crate) const AUTHORED_SPEAKER_CODE_CHANGE: (u32, std::ops::Range<u32>) =
 pub fn build_authored_speaker_route(
     rom: &str,
     commands: &BTreeSet<u32>,
-    expanded: bool,
+    last_speaker: u8,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     use super::{clan_save_assets::call, thumb_asm::{cond, Asm}};
@@ -87,10 +87,17 @@ pub fn build_authored_speaker_route(
     let mut redirect = Asm::default();
     redirect.jump(3, entry);
     segments.push(Segment { offset: SAY_ACTOR_LOOKUP, bytes: redirect.finish()? });
-    if expanded {
+    use super::metadata14::{FIRST_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
+    if last_speaker > PORTRAIT_SELECTOR_LAST_ID {
         // The original check has already subtracted 2 from r5 into r0.
         // A high numeric actor still follows the original no-portrait path.
-        use super::metadata14::{FIRST_ID, LAST_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
+        let last = if last_speaker > LAST_BYTE_NAME_ID {
+            LAST_AUTHORED_ID
+        } else if last_speaker > LAST_DIRECT_AUTHORED_ID {
+            LAST_BYTE_NAME_ID
+        } else {
+            LAST_DIRECT_AUTHORED_ID
+        };
         let mut code = Asm::default();
         let portrait = code.label();
         let no_portrait = code.label();
@@ -99,7 +106,7 @@ pub fn build_authored_speaker_route(
         code.lsr(0, 0, 24);
         code.cmp(0, PORTRAIT_SELECTOR_LAST_ID - FIRST_ID);
         code.b_if(cond::LS, portrait);
-        code.cmp(0, LAST_AUTHORED_ID - FIRST_ID);
+        code.cmp(0, last - FIRST_ID);
         code.b_if(cond::HI, no_portrait);
         code.mov_hi(1, 8);
         code.ldr(1, 1, 4);
@@ -619,8 +626,8 @@ impl<'a> EventSources<'a> {
                 segments.push(Segment { offset: slot, bytes: place.wrapping_sub(bank).to_le_bytes().into() });
             }
         }
-        let expanded = speakers.values().any(|&id| id > super::metadata14::PORTRAIT_SELECTOR_LAST_ID);
-        segments.extend(build_authored_speaker_route(rom, &registered_commands, expanded, extension).map_err(|error| vec![error])?);
+        let last_speaker = speakers.values().copied().max().unwrap_or(0);
+        segments.extend(build_authored_speaker_route(rom, &registered_commands, last_speaker, extension).map_err(|error| vec![error])?);
         Ok(segments)
     }
 }

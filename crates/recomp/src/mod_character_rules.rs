@@ -8,11 +8,19 @@ use std::collections::{BTreeMap, BTreeSet};
 const BATTLES: &str = "data/battles.json";
 
 pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -> Result<(), Vec<String>> {
-    let expanded_api = crate::mod_info::EXPANDED_CHARACTER_API;
-    let legacy_last = usize::from(gba_core::rom_data::metadata14::PORTRAIT_SELECTOR_LAST_ID);
-    if manifest.api != 0 && manifest.api < expanded_api {
-        if let Some((&id, _)) = edits.new_characters.last_key_value().filter(|(id, _)| **id > legacy_last) {
-            return Err(vec![format!("{FILE} {id:04}: this character ID needs mod API {expanded_api} or later")]);
+    if let Some((&id, _)) = edits.new_characters.last_key_value() {
+        let legacy_last = usize::from(gba_core::rom_data::metadata14::PORTRAIT_SELECTOR_LAST_ID);
+        let required = if id > new_characters::LAST_FOUR_DIGIT {
+            crate::mod_info::LARGE_CHARACTER_CATALOG_API
+        } else if id > new_characters::LAST_DIRECT {
+            crate::mod_info::LOGICAL_CHARACTER_API
+        } else if id > legacy_last {
+            crate::mod_info::EXPANDED_CHARACTER_API
+        } else {
+            6
+        };
+        if manifest.api != 0 && manifest.api < required {
+            return Err(vec![format!("{FILE} {id:04}: this character ID needs mod API {required} or later")]);
         }
     }
     if !edits.new_characters.is_empty() || new_characters::battle_references(&edits.battles).next().is_some() {
@@ -28,6 +36,7 @@ pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -
 }
 
 pub(super) fn claim(owners: &mut Owners, manifest: &Manifest, entries: &Definitions) -> Result<(), Vec<String>> {
+    let mut identities: BTreeMap<_, _> = owners.iter().map(|(&id, owner)| (owner.clone(), id)).collect();
     for (&id, entry) in entries {
         let wanted = entry.owner.as_deref().unwrap_or(&manifest.id);
         let place = format!("{FILE} {id:04}");
@@ -36,7 +45,7 @@ pub(super) fn claim(owners: &mut Owners, manifest: &Manifest, entries: &Definiti
             if let Some(owner) = owners.get(&id) {
                 return Err(vec![format!("{place}: {:?} and {:?} both claim this ID. Choose another ID or declare an override.", owner.mod_id, manifest.id)]);
             }
-            if let Some((other, _)) = owners.iter().find(|(_, owner)| **owner == identity) {
+            if let Some(other) = identities.insert(identity.clone(), id) {
                 return Err(vec![format!("{place}: character key {:?} already occupies ID {other:04}", entry.key)]);
             }
             owners.insert(id, identity);

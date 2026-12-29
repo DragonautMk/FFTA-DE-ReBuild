@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-SAVE-FIFTY-RELEASE partial; release point 1.
-- Last verified result: combined EUR Linux and Windows/Wine PASS, plus 42 Wine save regressions. The 1.5.0 catalog is deployed.
-- Remaining work: interactive restart, slot copy and restore on Wine and native Windows.
-- Errors or blockers: native Windows host unavailable.
-- Next action: run the desktop menu check with disposable saves on the release build.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; TASK_COMPLETED_ARCHIVE.md#release-150-mod-compat.
+- Task: CHAR-LIVE-POOL partial; user wants playable additions.
+- Last verified result: API 15 supports 160 live EUR slots, fb1paigs PASS.
+- Remaining work: campaign slot reuse, stable save identities, Windows and catalog release.
+- Errors or blockers: guest ID is one byte; Terra xhigh unconfirmed.
+- Next action: prove battle slot lifetime and reload before reusing temporary slots.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; CHAR-SAVE-FIFTY-RELEASE remains partial.

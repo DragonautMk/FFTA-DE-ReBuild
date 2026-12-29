@@ -907,7 +907,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 11, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 15, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -945,6 +945,10 @@ the format reference together.
 | 9 | [Qualified authored recruits](#who-may-ask-to-join) in `data/recruits.json` |
 | 10 | [Qualified event speakers](asset_pack.md#change-an-event) in `data/events/` |
 | 11 | [Additional character IDs 0129–0189](asset_pack.md#additional-characters) in `data/new_characters.json` |
+| 12 | [Logical character IDs 0190–9999](asset_pack.md#additional-characters) linked to free runtime slots per profile |
+| 13 | [Up to 149 additional characters per European profile](asset_pack.md#additional-characters), using extra runtime slots for logical IDs |
+| 14 | [Catalogs with up to 9,999 character definitions](asset_pack.md#additional-characters), using logical IDs through 10093 |
+| 15 | [Up to 160 additional characters per European profile](asset_pack.md#additional-characters), using runtime slots through 0254 |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,

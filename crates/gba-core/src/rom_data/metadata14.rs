@@ -34,8 +34,51 @@ pub const EXTRA_REFERENCES: &[(u32, u32)] = &[
 /// establish that all game consumers or saves support every ID in this range.
 pub const PORTRAIT_SELECTOR_LAST_ID: u8 = 128;
 pub const FIRST_AUTHORED_ID: u8 = FIRST_ID + RECORD_COUNT as u8;
-/// The authored range uses recruit kinds 160–254 and reserves 255.
-pub const LAST_AUTHORED_ID: u8 = 189;
+/// The original authored recruit encoding represents IDs through 189.
+pub const LAST_DIRECT_AUTHORED_ID: u8 = 189;
+/// Last authored ID whose name index fits in the metadata byte.
+pub const LAST_BYTE_NAME_ID: u8 = FIRST_AUTHORED_ID + (u8::MAX - super::text_short::ENTRY_COUNT as u8);
+/// IDs above LAST_BYTE_NAME_ID use the wide story-name lookup.
+pub const LAST_AUTHORED_ID: u8 = 254;
+const WIDE_NAME_LOOKUP: u32 = 0x0c_d430;
+pub(crate) const WIDE_NAME_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (WIDE_NAME_LOOKUP, 0x0c_cf9c..0x0c_d4d8);
+
+fn build_wide_name_lookup(extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+    use super::{clan_save_assets::call, thumb_asm::{Asm, cond}};
+    let mut code = Asm::default();
+    let ordinary = code.label();
+    let branch = code.label();
+    code.ldrb(1, 3, 0); // descriptor character ID
+    code.cmp(1, LAST_BYTE_NAME_ID);
+    code.b_if(cond::LS, ordinary);
+    code.cmp(1, LAST_AUTHORED_ID);
+    code.b_if(cond::HI, ordinary);
+    code.copy(0, 1);
+    code.add(0, super::text_short::ENTRY_COUNT as u8 - FIRST_AUTHORED_ID);
+    // The usual name setter narrows its index to a byte. Use the same
+    // story table and name-kind field, then rejoin before a template override.
+    call(&mut code, branch, 0x0801_6649);
+    code.str(0, 7, 0);
+    code.mov(1, 131);
+    code.lsl(1, 1, 1);
+    code.add3(1, 7, 1);
+    code.mov(0, 1);
+    code.strb(0, 1, 0);
+    code.jump(1, 0x080c_d456);
+    code.at(ordinary);
+    code.lsl(0, 1, 3);
+    code.sub3(0, 0, 1);
+    code.lsl(0, 0, 1);
+    code.jump(1, 0x080c_d438);
+    code.at(branch);
+    code.bx(3);
+    let entry = extension.add(segments, code.finish()?)?;
+    let mut redirect = Asm::default();
+    redirect.jump(1, 0x0800_0000 + entry);
+    segments.push(Segment { offset: WIDE_NAME_LOOKUP, bytes: redirect.finish()? });
+    Ok(())
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
@@ -172,6 +215,9 @@ impl Metadata14 {
             offset: literal,
             bytes: address.to_vec(),
         }));
+        if last > LAST_BYTE_NAME_ID {
+            build_wide_name_lookup(extension, &mut segments)?;
+        }
         Ok(segments)
     }
     pub fn verify_source(&self, rom: &[u8]) -> Result<(), String> {

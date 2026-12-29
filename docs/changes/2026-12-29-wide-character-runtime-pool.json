@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "wide-character-runtime-pool",
+  "title": "Raise the European additional character limit to 160",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Mod API 15 links eleven more runtime slots after the API 13 pool. The constructor, localized story-name search and save name encoders support the wider name indices."
+  ],
+  "validation": [
+    "Managed character-wide-pool-fb1paigs PASS, 21 tests. Compiled all 160 slots into one profile and verified slot 254 through real post-mission recruitment, actor-backed and fallback portrait rendering, rename index encoding, locale rebinding, cartridge and snapshot restart, copies, restore and owner rejection. The staged catalog passed 14 tests."
+  ],
+  "limitations": [
+    "9,999 additional characters in one campaign still require runtime slot reuse and persistent logical identities. Windows and catalog publication remain open. The primary Terra xhigh configuration was not independently confirmed."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/text_assets.rs",
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_character_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/rom_data_text.md"
+  ]
+}

@@ -126,7 +126,24 @@ development phase. Native Windows remains unverified.
       and check all six original members plus the two authored characters.
       See the [change record][authored-characters].
 - [x] Extend the authored character range with [mod API 11](../asset_pack.md#additional-characters).
-- [ ] Validate API 11 on Windows and publish its catalog mapping with a supporting release.
+- [x] Link [API 12 logical IDs through 9999](../asset_pack.md#additional-characters) into the existing runtime pool.
+- [x] Raise the simultaneous EUR limit to 149 linked characters with API 13.
+      See the [capacity and boundary checks](../changes/2026-12-29-expanded-live-character-pool.json).
+- [x] Raise the live EUR limit to 160 with API 15. See the
+      [recruitment, portrait and persistence checks](../changes/2026-12-29-wide-character-runtime-pool.json).
+- [ ] Enable 9,999 additional characters in one EUR campaign.
+  - [x] Support 9,999 definitions in an API 14 catalog, with stable logical
+        IDs through 10093. See the [catalog checks](../changes/2026-12-29-character-catalog-9999.json).
+  - [x] Prove wide story-name reverse encoding and locale rebinding through
+        entry 266. [Direct lookup and tagged decode](../rom_data_text.md#eur-story-name-indices-beyond-255)
+        handle entry 10105 in a controlled probe.
+  - [ ] Verify when an encounter's and an event's byte slots can be rebound.
+        Track units that survive those transitions, including recruits and the
+        starting clan. Suspended or restored battles must recover the same bindings.
+  - [ ] Bind cartridge and snapshot data to stable logical owners across slot
+        reuse, save, copy, restore and load. Run one campaign fixture that
+        exercises more than 149 distinct characters and an export using all 9,999.
+- [ ] Validate APIs 11–15 on Windows and publish their catalog mappings with a supporting release.
 - [ ] Verify save and snapshot identity in real gameplay across load-order
       changes, restart, update and removal, including wrong and missing owners.
   - [x] Add an isolated, save-byte-bound character identity journal. It

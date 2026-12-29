@@ -1,19 +1,22 @@
 //! Authoring records for additional story characters.
-use crate::mod_versions;
+use crate::{asset_files::FolderEdits, mod_versions};
 use gba_core::asset_pack::CharacterOwner;
 use gba_core::rom_data::{
     battle_assets::{AddedCharacter, BattleEdits},
-    metadata14::{FIRST_AUTHORED_ID, FIRST_ID, LAST_AUTHORED_ID, RECORD_BYTES},
+    event_assets,
+    metadata14::{FIRST_AUTHORED_ID, FIRST_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, RECORD_BYTES},
     record_assets::{Edit, Value, CHARACTERS},
     text_short,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const FILE: &str = "data/new_characters.json";
 pub const SCHEMA: &str = "ffta-new-characters-1";
 pub const FIRST: usize = FIRST_AUTHORED_ID as usize;
-pub const LAST: usize = LAST_AUTHORED_ID as usize;
+pub const LAST_DIRECT: usize = LAST_DIRECT_AUTHORED_ID as usize;
+pub const LAST_FOUR_DIGIT: usize = 9999;
+pub const LAST: usize = FIRST + 9999 - 1;
 
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -35,13 +38,14 @@ pub struct Definition {
 
 pub type Definitions = BTreeMap<usize, Definition>;
 pub type Owners = BTreeMap<usize, CharacterOwner>;
+pub type Slots = BTreeMap<usize, u8>;
 
 impl File {
     pub fn definitions(self) -> Result<Definitions, String> {
         self.characters.into_iter().map(|(slot, entry)| {
             let id = slot.parse::<usize>().ok()
                 .filter(|id| (FIRST..=LAST).contains(id) && format!("{id:04}") == slot)
-                .ok_or_else(|| format!("{slot:?} must be a four-digit ID from {FIRST:04} to {LAST:04}"))?;
+                .ok_or_else(|| format!("{slot:?} must be an ID from {FIRST:04} to {LAST:04}, padded to at least four digits"))?;
             mod_versions::check_id(&entry.key).map_err(|error| format!("{slot} key {error}"))?;
             if let Some(owner) = &entry.owner {
                 mod_versions::check_id(owner).map_err(|error| format!("{slot} owner {error}"))?;
@@ -71,7 +75,11 @@ pub fn row(source: &[u8], id: usize, entry: &Definition) -> Result<[u8; RECORD_B
     for (field, value) in &entry.fields {
         CHARACTERS.set(source, id, &mut row, field, value)?;
     }
-    row[0] = u8::try_from(name_entry(id)).map_err(|_| "story name index exceeds one byte")?;
+    if id > usize::from(LAST_AUTHORED_ID) {
+        return Err("Character slot exceeds the supported range".into());
+    }
+    // The widened constructor uses the actual slot for entries above 255.
+    row[0] = u8::try_from(name_entry(id)).unwrap_or(0);
     Ok(row)
 }
 
@@ -86,6 +94,58 @@ pub fn battle_references(battles: &BattleEdits) -> impl Iterator<Item = (usize, 
             _ => None,
         })
     })
+}
+
+/// Direct IDs keep their slots. Link referenced logical IDs in numeric order,
+/// assigning from the top of the legacy range before using extended slots.
+pub fn last_slot(api: i64) -> u8 {
+    if api >= crate::mod_info::WIDE_CHARACTER_NAMES_API {
+        LAST_AUTHORED_ID
+    } else if api >= crate::mod_info::EXTENDED_CHARACTER_POOL_API {
+        LAST_BYTE_NAME_ID
+    } else {
+        LAST_DIRECT_AUTHORED_ID
+    }
+}
+
+pub fn link(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Slots, Vec<String>> {
+    let mut slots: Slots = edits.new_characters.range(..=LAST_DIRECT)
+        .map(|(&id, _)| (id, id as u8)).collect();
+    if edits.new_characters.range(LAST_DIRECT + 1..).next().is_none() {
+        return Ok(slots);
+    }
+    let references: BTreeSet<_> = battle_references(&edits.battles).map(|(_, _, reference)| reference)
+        .chain(edits.recruits.authored_references().map(|(_, _, reference)| reference))
+        .chain(event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference))
+        .collect();
+    let last = last_slot(api);
+    let mut free = (FIRST_AUTHORED_ID..=LAST_DIRECT_AUTHORED_ID).rev()
+        .filter(|&slot| !edits.new_characters.contains_key(&usize::from(slot)))
+        .chain((LAST_DIRECT_AUTHORED_ID + 1..=last.min(LAST_BYTE_NAME_ID)).rev())
+        .chain((LAST_BYTE_NAME_ID + 1..=last).rev());
+    for (&id, _) in edits.new_characters.range(LAST_DIRECT + 1..) {
+        let Some(owner) = owners.get(&id) else { continue };
+        let reference = battle_reference(owner);
+        if references.contains(reference.as_str()) {
+            let slot = free.next().ok_or_else(|| {
+                let note = match last {
+                    LAST_DIRECT_AUTHORED_ID => " API 13 enables the expanded pool.",
+                    LAST_BYTE_NAME_ID => " API 15 enables the widened pool.",
+                    _ => "",
+                };
+                vec![format!(
+                    "{FILE} {id:04} ({reference}): no free character slot. A profile can link up to {} additional characters.{note}",
+                    usize::from(last) - FIRST + 1
+                )]
+            })?;
+            slots.insert(id, slot);
+        }
+    }
+    Ok(slots)
+}
+
+pub fn linked_owners(owners: &Owners, slots: &Slots) -> Owners {
+    slots.iter().filter_map(|(id, &slot)| owners.get(id).map(|owner| (usize::from(slot), owner.clone()))).collect()
 }
 
 pub fn battle_characters(

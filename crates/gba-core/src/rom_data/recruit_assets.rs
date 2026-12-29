@@ -1,6 +1,6 @@
 //! Editable recruits: who can ask to join after a mission. Format and rules: docs/asset_pack.md.
 use super::ability_assets::{AbilityLists, Names};
-use super::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
+use super::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
 use super::record_assets::{RECRUITS, changed_runs};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,8 @@ fn characters() -> impl Iterator<Item = (u8, &'static str)> {
 
 /// The exact EUR recruit table uses no candidate kind in 160 through 254.
 const FIRST_AUTHORED_KIND: u8 = 160;
+/// Unused EUR candidate kind. The job byte carries an extended character ID.
+const EXTENDED_AUTHORED_KIND: u8 = 159;
 const AUTHORED_DISPATCH: u32 = 0x0d_5fd4;
 pub(crate) const AUTHORED_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (AUTHORED_DISPATCH, 0x0d_5f3c..0x0d_64e0);
@@ -90,11 +92,20 @@ pub fn build_authored_dispatch(
         CLAN_CAPACITY | NEXT_CLAN_CAPACITY => ROSTER_ALIAS,
         _ => return Err(format!("Unsupported clan capacity {capacity}")),
     };
-    let last = if ids.iter().any(|&id| id > PORTRAIT_SELECTOR_LAST_ID) {
-        LAST_AUTHORED_ID
+    let direct_last = if ids.iter().any(|&id| id > PORTRAIT_SELECTOR_LAST_ID) {
+        LAST_DIRECT_AUTHORED_ID
     } else {
         PORTRAIT_SELECTOR_LAST_ID
     };
+    let extended = ids.iter().any(|&id| id > LAST_DIRECT_AUTHORED_ID);
+    let last = if ids.iter().any(|&id| id > LAST_BYTE_NAME_ID) {
+        LAST_AUTHORED_ID
+    } else if extended {
+        LAST_BYTE_NAME_ID
+    } else {
+        direct_last
+    };
+    let direct_count = direct_last - FIRST_AUTHORED_ID + 1;
     let count = last - FIRST_AUTHORED_ID + 1;
     let mut enabled = vec![0; usize::from(count)];
     for &id in ids {
@@ -110,9 +121,25 @@ pub fn build_authored_dispatch(
     let table = code.data(enabled);
     code.code(0x4640); // mov r0, r8, the selected row
     code.ldrb(0, 0, KIND as u16);
+    let enabled_id = code.label();
+    if extended {
+        let direct = code.label();
+        code.cmp(0, EXTENDED_AUTHORED_KIND);
+        code.b_if(cond::NE, direct);
+        code.mov_hi(0, 8);
+        code.ldrb(0, 0, JOB as u16);
+        code.sub(0, FIRST_AUTHORED_ID);
+        code.cmp(0, direct_count);
+        code.b_if(cond::CC, missing);
+        code.cmp(0, count - 1);
+        code.b_if(cond::HI, missing);
+        code.b(enabled_id);
+        code.at(direct);
+    }
     code.sub(0, FIRST_AUTHORED_KIND);
-    code.cmp(0, count - 1);
+    code.cmp(0, direct_count - 1);
     code.b_if(cond::HI, stock);
+    code.at(enabled_id);
     code.adr(1, table);
     code.ldrb_reg(6, 1, 0);
     code.cmp(6, 0);
@@ -277,8 +304,12 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         Some("none") => record[KIND] = ORDINARY,
         Some(name) if name.contains(':') => {
             match characters_by_reference.get(name).copied() {
-                Some(id) if (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&id) => {
+                Some(id) if (FIRST_AUTHORED_ID..=LAST_DIRECT_AUTHORED_ID).contains(&id) => {
                     record[KIND] = FIRST_AUTHORED_KIND + (id - FIRST_AUTHORED_ID);
+                }
+                Some(id) if (LAST_DIRECT_AUTHORED_ID + 1..=LAST_AUTHORED_ID).contains(&id) => {
+                    record[KIND] = EXTENDED_AUTHORED_KIND;
+                    record[JOB] = id;
                 }
                 _ => errors.push(format!("character {name:?} needs a selected mod-id:key definition")),
             }

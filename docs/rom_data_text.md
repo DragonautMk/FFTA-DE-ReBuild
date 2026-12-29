@@ -952,6 +952,27 @@ sets the language byte before entering the readers. The ordinary route
 from the already verified chooser to these rendered screens, translated
 execution, native Linux, USA and native Windows remain open.
 
+## EUR story-name indices beyond 255
+
+A controlled interpreter probe relocated the English story-name table and
+populated entries 255 and 10105 with distinct synthetic pointers. Entry 10105
+is the final entry if each of 9,999 additions follows the 107 original entries.
+The direct selector at `08016648` and tagged save-name decoder at `080CDC40`
+returned the expected pointer at both indices. Reverse encoding at `080CDBA4`
+recognized entry 255 and failed to recognize entry 10105 with the existing
+byte-sized search bound. Evidence: `character-wide-name-aqkx7rxz`.
+
+API 15 uses a constructor redirect at `080CD430` for character slots
+244–254. It derives the story-name entry from the slot and calls the text
+selector with the full index before the template's name override. The
+constructor's usual name setter narrows its argument to one byte.
+
+The reverse searches in the clan locale switch and the two save encoders now
+load the table bound from a word when the last index exceeds 255. Slot 254
+with entry 266 passed construction, both save encoders, locale rebinding,
+cartridge reload and snapshot reload in `character-wide-pool-fb1paigs`.
+The 10105 probe covers only English lookup and isolated tagged decode.
+
 ## USA reference text tables and EUR selectors
 
 `scripts/decomp_reference_map.py` pairs the USA decompilation reference's eight

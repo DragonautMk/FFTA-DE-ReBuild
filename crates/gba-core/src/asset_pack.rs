@@ -428,6 +428,7 @@ impl AssetPack {
         let changes = |at: u32| spans.iter().any(|span| (span.offset..span.offset + span.length).contains(&at));
         let interpreted = INTERPRETED.into_iter()
             .chain(crate::rom_data::text_assets::STORY_NAME_SEARCHES)
+            .chain([crate::rom_data::metadata14::WIDE_NAME_CODE_CHANGE])
             .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
             .chain(crate::rom_data::clan_fifty_hooks::CODE_CHANGES)
             .chain(crate::rom_data::clan_roster_assets::CODE_CHANGES)

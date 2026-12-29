@@ -207,7 +207,7 @@ Four files with the same form as items: every field is optional, and `name` is a
 |---|---|---|---|
 | `data/jobs.json` | `ffta-jobs-1` | `jobs`, 100 entries | `strings/names` |
 | `data/characters.json` | `ffta-characters-1` | `characters`, 93 entries from 0002 | `strings/story_names` |
-| `data/new_characters.json` | `ffta-new-characters-1` | `characters`, IDs 0095–0189 (0129–0189 require API 11) | Name in the definition |
+| `data/new_characters.json` | `ffta-new-characters-1` | `characters`, IDs 0095–10093 (0129–0189 require API 11, 0190–9999 require API 12, 10000–10093 require API 14) | Name in the definition |
 | `data/abilities.json` | `ffta-abilities-1` | `abilities`, 344 entries | `strings/menu_labels` |
 | `data/missions.json` | `ffta-missions-1` | `missions`, 511 entries | `strings/mission_names` |
 
@@ -947,9 +947,10 @@ Save a definition like this beside `mod.toml`, in `data/new_characters.json`.
 }
 ```
 
-Choose a free ID between `0095` and `0189` and keep that ID and its key for
-future versions. Declare `api = 11` to define or override a character in
-`0129–0189`. IDs `0095–0128` still use the original API 6 declaration.
+Choose a free ID between `0095` and `10093` and keep that ID and its key for
+future versions. IDs `0095–0128` require API 6, IDs `0129–0189` require API 11,
+logical IDs `0190–9999` require API 12, and logical IDs `10000–10093` require
+API 14. These ranges provide 9,999 definitions in the character catalog.
 The key follows the same spelling rules as a mod ID and
 belongs to the defining mod. `template` supplies the original job, portrait,
 sprite and palette fields from one ID between 2 and 94. The optional
@@ -975,7 +976,22 @@ To start a new game with added members, append units to battle `0028` with
 their character references. Give each new starting unit a `job` (0 uses the
 character's job), an `x` and `y`, and set `"enemy": false`.
 
+Definitions with IDs `0095–0189` keep those runtime slots. For logical IDs
+`0190–10093`, only characters referenced by the selected battles, recruit lists
+or speakers use a slot. The compiler visits referenced logical IDs in numeric
+order and assigns the highest available slot in `0095–0189` first.
+When any selected mod declares API 13 or later, the compiler can then assign
+slots `0190–0243` in descending order for a total of 149 additional characters.
+With API 15 it can assign another eleven slots, `0244–0254`, in descending
+order. This raises the European profile limit to 160 additional characters,
+including fixed IDs. The last eleven slots use story-name entries 256–266 via
+the wide name lookup. This pool is separate from the number of characters
+that can join the clan.
+
 Packs that add characters use [separate cartridge saves](save_backups.md#character-mod-ownership).
+Saves retain each occupied runtime slot and its owning mod and key. Changing
+the set of linked characters may change these assignments. The loader
+rejects a save when its recorded assignments are missing or have changed.
 Use qualified character references for battle units, the starting clan,
 post-mission recruits (API 9) and event `say` speakers (API 10). Numeric
 event selectors keep their actor registry behavior. Clan capacity is selected

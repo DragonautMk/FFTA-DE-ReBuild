@@ -32314,3 +32314,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 11 accepts authored IDs 129–189. ID 189 starts in the clan, joins after a mission, renders a qualified speaker portrait and survives cartridge and snapshot persistence. Raw event actor selection retains its original behavior.
 - Evidence: managed character-range-s3fnwiy3 PASS; docs/changes/2026-12-29-expand-authored-character-ids.json.
 - Limits: EUR Linux; Windows validation and public catalog mapping are tracked separately in CHARACTER_RACE_EXPANSION_TODO.md.
+
+### CHAR-ID-9999
+
+- Outcome: completed
+- Verified criteria: API 12 accepts logical IDs through 9999 and links referenced definitions without reallocating direct IDs. EUR compilation, starting clan, recruitment and protected save lifecycle passed with logical ID 9999.
+- Evidence: managed character-logical-qtdke6lj PASS; docs/changes/2026-12-29-logical-character-ids.json.
+- Limits: 95 additional linked characters per profile. Wider runtime identity, Windows and public catalog deployment remain in CHARACTER_RACE_EXPANSION_TODO.md.
+
+### CHAR-LIVE-POOL-EUR
+
+- Outcome: completed
+- Verified criteria: 149 owned slots in one compiled EUR profile; slot 243 name, recruitment, portrait and persistence; representative legacy pack byte equivalence.
+- Evidence: character-pool-oizt39yo (20 passed, fixture failure) and character-pool-legacy-eqtgqhih (corrected test PASS); docs/changes/2026-12-29-expanded-live-character-pool.json.
+- Limits: Linux EUR only; Windows and catalog release remain open. Paging and wider guest IDs are separate.
+
+### CHAR-CATALOG-9999
+
+- Outcome: completed
+- Verified criteria: API 14 accepts a catalog of 9,999 definitions; ID 10093 compiles, resolves through a direct dependency, and retains its localized name through EUR guest save encoding.
+- Evidence: character-catalog-9999-tx2y8sy_ PASS; 14 staged catalog tests passed. docs/changes/2026-12-29-character-catalog-9999.json.
+- Limits: Catalog capacity only. Runtime paging and wide identity persistence remain open under CHAR-LIVE-POOL.
+
+### CHAR-LIVE-POOL-160
+
+- Outcome: completed
+- Verified criteria: 160 linked EUR slots, slot 254 after mission recruitment, portrait, locale rebinding and owned cartridge and snapshot persistence.
+- Evidence: character-wide-pool-fb1paigs PASS, 21 tests; docs/changes/2026-12-29-wide-character-runtime-pool.json.
+- Limits: Linux EUR only; campaign paging, Windows and catalog publication are open.

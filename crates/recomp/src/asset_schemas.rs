@@ -158,14 +158,13 @@ fn new_character_schema(source: &[u8]) -> Value {
     let key = json!({ "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" });
     let choices = record_assets::CHARACTERS.choices(source).into_iter()
         .filter(|(name, _)| !matches!(*name, "name" | "name_entry"));
-    let ids = (new_characters::FIRST..=new_characters::LAST).map(|id| format!("{id:04}")).collect::<Vec<_>>();
     json!({
         "type": "object",
         "properties": {
             "schema": { "const": new_characters::SCHEMA },
             "characters": {
                 "type": "object",
-                "propertyNames": { "enum": ids },
+                "propertyNames": { "pattern": "^(009[5-9]|0[1-9][0-9]{2}|[1-9][0-9]{3}|100[0-8][0-9]|1009[0-3])$" },
                 "additionalProperties": {
                     "type": "object",
                     "properties": {

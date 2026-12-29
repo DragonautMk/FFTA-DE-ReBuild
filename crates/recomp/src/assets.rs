@@ -769,6 +769,7 @@ pub fn build(
     dataset: &Dataset,
     edits: &FolderEdits,
     owners: &new_characters::Owners,
+    slots: &new_characters::Slots,
 ) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
     use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
@@ -779,10 +780,15 @@ pub fn build(
         None => Ok(Vec::new()),
     }.map_err(|error| vec![error])?;
     let people = &dataset.records[3];
-    let new_rows = edits.new_characters.iter().map(|(&id, entry)| {
-        new_characters::row(people, id, entry).map(|row| (id as u8, row))
-            .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])
-    }).collect::<Result<BTreeMap<_, _>, _>>()?;
+    let mut new_rows = BTreeMap::new();
+    for (&id, entry) in &edits.new_characters {
+        let slot = slots.get(&id).copied();
+        let row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry)
+            .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])?;
+        if let Some(slot) = slot {
+            new_rows.insert(slot, row);
+        }
+    }
     if !new_rows.is_empty() && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256 {
         return Err(vec!["Added characters require the exact European ROM".into()]);
     }
@@ -798,7 +804,7 @@ pub fn build(
         font,
         // Without its letters, a text would only repeat the same mistakes.
         letters.and_then(|letters| {
-            let (text, more) = with_new_lines(dataset, edits)?;
+            let (text, more) = with_new_lines(dataset, edits, slots)?;
             dataset.sources().build_more(&text, &more, &edits.languages, &letters, &mut extension)
         }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
@@ -989,11 +995,11 @@ pub fn build(
 }
 
 /// Add names for characters and names and descriptions for items at the end of their tables.
-fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
+fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits, slots: &new_characters::Slots) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
     let mut text = Cow::Borrowed(&edits.text);
     let mut more = text_assets::More::new();
     let sources = dataset.sources();
-    if let Some((&last, _)) = edits.new_characters.last_key_value() {
+    if let Some(last) = slots.values().copied().max().map(usize::from) {
         let table = Table::Strings(text_assets::STORY_NAMES);
         let first = sources.entry_count(table, 0);
         if first != gba_core::rom_data::text_short::ENTRY_COUNT {
@@ -1004,7 +1010,9 @@ fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits) -> Result<(Cow<
         }
         more.insert(table, new_characters::name_entry(last) + 1 - first);
         let names = text.to_mut().entry((table, 0)).or_default();
-        names.extend(edits.new_characters.iter().map(|(&id, entry)| (new_characters::name_entry(id), entry.name.clone())));
+        names.extend(slots.iter().map(|(id, &slot)| {
+            (new_characters::name_entry(usize::from(slot)), edits.new_characters[id].name.clone())
+        }));
     }
     if edits.new_items == NewItems::default() {
         return Ok((text, more));

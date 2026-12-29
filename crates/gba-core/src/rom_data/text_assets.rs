@@ -53,6 +53,58 @@ pub(crate) const STORY_NAME_SEARCHES: [(u32, std::ops::Range<u32>); 3] = [
     (0x0c_db96, 0x0c_db54..0x0c_dba4),
     (0x0c_dc02, 0x0c_dba4..0x0c_dc10),
 ];
+
+/// Extend the story-name searches that serialize and relocalize a name pointer.
+fn extend_story_name_searches(last: usize, out: &mut Output<'_>) -> Result<(), String> {
+    use super::thumb_asm::{Asm, cond};
+
+    // The high bit of the serialized index distinguishes story names.
+    if last >= 0x8000 {
+        return Err("Story name index exceeds the tagged save field".into());
+    }
+    if let Ok(last) = u8::try_from(last) {
+        for ((offset, _), compare_high) in STORY_NAME_SEARCHES.into_iter().zip([0x2c, 0x2c, 0x2d]) {
+            out.segments.push(Segment { offset, bytes: vec![last, compare_high] });
+        }
+        return Ok(());
+    }
+
+    // Each redirect covers the old comparison so translated callers use the
+    // existing interpretation boundary. The incoming flags are live at the
+    // locale branch, and the index field stays in the original loop register.
+    for (offset, register, matched, repeat, exhausted) in [
+        (0x0c_d880, 4, Some(0x0c_d858), 0x0c_d876, 0x0c_d888),
+        (0x0c_db90, 4, Some(0x0c_db6a), 0x0c_db88, 0x0c_db9a),
+        (0x0c_dc00, 5, None, 0x0c_dbd8, 0x0c_dc08),
+    ] {
+        let mut code = Asm::default();
+        if let Some(matched) = matched {
+            if offset == 0x0c_db90 {
+                code.cmp_reg(0, 1);
+            }
+            let unmatched = code.label();
+            code.b_if(cond::NE, unmatched);
+            code.jump(3, GUEST_ROM + matched);
+            code.at(unmatched);
+        }
+        code.add(register, 1);
+        code.ldr_word(3, last as u32);
+        code.cmp_reg(register, 3);
+        let done = code.label();
+        code.b_if(cond::HI, done);
+        code.jump(3, GUEST_ROM + repeat);
+        code.at(done);
+        if matched.is_none() {
+            code.mov(0, 0);
+        }
+        code.jump(3, GUEST_ROM + exhausted);
+        let entry = out.relocate(code.finish()?)?;
+        let mut redirect = Asm::default();
+        redirect.jump(3, GUEST_ROM + entry);
+        out.segments.push(Segment { offset, bytes: redirect.finish()? });
+    }
+    Ok(())
+}
 /// The table with the names of abilities, and the words with its address for each language.
 pub const MENU_LABELS: usize = 0;
 const MENU_LABEL_WORDS: [&[u32]; 5] = [
@@ -677,10 +729,7 @@ impl TextSources<'_> {
                     let moved = out.relocate(pointers.ok_or("no such entry")?.into_iter().flat_map(u32::to_le_bytes).collect())?;
                     words.iter().for_each(|&offset| out.word(offset, GUEST_ROM + moved));
                     if id == STORY_NAMES && language == 0 {
-                        let last = u8::try_from(*changed.keys().last().unwrap()).map_err(|_| "story name index exceeds one byte")?;
-                        for ((offset, _), compare_high) in STORY_NAME_SEARCHES.into_iter().zip([0x2c, 0x2c, 0x2d]) {
-                            out.segments.push(Segment { offset, bytes: vec![last, compare_high] });
-                        }
+                        extend_story_name_searches(*changed.keys().last().unwrap(), out)?;
                     }
                 } else {
                     places.into_iter().for_each(|(entry, place)| out.word(root + entry as u32 * 4, place));

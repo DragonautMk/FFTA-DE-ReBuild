@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "logical-character-ids",
+  "title": "Link logical character IDs through 9999",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Add mod API 12 character catalogs with logical IDs 0190–9999. Link only qualified references to high IDs, reserve fixed legacy slots, and reuse runtime slot ownership checks for cartridge saves and snapshots."
+  ],
+  "validation": [
+    "Managed character-logical-qtdke6lj PASS, 21 tests. Tested 9810 logical catalog definitions, collisions and slot exhaustion, qualified dialogue compilation, EUR starting clan and post-mission recruitment, and owned cartridge and snapshot restart, copies and store restoration with logical ID 9999. The local catalog suite passed 14 tests."
+  ],
+  "limitations": [
+    "A selected profile can link up to 95 additional characters. Changes that move or remove an owned runtime slot can make an existing save incompatible. Windows and catalog deployment remain open. Local catalog updates are staged in stage/mods-release150/catalog."
+  ],
+  "files": [
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "expanded-live-character-pool",
+  "title": "Link up to 149 additional characters per European profile",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Mod API 13 adds 54 runtime slots for logical characters after the original 95 slots. The linker reserves fixed IDs only in the legacy range. The highest slot uses story-name entry 255 and an extended recruit encoding in an otherwise unused EUR candidate kind."
+  ],
+  "validation": [
+    "Managed character-pool-oizt39yo passed 20 checks, including a compiled profile with all 149 slots, actual post-mission recruitment, qualified speaker routing and portrait rendering, and slot 243 cartridge and snapshot persistence across restart, copy, restoration and ownership rejection.",
+    "Managed character-pool-legacy-eqtgqhih PASS after correcting the test manifest. The same legacy recruit profile produced byte-identical packs with APIs 11 and 13."
+  ],
+  "limitations": [
+    "Windows and catalog publication remain open. The pool capacity refers to characters available to one profile. The separate clan capacity setting governs simultaneous clan membership."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_character_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

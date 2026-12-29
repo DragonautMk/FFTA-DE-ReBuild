@@ -1478,3 +1478,15 @@ new character: fields
 
 # Mod API 11
 # Extends the existing authored character ID range through 0189.
+
+# Mod API 12
+# Links referenced logical character IDs 0190–9999 to free runtime slots.
+
+# Mod API 13
+# Enables up to 149 linked characters in an active mod profile.
+
+# Mod API 14
+# Extends the logical character catalog to 9999 definitions.
+
+# Mod API 15
+# Enables up to 160 additional characters in one European profile.
