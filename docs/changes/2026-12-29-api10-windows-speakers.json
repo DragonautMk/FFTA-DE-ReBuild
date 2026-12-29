@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "api10-windows-speakers",
+  "title": "Validate API 10 event speakers with the Windows test executable",
+  "kind": "docs",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Cross-compile the current Windows test executable with the pinned offline toolchain and run the EUR event speaker tests."
+  ],
+  "validation": [
+    "Managed api10-windows-speakers-ajjp9w7v passed all five tests for qualified compilation, API gating, numeric selector separation, speaker routing and both rendered portrait paths from the opening replay. The Wine server drained and protected ROM and dataset inputs remained unchanged."
+  ],
+  "limitations": [
+    "Execution used Wine and the guest interpreter. Native Windows and catalog deployment remain open."
+  ],
+  "files": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

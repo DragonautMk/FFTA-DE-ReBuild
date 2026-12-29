@@ -12,15 +12,93 @@ use gba_core::rom_data::map_picture_assets;
 use gba_core::rom_data::palette_assets::nearest;
 use gba_core::rom_data::portrait_assets::Image;
 use gba_core::rom_data::world_map_picture_assets;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 /// The values of the Color Mode option. The export draws every picture with the first.
 pub const MODES: [&str; 3] = ["lcd_a", "lcd_b", "tv"];
 const INDEX_FILE: &str = "hd-template.json";
 const README_FILE: &str = "README.md";
+
+#[derive(Deserialize)]
+struct TemplateIndex {
+    schema: String,
+    pictures: BTreeMap<String, IndexedPicture>,
+}
+
+#[derive(Deserialize)]
+struct IndexedPicture {
+    variants: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct TextureMatch {
+    id: String,
+    hd_path: String,
+    template_png: String,
+}
+
+impl TextureMatch {
+    pub(crate) fn identified_portrait(id: u8) -> Self {
+        let export = format!("graphics/portraits/{id:04}.png");
+        Self {
+            id: export.clone(),
+            hd_path: format!("hd/by-id/portraits/{id:04}.png"),
+            template_png: export,
+        }
+    }
+}
+
+/// Return every exported picture that contains the selected native tile, including mirrors.
+pub(crate) fn identify_tile(
+    folder: &Path,
+    colors: &gba_core::hd::Colors,
+) -> Result<Vec<TextureMatch>, String> {
+    let mut tile = gba_core::hd::HdTiles::default();
+    if tile.add(colors).is_none() {
+        return Ok(Vec::new());
+    }
+    let read = |name: &str| {
+        let path = folder.join(name);
+        fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
+    };
+    let index: TemplateIndex = serde_json::from_slice(&read(INDEX_FILE)?)
+        .map_err(|error| format!("{INDEX_FILE}: {error}"))?;
+    if index.schema != "ffta-hd-template-1" {
+        return Err(format!("Unsupported HD template schema: {}", index.schema));
+    }
+
+    let mut matches = Vec::new();
+    for (id, picture) in index.pictures {
+        if !id.starts_with("graphics/") || !id.ends_with(".png") || id.contains(['\\', ':'])
+            || !Path::new(&id).components().all(|part| matches!(part, Component::Normal(_)))
+        {
+            return Err(format!("Invalid graphics path in {INDEX_FILE}: {id:?}"));
+        }
+        let (directory, _) = id.rsplit_once('/').unwrap();
+        let mut sources = vec![(id.clone(), id.clone())];
+        for variant in picture.variants {
+            if variant.is_empty() || variant == "." || variant == ".." || variant.contains(['/', '\\', ':']) {
+                return Err(format!("Invalid palette variant in {INDEX_FILE}: {variant:?}"));
+            }
+            sources.push((
+                format!("{directory}/{variant}{NATIVE}"),
+                format!("{directory}/{variant}.png"),
+            ));
+        }
+        for (template_png, replacement) in sources {
+            let image = asset_images::decode(&read(&template_png)?)
+                .map_err(|error| format!("{template_png}: {error}"))?;
+            if crate::hd_pack::cells(&image).iter().any(|cell| tile.cell_of(cell).is_some()) {
+                matches.push(TextureMatch { id: id.clone(), hd_path: format!("hd/{replacement}"), template_png });
+            }
+        }
+    }
+    Ok(matches)
+}
 /// Unit palettes a sprite sheet can be shown with: the three sides and the statuses.
 const UNIT_PALETTES: [&str; 7] =
     ["units/blue", "units/red", "units/green", "units/zombie", "units/poison", "units/berserk", "units/grey"];
@@ -413,6 +491,62 @@ you leave out shows the game picture.
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identifies_shared_mirrored_tiles_and_points_to_the_palette_variant() {
+        use gba_core::hd::{source, source_colors};
+
+        let folder = tempfile::tempdir().unwrap();
+        let index = json!({
+            "schema": "ffta-hd-template-1",
+            "pictures": {
+                "graphics/portraits/0001.png": {"variants": ["0001-tv"]},
+                "graphics/sprites/0001.png": {"variants": []},
+            },
+        });
+        fs::write(folder.path().join(INDEX_FILE), index.to_string()).unwrap();
+
+        let mut vram = vec![0; 32];
+        vram[0] = 0x10;
+        vram[4] = 0x02;
+        let mut palette = vec![0; 1024];
+        palette[2..6].copy_from_slice(&[0x1f, 0, 0xe0, 3]);
+        let target = source_colors(source(0, 0, false, 1, 0, true, false), &vram, &palette).unwrap();
+        let mut picture = Image {
+            width: 8,
+            height: 8,
+            colors: vec![[0, 0, 0], [255, 0, 0], [0, 255, 0]],
+            pixels: vec![0; 64],
+        };
+        picture.pixels[6] = 1;
+        picture.pixels[15] = 2;
+        let shared = asset_images::encode(&picture).unwrap();
+        picture.colors[1] = [0, 0, 255];
+        let base = asset_images::encode(&picture).unwrap();
+        for (name, bytes) in [
+            ("graphics/portraits/0001.png", &base),
+            ("graphics/portraits/0001-tv.native.png", &shared),
+            ("graphics/sprites/0001.png", &shared),
+        ] {
+            let path = folder.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+
+        let results = identify_tile(folder.path(), &target).unwrap();
+        assert_eq!(results, [
+            TextureMatch {
+                id: "graphics/portraits/0001.png".into(),
+                hd_path: "hd/graphics/portraits/0001-tv.png".into(),
+                template_png: "graphics/portraits/0001-tv.native.png".into(),
+            },
+            TextureMatch {
+                id: "graphics/sprites/0001.png".into(),
+                hd_path: "hd/graphics/sprites/0001.png".into(),
+                template_png: "graphics/sprites/0001.png".into(),
+            },
+        ]);
+    }
 
     fn palette(seed: u16) -> Vec<Option<u16>> {
         std::iter::once(None).chain((1..16).map(|i| Some(seed + i))).collect()

@@ -32230,3 +32230,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: uninterrupted EUR execution from New Game through the first authored speaker line renders the requested portrait with an actor in the clan and with the fallback.
 - Evidence: managed unit char-speaker-live-regression-b0uigvc3 PASS.
 - Limits: the actor record is seeded before the line. Windows and catalog deployment remain open.
+
+### HD-TEXTURE-IDENTIFY
+
+- Outcome: completed
+- Verified criteria: a rendered EUR pixel maps to an exported portrait ID and replacement path through the HD tile matcher.
+- Evidence: managed unit hd-texture-cli-absolute-81eybuoc PASS.
+- Limits: selected tiles can have several matches; the command uses the HD template and final frame buffers.
+
+### CHAR-1-API10-WINDOWS
+
+- Outcome: completed
+- Verified criteria: current Windows test executable passes five EUR API 10 compiler, selector, routing and portrait replay tests under Wine.
+- Evidence: managed api10-windows-speakers-ajjp9w7v PASS; Wine server drained.
+- Limits: guest interpreter under Wine. Native Windows and catalog deployment remain open.
+
+### HD-PORTRAIT-BY-ID
+
+- Outcome: completed
+- Verified criteria: the EUR dialogue actor and fallback paths resolve the installed portrait ID. The later mod for a shared ID supplies the replacement pixels.
+- Evidence: managed units hd-portrait-by-id-ubg8odi5 and hd-portrait-id-final-2gizgbjx PASS.
+- Limits: selected EUR dialogue paths and existing portrait footprint. Other asset kinds and Windows remain open.

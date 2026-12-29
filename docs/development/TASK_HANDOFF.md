@@ -3,6 +3,7 @@
 ## Operational status
 
 English-first. [Resume](MEMORY_WORKFLOW.md).
+
 ### ROMDATA-VIEWER-PALETTE
 
 - State: active
@@ -75,7 +76,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Outcome: partial
 - Verified: EUR e401-d400, 193 families. E700 Wine 36jhsg6t PASS, stage mvk4jrxs. Earlier e392 evidence covers 180 in play (ROM_COVERAGE.md), accepted 2026-12-12. [Track tails](../rom_data_audio.md#e684-european-m4a-track-tail-runtime) have controlled reads only.
 - Missing: USA, native Windows and the open children; their IDs, limits, failures and leases moved verbatim to the [archive](TASK_COMPLETED_ARCHIVE.md#handoff-evidence-moved-2026-12-12-rom-data-full-eur). They stay open but are not a queue.
-- Resume: user resumed whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
+- Resume: user resumed whole-bank extraction, EUR Wine only. E681 OBJ readers m0g5z0l\_/jdqje499 passed, proof pending. Keep the E170 lease and retained failures; do not repeat locator `l4i2lrcu`.
 - E681 partial: Wine `56x2ujno` proves six calls, 204 unowned bytes and four owned child banks. E613 historical census receipt unavailable with target offline; completeness remains open.
 - E698 partial: seven Wine readers PASS; `056cec` reads a byte and a setter may turn zero into 255. Input, alias and writer bounds remain open for the 212-byte table. `docs/rom_data_gameplay.md#e698-adjacent-halfword-selector-paths`.
 
@@ -97,8 +98,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Missing: wider reference map, EUR extents and three new unknown meanings; remaining saved-pair use, targeting search-state provenance and other movement writers, real reachability and effects of the equipment-list stack write, memory contents and other callers, reaction selection and remaining effect formulas, the earlier 080CDC74 write provenance, mission +0x41 bit 1 consumer, scene +08 bit 2 full effects/actor continuity, indirect mode writes, actual stack and restart timing, live scheduling of slot 26, row 218 caller and other ability writers, other job/mission bits, missing-record read, complete callback behavior, observed target outcomes and area/range interactions; priority shadow execution, integration, gameplay, Windows and devices. Two USA reader mappings have only one caller vote. Real tests remain deferred by the user.
 - Risks: regional differences and unlicensed reference; derive EUR claims independently. Claude owns ASSET-PIPELINE. Old ability-key compatibility and the conditional stack risk remain untested. [Field review](FFTADECOMP_FIELD_REVIEW.md).
 - DREF2-04-MISSION-BIT1 partial: only the getter isolates bit 1 in 12 windows and two further searches (3i1rem53/6usi5frg). Need a consumer and pointer provenance. Revisit only with a new lead. [Bounds](../rom_data_gameplay.md#mission-bit-1-reader-search-eur).
-- DREF2-04-PAIR partial: _df4ox7c/f6h1c6xd; aliasing and consumer open. [Trace](../rom_data_targeting.md#where-both-fallback-coordinate-pairs-come-from).
-- DREF2-04-NULL partial: _qtkhz1v models BIOS lanes; actual latch and occurrence unknown. [Trace](../rom_data_targeting.md#missing-ability-record-and-bios-protected-reads).
+- DREF2-04-PAIR partial: \_df4ox7c/f6h1c6xd; aliasing and consumer open. [Trace](../rom_data_targeting.md#where-both-fallback-coordinate-pairs-come-from).
+- DREF2-04-NULL partial: \_qtkhz1v models BIOS lanes; actual latch and occurrence unknown. [Trace](../rom_data_targeting.md#missing-ability-record-and-bios-protected-reads).
 - DREF2-04-GRID partial: 7ds7aajt/y6po3i_d setup and scheduling. Callback timing open. [Trace](../rom_data_targeting.md#origin-and-preparation-of-the-movement-search).
 - Selection: DREF2-04-ROW218 partial; conditional selector route PASS (ku4ygwk9).
 - Resume: trace live record origin and navigation; real reachability remains open.
@@ -145,7 +146,6 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Verified: brightness, profiles, FPS, transparency; slots/undo and PC/Android snapshot transfer including SL2/SL3 ancestry; synthetic bridge/replay, builds and moto g34 install PASS. `docs/changes/2026-11-18-android-desktop-snapshot-compatibility.json`.
 - Missing: real-game phone load/undo; previews, response, video parity and debug. Cross-core timer state differed after synthetic replay despite matching CPU/RAM/video/audio.
 - Resume: user phase-two state copied to phone slot 2, Android core load PASS (sh56ht9u); await real-phone load/undo. Preserve backup target/android-save-transfer-backups/before-phase-two-4za76g9g/.
-
 
 ### CHEAT-DISTRIBUTION
 
@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-1-SPEAKER-LIVE completed.
-- Last verified result: EUR opening actor and fallback portrait framebuffer PASS (b0uigvc3).
-- Remaining work: Windows and catalog deployment.
-- Errors or blockers: actor fixture seeds a clan record before the line.
-- Next action: validate the API 10 speaker changes on Windows.
-- References: CHARACTER_RACE_EXPANSION_TODO.md.
+- Task: HD-PORTRAIT-BY-ID completed.
+- Last verified result: EUR dialogue atlas, mod order, actor and fallback PASS (ubg8odi5, 2gizgbjx).
+- Remaining work: direct IDs for sprites, maps and other paths; Windows validation.
+- Errors or blockers: other paths need source identity evidence.
+- Next action: verify sprite provenance before expanding direct replacement.
+- References: ASSET_PIPELINE_TODO.md; asset_pack.md#replace-a-dialogue-portrait-by-id.

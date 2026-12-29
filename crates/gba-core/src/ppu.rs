@@ -3550,6 +3550,8 @@ mod android_zoom_regressions {
     }
 }
 
+mod hd_portrait;
+
 const OBJ_SIZES: [[(i32, i32); 4]; 3] = [
     [(8, 8), (16, 16), (32, 32), (64, 64)], // square
     [(16, 8), (32, 8), (32, 16), (64, 32)], // horizontal
@@ -3676,6 +3678,7 @@ fn render_row_sprites(
     let mut any_semi = false;
     let one_dim = dispcnt & 0x40 != 0;
     let bitmap_mode = (dispcnt & 7) >= 3;
+    let portrait = one_dim.then(|| hd_portrait::Portrait::read(mem)).flatten();
     let line = line as i32;
 
     for &RowSprite { attrs: [a0, a1, a2], coordinates, owner, stats_background, stats_inner_padding } in sprites {
@@ -3752,6 +3755,7 @@ fn render_row_sprites(
             continue;
         }
 
+        let portrait_piece = portrait.as_ref().and_then(|portrait| portrait.piece([a0, a1, a2]));
         let mode = (a0 >> 10) & 3;
         let eight_bpp = a0 & 0x2000 != 0;
         let tile_base = (a2 & 0x3FF) as usize;
@@ -3843,7 +3847,10 @@ fn render_row_sprites(
                         let color = pal16(mem, 256 + index);
                         let start = 0x1_0000 + if eight_bpp { (row + tu * 2) / 2 * 64 } else { (row + tu) * 32 };
                         let bank = 16 + if eight_bpp { 0 } else { palette };
-                        let source = crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize, a1 & 0x1000 != 0, a1 & 0x2000 != 0);
+                        let source = match portrait_piece {
+                            Some((id, piece)) => piece.source(id, tu * 8 + fx, v as usize, a1 & 0x1000 != 0),
+                            None => crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize, a1 & 0x1000 != 0, a1 & 0x2000 != 0),
+                        };
                         out[at] = ObjPixel { owner, color, priority, semi: mode == 1, source };
                         any_semi |= mode == 1;
                     }
@@ -3933,7 +3940,10 @@ fn render_row_sprites(
                     color,
                     priority,
                     semi: mode == 1,
-                    source: crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize, !affine && a1 & 0x1000 != 0, !affine && a1 & 0x2000 != 0),
+                    source: match portrait_piece {
+                        Some((id, piece)) => piece.source(id, u as usize, v as usize, a1 & 0x1000 != 0),
+                        None => crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize, !affine && a1 & 0x1000 != 0, !affine && a1 & 0x2000 != 0),
+                    },
                 };
                 any_semi |= mode == 1;
             }

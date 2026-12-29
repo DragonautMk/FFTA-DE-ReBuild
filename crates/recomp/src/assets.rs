@@ -1225,6 +1225,9 @@ fn attach_hd(machine: &mut gba_core::Machine, folders: &[PathBuf], dataset: Opti
     let (pack, problems) = crate::hd_pack::load_with(dataset.as_ref(), folders);
     let mut report: String = problems.iter().map(|problem| format!("HD picture not used: {problem}\n")).collect();
     if let Some(pack) = &pack {
+        if !machine.bus.set_hd_portraits(pack.tiles.portrait_ids()) {
+            report += "HD portraits by ID require the exact European ROM.\n";
+        }
         report += &format!("HD pictures: {}, {} tiles at {}x\n", pack.pictures, pack.tiles.cells(), pack.scale);
     }
     print!("{report}");

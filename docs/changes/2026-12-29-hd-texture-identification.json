@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-texture-identification",
+  "title": "Identify HD texture IDs from a rendered pixel",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR",
+    "Windows executable under Wine"
+  ],
+  "changes": [
+    "Add an opt-in runc query that matches the selected tile against exported HD template pictures and palette variants."
+  ],
+  "validation": [
+    "Managed hd-texture-cli-absolute-81eybuoc identified the EUR portrait graphics/portraits/0096.png at pixel 28,34 using the full template.",
+    "The shared-tile, mirror and palette-variant regression passed in managed unit api10-windows-speakers-ajjp9w7v."
+  ],
+  "limitations": [
+    "A shared tile can return several candidates. The query requires an exported template and uses the final frame tile and palette buffers."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/hd_template.rs",
+    "crates/recomp/src/main.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

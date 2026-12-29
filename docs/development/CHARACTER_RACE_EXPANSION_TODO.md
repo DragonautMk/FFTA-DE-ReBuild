@@ -115,6 +115,8 @@ development phase. Native Windows remains unverified.
           for an authored speaker. See [the transfer proof](../changes/2026-12-29-authored-character-portrait-transfer.json).
     - [x] Verify the actor-backed and fallback portraits in a continuous EUR
           opening replay. See [the framebuffer regression](../changes/2026-12-29-authored-character-speaker-render.json).
+    - [x] Run the API 10 compiler, speaker routing and portrait replay tests
+          with a Windows executable under Wine. See [the validation record](../changes/2026-12-29-api10-windows-speakers.json).
     - [x] Prepare and test catalog validation for API 9 recruits and API 10 speakers.
     - [ ] Deploy the catalog API update with a compatible runtime release.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.

@@ -337,6 +337,8 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Window frames of moved panels, with their lengthened backing and fades or blends (letters cannot be matched).
   - [x] Affine layers: sprites and backgrounds name the texel they sample (detail inside a texel not transformed).
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
+  - [x] Direct HD replacement by ID for supported EUR dialogue portraits.
+  - [ ] Resolve direct texture IDs for sprites, maps and other presentation paths.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
   - [x] CPU scaling fallback for the world and moved UI; composition tests and a software window with a synthetic pack passed under Wine.
   - [x] OpenGL atlas and grid preserve HD pictures; Wine window with grid off and at full strength, and HD UI readback on Vulkan and OpenGL.

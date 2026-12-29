@@ -389,6 +389,7 @@ input.cfg/av.cfg from the shared config directory."),
         "--poke F:ADDR:HEX  write bytes in EWRAM (02000000 to 0203FFFF) before frame F; separate more with commas.",
         "                   For experiments: the run is no longer ordinary play",
         "--palettes FILE    write the palette memory at the end: 512 BG then 512 OBJ bytes",
+        "--hd-identify DIR X,Y  list texture IDs at pixel X,Y of the final frame using an HD template",
         "--record-labels    record fallback entry points as labels (headless soak runs)",
         "--bios FILE     run a real-BIOS build (loads out/<stem>-bios.<dylib|so|dll>; no BIOS HLE)",
     ], "Run the recompiled output from out/<stem>.<dylib|so|dll> headless (build first); \
@@ -3489,6 +3490,7 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     let mut state: Option<String> = None;
     let mut pokes = Vec::new();
     let mut palettes_out: Option<String> = None;
+    let mut hd_identify = None;
     let mut bios: Option<Vec<u8>> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -3513,6 +3515,13 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
             "--state" => state = Some(it.next().ok_or("--state needs a value")?.to_string()),
             "--poke" => pokes.extend(parse_pokes(it.next().ok_or("--poke needs a value")?)?),
             "--palettes" => palettes_out = Some(it.next().ok_or("--palettes needs a value")?.to_string()),
+            "--hd-identify" => {
+                let folder = it.next().ok_or("--hd-identify needs an HD template folder")?;
+                let coords = it.next().ok_or("--hd-identify needs X,Y coordinates")?;
+                let (x, y) = coords.split_once(',').ok_or("--hd-identify expects X,Y coordinates")?;
+                let parse = |value: &str| value.parse::<usize>().map_err(|_| "--hd-identify expects nonnegative X,Y coordinates");
+                hd_identify = Some((folder, parse(x)?, parse(y)?));
+            }
             "--bios" => bios = Some(load_bios_file(it.next().ok_or("--bios needs a value")?)?),
             other if rom_path.is_none() => rom_path = Some(other.to_string()),
             other => return Err(format!("unexpected argument {other:?}")),
@@ -3520,6 +3529,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     }
     if state.is_some() && sav.is_some() {
         return Err("--state and --sav are mutually exclusive".into());
+    }
+    if hd_identify.is_some() && frames == 0 {
+        return Err("--hd-identify needs at least one rendered frame".into());
     }
     // Avoid writing a diagnostic image over a supplied snapshot, including symlinks.
     if let (Some(state), Some(out)) = (&state, &out) {
@@ -3578,6 +3590,9 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         }
         println!("FFTA_REPLAY_STATE frame={} machine_sha256={}",
             m.bus.frames, gba_core::ffta_rom::digest(&m.save_state()?));
+    }
+    if hd_identify.is_some() && m.bus.hd_sources.is_empty() {
+        m.bus.enable_hd(true);
     }
     // Preserve guest frame/clock values: only the replay controls use an offset.
     let replay_first = m.bus.frames;
@@ -3816,6 +3831,27 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     if FALLBACK_COLLECT.load(std::sync::atomic::Ordering::Relaxed) {
         record_labels(m.bus.rom.len(), &rom_sha256(&m.bus.rom))?;
     }
+    if let Some((folder, x, y)) = hd_identify {
+        let (width, height) = headless_frame_size(&m);
+        if x >= width || y >= height {
+            return Err(format!("Pixel {x},{y} is outside the {width}x{height} frame"));
+        }
+        let source = m.bus.hd_sources[y * width + x];
+        let matches = if let Some(id) = gba_core::hd::portrait_id(source) {
+            vec![hd_template::TextureMatch::identified_portrait(id)]
+        } else {
+            match gba_core::hd::source_colors(source, &m.bus.vram, &m.bus.palette) {
+                Some(colors) => hd_template::identify_tile(Path::new(folder), &colors)?,
+                None => Vec::new(),
+            }
+        };
+        println!("HD_TEXTURE {}", serde_json::json!({
+            "frame": m.bus.frames,
+            "x": x,
+            "y": y,
+            "matches": matches,
+        }));
+    }
     dump_frame(&m, out)?;
     dump_memory(&m)?;
     rom_data::report_usage(&m);
@@ -4001,11 +4037,16 @@ fn write_wav(path: &str, samples: &[i16], rate: u32, channels: u16) -> Result<()
     std::fs::write(path, w).map_err(|e| format!("{path}: {e}"))
 }
 
-fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
-    let Some(path) = path else { return Ok(()) };
+fn headless_frame_size(m: &Machine) -> (usize, usize) {
     let width = gba_core::mem::render_width();
     // With a zoomed battle, also the rows that the zoom adds above and below.
     let height = if gba_core::ppu::ffta_zoom_rows_ready(&m.bus) { gba_core::mem::render_height() } else { 160 };
+    (width, height)
+}
+
+fn dump_frame(m: &Machine, path: Option<String>) -> Result<(), String> {
+    let Some(path) = path else { return Ok(()) };
+    let (width, height) = headless_frame_size(m);
     let mut ppm = format!("P6\n{width} {height}\n255\n").into_bytes();
     let pixels = if gba_core::mem::extra() == 0 && height == 160 {
         &m.bus.framebuffer[..]

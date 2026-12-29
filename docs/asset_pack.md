@@ -1717,6 +1717,41 @@ Mean core time was 2.19 ms without and 4.22 ms with the pack on OpenGL, and 2.18
 4.29 ms with it on software. These are CPU wall times, not GPU execution times; other scenes,
 larger packs and native Windows remain unmeasured.
 
+### Replace a dialogue portrait by ID
+
+For the exact European ROM, put a PNG at `hd/by-id/portraits/0096.png` to
+redraw dialogue portrait `graphics/portraits/0096.png`. Use the four-digit
+ID from the export and a uniform integer scale from 1× to 8× of the
+64×104 canvas. For example, a 4× PNG is 256×416. The ID applies across color
+modes and palettes and needs no `.native.png`. Transparent parts of the PNG
+show the original portrait.
+
+The direct path covers the EUR dialogue window's portrait index and special
+actors with character-table portraits. It draws within the visible pixels of
+the portrait's existing sprite pieces. For two mods that replace the same ID,
+the later mod in the resolved order wins. Other HD images can use the regular
+tile-matching paths described above.
+
+### Identify a texture by screen position
+
+Take the coordinates of a pixel in the native `--out` screenshot and replay
+the same frame with the generated template folder:
+
+```sh
+recomp runc <rom> --state scene.ffstate --frames 1 --out shot.ppm --hd-identify hd-template 200,32
+```
+
+Coordinates start at `0,0` in the top-left corner. The `HD_TEXTURE` JSON line
+lists the matching export IDs, such as `graphics/portraits/0058.png`, and the
+exact `hd_path` for each matching palette variant. For a variant, copy its
+`template_png` beside your redraw. Run the query with the ROM and colors used
+to generate the template.
+
+The query matches the visible tile against the template using its colors and
+mirrors. Shared tiles can return several IDs. Try another part of the picture
+to narrow the results. An empty list means the pixel had no matching tile,
+which is common for backdrop colors, text and unexported pictures.
+
 ## Change an event
 
 `data/events/0001.json` to `0233.json`, schema `ffta-events-1`, hold what happens in a story scene and at

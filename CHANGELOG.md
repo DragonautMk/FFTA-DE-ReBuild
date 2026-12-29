@@ -5,6 +5,8 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-29 — Identify HD texture IDs from a rendered pixel ([record](docs/changes/2026-12-29-hd-texture-identification.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Replace EUR dialogue portraits directly by texture ID ([record](docs/changes/2026-12-29-hd-dialogue-portraits-by-id.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Verify authored speaker window calls and prepare catalog API gates ([record](docs/changes/2026-12-29-authored-character-speaker-windows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Verify authored speaker portraits in the European opening scene ([record](docs/changes/2026-12-29-authored-character-speaker-render.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Replay a post-mission authored recruit offer from an API 9 pack ([record](docs/changes/2026-12-29-authored-character-recruit-mission-replay.json), [details](docs/changelog/2026-12.md))
@@ -13,6 +15,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-29 — Route registered event speaker commands by character ID ([record](docs/changes/2026-12-29-authored-character-event-speaker-route.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Compile qualified say speakers through mod API 10 ([record](docs/changes/2026-12-29-authored-character-event-speaker-compile.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Verify the EUR actor and portrait boundaries for authored speakers ([record](docs/changes/2026-12-29-authored-character-event-speaker-boundary.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Validate API 10 event speakers with the Windows test executable ([record](docs/changes/2026-12-29-api10-windows-speakers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Preserve the draft race ability bank relocation ([record](docs/changes/2026-12-28-race-bank-relocation-draft.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Extend the European clan menu and dispatch lists ([record](docs/changes/2026-12-28-clan-roster-readers.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — Verify recruiting and paid dispatch at 27 clan members ([record](docs/changes/2026-12-28-clan-recruit-and-dispatch.json), [details](docs/changelog/2026-12.md))

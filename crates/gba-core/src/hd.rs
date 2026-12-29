@@ -105,10 +105,26 @@ struct Entry {
 #[derive(Default, Debug)]
 pub struct HdTiles {
     map: HashMap<u64, Entry>,
+    portraits: HashMap<u8, u32>,
     cells: u32,
 }
 
 impl HdTiles {
+    pub fn portrait_ids(&self) -> impl Iterator<Item = u8> + '_ {
+        self.portraits.keys().copied()
+    }
+
+    pub fn add_portrait(&mut self, id: u8) -> Option<u32> {
+        let count = (crate::rom_data::portrait_assets::WIDTH * crate::rom_data::portrait_assets::HEIGHT / 64) as u32;
+        if self.portraits.contains_key(&id) || self.cells + count > MOST_CELLS as u32 {
+            return None;
+        }
+        let first = self.cells;
+        self.portraits.insert(id, first);
+        self.cells += count;
+        Some(first)
+    }
+
     /// Number of cells, that is of pictures of tiles in the atlas.
     pub fn cells(&self) -> u32 {
         self.cells
@@ -177,6 +193,29 @@ fn stored(vram: &[u8], palette: &[u8], unit: usize, bank: usize, eight: bool) ->
     Some(out)
 }
 
+/// Read the native tile and palette referenced by a captured pixel source.
+pub fn source_colors(source: u32, vram: &[u8], palette: &[u8]) -> Option<Colors> {
+    if source >> 30 != 2 || palette.len() < 1024 {
+        return None;
+    }
+    let eight = source & (1 << 23) != 0;
+    let bank = (source >> 18 & 31) as usize;
+    let unit = (source >> 6 & 0xfff) as usize;
+    stored(vram, palette, unit, bank, eight)
+}
+
+/// An identified portrait pixel carries its image coordinates instead of a VRAM address.
+pub(crate) fn portrait_source(id: u8, x: usize, y: usize, hflip: bool) -> u32 {
+    let columns = crate::rom_data::portrait_assets::WIDTH / TILE;
+    let cell = y / TILE * columns + x / TILE;
+    3 << 30 | (hflip as u32) << 24 | u32::from(id) << 13
+        | (cell as u32) << 6 | ((y % TILE) as u32) << 3 | (x % TILE) as u32
+}
+
+pub fn portrait_id(source: u32) -> Option<u8> {
+    (source >> 30 == 3).then_some((source >> 13 & 127) as u8)
+}
+
 /// Turns the sources of each frame into values for the presenter.
 #[derive(Default)]
 pub struct Resolver {
@@ -199,9 +238,17 @@ impl Resolver {
                 continue;
             }
             found.pixels += 1;
+            if let Some(id) = portrait_id(source) {
+                if let Some(first) = tiles.portraits.get(&id) {
+                    let cell = first + (source >> 6 & 127);
+                    *pixel = 1 << 31 | (source >> 24 & 1) << MIRROR_SHIFT
+                        | cell << CELL_SHIFT | (source & 63);
+                    found.replaced += 1;
+                }
+                continue;
+            }
             let answer = *self.known.entry(source >> 6).or_insert_with(|| {
-                let (eight, bank, unit) = (source & 1 << 23 != 0, (source >> 18 & 31) as usize, (source >> 6 & 0xfff) as usize);
-                stored(vram, palette, unit, bank, eight)
+                source_colors(source, vram, palette)
                     .and_then(|colors| tiles.find(&colors))
                     .map_or(0, |entry| 1 << 31 | entry.cell << 2 | entry.flip as u32)
             });

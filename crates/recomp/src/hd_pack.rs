@@ -201,7 +201,7 @@ fn decode_rgba(bytes: &[u8]) -> Result<Rgba, String> {
 }
 
 /// The colors of each 8x8 cell of a game picture, row by row of cells.
-fn cells(picture: &Image) -> Vec<Colors> {
+pub(crate) fn cells(picture: &Image) -> Vec<Colors> {
     let colors: Vec<u16> = picture.colors.iter().map(|&color| nearest(color)).collect();
     let mut out = Vec::new();
     for cy in 0..picture.height / TILE {
@@ -357,13 +357,39 @@ fn center(variant: &WideVariant, native: &Image) -> Rgba {
     Rgba { width, height, pixels }
 }
 
+const PORTRAIT_ID_DIR: &str = "by-id/portraits/";
+
+fn id_portrait(folder: &Path, name: &str) -> Result<(u8, Rgba, usize), String> {
+    use gba_core::rom_data::portrait_assets::{COUNT, HEIGHT, WIDTH};
+    let stem = name.strip_prefix(PORTRAIT_ID_DIR).and_then(|name| name.strip_suffix(".png"));
+    let id = stem.and_then(|stem| {
+        let id = stem.parse::<u8>().ok()?;
+        (usize::from(id) < COUNT && stem == format!("{id:04}")).then_some(id)
+    }).ok_or_else(|| format!("Expected {PORTRAIT_ID_DIR}0000.png through {PORTRAIT_ID_DIR}{:04}.png", COUNT - 1))?;
+    let path = folder.join(FOLDER).join(name);
+    let hd = decode_rgba(&std::fs::read(&path).map_err(|error| error.to_string())?)?;
+    let scale = hd.width / WIDTH;
+    if !(1..=MOST_SCALE).contains(&scale) || hd.width != WIDTH * scale || hd.height != HEIGHT * scale {
+        return Err(format!("Expected {WIDTH}x{HEIGHT} scaled uniformly by an integer from 1 to {MOST_SCALE}"));
+    }
+    Ok((id, hd, scale))
+}
+
 /// Read the HD pictures of these mod folders. A later folder wins for a tile that two of them draw.
 /// Returns None when none has any, and the problems of the pictures that cannot be used.
 pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Option<HdPack>, Vec<String>) {
     let mut problems = Vec::new();
     let mut pairs = Vec::new();
+    let mut by_id = std::collections::BTreeMap::new();
     for folder in folders.iter().rev() {
         for name in pictures(folder) {
+            if name.starts_with("by-id/") {
+                match id_portrait(folder, &name) {
+                    Ok((id, hd, scale)) => { by_id.entry(id).or_insert((hd, scale)); }
+                    Err(problem) => problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display())),
+                }
+                continue;
+            }
             match pair(folder, &name, game) {
                 Ok(found) => pairs.push(found),
                 Err(problem) => problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display())),
@@ -376,26 +402,36 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
         let variant = &group.variants[0];
         pairs.push(Pair { native: native.clone(), hd: center(variant, native), scale: variant.scale });
     }
-    let Some(scale) = pairs.iter().map(|pair| pair.scale).max() else { return (None, problems) };
+    let Some(scale) = pairs.iter().map(|pair| pair.scale).chain(by_id.values().map(|(_, scale)| *scale)).max() else { return (None, problems) };
     let side = TILE * scale;
     let per_row = ATLAS_WIDTH / side;
     let mut tiles = HdTiles::default();
     let mut atlas: Vec<[u8; 4]> = Vec::new();
-    for pair in &pairs {
-        let columns = pair.native.width / TILE;
-        for (index, colors) in cells(&pair.native).iter().enumerate() {
-            let Some(cell) = tiles.add(colors) else { continue };
-            let (ax, ay) = (cell as usize % per_row * side, cell as usize / per_row * side);
-            if atlas.len() < (ay + side) * ATLAS_WIDTH {
-                atlas.resize((ay + side) * ATLAS_WIDTH, [0; 4]);
+    let mut write_cell = |cell: u32, image: &Rgba, image_scale: usize, index: usize, columns: usize| {
+        let (ax, ay) = (cell as usize % per_row * side, cell as usize / per_row * side);
+        if atlas.len() < (ay + side) * ATLAS_WIDTH {
+            atlas.resize((ay + side) * ATLAS_WIDTH, [0; 4]);
+        }
+        let (cx, cy) = (index % columns * TILE * image_scale, index / columns * TILE * image_scale);
+        for y in 0..side {
+            for x in 0..side {
+                let (sx, sy) = (cx + x * image_scale / scale, cy + y * image_scale / scale);
+                atlas[(ay + y) * ATLAS_WIDTH + ax + x] = image.pixels[sy * image.width + sx];
             }
-            let (cx, cy) = (index % columns * TILE * pair.scale, index / columns * TILE * pair.scale);
-            for y in 0..side {
-                for x in 0..side {
-                    // A picture with less detail than the others is enlarged.
-                    let (sx, sy) = (cx + x * pair.scale / scale, cy + y * pair.scale / scale);
-                    atlas[(ay + y) * ATLAS_WIDTH + ax + x] = pair.hd.pixels[sy * pair.hd.width + sx];
-                }
+        }
+    };
+    for pair in &pairs {
+        for (index, colors) in cells(&pair.native).iter().enumerate() {
+            if let Some(cell) = tiles.add(colors) {
+                write_cell(cell, &pair.hd, pair.scale, index, pair.native.width / TILE);
+            }
+        }
+    }
+    use gba_core::rom_data::portrait_assets::{HEIGHT, WIDTH};
+    for (&id, (hd, image_scale)) in &by_id {
+        if let Some(first) = tiles.add_portrait(id) {
+            for index in 0..WIDTH * HEIGHT / (TILE * TILE) {
+                write_cell(first + index as u32, hd, *image_scale, index, WIDTH / TILE);
             }
         }
     }
@@ -416,7 +452,7 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
         }
     }
     let wide = wide.into_iter().map(|(group, _)| group).collect();
-    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len(), wide, places };
+    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len() + by_id.len(), wide, places };
     (Some(pack), problems)
 }
 
@@ -438,6 +474,58 @@ mod tests {
         writer.write_image_data(&pixels.iter().flatten().copied().collect::<Vec<_>>()).unwrap();
         drop(writer);
         out
+    }
+
+    #[test]
+    #[ignore = "requires the private EUR ROM and school dialogue snapshot"]
+    fn european_portrait_by_id_uses_the_rendered_identity_and_mod_order() {
+        let lower = tempfile::tempdir().unwrap();
+        let higher = tempfile::tempdir().unwrap();
+        let folders = [lower.path().to_path_buf(), higher.path().to_path_buf()];
+        let colors = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+        for (folder, id, color) in [(0, 96, colors[0]), (0, 95, colors[1]), (1, 96, colors[2])] {
+            let directory = folders[folder].join(FOLDER).join(PORTRAIT_ID_DIR);
+            std::fs::create_dir_all(&directory).unwrap();
+            let mut pixels = vec![color; 128 * 208];
+            // Distinguish the two horizontal halves to check atlas coordinates.
+            for row in pixels.chunks_exact_mut(128) {
+                row[..64].fill([255; 4]);
+            }
+            std::fs::write(directory.join(format!("{id:04}.png")), png(128, 208, &pixels)).unwrap();
+        }
+        let (pack, errors) = load(&folders, &|_| panic!("direct portraits need no native PNG"));
+        assert!(errors.is_empty(), "{errors:?}");
+        let pack = pack.unwrap();
+        assert_eq!(pack.pictures, 2);
+        assert_eq!(pack.scale, 2);
+        crate::configure_headless_widescreen();
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let state = std::fs::read(std::env::var_os("FFTA_HD_PORTRAIT_STATE").unwrap()).unwrap();
+        let mut machine = gba_core::Machine::new(rom);
+        machine.bus.enable_hd(true);
+        assert!(machine.bus.set_hd_portraits(pack.tiles.portrait_ids()));
+        crate::save_state::load_bytes(&mut machine, &state).unwrap();
+        for frame in 0..322 {
+            machine.bus.keys = if frame < 300 && frame % 50 < 3 { 0x3fe } else { 0x3ff };
+            machine.run_frame(1_000_000);
+            assert!(machine.bus.frame_ready);
+        }
+
+        let mut values = Vec::new();
+        let sources = &machine.bus.hd_sources[..240 * 160];
+        let found = gba_core::hd::Resolver::default().resolve(
+            &pack.tiles, &machine.bus.vram, &machine.bus.palette, sources, &mut values,
+        );
+        assert!(found.replaced > 100, "expected the school dialogue portrait to be visible");
+        assert!(sources.iter().filter_map(|&source| gba_core::hd::portrait_id(source)).all(|id| id == 96));
+        assert!(values.iter().zip(sources).all(|(&value, &source)| value == 0 || gba_core::hd::portrait_id(source) == Some(96)));
+        let frame = vec![[0, 0, 0]; 240 * 160];
+        let composed = compose_cpu(&pack, &frame, 240, 160, &values, &[], &[], &[]);
+        assert!(composed.contains(&[0, 0, 255]));
+        assert!(composed.contains(&[255, 255, 255]));
+        assert!(!composed.contains(&[255, 0, 0]));
+        assert!(!composed.contains(&[0, 255, 0]));
+        println!("EUR portrait 0096 replaced {} pixels", found.replaced);
     }
 
     #[test]

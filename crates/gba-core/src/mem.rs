@@ -290,6 +290,9 @@ pub struct MemMap {
     /// pack asks for it; `enable_hd` allocates it.
     #[serde(skip)]
     pub hd_sources: Vec<u32>,
+    /// Host-selected portrait IDs for the exact EUR dialogue layout.
+    #[serde(skip)]
+    pub(crate) hd_portrait_ids: Vec<bool>,
     /// Beside each source, how a blend or a fade changed the pixel: see `crate::hd::effect`.
     #[serde(skip)]
     pub hd_effects: Vec<u32>,
@@ -376,9 +379,30 @@ pub const AUDIO_RATE_HZ: u32 = ((1u64 << 24) / AUDIO_SAMPLE_CYCLES) as u32;
 impl MemMap {
     /// Record the tile of each pixel from now on, for HD packs.
     pub fn enable_hd(&mut self, on: bool) {
+        if !on {
+            self.hd_portrait_ids.clear();
+        }
         self.hd_sources = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
         self.hd_effects = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
         self.hd_below = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
+    }
+
+    pub fn set_hd_portraits(&mut self, ids: impl Iterator<Item = u8>) -> bool {
+        let ids: Vec<_> = ids.collect();
+        self.hd_portrait_ids.clear();
+        if ids.is_empty() {
+            return true;
+        }
+        if crate::ffta_rom::digest(&self.rom) != crate::ffta_rom::EUROPE_SHA256 {
+            return false;
+        }
+        self.hd_portrait_ids.resize(crate::rom_data::portrait_assets::COUNT, false);
+        for id in ids {
+            if let Some(enabled) = self.hd_portrait_ids.get_mut(id as usize) {
+                *enabled = true;
+            }
+        }
+        true
     }
 
     pub(crate) fn validate_state(&self, current: &Self) -> Result<(), String> {
@@ -459,6 +483,7 @@ impl MemMap {
             zoom_scratch: Vec::new(),
             zoom_hd_scratch: Vec::new(),
             hd_sources: Vec::new(),
+            hd_portrait_ids: Vec::new(),
             hd_effects: Vec::new(),
             hd_below: Vec::new(),
             ffta_dialogue: Default::default(),
