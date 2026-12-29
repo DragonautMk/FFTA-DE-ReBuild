@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-SAVE-FIFTY-RELEASE partial; release point 1.
-- Last verified result: combined EUR Linux and Windows/Wine PASS, plus 42 Wine save regressions.
-- Remaining work: interactive restart, slot copy and restore on Wine and native Windows.
-- Errors or blockers: native Windows host unavailable.
-- Next action: run the desktop menu check with disposable saves on the release build.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-owned-save-regression record.
+- Task: RELEASE-150-PR5 partial. FFTA-DE-ReBuild PR 5 e78caf13; release base 442230c2.
+- Last verified result: isolated merge resolved generated changelogs. Focused, integrated, Chrome and source ZIP checks PASS in stage/target/validation/units/release150-pr5-*.
+- Remaining work: approve remote CI, pin and build the release commit, verify final packages.
+- Errors or blockers: GitHub CI action_required. No tag or publication.
+- Next action: use /tmp/ffta-pr5-validation/release-base. CHAR-SAVE-FIFTY-RELEASE remains partial.
+- References: RELEASE_WORKFLOW.md; PR 5.

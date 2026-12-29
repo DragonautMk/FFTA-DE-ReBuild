@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "source-package-tracked-files",
+  "title": "Exclude local FFTA2 data from source uploads",
+  "kind": "fixed",
+  "platforms": [
+    "Source packaging"
+  ],
+  "changes": [
+    "Build the source ZIP from tracked files and exclude DS images and the FFTA2 raw and converted output directories even if staged."
+  ],
+  "validation": [
+    "Synthetic source ZIP regression verifies the ZIP contains tracked tool source and excludes tracked DS images, staged raw data and local files."
+  ],
+  "limitations": [],
+  "files": [
+    "scripts/package_source.py",
+    "scripts/tests/test_package_source.py"
+  ],
+  "references": [
+    "docs/release_audit.md"
+  ]
+}

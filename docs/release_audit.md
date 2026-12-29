@@ -31,5 +31,6 @@ Date: 2026-10-12. This is a filesystem/source audit, not legal certification.
 
 Reproduce with scripts/audit_release.py and scripts/package_source.py.
 For manual GitHub uploads, extract target/github-upload/FFTARecomp-source.zip
-and upload its contents. Do not upload the working directory, build caches,
-downloaded toolchains or private saves by dragging them into the browser.
+and upload its contents. The source packager uses Git's tracked file list.
+It excludes Nintendo DS ROMs and the FFTA2 reader and converter output
+directories. Run it from a Git checkout.

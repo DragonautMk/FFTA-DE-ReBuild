@@ -1,4 +1,6 @@
 """Create the reviewed source-only set for a manual browser upload."""
+import os
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -6,13 +8,17 @@ root = Path(__file__).resolve().parents[1]
 dest = root / 'target/github-upload/FFTARecomp-source.zip'
 dest.parent.mkdir(parents=True, exist_ok=True)
 directories = {'.github', 'assets', 'crates', 'docs', 'Image', 'scripts', 'tools', 'Licenses'}
-suffixes = {'.exe', '.dll', '.so', '.dylib', '.gba', '.gb', '.gbc', '.sav', '.ffstate', '.bin', '.o', '.bak', '.log', '.input', '.ppm', '.asm', '.pyc'}
+suffixes = {'.exe', '.dll', '.so', '.dylib', '.gba', '.gb', '.gbc', '.nds', '.sav', '.ffstate', '.bin', '.o', '.bak', '.log', '.input', '.ppm', '.asm', '.pyc'}
 files = []
-for path in root.rglob('*'):
-    if not path.is_file():
+tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root)
+for name in set(filter(None, tracked.split(b'\0'))):
+    rel = Path(os.fsdecode(name))
+    path = root / rel
+    if path.is_symlink() or not path.is_file():
         continue
-    rel = path.relative_to(root)
     if any(part in {'.git', 'target', '__pycache__', 'toolchain', 'tcc', 'node_modules'} for part in rel.parts):
+        continue
+    if rel.parts[:3] in {('tools', 'ffta2', 'raw'), ('tools', 'ffta2', 'converted')}:
         continue
     if path.suffix.lower() in suffixes:
         continue
