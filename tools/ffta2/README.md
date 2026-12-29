@@ -102,12 +102,18 @@ keep everything else so that nothing is lost:
   frame: an animation only moves the texture spots. The picture shows frame 1.
   `alpha` below 31 is a half-transparent piece. `heights` are written like in `ffta-maps-1`, `-` where there is no
   panel: they are byte 0 of the 12-byte panels. The other bytes are kept as `panel_bytes`; after the
-  decompilation, byte 1 (one less on 603 panels, slopes or steps) is never read; byte 2 bits 2 to 5 move units
-  next to the panel in depth; bytes 4 to 7 are one 32-bit set of panel flags: bits 0, 2 and 3 off the field
-  (2 and 3 cannot be chosen), bits 1, 4 and 9 block movement by movement type, bit 6 (with 7 and 8) a slope,
-  bit 13 shading for a unit on it, bits 16 to 19 the ground some abilities need (the nearest to FFTA's ground
-  types), bit 31 (byte 7 = 128) no panel; bytes 8 and 9 sort the cursor and highlight in depth; bytes 3, 10
-  and 11 are never read. As in
+  decompilation, byte 1 is never read: it is the height, one less on exactly the 603 water panels (flag bit 1),
+  where wading units stand lower; byte 2 bits 2 to 5 move units next to the panel in depth; bytes 4 to 7 are
+  one 32-bit set of panel flags: bits 0, 2 and 3 off the field (2 and 3 cannot be chosen), bit 6 (with 7 and
+  8) a slope, bit 13 shading for a unit on it, bit 31 (byte 7 = 128) no panel, and the terrain below; bytes 8
+  and 9 sort the cursor and highlight in depth; bytes 3, 10 and 11 are 0 on every panel.
+  `terrain` gives each panel's terrain bits as letters, written like `heights` (`ffta2/maps.py` TERRAIN):
+  `w` water (bit 1: units whose `water` is cannot_enter stop, stands_in units wade 16 lower; Tsunami needs
+  it), `W` deep water (bit 4, always with `w`: only stands_on and floats_over units), `l` lava (bit 9, the
+  volcano maps: only floats_over units), and the ground the four Embrace abilities need: `n` natural (bit
+  16), `a` artificial (17), `g` grass (18), `d` earth (19). Panels are `ng` (grass), `nd` (soil, rock), `ad`
+  (paved) or have none (11 maps, e.g. 101 and the 6001 to 6003). The movement profile tested is unit property 0x45, likely `water`.
+  In the viewer, **Panels showing terrain** colours the panels by terrain on the map. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
   height `h` is at `(512 + 16(x - y), 256 - 8h + 8(x + y))` in map coordinates, where `position` is the
   picture's top left: the pieces of each panel start there. Map numbers are the game's (`3006` is Adventurer's Rest).

@@ -15,6 +15,16 @@ MAP_CTRL = 'map/rom/MapCtrl.bin'
 TEXTURE_WIDTH = 256
 PART_SIZE = 60
 PANEL_SIZE = 12
+# Panel flag bits that tell the terrain (after itsporkchopper's decompilation: Map_IsTileAllowedForMovementProfile,
+# Map_GetMovementSurfaceHeight, Ability_CheckTileRequirement): letter, bit, meaning. The movement profile they are
+# tested against is unit property 0x45, likely the job's `water`.
+TERRAIN = [('w', 1, 'water: units that cannot enter water stop; those that stand in it are drawn 16 lower; Tsunami needs it'),
+           ('W', 4, 'deep water (always with w): only units that stand on or float over water enter'),
+           ('l', 9, 'lava (the volcano maps): only units that float over water enter'),
+           ('n', 16, "natural ground: Nature's Embrace needs it"),
+           ('a', 17, "artificial ground: Artifice's Embrace needs it"),
+           ('g', 18, "grass: Life's Embrace needs it"),
+           ('d', 19, "earth: Earth's Embrace needs it")]
 NO_PANEL = 0x7fff
 
 
@@ -201,6 +211,18 @@ class Map:
     def heights(self):
         """Byte 0 of each panel, written like `heights` of ffta-maps-1: one row per line, - where there is no panel."""
         return rows(self.panel_grids().get('b00', []))
+
+    def terrain(self):
+        """The terrain of each panel from its flags (bytes 4 to 7), written like `heights`: letters of TERRAIN
+        in its order, - where there is no panel or no terrain flag."""
+        w, h = self.panel_size
+        cells = []
+        for panel in self.panels:
+            flags = struct.unpack_from('<I', panel, 4)[0]
+            cells.append('' if flags >> 31 else ''.join(c for c, bit, _ in TERRAIN if flags >> bit & 1))
+        grid = [cells[y * w:(y + 1) * w] for y in range(h)]
+        width = max([len(v) for row in grid for v in row] + [2])
+        return {'%02d' % y: ' '.join((v or '-').rjust(width) for v in row) for y, row in enumerate(grid)}
 
     def panel_grids(self):
         """One grid per byte of the 12-byte panels, as rows of numbers; bytes that are 0 everywhere are left out."""

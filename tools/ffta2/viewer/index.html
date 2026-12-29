@@ -172,7 +172,8 @@
           <label>Palette <select class="map-palette"></select></label>
           <label>Zoom <select class="map-zoom"><option value="fit" selected>fit</option><option>1</option><option>2</option><option>3</option></select></label>
           <label class="fftaonly"><input type="checkbox" class="map-front" checked> Front layer</label>
-          <label><input type="checkbox" class="map-grid" checked> Heights</label>
+          <label><input type="checkbox" class="map-grid" checked> Panels</label>
+          <label class="ffta2only">showing <select class="map-panel-label"><option value="height">heights</option><option value="terrain">terrain</option></select></label>
           <label>Grid at <input type="number" class="map-x" step="8" style="width:5em"> <input type="number" class="map-y" step="2" style="width:5em"></label>
         </div>
         <div class="row ffta2only map-layers">
@@ -350,6 +351,17 @@ function heightGrid(entry) {
   const rows = byNumber(entry.heights || {}).map(k => entry.heights[k].trim().split(/\s+/).map(v => v === '-' ? 0 : Number(v)));
   return { rows: rows.length ? rows : [[]], width: Math.max(0, ...rows.map(r => r.length)) };
 }
+
+// FFTA2 panel terrain (maps.json `terrain`, from the panel flags): letter -> name and colour.
+const TERRAIN = { w: ['water', '#3a7bd5'], W: ['deep water', '#1a3a8a'], l: ['lava', '#e0401a'], n: ['natural', ''], a: ['artificial', '#9a9aa8'], g: ['grass', '#4caf50'], d: ['earth', '#a0703a'] };
+function terrainGrid(entry) {
+  return byNumber(entry.terrain || {}).map(k => entry.terrain[k].trim().split(/\s+/).map(v => v === '-' ? '' : v));
+}
+function terrainColour(code) {
+  for (const c of ['l', 'W', 'w', 'g', 'a', 'd']) if (code.includes(c)) return TERRAIN[c][1];
+  return '';
+}
+const terrainName = code => code.split('').map(c => (TERRAIN[c] || [c])[0]).join(', ');
 
 const total = steps => steps.reduce((n, s) => n + (s.time || 1), 0);
 
@@ -733,7 +745,7 @@ class Pane {
       else if (this.textTable) this.drawText();
     });
     for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
-    for (const c of ['.map-palette', '.map-zoom', '.map-front', '.map-grid', '.map-x', '.map-y']) this.q(c).addEventListener('change', () => this.drawMap());
+    for (const c of ['.map-palette', '.map-zoom', '.map-front', '.map-grid', '.map-panel-label', '.map-x', '.map-y']) this.q(c).addEventListener('change', () => this.drawMap());
     this.q('.map').addEventListener('mousemove', e => this.hoverMap(e));
     this.q('.map').addEventListener('click', e => this.clickMap(e));
     for (const c of ['.map-layer', '.map-colour']) this.q(c).addEventListener('change', () => this.drawMap());
@@ -1796,12 +1808,14 @@ class Pane {
   }
 
   drawHeights() {
-    const e = this.maps[this.mapNumber], g = heightGrid(e);
+    const e = this.maps[this.mapNumber], g = heightGrid(e), terrain = terrainGrid(e);
     let html = '<table><tr><th></th>' + g.rows[0].map((_, x) => `<th>${x}</th>`).join('') + '</tr>';
     g.rows.forEach((row, y) => {
-      html += `<tr><th>${y}</th>` + row.map(h => h ? `<td style="background:hsl(${220 - h * 9},45%,${22 + h * 2}%)">${h}</td>` : '<td></td>').join('') + '</tr>';
+      html += `<tr><th>${y}</th>` + row.map((h, x) => { const code = (terrain[y] || [])[x] || '';
+        return h ? `<td style="background:hsl(${220 - h * 9},45%,${22 + h * 2}%)"${code ? ` title="${esc(terrainName(code))}"` : ''}>${h}${code.match(/[wWl]/) ? '<sup>' + esc(code.replace(/[nagd]/g, '')) + '</sup>' : ''}</td>` : '<td></td>'; }).join('') + '</tr>';
     });
-    this.q('.map-heights').innerHTML = html + '</table>';
+    const legend = e.terrain ? `<div class="info">terrain: ${Object.entries(TERRAIN).map(([c, [name, colour]]) => `<b${colour ? ` style="color:${colour}"` : ''}>${c}</b> ${name}`).join(', ')}; hover a height for its terrain</div>` : '';
+    this.q('.map-heights').innerHTML = html + '</table>' + legend;
   }
 
   drawMap() {
@@ -1818,14 +1832,17 @@ class Pane {
     else ctx.drawImage(paint(img.back, palette || []), 0, 0, c.width, c.height);
     if (img.front && this.q('.map-front').checked) ctx.drawImage(paint(img.front, img.front.palette || []), 0, 0, c.width, c.height);
     if (!this.q('.map-grid').checked) return;
-    const g = heightGrid(this.maps[this.mapNumber]), gx = Number(this.q('.map-x').value), gy = Number(this.q('.map-y').value);
+    const e = this.maps[this.mapNumber], g = heightGrid(e), gx = Number(this.q('.map-x').value), gy = Number(this.q('.map-y').value);
+    const terrain = this.ffta2 && this.q('.map-panel-label').value === 'terrain' ? terrainGrid(e) : null;
     ctx.font = `${8 * z}px monospace`; ctx.textAlign = 'center'; ctx.lineWidth = 1;
     g.rows.forEach((row, y) => row.forEach((h, x) => {
       if (!h) return;
-      const tx = (gx + 16 * (x - y)) * z, ty = (gy - 8 * h + 8 * (x + y)) * z;
+      const tx = (gx + 16 * (x - y)) * z, ty = (gy - 8 * h + 8 * (x + y)) * z, code = terrain ? (terrain[y] || [])[x] || '' : '';
       ctx.strokeStyle = 'rgba(255,80,80,0.9)';
-      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 16 * z, ty + 8 * z); ctx.lineTo(tx, ty + 16 * z); ctx.lineTo(tx - 16 * z, ty + 8 * z); ctx.closePath(); ctx.stroke();
-      ctx.fillStyle = '#ffe070'; ctx.fillText(h, tx, ty + 11 * z);
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 16 * z, ty + 8 * z); ctx.lineTo(tx, ty + 16 * z); ctx.lineTo(tx - 16 * z, ty + 8 * z); ctx.closePath();
+      if (terrain && terrainColour(code)) { ctx.globalAlpha = 0.55; ctx.fillStyle = terrainColour(code); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.stroke();
+      ctx.fillStyle = '#ffe070'; ctx.fillText(terrain ? code : h, tx, ty + 11 * z);
     }));
   }
 
@@ -2051,7 +2068,7 @@ setSplit(params.has('left') ? params.has('right') : remembered === '1');
   const item = params.get(side + '_item') || params.get('item');
   if (item) panes[i].table().picked = item;
   if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
-  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour', 'map-anim']) {
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-panel-label', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour', 'map-anim']) {
     const value = params.get(`${side}_${key}`) || params.get(key);
     if (!value) continue;
     const el = panes[i].q('.' + key);

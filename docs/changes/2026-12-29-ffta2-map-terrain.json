@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "ffta2-map-terrain",
+  "title": "FFTA2 tools: map panel terrain",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "maps.json gives each battle map a terrain grid from the panel flags (after itsporkchopper's decompilation): w water (bit 1), W deep water (bit 4), l lava (bit 9) and the grounds the Embrace abilities need, n natural, a artificial, g grass, d earth (bits 16 to 19). Panel byte 1 is the height, one less on exactly the water panels; bytes 3, 10 and 11 are 0 on every panel. The viewer's Maps can show panels by terrain (coloured, with letters) instead of heights, and the heights table names each panel's terrain."
+  ],
+  "validation": [
+    "Statistics over all 89 maps: byte 1 = height - 1 on the 603 panels with bit 1 and nowhere else; lava only on the volcano maps, deep water only with water; Fluorgis checked in headless Edge. New unit test; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "That the movement profile is the job's water field is inferred, not traced."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

@@ -170,7 +170,7 @@ def read_maps(rom, out, log):
         if maps.animation_bytes(game_map.animations) == game_map.sections.get('ANIM'):
             decoded.add('ANIM')
         entries[name] = {'number': ctrl['number'], 'size': [width, height], 'position': list(origin),
-                         'panels': list(game_map.panel_size), 'heights': game_map.heights(),
+                         'panels': list(game_map.panel_size), 'heights': game_map.heights(), 'terrain': game_map.terrain(),
                          'panel_bytes': {k: maps.rows(v) for k, v in grids.items() if k != 'b00'}}
         write_json(out / 'data' / 'maps' / (name + '.json'), {
             'schema': 'ffta2-map-1', 'number': ctrl['number'], 'control': ctrl, 'header': game_map.header.hex(),

@@ -161,6 +161,12 @@ class MapTest(unittest.TestCase):
         self.assertEqual(set(game_map.sections), {'PRTS', 'PANL', 'ANIM'})
         self.assertEqual(game_map.palettes[0][1], (255, 0, 0))
 
+    def test_terrain(self):
+        panels = bytes([3, 2, 0, 0]) + struct.pack('<I', 1 << 1 | 1 << 4 | 1 << 16 | 1 << 19) + bytes(4)
+        panels += bytes(4) + struct.pack('<I', 1 << 31) + bytes(4)
+        data = b'MapData '.ljust(32, b'\0') + section(b'PANL', bytes([2, 1, 0, 0]) + panels)
+        self.assertEqual(Map(data, bytes(256), [bytes(512)]).terrain(), {'00': 'wWnd    -'})
+
     def test_parts_are_drawn_from_back_to_front(self):
         # The file lists the parts from front to back: the piece without a panel, then panel (1, 1) at height 2,
         # then (0, 0). Drawn in reverse, the earlier covers the later.
