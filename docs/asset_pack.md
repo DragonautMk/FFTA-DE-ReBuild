@@ -1790,15 +1790,23 @@ recomp runc <rom> --state scene.ffstate --frames 1 --out shot.ppm --hd-identify 
 ```
 
 Coordinates start at `0,0` in the top-left corner. The `HD_TEXTURE` JSON line
-lists the matching export IDs, such as `graphics/portraits/0058.png`, and the
-exact `hd_path` for each matching palette variant. For a variant, copy its
-`template_png` beside your redraw. Run the query with the ROM and colors used
-to generate the template.
+lists the export IDs and the exact `hd_path` for each match. With the exact
+European ROM and its prepared dataset, the command can identify supported
+sprite sheets, battle map layers and world map layers before any HD pack is
+installed. Run without `--assets` to identify the original game. If the
+dataset has yet to be prepared, add `--rom-data` to the command.
 
-The query matches the visible tile against the template using its colors and
-mirrors. Shared tiles can return several IDs. Try another part of the picture
-to narrow the results. An empty list means the pixel had no matching tile,
-which is common for backdrop colors, text and unexported pictures.
+For a map animation's first picture, the direct ID ends in `_a1.png` and
+`template_png` points to the exported base layer. Save the redraw at the
+returned `hd_path` to replace only that animation picture.
+
+When the game source does not yield a direct ID, the query matches the
+visible tile against the template using its colors and mirrors. For a palette
+variant, copy its `template_png` beside your redraw. Shared tiles can return
+several IDs. An empty list is common for backdrop colors, text and unexported
+pictures. Run the query with the ROM and colors used to generate the template.
+After loading a snapshot, sprites receive direct IDs on the next recognized
+upload. Replay enough frames for the sprite to update.
 
 ## Change an event
 

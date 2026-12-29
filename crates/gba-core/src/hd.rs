@@ -6,7 +6,7 @@
 //! that drew them, among the cells of the pictures that mods bring, and gives
 //! for each pixel the cell of the atlas and the texel inside it. A tile drawn
 //! with another palette is another picture. Docs: docs/asset_pack.md#hd-pictures.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Size of a tile, in pixels of the game.
 pub const TILE: usize = 8;
@@ -41,7 +41,7 @@ pub enum MapLayer {
     WorldPatch(usize),
 }
 
-pub type MapLayers = HashMap<MapLayer, MapCells>;
+pub type MapLayers = BTreeMap<MapLayer, MapCells>;
 
 #[derive(Clone, Debug)]
 pub enum MapGuard {
@@ -98,7 +98,8 @@ pub struct SpriteFrameCells {
     pub id: u8,
 }
 
-pub type SpriteFrames = HashMap<u32, SpriteFrameCells>;
+pub type SpriteFrames = BTreeMap<u32, SpriteFrameCells>;
+const MAX_SPRITE_FRAME_TILES: u32 = 1024;
 
 /// Sprite frame atlas assignments and the last complete uploads to OBJ VRAM.
 #[derive(Default)]
@@ -136,8 +137,9 @@ impl SpriteUploads {
             return Some(frame.first);
         }
         // A partial transfer must belong to exactly one frame.
-        let mut candidates = self.frames.iter().filter_map(|(&start, frame)| {
-            let offset = src.checked_sub(start)?;
+        let earliest = src.saturating_sub(MAX_SPRITE_FRAME_TILES * 32);
+        let mut candidates = self.frames.range(earliest..=src).filter_map(|(&start, frame)| {
+            let offset = src - start;
             (offset % 32 == 0 && offset.checked_add(bytes)? <= frame.count * 32)
                 .then_some(frame.first + offset / 32)
         });
@@ -308,7 +310,7 @@ impl HdTiles {
     }
 
     pub fn add_sprite_frame(&mut self, source: u32, id: u8, count: u32) -> Option<u32> {
-        if count == 0 || count > 1024 || self.cells + count > MOST_CELLS as u32
+        if count == 0 || count > MAX_SPRITE_FRAME_TILES || self.cells + count > MOST_CELLS as u32
             || self.sprite_frames.contains_key(&source)
         {
             return None;

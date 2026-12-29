@@ -9,6 +9,7 @@
 /Installer/Android/
 /Installer/Licenses/
 *.gba
+*.nds
 *.sav
 # Custom cartridge titles contain private player metadata.
 SaveTitles/

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-identify-original-game",
+  "title": "Identify HD map and sprite IDs before installing a pack",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR replay"
+  ],
+  "changes": [
+    "Track original sprite and map sources in runc using the prepared EUR dataset and a metadata-only lookup table.",
+    "Bound upload candidates and active map variants to the relevant address range or map layer when indexing the complete catalog."
+  ],
+  "validation": [
+    "Managed hd-original-identify-6dxovpgx passed six template tests, eight HD pack tests, and two core upload tests. Original sprite IDs 0044 and 0048 and both battle and world layers were identified with pixel-identical native frames.",
+    "Managed hd-original-identify-cli-t4c1wd_b verified that runc loads the current published EUR dataset and outputs a direct world-map ID and replacement path with an unchanged native frame and no HD image."
+  ],
+  "limitations": [
+    "Selected EUR sprite upload and map paths; after snapshots, sprite tracking starts at the next recognized upload. Unresolved pixels keep color matching. Windows was not tested."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/recomp/src/hd_template.rs",
+    "crates/recomp/src/main.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

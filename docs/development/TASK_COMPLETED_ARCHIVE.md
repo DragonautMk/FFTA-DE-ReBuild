@@ -32272,3 +32272,17 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: distinct EUR animation pictures and both world map unlock patches resolve by ID. The sprite tracker follows whole tiles through partial DMA, EWRAM and BIOS HLE copies, and clears invalidated or ambiguous provenance.
 - Evidence: managed hd-additional-id-paths-_1m2p0ix and hd-sprite-ambiguous-partial-0nikhkiq PASS.
 - Limits: selected EUR data and controlled alternate copy tests. Relocated and indistinguishable map frames, other guest sprite uploads and native Windows remain open in ASSET_PIPELINE_TODO.md.
+
+### HD-ANIMATION-TEMPLATE-REFERENCE
+
+- Outcome: completed
+- Verified criteria: identify frame one with its direct replacement path and the base layer reference. Later pictures retain their own reference.
+- Evidence: managed hd-animation-template-reference-x8b24hrj PASS.
+- Limits: focused CLI mapping tests. Other HD criteria remain in ASSET_PIPELINE_TODO.md.
+
+### HD-ORIGINAL-IDENTIFY
+
+- Outcome: completed
+- Verified criteria: supported EUR sprite sheets and map layers can be identified directly using the prepared dataset with no pack installed. Tracked replays retain the original pixels.
+- Evidence: managed hd-original-identify-6dxovpgx and hd-original-identify-cli-t4c1wd_b PASS.
+- Limits: selected EUR source paths; Windows remains open in ASSET_PIPELINE_TODO.md.

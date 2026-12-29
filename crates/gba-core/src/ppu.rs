@@ -3065,16 +3065,15 @@ fn hd_map_source(mem: &MemMap, bg: usize) -> HdMapRow<'_> {
         row.origin = mem.ffta_stage.origins[plane].unwrap();
         MapLayer::Battle(id * 2 + back)
     };
-    let mut variants: Vec<_> = mem.hd_map_layers.iter().filter(|(key, cells)| {
-        let relevant = match (base, **key) {
-            (MapLayer::Battle(id), MapLayer::Motion(layer, _, _)) => id == layer,
-            (MapLayer::World(0), MapLayer::WorldPatch(_)) => true,
-            _ => false,
-        };
-        relevant && cells.active(&mem.vram)
-    }).collect();
-    variants.sort_unstable_by_key(|(key, _)| **key);
-    row.layers.extend(variants.into_iter().map(|(_, cells)| cells));
+    let variants = match base {
+        MapLayer::Battle(id) => Some(MapLayer::Motion(id, 0, 0)..=MapLayer::Motion(id, usize::MAX, usize::MAX)),
+        MapLayer::World(0) => Some(MapLayer::WorldPatch(0)..=MapLayer::WorldPatch(usize::MAX)),
+        _ => None,
+    };
+    if let Some(variants) = variants {
+        row.layers.extend(mem.hd_map_layers.range(variants)
+            .filter_map(|(_, cells)| cells.active(&mem.vram).then_some(cells)));
+    }
     row.layers.extend(mem.hd_map_layers.get(&base));
     row
 }

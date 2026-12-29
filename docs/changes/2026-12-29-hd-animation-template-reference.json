@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-animation-template-reference",
+  "title": "Point first HD map animation pictures at the exported base",
+  "kind": "fixed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Keep first-picture direct IDs and replacement paths while using the base layer as their template reference."
+  ],
+  "validation": [
+    "Managed hd-animation-template-reference-x8b24hrj passed the first-frame reference and mirrored palette lookup regressions."
+  ],
+  "limitations": [
+    "Focused CLI mapping tests. Identifying direct sprite and map IDs without an installed pack remains open."
+  ],
+  "files": [
+    "crates/recomp/src/hd_template.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

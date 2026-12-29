@@ -3568,6 +3568,17 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
     let mut m = make_machine(rom, bios.as_deref());
     let dataset = if use_rom_data { Some(rom_data::prepare_and_attach(&mut m, false)?) } else { None };
     assets::attach(&mut m, &asset_packs, dataset.as_deref(), false)?;
+    let mut original_ids = None;
+    if hd_identify.is_some() && asset_packs.is_empty()
+        && gba_core::ffta_rom::version(&m.bus.rom) == Some(gba_core::ffta_rom::Version::Europe)
+    {
+        let directory = dataset.clone().map(Ok)
+            .unwrap_or_else(|| rom_data::published_directory(&m.bus.rom));
+        match directory.and_then(|directory| hd_template::track_original_ids(&mut m.bus, &directory)) {
+            Ok(tiles) => original_ids = Some(tiles),
+            Err(error) => eprintln!("Direct HD identification unavailable: {error}"),
+        }
+    }
     if let Some(path) = sav {
         let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
         println!(
@@ -3837,11 +3848,13 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
             return Err(format!("Pixel {x},{y} is outside the {width}x{height} frame"));
         }
         let source = m.bus.hd_sources[y * width + x];
+        let pack = hd_pack::current();
+        let tiles = original_ids.as_ref().or_else(|| pack.as_ref().map(|pack| &pack.tiles));
         let matches = if let Some(id) = gba_core::hd::portrait_id(source) {
             vec![hd_template::TextureMatch::identified_portrait(id)]
-        } else if let Some(id) = hd_pack::current().and_then(|pack| pack.tiles.sprite_id(source)) {
+        } else if let Some(id) = tiles.and_then(|tiles| tiles.sprite_id(source)) {
             vec![hd_template::TextureMatch::identified_sprite(id)]
-        } else if let Some(layer) = hd_pack::current().and_then(|pack| pack.tiles.map_layer_id(source)) {
+        } else if let Some(layer) = tiles.and_then(|tiles| tiles.map_layer_id(source)) {
             vec![hd_template::TextureMatch::identified_map(layer)]
         } else {
             match gba_core::hd::source_colors(source, &m.bus.vram, &m.bus.palette) {

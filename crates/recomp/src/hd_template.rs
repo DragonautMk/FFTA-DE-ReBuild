@@ -54,7 +54,11 @@ impl TextureMatch {
             MapLayer::WorldPatch(_) => "graphics/world_map/ambervale.png".into(),
         };
         let hd_path = format!("hd/by-id/{}", export.strip_prefix("graphics/").unwrap());
-        Self { id: export.clone(), hd_path, template_png: export }
+        let template_png = match layer {
+            MapLayer::Motion(layer, _, 1) => layer_name(layer),
+            _ => export.clone(),
+        };
+        Self { id: export, hd_path, template_png }
     }
 
     pub(crate) fn identified_portrait(id: u8) -> Self {
@@ -73,6 +77,62 @@ impl TextureMatch {
             template_png: export,
         }
     }
+}
+
+/// Record native sprite and map identities without loading replacement pixels.
+pub(crate) fn track_original_ids(
+    bus: &mut gba_core::mem::MemMap,
+    directory: &Path,
+) -> Result<gba_core::hd::HdTiles, String> {
+    use gba_core::{ffta_rom, hd::{HdTiles, MapGuard, MapLayer}};
+
+    let dataset = Dataset::open(directory)?;
+    if crate::assets::hex(&dataset.rom_sha256) != ffta_rom::EUROPE_SHA256
+        || ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256
+    {
+        return Err("Direct HD identification requires the exact European ROM and matching dataset".into());
+    }
+
+    let mut tiles = HdTiles::default();
+    let sprites = dataset.sprites()?;
+    for id in sprites.sheets() {
+        let layout = sprites.sheet_layout(id).expect("exported sprite sheet");
+        for frame in layout.frames {
+            tiles.add_sprite_frame(frame.source, id as u8, frame.tiles.len() as u32);
+        }
+    }
+
+    let maps = dataset.map_pictures()?;
+    let columns = map_picture_assets::SIZE / gba_core::hd::TILE;
+    for layer in 0..maps.count() * 2 {
+        tiles.add_map_layer(MapLayer::Battle(layer), columns, &maps.hd_layer(layer)?, MapGuard::Static);
+    }
+    let mut pictures = BTreeSet::new();
+    for (layer, animation, picture) in maps.moving_layers()? {
+        pictures.insert((layer, animation, 1));
+        pictures.insert((layer, animation, picture));
+    }
+    for (layer, animation, picture) in pictures {
+        // Indistinguishable frames have no direct ID; the color lookup can still list them.
+        if let Ok((squares, guard)) = maps.hd_motion((layer, animation, picture)) {
+            tiles.add_map_layer(MapLayer::Motion(layer, animation, picture), columns, &squares, guard);
+        }
+    }
+
+    let world = dataset.world_pictures()?;
+    for layer in 0..2 {
+        if let Some(squares) = world.hd_layer(layer) {
+            let columns = world_map_picture_assets::HD_SIZE.0 / gba_core::hd::TILE;
+            tiles.add_map_layer(MapLayer::World(layer), columns, &squares, MapGuard::Static);
+        }
+        if let Some((width, _, squares, guard)) = world_map_picture_assets::Pictures::hd_patch(layer) {
+            tiles.add_map_layer(MapLayer::WorldPatch(layer), width / gba_core::hd::TILE, &squares, guard);
+        }
+    }
+    bus.set_hd_sprite_frames(tiles.sprite_frames());
+    bus.set_hd_map_layers(tiles.map_layers());
+    bus.enable_hd(true);
+    Ok(tiles)
 }
 
 /// Return every exported picture that contains the selected native tile, including mirrors.
@@ -514,6 +574,70 @@ you leave out shows the game picture.
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires the private EUR ROM, dataset and two gameplay snapshots"]
+    fn identifies_original_european_sprites_and_maps_without_a_pack() {
+        use gba_core::{hd::MapLayer, Machine};
+
+        crate::configure_headless_widescreen();
+        let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let directory = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+        let mut tracked = Machine::new(rom.clone());
+        let tiles = track_original_ids(&mut tracked.bus, Path::new(&directory)).unwrap();
+        let mut original = Machine::new(rom);
+
+        let state = fs::read(std::env::var_os("FFTA_HD_SPRITE_STATE").unwrap()).unwrap();
+        for machine in [&mut original, &mut tracked] {
+            crate::save_state::load_bytes(machine, &state).unwrap();
+            machine.bus.keys = 0x3ff;
+        }
+        let mut sprites = BTreeSet::new();
+        let mut maps = BTreeSet::new();
+        for _ in 0..45 {
+            original.run_frame(1_000_000);
+            tracked.run_frame(1_000_000);
+            assert!(tracked.bus.frame_ready);
+            assert_eq!(original.bus.framebuffer, tracked.bus.framebuffer);
+            for &source in &tracked.bus.hd_sources[..240 * 160] {
+                sprites.extend(tiles.sprite_id(source));
+                maps.extend(tiles.map_layer_id(source));
+            }
+        }
+        assert!(sprites.contains(&44) && sprites.contains(&48), "{sprites:?}");
+        assert!(maps.contains(&MapLayer::Battle(0)) && maps.contains(&MapLayer::Battle(1)), "{maps:?}");
+
+        let state = fs::read(std::env::var_os("FFTA_HD_WORLD_STATE").unwrap()).unwrap();
+        for machine in [&mut original, &mut tracked] {
+            crate::save_state::load_bytes(machine, &state).unwrap();
+            machine.bus.keys = 0x3ff;
+            machine.run_frame(1_000_000);
+        }
+        assert_eq!(original.bus.framebuffer, tracked.bus.framebuffer);
+        let world: BTreeSet<_> = tracked.bus.hd_sources[..240 * 160].iter()
+            .chain(&tracked.bus.hd_below[..240 * 160])
+            .filter_map(|&source| tiles.map_layer_id(source)).collect();
+        assert!(world.contains(&MapLayer::World(0)) && world.contains(&MapLayer::World(1)), "{world:?}");
+        assert!(tracked.bus.asset_pack().is_none());
+    }
+
+    #[test]
+    fn identifies_first_animation_picture_with_the_base_layer_reference() {
+        use gba_core::hd::MapLayer;
+
+        assert_eq!(
+            TextureMatch::identified_map(MapLayer::Motion(9, 0, 1)),
+            TextureMatch {
+                id: "graphics/maps/0004_back_a1.png".into(),
+                hd_path: "hd/by-id/maps/0004_back_a1.png".into(),
+                template_png: "graphics/maps/0004_back.png".into(),
+            },
+        );
+        assert_eq!(
+            TextureMatch::identified_map(MapLayer::Motion(9, 0, 2)).template_png,
+            "graphics/maps/0004_back_a2.png",
+        );
+    }
 
     #[test]
     fn identifies_shared_mirrored_tiles_and_points_to_the_palette_variant() {

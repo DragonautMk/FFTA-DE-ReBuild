@@ -342,6 +342,7 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Direct HD replacement by ID for static EUR battle and world map layers.
   - [x] Direct HD replacement by ID for distinct EUR animation pictures and for the Bervenia Palace and Ambervale world map patches.
   - [x] Track sprite sheet IDs through unambiguous partial DMA, EWRAM staging, and emulated BIOS `CpuSet` and `CpuFastSet` copies.
+  - [x] Identify supported map and sprite IDs by screen position on the original EUR game using the extracted dataset, before a replacement pack is installed.
   - [ ] Resolve animated pictures with indistinguishable or relocated uploads, and sprite uploads through the guest BIOS or other untraced copy routines.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
   - [x] CPU scaling fallback for the world and moved UI; composition tests and a software window with a synthetic pack passed under Wine.
