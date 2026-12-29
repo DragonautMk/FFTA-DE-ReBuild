@@ -358,7 +358,7 @@ class AbilitiesTest(unittest.TestCase):
 class JobsTest(unittest.TestCase):
     def test_jobs_both_ways(self):
         soldier = {'name': '', 'race': 'hume', 'gender': 'male', 'ability_set': 1, 'move': 4, 'jump': 2,
-                   'move_type': 'grounded', 'water': 'stands_in', 'evade': 100, 'resilience': 60, 'unarmed_attack': 18}
+                   'move_type': 'grounded', 'water': 'stands_in', 'evade': 100, 'status_hit_rate': 60, 'unarmed_attack': 18}
         for k, stat in enumerate(jobs.STATS):
             soldier['base_' + stat], soldier['growth_' + stat] = 50 + k, k
         soldier.update({'affinity_' + e: 'normal' for e in jobs.ELEMENTS})

@@ -112,7 +112,8 @@ keep everything else so that nothing is lost:
   it), `W` deep water (bit 4, always with `w`: only stands_on and floats_over units), `l` lava (bit 9, the
   volcano maps: only floats_over units), and the ground the four Embrace abilities need: `n` natural (bit
   16), `a` artificial (17), `g` grass (18), `d` earth (19). Panels are `ng` (grass), `nd` (soil, rock), `ad`
-  (paved) or have none (11 maps, e.g. 101 and the 6001 to 6003). The movement profile tested is unit property 0x45, likely `water`.
+  (paved) or have none (11 maps, e.g. 101 and the 6001 to 6003). The movement test switches on the unit's
+  `water` (battle-slot property 0x45: the job's, or an item's in its place).
   In the viewer, **Panels showing terrain** colours the panels by terrain on the map. As in
   FFTA, a panel is a 32x16 rhombus and a height step is 8 pixels; the top corner of panel `x`, `y` at
   height `h` is at `(512 + 16(x - y), 256 - 8h + 8(x + y))` in map coordinates, where `position` is the
@@ -259,6 +260,12 @@ keep everything else so that nothing is lost:
     menu layout `World_gra` (textures `Map_under` and `World_gra`). All route files are packed back unchanged.
   - **Statuses.** 73 statuses (sysdata 21, `strings/12`), and per ability effect and per reaction the statuses
     it works with, removes or ends (sysdata 20).
+- **Battle programs.** Fields the game's code does not read were looked for in all 116 battle programs
+  (ScriptVm `.sbn`, after the decompilation's tools): the job's `status_hit_rate` (was `resilience`) is the
+  base chance of a status effect landing, read by `battle/calc/h_calc.sbn`; the ability flag
+  `usable_when_controlled` (was `counterable`) lets a controlled monster use the ability; `coverable` is Cover;
+  the job's `water` is what the map's movement test uses. Job bytes `x2a` to `x2c`, `x2f`, `x34` and ability
+  `x04` are read by nothing.
 - **Checked against a FAQ.** Prices and equipment stats, loot ranks (`rank` = stars + 2), the abilities items
   teach, MP, range and `area` (panels hit: 1, 5, 13), AP to master (`max_ap` x 10), Blue Magick
   (`blue_magick` points to the Blue Mage ability learned from a monster ability), element affinities, races

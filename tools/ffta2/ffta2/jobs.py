@@ -45,13 +45,13 @@ def job(data, n, names):
     (portrait, enemy_portrait, sprite, alternate, enemy_sprite, enemy_alternate, palette, enemy_palette, race,
      move_type, water, move, jump) = v[:13]
     stats, affinity = v[13:27], v[27:35]
-    (evade, x2a, x2b, x2c, resilience, ability_set, x2f, unarmed, x31, x32, gender) = v[35:46]
+    (evade, x2a, x2b, x2c, status_hit_rate, ability_set, x2f, unarmed, x31, x32, gender) = v[35:46]
     x34_3b = v[46:54]
     x3c, x3d, x3e, top, enemy_top, requirement, flags, equip = v[54:62]
     out = {'name': names[n] if n < len(names) else '', 'race': abilities.term('race', race),
            'gender': _named(GENDERS, gender), 'ability_set': ability_set, 'move': move, 'jump': jump,
            'move_type': _named(MOVE_TYPES, move_type), 'water': _named(WATER, water), 'evade': evade,
-           'resilience': resilience, 'unarmed_attack': unarmed}
+           'status_hit_rate': status_hit_rate, 'unarmed_attack': unarmed}
     for k, stat in enumerate(STATS):
         out['base_' + stat] = stats[2 * k]
     for k, stat in enumerate(STATS):
@@ -86,7 +86,7 @@ def pack_job(item):
         item['enemy_alternate_sprite'], item['palette'], item['enemy_palette'], abilities.number('race', item['race']),
         _number(MOVE_TYPES, item['move_type']), _number(WATER, item['water']), item['move'], item['jump'], *stats,
         *(_number(AFFINITY, item['affinity_' + e]) for e in ELEMENTS), item['evade'], x[0], x[1], x[2],
-        item['resilience'], item['ability_set'], x[3], item['unarmed_attack'], x[4], x[5],
+        item['status_hit_rate'], item['ability_set'], x[3], item['unarmed_attack'], x[4], x[5],
         _number(GENDERS, item['gender']), *x[6:14], x[14], x[15], x[16], item['top_sprite'], item['enemy_top_sprite'],
         item['job_requirement'], flags, mask.to_bytes(5, 'little'))
 

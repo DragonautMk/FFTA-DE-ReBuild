@@ -17,7 +17,7 @@ PART_SIZE = 60
 PANEL_SIZE = 12
 # Panel flag bits that tell the terrain (after itsporkchopper's decompilation: Map_IsTileAllowedForMovementProfile,
 # Map_GetMovementSurfaceHeight, Ability_CheckTileRequirement): letter, bit, meaning. The movement profile they are
-# tested against is unit property 0x45, likely the job's `water`.
+# tested against is battle-slot property 0x45, the job's `water` (or an item's in its place).
 TERRAIN = [('w', 1, 'water: units that cannot enter water stop; those that stand in it are drawn 16 lower; Tsunami needs it'),
            ('W', 4, 'deep water (always with w): only units that stand on or float over water enter'),
            ('l', 9, 'lava (the volcano maps): only units that float over water enter'),
