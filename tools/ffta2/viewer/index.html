@@ -64,6 +64,20 @@
   .item-detail table.units td { padding: 1px 6px; border-bottom: 1px solid #30333b; vertical-align: top; text-align: left; }
   .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
   .report { margin: 6px 0 10px; }
+  .wm { position: relative; }
+  .wm .clip { position: absolute; left: 0; top: 0; overflow: hidden; }
+  .wm img { position: absolute; image-rendering: pixelated; }
+  .wm img.hidden { opacity: .55; outline: 1px dashed #ffd76a; }
+  .wm svg { position: absolute; left: 0; top: 0; }
+  .wm polyline { fill: none; stroke: #ffd76a; stroke-width: 2; }
+  .wm polyline.ship { stroke: #6ad0ff; stroke-dasharray: 6 4; }
+  .wm g { cursor: pointer; }
+  .wm circle { fill: #e04040; stroke: #000; stroke-width: 1; }
+  .wm g.exit circle { fill: #4080e0; }
+  .wm g.hid circle { fill: #a0a0a0; }
+  .wm g.picked circle { fill: #fff; stroke: #e04040; stroke-width: 3; }
+  .wm text { fill: #fff; font-size: 12px; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .wm g.picked text { fill: #ffd76a; font-weight: bold; }
   .report .grid { display: grid; grid-template-columns: repeat(20, 22px); gap: 2px; width: max-content; }
   .report .cell, .report .legend i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff8; cursor: pointer; }
   .report .sides { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
@@ -97,6 +111,7 @@
   .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
   .item-table.faces img { width: auto; height: 36px; }
   .item-detail img.icon.face { width: auto; height: 96px; }
+  .item-detail img.place { image-rendering: pixelated; width: 96px; height: 144px; }
 </style>
 </head>
 <body>
@@ -1167,7 +1182,7 @@ class Pane {
     return `${k('flag')} ${flag}${name ? ' ' + name : ''}${this.flagSetters(flag)}${setters.length ? ` ${k('written by')} ${setters.join(', ')}` : ''}`;
   }
 
-  otherDetail(kind, n, r, texts) {
+  async otherDetail(kind, n, r, texts) {
     const out = {}, o = this.others, k = s => `<span class="k">${s}</span>`, num = Number(n);
     const list = (xs, none = 'none') => xs.length ? xs.join('<br>') : k(none);
     if (kind === 'laws') {
@@ -1186,6 +1201,15 @@ class Pane {
       }
     } else if (kind === 'areas') {
       const locations = o.worldmap.locations, a = this.auctionArea(n);
+      if (r.routes) {
+        out.map = await this.areaMap(n);
+        out.routes = list(r.routes.routes.map(x => x.ends.map(e => this.goto('locations', r.first_node + e)).join(' — ')));
+        out.map_size = `${r.map_size.join(' × ')} ${k('pixels of the 256 × 256 picture that are used')}`;
+      }
+      if (r.world_position) {
+        const routes = o.worldmap.world_routes.filter(x => x.ends.includes(num - 1)).map(x => x.ends.find(e => e !== num - 1) + 1);
+        out.world_position = `${r.world_position.join(', ')} ${k('next to')} ${routes.map(x => this.goto('areas', x)).join(', ')}`;
+      }
       out.locations = list(byNumber(locations).filter(l => locations[l].area === num).map(l => this.goto('locations', l)));
       out.reached_by = list(byNumber(locations).filter(l => locations[l].exit_to_area === num).map(l => this.goto('locations', l)));
       if (a && a.lot && a.lot.items.some(x => x)) {
@@ -1201,7 +1225,16 @@ class Pane {
       if (house) out.auction_house = `${k('lots')} ${house.lots.filter(x => x).map(x => this.goto('areas', x)).join(', ')}<br>${k('prize for all lots')} ${house.prize.items.map(i => this.goto('items', i)).join(', ')}`
         + `<br>${k('from story point')} ${house.progress}, ${k('entry')} ${house.entry_fee_cp} CP, ${k('bidders')} ${house.bidders}–${house.bidder_limit}`;
     } else if (kind === 'locations') {
+      out.picture = `<img class="place" src="${await this.pictureUrl(`graphics/worldmap/location_${pad4(n)}.png`)}" alt="">`;
       if (r.area) out.area = this.goto('areas', r.area);
+      if (r.connects_to) out.connects_to = list(r.connects_to.map(x => { const l = o.worldmap.locations[pad4(x)];
+        return this.goto('locations', x) + (l && l.exit_to_area ? ` ${k('→')} ${this.goto('areas', l.exit_to_area)}` : ''); }));
+      if (r.exit_to_area) {
+        const other = o.worldmap.locations, back = byNumber(other).filter(x => other[x].area === r.exit_to_area && other[x].exit_to_area === r.area);
+        if (back.length) out.leads_to = back.map(x => this.goto('locations', x)).join(', ') + ` ${k('in')} ${this.goto('areas', r.exit_to_area)}`;
+      }
+      if (r.hidden_picture) out.hidden_picture = `${r.hidden_picture.join(', ')} ${k('x, y, width, height in the area\'s picture')}`;
+      if (r.area) out.map = await this.areaMap(r.area, n);
       if (r.exit_to_area) out.exit_to_area = this.goto('areas', r.exit_to_area);
       const unlocks = [1, 2].filter(i => r[`unlock_${i}_marker`]).map(i => `${k('then')} ${r[`unlock_${i}_marker`]} ${k(r[`unlock_${i}_index`] ? `when counter ${r[`unlock_${i}_index`]} = ${r[`unlock_${i}_value`]}` : `from story point ${r[`unlock_${i}_story_progress`]}`)}`);
       out.marker = `${r.marker} ${unlocks.join(' ')}`;
@@ -1243,6 +1276,41 @@ class Pane {
     return out;
   }
 
+  async pictureUrl(path) {
+    if (!this.icons.has(path)) this.icons.set(path, this.folder.get(path).then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : ''));
+    return this.icons.get(path);
+  }
+
+  // The world map (World_gra layout 0) twice its size, with the routes between the areas and the ship's line.
+  async worldMap(pickedArea) {
+    const w = this.others.worldmap, s = 2, areas = w.areas, url = await this.pictureUrl(w.world_map);
+    const line = (path, cls = '') => `<polyline${cls ? ` class="${cls}"` : ''} points="${path.map(([x, y]) => `${x * s},${y * s}`).join(' ')}"/>`;
+    const dots = byNumber(areas).filter(a => areas[a].world_position).map(a => { const [x, y] = areas[a].world_position;
+      return `<g class="${Number(a) === Number(pickedArea) ? 'picked' : ''}" data-kind="areas" data-goto="${a}"><title>${esc(this.otherName('areas', a))} #${Number(a)}</title>`
+        + `<circle cx="${x * s}" cy="${y * s}" r="5"/><text x="${x * s + 7}" y="${y * s + 4}">${esc(this.otherName('areas', a))}</text></g>`; }).join('');
+    return `<div class="wm" style="width:${408 * s + 120}px;height:${300 * s}px"><img src="${url}" style="left:0;top:0;width:${408 * s}px;height:${300 * s}px">`
+      + `<svg width="${408 * s + 120}" height="${300 * s}">${w.world_routes.map(r => line(r.path)).join('')}${w.ship_line.routes.map(r => line(r.path, 'ship')).join('')}${dots}</svg></div>`;
+  }
+
+  // An area's map three times its size: its picture, the pieces of its hidden places (dashed), routes and places.
+  async areaMap(a, pickedLocation) {
+    const w = this.others.worldmap, area = w.areas[pad4(a)], s = 3;
+    if (!area || !area.routes) return '';
+    const places = w.locations, [mw, mh] = area.map_size, nodes = area.routes.points.map((p, i) => [area.first_node + i, p]);
+    const url = await this.pictureUrl(`graphics/worldmap/area_${String(Number(a)).padStart(2, '0')}.png`);
+    const hidden = await Promise.all(nodes.filter(([n]) => places[pad4(n)].hidden_picture).map(async ([n]) => { const [x, y, pw, ph] = places[pad4(n)].hidden_picture;
+      return `<img class="hidden" src="${await this.pictureUrl(`graphics/worldmap/hidden_${pad4(n)}.png`)}" style="left:${x * s}px;top:${y * s}px;width:${pw * s}px;height:${ph * s}px" title="${esc(this.otherName('locations', n))}: shown once flag ${106 + n} is set">`; }));
+    const routes = area.routes.routes.map(r => `<polyline points="${r.path.map(([x, y]) => `${x * s},${y * s}`).join(' ')}"/>`).join('');
+    const dots = nodes.map(([n, [x, y]]) => { const l = places[pad4(n)], name = this.otherName('locations', n) + (l.exit_to_area ? ` → ${this.otherName('areas', l.exit_to_area)}` : '');
+      const label = l.exit_to_area ? `→ ${this.otherName('areas', l.exit_to_area)}` : this.otherName('locations', n);
+      const cls = [n === Number(pickedLocation) ? 'picked' : '', l.hidden ? 'hid' : '', l.exit_to_area ? 'exit' : ''].filter(c => c).join(' ');
+      return `<g class="${cls}" data-kind="locations" data-goto="${pad4(n)}"><title>${esc(name)} #${n}</title><circle cx="${x * s}" cy="${y * s}" r="6"/>`
+        + `<text x="${x * s}" y="${y * s - 10}" text-anchor="middle">${esc(label)}</text></g>`; }).join('');
+    return `<div class="wm" style="width:${mw * s + 200}px;height:${mh * s + 26}px"><div class="clip" style="top:16px;width:${mw * s}px;height:${mh * s}px">`
+      + `<img src="${url}" style="left:0;top:0;width:${256 * s}px;height:${256 * s}px">${hidden.join('')}</div>`
+      + `<svg width="${mw * s + 200}" height="${mh * s + 26}"><g transform="translate(0 16)">${routes}${dots}</g></svg></div>`;
+  }
+
   // Above the table of some kinds: what belongs to the kind as a whole.
   drawOthersReport(box) {
     const o = this.others || {}, k = s => `<span class="k">${s}</span>`, item = i => i ? this.goto('items', i) : '';
@@ -1267,8 +1335,17 @@ class Pane {
     if (this.kind === 'titles' && o.clan && o.clan.new_game_answers) html = block('Answers of a new game', 'The three questions at the start: per set of answers (each 0 to 2), what is added to the clan talents and which save flags are set (sysdata 44).',
       ['answers', ...TALENTS, 'flags'], byNumber(o.clan.new_game_answers).map(n => { const a = o.clan.new_game_answers[n];
         return [String(a.answers).padStart(3, '0').split('').join('-'), ...TALENTS.map(t => a[t]), a.flags.join(', ')]; }));
+    const map = (this.kind === 'areas' || this.kind === 'locations') && o.worldmap && o.worldmap.world_map;
+    if (map) html = `<details class="commands world"${this.worldOpen === false ? '' : ' open'}><summary>World map</summary><p class="k">The map of the world `
+      + `(menu layout World_gra), with the routes between the areas (worldmap/World.bin) and the ship's line (ship_line.bin, dashed). Click an area to open it.</p><div class="map"></div></details>` + html;
     box.innerHTML = html;
-    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto));
+    const bind = el => { for (const a of el.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto)); };
+    bind(box);
+    if (!map) return;
+    const details = box.querySelector('details.world'), picked = this.table().picked, records = otherRecords(o, this.kind);
+    details.addEventListener('toggle', () => { this.worldOpen = details.open; });
+    const area = this.kind === 'areas' ? picked : picked && records[picked] && records[picked].area;
+    this.worldMap(area).then(h => { const el = box.querySelector('details.world .map'); if (el) { el.innerHTML = h; bind(el); } });
   }
 
   // Where an item turns up in the bazaar, the auctions and the law rewards (FFTA2).

@@ -593,6 +593,22 @@ class OthersTest(unittest.TestCase):
         self.assertEqual((effects[0]['works_on'], effects[0]['removes'], reactions[822]['clears']), ([1], [0], [0]))
         self.assertEqual(statuses.pack_bits(effects, reactions), bits)
 
+    def test_worldmap_routes_and_pictures(self):
+        routes = struct.pack('<ii', 3, 2) + struct.pack('<6h', 10, 20, 30, 40, 50, 60) + struct.pack('<8h', 0, 1, 0, 1, 1, 2, 2, 4)
+        routes += struct.pack('<10h', 10, 20, 30, 40, 30, 40, 40, 50, 50, 60)
+        found = worldmap.read_routes(routes)
+        self.assertEqual(found['routes'][1], {'ends': [1, 2], 'path': [[30, 40], [40, 50], [50, 60]]})
+        self.assertEqual(worldmap.pack_routes(found), routes)
+        hidden = struct.pack('<4h', 3, 5, 1, 2) + bytes([0x21, 0x43])
+        self.assertEqual(worldmap.read_hidden_picture(hidden), (6, 5, 2, 2, bytes([1, 2, 3, 4])))
+        self.assertIsNone(worldmap.read_hidden_picture(hidden + b'\0'))
+        tex = struct.pack('<hhbBhi', 2, 2, 1, 0, 4, 2) + bytes(4) + bytes([0x10, 0x00]) + struct.pack('<2H', 0, 31)
+        self.assertEqual(worldmap.read_area_picture(tex), (2, 2, bytes([0, 1, 0, 0]), [(0, 0, 0), (255, 0, 0)]))
+        record = struct.pack('<HHII', 32, 48, 0, 0x600) + bytes(4) + bytes([7] * 0x600) + struct.pack('<256H', *([0] * 7 + [0x7c00] + [0] * 248))
+        width, height, pixels, colors = worldmap.read_node_pictures(record)[0]
+        self.assertEqual((width, height, pixels[0], colors[7]), (32, 48, 7, (0, 0, 255)))
+        self.assertTrue(png.rgba(1, 1, b'\1\2\3\4').startswith(b'\x89PNG'))
+
 
 if __name__ == '__main__':
     unittest.main()

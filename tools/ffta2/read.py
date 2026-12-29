@@ -40,7 +40,10 @@ The output keeps the original sizes and colours of FFTA2 and is laid out like `r
     raw/data/auction.json            schema ffta2-auction-1: areas, houses, bidders, milestones of the auctions
     raw/data/notices.json            schema ffta2-notices-1: when each rumor and notice of the pubs is offered
     raw/data/clan.json               schema ffta2-clan-1: clan privileges and titles, the answers of a new game
-    raw/data/worldmap.json           schema ffta2-worldmap-1: the areas and locations of the world map
+    raw/data/worldmap.json           schema ffta2-worldmap-1: the areas and locations of the world map, the routes
+                                     between them
+    raw/graphics/worldmap/           world.png, area_NN.png (each area's map), location_NNNN.png (a place's picture),
+                                     hidden_NNNN.png (put into the area's map when a hidden place is shown)
     raw/data/statuses.json           schema ffta2-statuses-1: statuses; which statuses effects and reactions work with
     raw/data/fields.json             schema ffta2-fields-1: a copy of ffta2/fields.json, what is known and guessed
                                      about the fields whose meaning is not sure
@@ -463,10 +466,51 @@ def read_others(rom, out, log):
     for n, m in missions.read_missions(sysdata).items():
         if m['type']:
             at.setdefault(m['location'], []).append(n)
+    archive, pictures = rom.archive, out / 'graphics' / 'worldmap'
+    pictures.mkdir(parents=True, exist_ok=True)
+    width, height, rgba = worldmap.world_picture(archive)
+    (pictures / 'world.png').write_bytes(png.rgba(width, height, rgba))
+    world, ship = (worldmap.read_routes(archive.get(f)) for f in (worldmap.WORLD_ROUTES, worldmap.SHIP_LINE))
+    lossless = lossless and worldmap.pack_routes(world) == archive.get(worldmap.WORLD_ROUTES) and worldmap.pack_routes(
+        ship) == archive.get(worldmap.SHIP_LINE)
+    for i, point in enumerate(world['points']):
+        areas[i + 1]['world_position'] = point
+    links = {n: [] for n in locations}
+    for a in range(1, len(worldmap.AREA_FILES)):
+        data = archive.get(worldmap.area_routes_file(a))
+        routes = worldmap.read_routes(data)
+        lossless = lossless and worldmap.pack_routes(routes) == data
+        first = areas[a]['first_node']
+        areas[a]['routes'] = routes
+        for i, point in enumerate(routes['points']):
+            locations[first + i]['position'] = point
+        for r in routes['routes']:
+            x, y = (first + e for e in r['ends'])
+            links[x].append(y)
+            links[y].append(x)
+        width, height, pixels, colors = worldmap.read_area_picture(archive.get(worldmap.area_picture_file(a)))
+        (pictures / ('area_%02d.png' % a)).write_bytes(png.indexed(width, height, pixels, colors))
+        used = [i for i, v in enumerate(pixels) if v]
+        areas[a]['map_size'] = [max(i % width for i in used) + 1, max(i // width for i in used) + 1]
+    hidden = 0
+    for n, v in locations.items():
+        piece = worldmap.read_hidden_picture(archive.get(worldmap.hidden_picture_file(n))) if v['hidden'] else None
+        if piece:
+            x, y, width, height, pixels = piece
+            v['hidden_picture'] = [x, y, width, height]
+            colors = worldmap.read_area_picture(archive.get(worldmap.area_picture_file(v['area'])))[3]
+            (pictures / ('hidden_%04d.png' % n)).write_bytes(png.indexed(width, height, pixels, colors))
+            hidden += 1
+    node_pictures = worldmap.read_node_pictures(archive.get(worldmap.NODE_PICTURES))
+    for n, (width, height, pixels, colors) in enumerate(node_pictures):
+        (pictures / ('location_%04d.png' % n)).write_bytes(png.indexed(width, height, pixels, colors))
     write_json(out / 'data' / 'worldmap.json', {
         'schema': 'ffta2-worldmap-1', 'area_names': 'text/<lang>/strings/04.json', 'location_names': 'text/<lang>/strings/05.json',
+        'world_map': 'graphics/worldmap/world.png', 'area_maps': 'graphics/worldmap/area_NN.png',
+        'location_pictures': 'graphics/worldmap/location_NNNN.png', 'hidden_pictures': 'graphics/worldmap/hidden_NNNN.png',
+        'world_routes': world['routes'], 'ship_line': ship,
         'areas': {'%04d' % n: v for n, v in areas.items()},
-        'locations': {'%04d' % n: dict(v, missions=at.get(n, [])) for n, v in locations.items()}})
+        'locations': {'%04d' % n: dict(v, missions=at.get(n, []), connects_to=sorted(links[n])) for n, v in locations.items()}})
 
     found_statuses = statuses.read_statuses(sysdata[statuses.STATUS_FILE], table(statuses.NAME_TABLE))
     effects, reactions = statuses.read_bits(sysdata[statuses.BITS_FILE])
@@ -479,7 +523,8 @@ def read_others(rom, out, log):
     counts = {'laws': len(found_laws), 'recipes': len(recipes), 'bazaar_groups': len(groups),
               'auction_houses': sum(1 for h in auctions['houses'].values() if h['area']),
               'rumors': len(rumors), 'notices': len(found_notices), 'privileges': len(privileges), 'titles': len(titles),
-              'areas': len(areas), 'locations': len(locations), 'statuses': len(found_statuses)}
+              'areas': len(areas), 'locations': len(locations), 'map_pictures': 1 + 20 + hidden + len(node_pictures),
+              'statuses': len(found_statuses)}
     log('others: %s%s' % (', '.join('%d %s' % (v, k.replace('_', ' ')) for k, v in counts.items()),
                           '' if lossless else ', NOT LOSSLESS'))
     return dict(counts, lossless=lossless)

@@ -188,7 +188,10 @@
     "last_node": "Sure: the last location of the area.",
     "weather_chance": "Sure (decomp: efxChancePercent): the chance in percent each day of the area's effect.",
     "weather": "Decomp: efxChoice: the effect (1 to 3) shown on days the chance hits, likely weather; 0: none.",
-    "landmass": "Decomp: jumpGroup bits: 1 the west (areas 1 to 9, 15, 16), 2 the east (10 to 14, 17 to 19), 4 Zellea: likely the landmasses, joined by the aerodromes."
+    "landmass": "Decomp: jumpGroup bits: 1 the west (areas 1 to 9, 15, 16), 2 the east (10 to 14, 17 to 19), 4 Zellea: likely the landmasses, joined by the aerodromes.",
+    "world_position": "Sure: the area's point on the world map (worldmap/World.bin point N - 1, in pixels of graphics/worldmap/world.png); the world routes join these points.",
+    "routes": "Sure: worldmap/AREA_NN_<name>.bin: one point per location (first_node + N) and the routes between them, each with the path the clan walks (WorldMap_FindRoute, WorldMap_TravelAreaRoute).",
+    "map_size": "Sure: the used part (width, height) of the area's 256 x 256 picture, graphics/worldmap/area_NN.png; written by the reader."
   },
   "locations": {
     "x02": "1 to 5 on locations 2 to 6 only (the first area); nothing known reads it: maybe an order for the start of the game.",
@@ -200,7 +203,10 @@
     "hidden": "Sure (decomp: hiddenNode): the location shows once save flag 106 + N is set; missions there need that flag.",
     "menu": "Sure (decomp: WorldMap_RunNodeMenu): what a settlement offers. bit_4 is only on Lezaford's Cottage and bit_5 only on the Waterside Hut; what they open is not known.",
     "area": "Not in the ROM: the area whose locations include this one.",
-    "missions": "Not in the ROM: the missions at this location."
+    "missions": "Not in the ROM: the missions at this location.",
+    "position": "Sure: the place on its area's map, in pixels of area_NN.png (the area's routes file).",
+    "connects_to": "Sure: the locations a route of the area joins to this one; written by the reader. An exit (exit_to_area) leads on to that area.",
+    "hidden_picture": "Sure: x, y, width, height in the area's picture of worldmap/kakusi/nodeNNN.bin, the piece put into the picture once the location is shown (flag 106 + N; WorldMap_BlitNodeImages); graphics/worldmap/hidden_NNNN.png."
   },
   "bidders": {
     "progress": "Sure: the story point from which the clan bids (0 for all).",

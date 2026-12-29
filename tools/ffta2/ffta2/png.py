@@ -66,3 +66,12 @@ def indexed(width, height, pixels, palette, transparent=0):
             + _chunk(b'tRNS', alpha)
             + _chunk(b'IDAT', zlib.compress(rows, 9))
             + _chunk(b'IEND', b''))
+
+
+def rgba(width, height, pixels):
+    """PNG bytes of RGBA pixels (four bytes each, rows top to bottom)."""
+    rows = b''.join(b'\0' + bytes(pixels[y * width * 4:(y + 1) * width * 4]) for y in range(height))
+    return (b'\x89PNG\r\n\x1a\n'
+            + _chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
+            + _chunk(b'IDAT', zlib.compress(rows, 9))
+            + _chunk(b'IEND', b''))

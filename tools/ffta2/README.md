@@ -59,7 +59,8 @@ Tested with the European ROM (`FFTA2-EU`, `A6FP`). The pictures are expected to 
 | `data/auction.json` | `ffta2-auction-1` | Per area: chips, first champion, round and ticks, the lot's items; `houses` with their lots and prizes; `bidders` (clans); `milestones`, `chip_shop`, `holding_bonus` |
 | `data/notices.json` | `ffta2-notices-1` | When each rumor and notice is offered (story point, flag, counter, date, pubs), what reading it sets; the missions that put a notice on the board |
 | `data/clan.json` | `ffta2-clan-1` | Clan privileges with their flags; clan titles with their discounts and talent changes; the answers of a new game |
-| `data/worldmap.json` | `ffta2-worldmap-1` | Areas (their locations, weather, landmass) and locations (exit, marker and when it changes, hidden, menu, missions there) |
+| `data/worldmap.json` | `ffta2-worldmap-1` | Areas (their locations, weather, landmass, point on the world map, routes between their locations) and locations (exit, marker and when it changes, hidden, menu, missions there, place on the area's map, the locations a route joins it to); the routes between the areas and the ship's line |
+| `graphics/worldmap/` | PNG | `world.png` the world map; `area_NN.png` each area's map; `location_NNNN.png` a location's picture (32×48); `hidden_NNNN.png` the piece put into an area's map when a hidden location is shown |
 | `data/statuses.json` | `ffta2-statuses-1` | Each status (icon, colour, sprite, pose, counter); per ability effect the statuses it works on and removes; per reaction those it fires with and ends |
 | `data/fields.json` | `ffta2-fields-1` | A copy of `ffta2/fields.json`: what is known and guessed about each field whose meaning is not sure |
 
@@ -238,7 +239,11 @@ keep everything else so that nothing is lost:
     the questions of a new game (sysdata 44).
   - **World map.** 21 areas and 138 locations (sysdata 8 and 9, `strings/04` and `strings/05`; missions'
     `location`): exits, markers and the story points that open roads, hidden locations (flag 106 + N),
-    settlement menus. Missions' `x20` is now `map_marker`, the pin on the location.
+    settlement menus. Missions' `x20` is now `map_marker`, the pin on the location. The maps themselves are in
+    `worldmap/`: `World.bin` (a point per area and the routes between them), `AREA_NN_<name>.bin` (a point per
+    location and the routes, with the path walked), `ship_line.bin`, the area pictures `NN.tex`, the pieces of
+    hidden locations `kakusi/nodeNNN.bin` and the location pictures `node_gra.bin`; the world map picture is the
+    menu layout `World_gra` (textures `Map_under` and `World_gra`). All route files are packed back unchanged.
   - **Statuses.** 73 statuses (sysdata 21, `strings/12`), and per ability effect and per reaction the statuses
     it works with, removes or ends (sysdata 20).
 - **Checked against a FAQ.** Prices and equipment stats, loot ranks (`rank` = stars + 2), the abilities items
@@ -330,7 +335,10 @@ Open `viewer/index.html` in a browser and pick a folder with **Choose File**: `r
   location and the notices it opens; save flags name what they stand for (mission done, notice or rumor read,
   privilege, hidden location) and link the missions and events that set them; abilities show the statuses
   their effects remove or skip. Laws, areas and titles show tables of the whole kind above the list (law
-  rewards; auction houses, milestones, chip shop; answers of a new game).
+  rewards; auction houses, milestones, chip shop; answers of a new game). Areas and locations show the world map
+  with the routes between the areas; an area shows its map with its locations and routes (exits in blue, hidden
+  locations grey, with their piece dashed), a location its picture, the locations it connects to and its area's
+  map. Click a place on a map to open it.
 - **Missions** lists missions with or without a battle and by `type`; the table shows rank, fee, location, map,
   battle and rewards; a click shows the description, location, map, the battle's size and the rewards by name.
 - **Quest Report.** Above the missions, the report's grid of 20 by 20 as the game shows it, coloured by quest
