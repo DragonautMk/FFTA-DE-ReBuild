@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "ffta2-readme-status",
+  "title": "FFTA2 tools: README status table brought up to date",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The status table at the top of tools/ffta2/README.md lists everything read.py reads and the viewer shows (events, laws, bazaar, auctions, rumors and notices, clan, world map, statuses, map terrain)."
+  ],
+  "validation": [
+    "Documentation only; project memory check passed."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

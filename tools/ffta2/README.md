@@ -7,8 +7,8 @@ instead of shipping FFTA2's pictures.
 
 | Tool | Does | Status |
 |---|---|---|
-| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps, texts, items and item icons, abilities, jobs and races, characters, missions and battles |
-| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities, jobs, characters, missions, battles |
+| `read.py` | Reads the ROM into `raw/`: original sizes and colours, laid out like `recomp assets export` | Unit sprites, animations, portraits, battle maps with terrain, texts, items and item icons, abilities, jobs and races, characters, missions and battles, events, laws, bazaar, auctions, rumors and notices, clan, world map and area maps, statuses |
+| `viewer/index.html` | Shows `raw/`, `converted/` and FFTA exports side by side: sheets, palettes, animations, portraits | Sprites, portraits, maps, texts, items, abilities, jobs, characters, missions, battles, events and the others above, linked to each other |
 | `convert.py` | Turns `raw/` into FFTA's formats within its limits, by a recipe | Unit sprites and animations; portraits and maps planned |
 
 Only the Python standard library is needed.

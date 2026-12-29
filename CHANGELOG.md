@@ -6,6 +6,7 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-29 — FFTA2 tools: world map and area maps with their routes ([record](docs/changes/2026-12-29-ffta2-world-map.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — FFTA2 tools: README status table brought up to date ([record](docs/changes/2026-12-29-ffta2-readme-status.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: laws, bazaar, auctions, rumors and notices, clan, world map and statuses ([record](docs/changes/2026-12-29-ffta2-others-laws-bazaar-auctions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: map panel terrain ([record](docs/changes/2026-12-29-ffta2-map-terrain.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: battle maps linked to locations ([record](docs/changes/2026-12-29-ffta2-location-maps.json), [details](docs/changelog/2026-12.md))
