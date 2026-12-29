@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-event-speaker-compile",
+  "title": "Compile qualified say speakers through mod API 10",
+  "kind": "added",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Resolve authored event speakers through selected character owners and register the relocated command addresses without merging their numeric equivalents."
+  ],
+  "validation": [
+    "Managed char-event-speaker-compile-ylp9qmjk passed eight tests covering the API gate, dependency scoping, separate numeric and qualified programs, and EUR actor and portrait routing."
+  ],
+  "limitations": [
+    "A complete rendered event replay, Windows and public API 10 catalog support remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

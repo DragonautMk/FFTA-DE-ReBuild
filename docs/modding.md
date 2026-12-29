@@ -907,7 +907,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 9, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 10, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -943,6 +943,7 @@ the format reference together.
 | 7 | [27-member clan profiles](#clan-expansion) via `clan_capacity = 27` in `mod.toml` |
 | 8 | [50-member clan profiles](#clan-expansion) via `clan_capacity = 50` in `mod.toml` |
 | 9 | [Qualified authored recruits](#who-may-ask-to-join) in `data/recruits.json` |
+| 10 | [Qualified event speakers](asset_pack.md#change-an-event) in `data/events/` |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,

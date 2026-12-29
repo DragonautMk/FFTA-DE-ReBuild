@@ -1112,6 +1112,26 @@ Where the data leads:
   is named by a record, 224, of a mission called "dummy". Nothing else that starts them was found. They may be earlier
   versions of scenes or tests.
 
+
+### Event speaker selectors (EUR)
+
+The `say` handler loads the unit byte at `081296C2` and passes it to
+`0812909C`. The latter looks up IDs below 128 in the unit roster and sends
+128–254 through the event actor registry. Selector 255 has its own marked-unit
+path. An actual actor supplies the portrait through the actor-backed window.
+If the lookup misses, the fallback at `08129806` accepts numeric IDs 2–128
+and reads the portrait and palette bytes from the relocated character table.
+
+Consequently, a raw `say` unit value of 128 can resolve a registry actor even
+when character 128 exists in the clan. A qualified character selector needs
+an explicit representation to distinguish those two meanings.
+
+The runtime route keys explicit character lookup by the relocated address of
+each registered `say` command. The event operands remain the original four
+bytes. A command without a registered address still calls the actor resolver,
+even if it uses the same numeric operand as a registered command.
+
+
 ## World location command 1E (EUR)
 
 The `command_1e` name remains the asset-format token. In EUR, opcode `1E`

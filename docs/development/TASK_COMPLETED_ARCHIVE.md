@@ -32174,3 +32174,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 9 compiles selected qualified recruits into matching candidate and dispatch bytes, with dependency checks.
 - Evidence: managed unit char-recruit-api9-final-lm925bdh PASS.
 - Limits: full mission offer replay, event speakers, Windows and API 9 catalog support remain open.
+
+### CHAR-1-RECRUIT-LIVE
+
+- Outcome: completed
+- Verified criteria: a compiled API 9 pack offers and accepts an authored character in EUR post-mission gameplay.
+- Evidence: managed char-recruit-live-_5cua2_l PASS, including API gating and scoped dependencies.
+- Limits: one configured mission fixture on Linux. Event speakers, Windows and catalog API 9 remain open.
+
+### CHAR-1-EVENT-SPEAKER-BOUNDARY
+
+- Outcome: completed
+- Verified criteria: EUR direct actor lookup, registry boundary and relocated portrait arguments verified.
+- Evidence: managed char-event-speaker-boundary-kn9cbwbc PASS.
+- Limits: controlled call boundaries. Qualified data and scene playback remain open.
+
+### CHAR-1-EVENT-SPEAKER-ROUTE
+
+- Outcome: completed
+- Verified criteria: registered say resolves character 128, ordinary say resolves the event registry, and a missing authored actor retains portrait fallback.
+- Evidence: managed char-event-speaker-route-pmttcx2h PASS.
+- Limits: controlled interpreter boundaries. Data integration and scene playback remain open.
+
+### CHAR-1-EVENT-SPEAKER-COMPILE
+
+- Outcome: completed
+- Verified criteria: API 10 compiles qualified event speakers with selected dependency ownership and keeps otherwise identical numeric commands separate.
+- Evidence: managed unit char-event-speaker-compile-ylp9qmjk PASS.
+- Limits: controlled EUR tests. Full scene playback, Windows and catalog support remain open.

@@ -20,6 +20,74 @@ const COMMON_BANK: usize = 62;
 /// Commands that nothing follows: end, jump and the two that leave the event.
 const LAST: [u8; 4] = [0x02, 0x17, 0x18, 0x19];
 
+const SAY_ACTOR_LOOKUP: u32 = 0x12_96f8;
+pub(crate) const AUTHORED_SPEAKER_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (SAY_ACTOR_LOOKUP, 0x12_9580..0x12_9978);
+
+/// Bind individual relocated say commands to character lookup. A numeric
+/// selector at any other address keeps the original actor registry semantics.
+#[doc(hidden)]
+pub fn build_authored_speaker_route(
+    rom: &str,
+    commands: &BTreeSet<u32>,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    use super::{clan_save_assets::call, thumb_asm::{cond, Asm}};
+    use crate::asset_pack::{EXTENSION_START, GUEST_END};
+    const ROM: u32 = 0x0800_0000;
+    if commands.is_empty() {
+        return Ok(Vec::new());
+    }
+    if rom != crate::ffta_rom::EUROPE_SHA256 {
+        return Err("Authored event speakers require the exact European ROM".into());
+    }
+    if commands.iter().any(|address| !(ROM + EXTENSION_START..ROM + GUEST_END - 3).contains(address)) {
+        return Err("An authored speaker command is outside the relocated event area".into());
+    }
+
+    let mut segments = Vec::new();
+    let addresses = commands.iter().copied().chain([0]).flat_map(u32::to_le_bytes).collect();
+    let table = ROM + extension.add(&mut segments, addresses)?;
+    let mut code = Asm::default();
+    let stock = code.label();
+    let scan = code.label();
+    let authored = code.label();
+    let finish = code.label();
+    let branch = code.label();
+    code.mov_hi(1, 8);
+    code.ldr(1, 1, 4);
+    code.ldr_word(2, ROM + EXTENSION_START);
+    code.cmp_reg(1, 2);
+    code.b_if(cond::CC, stock);
+    code.ldr_word(2, table);
+    code.at(scan);
+    code.ldr(0, 2, 0);
+    code.cmp(0, 0);
+    code.b_if(cond::EQ, stock);
+    code.cmp_reg(0, 1);
+    code.b_if(cond::EQ, authored);
+    code.add(2, 4);
+    code.b(scan);
+    code.at(authored);
+    code.copy(0, 5);
+    call(&mut code, branch, 0x080c_bd25);
+    code.b(finish);
+    code.at(stock);
+    code.copy(0, 5);
+    call(&mut code, branch, 0x0812_909d);
+    code.at(finish);
+    code.copy(6, 0);
+    code.jump(3, 0x0812_9700);
+    code.at(branch);
+    code.bx(3);
+
+    let entry = ROM + extension.add(&mut segments, code.finish()?)?;
+    let mut redirect = Asm::default();
+    redirect.jump(3, entry);
+    segments.push(Segment { offset: SAY_ACTOR_LOOKUP, bytes: redirect.finish()? });
+    Ok(segments)
+}
+
 /// Name and arguments of each command, by its number. An argument is a byte unless its kind says
 /// otherwise: `s` signed byte, `h` 16 bits, `i` signed 16 bits, `to` label, `cell` map cell,
 /// `text` line, `place` of a window, `a/b` two values in one byte, the low one first.
@@ -230,6 +298,19 @@ pub struct Event {
 /// By event number.
 pub type Events = BTreeMap<usize, Event>;
 
+pub fn speaker_references(events: &Events) -> impl Iterator<Item = (usize, usize, &str)> {
+    events.iter().flat_map(|(&event, edit)| {
+        edit.commands.iter().flatten().enumerate().filter_map(move |(index, command)| {
+            Some((event, index, speaker_reference(command)?))
+        })
+    })
+}
+
+fn speaker_reference(command: &Map<String, Value>) -> Option<&str> {
+    (command.get("do")?.as_str()? == "say")
+        .then(|| command.get("unit")?.as_str())?.filter(|value| value.contains(':'))
+}
+
 pub fn file_name(id: usize) -> String {
     format!("{FOLDER}/{id:04}.json")
 }
@@ -343,7 +424,7 @@ impl<'a> EventSources<'a> {
             let source = other.unwrap_or(if edits.get(&id).is_some_and(|event| event.commands.is_some()) { id } else { first });
             let source_program = self.slot(source).unwrap().2;
             let commands = match edits.get(&source).and_then(|event| event.commands.as_ref()) {
-                Some(commands) => encode(commands).map_err(|errors| errors.into_iter().map(|error| format!("{}: {error}", file_name(source))).collect::<Vec<_>>())?,
+                Some(commands) => encode_with_speakers(commands, |_| Some(0)).map(|(bytes, _)| bytes).map_err(|errors| errors.into_iter().map(|error| format!("{}: {error}", file_name(source))).collect::<Vec<_>>())?,
                 None => self.program_bytes(source_program),
             };
             let table_line = |bank: usize, line: usize| {
@@ -397,9 +478,15 @@ impl<'a> EventSources<'a> {
 
     /// Compile edited events. `lines` counts the entries of a dialogue table, new ones included.
     pub fn build(&self, edits: &Events, lines: impl Fn(usize) -> usize, extension: &mut Extension) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_with_speakers(edits, lines, extension, "", &BTreeMap::new())
+    }
+
+    pub fn build_with_speakers(
+        &self, edits: &Events, lines: impl Fn(usize) -> usize, extension: &mut Extension,
+        rom: &str, speakers: &BTreeMap<String, u8>,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
-        // New bytes of an event's own commands.
-        let mut own: BTreeMap<usize, Vec<u8>> = BTreeMap::new();
+        let mut own = BTreeMap::new();
         let mut follows: BTreeMap<usize, usize> = BTreeMap::new();
         for (&id, event) in edits {
             let before = errors.len();
@@ -432,8 +519,8 @@ impl<'a> EventSources<'a> {
                     None => report(format!("same_as {name:?} is not another event")),
                 },
                 (None, Some(commands)) => {
-                    match encode(commands) {
-                        Ok(bytes) => {
+                    match encode_with_speakers(commands, |reference| speakers.get(reference).copied()) {
+                        Ok((bytes, registered)) => {
                             let table = self.texts[bank];
                             let original = self.program_bytes(program);
                             // Some original events, 0178 and others after it, show lines that the game no longer has.
@@ -448,8 +535,8 @@ impl<'a> EventSources<'a> {
                                     report(format!("command {command}: the texts of this event have no line {line}"));
                                 }
                             }
-                            if bytes != original {
-                                own.insert(id, bytes);
+                            if bytes != original || !registered.is_empty() {
+                                own.insert(id, (bytes, registered));
                             }
                         }
                         Err(found) => found.into_iter().for_each(&mut report),
@@ -470,19 +557,22 @@ impl<'a> EventSources<'a> {
             return Err(errors);
         }
         // Who repeats an event gets its new commands too, unless it has others.
-        let mut places: BTreeMap<Vec<u8>, u32> = BTreeMap::new();
+        let mut places = BTreeMap::new();
+        let mut registered_commands = BTreeSet::new();
         for id in self.ids() {
             let (bank, slot, program) = self.slot(id).unwrap();
             let other = follows.get(&id).copied();
             let first = self.ids().find(|other| self.slot(*other).is_some_and(|slot| slot.2 == program)).unwrap();
             let commands = |of: usize| edits.get(&of).is_some_and(|event| event.commands.is_some());
             let source = other.unwrap_or(if commands(id) { id } else { first });
-            let place = if let Some(bytes) = own.get(&source) {
-                let place = match places.get(bytes) {
+            let place = if let Some(program) = own.get(&source) {
+                let (bytes, registered) = program;
+                let place = match places.get(program) {
                     Some(place) => *place,
                     None => extension.add(&mut segments, bytes.clone()).map_err(|e| vec![e])?,
                 };
-                places.insert(bytes.clone(), place);
+                places.insert(program.clone(), place);
+                registered_commands.extend(registered.iter().map(|offset| 0x0800_0000 + place + offset));
                 place
             } else {
                 self.archive.programs[self.slot(source).unwrap().2].source_offset
@@ -492,6 +582,7 @@ impl<'a> EventSources<'a> {
                 segments.push(Segment { offset: slot, bytes: place.wrapping_sub(bank).to_le_bytes().into() });
             }
         }
+        segments.extend(build_authored_speaker_route(rom, &registered_commands, extension).map_err(|error| vec![error])?);
         Ok(segments)
     }
 }
@@ -575,7 +666,15 @@ fn decode(bytes: &[u8]) -> Result<Vec<Map<String, Value>>, String> {
     if found != labels.len() { Err("a jump leads between two commands".into()) } else { Ok(result) }
 }
 
+#[cfg(test)]
 fn encode(commands: &[Map<String, Value>]) -> Result<Vec<u8>, Vec<String>> {
+    encode_with_speakers(commands, |_| None).map(|(bytes, _)| bytes)
+}
+
+fn encode_with_speakers(
+    commands: &[Map<String, Value>], resolve: impl Fn(&str) -> Option<u8>,
+) -> Result<(Vec<u8>, Vec<u32>), Vec<String>> {
+    let mut registered = Vec::new();
     let mut errors = Vec::new();
     let mut bytes = Vec::new();
     let mut labels: BTreeMap<&str, usize> = BTreeMap::new();
@@ -606,6 +705,7 @@ fn encode(commands: &[Map<String, Value>]) -> Result<Vec<u8>, Vec<String>> {
         for unknown in command.keys().filter(|key| !known.contains(&key.as_str())) {
             report(format!("{name} has no {unknown}; it has: {}", known[1..].join(", ")));
         }
+        let command_offset = bytes.len() as u32;
         bytes.push(opcode as u8);
         for field in fields(opcode) {
             let place = bytes.len();
@@ -614,6 +714,16 @@ fn encode(commands: &[Map<String, Value>]) -> Result<Vec<u8>, Vec<String>> {
                 report(format!("{name} needs {}", field.name));
                 continue;
             };
+            if let Some(reference) = speaker_reference(command).filter(|_| field.name == "unit") {
+                match resolve(reference) {
+                    Some(id) => {
+                        bytes[place] = id;
+                        registered.push(command_offset);
+                    }
+                    None => report(format!("speaker {reference:?} needs a selected mod-id:key definition")),
+                }
+                continue;
+            }
             if field.kind == Kind::Label {
                 match value.as_str() {
                     Some(label) => jumps.push((index, place, end, label)),
@@ -683,7 +793,7 @@ fn encode(commands: &[Map<String, Value>]) -> Result<Vec<u8>, Vec<String>> {
         let names: Vec<_> = LAST.iter().map(|opcode| COMMANDS[usize::from(*opcode)].0).collect();
         errors.push(format!("the last command must be one of: {}", names.join(", ")));
     }
-    if errors.is_empty() { Ok(bytes) } else { Err(errors) }
+    if errors.is_empty() { Ok((bytes, registered)) } else { Err(errors) }
 }
 /// A command's number for who reads the file: labels do not count.
 fn command_number(commands: &[Map<String, Value>], index: usize) -> usize {

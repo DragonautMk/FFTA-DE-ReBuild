@@ -834,7 +834,11 @@ pub fn build(
     }
     if !edits.events.is_empty() {
         let events = dataset.events().map_err(|e| vec![e])?;
-        parts.push(events.build(&edits.events, |table| dataset.sources().line_count(&edits.text, table), &mut extension));
+        let speakers = battle_characters.iter().map(|(name, character)| (name.clone(), character.id)).collect();
+        parts.push(events.build_with_speakers(
+            &edits.events, |table| dataset.sources().line_count(&edits.text, table),
+            &mut extension, &hex(&dataset.rom_sha256), &speakers,
+        ));
     }
     // The AP cost of an ability is used where the race lists repeat it.
     let costs = edits.records.get(ABILITIES.id).into_iter().flatten().filter_map(|(id, edit)| match edit.get("ap_cost") {

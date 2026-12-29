@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-event-speaker-route",
+  "title": "Route registered event speaker commands by character ID",
+  "kind": "added",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Register relocated say commands by guest address and use the character lookup only for those commands."
+  ],
+  "validation": [
+    "Managed char-event-speaker-route-pmttcx2h passed explicit character 128, ordinary registry selector 128, a missing actor and fallback portrait argument checks."
+  ],
+  "limitations": [
+    "Controlled interpreter tests. Qualified event compilation and scene replay remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

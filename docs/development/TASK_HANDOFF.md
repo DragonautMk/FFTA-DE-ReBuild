@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-1-RECRUIT-DATA completed.
-- Last verified result: API 9 qualified recruitment compiles with scoped character ownership (lm925bdh).
-- Remaining work: full mission offer and acceptance replay, event speakers, Windows and API 9 catalog support.
-- Errors or blockers: current validation runs controlled EUR boundaries.
-- Next action: replay a mission offer from the compiled qualified recruit pack.
+- Task: CHAR-1-EVENT-SPEAKER-COMPILE completed.
+- Last verified result: API 10 qualified event compilation and EUR routing PASS (ylp9qmjk).
+- Remaining work: full actor and portrait scene replay, Windows and catalog API support.
+- Errors or blockers: current speaker proof uses controlled EUR boundaries.
+- Next action: replay an authored say event and verify its rendered portrait.
 - References: CHARACTER_RACE_EXPANSION_TODO.md.

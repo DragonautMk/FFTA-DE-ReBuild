@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-event-speaker-boundary",
+  "title": "Verify the EUR actor and portrait boundaries for authored speakers",
+  "kind": "changed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Exercise live actor lookup and fallback portrait argument preparation for relocated character IDs."
+  ],
+  "validation": [
+    "Managed char-event-speaker-boundary-kn9cbwbc proved direct actor IDs 95 and 127, registry routing for 128, and fallback portrait arguments for all three IDs."
+  ],
+  "limitations": [
+    "Controlled interpreter boundaries. Qualified event data and rendered scene validation remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

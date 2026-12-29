@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-recruit-mission-replay",
+  "title": "Replay a post-mission authored recruit offer from an API 9 pack",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Add an end-to-end recruitment regression using a compiled mission edit, a qualified candidate and the original game inputs."
+  ],
+  "validation": [
+    "Managed char-recruit-live-_5cua2_l passed three tests. EUR input replay completed mission 182 and accepted authored ID 95 into the live clan with a relocated story name. API gating and dependency scoping also passed."
+  ],
+  "limitations": [
+    "Controlled dispatch fixture with a configured guaranteed offer. Windows and event speakers remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

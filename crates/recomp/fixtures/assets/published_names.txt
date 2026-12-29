@@ -1472,3 +1472,6 @@ new character: fields
 
 # Mod API 9
 # Extends recruit character values with qualified authored character references.
+
+# Mod API 10
+# Extends the say unit operand with a qualified character reference.

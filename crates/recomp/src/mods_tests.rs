@@ -1146,6 +1146,47 @@ fn character_declarations_and_references_require_the_new_api() {
     }
 }
 
+const AUTHORED_SPEAKER: &str = r#"{"schema":"ffta-events-1","event":{"commands":[{"do":"say","text":0,"unit":"owner:aster","place":"top_left"},{"do":"end"}]}}"#;
+
+#[test]
+#[ignore = "requires the private exact EUR dataset"]
+fn qualified_event_speakers_compile_without_aliasing_numeric_commands() {
+    use gba_core::{asset_pack::AssetPack, rom_data::event_assets};
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let events = dataset.events().unwrap();
+    let ids: Vec<_> = events.ids().filter(|&id| {
+        events.export(id).is_ok_and(|event| event.commands.is_some_and(|commands| {
+            commands.iter().any(|command| command.get("do").and_then(Value::as_str) == Some("say")
+                && command.get("text").and_then(Value::as_u64) == Some(0))
+        }))
+    }).take(2).collect();
+    assert_eq!(ids.len(), 2);
+
+    let qualified = format!("offer/{}", event_assets::file_name(ids[0]));
+    let numeric = format!("offer/{}", event_assets::file_name(ids[1]));
+    let numeric_text = AUTHORED_SPEAKER.replace(r#""owner:aster""#, "128");
+    let folder = folders(&[
+        ("owner/mod.toml", "id = \"owner\"\napi = 6"),
+        ("owner/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0128":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("offer/mod.toml", "id = \"offer\"\napi = 10\nrequires = [\"owner\"]"),
+        (&qualified, AUTHORED_SPEAKER),
+        (&numeric, &numeric_text),
+    ]);
+    let paths = [folder.path().join("offer"), folder.path().join("owner")];
+    let compiled = compile(&dataset, resolve(&paths).unwrap()).unwrap();
+    let pack = AssetPack::decode(&compiled.pack).unwrap();
+    let programs: Vec<_> = pack.segments()
+        .filter(|(offset, bytes)| *offset >= gba_core::asset_pack::EXTENSION_START && *bytes == [15, 0, 128, 128, 2])
+        .map(|(offset, _)| offset).collect();
+    assert_eq!(programs.len(), 2);
+    assert!(pack.covers(0x12_96f8));
+
+    fs::write(folder.path().join("offer/mod.toml"), "id = \"offer\"\napi = 9\nname = \"Offer\"\nversion = \"1\"\ndescription = \"Test\"").unwrap();
+    assert!(check_new(&paths[0]).err().unwrap().contains("needs mod API 10"));
+    fs::write(folder.path().join("offer/mod.toml"), "id = \"offer\"\napi = 10\nname = \"Offer\"\nversion = \"1\"\ndescription = \"Test\"").unwrap();
+    assert!(compile(&dataset, resolve(&paths).unwrap()).err().unwrap().contains("selected mod-id:key"));
+}
+
 const AUTHORED_RECRUIT: &str = r#"{"schema":"ffta-recruits-1","lists":{"quin":{"01":{"character":"owner:aster","chance":100}}}}"#;
 
 #[test]
@@ -1186,6 +1227,58 @@ fn qualified_recruits_compile_only_with_selected_dependency_characters() {
     assert!(pack.covers(0x0d_5fd4));
     assert!(compile_folders(&["offer"]).err().unwrap().contains("needs the mod"));
     assert!(compile_folders(&["owner", "unrelated"]).err().unwrap().contains("selected mod-id:key"));
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and dispatch fixture"]
+fn qualified_recruit_joins_after_a_mission_replay() {
+    use gba_core::{Bus, Machine, asset_pack::AssetPack, ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE}};
+    use std::sync::Arc;
+
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let fixture = fs::read(std::env::var_os("FFTA_CLAN_DISPATCH_STATE").unwrap()).unwrap();
+    let folder = folders(&[
+        ("mod.toml", "id = \"owner\"\napi = 9"),
+        ("data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("data/recruits.json", AUTHORED_RECRUIT),
+        ("data/missions.json", r#"{"schema":"ffta-missions-1","missions":{"0182":{"recruit":"quin"}}}"#),
+    ]);
+    let compiled = compile(&dataset, resolve(&[folder.path().into()]).unwrap()).unwrap();
+    let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    assert_eq!(pack.character_owners().unwrap()[&95].key, "aster");
+
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &fixture).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    let returning = CLAN_UNITS + 2 * SLOT_STRIDE;
+    assert_eq!(machine.bus.read16(returning + 0x16), 182);
+    assert_ne!(machine.bus.read16(returning + 0x28) & 4, 0);
+    let recruit = |machine: &mut Machine| {
+        (0..CLAN_SLOTS).map(|slot| CLAN_UNITS + slot * SLOT_STRIDE)
+            .find(|&unit| machine.bus.read8(unit + 4) == 95)
+    };
+    assert!(recruit(&mut machine).is_none());
+    machine.bus.write8(returning + 0x40 + 47, 6);
+    let input = |machine: &mut Machine, key: u16, frames| {
+        machine.bus.keys = 0x3ff ^ key;
+        for _ in 0..frames {
+            machine.run_frame(1_000_000);
+            assert!(machine.bus.frame_ready);
+        }
+    };
+    for (key, frames) in [(0, 30), (0x10, 22), (0, 3), (0x40, 8), (0, 5)] {
+        input(&mut machine, key, frames);
+    }
+    for pause in [1300].into_iter().chain([230; 10]) {
+        input(&mut machine, 1, 3);
+        input(&mut machine, 0, pause);
+        if recruit(&mut machine).is_some() { break; }
+    }
+    let unit = recruit(&mut machine).expect("the accepted authored recruit must enter the clan");
+    assert_eq!(machine.bus.read16(returning + 0x16), 0);
+    let name = machine.bus.read32(unit);
+    assert!(name >= 0x0900_0000, "the recruit must receive the relocated name");
 }
 
 #[test]

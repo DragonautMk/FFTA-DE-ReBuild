@@ -611,6 +611,77 @@ fn european_weighted_recruit_selection_routes_authored_ids() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_event_speaker_distinguishes_actor_and_portrait_selectors() {
+    use gba_core::rom_data::metadata14;
+    const ACTOR_LOOKUP: u32 = 0x0812_909c;
+    const PORTRAIT_START: u32 = 0x0812_9806;
+    const PORTRAIT_CALL: u32 = 0x0812_985c;
+    const EVENT_REGISTRY: u32 = 0x0201_59d4;
+    const ACTOR_128: u32 = DESC + 0x4d8 + 128 * 8 + 4;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
+    let mut row = catalog.decoded.records[0].source_bytes();
+    row[11..13].copy_from_slice(&[42, 3]);
+    let rows = [(95, row), (127, row), (128, row)].into_iter().collect();
+    let pack = fifty_pack(&rom, |hash, extension| catalog.decoded.build_relocated(hash, &rows, extension));
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    for (slot, id) in [95, 127, 128].into_iter().enumerate() {
+        let address = CLAN_UNITS + slot as u32 * SLOT_STRIDE;
+        machine.bus.write8(address + 4, id);
+        if id < 128 {
+            assert_eq!(call(&mut machine, ACTOR_LOOKUP, [u32::from(id), 0, 0], 700), address);
+        }
+
+        machine.bus.write8(0x0300_7c18, 0);
+        run_prefix_for(&mut machine, PORTRAIT_START, PORTRAIT_CALL, &[(5, u32::from(id))], 150);
+        assert_eq!(&machine.cpu.regs[..2], &[42, 3]);
+    }
+    machine.bus.write32(EVENT_REGISTRY, DESC);
+    machine.bus.write32(ACTOR_128, POINTERS);
+    assert_eq!(call(&mut machine, ACTOR_LOOKUP, [128, 0, 0], 700), POINTERS);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_event_speaker_routes_only_registered_commands_by_id() {
+    use gba_core::rom_data::event_assets;
+    const ROM: u32 = 0x0800_0000;
+    const AUTHORED: u32 = ROM + asset_pack::EXTENSION_START;
+    const NUMERIC: u32 = AUTHORED + 4;
+    const LOOKUP_SITE: u32 = 0x0812_96f8;
+    const AFTER_LOOKUP: u32 = 0x0812_9700;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = Vec::new();
+        let command = [15, 1, 128, 0x80];
+        assert_eq!(ROM + extension.add(&mut segments, command.repeat(2))?, AUTHORED);
+        segments.extend(event_assets::build_authored_speaker_route(hash, &[AUTHORED].into(), extension)?);
+        Ok(segments)
+    });
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert!(machine.bus.code_changed(0x0812_9580));
+    machine.bus.write8(CLAN_UNITS + 4, 128);
+    machine.bus.write32(0x0201_59d4, DESC);
+    machine.bus.write32(DESC + 0x4d8 + 128 * 8 + 4, POINTERS);
+
+    for (command, actor) in [(AUTHORED, CLAN_UNITS), (NUMERIC, POINTERS), (0x0800_1000, POINTERS)] {
+        machine.bus.write32(LIST + 4, command);
+        run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 128), (8, LIST)], 1000);
+        assert_eq!(machine.cpu.regs[6], actor);
+        assert_eq!(machine.cpu.regs[5], 128);
+    }
+    machine.bus.write8(CLAN_UNITS + 4, 0);
+    machine.bus.write32(LIST + 4, AUTHORED);
+    run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 128), (8, LIST)], 1000);
+    assert_eq!(machine.cpu.regs[6], 0);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_party_layout_reaches_fifty_members() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 

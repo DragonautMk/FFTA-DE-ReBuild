@@ -101,7 +101,15 @@ development phase. Native Windows remains unverified.
     - [x] Compile qualified references in `data/recruits.json` through selected
           mod dependencies and emit the candidate rows and runtime dispatch
           together. See the [API 9 change record](../changes/2026-12-28-authored-character-recruit-data.json).
-    - [ ] Verify an actual post-mission offer and acceptance using a compiled mod.
+    - [x] Verify an actual post-mission offer and acceptance using a compiled mod.
+          See the [EUR input replay](../changes/2026-12-29-authored-character-recruit-mission-replay.json).
+    - [x] Verify the EUR event actor and portrait selector boundaries for
+          added IDs. See [event speaker selectors](../rom_data_scripts.md#event-speaker-selectors-eur).
+    - [x] Route registered `say` commands to the character lookup while
+          preserving numeric actor-registry behavior at other addresses.
+    - [x] Compile qualified event speaker references and their relocated
+          command addresses. See the [API 10 record](../changes/2026-12-29-authored-character-event-speaker-compile.json).
+    - [ ] Verify actor-backed and portrait-only scenes in a live event replay.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
       Verify load order, collisions, disabled options and missing dependencies.
       Start a new clan from the resulting pack in the original EUR interpreter

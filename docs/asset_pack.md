@@ -1771,6 +1771,13 @@ waits for all of them.
 
 For commands that use the [unit selector](rom_data_scripts.md#unit-actor-population-flag-command-37-eur),
 numbers 2–127 look up a character by ID. Numbers 128–254 use the event's unit registry.
+With mod API 10, a `say` command can use `"unit": "mod-id:key"` to name an
+authored character from the same mod or a selected dependency. The lookup
+uses the character ID even when it is 128. Existing numeric operands still
+follow the actor registry rules. If the character is absent, the game uses
+the character-table portrait fallback. Other commands keep their numeric
+unit operands.
+
 Selector 255 finds the first marked roster unit. [`choose_unit` and `keep_unit`](rom_data_scripts.md#saved-battle-slots-and-commands-34-and-35)
 have different jobs. The first can save a battle slot or mark a roster unit. The second restores
 a saved slot to the registry. Use it only after saving a valid slot.

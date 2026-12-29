@@ -2,7 +2,7 @@
 use super::{asset_files, dependency_layers, merge_with_details, mod_winners, namespace_contract,
     Dataset, Files, Manifest, Resolved};
 use crate::new_characters::{self, Definitions, Owners, FILE};
-use gba_core::{asset_pack::CharacterOwner, rom_data::battle_assets::BattleEdits};
+use gba_core::{asset_pack::CharacterOwner, rom_data::{battle_assets::BattleEdits, event_assets}};
 use std::collections::{BTreeMap, BTreeSet};
 
 const BATTLES: &str = "data/battles.json";
@@ -13,6 +13,9 @@ pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -
     }
     if edits.recruits.authored_references().next().is_some() {
         namespace_contract(manifest, "authored-recruit")?;
+    }
+    if event_assets::speaker_references(&edits.events).next().is_some() {
+        namespace_contract(manifest, "authored-speaker")?;
     }
     Ok(())
 }
@@ -63,7 +66,8 @@ pub(super) fn inherit(
     edits: &mut asset_files::FolderEdits,
 ) -> Result<Owners, Vec<String>> {
     if edits.new_characters.is_empty() && new_characters::battle_references(&edits.battles).next().is_none()
-        && edits.recruits.authored_references().next().is_none() {
+        && edits.recruits.authored_references().next().is_none()
+        && event_assets::speaker_references(&edits.events).next().is_none() {
         return Ok(Owners::new());
     }
     let needed = dependency_layers(mods, at);
@@ -89,6 +93,11 @@ pub(super) fn inherit(
         .find(|(_, _, reference)| !active.contains(*reference))
     {
         return Err(vec![format!("data/recruits.json {list} {number}: character {reference:?} needs a selected mod-id:key definition from this mod or a required mod")]);
+    }
+    if let Some((event, index, reference)) = event_assets::speaker_references(&edits.events)
+        .find(|(_, _, reference)| !active.contains(*reference))
+    {
+        return Err(vec![format!("{} command entry {}: speaker {reference:?} needs a selected mod-id:key definition from this mod or a required mod", event_assets::file_name(event), index + 1)]);
     }
     edits.new_characters = scoped;
     Ok(allowed)
