@@ -462,10 +462,12 @@ def read_others(rom, out, log):
     locations = worldmap.read_locations(sysdata[worldmap.LOCATION_FILE], table(worldmap.LOCATION_NAMES), areas)
     lossless = lossless and worldmap.pack_areas(areas) == sysdata[worldmap.AREA_FILE] and worldmap.pack_locations(
         locations) == sysdata[worldmap.LOCATION_FILE]
-    at = {}
+    at, fought_on = {}, {}
     for n, m in missions.read_missions(sysdata).items():
         if m['type']:
             at.setdefault(m['location'], []).append(n)
+            if m['map']:
+                fought_on.setdefault(m['location'], set()).add(m['map'])
     archive, pictures = rom.archive, out / 'graphics' / 'worldmap'
     pictures.mkdir(parents=True, exist_ok=True)
     width, height, rgba = worldmap.world_picture(archive)
@@ -510,7 +512,7 @@ def read_others(rom, out, log):
         'location_pictures': 'graphics/worldmap/location_NNNN.png', 'hidden_pictures': 'graphics/worldmap/hidden_NNNN.png',
         'world_routes': world['routes'], 'ship_line': ship,
         'areas': {'%04d' % n: v for n, v in areas.items()},
-        'locations': {'%04d' % n: dict(v, missions=at.get(n, []), connects_to=sorted(links[n])) for n, v in locations.items()}})
+        'locations': {'%04d' % n: dict(v, missions=at.get(n, []), maps=sorted(fought_on.get(n, ())), connects_to=sorted(links[n])) for n, v in locations.items()}})
 
     found_statuses = statuses.read_statuses(sysdata[statuses.STATUS_FILE], table(statuses.NAME_TABLE))
     effects, reactions = statuses.read_bits(sysdata[statuses.BITS_FILE])

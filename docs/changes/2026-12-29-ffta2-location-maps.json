@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "ffta2-location-maps",
+  "title": "FFTA2 tools: battle maps linked to locations",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "worldmap.json gives each location the battle maps of its missions (maps). The viewer links both ways: a location lists its battle maps with the missions fought on each; under Maps, a battle map lists the locations fought on it; a mission's map opens it under Maps."
+  ],
+  "validation": [
+    "Checked in headless Edge (Targ Wood and map 1001); the CI selection of scripts/tests passed."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

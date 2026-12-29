@@ -183,6 +183,7 @@
         </div>
         <div class="map-groups row ffta2only"></div>
         <div class="map-info info"></div>
+        <div class="map-links info"></div>
       </div>
     </div>
     <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
@@ -1241,6 +1242,10 @@ class Pane {
       const flag = 106 + num, missions = this.missionData ? byNumber(this.missionData.missions).filter(m => this.missionData.missions[m].flag === flag) : [];
       if (r.hidden) out.hidden = `${k('shown once')} ${this.flagNote(flag)}${missions.length ? `<br>${k('needed by')} ${missions.map(m => this.goto('missions', m)).join(', ')}` : ''}`;
       out.missions = list(r.missions.map(m => this.goto('missions', m)));
+      if (r.maps && r.maps.length) {
+        const ms = (this.missionData && this.missionData.missions) || {};
+        out.maps = list(r.maps.map(number => `${this.mapLink(number)} ${k('for')} ${r.missions.filter(m => (ms[pad4(m)] || {}).map === number).map(m => this.goto('missions', m)).join(', ')}`));
+      }
     } else if (kind === 'bidders') {
       if (r.home_area) out.home_area = this.goto('areas', r.home_area);
       out.job = this.goto('jobs', r.job);
@@ -1274,6 +1279,19 @@ class Pane {
       out.ended_by_reactions = byNumber(reactions).filter(a => reactions[a].clears.includes(num)).map(a => this.goto('abilities', a)).join(', ') || k('none');
     }
     return out;
+  }
+
+  // A link to the battle map with the game's number (maps.json `number`), which opens it under Maps.
+  mapLink(number) {
+    const key = byNumber(this.maps || {}).find(m => this.maps[m].number === number);
+    return key === undefined ? `map #${number}` : `<a class="goto" data-kind="maps" data-goto="${key}">map #${number}</a>`;
+  }
+
+  // The locations whose missions are fought on a map, as links (FFTA2).
+  mapLocations(number) {
+    const ms = (this.missionData && this.missionData.missions) || {}, at = {};
+    for (const m of byNumber(ms)) if (ms[m].type && ms[m].map === number) (at[ms[m].location] = at[ms[m].location] || []).push(m);
+    return Object.entries(at).map(([l, list]) => `${this.goto('locations', l)} <span class="k">(${list.length} mission${list.length > 1 ? 's' : ''})</span>`);
   }
 
   async pictureUrl(path) {
@@ -1381,6 +1399,13 @@ class Pane {
   }
 
   async showRecord(kind, n) {
+    if (kind === 'maps') {
+      this.setKind('maps');
+      this.q('.filter').value = '';
+      this.fillList();
+      this.q('.list').value = n;
+      return this.select(n);
+    }
     this.setKind(kind);
     this.table().picked = n;
     this.q('.list').value = 'all';
@@ -1561,7 +1586,7 @@ class Pane {
     if (notices.length) out.opens_notices = notices.map(x => this.goto('notices', x)).join(', ');
     if (m.map) {
       const map = Object.entries(this.maps || {}).find(([, x]) => x.number === m.map);
-      out.map = map ? `${k('map')} ${map[0]} ${k('(number ' + m.map + ')')}` : String(m.map);
+      out.map = map ? `<a class="goto" data-kind="maps" data-goto="${map[0]}">map ${map[0]}</a> ${k('(number ' + m.map + ')')}` : String(m.map);
     }
     if (m.battle) {
       const b = this.battleData && this.battleData.battles[pad(m.battle)];
@@ -1761,6 +1786,10 @@ class Pane {
     if (e.number !== undefined) parts.push(`map #${e.number}`);
     if (this.mapImage.detail) parts.push(`${this.mapImage.detail.parts.length} pieces`);
     this.q('.map-info').textContent = parts.join(', ');
+    const where = this.ffta2 && e.number !== undefined && this.others && this.others.worldmap ? this.mapLocations(e.number) : [];
+    const links = this.q('.map-links');
+    links.innerHTML = where.length ? `<span class="k">fought at</span> ${where.join(', ')}` : '';
+    for (const a of links.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto));
     this.setupPieces();
     this.drawHeights();
     this.drawMap();

@@ -206,7 +206,8 @@
     "missions": "Not in the ROM: the missions at this location.",
     "position": "Sure: the place on its area's map, in pixels of area_NN.png (the area's routes file).",
     "connects_to": "Sure: the locations a route of the area joins to this one; written by the reader. An exit (exit_to_area) leads on to that area.",
-    "hidden_picture": "Sure: x, y, width, height in the area's picture of worldmap/kakusi/nodeNNN.bin, the piece put into the picture once the location is shown (flag 106 + N; WorldMap_BlitNodeImages); graphics/worldmap/hidden_NNNN.png."
+    "hidden_picture": "Sure: x, y, width, height in the area's picture of worldmap/kakusi/nodeNNN.bin, the piece put into the picture once the location is shown (flag 106 + N; WorldMap_BlitNodeImages); graphics/worldmap/hidden_NNNN.png.",
+    "maps": "Sure: the battle maps (maps.json `number`) of the missions at this location; written by the reader."
   },
   "bidders": {
     "progress": "Sure: the story point from which the clan bids (0 for all).",
