@@ -790,7 +790,7 @@ pub fn read_folder(folder: &Path) -> Result<Files, Vec<String>> {
         let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
         let name = parts.join("/");
         // HD pictures are read by the presenter, not built into the pack.
-        if not_content(&name) || name.starts_with("hd/") {
+        if not_content(&name) || name.starts_with("hd/") || name.starts_with("wide/") {
             continue;
         }
         match read_limited(&path) {

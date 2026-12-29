@@ -61,7 +61,7 @@ pub fn api_namespace(id: &str) -> Option<&'static ApiNamespace> {
 }
 
 /// Files and folders that came after level 1, with the level that brought them.
-const LATER_FILES: [(&str, i64); 14] = [
+const LATER_FILES: [(&str, i64); 15] = [
     ("data/equipment.json", 2),
     ("data/job_requirements.json", 2),
     ("data/mission_items.json", 2),
@@ -75,6 +75,7 @@ const LATER_FILES: [(&str, i64); 14] = [
     ("data/world_map.json", 2),
     ("graphics/world_map/", 2),
     ("hd/", 3),
+    ("wide/", 3),
     (crate::new_characters::FILE, 6),
 ];
 
@@ -109,7 +110,7 @@ const AREAS: [(&str, &[&str]); 25] = [
     ("clans", &["data/clans.json"]),
     ("events", &["data/events/", "data/scenes.json"]),
     ("font", &["data/font.json", "graphics/font/"]),
-    ("hd_pictures", &["hd/"]),
+    ("hd_pictures", &["hd/", "wide/"]),
     ("interface", &["data/interface_icons.json", "graphics/"]),
     ("items", &["data/items.json", "data/new_items.json", "data/mission_items.json", "data/random_items.json", "data/item_icons.json", "graphics/item_icons/"]),
     ("jobs", &["data/jobs.json", "data/equipment.json", "data/job_requirements.json", "graphics/job_labels/"]),

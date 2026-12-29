@@ -38,6 +38,7 @@ pub struct HdPack {
 
 /// Folder of a mod with its wide pictures.
 pub const WIDE_FOLDER: &str = "wide";
+const WIDE_WORLD_LAND: &str = "graphics/world_map/land.png";
 /// Most wide pictures drawn in one frame.
 pub const MOST_WIDE: usize = 2;
 /// A cell found in more than one place, which cannot tell where its picture is.
@@ -297,7 +298,9 @@ fn wide_variant(folder: &Path, file: &str, game: &dyn Fn(&str) -> Option<Vec<u8>
     let base = name.trim_end_matches(".png").split('.').next().unwrap_or_default();
     let group = if directory.is_empty() { format!("{base}.png") } else { format!("{directory}/{base}.png") };
     let beside = at.with_file_name(format!("{base}{NATIVE}"));
-    let native = if beside.exists() {
+    let native = if group == WIDE_WORLD_LAND {
+        game(&group).ok_or("Wide world maps need the extracted world map dataset")?
+    } else if beside.exists() {
         read(&beside)?
     } else {
         game(&group).ok_or_else(|| format!("no {base}{NATIVE} beside it, and the game has no picture {group}"))?
@@ -471,13 +474,30 @@ fn load(
     // The game pictures inside wide pictures are HD pictures too, after those of `hd/`.
     let wide = wide_groups(folders, &game, &mut problems);
     for (group, native) in &wide {
+        if group.name == WIDE_WORLD_LAND {
+            use gba_core::hd::MapLayer;
+            let id = MapLayer::World(0);
+            if let std::collections::btree_map::Entry::Vacant(entry) = maps.entry(id) {
+                match map_layout(id) {
+                    Ok((width, height, squares, guard)) if (width, height) == group.native => {
+                        let variant = &group.variants[0];
+                        entry.insert((center(variant, native), variant.scale, squares, width / TILE, guard));
+                    }
+                    Ok(_) => problems.push(format!("{WIDE_FOLDER}/{}: expected the exported land canvas", group.name)),
+                    Err(error) => problems.push(format!("{WIDE_FOLDER}/{}: {error}", group.name)),
+                }
+            }
+            continue;
+        }
         let variant = &group.variants[0];
         pairs.push(Pair { native: native.clone(), hd: center(variant, native), scale: variant.scale });
     }
     let Some(scale) = pairs.iter().map(|pair| pair.scale)
         .chain(portraits.values().map(|(_, scale)| *scale))
         .chain(sprites.values().map(|(_, scale, _)| *scale))
-        .chain(maps.values().map(|(_, scale, _, _, _)| *scale)).max() else { return (None, problems) };
+        .chain(maps.values().map(|(_, scale, _, _, _)| *scale))
+        .chain(wide.iter().flat_map(|(group, _)| group.variants.iter().map(|variant| variant.scale)))
+        .max() else { return (None, problems) };
     let side = TILE * scale;
     let per_row = ATLAS_WIDTH / side;
     let mut tiles = HdTiles::default();
@@ -521,10 +541,14 @@ fn load(
         }
     }
     let map_count = maps.len();
+    let mut land = None;
     for (id, (image, scale, squares, columns, guard)) in maps {
         if let Some(first) = tiles.add_map_layer(id, columns, &squares, guard) {
             for (cell, (index, _)) in squares.iter().enumerate().filter(|(_, square)| square.is_some()).enumerate() {
                 write_cell(first + cell as u32, &image, scale, (index % columns * TILE, index / columns * TILE));
+            }
+            if id == gba_core::hd::MapLayer::World(0) {
+                land = Some((first as usize, columns, squares));
             }
         }
     }
@@ -535,7 +559,15 @@ fn load(
     let height = atlas.len() / ATLAS_WIDTH;
     // Where each cell lies in a game picture with wide pictures, when only one place has it.
     let mut places = vec![0u32; tiles.cells() as usize];
-    for (index, (_, native)) in wide.iter().enumerate() {
+    for (index, (group, native)) in wide.iter().enumerate() {
+        if group.name == WIDE_WORLD_LAND {
+            if let Some((first, columns, ref squares)) = land {
+                for (cell, (at, _)) in squares.iter().enumerate().filter(|(_, square)| square.is_some()).enumerate() {
+                    places[first + cell] = place_of(index, at % columns, at / columns);
+                }
+            }
+            continue;
+        }
         let columns = native.width / TILE;
         for (at, colors) in cells(native).iter().enumerate() {
             let Some((cell, flip)) = tiles.cell_of(colors) else { continue };
@@ -670,6 +702,87 @@ mod tests {
             }
             assert_eq!(pixel_id(bus, x * 8, y * 8), Some(MapLayer::WorldPatch(patch)));
         }
+    }
+
+    #[test]
+    #[ignore = "requires the private EUR ROM, dataset and world map snapshot"]
+    fn european_wide_world_map_uses_land_ids_and_fills_the_frame_margins() {
+        let dataset = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("mod.toml"), r#"
+id = "test-wide-world-map"
+api = 3
+name = "Wide world map test"
+version = "1.0.0"
+description = "Synthetic wide world map fixtures"
+changes = ["hd_pictures"]
+"#).unwrap();
+        let wide = folder.path().join("wide/graphics/world_map");
+        std::fs::create_dir_all(&wide).unwrap();
+        let center_color = [234, 98, 40, 255];
+        let variants = [
+            ("16x9", 328, [17, 241, 99, 255]),
+            ("21x9", 448, [71, 13, 213, 255]),
+        ];
+        let scale = 2;
+        for (suffix, width, margin) in variants {
+            let left = (width - 240) / 2;
+            let mut pixels = vec![margin; width * 352 * scale * scale];
+            for row in pixels.chunks_exact_mut(width * scale) {
+                row[left * scale..(left + 240) * scale].fill(center_color);
+            }
+            std::fs::write(wide.join(format!("land.{suffix}.png")),
+                png(width * scale, 352 * scale, &pixels)).unwrap();
+            std::fs::write(wide.join(format!("land.{suffix}.json")),
+                format!(r#"{{"scale":{scale},"left":{left}}}"#)).unwrap();
+        }
+
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let state = std::fs::read(std::env::var_os("FFTA_HD_WORLD_STATE").unwrap()).unwrap();
+        let mut modified = gba_core::Machine::new(rom.clone());
+        let report = crate::assets::attach(&mut modified, &[folder.path().to_path_buf()],
+            Some(Path::new(&dataset)), false).unwrap();
+        let pack = current().expect(&report);
+        set_current(None);
+        assert_eq!(pack.pictures, 1);
+        assert_eq!(pack.scale, scale);
+
+        let mut native_origin = None;
+        gba_core::mem::set_extra_y(0);
+        for (extra, (suffix, _, margin)) in [22, 66].into_iter().zip(variants) {
+            gba_core::mem::set_extra(extra);
+            let mut original = gba_core::Machine::new(rom.clone());
+            for machine in [&mut original, &mut modified] {
+                crate::save_state::load_bytes(machine, &state).unwrap();
+                machine.bus.keys = 0x3ff;
+                for _ in 0..3 {
+                    machine.run_frame(1_000_000);
+                    assert!(machine.bus.frame_ready);
+                }
+            }
+            let (width, height) = (240 + 2 * extra, 160);
+            let size = width * height;
+            let bus = &modified.bus;
+            assert_eq!(original.bus.wide_framebuffer[..size], bus.wide_framebuffer[..size]);
+            let mut resolver = gba_core::hd::Resolver::default();
+            let mut values = Vec::new();
+            resolver.resolve(&pack.tiles, &bus.vram, &bus.palette, &bus.hd_sources[..size], &mut values);
+            let placed = pack.place(&values, width, height);
+            assert_eq!(placed.len(), 1);
+            let placement = &placed[0];
+            let origin = (placement.origin.0 - extra as i32, placement.origin.1);
+            assert_eq!(origin, *native_origin.get_or_insert(origin));
+            assert_eq!(pack.wide[placement.group].variants[placement.variant].file,
+                format!("graphics/world_map/land.{suffix}.png"));
+            let frame = vec![[0, 0, 0]; size];
+            let pixels = compose_cpu(&pack, &frame, width, height, &values,
+                &bus.hd_effects[..size], &[], &placed);
+            for x in [0, width - 1] {
+                assert!((0..height).any(|y| pixels[y * scale * width * scale + x * scale] == margin[..3]),
+                    "{suffix}: no HD margin on column {x}");
+            }
+        }
+        gba_core::mem::set_extra(0);
     }
 
     #[test]

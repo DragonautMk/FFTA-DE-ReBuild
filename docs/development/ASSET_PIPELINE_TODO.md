@@ -340,6 +340,7 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Direct HD replacement by ID for supported EUR dialogue portraits.
   - [x] Direct HD replacement by sheet ID for EUR sprites uploaded through original OBJ DMA.
   - [x] Direct HD replacement by ID for static EUR battle and world map layers.
+  - [x] [Wide HD world map](../asset_pack.md#extend-the-hd-world-map-for-wider-displays) with aspect-aware variants and direct land anchoring.
   - [x] Direct HD replacement by ID for distinct EUR animation pictures and for the Bervenia Palace and Ambervale world map patches.
   - [x] Track sprite sheet IDs through unambiguous partial DMA, EWRAM staging, and emulated BIOS `CpuSet` and `CpuFastSet` copies.
   - [x] Identify supported map and sprite IDs by screen position on the original EUR game using the extracted dataset, before a replacement pack is installed.

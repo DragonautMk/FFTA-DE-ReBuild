@@ -1780,6 +1780,36 @@ The world map also accepts `hd/by-id/world_map/bervenia_palace.png` (80×24
 at 1×) and `hd/by-id/world_map/ambervale.png` (32×32 at 1×). Each patch
 takes effect when the game writes its unlock rectangle to the land layer.
 
+### Extend the HD world map for wider displays
+
+On the exact European ROM with its prepared dataset, put an extended land
+image in `wide/graphics/world_map/land.16x9.png` within the mod folder.
+Add `wide/graphics/world_map/land.16x9.json` beside it:
+
+```json
+{"scale": 2, "left": 44, "top": 0}
+```
+
+In this example, use a 656×704 PNG. Its 480×704 base land area starts
+88 image pixels from the left. The settings express that offset in game pixels.
+Keep the original 240×352 game-pixel land canvas at the specified offset.
+Extend the artwork around it and use an integer scale from 1× to 8×.
+
+Add more variants by using other suffixes, for example `land.21x9.png`
+and `land.21x9.json`. The renderer chooses the smallest canvas that covers
+the current view and uses the largest available variant when none covers it.
+The suffix serves as a label. Use the same artwork in the base land area
+of each variant. The first variant by filename supplies the base land unless
+the mod stack already supplies `hd/by-id/world_map/land.png`.
+
+The extension follows the world map as it scrolls and draws on the visible
+backdrop. Nodes, interactive areas and map scrolling still use the game's
+coordinates. Use the direct-ID paths above to redraw relief and unlock patches.
+A folder containing only these wide files works as a mod in builds that
+support wide world maps. If the folder has a `mod.toml`, declare `api = 3`
+or later. Select the aspect ratio in the game's video settings to preview the
+corresponding view.
+
 ### Identify a texture by screen position
 
 Take the coordinates of a pixel in the native `--out` screenshot and replay

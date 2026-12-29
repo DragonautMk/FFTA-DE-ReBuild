@@ -32300,3 +32300,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: six owned catalog mods and the legacy repository pass the 1.5.0 asset validator; the six catalog mods pass together. Compatibility notes are published and the served catalog maps API levels 3–10 to 1.5.0.
 - Evidence: managed mods150-linux-54944b8l and mods150-wine-rk45qalb PASS; GitHub Pages run 52566933394; stage/mods-release150/public-verification.json.
 - Limits: asset compilation only. Interactive gameplay and native Windows remain outside this check.
+
+### HD-WORLD-WIDE
+
+- Outcome: completed
+- Verified criteria: wide-only mods attach through the standard loader. The EUR map snapshot selects variant artwork and draws both margins at 16:9 and 21:9 without changing the native framebuffer.
+- Evidence: managed hd-world-wide-5khrk2pt PASS; docs/changes/2026-12-29-hd-world-map-wide.json.
+- Limits: Linux CPU composition with synthetic artwork. Windowed GPU, Windows and Android were outside this check.

@@ -1215,7 +1215,9 @@ pub fn attach(
 
 /// Read the HD pictures of the mods, if any has them, and have the game record the tiles of its pixels.
 fn attach_hd(machine: &mut gba_core::Machine, folders: &[PathBuf], dataset: Option<&Path>) -> String {
-    if !folders.iter().any(|folder| folder.join(crate::hd_pack::FOLDER).is_dir()) {
+    if !folders.iter().any(|folder| [crate::hd_pack::FOLDER, crate::hd_pack::WIDE_FOLDER]
+        .iter().any(|name| folder.join(name).is_dir()))
+    {
         crate::hd_pack::set_current(None);
         machine.bus.enable_hd(false);
         return String::new();

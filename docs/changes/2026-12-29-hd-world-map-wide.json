@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-world-map-wide",
+  "title": "Wide HD world map mods",
+  "kind": "added",
+  "platforms": [
+    "Desktop"
+  ],
+  "changes": [
+    "Load wide-only graphics mods through the normal mod path and anchor the world map extension by European land cell ID. Choose the land canvas by view coverage."
+  ],
+  "validation": [
+    "Managed hd-world-wide-5khrk2pt PASS. Nine Linux HD-pack tests passed, including a EUR snapshot replay with synthetic 2x variants at 16:9 and 21:9. The replay verified coverage of both margins, a stable native map origin and byte-identical native wide buffers with and without tracking."
+  ],
+  "limitations": [
+    "Windowed GPU presentation, Windows and Android were outside this check."
+  ],
+  "files": [
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

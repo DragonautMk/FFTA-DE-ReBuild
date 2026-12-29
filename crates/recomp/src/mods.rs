@@ -1068,7 +1068,7 @@ fn claim_font_slots<'a>(
 }
 
 fn hd_namespace_contract(layer: &Layer) -> Result<(), Vec<String>> {
-    if mod_options::names(&layer.folder).iter().any(|name| name.starts_with("hd/")) {
+    if mod_options::names(&layer.folder).iter().any(|name| name.starts_with("hd/") || name.starts_with("wide/")) {
         namespace_contract(&layer.manifest, "hd-texture-square")?;
     }
     Ok(())
