@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-1-EVENT-SPEAKER-COMPILE completed.
-- Last verified result: API 10 qualified event compilation and EUR routing PASS (ylp9qmjk).
-- Remaining work: full actor and portrait scene replay, Windows and catalog API support.
-- Errors or blockers: current speaker proof uses controlled EUR boundaries.
-- Next action: replay an authored say event and verify its rendered portrait.
+- Task: CHAR-1-SPEAKER-LIVE completed.
+- Last verified result: EUR opening actor and fallback portrait framebuffer PASS (b0uigvc3).
+- Remaining work: Windows and catalog deployment.
+- Errors or blockers: actor fixture seeds a clan record before the line.
+- Next action: validate the API 10 speaker changes on Windows.
 - References: CHARACTER_RACE_EXPANSION_TODO.md.

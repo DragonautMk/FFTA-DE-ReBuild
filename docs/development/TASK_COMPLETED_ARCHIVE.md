@@ -32202,3 +32202,31 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: API 10 compiles qualified event speakers with selected dependency ownership and keeps otherwise identical numeric commands separate.
 - Evidence: managed unit char-event-speaker-compile-ylp9qmjk PASS.
 - Limits: controlled EUR tests. Full scene playback, Windows and catalog support remain open.
+
+### CHAR-1-SPEAKER-WINDOWS-CATALOG
+
+- Outcome: completed
+- Verified criteria: explicit character 128 reaches the actor window when present and supplies the expected portrait and palette when absent. Catalog API gates accept qualified references and preserve older numeric and stock values.
+- Evidence: managed char-speaker-two-windows-hp32di0h PASS. Isolated catalog base 27a770a passed 13 tests with ffta-mods-api9-api10.patch.
+- Limits: controlled call boundaries. Rendered event replay, Windows and catalog deployment remain open.
+
+### CHAR-1-SPEAKER-PORTRAIT-LOAD
+
+- Outcome: completed
+- Verified criteria: the fallback loader resolves the expected archive pointer and the draw routine passes it to sprite submission with the expected OBJ tile index.
+- Evidence: managed unit char-speaker-portrait-load-n0jpwcqc PASS.
+- Limits: draw-ready window is seeded. VRAM upload and live event playback remain unverified.
+
+### CHAR-1-SPEAKER-PORTRAIT-TRANSFER
+
+- Outcome: completed
+- Verified criteria: the original fallback path stages the selected palette, transfers the selected tiles to OBJ VRAM, and submits an OAM entry pointing to them.
+- Evidence: managed unit char-speaker-portrait-transfer-ooa2z1ch PASS.
+- Limits: controlled window state. Uninterrupted event playback and Windows remain open.
+
+### CHAR-1-SPEAKER-LIVE
+
+- Outcome: completed
+- Verified criteria: uninterrupted EUR execution from New Game through the first authored speaker line renders the requested portrait with an actor in the clan and with the fallback.
+- Evidence: managed unit char-speaker-live-regression-b0uigvc3 PASS.
+- Limits: the actor record is seeded before the line. Windows and catalog deployment remain open.

@@ -682,6 +682,215 @@ fn european_event_speaker_routes_only_registered_commands_by_id() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_authored_say_reaches_actor_window_and_portrait_fallback() {
+    use gba_core::rom_data::{event_assets, indexed_graphics, metadata14, obj_graphics};
+    const COMMAND: u32 = 0x0800_0000 + asset_pack::EXTENSION_START;
+    const STATE: u32 = 0x0202_7000;
+    const STACK: u32 = 0x0300_7c00;
+    const PORTRAIT_INDEX: usize = 42;
+    const PALETTE_INDEX: usize = 3;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
+    let mut row = catalog.decoded.records[0].source_bytes();
+    row[11..13].copy_from_slice(&[PORTRAIT_INDEX as u8, PALETTE_INDEX as u8]);
+    let tile_directory = obj_graphics::RELATIVE_ARCHIVE_OFFSET as usize + 4;
+    let tile_entry = tile_directory + PORTRAIT_INDEX * 4;
+    let tile_source = tile_directory
+        + u32::from_le_bytes(rom[tile_entry..tile_entry + 4].try_into().unwrap()) as usize;
+    let expected_tiles = obj_graphics::Graphic::decode(&rom[tile_source..], tile_source as u32)
+        .unwrap()
+        .decoded_bytes();
+    let palette_root = indexed_graphics::COLOR_ARCHIVE_ROOTS[0];
+    let expected_palette =
+        indexed_graphics::Archive::from_source(&rom[palette_root as usize..], palette_root)
+            .unwrap()
+            .programs[PALETTE_INDEX]
+            .decoded_bytes();
+    let memcpy = rom[0xd968a8..0xd968e8].to_vec();
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = Vec::new();
+        assert_eq!(0x0800_0000 + extension.add(&mut segments, vec![15, 7, 128, 0x80])?, COMMAND);
+        segments.extend(catalog.decoded.build_relocated(hash, &[(128, row)].into(), extension)?);
+        segments.extend(event_assets::build_authored_speaker_route(hash, &[COMMAND].into(), extension)?);
+        Ok(segments)
+    });
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.write32(STATE + 4, COMMAND);
+    machine.bus.write32(STATE + 8, DESC);
+    // Seed the state immediately after the text-table call. The original
+    // handler still chooses the actor window and packs its arguments.
+    let registers = [(4, STACK + 0x19), (5, 128), (7, 7), (8, STATE)];
+    machine.bus.write8(CLAN_UNITS + 4, 128);
+    run_prefix_for(&mut machine, 0x0812_96f8, 0x0812_97a0, &registers, 1000);
+    assert_eq!(machine.cpu.regs[6], CLAN_UNITS);
+    assert_eq!(machine.cpu.regs[0], DESC);
+    assert_eq!(machine.cpu.regs[1], 3);
+    assert_eq!(machine.bus.read32(STACK + 12), 0);
+
+    machine.bus.write8(CLAN_UNITS + 4, 0);
+    run_prefix_for(&mut machine, 0x0812_96f8, 0x0812_9802, &registers, 1000);
+    assert_eq!(machine.cpu.regs[6], 0);
+    assert_eq!(machine.cpu.regs[0], DESC);
+    assert_eq!(machine.cpu.regs[2], 7);
+    // Continue at the real return address of the text-window call.
+    run_prefix_for(&mut machine, 0x0812_9806, 0x0812_985c, &[], 150);
+    assert_eq!(&machine.cpu.regs[..2], &[42, 3]);
+
+    // Run the real portrait loader and inspect its window-owned request.
+    const WINDOW: u32 = 0x0202_9000;
+    const PORTRAIT_ARCHIVE: u32 = 0x0840_d300;
+    machine.bus.write32(0x0200_918c, WINDOW);
+    run_prefix_for(&mut machine, 0x0812_985c, 0x0812_9860, &[], 10_000);
+    let graphics = machine.bus.read32(WINDOW + 0x754);
+    let directory = PORTRAIT_ARCHIVE + 4;
+    let offset = if machine.bus.read8(PORTRAIT_ARCHIVE) == 2 {
+        u32::from(machine.bus.read16(directory + PORTRAIT_INDEX as u32 * 2))
+    } else {
+        machine.bus.read32(directory + PORTRAIT_INDEX as u32 * 4)
+    };
+    assert_ne!(offset, 0);
+    assert_eq!(graphics, directory + offset);
+    assert_eq!(machine.bus.read32(WINDOW + 0x2c), 0x2a03);
+    assert_eq!(machine.bus.read32(WINDOW + 0x30), 0x4800);
+
+    // Install the original startup-relocated copy callback for this isolated window.
+    machine.bus.iwram[0x5ee8..0x5f28].copy_from_slice(&memcpy);
+    const OBJ_VRAM: u32 = 0x0601_4800;
+    const PALETTE_STAGING: u32 = 0x0300_3b20;
+    const DMA_QUEUE: u32 = 0x0300_2bcc;
+    let tile_bytes = expected_tiles.len() as u32;
+    assert_ne!(read(&mut machine, OBJ_VRAM, tile_bytes), expected_tiles);
+    call(&mut machine, 0x0801_216c, [0; 3], 500_000);
+    assert_eq!(machine.bus.read32(DMA_QUEUE), WINDOW + 0x758);
+    assert_eq!(machine.bus.read32(WINDOW + 0x770), WINDOW + 0x774);
+    assert_eq!(read(&mut machine, PALETTE_STAGING, 96), expected_palette);
+    call(&mut machine, 0x0800_0800, [0; 3], 10_000);
+    assert_eq!(machine.bus.read32(DMA_QUEUE), 0);
+    assert_eq!(read(&mut machine, OBJ_VRAM, tile_bytes), expected_tiles);
+
+    // Advance the window to its draw-ready state and submit the sprite.
+    machine.bus.write8(WINDOW + 8, 2);
+    let flags = machine.bus.read16(WINDOW + 0x3a);
+    machine.bus.write16(WINDOW + 0x3a, flags | 0x100);
+    machine.bus.write16(WINDOW + 0x3c, 64);
+    machine.bus.write16(WINDOW + 0x3e, 64);
+    call(&mut machine, 0x0801_1d4c, [0; 3], 10_000);
+    const OAM_COUNT: u32 = 0x0300_0020;
+    const OAM_STAGING: u32 = 0x0300_0030;
+    assert_eq!(machine.bus.read32(OAM_COUNT), 1);
+    let tile_index = u32::from(machine.bus.read16(OAM_STAGING + 4) & 0x03ff);
+    assert_eq!(0x0601_0000 + tile_index * 32, OBJ_VRAM);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_authored_speaker_portraits_render_in_the_opening_event() {
+    use gba_core::{
+        ffta_units::OTHER_SLOTS,
+        rom_data::{event_assets, metadata14, script_archive, script_text},
+    };
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let script = script_archive::Catalog::from_rom(&rom).unwrap();
+    let texts = script_text::Catalog::from_rom(&rom).unwrap();
+    let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
+    let events = event_assets::EventSources::new(&script.decoded, &texts.decoded, Default::default()).unwrap();
+    let mut opening = events.export(1).unwrap();
+    let first_speaker = opening.commands.as_mut().unwrap().iter_mut()
+        .find(|cmd| cmd.get("do").and_then(|value| value.as_str()) == Some("say")).unwrap();
+    assert_eq!(first_speaker["text"].as_u64(), Some(0));
+    first_speaker.insert("unit".into(), "fixture:aster".into());
+    let edits = [(1, opening)].into();
+    let speakers = [("fixture:aster".into(), 128)].into();
+
+    for actor_present in [false, true] {
+        let mut rendered = Vec::new();
+        for portrait in [42, 43] {
+            let mut row = catalog.decoded.records[0].source_bytes();
+            row[11..13].copy_from_slice(&[portrait, 3]);
+            let pack = fifty_pack(&rom, |hash, extension| {
+                let mut segments = catalog.decoded.build_relocated(hash, &[(128, row)].into(), extension)?;
+                segments.extend(events.build_with_speakers(&edits, |_| 0, extension, hash, &speakers)
+                    .map_err(|errors| errors.join("\n"))?);
+                Ok(segments)
+            });
+            let mut machine = Machine::new(rom.clone());
+            machine.bus.set_asset_pack(Some(pack)).unwrap();
+            let mut actor = None;
+            let mut window_ready = false;
+            let mut rendered_at = None;
+            for frame in 0..3500 {
+                if actor_present && frame == 3300 {
+                    // Add an authored copy of the live opening actor before its first line.
+                    let source = (0..OTHER_SLOTS).map(|i| OTHER_UNITS + i * SLOT_STRIDE)
+                        .find(|&unit| machine.bus.read8(unit + 4) == 24).unwrap();
+                    let slot = (0..CLAN_SLOTS).rev().map(|i| CLAN_UNITS + i * SLOT_STRIDE)
+                        .find(|&unit| machine.bus.read8(unit + 4) == 0).unwrap();
+                    let bytes = read(&mut machine, source, SLOT_STRIDE);
+                    put(&mut machine, slot, &bytes);
+                    machine.bus.write8(slot + 4, 128);
+                    actor = Some(slot);
+                }
+
+                // Open New Game from cold boot and leave the first dialogue on screen.
+                let key = match frame {
+                    900..=902 | 1600..=1604 | 1910..=1914 | 2200..=2204 => 8,
+                    1710..=1714 | 2020..=2024 | 2300..=2304 | 2500..=2504 | 2700..=2704 => 1,
+                    _ => 0,
+                };
+                machine.bus.keys = 0x3ff ^ key;
+                machine.bus.frame_ready = false;
+                for _ in 0..1_000_000 {
+                    match machine.cpu.regs[15] {
+                        0x0812_97be => {
+                            assert_eq!(Some(machine.cpu.regs[0]), actor);
+                            window_ready = true;
+                        }
+                        0x0812_985c => {
+                            assert!(!actor_present);
+                            assert_eq!(&machine.cpu.regs[..2], &[u32::from(portrait), 3]);
+                            window_ready = true;
+                        }
+                        0x0801_1d9c if window_ready && rendered_at.is_none() => {
+                            let window = machine.bus.read32(0x0200_918c);
+                            assert_eq!(
+                                machine.bus.read32(window + 0x2c),
+                                actor.unwrap_or(u32::from(portrait) << 8 | 3),
+                            );
+                            rendered_at = Some(frame + 10);
+                        }
+                        _ => {}
+                    }
+                    machine.step();
+                    if machine.bus.frame_ready {
+                        break;
+                    }
+                }
+                assert!(machine.bus.frame_ready);
+                if rendered_at == Some(frame) {
+                    rendered.push((frame, machine.bus.framebuffer));
+                    break;
+                }
+            }
+            assert!(rendered_at.is_some(), "portrait {portrait}, actor present {actor_present}");
+        }
+
+        assert_eq!(rendered[0].0, rendered[1].0);
+        let mut changed = 0;
+        for (index, (a, b)) in rendered[0].1.iter().zip(&rendered[1].1).enumerate() {
+            if a != b {
+                assert!(index % 240 >= 176, "pixel changed outside the portrait at {index}");
+                changed += 1;
+            }
+        }
+        assert!(changed > 0);
+        println!("actor present {actor_present}: {changed} portrait pixels changed at frame {}", rendered[0].0);
+    }
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_party_layout_reaches_fifty_members() {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, clan_save_assets::NEXT_CLAN_CAPACITY};
 

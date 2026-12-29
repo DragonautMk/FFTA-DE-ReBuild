@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-speaker-render",
+  "title": "Verify authored speaker portraits in the European opening scene",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR interpreter"
+  ],
+  "changes": [
+    "Replay the opening event from cold boot with a qualified speaker and assert that the rendered portrait follows the authored metadata in both window paths."
+  ],
+  "validation": [
+    "Managed char-speaker-live-regression-b0uigvc3 passed. At frame 3400 the portrait variants differed by 2315 pixels with an actor and 2316 pixels with fallback, all in the rightmost 64 columns."
+  ],
+  "limitations": [
+    "The actor run seeds an authored copy of an existing unit in the clan before the line. The test scope is the first line and its rendered window. Native Windows and catalog deployment remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}

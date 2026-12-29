@@ -1131,6 +1131,23 @@ each registered `say` command. The event operands remain the original four
 bytes. A command without a registered address still calls the actor resolver,
 even if it uses the same numeric operand as a registered command.
 
+For the absent-actor fallback, `08013260` saves the portrait and palette
+indices at window offset `0x2C`, the OBJ tile offset at `0x30`, and the
+resolved portrait archive pointer at `0x754`. The draw routine at
+`08011D4C` passes that pointer and tile index to sprite submission when the
+window is ready.
+
+The fallback transfer at `0801216C` decodes the selected tile stream and
+queues two copies to OBJ VRAM. It also decodes the selected palette into
+IWRAM staging at `03003B20`. The DMA queue consumer at `08000800` transfers
+the tiles, and the draw routine's staged OAM entry refers to their destination.
+
+The opening-scene regression replaces the first `say` speaker in event 1.
+It drives New Game from cold boot and compares two portrait selections on the
+same framebuffer frame. With the actor entered in the clan before the line,
+the window stores a unit pointer. With the actor absent, the window stores
+packed portrait and palette indices. Both selections change the right-side
+portrait pixels.
 
 ## World location command 1E (EUR)
 

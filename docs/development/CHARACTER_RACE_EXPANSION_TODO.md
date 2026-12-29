@@ -109,7 +109,14 @@ development phase. Native Windows remains unverified.
           preserving numeric actor-registry behavior at other addresses.
     - [x] Compile qualified event speaker references and their relocated
           command addresses. See the [API 10 record](../changes/2026-12-29-authored-character-event-speaker-compile.json).
-    - [ ] Verify actor-backed and portrait-only scenes in a live event replay.
+    - [x] Verify the original actor-window and fallback portrait call arguments
+          for an explicit speaker. See [the EUR proof](../changes/2026-12-29-authored-character-speaker-windows.json).
+    - [x] Verify fallback portrait tile DMA, palette staging and OBJ submission
+          for an authored speaker. See [the transfer proof](../changes/2026-12-29-authored-character-portrait-transfer.json).
+    - [x] Verify the actor-backed and fallback portraits in a continuous EUR
+          opening replay. See [the framebuffer regression](../changes/2026-12-29-authored-character-speaker-render.json).
+    - [x] Prepare and test catalog validation for API 9 recruits and API 10 speakers.
+    - [ ] Deploy the catalog API update with a compatible runtime release.
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
       Verify load order, collisions, disabled options and missing dependencies.
       Start a new clan from the resulting pack in the original EUR interpreter

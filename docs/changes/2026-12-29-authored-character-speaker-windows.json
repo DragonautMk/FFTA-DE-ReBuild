@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "authored-character-speaker-windows",
+  "title": "Verify authored speaker window calls and prepare catalog API gates",
+  "kind": "changed",
+  "platforms": [
+    "EUR"
+  ],
+  "changes": [
+    "Test the original actor-backed window call and fallback portrait call with a registered character 128."
+  ],
+  "validation": [
+    "Managed char-speaker-two-windows-hp32di0h passed three ROM tests. An isolated ffta-mods checkout at 27a770a passed 13 tests with the API 9 and API 10 validator patch, including option files and older numeric selectors."
+  ],
+  "limitations": [
+    "Window call argument proof only. Uninterrupted rendered scene, Windows and catalog deployment remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_scripts.md"
+  ]
+}
