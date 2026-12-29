@@ -32286,3 +32286,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: supported EUR sprite sheets and map layers can be identified directly using the prepared dataset with no pack installed. Tracked replays retain the original pixels.
 - Evidence: managed hd-original-identify-6dxovpgx and hd-original-identify-cli-t4c1wd_b PASS.
 - Limits: selected EUR source paths; Windows remains open in ASSET_PIPELINE_TODO.md.
+
+### RELEASE-150-PR5
+
+- Outcome: completed
+- Verified criteria: PR 5 is included in public latest v1.5.0 at d2329b38. The tag, release notes, public checksum manifest and all 14 remote asset sizes and digests match the verified candidate.
+- Evidence: managed release150-final-assets-zt0_q132 PASS; stage/release-1.5.0/public-release-verification.json; docs/changes/2026-12-29-publish-release-1-5-0.json.
+- Limits: Windows smoke under Wine; interactive save recovery and native Windows, physical Steam Deck and Android gameplay remain unverified.

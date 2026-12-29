@@ -11,12 +11,14 @@
   ],
   "changes": [
     "Build Windows and Linux portable archives from 82d7b281 and prepare a separate archive with the FFTA2 tools from PR 5.",
-    "Carry forward the previous Android preview and the unchanged installer launcher binaries with the new Linux payload."
+    "Carry forward the previous Android preview and the unchanged installer launcher binaries with the new Linux payload.",
+    "Rebuild the final portable packages at d2329b38 after correcting the authored character compatibility guard."
   ],
   "validation": [
     "Managed release150-windows-build-mr9pi9p0 and release150-linux-build-jq3d3e3w verified all 93 entries in each portable package. Both extracted runtime smoke tests passed, including authored-speaker API 10, HD lookup help and Clan Expansion 50 manifest validation.",
     "Managed release150-windows-hd-pduu2kns identified the EUR world map land ID without installed replacements and produced a byte-identical native frame under Wine.",
-    "Managed release150-ffta2-tools-5zyza0w5 and release150-source-zip-eprficvp verified both ZIPs. Managed release150-installers-android-mlhsb9wm verified the new installer payloads and all 131 unchanged Android build inputs. The local release checksum manifest verified."
+    "Managed release150-ffta2-tools-5zyza0w5 and release150-source-zip-eprficvp verified both ZIPs. Managed release150-installers-android-mlhsb9wm verified the new installer payloads and all 131 unchanged Android build inputs. The local release checksum manifest verified.",
+    "Rust CI 52533396314 and Project memory CI 52533396446 passed at d2329b38. Managed final Linux and Windows build and smoke units passed; release150-final-assets-zt0_q132 verified the final manifest. GitHub draft 502682966 matches the commit, release notes, and all 14 local asset sizes and SHA-256 digests."
   ],
   "limitations": [
     "Native Windows, in-window save restoration, physical Steam Deck and Android device gameplay remain unverified."

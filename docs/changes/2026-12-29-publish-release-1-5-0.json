@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "publish-release-1-5-0",
+  "title": "Publish FFTA DE-ReBuild 1.5.0",
+  "kind": "changed",
+  "platforms": [
+    "Desktop",
+    "Android preview artifact"
+  ],
+  "changes": [
+    "Publish the verified 1.5.0 GitHub draft and update the latest release metadata."
+  ],
+  "validation": [
+    "GitHub reports v1.5.0 public and latest, with the tag at d2329b38. All 14 asset sizes and SHA-256 digests, the release notes and the downloaded public checksum manifest match the verified local set."
+  ],
+  "limitations": [],
+  "files": [
+    "README.md",
+    "docs/releases/latest.json"
+  ],
+  "references": [
+    "docs/releases/v1.5.0.md"
+  ]
+}

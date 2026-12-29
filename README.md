@@ -54,10 +54,10 @@ work continues on matching original GBA routines and extracting ROM resources.
 
 ## 🚀 Installation
 
-The current release is **v1.4.0**, with Windows and Linux portable builds,
+The current release is **v1.5.0**, with Windows and Linux portable builds,
 Linux and Steam Deck installer archives, and an Android ARM64 preview.
 [Latest downloads](https://github.com/DragonautMk/FFTA-DE-ReBuild/releases/latest) ·
-[v1.4.0 release notes](docs/releases/v1.4.0.md)
+[v1.5.0 release notes](docs/releases/v1.5.0.md)
 
 The release expands mod support for the European ROM. See the
 [modding guide](docs/modding.md) and [asset format reference](docs/asset_pack.md).
@@ -108,7 +108,7 @@ back up any existing `Data/saves/ffta.sav` and copy your raw `.sav` to that path
 ### Android ARM64 preview
 
 Install `FFTARecomp-android-arm64-preview.apk` and select your ROM in the app.
-The v1.4.0 APK is unchanged from v1.3.0: `1.2.0-android-preview.8` (build 35),
+The v1.5.0 release still uses `1.2.0-android-preview.8` (build 35),
 signed with the same certificate as the previous preview. If you are upgrading
 from 1.1.2, follow the save migration steps for the separate preview app.
 [Android README](AndroidPort/README.md) ·

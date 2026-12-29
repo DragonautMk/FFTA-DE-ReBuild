@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-150-PR5 partial. Synchronized commit 82d7b281.
-- Last verified result: local desktop/Wine HD, installer, Android and ZIP checks PASS.
-- Remaining work: close Rust CI failure, pin the accepted commit, verify final packages and draft.
-- Errors or blockers: core published names test includes recomp-only character schema fields.
-- Next action: test both sides of the schema guard and recheck CI.
-- References: Rust CI 52529145942; RELEASE_WORKFLOW.md. CHAR-SAVE-FIFTY-RELEASE remains partial.
+- Task: CHAR-SAVE-FIFTY-RELEASE partial; release point 1.
+- Last verified result: combined EUR Linux and Windows/Wine PASS, plus 42 Wine save regressions. v1.5.0 is public and verified.
+- Remaining work: interactive restart, slot copy and restore on Wine and native Windows.
+- Errors or blockers: native Windows host unavailable.
+- Next action: run the desktop menu check with disposable saves on the release build.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; TASK_COMPLETED_ARCHIVE.md#release-150-pr5.
