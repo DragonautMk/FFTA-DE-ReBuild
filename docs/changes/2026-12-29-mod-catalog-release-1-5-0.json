@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "mod-catalog-release-1-5-0",
+  "title": "Verify and document published mods for 1.5.0",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR assets CLI",
+    "Windows x86-64 under Wine"
+  ],
+  "changes": [
+    "Deploy the catalog API 3 through 10 release mapping and API 9 and 10 namespace checks. Publish compatibility notes for the six DragonautMk catalog mods and the legacy 27-member repository."
+  ],
+  "validation": [
+    "Managed mods150-linux-54944b8l and mods150-wine-rk45qalb passed each mod and the combined six-mod set, including the asset validator option checks. The Windows run verified all 19 namespace contracts and rejected a profile with mixed clan capacities.",
+    "Catalog db0ab93 passed 13 tests and GitHub Pages run 52566933394. The served configuration and six owned entries were verified after deployment."
+  ],
+  "limitations": [
+    "Asset validation and compilation do not cover interactive gameplay. The legacy 27-member mod remains outside the catalog."
+  ],
+  "files": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ],
+  "references": [
+    "docs/releases/v1.5.0.md"
+  ]
+}

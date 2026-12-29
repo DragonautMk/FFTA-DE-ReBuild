@@ -118,7 +118,8 @@ development phase. Native Windows remains unverified.
     - [x] Run the API 10 compiler, speaker routing and portrait replay tests
           with a Windows executable under Wine. See [the validation record](../changes/2026-12-29-api10-windows-speakers.json).
     - [x] Prepare and test catalog validation for API 9 recruits and API 10 speakers.
-    - [ ] Deploy the catalog API update with a compatible runtime release.
+    - [x] Deploy the catalog API update with runtime 1.5.0. See the
+          [catalog and mod validation record](../changes/2026-12-29-mod-catalog-release-1-5-0.json).
 - [x] Compile independent mods and a direct override with IDs 95 and 128.
       Verify load order, collisions, disabled options and missing dependencies.
       Start a new clan from the resulting pack in the original EUR interpreter

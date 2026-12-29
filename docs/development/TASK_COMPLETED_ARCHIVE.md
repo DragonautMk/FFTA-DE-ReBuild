@@ -32293,3 +32293,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: PR 5 is included in public latest v1.5.0 at d2329b38. The tag, release notes, public checksum manifest and all 14 remote asset sizes and digests match the verified candidate.
 - Evidence: managed release150-final-assets-zt0_q132 PASS; stage/release-1.5.0/public-release-verification.json; docs/changes/2026-12-29-publish-release-1-5-0.json.
 - Limits: Windows smoke under Wine; interactive save recovery and native Windows, physical Steam Deck and Android gameplay remain unverified.
+
+### RELEASE-150-MOD-COMPAT
+
+- Outcome: completed
+- Verified criteria: six owned catalog mods and the legacy repository pass the 1.5.0 asset validator; the six catalog mods pass together. Compatibility notes are published and the served catalog maps API levels 3–10 to 1.5.0.
+- Evidence: managed mods150-linux-54944b8l and mods150-wine-rk45qalb PASS; GitHub Pages run 52566933394; stage/mods-release150/public-verification.json.
+- Limits: asset compilation only. Interactive gameplay and native Windows remain outside this check.
