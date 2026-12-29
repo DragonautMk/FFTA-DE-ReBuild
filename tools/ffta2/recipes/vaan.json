@@ -1,0 +1,45 @@
+{
+  "schema": "ffta2-recipe-1",
+  "name": "vaan",
+  "title": "Vaan",
+  "_comment": "Vaan (FFTA2 unit sprite 0065) as a new FFTA unit sprite: an example of what a recipe holds.",
+  "sprite": {
+    "source": "0065",
+    "source_palette": 0,
+    "palette": "units/blue",
+    "colors": {
+      "_comment": "FFTA2 palette index -> FFTA index. units/blue: 1 black, 2/4/12 grey-teal, 3 white, 5 brown, 6 orange, 7 yellow, 8-11 team colour (blue in the clan, red as an enemy), 13-15 greens",
+      "outline": {"1": 1},
+      "white": {"2": 3},
+      "clothes": {"3": 4, "4": 4, "5": 2, "6": 2, "7": 12, "8": 12, "9": 3},
+      "hair": {"10": 5, "11": 5, "12": 6, "13": 6, "14": 6, "15": 7, "16": 7},
+      "vest": {"_comment": "team colour", "17": 8, "18": 9, "19": 10, "20": 10},
+      "sash": {"_comment": "units/blue has no red: a brown and orange belt", "21": 5, "22": 5, "23": 6, "24": 6, "25": 6},
+      "skin": {"26": 6, "27": 6, "28": 7, "29": 7},
+      "water": {"30": 10, "31": 11}
+    },
+    "outline": {"_comment": "FFTA outlines units in black, FFTA2 the hair in dark brown", "from": [5], "to": 1},
+    "actions": {
+      "_comment": "FFTA action -> FFTA2 action. FFTA2's numbers are named by watching them; '?' marks a guess.",
+      "00": "00",
+      "01": "01",
+      "02": "19",
+      "03": "04",
+      "07": "06",
+      "08": "02",
+      "09": "03",
+      "17": "03",
+      "18": "02",
+      "11": "16",
+      "12": "11",
+      "13": "12",
+      "14": "13",
+      "20": "11",
+      "21": "12",
+      "22": "13",
+      "32": "50",
+      "33": "17",
+      "34": "18"
+    }
+  }
+}

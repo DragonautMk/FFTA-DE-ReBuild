@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-missions-checked",
+  "title": "FFTA2 tools: mission fields checked against a FAQ, quest types, talents, notices and victory conditions",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Mission byte 0x2d is quest_type, named by entry 35 + its value of strings/17 (Battle, Headhunt, Item Recovery, Investigation, Delivery, Meet Objectives, Satisfy Petitioner, Uphold the Law, Escort, Defeat Mark); bytes 0x5a to 0x5d are reward_negotiation, reward_aptitude, reward_teamwork and reward_adaptability, the clan talents gained. The notes in fields.json say which fields are now sure (rank, fee x 100 gil, AP x 10, days, clan points, talents, law of a battle) and what type means (story, report quests, side quests, clan trials, further battles). The viewer shows confirmed notes with a green i instead of a ?, and a mission's notice (text quests), victory condition (first line of its event_before), quest type and fee and AP as the game shows them; a battle shows its law by name. README credits Devin Morgan's FAQ and thonky.com for the checks; no text of them is copied."
+  ],
+  "validation": [
+    "Matched the 300 quests of Devin Morgan's FAQ to the ROM by their Quest Report codes (block letter, block row, place): rank 293/300, fee x 100 all, AP x 10 300/300, clan points 291, gil 289, days 267, talents gained 292 to 300, talents and items needed, item rewards with counts 279, quest type 278, law 186 of 201 (the rest differ only in icons and signs). Missions still pack back identical (lossless). Checked in Edge: Reagent Run shows its notice and 'Collect a sample of muskmallow!'. Tests updated; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "The FAQ describes the US game: four quests of the last report row are in other places in the EU ROM. Location in the FAQ is the area, in the ROM a place within it."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/missions.py",
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

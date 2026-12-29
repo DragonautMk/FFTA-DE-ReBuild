@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ffta2-map-layers",
+  "title": "FFTA2 maps: pieces by panel, drawn back to front, split into two layers in the viewer",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Each FFTA2 map piece now has its panel (bytes 48-49), its order inside the panel (byte 50), its group (byte 54) and its alpha in data/maps/NNNN.json. The file lists panels from front to back, so pictures are now drawn with the panels reversed: back pieces no longer cover front ones, and the stone posts of Adventurer's Rest show over the boulders under them, as in the game.",
+    "The panel grid is placed exactly: top corner of panel x, y at height h at (512 + 16(x - y), 256 - 8h + 8(x + y)) in map coordinates.",
+    "The viewer draws FFTA2 maps from their pieces: it marks the pieces that would cover a unit standing on a panel behind them as front layer, shows either layer, colours the front layer, depth or groups, switches groups on and off, and moves a clicked piece to the other layer."
+  ],
+  "validation": [
+    "All 24295 pieces of the 89 maps: 92% lie on the column of their panel, 60% start at y = 256 - 8h + 8(x + y) and most others 8 or 16 pixels lower; the panel depth goes down along the file except in 5 places; every piece is an unflipped rectangle.",
+    "New test of the drawing order (a front panel listed first covers a back one); the 13 tests of scripts/tests/test_ffta2_reader.py passed. Viewer in headless Edge: Adventurer's Rest with the front layer and the depth coloured."
+  ],
+  "limitations": [
+    "The front layer is a rule of thumb (a 24x40 unit on the middle of each panel); which groups the game shows at the start, bits 4-7 of byte 48 and the ANIM frames are not decoded; pieces moved by hand are not saved."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

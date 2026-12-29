@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-150-PR5 partial. FFTA-DE-ReBuild PR 5 e78caf13; release base 442230c2.
-- Last verified result: isolated merge resolved generated changelogs. Focused, integrated, Chrome and source ZIP checks PASS in stage/target/validation/units/release150-pr5-*.
-- Remaining work: approve remote CI, pin and build the release commit, verify final packages.
-- Errors or blockers: GitHub CI action_required. No tag or publication.
-- Next action: use /tmp/ffta-pr5-validation/release-base. CHAR-SAVE-FIFTY-RELEASE remains partial.
-- References: RELEASE_WORKFLOW.md; PR 5.
+- Task: RELEASE-150-PR5 partial. FFTA-DE-ReBuild PR 5 e78caf13 integrated with decomp.
+- Last verified result: generated changelogs reconciled; actual merge passes 46 focused tests. Earlier integrated suite, Chrome and source ZIP also passed.
+- Remaining work: remote CI and final release packages.
+- Errors or blockers: last GitHub CI showed action_required. Publication pending.
+- Next action: build from the decomp merge commit and verify the 1.5 packages.
+- References: RELEASE_WORKFLOW.md; PR 5; managed release150-pr5-* units. CHAR-SAVE-FIFTY-RELEASE remains partial.

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-quest-report-grid-test",
+  "title": "FFTA2 viewer test follows the shared pick of rows and report cells",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The viewer test checks that table rows and Quest Report cells both pick through the viewer's pick(); it still checked the click code from before the grid, so the CI selection failed after the grid commit."
+  ],
+  "validation": [
+    "The CI selection of scripts/tests passes again."
+  ],
+  "limitations": [],
+  "files": [
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

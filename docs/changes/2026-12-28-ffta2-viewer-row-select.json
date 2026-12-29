@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-viewer-row-select",
+  "title": "FFTA2 viewer: rows of the tables can be selected again",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Since the notes on unsure fields, the rows of the Items, Abilities, Jobs and Characters tables had an empty number, so a click selected nothing; only a record chosen in the address showed. Rows carry their number again, and a click scrolls the record's detail into view."
+  ],
+  "validation": [
+    "The rendered page in Edge has data-n 0001, 0002, ... on the rows again; a new test in scripts/tests/test_ffta2_reader.py checks the row template; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/viewer/index.html",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

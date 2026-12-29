@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-quest-report-picture",
+  "title": "FFTA2 viewer: picture of the game's Quest Report next to the grid",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "If data/quest-report.png exists, the Missions kind shows it to the right of the Quest Report grid, with the same cells on top: hover names the mission, a click picks it, and the picked mission, what it depends on and what it unlocks are outlined as on the grid. The picture is not read from the ROM and not shipped."
+  ],
+  "validation": [
+    "Checked in Edge with a 800 by 800 picture of the report: the 300 places that hold a quest in the picture are exactly the 300 report places read from the EU ROM. The CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "Without the picture only the grid is shown."
+  ],
+  "files": [
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

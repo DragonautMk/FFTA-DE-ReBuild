@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-viewer-ffta-item-texts",
+  "title": "FFTA2 viewer: FFTA's item names and descriptions in every language",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The viewer's Items kind shows the names and descriptions of FFTA's items when it opens an export, as it does for FFTA2: item N is named by entry N + 123 of text/<lang>/strings/names.json and described by entry N - 1 of archives/archive_24.json, and the language selector offers FFTA's five languages."
+  ],
+  "validation": [
+    "Checked in Edge: FFTA2's knives beside FFTA's in German, Jack Knife (0074) as Klappmesser with its two-page help; Short Sword (0001) and Phoenix Tail (0375) match their entries."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

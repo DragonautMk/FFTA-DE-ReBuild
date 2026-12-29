@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ffta2-maps",
+  "title": "FFTA2 tools: battle maps in the reader and the viewer",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/read.py also reads the 89 battle maps (map/rom/MapData, TexData, PlttData and MapCtrl.bin): each map is put together from its pieces into graphics/maps/NNNN.png, beside the texture it is cut from; data/maps.json (ffta2-maps-1) has its number in the game, picture size and position, panel grid and heights written like ffta-maps-1, and the other panel bytes; data/maps/NNNN.json (ffta2-map-1) keeps pieces, palettes and the remaining sections.",
+    "The viewer shows maps of FFTA2 and of FFTA (back and front layers) with their heights drawn on the picture; the grid's place can be moved."
+  ],
+  "validation": [
+    "EUR FFTA2 ROM: 89 maps read, none failed, and all 138 palettes used up exactly by the counts in MapCtrl.bin; every picture put together correctly by eye on a contact sheet.",
+    "Heights: byte 0 of the panels of map 3006 (Adventurer's Rest) equals, cell for cell, the heights drawn by hand for the same map in a DE-ReBuild mod, except on the stone posts, which byte 4 marks.",
+    "New tests of a synthetic map and MapCtrl entry; the 12 tests of scripts/tests/test_ffta2_reader.py passed. Viewer in headless Edge: FFTA2 map 0035 beside the same map in a mod."
+  ],
+  "limitations": [
+    "The place of the panel grid on the picture is near (512, 264) in map coordinates but not exact for every map; FX pieces, the ANIM, TEX and PLTT sections and most panel bytes are kept without being understood.",
+    "tools/ffta2/README.md lists what is still to do: the converter, viewer views of the unknown panel bytes, the exact place of the grid, and data not read yet."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

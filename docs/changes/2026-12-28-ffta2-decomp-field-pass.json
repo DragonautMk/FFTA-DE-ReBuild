@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-decomp-field-pass",
+  "title": "FFTA2 tools: open fields checked against the FFTA2 decompilation",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The notes of tools/ffta2/ffta2/fields.json take in the field tables of itsporkchopper's FFTA2 decompilation (ffta2-decomp-public, CC0). Now sure: weapons' attack_sprite, attack_effect, hit_effect and hit_sound; consumables' progress (minEventState: the story point from which shops sell them); the cues and frame delays of ability animations, the result and reaction animations and the battle script of an ability; the races and slot of abilities (the index of a unit's AP for the ability); missions' dispatch and the in_report region bit (shownOnGrid, exactly the 300 report missions). Renamed: missions' reward_4_flag to result_flag and region bit_0 to in_report; abilities' animation.x0c to result_animation and animation.target_state to script. Notes for the remaining mission, job and ability bytes give the decomp's names (countdownStart, mappedByteValue, indicatorCount, AI unit properties, signed bytes). The viewer links a job's unlock flag to the mission whose on_success sets it (Fighter: To Be a Fighter)."
+  ],
+  "validation": [
+    "Offsets of the readers' layouts compared with the decomp's tables for unit types, unit templates, job requirements, items, abilities, ability visuals and missions; bit 0 of the missions' regions is set on the same 300 missions as the report place. Tests and the CI selection of scripts/tests passed; checked in Edge."
+  ],
+  "limitations": [
+    "Many job bytes and some mission bytes have no name in the decomp either; the decomp is of the US ROM, the layouts agree with the EU ROM read here."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/ffta2/abilities.py",
+    "tools/ffta2/ffta2/missions.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

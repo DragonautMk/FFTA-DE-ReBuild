@@ -1,0 +1,2086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FFTA / FFTA2 sprite viewer</title>
+<style>
+  :root { color-scheme: dark; --bg: #1d1f24; --panel: #272a31; --line: #3a3e47; --text: #d8dae0; --dim: #8a8f9a; --hi: #f0c060; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  header { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; }
+  header span { color: var(--dim); }
+  main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
+  main.split { grid-template-columns: 1fr 1fr; }
+  header button { margin-left: auto; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-width: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .status { color: var(--dim); }
+  .top { display: grid; grid-template-columns: 220px 1fr; gap: 8px; }
+  select, input, button { background: #1b1d22; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font: inherit; }
+  button { cursor: pointer; }
+  .list { width: 100%; height: 340px; }
+  canvas { image-rendering: pixelated; display: block; }
+  .stage { background: #4a5060; border-radius: 4px; }
+  .sheetbox { overflow: auto; max-height: 420px; margin-top: 8px; border: 1px solid var(--line); }
+  .steps { overflow: auto; max-height: 260px; margin-top: 8px; }
+  .mapbox { max-height: none; overflow: visible; }
+  table { border-collapse: collapse; font: 12px/1.3 ui-monospace, monospace; }
+  td, th { padding: 1px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--dim); position: sticky; top: 0; background: var(--panel); }
+  tr.now td { background: #4b4128; color: var(--hi); }
+  .info { color: var(--dim); font-size: 12px; }
+  label { color: var(--dim); }
+  .texts { margin-top: 8px; max-height: 70vh; overflow: auto; }
+  .entry { display: grid; grid-template-columns: 3.5em 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .entry .id { color: var(--dim); font: 12px ui-monospace, monospace; padding-top: 4px; }
+  .entry .id .lines { display: block; color: #c08060; }
+  .boxes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+  .box { background: linear-gradient(#2d3a63, #1d2645); border: 2px solid #c9cfe0; border-radius: 6px; padding: 4px 8px;
+         min-width: 14em; white-space: pre; font: 13px/1.35 ui-monospace, monospace; color: #f4f4f4; }
+  .box.plain { background: none; border: 1px dashed var(--line); color: var(--text); }
+  .box .end { color: var(--dim); font-size: 11px; display: block; text-align: right; }
+  .mark { font-size: 11px; border-radius: 3px; padding: 0 3px; margin: 0 1px; background: #4b4128; color: var(--hi); }
+  .mark.unknown { background: #3a3e47; color: var(--dim); }
+  .options { margin: 2px 0 0 1em; padding: 0; list-style: none; }
+  .options li::before { content: '▸ '; color: var(--hi); }
+  .options li.default { color: var(--hi); }
+  mark { background: #6a5a20; color: inherit; }
+  .items { margin-top: 8px; }
+  .item-table { max-height: 55vh; overflow: auto; }
+  .item-table table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  .item-table th { position: sticky; top: 0; background: var(--panel); color: var(--dim); text-align: left; cursor: pointer;
+                   font-weight: normal; padding: 2px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .item-table td { text-align: left; padding: 1px 6px; border-bottom: 1px solid #30333b; white-space: nowrap; }
+  .item-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .item-table tr:hover td { background: #30343d; }
+  .item-table tr.picked td { background: #3d3a2a; }
+  .item-table img, .item-detail img.icon { image-rendering: pixelated; width: 32px; height: 32px; vertical-align: middle; }
+  .item-detail { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
+  .item-detail .k { color: var(--dim); }
+  .item-detail table.units { border-collapse: collapse; font-size: 12px; }
+  .item-detail table.units th { color: var(--dim); text-align: left; padding: 1px 6px; }
+  .item-detail table.units td { padding: 1px 6px; border-bottom: 1px solid #30333b; vertical-align: top; text-align: left; }
+  .q { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: #5a4a1a; color: #ffd76a; font-size: 11px; cursor: help; }
+  .report { margin: 6px 0 10px; }
+  .wm { position: relative; }
+  .wm .clip { position: absolute; left: 0; top: 0; overflow: hidden; }
+  .wm img { position: absolute; image-rendering: pixelated; }
+  .wm img.hidden { opacity: .55; outline: 1px dashed #ffd76a; }
+  .wm svg { position: absolute; left: 0; top: 0; }
+  .wm polyline { fill: none; stroke: #ffd76a; stroke-width: 2; }
+  .wm polyline.ship { stroke: #6ad0ff; stroke-dasharray: 6 4; }
+  .wm g { cursor: pointer; }
+  .wm circle { fill: #e04040; stroke: #000; stroke-width: 1; }
+  .wm g.exit circle { fill: #4080e0; }
+  .wm g.hid circle { fill: #a0a0a0; }
+  .wm g.picked circle { fill: #fff; stroke: #e04040; stroke-width: 3; }
+  .wm text { fill: #fff; font-size: 12px; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .wm g.picked text { fill: #ffd76a; font-weight: bold; }
+  .report .grid { display: grid; grid-template-columns: repeat(20, 22px); gap: 2px; width: max-content; }
+  .report .cell, .report .legend i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff8; cursor: pointer; }
+  .report .sides { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .report .picture { position: relative; width: 478px; }
+  .report .picture img { display: block; width: 478px; height: 478px; image-rendering: auto; }
+  .report .picture .grid.over { position: absolute; left: 0; top: 0; }
+  .report .over .cell { background: transparent; }
+  .report .over .empty { background: transparent; }
+  .report .picture .k { font-size: 11px; color: var(--dim); }
+  .report .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--dim); align-items: center; }
+  .report .legend span { display: inline-flex; gap: 4px; align-items: center; }
+  .report .legend i { width: 14px; height: 14px; cursor: default; }
+  .report .empty { background: #1b1d22; cursor: default; }
+  .report .qt0 { background: #8a3b3b; } .report .qt1, .report .qt8 { background: #7a4a8a; } .report .qt2 { background: #8a7a3b; }
+  .report .qt3 { background: #3b6a8a; } .report .qt4 { background: #3b8a5a; } .report .qt5 { background: #5a5a8a; }
+  .report .qt6 { background: #4a7a7a; } .report .qt7 { background: #8a5a3b; } .report .qt9 { background: #3b7a3b; } .report .qt10 { background: #a03030; }
+  .report .grid:not(.over) { position: relative; }
+  .report details.commands { margin-bottom: 8px; }
+  .report details.commands summary { cursor: pointer; color: var(--hi); }
+  .report details.commands p { max-width: 70em; }
+  .report details.commands table { max-height: 24em; display: block; overflow-y: auto; }
+  .report tr.hit td { background: #4a4020; }
+  .report svg.lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .report svg.lines line { stroke: #d8e4f0; stroke-width: 2; stroke-linecap: round; opacity: .75; }
+  .report .picked { outline: 3px solid #fff; z-index: 1; }
+  .report .dep { outline: 3px solid #ff9a3c; }
+  .report .unlocks { outline: 3px solid #3cd8ff; }
+  .report .legend i.picked, .report .legend i.dep, .report .legend i.unlocks { background: #2a2d35; outline-offset: -3px; }
+  a.goto { color: #9cc8ff; cursor: pointer; text-decoration: underline; }
+  .q.sure { background: #1f4a2a; color: #8fe0a0; }
+  .item-detail .note { margin-top: 3px; padding: 4px 6px; border-left: 2px solid #ffd76a; color: var(--dim); white-space: pre-wrap; }
+  .item-table.faces img { width: auto; height: 36px; }
+  .item-detail img.icon.face { width: auto; height: 96px; }
+  .item-detail img.place { image-rendering: pixelated; width: 96px; height: 144px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sprite viewer</h1>
+  <span>Open a folder: <code>tools/ffta2/raw</code>, <code>tools/ffta2/converted</code>, a mod or the output of
+    <code>recomp assets export</code>. <b>Compare</b> opens a second one beside it. Nothing leaves your computer.</span>
+  <button id="compare">Compare</button>
+</header>
+<main id="panes"></main>
+
+<template id="pane">
+  <section class="pane">
+    <div class="row">
+      <input type="file" class="folder" webkitdirectory directory>
+      <button class="close" hidden>Close</button>
+      <label>Kind <select class="kind"><option value="sprites">Sprites</option><option value="portraits">Portraits</option><option value="maps">Maps</option><option value="texts">Texts</option><option value="items">Items</option><option value="abilities">Abilities</option><option value="jobs">Jobs</option><option value="characters">Characters</option><option value="missions">Missions</option><option value="battles">Battles</option><option value="events">Events</option><optgroup label="Others"><option value="laws">Laws</option><option value="bazaar">Bazaar</option><option value="areas">Areas and auctions</option><option value="locations">Locations</option><option value="bidders">Clans (bidders)</option><option value="rumors">Rumors</option><option value="notices">Notices</option><option value="privileges">Clan privileges</option><option value="titles">Clan titles</option><option value="statuses">Statuses</option></optgroup></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden>Language <select class="text-locale"></select></label>
+      <label class="for-texts for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden>Find <input class="text-find" placeholder="in this table" style="width:12em"></label>
+      <label class="for-texts" hidden><input type="checkbox" class="text-raw"> Markup</label>
+      <span class="status">No folder open.</span>
+    </div>
+    <div class="top">
+      <div>
+        <input class="filter" placeholder="Filter: number or name" style="width:100%;margin-bottom:4px">
+        <select class="list" size="20"></select>
+      </div>
+      <div class="for-sprites">
+        <div class="row">
+          <label>Action <select class="action"></select></label>
+          <label>View <select class="view">
+            <option value="front">front</option><option value="back">back</option>
+            <option value="front/m">front, mirrored</option><option value="back/m">back, mirrored</option>
+          </select></label>
+          <label>Palette <select class="palette"></select></label>
+          <label>Zoom <select class="zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        </div>
+        <div class="row">
+          <button class="play">Pause</button>
+          <button class="prev">&lt; Step</button>
+          <button class="next">Step &gt;</button>
+          <label>Speed <select class="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+        </div>
+        <canvas class="stage"></canvas>
+        <div class="info"></div>
+      </div>
+      <div class="for-portraits" hidden>
+        <div class="row">
+          <label>Palette <select class="face-palette"></select></label>
+          <label>Zoom <select class="face-zoom"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+          <label><input type="checkbox" class="face-frame"> FFTA frame (64x104, bottom right)</label>
+        </div>
+        <canvas class="face"></canvas>
+        <div class="face-info info"></div>
+      </div>
+      <div class="for-maps" hidden>
+        <div class="row">
+          <label>Palette <select class="map-palette"></select></label>
+          <label>Zoom <select class="map-zoom"><option value="fit" selected>fit</option><option>1</option><option>2</option><option>3</option></select></label>
+          <label class="fftaonly"><input type="checkbox" class="map-front" checked> Front layer</label>
+          <label><input type="checkbox" class="map-grid" checked> Panels</label>
+          <label class="ffta2only">showing <select class="map-panel-label"><option value="height">heights</option><option value="terrain">terrain</option></select></label>
+          <label>Grid at <input type="number" class="map-x" step="8" style="width:5em"> <input type="number" class="map-y" step="2" style="width:5em"></label>
+        </div>
+        <div class="row ffta2only map-layers">
+          <label>Show <select class="map-layer"><option value="all">all pieces</option><option value="back">back layer</option><option value="front">front layer</option></select></label>
+          <label>Colour <select class="map-colour"><option value="">none</option><option value="front">front layer</option><option value="depth">depth</option><option value="group">group</option></select></label>
+          <label>Animate <select class="map-anim"><option value="">off</option><option value="loops" selected>loops</option><option value="all">loops and events</option></select></label>
+          <span class="info">Click a piece to move it between back and front.</span>
+        </div>
+        <div class="map-groups row ffta2only"></div>
+        <div class="map-info info"></div>
+        <div class="map-links info"></div>
+      </div>
+    </div>
+    <div class="mapbox for-maps sheetbox" hidden><canvas class="map"></canvas></div>
+    <div class="map-heights for-maps steps" hidden></div>
+    <div class="texts for-texts" hidden></div>
+    <div class="items for-items for-abilities for-jobs for-characters for-missions for-battles for-events for-others" hidden><div class="report"></div><div class="item-table"></div><div class="item-detail"></div></div>
+    <div class="steps for-sprites"></div>
+    <div class="sheetbox for-sprites"><canvas class="sheet"></canvas></div>
+  </section>
+</template>
+
+<script>
+'use strict';
+
+const VIEW_W = 160, VIEW_H = 160, ANCHOR = [80, 128];
+
+// ------------------------------------------------------------------ files
+
+function folderFromFiles(fileList) {
+  const files = new Map();
+  for (const f of fileList) files.set(f.webkitRelativePath.split('/').slice(1).join('/'), f);
+  const name = fileList.length ? fileList[0].webkitRelativePath.split('/')[0] : '';
+  return { name, async get(path) { const f = files.get(path); return f ? f.arrayBuffer() : null; } };
+}
+
+function folderFromUrl(base) {
+  base = base.replace(/\/?$/, '/');
+  return { name: base, get(path) {
+    return new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', base + path);
+      xhr.responseType = 'arraybuffer';
+      xhr.onload = () => resolve(xhr.status === 200 || (xhr.status === 0 && xhr.response && xhr.response.byteLength) ? xhr.response : null);
+      xhr.onerror = () => resolve(null);
+      xhr.send();
+    });
+  } };
+}
+
+async function getJson(folder, path) {
+  const buf = await folder.get(path);
+  return buf ? JSON.parse(new TextDecoder().decode(buf)) : null;
+}
+
+// ------------------------------------------------------------------ PNG (indexed, so that palettes can change)
+
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function decodePng(buf) {
+  const d = new Uint8Array(buf), v = new DataView(buf);
+  let p = 8, w = 0, h = 0, depth = 0, type = 0, interlace = 0, plte = null, trns = null;
+  const parts = [];
+  while (p < d.length) {
+    const len = v.getUint32(p), kind = String.fromCharCode(...d.subarray(p + 4, p + 8));
+    const body = d.subarray(p + 8, p + 8 + len);
+    if (kind === 'IHDR') { w = v.getUint32(p + 8); h = v.getUint32(p + 12); depth = d[p + 16]; type = d[p + 17]; interlace = d[p + 20]; }
+    else if (kind === 'PLTE') plte = body;
+    else if (kind === 'tRNS') trns = body;
+    else if (kind === 'IDAT') parts.push(body);
+    else if (kind === 'IEND') break;
+    p += 12 + len;
+  }
+  if (type !== 3 || interlace) return null;  // not indexed: shown through the browser instead
+  const all = new Uint8Array(parts.reduce((n, a) => n + a.length, 0));
+  parts.reduce((o, a) => (all.set(a, o), o + a.length), 0);
+  const raw = await inflate(all);
+  const stride = Math.ceil(w * depth / 8), rows = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x ? rows[dst + x - 1] : 0, b = y ? rows[dst - stride + x] : 0, c = x && y ? rows[dst - stride + x - 1] : 0;
+      let val = raw[src + x];
+      if (f === 1) val += a;
+      else if (f === 2) val += b;
+      else if (f === 3) val += (a + b) >> 1;
+      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); val += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      rows[dst + x] = val;
+    }
+  }
+  const index = new Uint8Array(w * h), per = 8 / depth, mask = (1 << depth) - 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const byte = rows[y * stride + Math.floor(x / per)];
+    index[y * w + x] = depth === 8 ? byte : (byte >> ((per - 1 - x % per) * depth)) & mask;
+  }
+  const palette = [];
+  for (let i = 0; i < 256; i++) palette.push(plte && i * 3 < plte.length
+    ? [plte[i * 3], plte[i * 3 + 1], plte[i * 3 + 2], trns && i < trns.length ? trns[i] : 255] : [255, 0, 255, 255]);
+  return { w, h, index, palette };
+}
+
+async function loadSheet(folder, number, kind = 'sprites') {
+  const buf = await folder.get(`graphics/${kind}/${number}.png`);
+  if (!buf) return null;
+  const png = await decodePng(buf);
+  if (png) return png;
+  const bitmap = await createImageBitmap(new Blob([buf]));
+  return { w: bitmap.width, h: bitmap.height, bitmap };
+}
+
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+
+// In ffta-sprites-1 sheets, index 16 (dark purple) marks places that the original frames do not use.
+const UNUSED_MARK = 16;
+
+function paint(sheet, palette, hidden = -1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = sheet.w; canvas.height = sheet.h;
+  const ctx = canvas.getContext('2d');
+  if (sheet.bitmap) { ctx.drawImage(sheet.bitmap, 0, 0); return canvas; }
+  const img = ctx.createImageData(sheet.w, sheet.h);
+  for (let i = 0; i < sheet.index.length; i++) {
+    const c = palette[sheet.index[i]];
+    img.data.set(sheet.index[i] === 0 || sheet.index[i] === hidden ? [0, 0, 0, 0] : c, i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+// ------------------------------------------------------------------ animations
+
+const isView = (k, v) => Array.isArray(v);
+
+function resolveAction(actions, id, seen = new Set()) {
+  const a = actions[id];
+  if (!a) return null;
+  if (a.same_as && !seen.has(id)) { seen.add(id); return resolveAction(actions, a.same_as, seen); }
+  return a;
+}
+
+function layersOf(action, base) {
+  return ['', '_2', '_3'].map(s => base + s).filter(k => Array.isArray(action[k])).map(k => ({ name: k, steps: action[k] }));
+}
+
+// FFTA2 steps have an op: only op 1 loads a frame; offset, flip and whether the layer is drawn are per step.
+function stateAt(steps, t) {
+  const s = { frame: null, at: [0, 0], flip: '', hide: false, sheet: null, step: -1, start: 0 };
+  let start = 0;
+  for (let i = 0; i < steps.length; i++) {
+    if (start > t && i > 0) break;
+    const st = steps[i];
+    if ('op' in st) {
+      if (st.op === 1) { s.frame = st.frame; s.sheet = st.sheet || null; }
+      s.flip = st.flip || ''; s.at = st.at || [0, 0]; s.hide = st.op === 6 || !(st.flags & 1);
+    } else {
+      if ('frame' in st) { s.frame = st.frame; s.flip = st.flip || ''; s.sheet = st.sheet || null; s.hide = false; }
+      if (st.at) s.at = st.at;
+      if (st.turn) s.flip = st.turn;
+      if (st.hide) s.hide = true;
+    }
+    s.step = i; s.start = start;
+    start += st.time || 1;
+  }
+  return s;
+}
+
+// Object keys such as "10" come before "01" in JavaScript, so order them by number.
+const byNumber = obj => Object.keys(obj).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+// Heights as in ffta-maps-1 and ffta2-maps-1: {"00": " 4  4  -", ...}, - where there is no panel.
+function heightGrid(entry) {
+  const rows = byNumber(entry.heights || {}).map(k => entry.heights[k].trim().split(/\s+/).map(v => v === '-' ? 0 : Number(v)));
+  return { rows: rows.length ? rows : [[]], width: Math.max(0, ...rows.map(r => r.length)) };
+}
+
+// FFTA2 panel terrain (maps.json `terrain`, from the panel flags): letter -> name and colour.
+const TERRAIN = { w: ['water', '#3a7bd5'], W: ['deep water', '#1a3a8a'], l: ['lava', '#e0401a'], n: ['natural', ''], a: ['artificial', '#9a9aa8'], g: ['grass', '#4caf50'], d: ['earth', '#a0703a'] };
+function terrainGrid(entry) {
+  return byNumber(entry.terrain || {}).map(k => entry.terrain[k].trim().split(/\s+/).map(v => v === '-' ? '' : v));
+}
+function terrainColour(code) {
+  for (const c of ['l', 'W', 'w', 'g', 'a', 'd']) if (code.includes(c)) return TERRAIN[c][1];
+  return '';
+}
+const terrainName = code => code.split('').map(c => (TERRAIN[c] || [c])[0]).join(', ');
+
+const total = steps => steps.reduce((n, s) => n + (s.time || 1), 0);
+
+// ANIM entry of a group, for the Groups list: kind 1 is played by events (doors), kind 3 loops by itself.
+function animNote(a) {
+  if (!a) return '';
+  const parts = [];
+  if (a.frames > 1) parts.push(`${a.frames} frames`);
+  if (a.kind === 1) parts.push('event');
+  return parts.length ? ` <span class="info">${parts.join(', ')}</span>` : '';
+}
+
+// ------------------------------------------------------------------ texts
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// The codes in braces, from data/texts.json ("markup", a copy of ffta2/opcodes.json): name -> byte, comment, values.
+let textCodes = {};
+const codeTitle = (all, c) => `${all}${c ? `  (byte ${c.byte}): ${c.comment}` : ': not known yet'}`;
+
+// Markup of ffta2-text-1 (and ffta-text-1) as boxes: {more}, {wait} or {hold}, then {clear}, end a page.
+function textBoxes(text, find) {
+  const pages = text.split(/(\{(?:more|wait|hold)\}\{clear\})/);
+  let html = '';
+  for (let i = 0; i < pages.length; i += 2) {
+    const body = pages[i], end = pages[i + 1] || '';
+    if (!body && !end) continue;
+    const boxed = !!end || /\n/.test(body);
+    const how = end.startsWith('{more}') ? '▼ more' : end.startsWith('{hold}') ? '■ hold' : '■ end';
+    html += `<div class="box${boxed ? '' : ' plain'}">${markup(body, find)}` + (end ? `<span class="end">${how}</span>` : '') + '</div>';
+  }
+  return html;
+}
+
+function mark(label, title, known = true) {
+  return `<span class="mark${known ? '' : ' unknown'}" title="${esc(title)}">${esc(label)}</span>`;
+}
+
+function markup(body, find) {
+  // A choice: {choice:N} then answers each ended by {option}.
+  const choice = body.match(/^([\s\S]*?)\{choice(?::(\d+))?\}([\s\S]*)$/);
+  if (choice) {
+    // value / 16 + 2 answers; value % 16 is 0 or the answer picked by default (see opcodes.json).
+    const answers = choice[3].split('{option}'), value = Number(choice[2] || 0), picked = value % 16;
+    const rest = answers.pop();
+    return markup(choice[1], find) + mark(`choice${value ? ' ' + value : ''}`, codeTitle(`{choice:${value}}`, textCodes.choice))
+      + `<ul class="options">${answers.map((a, i) => `<li${picked && i === picked ? ' class="default" title="picked by default?"' : ''}>${markup(a, find)}</li>`).join('')}</ul>`
+      + markup(rest, find);
+  }
+  let out = esc(body).replace(/\{([a-z_0-9]+)(?::([0-9a-f]+))?\}/g, (all, name, value) => {
+    const c = textCodes[name];
+    if (c && c.shows) return `<span title="${esc(codeTitle(all, c))}">${esc(c.shows)}</span>`;
+    if (name === 'clear') return mark('⌫', codeTitle(all, c), false);
+    if (name === 'skip') return `<span title="${esc(codeTitle(all, c))}" style="display:inline-block;width:${Number(value || 0)}px"></span>`;
+    if (name === 'insert' || name === 'icon') {
+      const n = Number(value || 0), what = c && c.values && c.values[n];
+      const label = what ? (name === 'icon' ? `[${what}]` : `‹${what}›`) : `${name} ${n}`;
+      return mark(label, `${all}: ${what || 'this value is not known yet'}\n${codeTitle(name, c)}`, !!what && !what.endsWith('?'));
+    }
+    return mark(all.slice(1, -1), codeTitle(all, c), false);
+  });
+  if (!find) return out;
+  const pattern = new RegExp(esc(find).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  return out.split(/(<[^>]*>)/).map((part, i) => i % 2 ? part : part.replace(pattern, m => `<mark>${m}</mark>`)).join('');
+}
+
+// ------------------------------------------------------------------ items
+
+// Groups of data/items.json (ffta2-items-1, or FFTA's ffta-items-1) for the list: all, then each type in the order
+// of its first item; consumables and loot by kind and category.
+function itemGroups(items) {
+  const groups = { all: [] };
+  for (const n of byNumber(items)) {
+    const item = items[n];
+    const name = item.kind === 'loot' ? `loot: ${item.category}` : item.kind === 'consumable' ? 'consumable' : item.type || item.kind || '?';
+    (groups[name] = groups[name] || []).push(n);
+    groups.all.push(n);
+  }
+  return groups;
+}
+
+const ITEM_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'type', label: 'type', get: i => i.type || i.kind },
+  { key: 'place', label: 'place', get: i => i.place || '' },
+  ...[['attack', 'Atk'], ['defense', 'Def'], ['magic_power', 'Mag'], ['magic_resistance', 'Res'], ['speed', 'Spd'],
+    ['evade', 'Eva'], ['move', 'Mv'], ['jump', 'Jmp'], ['range', 'Rng']].map(([key, label]) => ({ key, label, title: key, get: i => i[key] })),
+  { key: 'element', label: 'element', get: i => i.element && i.element !== 'none' ? i.element : '' },
+  { key: 'buy_price', label: 'buy', get: i => i.buy_price },
+  { key: 'sell_price', label: 'sell', get: i => i.sell_price },
+  { key: 'bonus', label: 'bonus', get: i => i.bonus_name || '' },
+  { key: 'rank', label: 'rank', title: 'loot: 2 is no star, 5 three stars', get: i => i.rank },
+  { key: 'progress', label: 'progress', title: 'consumables: story progress from which shops sell it', get: i => i.progress },
+  { key: 'flags', label: 'flags', get: i => (i.flags || []).join(' ') },
+];
+
+// ------------------------------------------------------------------ abilities
+
+// ---- Others (FFTA2): laws, bazaar, world map and auctions, clans, rumors, notices, clan privileges and titles, statuses.
+const OTHER_KINDS = { laws: 'Laws', bazaar: 'Bazaar', areas: 'Areas and auctions', locations: 'Locations', bidders: 'Clans (bidders)',
+  rumors: 'Rumors', notices: 'Notices', privileges: 'Clan privileges', titles: 'Clan titles', statuses: 'Statuses' };
+const OTHER_FILES = { laws: 'laws', bazaar: 'bazaar', auction: 'auction', notices: 'notices', clan: 'clan', worldmap: 'worldmap', statuses: 'statuses' };
+const TALENTS = ['negotiation', 'aptitude', 'teamwork', 'adaptability'];
+const pad4 = v => String(v).padStart(4, '0');
+const noCodes = s => String(s || '').replace(/\{[^}]*\}\s*/g, '');
+
+function otherRecords(o, kind) {
+  return ({ laws: o.laws && o.laws.laws, bazaar: o.bazaar && o.bazaar.recipes, areas: o.worldmap && o.worldmap.areas,
+    locations: o.worldmap && o.worldmap.locations, bidders: o.auction && o.auction.bidders, rumors: o.notices && o.notices.rumors,
+    notices: o.notices && o.notices.notices, privileges: o.clan && o.clan.privileges, titles: o.clan && o.clan.titles,
+    statuses: o.statuses && o.statuses.statuses })[kind];
+}
+
+function otherGroups(o) {
+  const out = {}, named = r => r.name && r.name !== '-';
+  const simple = (kind, more = {}) => {
+    const r = otherRecords(o, kind);
+    if (r) out[kind] = Object.assign({ all: byNumber(r) }, Object.fromEntries(Object.entries(more).map(([k, f]) => [k, byNumber(r).filter(n => f(r[n]))])));
+  };
+  simple('laws', { 'in battles': r => r.battles.length, 'in no battle': r => !r.battles.length });
+  simple('rumors', { used: r => r.category !== 15 });
+  simple('notices', { 'from missions': r => r.missions.length, 'need a mission done': r => r.flag >= 736 && r.flag < 1248 });
+  simple('privileges', { named });
+  simple('titles', { named });
+  simple('statuses', { named });
+  simple('bidders');
+  if (out.notices) for (const c of [...new Set(Object.values(o.notices.notices).map(r => r.category))].sort((x, y) => x - y))
+    out.notices[`category ${c}`] = out.notices.all.filter(n => o.notices.notices[n].category === c);
+  if (o.bazaar) {
+    const r = o.bazaar.recipes, g = o.bazaar.groups;
+    out.bazaar = { all: byNumber(r) };
+    for (const n of byNumber(g).sort((x, y) => g[x].order - g[y].order))
+      if (g[n].recipes.length) out.bazaar[`#${Number(n)} ${noCodes(g[n].name)}`] = g[n].recipes.map(x => pad4(x.item)).filter(x => r[x]);
+  }
+  if (o.worldmap) {
+    const a = o.worldmap.areas, l = o.worldmap.locations;
+    out.areas = { all: byNumber(a) };
+    if (o.auction) for (const h of Object.values(o.auction.houses)) if (h.area)
+      out.areas[`auction house: ${a[pad4(h.area)].name}`] = h.lots.filter(x => x).map(pad4);
+    out.locations = { all: byNumber(l), 'with missions': byNumber(l).filter(n => l[n].missions.length), hidden: byNumber(l).filter(n => l[n].hidden),
+      exits: byNumber(l).filter(n => l[n].exit_to_area) };
+    for (const n of byNumber(a)) if (Number(n)) out.locations[a[n].name] = byNumber(l).filter(x => l[x].area === Number(n));
+  }
+  if (o.auction && o.worldmap) for (const n of byNumber(o.auction.bidders)) {
+    const home = o.auction.bidders[n].home_area, key = `home: ${home ? o.worldmap.areas[pad4(home)].name : 'none'}`;
+    (out.bidders[key] = out.bidders[key] || []).push(n);
+  }
+  return out;
+}
+
+const talentChange = (r, t) => r[t + '_value'] ? `${({ set: '=', add: '+', subtract: '-' })[r[t + '_change']] || r[t + '_change']}${r[t + '_value']}` : '';
+const OTHER_COLUMNS = {
+  laws: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'checked', label: 'checked', title: 'checked', get: r => r.checked || '' },
+    { key: 'breaks_when', label: 'breaks when', title: 'breaks_when', get: r => r.breaks_when || '' }, { key: 'battles', label: 'battles', get: r => r.battles.length },
+    { key: 'missions', label: 'missions', get: (r, n, e, v) => v.lawMissions(r).length }],
+  bazaar: [{ key: '#', label: '#' }, { key: 'name', label: 'item' }, { key: 'grade', label: 'grade', get: r => r.grade || '' },
+    { key: 'group', label: 'group', get: (r, n, e, v) => r.group === undefined ? '' : noCodes(v.others.bazaar.groups[pad4(r.group)].name) },
+    { key: 'ingredients', label: 'ingredients', get: (r, n, e, v) => r.ingredients.map(i => v.otherName('items', i)).join(', ') }],
+  areas: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'nodes', label: 'locations', get: r => r.last_node ? `${r.first_node}–${r.last_node}` : '' },
+    { key: 'weather', label: 'weather', get: r => r.weather }, { key: 'weather_chance', label: '%', title: 'weather_chance', get: r => r.weather_chance },
+    { key: 'champion', label: 'champion', get: (r, n, e, v) => { const a = v.auctionArea(n); return a && a.lot && a.lot.items.some(x => x) ? v.otherName('bidders', a.champion) : ''; } },
+    { key: 'lot', label: 'lot items', get: (r, n, e, v) => { const a = v.auctionArea(n); return a && a.lot ? a.lot.items.filter(x => x).length : ''; } }],
+  locations: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'area', label: 'area', get: (r, n, e, v) => r.area ? v.otherName('areas', r.area) : '' },
+    { key: 'marker', label: 'marker', get: r => r.marker }, { key: 'exit_to_area', label: 'exit to', get: (r, n, e, v) => r.exit_to_area ? v.otherName('areas', r.exit_to_area) : '' },
+    { key: 'menu', label: 'menu', get: r => r.menu.join(', ') }, { key: 'hidden', label: 'hidden', get: r => r.hidden ? 'hidden' : '' },
+    { key: 'missions', label: 'missions', get: r => r.missions.length }],
+  bidders: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'home_area', label: 'home', get: (r, n, e, v) => r.home_area ? v.otherName('areas', r.home_area) : '' },
+    { key: 'job', label: 'job', get: (r, n, e, v) => v.otherName('jobs', r.job) }, { key: 'reveal_delay', label: 'reveal', title: 'reveal_delay', get: r => r.reveal_delay }],
+  rumors: [{ key: '#', label: '#' }, { key: 'name', label: 'title' }, { key: 'story_progress', label: 'story', title: 'story_progress', get: r => r.story_progress },
+    { key: 'requirement_index', label: 'counter', title: 'requirement_index', get: r => r.requirement_index }, { key: 'category', label: 'category', get: r => r.category }],
+  notices: [{ key: '#', label: '#' }, { key: 'name', label: 'title' }, { key: 'flag', label: 'flag', get: r => r.flag },
+    { key: 'story_progress', label: 'story', title: 'story_progress', get: r => r.story_progress }, { key: 'category', label: 'category', get: r => r.category },
+    { key: 'missions', label: 'missions', get: r => r.missions.length }],
+  privileges: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'flag', label: 'flag', get: r => r.flag },
+    { key: 'restricted', label: 'restricted', get: r => r.restricted }],
+  titles: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'fee_discount', label: 'discount %', title: 'fee_discount', get: r => r.fee_discount },
+    ...TALENTS.map(t => ({ key: t + '_value', label: t.slice(0, 5), title: t + '_value', get: r => talentChange(r, t) }))],
+  statuses: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'icon', label: 'icon', get: r => r.icon }, { key: 'palette', label: 'palette', get: r => r.palette },
+    { key: 'pose', label: 'pose', get: r => r.pose === 65535 ? '' : r.pose }, { key: 'timed', label: 'timed', get: r => r.timed ? 'timed' : '' },
+    { key: 'counter', label: 'counter', get: r => r.counter === 255 ? '' : r.counter }],
+};
+
+const TABLE_KINDS = ['items', 'abilities', 'jobs', 'characters', 'missions', 'battles', 'events', ...Object.keys(OTHER_KINDS)];
+
+// Groups of data/missions.json: all, with a battle, without (dispatch and others), each rank of 'type'.
+function missionGroups(data) {
+  const all = byNumber(data.missions).filter(n => Number(n) > 0), groups = { all };
+  if (!data.schema.startsWith('ffta2')) return groups;
+  groups['with a battle'] = all.filter(n => data.missions[n].battle);
+  groups['without a battle'] = all.filter(n => !data.missions[n].battle);
+  groups['Tracked in Wiki'] = all.filter(n => data.missions[n].report).sort((x, y) => data.missions[x].report - data.missions[y].report);
+  for (const t of [...new Set(all.map(n => data.missions[n].type))].sort((x, y) => x - y)) groups[`type ${t}`] = all.filter(n => data.missions[n].type === t);
+  return groups;
+}
+
+function battleGroups(data) {
+  const all = byNumber(data.battles);
+  if (!data.schema.startsWith('ffta2')) return { all };
+  return { all, 'used by missions': all.filter(n => data.battles[n].missions.length), 'not used by a mission': all.filter(n => !data.battles[n].missions.length) };
+}
+
+const MISSION_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'rank', label: 'rank', get: m => m.rank }, { key: 'type', label: 'type', get: m => m.type },
+  { key: 'information_fee', label: 'fee', title: 'information_fee', get: m => m.information_fee },
+  { key: 'days', label: 'days', get: m => m.days }, { key: 'location', label: 'loc', title: 'location', get: m => m.location },
+  { key: 'map', label: 'map', get: m => m.map }, { key: 'battle', label: 'battle', get: m => m.battle },
+  { key: 'reward_gil', label: 'gil', title: 'reward_gil', get: m => m.reward_gil }, { key: 'reward_ap', label: 'AP', title: 'reward_ap', get: m => m.reward_ap },
+  { key: 'reward_cp', label: 'CP', title: 'reward_cp', get: m => m.reward_cp }, { key: 'reward_exp', label: 'exp', title: 'reward_exp', get: m => m.reward_exp },
+  { key: 'rewards', label: 'items', title: 'rewards', get: m => (m.rewards || []).length },
+  { key: 'report', label: 'report', title: 'report: place in the Quest Report grid (20 by 20)', get: m => m.report || '' },
+];
+
+const BATTLE_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'law', label: 'law', get: b => b.law }, { key: 'units', label: 'units', get: b => Object.keys(b.units || {}).length },
+  { key: 'party_limit', label: 'clan', title: 'party_limit', get: b => b.party_limit },
+  { key: 'map', label: 'map', get: b => b.map === undefined ? '' : b.map },
+  { key: 'missions', label: 'missions', get: b => (b.missions || []).length },
+];
+
+// Groups of data/events.json (FFTA2 event scripts).
+function eventGroups(data) {
+  const all = byNumber(data.events), e = data.events;
+  return { all, 'of missions': all.filter(n => e[n].missions.length), 'without a mission': all.filter(n => !e[n].missions.length),
+    'set story points': all.filter(n => e[n].story_points.length), 'write flags': all.filter(n => e[n].writes_flags.length) };
+}
+
+const EVENT_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'missions' },
+  { key: 'commands', label: 'commands', get: e => e.commands },
+  { key: 'writes_flags', label: 'writes', title: 'writes_flags: save flags written', get: e => e.writes_flags.length },
+  { key: 'tests_flags', label: 'tests', title: 'tests_flags: save flags tested', get: e => e.tests_flags.length },
+  { key: 'story_points', label: 'story points', get: e => e.story_points.join(' ') },
+  { key: 'battles', label: 'battles', get: e => e.battles.join(' ') },
+];
+
+// An operand of an event command, as event_opcodes.json gives them: "[2]u16; [4]u8" (offsets in the command).
+function eventOperands(spec, args) {
+  const b = args.match(/../g) || [], at = o => parseInt(b[o - 2] || '0', 16), out = [];
+  for (const [, o, t] of (spec || '').matchAll(/\[(\d+)\]\s*([us]\d+)/g)) {
+    const off = Number(o), bits = Number(t.slice(1));
+    let v = 0;
+    for (let i = bits / 8 - 1; i >= 0; i--) v = v * 256 + at(off + i);
+    if (t[0] === 's' && v >= 2 ** (bits - 1)) v -= 2 ** bits;
+    out.push(v);
+  }
+  return out;
+}
+
+// Groups of data/characters.json: all; FFTA2 also named ones and looks without a name.
+function characterGroups(data) {
+  const all = byNumber(data.characters).filter(n => Number(n) > 0);
+  if (!data.schema.startsWith('ffta2')) return { all };
+  return { all, named: all.filter(n => data.characters[n].name), 'looks without a name': all.filter(n => !data.characters[n].name) };
+}
+
+const CHARACTER_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'job', label: 'job', get: (c, n, e, v) => { const j = v.jobData && v.jobData.jobs[String(c.job).padStart(4, '0')]; return j ? j.name : c.job; } },
+  { key: 'gender', label: 'gender', get: c => c.gender || '' },
+  { key: 'sprite', label: 'sprite', get: c => c.sprite },
+  { key: 'portrait', label: 'portrait', get: c => c.portrait },
+  { key: 'voice', label: 'voice', get: c => c.voice === undefined ? '' : c.voice },
+];
+
+// Notes of data/fields.json (FFTA2 only) for a field of a record: [[key, note]]. Covers 'key', 'key.sub' and
+// 'key:value' for values the record has, raw fields named by offset (x2a) and flags named by bit (bit_4).
+function fieldNotes(fields, kind, key, value, exact) {
+  if (!fields) return [];
+  const notes = fields[kind] || {}, out = [];
+  const values = Array.isArray(value) ? value.map(String) : [];
+  for (const [k, t] of Object.entries(notes)) {
+    if (k === key || (!exact && k.startsWith(key + '.'))) out.push([k, t]);
+    else if (!exact && k.startsWith(key + ':') && values.includes(k.slice(key.length + 1))) out.push([k.slice(key.length + 1), t]);
+  }
+  if (!out.length && /^x[0-9a-f]{2}$/.test(key)) out.push([key, 'Not known: named by its offset in the record.']);
+  for (const v of values) if (/^bit_\d+$/.test(v) && !(`${key}:${v}` in notes)) out.push([v, 'Not known: named by its bit.']);
+  return out;
+}
+
+// Groups of data/jobs.json for the list: all, then each race (FFTA2) with its jobs.
+function jobGroups(data) {
+  const groups = { all: byNumber(data.jobs).filter(n => Number(n) > 0 || data.jobs[n].name.trim()) };
+  for (const r of byNumber(data.races || {})) groups[`${data.races[r].name}`] = data.races[r].jobs.map(n => String(n).padStart(4, '0'));
+  return groups;
+}
+
+const JOB_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'race', label: 'race', get: j => j.race || '' },
+  { key: 'move', label: 'Mv', title: 'move', get: j => j.move },
+  { key: 'jump', label: 'Jmp', title: 'jump', get: j => j.jump },
+  { key: 'evade', label: 'Eva', title: 'evade', get: j => j.evade },
+  ...[['hp', 'HP'], ['mp', 'MP'], ['speed', 'Spd'], ['attack', 'Atk'], ['defense', 'Def'], ['magic_power', 'Mag'], ['magic_resistance', 'Res']]
+    .flatMap(([s, l]) => [{ key: 'base_' + s, label: l, title: 'base_' + s, get: j => j['base_' + s] },
+      { key: 'growth_' + s, label: '+' + l, title: 'growth_' + s, get: j => j['growth_' + s] }]),
+  { key: 'ability_set', label: 'set', get: j => j.ability_set },
+  { key: 'sprite', label: 'sprite', get: j => j.sprite },
+];
+
+// Groups of data/abilities.json for the list: all, each ability set of data/ability_lists.json (FFTA2), reactions,
+// passives, and each unit action with the abilities and sets that play it. setOf: group -> set number.
+function abilityGroups(data, lists, setOf) {
+  const all = byNumber(data.abilities), groups = { all };
+  if (lists) for (const s of byNumber(lists.sets)) {
+    const set = lists.sets[s];
+    if (!set.abilities.length || !set.name.trim()) continue;
+    const key = `set ${s} ${set.name}`;
+    groups[key] = set.abilities.map(e => String(e.ability).padStart(4, '0')).filter(n => data.abilities[n]);
+    setOf[key] = s;
+  }
+  for (const kind of ['reaction', 'passive']) {
+    const found = all.filter(n => data.abilities[n].kind === kind);
+    if (found.length) groups[kind + 's'] = found;
+  }
+  for (const a of byNumber(data.unit_actions || {})) {
+    const used = data.unit_actions[a];
+    const performs = used.performs.map(n => String(n).padStart(4, '0'));
+    const casts = used.casts.flatMap(s => lists ? lists.sets[String(s).padStart(2, '0')].abilities
+      .filter(e => e.cast_animation === Number(a)).map(e => String(e.ability).padStart(4, '0')) : []);
+    groups[`unit action ${a}`] = [...new Set([...performs, ...casts])].filter(n => data.abilities[n]);
+  }
+  return groups;
+}
+
+function setEntries(lists, s) {
+  const out = {};
+  for (const e of lists.sets[s].abilities) out[String(e.ability).padStart(4, '0')] = e;
+  return out;
+}
+
+// What an animation number means: an action of the unit sprites, or one of the codes in terms.animation_codes.
+function animationMeaning(data, v, cast = false) {
+  const codes = (data && data.terms && data.terms.animation_codes) || {};
+  if (v === undefined) return '';
+  if (String(v) in codes) return codes[String(v)];
+  if (v === 0) return cast ? 'none' : 'action 00';
+  return `sprite action ${String(v).padStart(2, '0')}`;
+}
+
+const ABILITY_COLUMNS = [
+  { key: '#', label: '#' }, { key: 'name', label: 'name' },
+  { key: 'kind', label: 'kind', get: i => i.kind && i.kind !== 'active' ? i.kind : '' },
+  { key: 'element', label: 'element', get: i => i.element && i.element !== 'none' ? i.element : '' },
+  { key: 'mp_cost', label: 'MP', get: i => i.mp_cost },
+  { key: 'power', label: 'power', get: i => i.power },
+  { key: 'range', label: 'Rng', title: 'range', get: i => i.range !== undefined ? i.range : i.horizontal_range },
+  { key: 'area', label: 'area', get: i => i.area !== undefined ? i.area : i.horizontal_area },
+  { key: 'height', label: 'Ht', title: 'height difference', get: i => i.height !== undefined ? i.height : i.vertical_range },
+  { key: 'weapon', label: 'weapon', get: i => i.weapon && i.weapon !== 'none' ? i.weapon : i.weapon_required && i.weapon_required !== 'none' ? i.weapon_required : '' },
+  { key: 'effects', label: 'effects', get: i => (i.effects || []).map(e => typeof e === 'object' ? e.effect : e).join(' + ') },
+  { key: 'unit', label: 'unit anim', title: 'animation.unit: the sprite action the user plays (negative: see terms)', get: i => i.animation ? i.animation.unit : '' },
+  { key: 'cast', label: 'cast anim', title: "the set's cast animation", get: (i, n, e) => e.cast_animation },
+  { key: 'ap', label: 'AP', get: (i, n, e) => e.max_ap !== undefined ? e.max_ap : i.max_ap !== undefined ? i.max_ap : i.ap_cost },
+];
+
+// ------------------------------------------------------------------ pane
+
+class Pane {
+  constructor(root) {
+    this.root = root;
+    this.q = sel => root.querySelector(sel);
+    this.sheets = new Map();
+    this.t = 0; this.playing = true;
+    this.q('.folder').addEventListener('change', e => this.open(folderFromFiles(e.target.files)));
+    this.q('.filter').addEventListener('input', () => this.fillList());
+    this.q('.list').addEventListener('change', () => this.select(this.q('.list').value));
+    for (const c of ['.action', '.view']) this.q(c).addEventListener('change', () => { this.t = 0; this.drawSteps(); });
+    this.q('.palette').addEventListener('change', () => { this.painted = new Map(); this.drawSheet(); });
+    this.q('.zoom').addEventListener('change', () => { this.sizeStage(); this.drawSheet(); });
+    this.q('.play').addEventListener('click', () => { this.playing = !this.playing; this.q('.play').textContent = this.playing ? 'Pause' : 'Play'; });
+    this.q('.prev').addEventListener('click', () => this.stepBy(-1));
+    this.q('.next').addEventListener('click', () => this.stepBy(1));
+    this.q('.sheet').addEventListener('click', e => this.pickFrame(e));
+    this.q('.kind').addEventListener('change', () => this.setKind(this.q('.kind').value));
+    this.q('.text-locale').addEventListener('change', () => {
+      if (TABLE_KINDS.includes(this.kind)) { const t = this.table(); t.texts = null; if (t.group) this.selectTable(t.group); }
+      else if (this.textName) this.selectText(this.textName);
+    });
+    for (const c of ['.text-find', '.text-raw']) this.q(c).addEventListener('input', () => {
+      if (TABLE_KINDS.includes(this.kind)) { if (this.table().group) this.drawTable(); }
+      else if (this.textTable) this.drawText();
+    });
+    for (const c of ['.face-palette', '.face-zoom', '.face-frame']) this.q(c).addEventListener('change', () => this.drawFace());
+    for (const c of ['.map-palette', '.map-zoom', '.map-front', '.map-grid', '.map-panel-label', '.map-x', '.map-y']) this.q(c).addEventListener('change', () => this.drawMap());
+    this.q('.map').addEventListener('mousemove', e => this.hoverMap(e));
+    this.q('.map').addEventListener('click', e => this.clickMap(e));
+    for (const c of ['.map-layer', '.map-colour']) this.q(c).addEventListener('change', () => this.drawMap());
+    this.q('.map-anim').addEventListener('change', () => { this.mapT = 0; });
+    this.kind = 'sprites';
+    this.sizeStage();
+  }
+
+  async open(folder) {
+    this.folder = folder;
+    this.sheets = new Map();
+    this.faceSheets = new Map();
+    const [sprites, portraits, mapsJson, rom, palettes, texts, itemsJson, abilitiesJson, listsJson, jobsJson, requirementsJson, fieldsJson, charactersJson, missionsJson, battlesJson, linksJson, questLinksJson, eventsJson, opcodesJson] = await Promise.all(
+      ['data/sprites.json', 'data/portraits.json', 'data/maps.json', 'rom.json', 'data/palettes.json', 'data/texts.json', 'data/items.json',
+        'data/abilities.json', 'data/ability_lists.json', 'data/jobs.json', 'data/job_requirements.json', 'data/fields.json', 'data/characters.json', 'data/missions.json', 'data/battles.json', 'data/mission_links.json', 'data/quest_links.json', 'data/events.json', 'data/event_opcodes.json'].map(path => getJson(folder, path)));
+    this.fields = fieldsJson && fieldsJson.schema === 'ffta2-fields-1' ? fieldsJson : null;
+    const others = await Promise.all(Object.values(OTHER_FILES).map(f => getJson(folder, `data/${f}.json`)));
+    this.others = Object.fromEntries(Object.keys(OTHER_FILES).map((key, i) => [key, others[i] && others[i].schema === `ffta2-${OTHER_FILES[key]}-1` ? others[i] : null]));
+    this.otherGroups = otherGroups(this.others);
+    this.jobData = jobsJson;
+    this.characterData = charactersJson;
+    this.missionData = missionsJson && missionsJson.missions ? missionsJson : null;
+    // Optional links between missions (schema ffta2-mission-links-1), e.g. written from a guide; not read from the ROM.
+    this.missionLinks = linksJson && linksJson.schema === 'ffta2-mission-links-1' ? linksJson : null;
+    // What each mission needs and which missions provide it, read from the ROM (schema ffta2-quest-links-1).
+    this.questLinks = questLinksJson && questLinksJson.schema === 'ffta2-quest-links-1' ? questLinksJson : null;
+    this.missionUnlocks = null;
+    this.eventData = eventsJson && eventsJson.events ? eventsJson : null;
+    this.eventGroups = this.eventData ? eventGroups(this.eventData) : {};
+    this.eventOpcodes = opcodesJson && opcodesJson.opcodes ? opcodesJson.opcodes : {};
+    this.missionGroups = this.missionData ? missionGroups(this.missionData) : {};
+    this.battleData = battlesJson && battlesJson.battles ? battlesJson : null;
+    this.battleGroups = this.battleData ? battleGroups(this.battleData) : {};
+    this.characterGroups = charactersJson ? characterGroups(charactersJson) : {};
+    this.jobGroups = jobsJson ? jobGroups(jobsJson) : {};
+    this.jobRequirements = requirementsJson && requirementsJson.requirements && requirementsJson.schema.startsWith('ffta2') ? requirementsJson.requirements : null;
+    this.itemData = itemsJson;
+    this.itemGroups = itemsJson ? itemGroups(itemsJson.items) : {};
+    this.abilityData = abilitiesJson;
+    this.abilityLists = listsJson && listsJson.sets && listsJson.schema.startsWith('ffta2') ? listsJson : null;
+    this.abilitySetOf = {};
+    this.abilityGroups = abilitiesJson ? abilityGroups(abilitiesJson, this.abilityLists, this.abilitySetOf) : {};
+    this.tables = {};
+    this.icons = new Map();
+    this.texts = texts ? texts.tables : {};
+    if (texts && texts.markup && texts.markup.codes) textCodes = texts.markup.codes;
+    this.textTables = new Map();
+    const locale = this.q('.text-locale');
+    locale.innerHTML = '';
+    // FFTA's export has no index of its texts: offer its five languages when it has items.
+    const ffta = [itemsJson, abilitiesJson, jobsJson, charactersJson].some(j => j && j.schema.startsWith('ffta-'));
+    const locales = texts ? texts.locales : ffta ? ['en', 'de', 'es', 'fr', 'it'] : [];
+    for (const l of locales) locale.add(new Option(l, l));
+    // FFTA's unit palettes: the game shows a sheet in the palette of the job, of the team or of a status.
+    this.unitPalettes = {};
+    for (const [name, p] of Object.entries(palettes && palettes.palettes || {})) {
+      if (/^(units|special)\//.test(name)) this.unitPalettes[name] = p.lcd_a || p.all || Object.values(p)[0];
+    }
+    if (!sprites && !portraits && !mapsJson && !texts && !itemsJson && !abilitiesJson && !jobsJson && !charactersJson && !missionsJson) { this.q('.status').textContent = `${folder.name}: no data/sprites.json, portraits.json, maps.json, texts.json or items.json`; return; }
+    this.maps = mapsJson ? mapsJson.maps : {};
+    this.mapImages = new Map();
+    this.entries = sprites ? sprites.sprites : {};
+    this.faces = portraits ? portraits.portraits : {};
+    this.facePalettes = portraits && portraits.palettes || {};
+    this.ffta2 = (sprites || portraits || mapsJson || texts || itemsJson || abilitiesJson || jobsJson || charactersJson || missionsJson).schema.startsWith('ffta2');
+    this.q('.fftaonly').style.display = this.ffta2 ? 'none' : '';
+    for (const el of this.root.querySelectorAll('.ffta2only')) el.style.display = this.ffta2 ? '' : 'none';
+    this.q('.status').textContent = `${folder.name}: ${Object.keys(this.entries).length} sprites, `
+      + `${Object.keys(this.faces).length} portraits, ${Object.keys(this.maps).length} maps, ${Object.keys(this.texts).length} text tables, `
+      + `${itemsJson ? Object.keys(itemsJson.items).length : 0} items, ${abilitiesJson ? Object.keys(abilitiesJson.abilities).length : 0} abilities, `
+      + `${jobsJson ? Object.keys(jobsJson.jobs).length : 0} jobs, ${charactersJson ? Object.keys(charactersJson.characters).length : 0} characters, `
+      + `${this.missionData ? Object.keys(this.missionData.missions).length : 0} missions, ${this.battleData ? Object.keys(this.battleData.battles).length : 0} battles${this.eventData ? `, ${Object.keys(this.eventData.events).length} events` : ''}` + (rom ? `, read from ${rom.rom.title} (${rom.rom.game_code})` : '');
+    this.fillList();
+  }
+
+  setKind(kind) {
+    this.kind = kind;
+    this.q('.kind').value = kind;
+    for (const el of this.root.querySelectorAll('.for-sprites, .for-portraits, .for-maps, .for-texts, .for-items, .for-abilities, .for-jobs, .for-characters, .for-missions, .for-battles, .for-events, .for-others'))
+      el.hidden = !el.classList.contains(OTHER_KINDS[kind] ? 'for-others' : 'for-' + kind);
+    this.fillList();
+  }
+
+  list() { return ({ portraits: this.faces, maps: this.maps, texts: this.texts, items: this.itemGroups, abilities: this.abilityGroups, jobs: this.jobGroups, characters: this.characterGroups, missions: this.missionGroups, battles: this.battleGroups, events: this.eventGroups }[this.kind] || (this.otherGroups || {})[this.kind] || this.entries) || {}; }
+
+  label(n) {
+    const e = this.list()[n], who = e.used_by || [];
+    if (this.kind === 'texts') return `${n}  ${e.title || e.first || ''}  (${e.entries})`;
+    if (TABLE_KINDS.includes(this.kind)) return `${n}  (${e.length})`;
+    const what = this.kind === 'portraits' ? (e.size ? e.size.join('x') : '')
+      : this.kind === 'maps' ? `${e.number !== undefined ? '#' + e.number + ', ' : ''}${heightGrid(e).width}x${heightGrid(e).rows.length} panels` : e.frames;
+    return `${n}  ${who.slice(0, 3).join(', ')}${who.length > 3 ? ', ...' : ''}${what ? `  (${what})` : ''}`;
+  }
+
+  fillList() {
+    if (!this.entries) return;
+    const f = this.q('.filter').value.toLowerCase(), list = this.q('.list');
+    list.innerHTML = '';
+    const order = ['strings', 'quests', 'rumors', 'notices', 'events'], group = n => order.indexOf(n.split('/')[0]);
+    const names = this.kind === 'texts' ? Object.keys(this.list()).sort((a, b) => group(a) - group(b) || (a < b ? -1 : 1))
+      : TABLE_KINDS.includes(this.kind) ? Object.keys(this.list()) : byNumber(this.list());
+    for (const n of names) {
+      const text = this.label(n);
+      if (f && !text.toLowerCase().includes(f)) continue;
+      list.add(new Option(text, n));
+    }
+  }
+
+  async sheet(n) {
+    if (!this.sheets.has(n)) this.sheets.set(n, loadSheet(this.folder, n));
+    return this.sheets.get(n);
+  }
+
+  async select(n) {
+    if (this.kind === 'portraits') return this.selectFace(n);
+    if (this.kind === 'maps') return this.selectMap(n);
+    if (this.kind === 'texts') return this.selectText(n);
+    if (TABLE_KINDS.includes(this.kind)) return this.selectTable(n);
+    this.number = n; this.entry = this.entries[n];
+    this.painted = new Map();
+    this.anims = (await getJson(this.folder, `data/animations/${n}.json`)) || { actions: {} };
+    this.current = await this.sheet(n);
+    const pal = this.q('.palette');
+    pal.innerHTML = '';
+    const count = this.entry.palettes ? this.entry.palettes.length : 0;
+    if (count) for (let i = 0; i < count; i++) pal.add(new Option(i === 0 ? '0 (normal)' : String(i), i));
+    else {
+      pal.add(new Option('from the sheet', -1));
+      for (const name of Object.keys(this.unitPalettes)) pal.add(new Option(name, name));
+      if (this.unitPalettes[this.entry.palette]) pal.value = this.entry.palette;
+    }
+    const act = this.q('.action'), keep = act.value;
+    act.innerHTML = '';
+    for (const id of byNumber(this.anims.actions)) {
+      const a = this.anims.actions[id], r = resolveAction(this.anims.actions, id);
+      const views = r ? Object.keys(r).filter(k => isView(k, r[k])).length : 0;
+      act.add(new Option(`${id}${a.shows ? ' ' + a.shows : ''}${a.same_as ? ' = ' + a.same_as : ''}${views ? '' : ' (empty)'}`, id));
+    }
+    if ([...act.options].some(o => o.value === keep)) act.value = keep;
+    this.t = 0;
+    const e = this.entry;
+    this.q('.info').textContent = `${e.frames} frames of ${e.frame_size.join('x')}, origin ${e.origin.join(', ')}`
+      + (e.colors ? `, ${e.colors} colours from index ${e.first_index}` : '') + (e.palette ? `, palette ${e.palette}` : '');
+    this.drawSheet(); this.drawSteps();
+  }
+
+  palette() {
+    const v = this.q('.palette').value, k = Number(v);
+    const base = this.current && this.current.palette ? this.current.palette.map(c => c.slice()) : [];
+    if (this.unitPalettes[v]) {
+      this.unitPalettes[v].forEach((h, i) => { if (i && h !== 'transparent') base[i] = [...hexRgb(h), 255]; });
+      return base;
+    }
+    if (k >= 0 && this.entry.palettes) this.entry.palettes[k].forEach((h, i) => { base[this.entry.first_index + i] = [...hexRgb(h), 255]; });
+    return base;
+  }
+
+  async painted_(n, stage = false) {
+    const key = n + (stage ? '/stage' : '');
+    if (!this.painted.has(key)) {
+      const s = await this.sheet(n);
+      const hidden = stage && !this.ffta2 ? UNUSED_MARK : -1;
+      this.painted.set(key, s ? paint(s, n === this.number ? this.palette() : s.palette || [], hidden) : null);
+    }
+    return this.painted.get(key);
+  }
+
+  sizeStage() {
+    const z = Number(this.q('.zoom').value), c = this.q('.stage');
+    c.width = VIEW_W * z; c.height = VIEW_H * z;
+  }
+
+  action() { return this.anims ? resolveAction(this.anims.actions, this.q('.action').value) : null; }
+  layers() {
+    const a = this.action();
+    return a ? layersOf(a, this.q('.view').value.split('/')[0]) : [];
+  }
+
+  stepBy(dir) {
+    this.playing = false; this.q('.play').textContent = 'Play';
+    const layers = this.layers();
+    if (!layers.length) return;
+    const steps = layers[0].steps, now = stateAt(steps, this.t, false).step;
+    const i = Math.max(0, Math.min(steps.length - 1, now + dir));
+    this.t = steps.slice(0, i).reduce((n, s) => n + (s.time || 1), 0);
+  }
+
+  drawSteps() {
+    const box = this.q('.steps'), layers = this.layers();
+    if (!layers.length) { box.innerHTML = '<p class="info">This view has no steps.</p>'; return; }
+    const keys = [];
+    for (const l of layers) for (const s of l.steps) for (const k of Object.keys(s)) if (!keys.includes(k)) keys.push(k);
+    let html = '<table><tr><th>layer</th><th>#</th><th>start</th>' + keys.map(k => `<th>${k}</th>`).join('') + '</tr>';
+    for (const l of layers) {
+      let start = 0;
+      l.steps.forEach((s, i) => {
+        html += `<tr data-layer="${l.name}" data-step="${i}"><td>${l.name}</td><td>${i}</td><td>${start}</td>`
+          + keys.map(k => `<td>${k in s ? JSON.stringify(s[k]) : ''}</td>`).join('') + '</tr>';
+        start += s.time || 1;
+      });
+    }
+    box.innerHTML = html + '</table>';
+  }
+
+  async drawSheet() {
+    const c = this.q('.sheet');
+    if (!this.current) return;
+    const img = await this.painted_(this.number), z = Number(this.q('.zoom').value);
+    const [fw, fh] = this.entry.frame_size;
+    c.width = this.current.w * z; c.height = this.current.h * z;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '10px monospace';
+    const per = Math.max(1, Math.floor(this.current.w / fw));
+    for (let i = 0; i < this.entry.frames; i++) {
+      const x = (i % per) * fw * z, y = Math.floor(i / per) * fh * z;
+      ctx.strokeRect(x + 0.5, y + 0.5, fw * z - 1, fh * z - 1);
+      ctx.fillText(i, x + 2, y + 10);
+    }
+    this.sheetDrawn = { per, fw, fh, z };
+  }
+
+  pickFrame(e) {
+    if (!this.sheetDrawn) return;
+    const { per, fw, fh, z } = this.sheetDrawn, r = e.target.getBoundingClientRect();
+    const i = Math.floor((e.clientY - r.top) / (fh * z)) * per + Math.floor((e.clientX - r.left) / (fw * z));
+    const uses = [];
+    for (const [id] of Object.entries(this.anims.actions)) {
+      const a = resolveAction(this.anims.actions, id);
+      if (a && Object.entries(a).some(([k, v]) => isView(k, v) && v.some(s => s.frame === i && !s.sheet))) uses.push(id);
+    }
+    this.q('.info').textContent = `Frame ${i}: used by actions ${uses.join(', ') || 'none'}`;
+  }
+
+  // ---- items and abilities: a table of a group (a type, an ability set, ...), and one record in full.
+
+  table() {
+    this.tables = this.tables || {};
+    return this.tables[this.kind] = this.tables[this.kind] || { sort: ['#', 1] };
+  }
+
+  // What the Items and Abilities kinds show: records by number, groups for the list, columns, texts.
+  spec(kind = this.kind) {
+    const pad = v => String(v).padStart(4, '0');
+    if (OTHER_KINDS[kind]) return this.otherSpec(kind);
+    if (kind === 'missions') return { records: this.missionData && this.missionData.missions, groups: this.missionGroups,
+      columns: MISSION_COLUMNS, texts: l => this.loadMissionTexts(l), detail: (n, m, t) => this.ffta2 ? this.missionDetail(n, m, t) : {} };
+    if (kind === 'battles') return { records: this.battleData && this.battleData.battles, groups: this.battleGroups,
+      columns: BATTLE_COLUMNS, texts: l => this.loadBattleTexts(l), detail: (n, b, t) => this.ffta2 ? this.battleDetail(n, b, t) : {} };
+    if (kind === 'events') return { records: this.eventData && this.eventData.events, groups: this.eventGroups,
+      columns: EVENT_COLUMNS, texts: l => this.loadEventTexts(l), detail: (n, e, t) => this.eventDetail(n, e, t) };
+    if (kind === 'characters') return { records: this.characterData && this.characterData.characters, groups: this.characterGroups,
+      columns: CHARACTER_COLUMNS, icons: true, icon: (n, c) => Number.isInteger(c.portrait) && c.portrait >= 0 ? `graphics/portraits/${pad(c.portrait)}.png` : '',
+      texts: l => this.loadCharacterTexts(l), detail: (n, c, t) => this.characterDetail(n, c, t) };
+    if (kind === 'jobs') return { records: this.jobData && this.jobData.jobs, groups: this.jobGroups, columns: JOB_COLUMNS,
+      icons: true, icon: (n, job) => Number.isInteger(job.portrait) && job.portrait >= 0 ? `graphics/portraits/${pad(job.portrait)}.png` : '',
+      texts: l => this.loadJobTexts(l), detail: (n, job, t) => this.jobDetail(n, job, t) };
+    return kind === 'items' ? { records: this.itemData && this.itemData.items, groups: this.itemGroups, columns: ITEM_COLUMNS,
+      icons: true, icon: n => `graphics/item_icons/${n}.png`, texts: l => this.loadItemTexts(l), detail: (n, item, t) => this.itemDetail(n, item, t) }
+      : { records: this.abilityData && this.abilityData.abilities, groups: this.abilityGroups, columns: ABILITY_COLUMNS,
+        icons: false, texts: l => this.loadAbilityTexts(l), detail: (n, item, t) => this.abilityDetail(n, item, t) };
+  }
+
+  async selectTable(group) {
+    const table = this.table(), locale = this.q('.text-locale').value;
+    table.group = group;
+    if (!table.texts && locale) table.texts = await this.spec().texts(locale);
+    this.drawTable();
+  }
+
+  // Names and descriptions by item number, in a language. FFTA2: entry N of strings/11 and strings/39.
+  // FFTA's export: entry N + 123 of strings/names and entry N - 1 of archives/archive_24 (docs/asset_pack.md).
+  async loadItemTexts(locale) {
+    const e = t => (t && t.entries) || {}, key = n => String(n).padStart(4, '0');
+    if (this.ffta2) {
+      const [names, descriptions, jobs, abilities] = await Promise.all(['11', '39', '01', '03'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+      return { names: e(names), descriptions: e(descriptions), jobs: e(jobs), abilities: e(abilities) };
+    }
+    const [names, help] = await Promise.all(['strings/names', 'archives/archive_24'].map(t => getJson(this.folder, `text/${locale}/${t}.json`)));
+    const out = { names: {}, descriptions: {} };
+    for (const n of Object.keys(this.itemData.items)) {
+      out.names[n] = e(names)[key(Number(n) + 123)];
+      out.descriptions[n] = e(help)[key(Number(n) - 1)];
+    }
+    return out;
+  }
+
+  // FFTA2 abilities: names strings/03, descriptions strings/31, help strings/47, sets strings/02.
+  async loadAbilityTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, help, sets] = await Promise.all(['03', '31', '47', '02'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+    return { names: e(names), descriptions: e(descriptions), help: e(help), sets: e(sets) };
+  }
+
+  recordName(n) {
+    const t = this.table().texts, records = this.spec().records;
+    return (t && t.names && t.names[n]) || records[n].name || '';
+  }
+
+  async icon(n) {
+    const spec = this.spec(), path = spec.icon ? spec.icon(n, spec.records[n]) : '';
+    if (!path) return '';
+    if (!this.icons.has(path)) this.icons.set(path, this.folder.get(path)
+      .then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : ''));
+    return this.icons.get(path);
+  }
+
+  drawTable() {
+    const spec = this.spec(), table = this.table(), records = spec.records, find = this.q('.text-find').value.toLowerCase();
+    if (!records || !spec.groups[table.group]) return;
+    // In an ability set, each ability has the set's cast animation and AP.
+    const entries = this.kind === 'abilities' && this.abilitySetOf[table.group] !== undefined ? setEntries(this.abilityLists, this.abilitySetOf[table.group]) : {};
+    const get = (c, n) => c.key === '#' ? Number(n) : c.key === 'name' ? this.recordName(n) : c.get(records[n], n, entries[n] || {}, this);
+    const numbers = spec.groups[table.group].filter(n => !find || n.includes(find)
+      || this.recordName(n).toLowerCase().includes(find) || JSON.stringify(records[n]).toLowerCase().includes(find));
+    const columns = spec.columns.filter(c => c.key === '#' || c.key === 'name' || numbers.some(n => { const v = get(c, n); return v !== '' && v !== 0 && v !== undefined; }));
+    const sort = table.sort, col = columns.find(c => c.key === sort[0]) || columns[0];
+    numbers.sort((a, b) => { const x = get(col, a), y = get(col, b); return (x < y ? -1 : x > y ? 1 : Number(a) - Number(b)) * sort[1]; });
+    this.drawReport();
+    const box = this.q('.item-table');
+    box.classList.toggle('faces', this.kind === 'jobs' || this.kind === 'characters');
+    const headNote = c => fieldNotes(this.fields, this.kind, c.key, undefined, true).concat(c.title ? fieldNotes(this.fields, this.kind, c.title.split(':')[0], undefined, true) : []);
+    box.innerHTML = `<table><thead><tr>${spec.icons ? '<th></th>' : ''}${columns.map(c => { const notes = headNote(c);
+      const sure = notes.length && notes.every(([, t]) => t.startsWith('Sure'));
+      return `<th data-key="${c.key}" title="${esc([c.title || c.key, ...notes.map(([, t]) => t)].join('\n'))}">${esc(c.label)}${notes.length ? `<span class="q${sure ? ' sure' : ''}">${sure ? 'i' : '?'}</span>` : ''}${c.key === sort[0] ? (sort[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`; }).join('')}</tr></thead><tbody>`
+      + numbers.map(n => `<tr data-n="${n}"${n === table.picked ? ' class="picked"' : ''}>${spec.icons ? `<td><img data-icon="${n}" alt=""></td>` : ''}`
+        + columns.map(c => { const v = get(c, n); return `<td${typeof v === 'number' ? ' class="n"' : ''}>${esc(String(v === undefined ? '' : v))}</td>`; }).join('') + '</tr>').join('')
+      + '</tbody></table>';
+    for (const img of box.querySelectorAll('img[data-icon]')) this.icon(img.dataset.icon).then(url => { if (url) img.src = url; });
+    for (const th of box.querySelectorAll('th[data-key]')) th.addEventListener('click', () => {
+      table.sort = [th.dataset.key, sort[0] === th.dataset.key ? -sort[1] : 1];
+      this.drawTable();
+    });
+    for (const tr of box.querySelectorAll('tr[data-n]')) tr.addEventListener('click', () => this.pick(tr.dataset.n));
+    this.drawRecord();
+  }
+
+  pick(n) {
+    this.table().picked = n;
+    this.drawTable();
+    this.q('.item-detail').scrollIntoView({ block: 'nearest' });
+  }
+
+  // What mission n depends on: data/quest_links.json (read from the ROM) and, apart, an optional
+  // data/mission_links.json (e.g. written from a guide). Without the first, the second is used for the grid.
+  missionDeps(n) {
+    const pad = v => String(v).padStart(4, '0');
+    const needs = this.questLinks && this.questLinks.missions[n] ? this.questLinks.missions[n].needs : [];
+    const links = this.missionLinks && this.missionLinks.links[n], guide = links ? links.after.map(pad) : [];
+    return { after: [...new Set(this.questLinks ? needs.map(x => pad(x.mission)) : guide)], needs, guide, links };
+  }
+
+  missionDependents(n) {
+    if (!this.missionUnlocks) {
+      this.missionUnlocks = {};
+      for (const k of byNumber(this.missionData.missions)) for (const a of this.missionDeps(k).after) (this.missionUnlocks[a] = this.missionUnlocks[a] || []).push(k);
+    }
+    return this.missionUnlocks[n] || [];
+  }
+
+  // Above the events: the 185 event commands as a reference, folded unless opened.
+  drawCommands(box) {
+    const uses = this.eventData.command_uses || {}, find = this.q('.text-find').value;
+    const rows = Object.entries(this.eventOpcodes).map(([op, c]) => {
+      const [count, events] = uses[c.name] || [0, 0];
+      return `<tr data-cmd="${esc(c.name)}"${find === c.name ? ' class="hit"' : ''}><td class="n">0x${op}</td><td><a class="goto" data-find="${esc(c.name)}">${esc(c.name)}</a></td>`
+        + `<td class="n">${c.length}</td><td>${esc(c.operands || '')}</td><td>${esc(c.flow || '')}</td><td class="n">${count}</td><td class="n">${events}</td></tr>`;
+    }).join('');
+    box.innerHTML = `<details class="commands"${this.commandsOpen ? ' open' : ''}><summary>Command reference: the ${Object.keys(this.eventOpcodes).length} event commands</summary>`
+      + `<p class="k">The event scripts are a reference to look things up in, not to read like a story: an event has hundreds of commands that place and move units, `
+      + `move the view, wait, play sounds and open message windows, and the flags and story points it writes are summed up in its detail. The commands, their `
+      + `lengths and operands are those of itsporkchopper's FFTA2 decompilation (ffta2/event_opcodes.json): a command is a 16-bit opcode and operands, [n] is the `
+      + `byte offset in the command. Click a command to list the events that use it (Find); in an event's script, a click on a command shows it here.</p>`
+      + `<table class="units"><tr><th>op</th><th>command</th><th>bytes</th><th>operands</th><th>flow</th><th>uses</th><th>events</th></tr>${rows}</table></details>`;
+    const details = box.querySelector('details');
+    details.addEventListener('toggle', () => { this.commandsOpen = details.open; });
+    for (const a of box.querySelectorAll('[data-find]')) a.addEventListener('click', () => { this.q('.text-find').value = a.dataset.find; this.drawTable(); });
+  }
+
+  showCommand(name) {
+    this.commandsOpen = true;
+    const box = this.q('.report'), details = box.querySelector('details');
+    if (!details) return;
+    details.open = true;
+    for (const tr of box.querySelectorAll('tr.hit')) tr.classList.remove('hit');
+    const row = [...box.querySelectorAll('tr[data-cmd]')].find(tr => tr.dataset.cmd === name);
+    if (row) { row.classList.add('hit'); row.scrollIntoView({ block: 'center' }); }
+  }
+
+  // ---- Others (FFTA2): a table per kind, with links between them and to items, missions, battles, events.
+  otherSpec(kind) {
+    return { records: otherRecords(this.others || {}, kind), groups: (this.otherGroups || {})[kind] || {}, columns: OTHER_COLUMNS[kind],
+      texts: l => this.loadOtherTexts(kind, l), detail: (n, r, t) => this.otherDetail(kind, n, r, t) };
+  }
+
+  async loadOtherTexts(kind, locale) {
+    const file = async f => ((await getJson(this.folder, `text/${locale}/${/^\d+$/.test(f) ? 'strings/' + f : f}.json`)) || {}).entries || {};
+    const [nameTable, descriptionTable] = { laws: ['14', '42'], bazaar: ['11', '39'], areas: ['04'], locations: ['05'], bidders: ['13', '54'],
+      rumors: ['08', 'rumors'], notices: ['10', 'notices'], privileges: ['15', '43'], titles: ['07'], statuses: ['12'] }[kind];
+    const names = await file(nameTable), out = { locale, names: {}, descriptions: descriptionTable ? await file(descriptionTable) : {} };
+    for (const [n, t] of Object.entries(names)) out.names[n] = noCodes(t);
+    if (kind === 'bazaar') out.groups = await file('53');
+    return out;
+  }
+
+  // The English name of a record of another kind, from its data.
+  otherName(kind, n) {
+    const o = this.others || {}, key = pad4(n);
+    const data = { items: this.itemData && this.itemData.items, jobs: this.jobData && this.jobData.jobs, missions: this.missionData && this.missionData.missions,
+      abilities: this.abilityData && this.abilityData.abilities }[kind] || otherRecords(o, kind);
+    if (kind === 'bidders' && Number(n) === 32) return 'your clan';
+    const r = data && data[key];
+    return r ? noCodes(r.name || r.title || '') || `#${Number(n)}` : `#${Number(n)}`;
+  }
+
+  goto(kind, n, label) {
+    return `<a class="goto" data-kind="${kind}" data-goto="${pad4(n)}">${esc(label === undefined ? this.otherName(kind, n) : label)}</a> <span class="k">#${Number(n)}</span>`;
+  }
+
+  auctionArea(n) { return this.others && this.others.auction && this.others.auction.areas[pad4(n)]; }
+
+  lawMissions(law) {
+    const battles = (this.battleData && this.battleData.battles) || {};
+    return [...new Set(law.battles.flatMap(b => (battles[pad4(b)] || {}).missions || []))];
+  }
+
+  // Events that write a save flag (not 0), as links with their missions.
+  flagEvents(flag) {
+    const events = (this.eventData && this.eventData.events) || {};
+    return byNumber(events).filter(e => events[e].writes_flags.some(([f, v]) => f === flag && v))
+      .map(e => this.goto('events', e, `event ${Number(e)}`) + (events[e].missions.length ? ` (${events[e].missions.map(m => this.goto('missions', m)).join(', ')})` : ''));
+  }
+
+  // What a save flag stands for, where the game numbers it after a record.
+  flagName(flag) {
+    const k = s => `<span class="k">${s}</span>`, ranges = [[106, 138, 'locations', 'location shown'], [388, 128, 'rumors', 'rumor read'],
+      [516, 128, 'notices', 'notice read'], [736, 512, 'missions', 'done'], [1620, 72, 'laws', 'law seen'], [1819, 65, 'privileges', 'privilege']];
+    const hit = ranges.find(([first, count]) => flag >= first && flag < first + count);
+    return hit ? `${k(hit[3] + ':')} ${this.goto(hit[2], flag - hit[0])}` : '';
+  }
+
+  flagNote(flag) {
+    const setters = this.flagEvents(flag), name = this.flagName(flag), k = s => `<span class="k">${s}</span>`;
+    return `${k('flag')} ${flag}${name ? ' ' + name : ''}${this.flagSetters(flag)}${setters.length ? ` ${k('written by')} ${setters.join(', ')}` : ''}`;
+  }
+
+  async otherDetail(kind, n, r, texts) {
+    const out = {}, o = this.others, k = s => `<span class="k">${s}</span>`, num = Number(n);
+    const list = (xs, none = 'none') => xs.length ? xs.join('<br>') : k(none);
+    if (kind === 'laws') {
+      const battles = (this.battleData && this.battleData.battles) || {};
+      out.battles = list(r.battles.map(b => `${this.goto('battles', b, 'battle ' + b)} ${((battles[pad4(b)] || {}).missions || []).map(m => this.goto('missions', m)).join(', ')}`));
+      out.seen_flag = this.flagNote(r.seen_flag);
+    } else if (kind === 'bazaar') {
+      const g = o.bazaar.groups[pad4(r.group)];
+      out.item = this.goto('items', n);
+      out.ingredients = list(r.ingredients.map(i => this.goto('items', i)));
+      if (g) {
+        out.group = `${esc(noCodes(g.name))} ${k('#' + r.group + ', grade ' + r.grade)}` + (texts.groups && texts.groups[pad4(r.group)] ? `<div class="boxes">${textBoxes(texts.groups[pad4(r.group)], '')}</div>` : '')
+          + g.recipes.map(x => `${this.goto('bazaar', x.item)} ${k(x.grade)}`).join(', ');
+        if (g.progress) out.from_story_point = String(g.progress);
+        if (g.flag) out.needs_flag = this.flagNote(g.flag);
+      }
+    } else if (kind === 'areas') {
+      const locations = o.worldmap.locations, a = this.auctionArea(n);
+      if (r.routes) {
+        out.map = await this.areaMap(n);
+        out.routes = list(r.routes.routes.map(x => x.ends.map(e => this.goto('locations', r.first_node + e)).join(' — ')));
+        out.map_size = `${r.map_size.join(' × ')} ${k('pixels of the 256 × 256 picture that are used')}`;
+      }
+      if (r.world_position) {
+        const routes = o.worldmap.world_routes.filter(x => x.ends.includes(num - 1)).map(x => x.ends.find(e => e !== num - 1) + 1);
+        out.world_position = `${r.world_position.join(', ')} ${k('next to')} ${routes.map(x => this.goto('areas', x)).join(', ')}`;
+      }
+      out.locations = list(byNumber(locations).filter(l => locations[l].area === num).map(l => this.goto('locations', l)));
+      out.reached_by = list(byNumber(locations).filter(l => locations[l].exit_to_area === num).map(l => this.goto('locations', l)));
+      if (a && a.lot && a.lot.items.some(x => x)) {
+        out.auction = `${k('champion at first')} ${this.goto('bidders', a.champion)}<br>${k('chips for every bidder')} ${Object.entries(a.chips).filter(([, c]) => c).map(([p, c]) => `${c}× ${p}`).join(', ')}`
+          + `<br>${k('round')} ${a.round_frames} ${k('frames, ticks at')} ${a.ticks.map(t => `${t.percent}%${t.bonus_rank ? ` (rank ${t.bonus_rank} gets a 5)` : ''}`).join(', ')}`;
+        out.lot_items = list(a.lot.items.map(i => this.goto('items', i)));
+        const houses = Object.values(o.auction.houses).filter(h => h.area && h.lots.includes(num));
+        out.auction_houses = houses.map(h => this.goto('areas', h.area)).join(', ');
+        const bidders = o.auction.bidders, wants = byNumber(bidders).filter(b => bidders[b].claim_weight[num - 1]).sort((x, y) => bidders[y].claim_weight[num - 1] - bidders[x].claim_weight[num - 1]);
+        out.clans_wanting_it = wants.map(b => `${this.goto('bidders', b)} ${k(bidders[b].claim_weight[num - 1])}`).join(', ');
+      }
+      const house = o.auction && Object.values(o.auction.houses).find(h => h.area === num);
+      if (house) out.auction_house = `${k('lots')} ${house.lots.filter(x => x).map(x => this.goto('areas', x)).join(', ')}<br>${k('prize for all lots')} ${house.prize.items.map(i => this.goto('items', i)).join(', ')}`
+        + `<br>${k('from story point')} ${house.progress}, ${k('entry')} ${house.entry_fee_cp} CP, ${k('bidders')} ${house.bidders}–${house.bidder_limit}`;
+    } else if (kind === 'locations') {
+      out.picture = `<img class="place" src="${await this.pictureUrl(`graphics/worldmap/location_${pad4(n)}.png`)}" alt="">`;
+      if (r.area) out.area = this.goto('areas', r.area);
+      if (r.connects_to) out.connects_to = list(r.connects_to.map(x => { const l = o.worldmap.locations[pad4(x)];
+        return this.goto('locations', x) + (l && l.exit_to_area ? ` ${k('→')} ${this.goto('areas', l.exit_to_area)}` : ''); }));
+      if (r.exit_to_area) {
+        const other = o.worldmap.locations, back = byNumber(other).filter(x => other[x].area === r.exit_to_area && other[x].exit_to_area === r.area);
+        if (back.length) out.leads_to = back.map(x => this.goto('locations', x)).join(', ') + ` ${k('in')} ${this.goto('areas', r.exit_to_area)}`;
+      }
+      if (r.hidden_picture) out.hidden_picture = `${r.hidden_picture.join(', ')} ${k('x, y, width, height in the area\'s picture')}`;
+      if (r.area) out.map = await this.areaMap(r.area, n);
+      if (r.exit_to_area) out.exit_to_area = this.goto('areas', r.exit_to_area);
+      const unlocks = [1, 2].filter(i => r[`unlock_${i}_marker`]).map(i => `${k('then')} ${r[`unlock_${i}_marker`]} ${k(r[`unlock_${i}_index`] ? `when counter ${r[`unlock_${i}_index`]} = ${r[`unlock_${i}_value`]}` : `from story point ${r[`unlock_${i}_story_progress`]}`)}`);
+      out.marker = `${r.marker} ${unlocks.join(' ')}`;
+      const flag = 106 + num, missions = this.missionData ? byNumber(this.missionData.missions).filter(m => this.missionData.missions[m].flag === flag) : [];
+      if (r.hidden) out.hidden = `${k('shown once')} ${this.flagNote(flag)}${missions.length ? `<br>${k('needed by')} ${missions.map(m => this.goto('missions', m)).join(', ')}` : ''}`;
+      out.missions = list(r.missions.map(m => this.goto('missions', m)));
+      if (r.maps && r.maps.length) {
+        const ms = (this.missionData && this.missionData.missions) || {};
+        out.maps = list(r.maps.map(number => `${this.mapLink(number)} ${k('for')} ${r.missions.filter(m => (ms[pad4(m)] || {}).map === number).map(m => this.goto('missions', m)).join(', ')}`));
+      }
+    } else if (kind === 'bidders') {
+      if (r.home_area) out.home_area = this.goto('areas', r.home_area);
+      out.job = this.goto('jobs', r.job);
+      out.join_chance = Object.entries(r.join_chance).map(([a, c]) => `${this.goto('areas', a)} ${k(c + '%')}`).join(', ');
+      out.claim_weight = r.claim_weight.map((w, i) => w ? `${this.goto('areas', i + 1)} ${k(w)}` : '').filter(x => x).join(', ') || k('none');
+      if (r.required_mission) out.required_mission = `${this.goto('missions', r.required_mission)} ${k('done (flag ' + (736 + r.required_mission) + ')')}`;
+      if (r.exclude_flag) out.exclude_flag = this.flagNote(r.exclude_flag);
+    } else if (kind === 'rumors' || kind === 'notices') {
+      const rumors = o.notices.rumors;
+      if (r.requirement_index) out.requirement_index = `${r.requirement_index} ${k('≥ ' + r.requirement_value)}`
+        + (kind === 'rumors' ? byNumber(rumors).filter(x => rumors[x].sets_index === r.requirement_index).map(x => ` ${k('set by')} ${this.goto('rumors', x)}`).join('') : '');
+      if (r.sets_index) out.sets_index = `${r.sets_index} = ${r.sets_value}` + byNumber(rumors).filter(x => rumors[x].requirement_index === r.sets_index).map(x => ` ${k('opens')} ${this.goto('rumors', x)}`).join('');
+      out.read_flag = this.flagNote(r.read_flag);
+      if (kind === 'notices') {
+        if (r.flag) out.flag = this.flagNote(r.flag);
+        out.missions = list(r.missions.map(m => this.goto('missions', m) + ' ' + k('result_unlock')), 'none');
+        out.pubs = r.pubs.map(l => this.goto('locations', l)).join(', ') || k('all');
+        const opens = byNumber(o.notices.notices).filter(x => o.notices.notices[x].flag === r.read_flag);
+        if (opens.length) out.opens = opens.map(x => this.goto('notices', x)).join(', ');
+      }
+    } else if (kind === 'privileges') {
+      out.flag = this.flagNote(r.flag);
+    } else if (kind === 'titles') {
+      out.talents = TALENTS.map(t => `${k(t)} ${talentChange(r, t) || '0'}`).join(', ');
+    } else if (kind === 'statuses') {
+      const effects = Object.values(o.statuses.effects), named = e => typeof e.effect === 'string' && e.effect !== 'none';
+      out.removed_by = effects.filter(e => named(e) && e.removes.includes(num)).map(e => esc(e.effect)).join(', ') || k('none');
+      out.blocks = effects.filter(e => named(e) && !e.works_on.includes(num)).map(e => esc(e.effect)).join(', ') || k('none');
+      const reactions = o.statuses.reactions;
+      out.stops_reactions = byNumber(reactions).filter(a => !reactions[a].allowed_with.includes(num)).map(a => this.goto('abilities', a)).join(', ') || k('none');
+      out.ended_by_reactions = byNumber(reactions).filter(a => reactions[a].clears.includes(num)).map(a => this.goto('abilities', a)).join(', ') || k('none');
+    }
+    return out;
+  }
+
+  // A link to the battle map with the game's number (maps.json `number`), which opens it under Maps.
+  mapLink(number) {
+    const key = byNumber(this.maps || {}).find(m => this.maps[m].number === number);
+    return key === undefined ? `map #${number}` : `<a class="goto" data-kind="maps" data-goto="${key}">map #${number}</a>`;
+  }
+
+  // The locations whose missions are fought on a map, as links (FFTA2).
+  mapLocations(number) {
+    const ms = (this.missionData && this.missionData.missions) || {}, at = {};
+    for (const m of byNumber(ms)) if (ms[m].type && ms[m].map === number) (at[ms[m].location] = at[ms[m].location] || []).push(m);
+    return Object.entries(at).map(([l, list]) => `${this.goto('locations', l)} <span class="k">(${list.length} mission${list.length > 1 ? 's' : ''})</span>`);
+  }
+
+  async pictureUrl(path) {
+    if (!this.icons.has(path)) this.icons.set(path, this.folder.get(path).then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : ''));
+    return this.icons.get(path);
+  }
+
+  // The world map (World_gra layout 0) twice its size, with the routes between the areas and the ship's line.
+  async worldMap(pickedArea) {
+    const w = this.others.worldmap, s = 2, areas = w.areas, url = await this.pictureUrl(w.world_map);
+    const line = (path, cls = '') => `<polyline${cls ? ` class="${cls}"` : ''} points="${path.map(([x, y]) => `${x * s},${y * s}`).join(' ')}"/>`;
+    const dots = byNumber(areas).filter(a => areas[a].world_position).map(a => { const [x, y] = areas[a].world_position;
+      return `<g class="${Number(a) === Number(pickedArea) ? 'picked' : ''}" data-kind="areas" data-goto="${a}"><title>${esc(this.otherName('areas', a))} #${Number(a)}</title>`
+        + `<circle cx="${x * s}" cy="${y * s}" r="5"/><text x="${x * s + 7}" y="${y * s + 4}">${esc(this.otherName('areas', a))}</text></g>`; }).join('');
+    return `<div class="wm" style="width:${408 * s + 120}px;height:${300 * s}px"><img src="${url}" style="left:0;top:0;width:${408 * s}px;height:${300 * s}px">`
+      + `<svg width="${408 * s + 120}" height="${300 * s}">${w.world_routes.map(r => line(r.path)).join('')}${w.ship_line.routes.map(r => line(r.path, 'ship')).join('')}${dots}</svg></div>`;
+  }
+
+  // An area's map three times its size: its picture, the pieces of its hidden places (dashed), routes and places.
+  async areaMap(a, pickedLocation) {
+    const w = this.others.worldmap, area = w.areas[pad4(a)], s = 3;
+    if (!area || !area.routes) return '';
+    const places = w.locations, [mw, mh] = area.map_size, nodes = area.routes.points.map((p, i) => [area.first_node + i, p]);
+    const url = await this.pictureUrl(`graphics/worldmap/area_${String(Number(a)).padStart(2, '0')}.png`);
+    const hidden = await Promise.all(nodes.filter(([n]) => places[pad4(n)].hidden_picture).map(async ([n]) => { const [x, y, pw, ph] = places[pad4(n)].hidden_picture;
+      return `<img class="hidden" src="${await this.pictureUrl(`graphics/worldmap/hidden_${pad4(n)}.png`)}" style="left:${x * s}px;top:${y * s}px;width:${pw * s}px;height:${ph * s}px" title="${esc(this.otherName('locations', n))}: shown once flag ${106 + n} is set">`; }));
+    const routes = area.routes.routes.map(r => `<polyline points="${r.path.map(([x, y]) => `${x * s},${y * s}`).join(' ')}"/>`).join('');
+    const dots = nodes.map(([n, [x, y]]) => { const l = places[pad4(n)], name = this.otherName('locations', n) + (l.exit_to_area ? ` → ${this.otherName('areas', l.exit_to_area)}` : '');
+      const label = l.exit_to_area ? `→ ${this.otherName('areas', l.exit_to_area)}` : this.otherName('locations', n);
+      const cls = [n === Number(pickedLocation) ? 'picked' : '', l.hidden ? 'hid' : '', l.exit_to_area ? 'exit' : ''].filter(c => c).join(' ');
+      return `<g class="${cls}" data-kind="locations" data-goto="${pad4(n)}"><title>${esc(name)} #${n}</title><circle cx="${x * s}" cy="${y * s}" r="6"/>`
+        + `<text x="${x * s}" y="${y * s - 10}" text-anchor="middle">${esc(label)}</text></g>`; }).join('');
+    return `<div class="wm" style="width:${mw * s + 200}px;height:${mh * s + 26}px"><div class="clip" style="top:16px;width:${mw * s}px;height:${mh * s}px">`
+      + `<img src="${url}" style="left:0;top:0;width:${256 * s}px;height:${256 * s}px">${hidden.join('')}</div>`
+      + `<svg width="${mw * s + 200}" height="${mh * s + 26}"><g transform="translate(0 16)">${routes}${dots}</g></svg></div>`;
+  }
+
+  // Above the table of some kinds: what belongs to the kind as a whole.
+  drawOthersReport(box) {
+    const o = this.others || {}, k = s => `<span class="k">${s}</span>`, item = i => i ? this.goto('items', i) : '';
+    const block = (title, intro, head, rows) => `<details class="commands"><summary>${esc(title)}</summary><p class="k">${intro}</p>`
+      + `<table class="units"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></details>`;
+    let html = '';
+    if (this.kind === 'laws' && o.laws && o.laws.rules) html = `<p class="k">The rules (checked, breaks_when) were read by hand from ${esc(o.laws.rules.program)} of the European ROM; `
+      + (o.laws.rules.same_program_in_this_rom ? 'this ROM has the same program.' : '<b>this ROM has another program: the rules may differ.</b>') + '</p>';
+    if (this.kind === 'laws' && o.laws) html += block('Items for keeping the laws', 'Each quest finished without breaking a law raises a streak (up to 3); that many of these items are given, slot 1 to 3. The first 10, 20, 30, 40 or 50 entries are used as the story goes on (story points above 200, 400, 680, 1030), in order, then at random (sysdata 45).',
+      ['#', 'slot 1', 'slot 2', 'slot 3'], byNumber(o.laws.bonus_items).map(n => [Number(n), ...o.laws.bonus_items[n].items.map(item)]));
+    if (this.kind === 'areas' && o.auction) {
+      const a = o.auction;
+      html = block('Auction houses', 'Each house puts up the areas of its lots; winning all of them gives one of the prize items, drawn at random (sysdata 32, 34).',
+        ['house', 'lots', 'related houses', 'from story point', 'entry (CP)', 'bidders', 'prize'], Object.values(a.houses).filter(h => h.area).map(h => [this.goto('areas', h.area),
+          h.lots.filter(x => x).map(x => this.goto('areas', x)).join(', '), h.related.filter(x => x).map(x => this.goto('areas', x)).join(', '), h.progress, h.entry_fee_cp,
+          `${h.bidders}–${h.bidder_limit}`, h.prize.items.map(item).join(', ')]))
+        + block('Auction milestones', 'Rewards for the player\'s auction counts (sysdata 29; labels strings/07 128 + N).', ['#', 'threshold', 'reward', 'value'],
+          byNumber(a.milestones).map(n => { const m = a.milestones[n]; return [Number(n), m.threshold, esc(String(m.reward)), m.reward === 'item' ? item(m.value) : m.value]; }))
+        + block('Chip shop', 'Chips bought with clan points once the Token Emporium is open (sysdata 31; entry 5: the champion\'s head start).', ['#', 'points', 'max owned', 'price (CP)'],
+          byNumber(a.chip_shop).map(n => [Number(n), a.chip_shop[n].points, a.chip_shop[n].max_owned, a.chip_shop[n].price_cp]))
+        + block('Bonus by areas held', 'Added to a clan\'s join chance and claim weight by the number of areas it holds (sysdata 30).', ['areas held', 'join bonus', 'claim bonus'],
+          byNumber(a.holding_bonus).map(n => [Number(n), a.holding_bonus[n].join_bonus, a.holding_bonus[n].claim_bonus]));
+    }
+    if (this.kind === 'titles' && o.clan && o.clan.new_game_answers) html = block('Answers of a new game', 'The three questions at the start: per set of answers (each 0 to 2), what is added to the clan talents and which save flags are set (sysdata 44).',
+      ['answers', ...TALENTS, 'flags'], byNumber(o.clan.new_game_answers).map(n => { const a = o.clan.new_game_answers[n];
+        return [String(a.answers).padStart(3, '0').split('').join('-'), ...TALENTS.map(t => a[t]), a.flags.join(', ')]; }));
+    const map = (this.kind === 'areas' || this.kind === 'locations') && o.worldmap && o.worldmap.world_map;
+    if (map) html = `<details class="commands world"${this.worldOpen === false ? '' : ' open'}><summary>World map</summary><p class="k">The map of the world `
+      + `(menu layout World_gra), with the routes between the areas (worldmap/World.bin) and the ship's line (ship_line.bin, dashed). Click an area to open it.</p><div class="map"></div></details>` + html;
+    box.innerHTML = html;
+    const bind = el => { for (const a of el.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto)); };
+    bind(box);
+    if (!map) return;
+    const details = box.querySelector('details.world'), picked = this.table().picked, records = otherRecords(o, this.kind);
+    details.addEventListener('toggle', () => { this.worldOpen = details.open; });
+    const area = this.kind === 'areas' ? picked : picked && records[picked] && records[picked].area;
+    this.worldMap(area).then(h => { const el = box.querySelector('details.world .map'); if (el) { el.innerHTML = h; bind(el); } });
+  }
+
+  // Where an item turns up in the bazaar, the auctions and the law rewards (FFTA2).
+  itemOthers(n) {
+    const o = this.others || {}, out = {}, num = Number(n), k = s => `<span class="k">${s}</span>`;
+    if (o.bazaar) {
+      const recipe = o.bazaar.recipes[pad4(n)], recipes = o.bazaar.recipes;
+      if (recipe) out.bazaar_recipe = `${this.goto('bazaar', n, 'recipe')}: ${recipe.ingredients.map(i => this.goto('items', i)).join(', ')}`;
+      const uses = byNumber(recipes).filter(r => recipes[r].ingredients.includes(num));
+      if (uses.length) out.used_in_recipes = uses.map(r => this.goto('bazaar', r)).join(', ');
+    }
+    if (o.auction) {
+      const lots = byNumber(o.auction.areas).filter(a => o.auction.areas[a].lot && o.auction.areas[a].lot.items.includes(num));
+      const prizes = Object.values(o.auction.houses).filter(h => h.prize && h.prize.items.includes(num));
+      const milestones = Object.values(o.auction.milestones).filter(m => m.reward === 'item' && m.value === num);
+      const where = lots.map(a => `${k('lot of')} ${this.goto('areas', a)}`).concat(prizes.map(h => `${k('prize of the house of')} ${this.goto('areas', h.area)}`),
+        milestones.map(m => `${k('milestone')} ${m.threshold}`));
+      if (where.length) out.auctions = where.join(', ');
+    }
+    if (o.laws) {
+      const bonus = byNumber(o.laws.bonus_items).filter(b => o.laws.bonus_items[b].items.includes(num));
+      if (bonus.length) out.law_bonus = `${this.goto('laws', 1, 'for keeping the laws')}: ${k('entries ' + bonus.map(Number).join(', '))}`;
+    }
+    return out;
+  }
+
+  // The missions whose on_success sets a save flag, as links (FFTA2).
+  flagSetters(flag) {
+    const missions = this.missionData && this.missionData.missions;
+    if (!missions || !flag) return '';
+    const who = byNumber(missions).filter(n => ['on_success_1', 'on_success_2'].some(w => missions[n][w + '_flag'] === flag));
+    return who.length ? ` <span class="k">set by</span> ${who.map(n => `<a class="goto" data-kind="missions" data-goto="${n}">${esc(missions[n].name || '#' + Number(n))}</a>`).join(', ')}` : '';
+  }
+
+  async showRecord(kind, n) {
+    if (kind === 'maps') {
+      this.setKind('maps');
+      this.q('.filter').value = '';
+      this.fillList();
+      this.q('.list').value = n;
+      return this.select(n);
+    }
+    this.setKind(kind);
+    this.table().picked = n;
+    this.q('.list').value = 'all';
+    await this.selectTable('all');
+    this.q('.item-detail').scrollIntoView({ block: 'nearest' });
+  }
+
+  // The Quest Report: missions with a report place on its grid of 20 by 20, coloured by quest type.
+  drawReport() {
+    const box = this.q('.report');
+    if (this.kind === 'events' && this.eventData) return this.drawCommands(box);
+    if (OTHER_KINDS[this.kind]) return this.drawOthersReport(box);
+    if (this.kind !== 'missions' || !this.ffta2 || !this.missionData) { box.innerHTML = ''; return; }
+    const missions = this.missionData.missions, picked = this.table().picked, texts = this.table().texts || {}, pad = v => String(v).padStart(4, '0');
+    const deps = picked && missions[picked] ? this.missionDeps(picked) : { after: [] }, unlocks = picked && missions[picked] ? this.missionDependents(picked) : [];
+    const cells = new Array(400).fill(null);
+    for (const [n, m] of Object.entries(missions)) if (m.report) cells[m.report - 1] = n;
+    const code = i => { const r = Math.floor(i / 20), c = i % 20; return `${'ABCDE'[Math.floor(c / 4)]}${Math.floor(r / 4) + 1}-${String((r % 4) * 4 + c % 4 + 1).padStart(2, '0')}`; };
+    const typeName = t => ((texts.menu || {})[pad(35 + t)] || `type ${t}`);
+    // The lines the game draws between neighbouring places (report_lines), centre to centre.
+    const step = { east: [1, 0], northeast: [1, -1], north: [0, -1], northwest: [-1, -1], west: [-1, 0], southwest: [-1, 1], south: [0, 1], southeast: [1, 1] };
+    const at = v => v * 24 + 11, lines = `<svg class="lines" width="478" height="478">${cells.map((n, i) => n ? (missions[n].report_lines || [])
+      .filter(d => ['east', 'northeast', 'north', 'northwest'].includes(d)).map(d => { const c = i % 20, r = Math.floor(i / 20), [dx, dy] = step[d];
+        return `<line x1="${at(c)}" y1="${at(r)}" x2="${at(c + dx)}" y2="${at(r + dy)}"/>`; }).join('') : '').join('')}</svg>`;
+    const grid = over => `<div class="grid${over ? ' over' : ''}">${cells.map((n, i) => {
+      if (!n) return '<span class="cell empty"></span>';
+      const m = missions[n], cls = ['cell', 'qt' + (m.quest_type || 0)];
+      if (m.type === 1) cls.push('story');
+      if (n === picked) cls.push('picked');
+      else if (deps.after.includes(n)) cls.push('dep');
+      else if (unlocks.includes(n)) cls.push('unlocks');
+      return `<span class="${cls.join(' ')}" data-n="${n}" title="${esc(`${code(i)}  ${this.recordName(n)} #${Number(n)}\n${typeName(m.quest_type || 0)}, rank ${m.rank}${m.type === 1 ? ', story' : ''}`)}">${m.type === 1 && !over ? '★' : ''}</span>`;
+    }).join('')}${over ? '' : lines}</div>`;
+    // An optional picture of the game's Quest Report (data/quest-report.png, not shipped), with the same cells on top.
+    box.innerHTML = `<div class="sides">${grid(false)}<div class="picture" hidden><img alt="">${grid(true)}<div class="k">data/quest-report.png</div></div></div><div class="legend">${[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(t => `<span><i class="cell qt${t}"></i>${esc(typeName(t))}</span>`).join('')}`
+      + `<span>★ story</span><span><i class="cell picked"></i>picked</span><span><i class="cell dep"></i>depends on</span>`
+      + `<span><i class="cell unlocks"></i>unlocks</span><span class="k">links: ${this.questLinks ? 'the ROM (quest_links.json)' : this.missionLinks ? esc(this.missionLinks.source || 'mission_links.json') : 'none'}</span></div>`;
+    for (const c of box.querySelectorAll('.cell[data-n]')) c.addEventListener('click', () => this.pick(c.dataset.n));
+    if (!this.reportPicture) this.reportPicture = this.folder.get('data/quest-report.png')
+      .then(buf => buf ? URL.createObjectURL(new Blob([buf], { type: 'image/png' })) : '');
+    this.reportPicture.then(url => {
+      const picture = box.querySelector('.picture');
+      if (!url || !picture) return;
+      picture.querySelector('img').src = url;
+      picture.hidden = false;
+    });
+  }
+
+  async drawRecord() {
+    const spec = this.spec(), table = this.table(), box = this.q('.item-detail'), n = table.picked;
+    const item = n && spec.records && spec.records[n];
+    box.innerHTML = '';
+    if (!item) return;
+    const texts = table.texts || {}, rows = [];
+    const description = (texts.descriptions && texts.descriptions[n]) || item.description;
+    rows.push(['', `${spec.icons ? `<img class="icon${this.kind === 'jobs' || this.kind === 'characters' ? ' face' : ''}" data-icon="${n}" alt=""> ` : ''}<b>${esc(this.recordName(n))}</b> <span class="k">#${n}</span>`]);
+    if (description) rows.push(['description', `<div class="boxes">${textBoxes(description, '')}</div>`]);
+    // What the record does not hold itself (help, sets, unlocked by) comes first, then its fields.
+    const special = await spec.detail(n, item, texts);
+    if (table.picked !== n) return;
+    for (const [key, v] of Object.entries(special)) if (!(key in item)) rows.push([key, v]);
+    for (const [key, v] of Object.entries(item)) {
+      if (key === 'name' || key === 'description') continue;
+      rows.push([key, key in special ? special[key] : esc(Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))]);
+    }
+    // Fields whose meaning is not sure (data/fields.json, xNN, bit_N) get a '?': hover or click shows the note.
+    box.innerHTML = rows.map(([k, v]) => {
+      const notes = k ? fieldNotes(this.fields, this.kind, k, item[k]) : [];
+      if (!notes.length) return `<div class="k">${esc(k)}</div><div>${v}</div>`;
+      const text = notes.map(([key, t]) => (key === k ? '' : key + ': ') + t);
+      const sure = notes.every(([, t]) => t.startsWith('Sure'));
+      return `<div class="k">${esc(k)} <span class="q${sure ? ' sure' : ''}" title="${esc(text.join('\n'))}">${sure ? 'i' : '?'}</span></div>`
+        + `<div>${v}<div class="note" hidden>${text.map(esc).join('<br>')}</div></div>`;
+    }).join('');
+    for (const q of box.querySelectorAll('.q')) q.addEventListener('click', () => { const note = q.parentElement.nextElementSibling.querySelector('.note'); note.hidden = !note.hidden; });
+    for (const a of box.querySelectorAll('a[data-cmd]')) a.addEventListener('click', () => this.showCommand(a.dataset.cmd));
+    for (const a of box.querySelectorAll('[data-goto]')) a.addEventListener('click', () => a.dataset.kind ? this.showRecord(a.dataset.kind, a.dataset.goto) : this.pick(a.dataset.goto));
+    const img = box.querySelector('img[data-icon]');
+    if (img) this.icon(n).then(url => { if (url) img.src = url; });
+  }
+
+  itemDetail(n, item, texts) {
+    if (!item.teaches) return this.ffta2 ? this.itemOthers(n) : {};
+    const groups = this.itemData.job_groups;
+    const name = (table, k) => (texts[table] && texts[table][String(k).padStart(4, '0')]) || `#${k}`;
+    return { teaches: item.teaches.map(t => {
+      const jobs = [...new Set(((groups && groups[String(t.job_group).padStart(2, '0')]) || []).filter(j => j))];
+      return `${esc(name('abilities', t.ability))} <span class="k">(${t.ability})</span> → `
+        + `${esc(jobs.map(j => name('jobs', j)).join(', ') || 'any job?')} <span class="k">(group ${t.job_group})</span>`;
+    }).join('<br>') || 'nothing', ...(this.ffta2 ? this.itemOthers(n) : {}) };
+  }
+
+  // FFTA2 missions: names strings/06, descriptions strings/35, locations strings/05, regions strings/04.
+  async loadMissionTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, locations, menu] = (await Promise.all(['06', '35', '05', '17'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
+    const notices = e(await getJson(this.folder, `text/${locale}/quests.json`));
+    return { names, descriptions, locations, menu, notices, locale };
+  }
+
+  // An event is named by the missions it belongs to.
+  async loadEventTexts(locale) {
+    const missions = (await getJson(this.folder, `text/${locale}/strings/06.json`) || {}).entries || {}, pad = v => String(v).padStart(4, '0');
+    const names = {};
+    for (const [n, e] of Object.entries(this.eventData.events)) names[n] = e.missions.map(m => missions[pad(m)]).filter(Boolean).join(' / ');
+    return { names, missions, locale };
+  }
+
+  async eventDetail(n, e, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const mission = m => `<a class="goto" data-kind="missions" data-goto="${pad(m)}">${esc((texts.missions || {})[pad(m)] || '')}</a> ${k('#' + m)}`;
+    out.belongs_to = e.missions.map(mission).join('<br>') || k('no mission');
+    const needers = flag => byNumber(this.missionData ? this.missionData.missions : {}).filter(m => this.missionData.missions[m].flag === flag).map(Number);
+    if (e.writes_flags.length) out.flags_written = e.writes_flags.map(([f, v]) => { const who = v ? needers(f) : [];
+      return `flag ${f} = ${v} ${this.flagName(f)}${who.length ? ` ${k('needed by')} ${who.map(mission).join(', ')}` : ''}`; }).join('<br>');
+    if (e.tests_flags.length) out.flags_tested = e.tests_flags.map(([f, v]) => `${f}${v ? '' : ' (clear)'} ${this.flagName(f)}`).join(', ');
+    const dialogue = texts.locale && await getJson(this.folder, `text/${texts.locale}/events/${n}.json`);
+    if (dialogue && dialogue.entries) {
+      const lines = Object.entries(dialogue.entries);
+      out.dialogue = `<div class="boxes">${lines.slice(0, 30).map(([, t]) => textBoxes(t, '')).join('')}</div>${lines.length > 30 ? k(`and ${lines.length - 30} more, see Texts`) : ''} ${k(`text/${texts.locale}/events/${n}.json`)}`;
+    }
+    const listing = await getJson(this.folder, `data/events/${n}.json`);
+    if (listing) {
+      const shown = listing.commands.slice(0, 600), op = name => Object.values(this.eventOpcodes).find(o => o.name === name) || {};
+      out.script = `<table class="units"><tr><th>offset</th><th>command</th><th>operands</th></tr>${shown.map(([o, name, args]) => {
+        const spec = op(name).operands;
+        return `<tr><td class="n">${o}</td><td><a class="goto" data-cmd="${esc(name)}">${esc(name)}</a></td><td>${esc(eventOperands(spec, args).join(', '))} <span class="k" title="${esc(spec || '')}">${args}</span></td></tr>`; }).join('')}</table>`
+        + (listing.commands.length > shown.length ? k(`first ${shown.length} of ${listing.commands.length} commands`) : '') + ` ${k(`data/events/${n}.json`)}`;
+    }
+    return out;
+  }
+
+  // A battle is named by the missions that use it.
+  async loadBattleTexts(locale) {
+    if (!this.ffta2) return {};
+    const missions = (await getJson(this.folder, `text/${locale}/strings/06.json`) || {}).entries || {}, pad = v => String(v).padStart(4, '0');
+    const laws = (await getJson(this.folder, `text/${locale}/strings/14.json`) || {}).entries || {};
+    const names = {};
+    for (const [n, b] of Object.entries(this.battleData.battles)) if (b.missions.length) names[n] = b.missions.map(m => missions[pad(m)]).filter(Boolean).join(' / ');
+    if (this.battleData.battles['0000']) names['0000'] = 'Clan members (who joins, with what)';
+    return { names, missions, laws };
+  }
+
+  // Names of records of the other files, for the detail of missions and battles.
+  refName(kind, n) {
+    const pad = v => String(v).padStart(4, '0'), data = { item: this.itemData && this.itemData.items, ability: this.abilityData && this.abilityData.abilities,
+      job: this.jobData && this.jobData.jobs, character: this.characterData && this.characterData.characters, set: this.abilityLists && this.abilityLists.sets }[kind];
+    const r = data && data[kind === 'set' ? String(n).padStart(2, '0') : pad(n)];
+    return `${esc((r && r.name) || '')} <span class="k">#${n}</span>`;
+  }
+
+  async missionDetail(n, m, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    if (texts.notices && texts.notices[n]) out.notice = `<div class="boxes">${textBoxes(texts.notices[n], '')}</div> ${k('quests #' + Number(n))}`;
+    if (m.event_before) {
+      const ev = await getJson(this.folder, `text/${texts.locale}/events/${pad(m.event_before)}.json`), first = ev && ev.entries && ev.entries['0000'];
+      if (first) out.victory = `${esc(first.replace(/\{[^}]*\}/g, ''))} ${k('events/' + pad(m.event_before) + ' #0')}`;
+    }
+    const go = x => `<a class="goto" data-goto="${x}">${esc(this.recordName(x) || '#' + Number(x))}</a> ${k('#' + Number(x))}`;
+    const ev = e => `<a class="goto" data-kind="events" data-goto="${pad(e)}">event ${e}</a>`;
+    const deps = this.missionDeps(n), unlocks = this.missionDependents(n);
+    const why = x => x.by === 'done' ? k(`done (flag ${x.flag})`) : x.by === 'on_success' ? k(x.flag ? `on_success sets flag ${x.flag}` : `on_success changes counter ${x.counter}`)
+      : `${ev(x.event)} ${k(x.story_point ? 'sets story point ' + x.story_point : 'writes flag ' + x.flag)}`;
+    if (this.questLinks) out.depends_on = deps.needs.map(x => `${go(pad(x.mission))} ${why(x)}`).join('<br>') || k('nothing another mission provides');
+    const guide = deps.guide.map(go).concat(deps.links && deps.links.post_game ? [k('the game completed')] : []);
+    if (guide.length) out[this.questLinks ? 'guide_says' : 'depends_on'] = guide.join(', ') + ` ${k('mission_links.json')}`;
+    if (unlocks.length) out.unlocks = unlocks.map(go).join('<br>');
+    const scripts = ['event_before', 'event_after'].filter(e => m[e]).map(e => `${e}: ${ev(m[e])}`);
+    if (scripts.length) out.event_scripts = scripts.join(', ');
+    if (m.quest_type !== undefined) out.quest_type = `${esc((texts.menu || {})[pad(35 + m.quest_type)] || '')} ${k('strings/17 #' + (35 + m.quest_type))}`;
+    if (m.information_fee) out.information_fee = `${m.information_fee * 100} gil ${k('(' + m.information_fee + ' x 100)')}`;
+    if (m.reward_ap) out.reward_ap = `${m.reward_ap * 10} AP ${k('(' + m.reward_ap + ' x 10)')}`;
+    if (m.location !== undefined) out.location = `${this.others && this.others.worldmap ? this.goto('locations', m.location, (texts.locations || {})[pad(m.location)] || '') : esc((texts.locations || {})[pad(m.location)] || '')} ${k('strings/05 #' + m.location)}`;
+    if (m.flag) out.flag = this.flagNote(m.flag);
+    if (m.result_unlock !== undefined && m.result_unlock !== 255 && this.others && this.others.notices) out.result_unlock = `${k('notice')} ${this.goto('notices', m.result_unlock)}`;
+    const notices = this.others && this.others.notices ? byNumber(this.others.notices.notices).filter(x => this.others.notices.notices[x].flag === 736 + Number(n)) : [];
+    if (notices.length) out.opens_notices = notices.map(x => this.goto('notices', x)).join(', ');
+    if (m.map) {
+      const map = Object.entries(this.maps || {}).find(([, x]) => x.number === m.map);
+      out.map = map ? `<a class="goto" data-kind="maps" data-goto="${map[0]}">map ${map[0]}</a> ${k('(number ' + m.map + ')')}` : String(m.map);
+    }
+    if (m.battle) {
+      const b = this.battleData && this.battleData.battles[pad(m.battle)];
+      out.battle = `${m.battle} ${k(b ? `${b.units.length} units, law ${b.law}, up to ${b.party_limit} of the clan` : '')}`;
+    }
+    if (m.rewards) out.rewards = m.rewards.map(r => r.item ? `${this.refName('item', r.item)} ${k('×' + r.count)}` : k('none')).join('<br>') || 'none';
+    for (const i of [1, 2]) if (m[`required_item_${i}`]) out[`required_item_${i}`] = this.refName('item', m[`required_item_${i}`]);
+    if (m.required_ability) out.required_ability = this.refName('ability', m.required_ability);
+    if (m.dispatch_favored_job) out.dispatch_favored_job = this.refName('job', m.dispatch_favored_job);
+    return out;
+  }
+
+  battleDetail(n, b, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const names = (kind, list) => list.map(x => this.refName(kind, x)).join(', ');
+    if (b.law !== undefined) out.law = `${this.others && this.others.laws ? this.goto('laws', b.law, noCodes((texts.laws || {})[pad(b.law)])) : esc(noCodes((texts.laws || {})[pad(b.law)]))} ${k('strings/14 #' + b.law)}`;
+    if (b.missions) out.missions = b.missions.map(m => `${esc((texts.missions || {})[pad(m)] || '')} ${k('#' + m)}`).join('<br>') || 'none';
+    if (b.player_places) out.player_places = b.player_places.map(p => p ? p.join(',') : '-').join(' ') || 'none';
+    if (b.spawn_places) out.spawn_places = b.spawn_places.map(p => p ? p.join(',') : '-').join(' ');
+    if (b.objects) out.objects = b.objects.map(o => o.kind ? `${k('kind')} ${o.kind} ${k('at')} ${o.x},${o.y} ${k('value')} ${o.value}` : '-').join('<br>');
+    const unitName = u => u.character ? this.refName('character', u.character) : u.name ? `${esc(u.name)} <span class="k">name ${u.name_entry}</span>` : '';
+    out.units = `<table class="units"><tr>${['', 'name', 'job', 'level', 'place', 'abilities', 'second set', 'reaction / passive', 'items', 'flags', 'AI'].map(h => `<th>${h}</th>`).join('')}</tr>`
+      + b.units.map((u, i) => `<tr><td>${i}</td><td>${unitName(u)}</td><td>${u.job ? this.refName('job', u.job) : k('own')}</td>`
+        + `<td>${u.level_min === u.level_max ? u.level_min : u.level_min + '–' + u.level_max}</td><td>${u.x},${u.y} ${k('facing ' + u.facing)}</td>`
+        + `<td>${names('ability', u.abilities)}</td><td>${u.second_set ? this.refName('set', u.second_set) + (u.second_abilities.length ? ': ' + names('ability', u.second_abilities) : '') : ''}</td>`
+        + `<td>${[u.reaction, u.passive].filter(Boolean).map(a => this.refName('ability', a)).join(', ')}</td><td>${names('item', u.items)}</td><td>${esc((u.flags || []).concat(u.flags_2 || []).join(', '))}</td><td>${u.ai === 255 ? k('default') : u.ai}</td></tr>`).join('')
+      + '</table>';
+    return out;
+  }
+
+  // FFTA2 characters: name entry of strings/00; their own job name and description from strings/01 and strings/38.
+  async loadCharacterTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {}, pad = v => String(v).padStart(4, '0');
+    const [names, jobNames, jobDescriptions] = (await Promise.all(['00', '01', '38'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)))).map(e);
+    const byRecord = {};
+    for (const [n, c] of Object.entries(this.characterData.characters)) if (c.name) byRecord[n] = names[pad(c.name_entry)];
+    return { names: byRecord, jobNames, jobDescriptions };
+  }
+
+  characterName(c, texts) {
+    const pad = v => String(v).padStart(4, '0'), names = this.tables.characters && this.tables.characters.texts && this.tables.characters.texts.names;
+    const record = this.characterData && this.characterData.characters[pad(c)];
+    return (names && names[pad(c)]) || (record && record.name) || `character ${c}`;
+  }
+
+  characterDetail(n, c, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const job = this.jobData && this.jobData.jobs[pad(c.job)];
+    if (job) out.job = `${esc(job.name)} ${k('#' + c.job)}`;
+    if (c.job_name !== undefined) out.job_name = `${esc((texts.jobNames || {})[pad(c.job_name)] || '')} ${k('strings/01 #' + c.job_name)}`;
+    if (c.job_description !== undefined) out.job_description = `<div class="boxes">${textBoxes((texts.jobDescriptions || {})[pad(c.job_description)] || '', '')}</div> ${k('strings/38 #' + c.job_description)}`;
+    if (!c.name && c.name_entry !== undefined) out.name_entry = `${c.name_entry} ${k('(fills the field: this entry is a look without a name)')}`;
+    const reqs = this.jobRequirements ? Object.values(this.jobRequirements).filter(r => r.characters.includes(Number(n))) : [];
+    if (reqs.length) out.unlocks = reqs.map(r => `${esc((this.jobData.jobs[pad(r.job)] || {}).name || '')} ${k('#' + r.job)}`).join(', ');
+    return out;
+  }
+
+  // FFTA2 jobs: names strings/01, descriptions strings/38, ability sets strings/02.
+  async loadJobTexts(locale) {
+    if (!this.ffta2) return {};
+    const e = t => (t && t.entries) || {};
+    const [names, descriptions, sets] = await Promise.all(['01', '38', '02'].map(t => getJson(this.folder, `text/${locale}/strings/${t}.json`)));
+    return { names: e(names), descriptions: e(descriptions), sets: e(sets) };
+  }
+
+  jobDetail(n, job, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`, pad = v => String(v).padStart(4, '0');
+    const setName = s => (texts.sets && texts.sets[pad(s)]) || `set ${s}`;
+    if (job.ability_set !== undefined) out.ability_set = `${esc(setName(job.ability_set))} ${k('#' + job.ability_set)}`;
+    if (job.equip) out.equip = esc(job.equip.join(', ')) || 'nothing';
+    const reqs = this.jobRequirements ? Object.values(this.jobRequirements).filter(r => r.job === Number(n)) : [];
+    if (reqs.length) out.unlocked_by = reqs.map(r => (r.needs.map(x => `${x.abilities} ${k('abilities of')} ${esc(setName(x.set))}`).join(', ') || k('nothing listed'))
+      + (r.flag ? ` ${k('story flag ' + r.flag)}${this.flagSetters(r.flag)}` : '') + (r.characters.some(c => c) ? ` ${k('characters')} ${r.characters.filter(c => c).map(c => esc(this.characterName(c, texts)) + ' ' + k('#' + c)).join(', ')}` : '')).join('<br>');
+    return out;
+  }
+
+  abilityDetail(n, item, texts) {
+    const out = {}, k = s => `<span class="k">${s}</span>`;
+    if (item.help !== undefined && texts.help && texts.help[String(item.help).padStart(4, '0')])
+      out.help = `<div class="boxes">${textBoxes(texts.help[String(item.help).padStart(4, '0')], '')}</div> ${k('strings/47 #' + item.help)}`;
+    const bits = this.others && this.others.statuses, statusList = xs => xs.filter(x => x < 73).map(x => this.goto('statuses', x)).join(', ');
+    const effectBits = name => bits && Object.values(bits.effects).find(e => e.effect === name);
+    if (item.effects) out.effects = item.effects.map(e => { const b = effectBits(e.effect), not = b ? byNumber(bits.statuses).map(Number).filter(x => !b.works_on.includes(x) && bits.statuses[pad4(x)].name !== '-') : [];
+      return `${esc(e.effect)} ${k('on')} ${esc(e.targets)} ${k('accuracy')} ${esc(e.accuracy)} ${k('modifier')} ${esc(e.modifier)}`
+        + (b && b.removes.length ? ` ${k('removes')} ${statusList(b.removes)}` : '') + (not.length ? ` ${k('not on')} ${statusList(not)}` : ''); }).join('<br>') || 'none';
+    const reaction = bits && bits.reactions[pad4(n)];
+    if (reaction) {
+      const not = byNumber(bits.statuses).map(Number).filter(x => !reaction.allowed_with.includes(x) && bits.statuses[pad4(x)].name !== '-');
+      out.statuses = `${k('not with')} ${statusList(not) || k('none')}${reaction.clears.length ? ` ${k('ends')} ${statusList(reaction.clears)}` : ''}`;
+    }
+    if (item.races) out.races = item.races.map(r => `${esc(r.race)} ${k('slot ' + r.slot)}`).join(', ') || 'none';
+    if (item.animation) out.animation = Object.entries(item.animation).map(([key, v]) => `${k(key)} ${esc(String(v))}`
+      + (key === 'unit' ? ` ${k('(' + animationMeaning(this.abilityData, v) + ')')}` : '')).join(', ');
+    if (this.abilityLists) {
+      const sets = byNumber(this.abilityLists.sets).map(s => [s, this.abilityLists.sets[s]]).filter(([, set]) => set.abilities.some(e => e.ability === Number(n)));
+      out.sets = sets.map(([s, set]) => {
+        const e = set.abilities.find(x => x.ability === Number(n));
+        return `${esc((texts.sets && texts.sets[s.padStart(4, '0')]) || set.name)} ${k(`#${s}, cast animation ${e.cast_animation} (${animationMeaning(this.abilityData, e.cast_animation, true)}), AP ${e.max_ap}`)}`;
+      }).join('<br>') || 'none';
+    }
+    return out;
+  }
+
+  // ---- texts: each entry as the boxes the game shows, one per page.
+
+  async selectText(n) {
+    this.textName = n;
+    const locale = this.q('.text-locale').value, key = `${locale}/${n}`;
+    if (!this.textTables.has(key)) this.textTables.set(key, getJson(this.folder, `text/${key}.json`));
+    this.textTable = await this.textTables.get(key);
+    this.drawText();
+  }
+
+  drawText() {
+    const box = this.q('.texts'), t = this.textTable;
+    box.innerHTML = '';
+    if (!t) { box.textContent = 'not found in this language'; return; }
+    const find = this.q('.text-find').value.toLowerCase(), raw = this.q('.text-raw').checked;
+    const frag = document.createDocumentFragment();
+    for (const [id, text] of Object.entries(t.entries)) {
+      if (find && !text.toLowerCase().includes(find) && !id.includes(find)) continue;
+      const row = document.createElement('div');
+      row.className = 'entry';
+      const lines = t.lines && t.lines[id];
+      row.innerHTML = `<div class="id">${id}${lines !== undefined ? `<span class="lines" title="lines the game gives this box, other than the text needs">${lines} lines</span>` : ''}</div>`;
+      const boxes = document.createElement('div');
+      boxes.className = 'boxes';
+      boxes.innerHTML = raw ? `<div class="box plain">${esc(text)}</div>` : textBoxes(text, find);
+      row.append(boxes);
+      frag.append(row);
+    }
+    box.append(frag);
+    if (!box.childElementCount) box.textContent = 'nothing found';
+  }
+
+  async selectFace(n) {
+    this.faceNumber = n;
+    if (!this.faceSheets.has(n)) this.faceSheets.set(n, loadSheet(this.folder, n, 'portraits'));
+    this.face = await this.faceSheets.get(n);
+    const e = this.faces[n], pal = this.q('.face-palette');
+    pal.innerHTML = '';
+    pal.add(new Option('from the picture', ''));
+    for (const id of e.palettes || []) pal.add(new Option(id, id));
+    if ((e.palettes || []).length) pal.value = e.palettes[0];
+    const parts = [];
+    if (this.face) parts.push(`${this.face.w}x${this.face.h}`);
+    if (e.used_by) parts.push(`used by ${e.used_by.join(', ')}`);
+    if (e.colors_used) parts.push(`${e.colors_used} colours`);
+    if (e.pieces) parts.push(`${e.pieces.length} pieces`);
+    this.q('.face-info').textContent = parts.join(', ');
+    this.drawFace();
+  }
+
+  drawFace() {
+    const c = this.q('.face'), face = this.face;
+    if (!face) return;
+    const z = Number(this.q('.face-zoom').value), id = this.q('.face-palette').value;
+    let palette = face.palette;
+    const colors = id && this.facePalettes[id] && (this.facePalettes[id].lcd_a || Object.values(this.facePalettes[id])[0]);
+    if (palette && colors) {
+      palette = palette.map(p => p.slice());
+      colors.forEach((h, i) => { palette[i] = h === 'transparent' ? [0, 0, 0, 0] : [...hexRgb(h), 255]; });
+    }
+    const img = paint(face, palette || []);
+    const W = Math.max(face.w, 64), H = Math.max(face.h, 104);
+    c.width = W * z; c.height = H * z;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, (W - face.w) * z, (H - face.h) * z, face.w * z, face.h * z);
+    if (this.q('.face-frame').checked) {
+      ctx.strokeStyle = '#f0c060'; ctx.setLineDash([4, 3]);
+      ctx.strokeRect((W - 64) * z + 0.5, (H - 104) * z + 0.5, 64 * z - 1, 104 * z - 1);
+    }
+  }
+
+  async selectMap(n) {
+    this.mapNumber = n;
+    const e = this.maps[n];
+    const load = suffix => loadSheet(this.folder, n + suffix, 'maps');
+    if (!this.mapImages.has(n)) this.mapImages.set(n, this.ffta2
+      ? Promise.all([load(''), getJson(this.folder, `data/maps/${n}.json`), load('_texture')]).then(([img, detail, texture]) => ({ back: img, detail, texture }))
+      : Promise.all([load('_back'), load('_front')]).then(([back, front]) => ({ back, front })));
+    this.mapImage = await this.mapImages.get(n);
+    const pal = this.q('.map-palette');
+    pal.innerHTML = '';
+    const count = this.mapImage.detail ? this.mapImage.detail.palettes.length : 0;
+    if (count) for (let i = 0; i < count; i++) pal.add(new Option(String(i), i));
+    else pal.add(new Option('from the picture', -1));
+    // Top corner of panel (0, 0) at height 0, in the picture. FFTA: as the game draws its maps.
+    // FFTA2: (512, 256) in map coordinates, where the pieces of each panel start.
+    const [gx, gy] = this.ffta2 ? [512 - e.position[0], 256 - e.position[1]] : [256, 256];
+    this.q('.map-x').value = gx; this.q('.map-y').value = gy;
+    const g = heightGrid(e), parts = [`${g.width}x${g.rows.length} panels`];
+    if (this.mapImage.back) parts.push(`picture ${this.mapImage.back.w}x${this.mapImage.back.h}`);
+    if (e.number !== undefined) parts.push(`map #${e.number}`);
+    if (this.mapImage.detail) parts.push(`${this.mapImage.detail.parts.length} pieces`);
+    this.q('.map-info').textContent = parts.join(', ');
+    const where = this.ffta2 && e.number !== undefined && this.others && this.others.worldmap ? this.mapLocations(e.number) : [];
+    const links = this.q('.map-links');
+    links.innerHTML = where.length ? `<span class="k">fought at</span> ${where.join(', ')}` : '';
+    for (const a of links.querySelectorAll('[data-goto]')) a.addEventListener('click', () => this.showRecord(a.dataset.kind, a.dataset.goto));
+    this.setupPieces();
+    this.drawHeights();
+    this.drawMap();
+  }
+
+  drawHeights() {
+    const e = this.maps[this.mapNumber], g = heightGrid(e), terrain = terrainGrid(e);
+    let html = '<table><tr><th></th>' + g.rows[0].map((_, x) => `<th>${x}</th>`).join('') + '</tr>';
+    g.rows.forEach((row, y) => {
+      html += `<tr><th>${y}</th>` + row.map((h, x) => { const code = (terrain[y] || [])[x] || '';
+        return h ? `<td style="background:hsl(${220 - h * 9},45%,${22 + h * 2}%)"${code ? ` title="${esc(terrainName(code))}"` : ''}>${h}${code.match(/[wWl]/) ? '<sup>' + esc(code.replace(/[nagd]/g, '')) + '</sup>' : ''}</td>` : '<td></td>'; }).join('') + '</tr>';
+    });
+    const legend = e.terrain ? `<div class="info">terrain: ${Object.entries(TERRAIN).map(([c, [name, colour]]) => `<b${colour ? ` style="color:${colour}"` : ''}>${c}</b> ${name}`).join(', ')}; hover a height for its terrain</div>` : '';
+    this.q('.map-heights').innerHTML = html + '</table>' + legend;
+  }
+
+  drawMap() {
+    const img = this.mapImage;
+    if (!img || !img.back) return;
+    const c = this.q('.map'), z = this.mapZoom(), k = Number(this.q('.map-palette').value);
+    let palette = img.back.palette;
+    if (k >= 0 && img.detail) palette = palette.map((p, i) => i && img.detail.palettes[k][i] ? [...hexRgb(img.detail.palettes[k][i]), 255] : p);
+    c.width = Math.round(img.back.w * z); c.height = Math.round(img.back.h * z);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#4a5060'; ctx.fillRect(0, 0, c.width, c.height);
+    if (this.pieces) ctx.drawImage(this.drawPieces(palette), 0, 0, c.width, c.height);
+    else ctx.drawImage(paint(img.back, palette || []), 0, 0, c.width, c.height);
+    if (img.front && this.q('.map-front').checked) ctx.drawImage(paint(img.front, img.front.palette || []), 0, 0, c.width, c.height);
+    if (!this.q('.map-grid').checked) return;
+    const e = this.maps[this.mapNumber], g = heightGrid(e), gx = Number(this.q('.map-x').value), gy = Number(this.q('.map-y').value);
+    const terrain = this.ffta2 && this.q('.map-panel-label').value === 'terrain' ? terrainGrid(e) : null;
+    ctx.font = `${8 * z}px monospace`; ctx.textAlign = 'center'; ctx.lineWidth = 1;
+    g.rows.forEach((row, y) => row.forEach((h, x) => {
+      if (!h) return;
+      const tx = (gx + 16 * (x - y)) * z, ty = (gy - 8 * h + 8 * (x + y)) * z, code = terrain ? (terrain[y] || [])[x] || '' : '';
+      ctx.strokeStyle = 'rgba(255,80,80,0.9)';
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 16 * z, ty + 8 * z); ctx.lineTo(tx, ty + 16 * z); ctx.lineTo(tx - 16 * z, ty + 8 * z); ctx.closePath();
+      if (terrain && terrainColour(code)) { ctx.globalAlpha = 0.55; ctx.fillStyle = terrainColour(code); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.stroke();
+      ctx.fillStyle = '#ffe070'; ctx.fillText(terrain ? code : h, tx, ty + 11 * z);
+    }));
+  }
+
+  // ---- FFTA2 pieces: each belongs to a panel; drawn from back to front, they can be split into two layers.
+
+  setupPieces() {
+    const img = this.mapImage, e = this.maps[this.mapNumber];
+    this.pieces = null;
+    const box = this.q('.map-groups');
+    box.innerHTML = '';
+    if (!img.detail || !img.texture || !img.detail.parts.some(p => p.panel)) return;
+    const [px, py] = e.position, heights = heightGrid(e).rows;
+    // Parts without a panel come first in the file and are drawn over everything.
+    const list = img.detail.parts.map((p, i) => ({ ...p, index: i, depth: p.panel ? p.panel[0] + p.panel[1] : 99 }));
+    // The file is one list from front to back (depth, then group): drawn in reverse.
+    const order = list.filter(p => p.fx === undefined).reverse();
+    // Front: the piece would cover a unit (24x40 above the middle of a panel) standing on a panel behind it.
+    for (const p of order) {
+      const [tx, ty, tw, th] = p.target;
+      p.front = heights.some((row, uy) => row.some((h, ux) => {
+        if (!h || ux + uy >= p.depth) return false;
+        const cx = 512 + 16 * (ux - uy), cy = 256 - 8 * h + 8 * (ux + uy) + 8;
+        return tx < cx + 12 && tx + tw > cx - 12 && ty < cy && ty + th > cy - 40;
+      }));
+    }
+    // Of two groups that cover the same spots the game shows one; the reader lists them as [shown, hidden].
+    const alternatives = img.detail.alternatives || [];
+    const anims = img.detail.animations || [];
+    this.pieces = { order, position: [px, py], hidden: new Set(alternatives.map(a => a[1])), moved: new Set(), canvases: new Map(), anims, current: new Map() };
+    this.mapT = 0;
+    const groups = new Map();
+    for (const p of order) groups.set(p.group, (groups.get(p.group) || 0) + 1);
+    box.append('Groups: ');
+    for (const [g, count] of [...groups].sort((a, b) => a[0] - b[0])) {
+      const label = document.createElement('label');
+      const pair = alternatives.find(a => a.includes(g));
+      label.innerHTML = `<input type="checkbox"${this.pieces.hidden.has(g) ? '' : ' checked'}> ${g} (${count})`
+        + (pair ? ` <span class="info">or ${pair[0] === g ? pair[1] : pair[0]}</span>` : '')
+        + animNote(anims.find(a => a.group === g));
+      label.firstChild.addEventListener('change', ev => { ev.target.checked ? this.pieces.hidden.delete(g) : this.pieces.hidden.add(g); this.drawMap(); });
+      box.append(label);
+    }
+  }
+
+  isFront(p) { return p.front !== this.pieces.moved.has(p.index); }
+
+  drawPieces(palette) {
+    const P = this.pieces, img = this.mapImage, e = this.maps[this.mapNumber];
+    const key = JSON.stringify(palette ? palette[1] : 0);
+    if (P.textureKey !== key) { P.texture = paint(img.texture, palette || []); P.textureKey = key; }
+    const out = document.createElement('canvas');
+    out.width = e.size[0]; out.height = e.size[1];
+    const ctx = out.getContext('2d'), layer = this.q('.map-layer').value, colour = this.q('.map-colour').value;
+    const maxDepth = Math.max(1, ...P.order.filter(p => p.panel).map(p => p.depth));
+    for (const p of P.order) {
+      if (P.hidden.has(p.group)) continue;
+      const front = this.isFront(p);
+      const [sx, sy] = P.current.get(p.index) || p.source, [, , sw, sh] = p.source;
+      const [tx, ty] = p.target, x = tx - P.position[0], y = ty - P.position[1];
+      ctx.globalAlpha = layer === 'all' || (layer === 'front') === front ? 1 : 0.15;
+      let piece = P.texture;
+      let fill = null;
+      if (colour === 'front' && front) fill = 'rgba(255,0,200,0.45)';
+      else if (colour === 'depth') fill = p.panel ? `hsla(${(p.depth / maxDepth) * 280},90%,50%,0.45)` : 'rgba(255,255,255,0.45)';
+      else if (colour === 'group') fill = `hsla(${(p.group * 67) % 360},90%,50%,0.45)`;
+      if (fill) {
+        const t = document.createElement('canvas');
+        t.width = sw; t.height = sh;
+        const tc = t.getContext('2d');
+        tc.drawImage(P.texture, sx, sy, sw, sh, 0, 0, sw, sh);
+        tc.globalCompositeOperation = 'source-atop'; tc.fillStyle = fill; tc.fillRect(0, 0, sw, sh);
+        ctx.drawImage(t, x, y);
+      } else ctx.drawImage(piece, sx, sy, sw, sh, x, y, sw, sh);
+    }
+    ctx.globalAlpha = 1;
+    return out;
+  }
+
+  pieceAt(px, py) {
+    const P = this.pieces, img = this.mapImage;
+    for (const p of [...P.order].reverse()) {
+      if (P.hidden.has(p.group)) continue;
+      const [sx, sy, sw, sh] = p.source, x = px + P.position[0] - p.target[0], y = py + P.position[1] - p.target[1];
+      if (x < 0 || y < 0 || x >= sw || y >= sh) continue;
+      if (img.texture.index[(sy + y) * img.texture.w + sx + x]) return p;
+    }
+    return null;
+  }
+
+  // "fit": the whole picture as wide as the pane, so that it never needs scrolling.
+  mapZoom() {
+    const v = this.q('.map-zoom').value;
+    if (v !== 'fit') return Number(v);
+    const width = this.q('.mapbox').clientWidth || this.root.clientWidth;
+    return Math.max(0.25, (width - 2) / this.mapImage.back.w);
+  }
+
+  hoverMap(e) {
+    if (!this.mapImage || !this.mapImage.back) return;
+    const z = this.mapZoom(), r = e.target.getBoundingClientRect();
+    const px = Math.floor((e.clientX - r.left) / z), py = Math.floor((e.clientY - r.top) / z);
+    const base = this.q('.map-info').textContent.split(' | ')[0];
+    const p = this.pieces && this.pieceAt(px, py);
+    const what = p ? ` | piece ${p.index}: ${p.panel ? `panel ${p.panel.join(',')}, height ${p.height}` : 'no panel'}, group ${p.group}, ${this.isFront(p) ? 'front' : 'back'}` : '';
+    this.q('.map-info').textContent = `${base} | pixel ${px}, ${py}${what}`;
+  }
+
+  clickMap(e) {
+    if (!this.pieces) return;
+    const z = this.mapZoom(), r = e.target.getBoundingClientRect();
+    const p = this.pieceAt(Math.floor((e.clientX - r.left) / z), Math.floor((e.clientY - r.top) / z));
+    if (!p) return;
+    this.pieces.moved.has(p.index) ? this.pieces.moved.delete(p.index) : this.pieces.moved.add(p.index);
+    this.drawMap();
+  }
+
+  // ANIM: every frame of a group moves its pieces to other spots of the texture. Ticks are taken as 1/60 s.
+  tickMap(dt) {
+    const P = this.pieces, mode = this.q('.map-anim').value;
+    if (!P || !P.anims.length) return;
+    this.mapT += dt * 60 / 1000;
+    const current = new Map();
+    for (const a of P.anims) {
+      if (a.frames < 2 || !mode || (mode === 'loops' && a.kind !== 3)) continue;
+      const f = Math.floor((this.mapT + (a.delay || 0)) / a.ticks) % a.frames;
+      for (const part of a.parts) current.set(part[0], part[1 + f]);
+    }
+    const key = JSON.stringify([...current]);
+    if (key === P.animKey) return;
+    P.animKey = key; P.current = current;
+    this.drawMap();
+  }
+
+  async tick(dt) {
+    if (this.kind === 'maps') return this.tickMap(dt);
+    if (!this.entry || this.kind !== 'sprites') return;
+    const layers = this.layers();
+    const length = Math.max(1, ...layers.map(l => total(l.steps)));
+    if (this.playing) this.t = (this.t + dt * 60 / 1000 * Number(this.q('.speed').value)) % length;
+    const c = this.q('.stage'), ctx = c.getContext('2d'), z = Number(this.q('.zoom').value);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.scale(z, z);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(ANCHOR[0] - 16, ANCHOR[1]); ctx.lineTo(ANCHOR[0], ANCHOR[1] - 8); ctx.lineTo(ANCHOR[0] + 16, ANCHOR[1]);
+    ctx.lineTo(ANCHOR[0], ANCHOR[1] + 8); ctx.closePath(); ctx.stroke();
+    if (this.q('.view').value.endsWith('/m')) { ctx.translate(2 * ANCHOR[0], 0); ctx.scale(-1, 1); }
+    const now = [];
+    for (const l of layers) {
+      const s = stateAt(l.steps, this.t);
+      now.push([l.name, s.step]);
+      if (s.hide || s.frame === null) continue;
+      const number = s.sheet || this.number, entry = this.entries[number] || this.entry;
+      const img = await this.painted_(number, true);
+      if (!img) continue;
+      const [fw, fh] = entry.frame_size, [ox, oy] = entry.origin, per = Math.max(1, Math.floor(img.width / fw));
+      const sx = (s.frame % per) * fw, sy = Math.floor(s.frame / per) * fh;
+      ctx.save();
+      ctx.translate(ANCHOR[0] + s.at[0], ANCHOR[1] + s.at[1]);
+      if (s.flip.includes('x')) ctx.scale(-1, 1);
+      if (s.flip.includes('y')) ctx.scale(1, -1);
+      ctx.drawImage(img, sx, sy, fw, fh, -ox, -oy, fw, fh);
+      ctx.restore();
+    }
+    const key = JSON.stringify(now);
+    if (key !== this.lastNow) {
+      this.lastNow = key;
+      for (const tr of this.q('.steps').querySelectorAll('tr.now')) tr.classList.remove('now');
+      for (const [layer, step] of now) {
+        const tr = this.q(`.steps tr[data-layer="${layer}"][data-step="${step}"]`);
+        if (tr) tr.classList.add('now');
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ start
+
+const panes = [0, 1].map(() => {
+  const node = document.getElementById('pane').content.firstElementChild.cloneNode(true);
+  document.getElementById('panes').append(node);
+  return new Pane(node);
+});
+
+// One pane by default; Compare opens the second beside it. The last choice is remembered.
+function setSplit(on) {
+  document.getElementById('panes').classList.toggle('split', on);
+  panes[1].root.hidden = !on;
+  document.getElementById('compare').hidden = on;
+  panes.forEach(p => p.kind === 'maps' && p.drawMap());
+  try { localStorage.setItem('ffta2-viewer-split', on ? '1' : '0'); } catch { /* storage not allowed */ }
+}
+document.getElementById('compare').addEventListener('click', () => setSplit(true));
+window.addEventListener('resize', () => panes.forEach(p => p.kind === 'maps' && p.drawMap()));
+panes[1].q('.close').hidden = false;
+panes[1].q('.close').addEventListener('click', () => setSplit(false));
+
+let last = performance.now();
+async function frame(now) {
+  const dt = now - last; last = now;
+  for (const p of panes) await p.tick(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Optional: ?left=URL&right=URL&sprite=0065&action=01&view=back&palette=1&t=8&kind=portraits (or left_sprite, right_view, ...) opens folders through fetch (a local web server, or a browser
+// started with file access allowed). The folder buttons work without it.
+const params = new URLSearchParams(location.search);
+let remembered = null;
+try { remembered = localStorage.getItem('ffta2-viewer-split'); } catch { /* storage not allowed */ }
+setSplit(params.has('left') ? params.has('right') : remembered === '1');
+['left', 'right'].forEach(async (side, i) => {
+  const url = params.get(side);
+  if (!url) return;
+  await panes[i].open(folderFromUrl(url));
+  const kind = params.get(side + '_kind') || params.get('kind');
+  if (kind) panes[i].setKind(kind);
+  const locale = params.get(side + '_lang') || params.get('lang');
+  if (locale) panes[i].q('.text-locale').value = locale;
+  const pick = params.get(side + '_sprite') || params.get('sprite');
+  const item = params.get(side + '_item') || params.get('item');
+  if (item) panes[i].table().picked = item;
+  if (pick && panes[i].list()[pick]) { panes[i].q('.list').value = pick; await panes[i].select(pick); }
+  for (const key of ['action', 'view', 'palette', 'zoom', 'face-zoom', 'face-palette', 'face-frame', 'map-zoom', 'map-grid', 'map-panel-label', 'map-front', 'map-x', 'map-y', 'map-layer', 'map-colour', 'map-anim']) {
+    const value = params.get(`${side}_${key}`) || params.get(key);
+    if (!value) continue;
+    const el = panes[i].q('.' + key);
+    if (el.type === 'checkbox') el.checked = value === '1'; else el.value = value;
+    el.dispatchEvent(new Event('change'));
+  }
+  const t = params.get(`${side}_t`) || params.get('t');
+  if (t !== null) { panes[i].t = Number(t); panes[i].playing = false; panes[i].q('.play').textContent = 'Play'; }
+});
+</script>
+</body>
+</html>

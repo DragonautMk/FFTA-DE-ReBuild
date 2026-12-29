@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-sprite-converter",
+  "title": "FFTA2 tools: convert a unit sprite into an FFTA sheet by a recipe",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/convert.py draws the frames of an FFTA sprite again from an FFTA2 unit sprite read by read.py, following a recipe (schema ffta2-recipe-1, tools/ffta2/recipes/): FFTA2 palette index to FFTA index in named groups, black outline, FFTA frame to FFTA2 frame with dx, dy, flip, rotate and shadow, and a limit of 8-pixel columns. The FFTA sprite keeps its layout and animations; each frame is placed with its feet where the FFTA frame has them and gets the drawn shadow where the FFTA frame has one. Output: converted/<recipe>/graphics/sprites/NNNN.png for a mod, copies of the FFTA data for the viewer, and report.json. recipes/vaan.json draws Vaan (0065) into Llednar's sheet (0055). ffta2/png.py can now read indexed PNGs; the viewer offers FFTA's unit palettes when a folder has data/palettes.json."
+  ],
+  "validation": [
+    "recipes/vaan.json with the user's export gives the same sheet, pixel for pixel, as the hand-made sheet of the Sky Pirate Vaan mod 0.4, which was played in the game. The viewer shows the converted sheet beside FFTA2's in units/blue. The PNG reader gives the same pixels as Pillow on FFTA2 raw sheets, FFTA sprite sheets and FFTA portraits. New tests in scripts/tests/test_ffta2_convert.py; all tests passed."
+  ],
+  "limitations": [
+    "Frames are chosen by hand in the recipe; FFTA2's action numbers are not named, so no table of actions proposes them yet. No water sheet, portraits or maps yet. The 16-square limit per frame is left to the build's check."
+  ],
+  "files": [
+    "tools/ffta2/convert.py",
+    "tools/ffta2/ffta2/sheet.py",
+    "tools/ffta2/ffta2/png.py",
+    "tools/ffta2/recipes/vaan.json",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_convert.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

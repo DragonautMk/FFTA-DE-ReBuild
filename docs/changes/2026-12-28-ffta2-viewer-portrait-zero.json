@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-viewer-portrait-zero",
+  "title": "FFTA2 viewer: show portrait 0 in the Jobs table",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The Jobs kind took a portrait number of 0 for no portrait, so FFTA's Soldier (job 0002, portrait 0000) had no face. Any portrait number from 0 is now shown."
+  ],
+  "validation": [
+    "Checked in Edge on FFTA's export: Soldier shows its face; FFTA2's jobs are unchanged."
+  ],
+  "limitations": [],
+  "files": [
+    "tools/ffta2/viewer/index.html"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

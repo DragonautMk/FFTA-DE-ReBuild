@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-quest-report-grid",
+  "title": "FFTA2 viewer: Quest Report grid with the links between missions",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "The Missions kind shows the Quest Report as the game lays it out: a grid of 20 by 20 coloured by quest type with a legend, story missions marked, hover with the place, name, type and rank, a click picks the mission. The picked mission is outlined, the missions it depends on and those it unlocks are highlighted, and its detail lists them as links. The viewer derives the story link from the ROM (the story mission that reaches the needed story point, shown dashed); exact links come from an optional data/mission_links.json (schema ffta2-mission-links-1), which is not read from the ROM and not shipped."
+  ],
+  "validation": [
+    "Checked in Edge on the EU ROM: the story missions run down the diagonal as in the game; The Yellow Wings depends on A Paw Full of Feathers and unlocks You Say Tomato, Reagent Run and others; Reagent Run depends on The Yellow Wings. The story points alone give the same first prerequisite as a FAQ for 224 of 299 quests. The CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "Without a links file only the derived story link is shown; flags and counters that unlock side quests are set by events, which are not read yet."
+  ],
+  "files": [
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

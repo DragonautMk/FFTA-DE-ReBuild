@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-jobs",
+  "title": "FFTA2 tools: read jobs, job requirements and races, and browse them",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "read.py reads FFTA2's 163 jobs from sysdata.pak into data/jobs.json (schema ffta2-jobs-1): race, gender, ability set, move, jump, movement type and water, evade, resilience, unarmed attack, base and growth of seven stats, the affinity to eight elements, the item types it can equip, flags, portraits, unit sprites and palettes; field names are FFTA's where they mean the same. races gathers the jobs of each race, the seven clan races named from strings/09. data/job_requirements.json (ffta2-job-requirements-1) holds what unlocks each job. The viewer gets a Jobs kind: races in the list, a table with portraits, stats and growth, a job in full with description, what unlocks it, its ability set and equipment. It also opens FFTA's jobs.json. In the Items, Abilities and Jobs kinds, facts that are not fields of the record now come first in the detail."
+  ],
+  "validation": [
+    "Reading writes the job and requirement files back and compares: identical (rom.json, lossless). Portrait numbers show the job's face (Soldier, Thief, Illusionist, Ravager, Flan); equipment bits match the item types (Soldier: swords, greatswords, shields, helms, hats, armour); requirements read as the game has them (Ninja: 4 Thievery, Gladiator: 2 Arts of War). Checked in Edge, English and German, beside FFTA's jobs. New test in scripts/tests/test_ffta2_reader.py; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "Speed's base and growth may be swapped (the editor's order is kept); many job bytes are kept by offset; requirement characters and story flags are numbers until characters and events are read."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/jobs.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

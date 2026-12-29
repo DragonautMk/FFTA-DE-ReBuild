@@ -1,0 +1,108 @@
+{
+  "schema": "ffta2-opcodes-1",
+  "about": [
+    "Every {name} or {name:value} of FFTA2's text markup (ffta2-text-1), with the byte it is in the ROM.",
+    "Bytes C0 to CF are commands followed by one value byte; a value of 0 is left out ({clear}, not {clear:0}).",
+    "value: 'decimal' or 'hex' is how the value is written; codes without it never have one.",
+    "Names follow FFTA's markup (ffta-text-1) where the command does the same. C0 with value 0 is a newline and",
+    "is written as \\n, not in braces. Comments say what the code does, read from the texts that use it; a '?'",
+    "marks a guess. 'uses' counts the code in the four languages of the European ROM (A6FP).",
+    "The reader, the writer (ffta2/text.py) and the viewer all read this file."
+  ],
+  "codes": {
+    "clear": {
+      "byte": "c1", "uses": 136805,
+      "comment": "Empty the box; the next text starts on its first line. After {more}, {wait} or {hold} it ends a page, and as the last code of a string it also ends the string."
+    },
+    "wait": {
+      "byte": "c2", "uses": 63102,
+      "comment": "Wait for a button; the message ends. FFTA's {wait}."
+    },
+    "more": {
+      "byte": "c3", "uses": 22793,
+      "comment": "Wait for a button, with the arrow that says the text goes on: {more}{clear} separates two pages. FFTA's {more}."
+    },
+    "hold": {
+      "byte": "c9", "uses": 3377,
+      "comment": "Leave the box on the screen until the game closes it, without waiting for a button: the end of quest texts, menu help, \"Loading data.\". FFTA's {hold}."
+    },
+    "choice": {
+      "byte": "c7", "value": "decimal", "uses": 1158,
+      "comment": "Answers follow, each ended by {option}. The value packs two numbers: value / 16 is the number of answers minus 2, value % 16 is 0 or the last answer (counted from 0), which is the one the game picks by default or with B? ffta2-editor calls it the default answer. True for all 1,158 choices: 0 or 1 for 2 answers, 16 or 18 for 3, 32 or 35 for 4."
+    },
+    "option": {
+      "byte": "c8", "uses": 3108,
+      "comment": "Ends one answer of a {choice}."
+    },
+    "insert": {
+      "byte": "ca", "value": "decimal", "uses": 2116,
+      "comment": "Put in a name or number that the game fills in; the value says which (values below). Values not listed are not used in English texts outside the placeholder events.",
+      "values": {
+        "0": "hero's name", "1": "clan name", "2": "unit that must be in the party",
+        "3": "job or race that must be in the party?", "4": "item", "5": "how many", "6": "item", "7": "how many",
+        "12": "quest fee (gil)", "13": "winner (clan)", "14": "clan points", "15": "auction lot or region?",
+        "17": "quest name", "19": "price (gil)", "20": "item given", "21": "item obtained", "24": "job", "25": "gil",
+        "26": "how many", "27": "round", "29": "number", "31": "clan points (CP)", "32": "what was mastered?",
+        "33": "reward", "34": "ability", "37": "days", "40": "unit name", "45": "status effect?"
+      }
+    },
+    "icon": {
+      "byte": "cb", "value": "decimal", "uses": 1010,
+      "comment": "Draw an icon from the game's 'com_key' graphics: buttons, elements, tokens (values below). ffta2-editor: 0 to 24 are valid, others draw 0.",
+      "values": {
+        "2": "Control Pad", "4": "A button", "5": "B button", "6": "X button?", "7": "Y button?", "8": "L button?",
+        "9": "R button?", "10": "item", "12": "1-coin token", "13": "2-coin token", "14": "3-coin token",
+        "15": "5-coin token", "17": "Fire", "18": "Wind", "19": "Earth", "20": "Water", "21": "Ice",
+        "22": "Lightning", "23": "Holy", "24": "Dark", "25": "saving"
+      }
+    },
+    "skip": {
+      "byte": "cd", "value": "decimal", "uses": 16,
+      "comment": "Move this many pixels to the right, to line up columns. Only in the German, Spanish and French lists of clan skills (strings/45). FFTA's {skip}."
+    },
+    "sound": {
+      "byte": "ce", "value": "decimal", "uses": 7374,
+      "comment": "Plays sound effect 17 + N when the letter before it shows, and turns off the typing sound for the page (decomp: code 14, Sound_PlayMenuEffect). Values 0 to 3, nearly always at the start of a page of event dialogue, changing with the mood of the line: four mood sounds. Which sounds they are is not known."
+    },
+    "pause": {
+      "byte": "c6", "value": "decimal", "uses": 12,
+      "comment": "Waits N frames after the letter before it shows (decomp: code 6). Only {pause:255} (about 4 seconds), at the end of three diary lines of event 0153 (each language)."
+    },
+    "lbrace": {
+      "byte": "8a", "shows": "{", "uses": 4,
+      "comment": "The font's left brace, written by name so that it does not read as markup."
+    },
+    "rbrace": {
+      "byte": "8b", "shows": "}", "uses": 4,
+      "comment": "The font's right brace, written by name so that it does not read as markup."
+    },
+    "square_left": {
+      "byte": "96", "shows": "◧", "uses": 1844,
+      "comment": "Glyph: left half of a framed box, paired with {square_right}. Only in placeholder events, around 'AAAAAAAA', and in the keyboard table (strings/21): what it frames is not known."
+    },
+    "square_right": {
+      "byte": "97", "shows": "◨", "uses": 1844,
+      "comment": "Glyph: right end of a framed label, see {square_left}."
+    },
+    "small2": {
+      "byte": "a0", "shows": "²", "uses": 9,
+      "comment": "Glyph: a small 2."
+    },
+    "small3": {
+      "byte": "a1", "shows": "³", "uses": 5,
+      "comment": "Glyph: a small 3."
+    },
+    "small4": {
+      "byte": "a2", "shows": "⁴", "uses": 0,
+      "comment": "Glyph: a small 4. In the font, not used in the texts."
+    },
+    "small5": {
+      "byte": "a3", "shows": "⁵", "uses": 0,
+      "comment": "Glyph: a small 5. In the font, not used in the texts."
+    }
+  },
+  "patterns": {
+    "cN:HH": "Any other command byte, CN, with its value in hex, such as {c4:01}. C4, C5, CC and CF are not used in the European ROM.",
+    "xHH": "A byte that is not in the character set, such as {xb0}. None in the European ROM."
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ffta2-reader-viewer",
+  "title": "FFTA2 tools: a reader for your own ROM and a sprite viewer",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/read.py reads the unit sprites and animations of a Final Fantasy Tactics A2 ROM (NitroFS, the pc.idx/pc.bin archive, UnitSst/UnitCg, LZ10) into tools/ffta2/raw/, laid out like recomp assets export: graphics/sprites/NNNN.png with every frame, data/sprites.json (ffta2-sprites-1) and data/animations/NNNN.json (ffta2-animations-1). Original sizes, pixel numbers and palettes are kept; step fields not understood yet keep their offsets as names. Standard library only.",
+    "tools/ffta2/viewer/index.html shows two folders side by side, FFTA2 raw output or the output of recomp assets export: sprite list with filter, sheet with frame numbers, palettes, animations of each action and view with a step table, step by step playback. One HTML file, no server; a folder is opened in the browser.",
+    "raw/, converted/ and *.nds are ignored by Git, so nothing read from a ROM is committed. The archive layouts follow Rurusachi's FFTA2 Editor (MIT)."
+  ],
+  "validation": [
+    "EUR FFTA2 ROM (FFTA2-EU, A6FP): 324 unit sprite sheets and their animations in about 8 s, none failed; Vaan (0065) and Penelo (0066) sheets compared by eye with the game's sprites.",
+    "New scripts/tests/test_ffta2_reader.py: 9 tests on synthetic data (LZ10, NitroFS, archive, idx/pak, PNG, a one-frame unit); passed.",
+    "Viewer in Edge (headless and by hand) on the FFTA2 raw output and the EUR export of recomp assets export: sheets, palettes and animations shown."
+  ],
+  "limitations": [
+    "Only unit sprites are read: portraits, maps, texts and game data are not yet. The meaning of most animation step fields (x00, x04, x08, x0a, x0c, x0e) is unknown, and FFTA2 action numbers are not matched to FFTA's.",
+    "Only the European ROM was tried. The converter to FFTA's limits is not part of this change."
+  ],
+  "files": [
+    "tools/ffta2/read.py",
+    "tools/ffta2/ffta2/rom.py",
+    "tools/ffta2/ffta2/units.py",
+    "tools/ffta2/ffta2/png.py",
+    "tools/ffta2/ffta2/__init__.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "tools/ffta2/.gitignore",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-28",
+  "slug": "ffta2-map-alternatives",
+  "title": "FFTA2 maps: of two groups on the same spots only one is shown",
+  "kind": "fixed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "Two groups of map pieces that cover exactly the same rectangles are alternatives that the game shows one at a time. data/maps/NNNN.json lists them as alternatives [shown, hidden]; the picture and the viewer leave the hidden one out, and the viewer can still switch it on. On Adventurer's Rest the stone wells no longer have boulders peeking out behind them."
+  ],
+  "validation": [
+    "8 of the 89 maps have such pairs. Adventurer's Rest: boulders (groups 0-3) and wells (4-7) on the same four panels, and their ground strips (11-14 and 15-18); the picture now matches a rip of the game. New test; the 14 tests of scripts/tests/test_ffta2_reader.py passed."
+  ],
+  "limitations": [
+    "That the group later in its panel is the one shown is only checked on Adventurer's Rest; the ANIM section that switches them is not decoded."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "ffta2-law-rules",
+  "title": "FFTA2 tools: what breaks each law",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "laws.json gives each of the 71 laws when the law program checks it (checked) and what breaks it (breaks_when), read by hand from battle/low/low000.sbn with itsporkchopper's decompilation ScriptVm tools (CC0); laws.json rules says whether the ROM has the same program (SHA-1). statuses.json marks effects that harm their target (harmful, sysdata 20 pair 75), which the law program tests. The viewer lists the rules in the laws table."
+  ],
+  "validation": [
+    "The rules come from the pseudocode of low000.sbn and its callers in the decompiled C; every law 1 to 71 is in the program's switch tables. New test assertions; the CI selection of scripts/tests passed."
+  ],
+  "limitations": [
+    "The rules are a hand-written table checked only by the program's hash; the water test (law 70), the rear wedge (law 44) and the commands that count for Copycat (law 42) are inferred."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/laws.py",
+    "tools/ffta2/ffta2/statuses.py",
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

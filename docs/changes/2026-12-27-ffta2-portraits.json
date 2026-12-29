@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-27",
+  "slug": "ffta2-portraits",
+  "title": "FFTA2 tools: portraits in the reader and the viewer",
+  "kind": "added",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "tools/ffta2/read.py also reads the faces of menu/face_rom/face.pak: each face is put together from its packed texture into graphics/portraits/NNNN.png with its 256 colours, and data/portraits.json (ffta2-portraits-1) keeps its size, the colours it uses and the source and target rectangles of its pieces.",
+    "The viewer has a Kind switch for portraits: FFTA2 faces, and FFTA's in each of their palettes, with an optional outline of the 64x104 box at the bottom right that FFTA's faces must fit in."
+  ],
+  "validation": [
+    "EUR FFTA2 ROM: 283 faces read, none failed; all put together correctly by eye on a contact sheet; Vaan (0215) and Penelo (0216) identified.",
+    "New test of a synthetic face (pieces counted from the bottom, palette, extra bytes); the 10 tests of scripts/tests/test_ffta2_reader.py passed.",
+    "Viewer in headless Edge: FFTA2 face 0215 beside FFTA portrait 0000 with the FFTA frame."
+  ],
+  "limitations": [
+    "The 8 or 24 bytes after each face's palette are kept but not understood. Faces are not reduced to FFTA's 47 colours or 64x104 box yet; that is the converter's job."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/faces.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

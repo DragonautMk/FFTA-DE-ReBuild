@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "ffta2-decomp-names-command-reference",
+  "title": "FFTA2 tools: most open fields named after the decompilation; event command reference",
+  "kind": "changed",
+  "platforms": [
+    "Linux",
+    "Windows"
+  ],
+  "changes": [
+    "A second pass over itsporkchopper's FFTA2 decompilation (CC0) names most fields that were still open. Missions: type 0 to 5 explained, listing_days (x0d), battle_script (info_x02), palette_variant, map_effect, map_effect_sequence, stream, music, unit_slots, result_message, result_unlock, dispatch_scale, four dispatch groups, listed_as_one, dispatch_days; notes for the special repeat_delay_days 253 to 255, the rewards (all given, count 0 none, reward 4 a bonus with result_flag) and reward_exp (experience, 100 a level). Battles: player_facing, 12 player_places plus 4 spawn_places, 8 map objects; units' title_entry, help_entry, facing, ai and flags (strong, guest, reserve, clan_member, statuses; was faction) and flags_2. Jobs: voice, size, effect offsets, dialogue_role, flags battle_object and full_unit, galmia_shoes; speed is not swapped. Abilities: flags coverable, listed_without_stock, ai_offensive, ai_support, ai_debuff, triggers_counter. Items: doublehand_ok, monkey_grip_ok. Animation steps: op, palette, depth, event, at (offset x0a/x0c), flip y; the viewer applies them and the converter keeps the frame shown through steps of other ops. Maps: texture (b50), ANIM delay (b04), panel bytes described. Texts: {ce} is {sound}, {c6} is {pause}. Events: a folded command reference with use counts above the event list."
+  ],
+  "validation": [
+    "All tables are still rebuilt byte for byte by the reader; renamed values counted against the ROM (e.g. 608 reserve units, 23 missions with result_flag and reward 4). Tests and the CI selection of scripts/tests passed; viewer pages for jobs, missions, battles and events checked in headless Edge."
+  ],
+  "limitations": [
+    "Some bytes are read only by battle scripts or not at all (jobs x2a to x2f, x34, resilience; abilities x04; missions x20, map effects, result_unlock), and the map object kinds and battle unit x32/x33 are not known."
+  ],
+  "files": [
+    "tools/ffta2/ffta2/fields.json",
+    "tools/ffta2/ffta2/battles.py",
+    "tools/ffta2/ffta2/missions.py",
+    "tools/ffta2/ffta2/jobs.py",
+    "tools/ffta2/ffta2/items.py",
+    "tools/ffta2/ffta2/ability_terms.json",
+    "tools/ffta2/ffta2/units.py",
+    "tools/ffta2/ffta2/maps.py",
+    "tools/ffta2/ffta2/opcodes.json",
+    "tools/ffta2/ffta2/records.py",
+    "tools/ffta2/ffta2/sheet.py",
+    "tools/ffta2/ffta2/events.py",
+    "tools/ffta2/read.py",
+    "tools/ffta2/viewer/index.html",
+    "tools/ffta2/README.md",
+    "scripts/tests/test_ffta2_reader.py"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}
