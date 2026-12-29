@@ -3839,6 +3839,10 @@ fn cmd_runc(args: &[String]) -> Result<(), String> {
         let source = m.bus.hd_sources[y * width + x];
         let matches = if let Some(id) = gba_core::hd::portrait_id(source) {
             vec![hd_template::TextureMatch::identified_portrait(id)]
+        } else if let Some(id) = hd_pack::current().and_then(|pack| pack.tiles.sprite_id(source)) {
+            vec![hd_template::TextureMatch::identified_sprite(id)]
+        } else if let Some(layer) = hd_pack::current().and_then(|pack| pack.tiles.map_layer_id(source)) {
+            vec![hd_template::TextureMatch::identified_map(layer)]
         } else {
             match gba_core::hd::source_colors(source, &m.bus.vram, &m.bus.palette) {
                 Some(colors) => hd_template::identify_tile(Path::new(folder), &colors)?,

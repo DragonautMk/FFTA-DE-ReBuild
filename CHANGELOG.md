@@ -6,7 +6,11 @@ Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
 - 2026-12-29 — Identify HD texture IDs from a rendered pixel ([record](docs/changes/2026-12-29-hd-texture-identification.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Replace EUR animated sprite sheets directly by texture ID ([record](docs/changes/2026-12-29-hd-sprite-sheets-by-id.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Replace EUR battle and world map layers directly by ID ([record](docs/changes/2026-12-29-hd-map-layers-by-id.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Replace EUR dialogue portraits directly by texture ID ([record](docs/changes/2026-12-29-hd-dialogue-portraits-by-id.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Identify additional EUR map and sprite textures ([record](docs/changes/2026-12-29-hd-animated-maps-world-patches-sprite-copies.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Verify 50-member clan saves with authored characters ([record](docs/changes/2026-12-29-clan-fifty-owned-save-regression.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Verify authored speaker window calls and prepare catalog API gates ([record](docs/changes/2026-12-29-authored-character-speaker-windows.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Verify authored speaker portraits in the European opening scene ([record](docs/changes/2026-12-29-authored-character-speaker-render.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Replay a post-mission authored recruit offer from an API 9 pack ([record](docs/changes/2026-12-29-authored-character-recruit-mission-replay.json), [details](docs/changelog/2026-12.md))

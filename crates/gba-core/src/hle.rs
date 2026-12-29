@@ -459,6 +459,10 @@ fn cpu_set<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> bool {
             bus.write16(dst + i * 2, v);
         }
     }
+    if !fill {
+        let unit = if word { 4 } else { 2 };
+        bus.observe_bios_copy(src & !(unit - 1), dst & !(unit - 1), count * unit);
+    }
     true
 }
 
@@ -478,6 +482,9 @@ fn cpu_fast_set<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> bool {
             bus.read32(src + i * 4)
         };
         bus.write32(dst + i * 4, v);
+    }
+    if !fill {
+        bus.observe_bios_copy(src, dst, count * 4);
     }
     true
 }

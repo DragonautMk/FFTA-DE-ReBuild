@@ -338,7 +338,11 @@ Here the GBA limits go away. Choose each one when its assets exist.
   - [x] Affine layers: sprites and backgrounds name the texel they sample (detail inside a texel not transformed).
   - [x] `recomp assets hd-template`: every picture by category with a `.native.png` for each known set of colors.
   - [x] Direct HD replacement by ID for supported EUR dialogue portraits.
-  - [ ] Resolve direct texture IDs for sprites, maps and other presentation paths.
+  - [x] Direct HD replacement by sheet ID for EUR sprites uploaded through original OBJ DMA.
+  - [x] Direct HD replacement by ID for static EUR battle and world map layers.
+  - [x] Direct HD replacement by ID for distinct EUR animation pictures and for the Bervenia Palace and Ambervale world map patches.
+  - [x] Track sprite sheet IDs through unambiguous partial DMA, EWRAM staging, and emulated BIOS `CpuSet` and `CpuFastSet` copies.
+  - [ ] Resolve animated pictures with indistinguishable or relocated uploads, and sprite uploads through the guest BIOS or other untraced copy routines.
   - [x] Every interface palette in each Color Mode, party-list copies and dim rows, effects, map animations.
   - [x] CPU scaling fallback for the world and moved UI; composition tests and a software window with a synthetic pack passed under Wine.
   - [x] OpenGL atlas and grid preserve HD pictures; Wine window with grid off and at full strength, and HD UI readback on Vulkan and OpenGL.

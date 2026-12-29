@@ -138,11 +138,16 @@ development phase. Native Windows remains unverified.
         reload the resulting cartridge bytes into a fresh interpreter. Both IDs
         and story names survive, including a custom locale in the name test
         (`char-cartridge-roundtrip-6j8vt8xp`).
+  - [x] Exercise cartridge and snapshot persistence for two authored characters,
+        including member 50, across reordering, restart, numbered-slot copies,
+        backup restoration and rejection of missing or conflicting owners.
+        See the [combined save regression][combined-save].
   - [ ] Verify the in-window save, slot and recovery paths with a generated
         character mod on Wine and native Windows.
 
 [owned-saves]: ../changes/2026-12-27-character-mod-save-lifecycle.json
 [authored-characters]: ../changes/2026-12-27-add-authored-story-characters.json
+[combined-save]: ../changes/2026-12-29-clan-fifty-owned-save-regression.json
 
 ## CHAR-2: more clan members
 

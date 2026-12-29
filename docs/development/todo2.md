@@ -6,7 +6,9 @@ only mithryl items with clan battles, done
 
 only usefull world combinations( **Gastra Bow**, **Galmia Shoes**, **Mindu Gem**, **Genji Armlets**, **Materia Blade**, **Zeus Mace**, **Tulwar** , Cinquedea, Excalibur, Ribbon, Sage Robe, Princess Rod, Nirvana Staff, Venus Blade, Genji Armor, Genji Helmet, Genji Shield, Madu, Rubber Suit, Tiara, Vajra, Beastspear)
 
-Auto perfect world( )
+(done)
+
+Auto perfect world( done)
 
 | calità       | Casella | Tesoro di particolare interesse |
 | ------------ | ------- | ------------------------------- |
@@ -49,7 +51,7 @@ save icon
 
 more saveslots
 
-more party slot
+more party slot (done with mods, up to 50)
 
 new class: monster kid (riceving an attack from a monster unlock that transformation in that monster. In can learn transformation from blu mage, and can teach skill to blumage)
 
@@ -65,7 +67,7 @@ ffta wiki with precise unit and equipments.
 
 guild stat exp status visible. mission exp guild status visible
 
-Divergent save form to accept custom things added in this project
+Divergent save form to accept custom things added in this project (kind of done for extended party members)
 
 Preferred save and units (up to original slots) In order to keep save compatibility in future changed content must be regulated. Mission, item races and everithing must controller when exporting to original save file.
 
@@ -88,4 +90,4 @@ Import new classes for existing races
 Import new races with new classes
 import new music and new graphics
 
-Import story mod from FFT2
+Import story mode from FFT2

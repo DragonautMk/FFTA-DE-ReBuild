@@ -42,11 +42,34 @@ pub(crate) struct TextureMatch {
 }
 
 impl TextureMatch {
+    pub(crate) fn identified_map(layer: gba_core::hd::MapLayer) -> Self {
+        use gba_core::{hd::MapLayer, rom_data::map_picture_assets::layer_name};
+        let export = match layer {
+            MapLayer::Battle(id) => layer_name(id),
+            MapLayer::Motion(layer, animation, picture) =>
+                gba_core::rom_data::map_motion_assets::picture_name((layer, animation, picture)),
+            MapLayer::World(0) => "graphics/world_map/land.png".into(),
+            MapLayer::World(_) => "graphics/world_map/relief.png".into(),
+            MapLayer::WorldPatch(0) => "graphics/world_map/bervenia_palace.png".into(),
+            MapLayer::WorldPatch(_) => "graphics/world_map/ambervale.png".into(),
+        };
+        let hd_path = format!("hd/by-id/{}", export.strip_prefix("graphics/").unwrap());
+        Self { id: export.clone(), hd_path, template_png: export }
+    }
+
     pub(crate) fn identified_portrait(id: u8) -> Self {
-        let export = format!("graphics/portraits/{id:04}.png");
+        Self::identified("portraits", id)
+    }
+
+    pub(crate) fn identified_sprite(id: u8) -> Self {
+        Self::identified("sprites", id)
+    }
+
+    fn identified(category: &str, id: u8) -> Self {
+        let export = format!("graphics/{category}/{id:04}.png");
         Self {
             id: export.clone(),
-            hd_path: format!("hd/by-id/portraits/{id:04}.png"),
+            hd_path: format!("hd/by-id/{category}/{id:04}.png"),
             template_png: export,
         }
     }

@@ -32251,3 +32251,24 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: the EUR dialogue actor and fallback paths resolve the installed portrait ID. The later mod for a shared ID supplies the replacement pixels.
 - Evidence: managed units hd-portrait-by-id-ubg8odi5 and hd-portrait-id-final-2gizgbjx PASS.
 - Limits: selected EUR dialogue paths and existing portrait footprint. Other asset kinds and Windows remain open.
+
+### HD-SPRITE-BY-ID
+
+- Outcome: completed
+- Verified criteria: known EUR sprite sheet uploads select the intended HD atlas cells; identical tiles remain distinct and overwritten tiles lose their recorded identity.
+- Evidence: managed hd-sprite-by-id-l69qa4wz PASS, six HD pack tests and one DMA regression.
+- Limits: original ROM-to-OBJ frame DMA; resumed snapshots require the next recognized upload. Alternate paths and Windows remain open.
+
+### HD-MAP-BY-ID
+
+- Outcome: completed
+- Verified criteria: exported static EUR battle and world layers select HD cells by identity and position. Relief blends with the land and rewritten cells keep their normal rendering.
+- Evidence: managed hd-map-blend-regression-om47vqj7 and hd-map-cell-guard-zectdf_t PASS.
+- Limits: verified text BG paths; animated map tiles, independent world map patches and Windows remain open.
+
+### HD-ADDITIONAL-ID-PATHS
+
+- Outcome: completed
+- Verified criteria: distinct EUR animation pictures and both world map unlock patches resolve by ID. The sprite tracker follows whole tiles through partial DMA, EWRAM and BIOS HLE copies, and clears invalidated or ambiguous provenance.
+- Evidence: managed hd-additional-id-paths-_1m2p0ix and hd-sprite-ambiguous-partial-0nikhkiq PASS.
+- Limits: selected EUR data and controlled alternate copy tests. Relocated and indistinguishable map frames, other guest sprite uploads and native Windows remain open in ASSET_PIPELINE_TODO.md.

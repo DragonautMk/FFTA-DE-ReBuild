@@ -219,6 +219,9 @@ pub(crate) fn upload_party_icon(bus: &mut MemMap, request: u32) {
         let tile = 0x10000 + usize::from(party_icon_tile(cache)) * 32;
         let length = PARTY_ICON_BYTES as usize;
         bus.vram[tile..tile + length].copy_from_slice(&bus.ewram[offset..offset + length]);
+        for at in (tile..tile + length).step_by(32) {
+            bus.hd_sprite_uploads.clear(at);
+        }
     }
 }
 

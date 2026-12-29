@@ -358,61 +358,136 @@ fn center(variant: &WideVariant, native: &Image) -> Rgba {
 }
 
 const PORTRAIT_ID_DIR: &str = "by-id/portraits/";
+const SPRITE_ID_DIR: &str = "by-id/sprites/";
 
-fn id_portrait(folder: &Path, name: &str) -> Result<(u8, Rgba, usize), String> {
-    use gba_core::rom_data::portrait_assets::{COUNT, HEIGHT, WIDTH};
-    let stem = name.strip_prefix(PORTRAIT_ID_DIR).and_then(|name| name.strip_suffix(".png"));
-    let id = stem.and_then(|stem| {
+fn texture_id(name: &str, directory: &str, count: usize) -> Result<u8, String> {
+    let stem = name.strip_prefix(directory).and_then(|name| name.strip_suffix(".png"));
+    stem.and_then(|stem| {
         let id = stem.parse::<u8>().ok()?;
-        (usize::from(id) < COUNT && stem == format!("{id:04}")).then_some(id)
-    }).ok_or_else(|| format!("Expected {PORTRAIT_ID_DIR}0000.png through {PORTRAIT_ID_DIR}{:04}.png", COUNT - 1))?;
+        (usize::from(id) < count && stem == format!("{id:04}")).then_some(id)
+    }).ok_or_else(|| format!("Expected {directory}0000.png through {directory}{:04}.png", count - 1))
+}
+
+fn id_image(folder: &Path, name: &str, width: usize, height: usize) -> Result<(Rgba, usize), String> {
     let path = folder.join(FOLDER).join(name);
     let hd = decode_rgba(&std::fs::read(&path).map_err(|error| error.to_string())?)?;
-    let scale = hd.width / WIDTH;
-    if !(1..=MOST_SCALE).contains(&scale) || hd.width != WIDTH * scale || hd.height != HEIGHT * scale {
-        return Err(format!("Expected {WIDTH}x{HEIGHT} scaled uniformly by an integer from 1 to {MOST_SCALE}"));
+    let scale = hd.width / width;
+    if !(1..=MOST_SCALE).contains(&scale) || hd.width != width * scale || hd.height != height * scale {
+        return Err(format!("Expected {width}x{height} scaled uniformly by an integer from 1 to {MOST_SCALE}"));
     }
-    Ok((id, hd, scale))
+    Ok((hd, scale))
+}
+
+type MapLayout = (usize, usize, Vec<Option<u16>>, gba_core::hd::MapGuard);
+
+fn map_layer_id(name: &str) -> Option<gba_core::hd::MapLayer> {
+    use gba_core::{hd::MapLayer, rom_data::map_picture_assets::layer_number};
+    match name {
+        "by-id/world_map/land.png" => Some(MapLayer::World(0)),
+        "by-id/world_map/relief.png" => Some(MapLayer::World(1)),
+        "by-id/world_map/bervenia_palace.png" => Some(MapLayer::WorldPatch(0)),
+        "by-id/world_map/ambervale.png" => Some(MapLayer::WorldPatch(1)),
+        _ => {
+            let path = format!("graphics/{}", name.strip_prefix("by-id/")?);
+            layer_number(&path).map(MapLayer::Battle).or_else(|| {
+                let (layer, animation, picture) = gba_core::rom_data::map_motion_assets::hd_picture_place(&path)?;
+                Some(MapLayer::Motion(layer, animation, picture))
+            })
+        }
+    }
+}
+
+fn visible_map_squares(image: &Rgba, scale: usize, squares: &mut [Option<u16>]) {
+    let side = TILE * scale;
+    let columns = image.width / side;
+    for (index, square) in squares.iter_mut().enumerate() {
+        if square.is_none() {
+            continue;
+        }
+        let x = index % columns * side;
+        let y = index / columns * side;
+        if !(y..y + side).any(|y| image.pixels[y * image.width + x..][..side].iter().any(|pixel| pixel[3] != 0)) {
+            *square = None;
+        }
+    }
 }
 
 /// Read the HD pictures of these mod folders. A later folder wins for a tile that two of them draw.
 /// Returns None when none has any, and the problems of the pictures that cannot be used.
-pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Option<HdPack>, Vec<String>) {
+fn load(
+    folders: &[PathBuf],
+    game: impl Fn(&str) -> Option<Vec<u8>>,
+    sprite_layout: impl Fn(u8) -> Result<gba_core::rom_data::sprite_assets::SheetLayout, String>,
+    map_layout: impl Fn(gba_core::hd::MapLayer) -> Result<MapLayout, String>,
+) -> (Option<HdPack>, Vec<String>) {
+    use gba_core::rom_data::{portrait_assets, sprite_assets};
     let mut problems = Vec::new();
     let mut pairs = Vec::new();
-    let mut by_id = std::collections::BTreeMap::new();
+    let mut portraits = std::collections::BTreeMap::new();
+    let mut sprites = std::collections::BTreeMap::new();
+    let mut maps = std::collections::BTreeMap::new();
     for folder in folders.iter().rev() {
         for name in pictures(folder) {
-            if name.starts_with("by-id/") {
-                match id_portrait(folder, &name) {
-                    Ok((id, hd, scale)) => { by_id.entry(id).or_insert((hd, scale)); }
-                    Err(problem) => problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display())),
-                }
-                continue;
-            }
-            match pair(folder, &name, game) {
-                Ok(found) => pairs.push(found),
-                Err(problem) => problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display())),
+            let result = if name.starts_with(PORTRAIT_ID_DIR) {
+                texture_id(&name, PORTRAIT_ID_DIR, portrait_assets::COUNT).and_then(|id| {
+                    let picture = id_image(folder, &name, portrait_assets::WIDTH, portrait_assets::HEIGHT)?;
+                    portraits.entry(id).or_insert(picture);
+                    Ok(())
+                })
+            } else if name.starts_with(SPRITE_ID_DIR) {
+                texture_id(&name, SPRITE_ID_DIR, sprite_assets::COUNT).and_then(|id| {
+                    if let std::collections::btree_map::Entry::Vacant(entry) = sprites.entry(id) {
+                        let layout = sprite_layout(id)?;
+                        let (image, scale) = id_image(folder, &name, layout.width, layout.height)?;
+                        entry.insert((image, scale, layout));
+                    }
+                    Ok(())
+                })
+            } else if name.starts_with("by-id/maps/") || name.starts_with("by-id/world_map/") {
+                let mut read_map = || -> Result<(), String> {
+                    let id = map_layer_id(&name).ok_or("Expected an exported battle or world map layer filename")?;
+                    if let std::collections::btree_map::Entry::Vacant(entry) = maps.entry(id) {
+                        let (width, height, mut squares, guard) = map_layout(id)?;
+                        let (image, scale) = id_image(folder, &name, width, height)?;
+                        visible_map_squares(&image, scale, &mut squares);
+                        if !squares.iter().any(Option::is_some) {
+                            return Err("The replacement has no visible pixels in the selected map squares".into());
+                        }
+                        entry.insert((image, scale, squares, width / TILE, guard));
+                    }
+                    Ok(())
+                };
+                read_map()
+            } else if name.starts_with("by-id/") {
+                Err("Expected a by-id/ portraits, sprites, maps or world_map directory".into())
+            } else {
+                pair(folder, &name, &game).map(|pair| pairs.push(pair))
+            };
+            if let Err(problem) = result {
+                problems.push(format!("{}: {FOLDER}/{name}: {problem}", folder.display()));
             }
         }
     }
     // The game pictures inside wide pictures are HD pictures too, after those of `hd/`.
-    let wide = wide_groups(folders, game, &mut problems);
+    let wide = wide_groups(folders, &game, &mut problems);
     for (group, native) in &wide {
         let variant = &group.variants[0];
         pairs.push(Pair { native: native.clone(), hd: center(variant, native), scale: variant.scale });
     }
-    let Some(scale) = pairs.iter().map(|pair| pair.scale).chain(by_id.values().map(|(_, scale)| *scale)).max() else { return (None, problems) };
+    let Some(scale) = pairs.iter().map(|pair| pair.scale)
+        .chain(portraits.values().map(|(_, scale)| *scale))
+        .chain(sprites.values().map(|(_, scale, _)| *scale))
+        .chain(maps.values().map(|(_, scale, _, _, _)| *scale)).max() else { return (None, problems) };
     let side = TILE * scale;
     let per_row = ATLAS_WIDTH / side;
     let mut tiles = HdTiles::default();
     let mut atlas: Vec<[u8; 4]> = Vec::new();
-    let mut write_cell = |cell: u32, image: &Rgba, image_scale: usize, index: usize, columns: usize| {
+    let mut write_cell = |cell: u32, image: &Rgba, image_scale: usize, (x, y): (usize, usize)| {
         let (ax, ay) = (cell as usize % per_row * side, cell as usize / per_row * side);
         if atlas.len() < (ay + side) * ATLAS_WIDTH {
             atlas.resize((ay + side) * ATLAS_WIDTH, [0; 4]);
         }
-        let (cx, cy) = (index % columns * TILE * image_scale, index / columns * TILE * image_scale);
+        let (cx, cy) = (x * image_scale, y * image_scale);
         for y in 0..side {
             for x in 0..side {
                 let (sx, sy) = (cx + x * image_scale / scale, cy + y * image_scale / scale);
@@ -423,15 +498,33 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
     for pair in &pairs {
         for (index, colors) in cells(&pair.native).iter().enumerate() {
             if let Some(cell) = tiles.add(colors) {
-                write_cell(cell, &pair.hd, pair.scale, index, pair.native.width / TILE);
+                let columns = pair.native.width / TILE;
+                write_cell(cell, &pair.hd, pair.scale, (index % columns * TILE, index / columns * TILE));
             }
         }
     }
     use gba_core::rom_data::portrait_assets::{HEIGHT, WIDTH};
-    for (&id, (hd, image_scale)) in &by_id {
+    for (&id, (hd, image_scale)) in &portraits {
         if let Some(first) = tiles.add_portrait(id) {
             for index in 0..WIDTH * HEIGHT / (TILE * TILE) {
-                write_cell(first + index as u32, hd, *image_scale, index, WIDTH / TILE);
+                write_cell(first + index as u32, hd, *image_scale, (index % (WIDTH / TILE) * TILE, index / (WIDTH / TILE) * TILE));
+            }
+        }
+    }
+    for (&id, (image, scale, layout)) in &sprites {
+        for frame in &layout.frames {
+            if let Some(first) = tiles.add_sprite_frame(frame.source, id, frame.tiles.len() as u32) {
+                for (index, &coordinates) in frame.tiles.iter().enumerate() {
+                    write_cell(first + index as u32, image, *scale, coordinates);
+                }
+            }
+        }
+    }
+    let map_count = maps.len();
+    for (id, (image, scale, squares, columns, guard)) in maps {
+        if let Some(first) = tiles.add_map_layer(id, columns, &squares, guard) {
+            for (cell, (index, _)) in squares.iter().enumerate().filter(|(_, square)| square.is_some()).enumerate() {
+                write_cell(first + cell as u32, &image, scale, (index % columns * TILE, index / columns * TILE));
             }
         }
     }
@@ -452,14 +545,43 @@ pub fn load(folders: &[PathBuf], game: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Opt
         }
     }
     let wide = wide.into_iter().map(|(group, _)| group).collect();
-    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len() + by_id.len(), wide, places };
+    let pack = HdPack { tiles, scale, atlas, atlas_size: (ATLAS_WIDTH as u32, height as u32), pictures: pairs.len() + portraits.len() + sprites.len() + map_count, wide, places };
     (Some(pack), problems)
 }
 
 /// `load` with the game pictures exported from this dataset.
 pub fn load_with(dataset: Option<&Dataset>, folders: &[PathBuf]) -> (Option<HdPack>, Vec<String>) {
     let game = |name: &str| dataset.and_then(|dataset| asset_files::export_file(dataset, name).ok()).map(|(bytes, _)| bytes);
-    load(folders, &game)
+    load(folders, game, |id| {
+        dataset.ok_or("Sprite replacements by ID need the extracted sprite dataset")?
+            .sprites()?.sheet_layout(usize::from(id))
+            .ok_or_else(|| format!("Sprite {id:04} has no exported sheet; use its source sheet ID"))
+    }, |layer| {
+        use gba_core::{hd::{MapGuard, MapLayer}, rom_data::{map_picture_assets, world_map_picture_assets}};
+        let dataset = dataset.ok_or("Map replacements by ID need the extracted map dataset")?;
+        match layer {
+            MapLayer::Battle(id) => {
+                let size = map_picture_assets::SIZE;
+                let maps = dataset.map_pictures()?;
+                if id / 2 >= maps.count() {
+                    return Err(format!("Map {:04} has no exported layer", id / 2));
+                }
+                Ok((size, size, maps.hd_layer(id)?, MapGuard::Static))
+            }
+            MapLayer::Motion(layer, animation, picture) => {
+                let size = map_picture_assets::SIZE;
+                let (squares, guard) = dataset.map_pictures()?.hd_motion((layer, animation, picture))?;
+                Ok((size, size, squares, guard))
+            }
+            MapLayer::WorldPatch(id) => world_map_picture_assets::Pictures::hd_patch(id)
+                .ok_or_else(|| "No such world map patch".into()),
+            MapLayer::World(id) => {
+                let (width, height) = world_map_picture_assets::HD_SIZE;
+                let squares = dataset.world_pictures()?.hd_layer(id).ok_or("No such world map layer")?;
+                Ok((width, height, squares, MapGuard::Static))
+            }
+        }
+    })
 }
 
 #[cfg(test)]
@@ -474,6 +596,226 @@ mod tests {
         writer.write_image_data(&pixels.iter().flatten().copied().collect::<Vec<_>>()).unwrap();
         drop(writer);
         out
+    }
+
+    #[test]
+    #[ignore = "requires the private EUR ROM and matching map dataset"]
+    fn european_animated_maps_and_world_patches_use_their_own_ids() {
+        use gba_core::{hd::{MapGuard, MapLayer}, rom_data::world_map_picture_assets::Pictures, Bus};
+        let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        for (name, width, height) in [
+            ("maps/0004_back_a2.png", 512, 512),
+            ("world_map/bervenia_palace.png", 80, 24),
+            ("world_map/ambervale.png", 32, 32),
+        ] {
+            let path = folder.path().join("hd/by-id").join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, png(width, height, &vec![[255; 4]; width * height])).unwrap();
+        }
+        let (pack, errors) = load_with(Some(&dataset), &[folder.path().to_path_buf()]);
+        assert!(errors.is_empty(), "{errors:?}");
+        let pack = pack.unwrap();
+        assert_eq!(pack.pictures, 3);
+
+        crate::configure_headless_widescreen();
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let mut machine = gba_core::Machine::new(rom);
+        machine.bus.enable_hd(true);
+        assert!(machine.bus.set_hd_map_layers(pack.tiles.map_layers()));
+
+        let (squares, guard) = dataset.map_pictures().unwrap().hd_motion((9, 0, 2)).unwrap();
+        let MapGuard::Motion { start, bytes } = guard else { unreachable!() };
+        let (index, entry, pixel) = squares.iter().enumerate().find_map(|(i, entry)| {
+            let entry = (*entry)?;
+            let offset = (usize::from(entry & 1023) * 32).checked_sub(start)?;
+            let tile = bytes.get(offset..offset + 32)?;
+            let pixel = (0..64).find(|&at| tile[at / 2] >> (at % 2 * 4) & 15 != 0)?;
+            Some((i, entry, pixel))
+        }).unwrap();
+        let bus = &mut machine.bus;
+        bus.write16(0x0400_0000, 0x0100);
+        bus.write16(0x0400_0008, 0x4c03);
+        bus.write16(0x0200_7f10, 4);
+        bus.write16(0x0600_6000, entry);
+        bus.ffta_stage.bases[0] = Some(0x0200_b1a0);
+        bus.ffta_stage.origins[0] = Some(((index % 64) as i32, (index / 64) as i32));
+        bus.ffta_stage.valid[0] = true;
+        bus.vram[start..start + bytes.len()].copy_from_slice(&bytes);
+        let pixel_id = |bus: &mut gba_core::mem::MemMap, x, y| {
+            gba_core::ppu::render_scanline(bus, y);
+            pack.tiles.map_layer_id(bus.hd_sources[y * 240 + x])
+        };
+        let (x, y) = (pixel % 8, pixel / 8);
+        assert_eq!(pixel_id(bus, x, y), Some(MapLayer::Motion(9, 0, 2)));
+        bus.vram[start + bytes.len() - 1] ^= 0x80;
+        assert_eq!(pixel_id(bus, x, y), None);
+
+        bus.write16(0x0400_0000, 0x0300);
+        bus.write16(0x0400_0008, 0xaa03);
+        bus.write16(0x0400_000a, 0xac02);
+        for patch in 0..2 {
+            let (width, _, _, guard) = Pictures::hd_patch(patch).unwrap();
+            let MapGuard::WorldPatch { x, y, entries } = guard else { unreachable!() };
+            let entry = entries[0];
+            let tile = usize::from(entry & 1023) * 32;
+            bus.vram[tile..tile + 32].fill(0x11);
+            let start = 0x0600_6000 + (y * 32 + x) as u32 * 2;
+            bus.write16(start, entry);
+            assert_eq!(pixel_id(bus, x * 8, y * 8), None);
+            for (i, &entry) in entries.iter().enumerate() {
+                let columns = width / 8;
+                let at = (y + i / columns) * 32 + x + i % columns;
+                bus.write16(0x0600_6000 + at as u32 * 2, entry);
+            }
+            assert_eq!(pixel_id(bus, x * 8, y * 8), Some(MapLayer::WorldPatch(patch)));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the private EUR ROM, dataset and two verified map snapshots"]
+    fn european_maps_use_descriptor_and_layer_ids() {
+        use gba_core::hd::{MapLayer, Resolver};
+
+        let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+        let low = tempfile::tempdir().unwrap();
+        let high = tempfile::tempdir().unwrap();
+        let folders = [low.path().to_path_buf(), high.path().to_path_buf()];
+        let layer_colors = [
+            (MapLayer::Battle(0), [255, 0, 0, 255]),
+            (MapLayer::Battle(1), [0, 255, 0, 255]),
+            (MapLayer::World(0), [0, 0, 255, 255]),
+            (MapLayer::World(1), [255, 255, 0, 255]),
+        ];
+        let files = [
+            (0, "maps/0000_front.png", 512, 512, [255, 255, 255, 255]),
+            (1, "maps/0000_front.png", 512, 512, layer_colors[0].1),
+            (0, "maps/0000_back.png", 512, 512, layer_colors[1].1),
+            (0, "world_map/land.png", 240, 352, layer_colors[2].1),
+            (0, "world_map/relief.png", 240, 352, layer_colors[3].1),
+        ];
+        for (folder, name, width, height, color) in files {
+            let path = folders[folder].join("hd/by-id").join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, png(width, height, &vec![color; width * height])).unwrap();
+        }
+        let (pack, errors) = load_with(Some(&dataset), &folders);
+        assert!(errors.is_empty(), "{errors:?}");
+        let pack = pack.unwrap();
+        assert_eq!(pack.pictures, 4);
+
+        crate::configure_headless_widescreen();
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        for (variable, expected) in [
+            ("FFTA_HD_BATTLE_STATE", &layer_colors[..2]),
+            ("FFTA_HD_WORLD_STATE", &layer_colors[2..]),
+        ] {
+            let state = std::fs::read(std::env::var_os(variable).unwrap()).unwrap();
+            let mut original = gba_core::Machine::new(rom.clone());
+            let mut modified = gba_core::Machine::new(rom.clone());
+            modified.bus.enable_hd(true);
+            assert!(modified.bus.set_hd_map_layers(pack.tiles.map_layers()));
+            for machine in [&mut original, &mut modified] {
+                crate::save_state::load_bytes(machine, &state).unwrap();
+                machine.bus.keys = 0x3ff;
+                for _ in 0..3 {
+                    machine.run_frame(1_000_000);
+                    assert!(machine.bus.frame_ready);
+                }
+            }
+            assert_eq!(original.bus.framebuffer, modified.bus.framebuffer);
+            let size = 240 * 160;
+            let sources = &modified.bus.hd_sources[..size];
+            let below = &modified.bus.hd_below[..size];
+            let mut resolver = Resolver::default();
+            let mut values = Vec::new();
+            let mut below_values = Vec::new();
+            resolver.resolve(&pack.tiles, &modified.bus.vram, &modified.bus.palette, sources, &mut values);
+            resolver.resolve(&pack.tiles, &modified.bus.vram, &modified.bus.palette, below, &mut below_values);
+            let frame = vec![[0, 0, 0]; size];
+            let mut seen = std::collections::BTreeMap::new();
+            for (plane, cells) in [(sources, &values), (below, &below_values)] {
+                let pixels = compose_cpu(&pack, &frame, 240, 160, cells, &[], &[], &[]);
+                for (&source, pixel) in plane.iter().zip(pixels) {
+                    if let Some(layer) = pack.tiles.map_layer_id(source) {
+                        let (_, color) = expected.iter().find(|(id, _)| *id == layer).unwrap();
+                        assert_eq!(pixel, color[..3]);
+                        *seen.entry(layer).or_insert(0) += 1;
+                    } else {
+                        assert_eq!(pixel, [0; 3]);
+                    }
+                }
+            }
+            if variable == "FFTA_HD_WORLD_STATE" {
+                let effects = &modified.bus.hd_effects[..size];
+                let blended = compose_cpu(&pack, &frame, 240, 160, &values, effects, &below_values, &[]);
+                let land_only = compose_cpu(&pack, &frame, 240, 160, &values, effects, &[], &[]);
+                assert!(blended.iter().zip(land_only).zip(below).any(|((blended, land), &source)| {
+                    pack.tiles.map_layer_id(source) == Some(MapLayer::World(1)) && *blended != land
+                }));
+            }
+            println!("{variable}: matched map pixels by layer {seen:?}");
+            for (layer, _) in expected {
+                assert!(seen.get(layer).copied().unwrap_or(0) > 0, "missing layer {layer:?}");
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the private EUR ROM, dataset and snowball battle snapshot"]
+    fn european_sprite_ids_follow_live_animation_uploads() {
+        let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+        let lower = tempfile::tempdir().unwrap();
+        let higher = tempfile::tempdir().unwrap();
+        let folders = [lower.path().to_path_buf(), higher.path().to_path_buf()];
+        let red = [255, 0, 0, 255];
+        let green = [0, 255, 0, 255];
+        let blue = [0, 0, 255, 255];
+        for (folder, id, color) in [(0, 44, red), (1, 44, blue), (0, 48, green)] {
+            let sheet = dataset.sprites().unwrap().sheet_layout(id).unwrap();
+            let directory = folders[folder].join(FOLDER).join(SPRITE_ID_DIR);
+            std::fs::create_dir_all(&directory).unwrap();
+            let pixels = vec![color; sheet.width * sheet.height];
+            std::fs::write(directory.join(format!("{id:04}.png")), png(sheet.width, sheet.height, &pixels)).unwrap();
+        }
+        let (pack, errors) = load_with(Some(&dataset), &folders);
+        assert!(errors.is_empty(), "{errors:?}");
+        let pack = pack.unwrap();
+        assert_eq!(pack.pictures, 2);
+
+        crate::configure_headless_widescreen();
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let state = std::fs::read(std::env::var_os("FFTA_HD_SPRITE_STATE").unwrap()).unwrap();
+        let mut baseline = gba_core::Machine::new(rom.clone());
+        let mut machine = gba_core::Machine::new(rom);
+        machine.bus.enable_hd(true);
+        assert!(machine.bus.set_hd_sprite_frames(pack.tiles.sprite_frames()));
+        for machine in [&mut baseline, &mut machine] {
+            crate::save_state::load_bytes(machine, &state).unwrap();
+            machine.bus.keys = 0x3ff;
+        }
+        let mut values = Vec::new();
+        let mut resolver = gba_core::hd::Resolver::default();
+        let frame = vec![[0, 0, 0]; 240 * 160];
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..45 {
+            baseline.run_frame(1_000_000);
+            machine.run_frame(1_000_000);
+            assert!(baseline.bus.frame_ready && machine.bus.frame_ready);
+            assert_eq!(baseline.bus.framebuffer, machine.bus.framebuffer);
+            let sources = &machine.bus.hd_sources[..frame.len()];
+            resolver.resolve(&pack.tiles, &machine.bus.vram, &machine.bus.palette, sources, &mut values);
+            let composed = compose_cpu(&pack, &frame, 240, 160, &values, &[], &[], &[]);
+            for (&source, color) in sources.iter().zip(composed) {
+                match pack.tiles.sprite_id(source) {
+                    Some(44) => { assert_eq!(color, blue[..3]); seen.insert(44); }
+                    Some(48) => { assert_eq!(color, green[..3]); seen.insert(48); }
+                    other => { assert_eq!(other, None); assert_eq!(color, [0; 3]); }
+                }
+            }
+        }
+        assert_eq!(seen, [44, 48].into());
+        println!("Original EUR DMA rendered both HD sprite IDs 0044 and 0048");
     }
 
     #[test]
@@ -493,7 +835,7 @@ mod tests {
             }
             std::fs::write(directory.join(format!("{id:04}.png")), png(128, 208, &pixels)).unwrap();
         }
-        let (pack, errors) = load(&folders, &|_| panic!("direct portraits need no native PNG"));
+        let (pack, errors) = load_with(None, &folders);
         assert!(errors.is_empty(), "{errors:?}");
         let pack = pack.unwrap();
         assert_eq!(pack.pictures, 2);
@@ -537,7 +879,7 @@ mod tests {
         let hd: Vec<[u8; 4]> = (0..32 * 16).map(|i| [i as u8, 1, 2, 255]).collect();
         std::fs::write(folder.path().join("hd/graphics/portraits/0001.png"), png(32, 16, &hd)).unwrap();
         let game = |name: &str| (name == "graphics/portraits/0001.png").then(|| png(16, 8, &native));
-        let (pack, problems) = load(&[folder.path().to_path_buf()], &game);
+        let (pack, problems) = load(&[folder.path().to_path_buf()], &game, |_| unreachable!(), |_| unreachable!());
         assert!(problems.is_empty(), "{problems:?}");
         let pack = pack.unwrap();
         assert_eq!((pack.tiles.cells(), pack.scale, pack.pictures, pack.atlas_size), (1, 2, 1, (4096, 16)));
@@ -546,7 +888,7 @@ mod tests {
         // A wrong size is told.
         std::fs::write(folder.path().join("hd/other.png"), png(20, 16, &hd[..320])).unwrap();
         std::fs::write(folder.path().join("hd/other.native.png"), png(16, 8, &native)).unwrap();
-        let (_, problems) = load(&[folder.path().to_path_buf()], &game);
+        let (_, problems) = load(&[folder.path().to_path_buf()], &game, |_| unreachable!(), |_| unreachable!());
         assert!(problems.len() == 1 && problems[0].contains("1 to 8 times"), "{problems:?}");
     }
 
@@ -573,7 +915,7 @@ mod tests {
         std::fs::write(folder.path().join("wide/graphics/maps/0001.16x9.png"), png(32, 8, &wide)).unwrap();
         std::fs::write(folder.path().join("wide/graphics/maps/0001.16x9.json"), r#"{"scale": 1, "left": 8}"#).unwrap();
         let game = |name: &str| (name == "graphics/maps/0001.png").then(|| png(16, 8, &native));
-        let (pack, problems) = load(&[folder.path().to_path_buf()], &game);
+        let (pack, problems) = load(&[folder.path().to_path_buf()], &game, |_| unreachable!(), |_| unreachable!());
         assert!(problems.is_empty(), "{problems:?}");
         let pack = pack.unwrap();
         assert_eq!((pack.wide.len(), pack.wide[0].name.as_str(), pack.tiles.cells()), (1, "graphics/maps/0001.png", 2));

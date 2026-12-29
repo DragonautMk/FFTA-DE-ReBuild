@@ -528,6 +528,30 @@ impl Pictures {
     pub fn export_layer(&self, id: usize) -> Result<Image, String> {
         Ok(self.look(id / 2)?.export(id % 2, None))
     }
+
+    /// Static squares in export order. Moving tiles retain their original presentation.
+    pub fn hd_layer(&self, id: usize) -> Result<Vec<Option<u16>>, String> {
+        let look = self.look(id / 2)?;
+        let first = id % 2 * SQUARES * SQUARES;
+        Ok(look.squares[first..first + SQUARES * SQUARES].iter().map(|&entry| {
+            let (tile, _) = split(entry);
+            (tile != 0 && !look.motions.iter().any(|motion| motion.tiles.contains(&tile))).then_some(entry)
+        }).collect())
+    }
+
+    pub fn hd_motion(&self, (layer, animation, picture): Place) -> Result<(Vec<Option<u16>>, crate::hd::MapGuard), String> {
+        let look = self.look(layer / 2)?;
+        let motion = look.motions.get(animation).ok_or("This map has no such animation")?;
+        let index = picture.checked_sub(1).ok_or("Animation pictures start at 1")?;
+        let tiles = motion.pictures.get(index).ok_or("This animation has no such picture")?;
+        if motion.pictures.iter().enumerate().any(|(i, other)| i != index && other == tiles) {
+            return Err("This animation has byte-identical pictures without distinct visible frame evidence".into());
+        }
+        let first = layer % 2 * SQUARES * SQUARES;
+        let entries = look.squares[first..first + SQUARES * SQUARES].iter()
+            .map(|&entry| motion.tiles.contains(&split(entry).0).then_some(entry)).collect();
+        Ok((entries, crate::hd::MapGuard::Motion { start: motion.tiles.start * TILE_BYTES, bytes: pack(tiles) }))
+    }
     /// The pictures from the second one, for each layer that has something that moves.
     pub fn moving_layers(&self) -> Result<Vec<Place>, String> {
         let mut places = Vec::new();

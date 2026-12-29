@@ -36,10 +36,18 @@ pub fn picture_name((layer, animation, picture): Place) -> String {
     format!("{}_{}{picture}.png", layer.strip_suffix(".png").unwrap(), LETTERS[animation])
 }
 pub fn picture_place(name: &str) -> Option<Place> {
+    picture_place_from(name, 2)
+}
+
+pub fn hd_picture_place(name: &str) -> Option<Place> {
+    picture_place_from(name, 1)
+}
+
+fn picture_place_from(name: &str, first: usize) -> Option<Place> {
     let (layer, end) = name.strip_suffix(".png")?.rsplit_once('_')?;
     let animation = LETTERS.iter().position(|letter| end.starts_with(letter))?;
     let place = (layer_number(&format!("{layer}.png"))?, animation, end[1..].parse().ok()?);
-    ((2..=PICTURES).contains(&place.2) && picture_name(place) == name).then_some(place)
+    ((first..=PICTURES).contains(&place.2) && picture_name(place) == name).then_some(place)
 }
 
 /// Tiles that the game replaces while it runs.

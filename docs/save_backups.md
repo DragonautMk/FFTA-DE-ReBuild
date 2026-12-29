@@ -72,6 +72,13 @@ mod, the game stops before loading or restoring that save. Enable the mod that
 provided the saved identity, or select an empty slot. The same guard refuses
 an existing cartridge file with unknown ownership in a character profile.
 
+With Clan Expansion 50 and authored characters enabled together, the desktop
+uses the `CharacterModSaves` directory inside `ExpandedClan50Saves`. A
+cartridge save restores the expanded roster and its character identities
+when the active mods still supply those identities. A snapshot additionally
+requires compatible compiled guest assets because its RAM can contain pointers
+into those assets.
+
 ## Files, integrity and failure behavior
 
 Backups are scoped to the selected save file. The normal cartridge save uses

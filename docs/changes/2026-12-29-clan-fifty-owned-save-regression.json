@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "clan-fifty-owned-save-regression",
+  "title": "Verify 50-member clan saves with authored characters",
+  "kind": "docs",
+  "platforms": [
+    "Linux EUR interpreter",
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Add an integration regression using two authored characters and the 50-member clan pack, with an authored character in slot 50."
+  ],
+  "validation": [
+    "Managed char-fifty-owned-final-linux-nlauvdwn and char-fifty-owned-final-wine-1319bn0v passed the combined EUR regression for cartridge and snapshot loading, slot copies, restart, backup rollback, and rejection of missing or conflicting owners.",
+    "The same Windows build passed 42 additional checks for stock and 27-member migration, numbered saves, ownership and backups. Wine drained and protected assets were unchanged.",
+    "The local published Clan Expansion 50 v0.1.0 manifest passed assets check with both generated character mods."
+  ],
+  "limitations": [
+    "Controlled guest and desktop backend checks. Interactive menu and native Windows acceptance remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/save_backups.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

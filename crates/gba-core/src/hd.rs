@@ -29,6 +29,170 @@ pub const CELL_SHIFT: u32 = 6;
 pub const MOST_CELLS: usize = 1 << 22;
 /// First bit of the mirroring in a presenter value.
 pub const MIRROR_SHIFT: u32 = 28;
+const DIRECT_CELL: u32 = 1 << 30;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MapLayer {
+    /// Twice the background descriptor ID, plus one for the back.
+    Battle(usize),
+    Motion(usize, usize, usize),
+    /// Land (0) or relief (1).
+    World(usize),
+    WorldPatch(usize),
+}
+
+pub type MapLayers = HashMap<MapLayer, MapCells>;
+
+#[derive(Clone, Debug)]
+pub enum MapGuard {
+    Static,
+    /// Full native animation upload at its BG VRAM destination.
+    Motion { start: usize, bytes: Vec<u8> },
+    /// World land rectangle written by an unlock routine.
+    WorldPatch { x: usize, y: usize, entries: Vec<u16> },
+}
+
+#[derive(Clone, Debug)]
+pub struct MapCells {
+    columns: usize,
+    entries: Vec<Option<(u16, u32)>>,
+    first: u32,
+    count: u32,
+    guard: MapGuard,
+}
+
+impl MapCells {
+    pub(crate) fn active(&self, vram: &[u8]) -> bool {
+        match &self.guard {
+            MapGuard::Static => true,
+            MapGuard::Motion { start, bytes } => vram.get(*start..start + bytes.len()) == Some(bytes.as_slice()),
+            MapGuard::WorldPatch { x, y, entries } => {
+                entries.iter().enumerate().all(|(i, &entry)| {
+                    let at = 0x6000 + 2 * ((y + i / self.columns) * 32 + x + i % self.columns);
+                    u16::from_le_bytes([vram[at], vram[at + 1]]) & 0xfff == entry & 0xfff
+                })
+            }
+        }
+    }
+
+    /// Resolve a live map square to its atlas cell. Ignore palette changes,
+    /// but leave rewritten tiles to the original renderer.
+    pub(crate) fn cell(&self, x: i32, y: i32, entry: u16) -> Option<u32> {
+        let (mut x, mut y) = (usize::try_from(x).ok()?, usize::try_from(y).ok()?);
+        if let MapGuard::WorldPatch { x: left, y: top, .. } = self.guard {
+            x = x.checked_sub(left)?;
+            y = y.checked_sub(top)?;
+        }
+        if x >= self.columns {
+            return None;
+        }
+        let (expected, cell) = self.entries.get(y * self.columns + x).copied().flatten()?;
+        (expected & 0xfff == entry & 0xfff).then_some(DIRECT_CELL | cell << CELL_SHIFT)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SpriteFrameCells {
+    pub first: u32,
+    pub count: u32,
+    pub id: u8,
+}
+
+pub type SpriteFrames = HashMap<u32, SpriteFrameCells>;
+
+/// Sprite frame atlas assignments and the last complete uploads to OBJ VRAM.
+#[derive(Default)]
+pub(crate) struct SpriteUploads {
+    pub frames: std::sync::Arc<SpriteFrames>,
+    tiles: Vec<u32>,
+    staged: Vec<u32>,
+}
+
+impl SpriteUploads {
+    pub fn reset(&mut self, frames: std::sync::Arc<SpriteFrames>) {
+        self.tiles = if frames.is_empty() { Vec::new() } else { vec![0; 1024] };
+        self.staged = if frames.is_empty() { Vec::new() } else { vec![0; 0x40000 / 32] };
+        self.frames = frames;
+    }
+
+    #[inline]
+    pub fn clear(&mut self, vram: usize) {
+        if !self.tiles.is_empty() && vram >= 0x10000 {
+            self.tiles[(vram - 0x10000) / 32] = 0;
+        }
+    }
+
+    #[inline]
+    pub fn clear_staged(&mut self, at: usize, length: usize) {
+        if self.staged.is_empty() || at >= 0x40000 {
+            return;
+        }
+        let last = (at + length - 1).min(0x3ffff);
+        self.staged[at / 32..=last / 32].fill(0);
+    }
+
+    fn rom_cells(&self, src: u32, bytes: u32) -> Option<u32> {
+        if let Some(frame) = self.frames.get(&src).filter(|frame| bytes == frame.count * 32) {
+            return Some(frame.first);
+        }
+        // A partial transfer must belong to exactly one frame.
+        let mut candidates = self.frames.iter().filter_map(|(&start, frame)| {
+            let offset = src.checked_sub(start)?;
+            (offset % 32 == 0 && offset.checked_add(bytes)? <= frame.count * 32)
+                .then_some(frame.first + offset / 32)
+        });
+        let first = candidates.next()?;
+        candidates.next().is_none().then_some(first)
+    }
+
+    pub fn record(&mut self, src: u32, dst: u32, bytes: u32, src_adj: u16, dst_adj: u16) {
+        let to_ewram = (0x0200_0000..0x0204_0000).contains(&dst);
+        let to_obj = (0x0601_0000..0x0601_8000).contains(&dst);
+        if self.tiles.is_empty() || src_adj != 0 || !matches!(dst_adj, 0 | 3)
+            || dst & 31 != 0 || bytes % 32 != 0 || !(to_ewram || to_obj)
+        {
+            return;
+        }
+        let count = (bytes / 32) as usize;
+        let span = |address: u32, base| {
+            let at = (address.checked_sub(base)? / 32) as usize;
+            Some(at..at + count)
+        };
+        if to_obj && (0x0200_0000..0x0204_0000).contains(&src) && src & 31 == 0 {
+            if let Some((source, target)) = span(src, 0x0200_0000)
+                .and_then(|range| self.staged.get(range))
+                .zip(span(dst, 0x0601_0000).and_then(|range| self.tiles.get_mut(range)))
+            {
+                target.copy_from_slice(source);
+            }
+        } else if let Some(first) = (0x0800_0000..0x0a00_0000).contains(&src)
+            .then(|| self.rom_cells(src, bytes)).flatten()
+        {
+            let target = if to_ewram {
+                span(dst, 0x0200_0000).and_then(|range| self.staged.get_mut(range))
+            } else {
+                span(dst, 0x0601_0000).and_then(|range| self.tiles.get_mut(range))
+            };
+            if let Some(target) = target {
+                for (index, tile) in target.iter_mut().enumerate() {
+                    *tile = DIRECT_CELL | (first + index as u32) << CELL_SHIFT;
+                }
+            }
+        }
+    }
+
+    #[inline]
+    pub fn remap(&self, source: u32) -> u32 {
+        if self.tiles.is_empty() || source & (1 << 23) != 0 {
+            return source;
+        }
+        let tile = ((source >> 6 & 0xfff) as usize).wrapping_sub(0x10000 / 32);
+        match self.tiles.get(tile).copied().filter(|&cell| cell != 0) {
+            Some(cell) => cell | (source >> 24 & 3) << MIRROR_SHIFT | (source & 63),
+            None => source,
+        }
+    }
+}
 
 /// How the screen changed the color of a pixel's tile, kept beside its source so that the
 /// presenter changes the HD picture the same way: 0 when the pixel shows the tile's own color.
@@ -106,10 +270,63 @@ struct Entry {
 pub struct HdTiles {
     map: HashMap<u64, Entry>,
     portraits: HashMap<u8, u32>,
+    sprite_frames: std::sync::Arc<SpriteFrames>,
+    map_layers: std::sync::Arc<MapLayers>,
     cells: u32,
 }
 
 impl HdTiles {
+    pub fn map_layers(&self) -> std::sync::Arc<MapLayers> {
+        self.map_layers.clone()
+    }
+
+    pub fn add_map_layer(&mut self, layer: MapLayer, columns: usize, squares: &[Option<u16>], guard: MapGuard) -> Option<u32> {
+        let count = u32::try_from(squares.iter().flatten().count()).ok()?;
+        if count == 0 || count as usize > MOST_CELLS - self.cells as usize
+            || self.map_layers.contains_key(&layer)
+        {
+            return None;
+        }
+        let first = self.cells;
+        let mut next = first..first + count;
+        let entries = squares.iter().map(|square| square.map(|entry| (entry, next.next().unwrap()))).collect();
+        std::sync::Arc::make_mut(&mut self.map_layers).insert(layer, MapCells { columns, entries, first, count, guard });
+        self.cells += count;
+        Some(first)
+    }
+
+    pub fn map_layer_id(&self, source: u32) -> Option<MapLayer> {
+        if source >> 30 != 1 {
+            return None;
+        }
+        let cell = source >> CELL_SHIFT & (MOST_CELLS as u32 - 1);
+        self.map_layers.iter().find(|(_, layer)| (layer.first..layer.first + layer.count).contains(&cell))
+            .map(|(&id, _)| id)
+    }
+    pub fn sprite_frames(&self) -> std::sync::Arc<SpriteFrames> {
+        self.sprite_frames.clone()
+    }
+
+    pub fn add_sprite_frame(&mut self, source: u32, id: u8, count: u32) -> Option<u32> {
+        if count == 0 || count > 1024 || self.cells + count > MOST_CELLS as u32
+            || self.sprite_frames.contains_key(&source)
+        {
+            return None;
+        }
+        let first = self.cells;
+        std::sync::Arc::make_mut(&mut self.sprite_frames).insert(source, SpriteFrameCells { first, count, id });
+        self.cells += count;
+        Some(first)
+    }
+
+    pub fn sprite_id(&self, source: u32) -> Option<u8> {
+        if source >> 30 != 1 {
+            return None;
+        }
+        let cell = source >> CELL_SHIFT & (MOST_CELLS as u32 - 1);
+        self.sprite_frames.values().find(|frame| (frame.first..frame.first + frame.count).contains(&cell))
+            .map(|frame| frame.id)
+    }
     pub fn portrait_ids(&self) -> impl Iterator<Item = u8> + '_ {
         self.portraits.keys().copied()
     }
@@ -238,6 +455,14 @@ impl Resolver {
                 continue;
             }
             found.pixels += 1;
+            if source >> 30 == 1 {
+                let cell = source >> CELL_SHIFT & (MOST_CELLS as u32 - 1);
+                if cell < tiles.cells {
+                    *pixel = source ^ (DIRECT_CELL | 1 << 31);
+                    found.replaced += 1;
+                }
+                continue;
+            }
             if let Some(id) = portrait_id(source) {
                 if let Some(first) = tiles.portraits.get(&id) {
                     let cell = first + (source >> 6 & 127);

@@ -49,6 +49,9 @@ pub trait Bus {
     // CPU. Default no-ops keep simple test buses working; `MemMap`
     // implements them.
 
+    /// Observe the completed, forward copy of a BIOS memory service.
+    fn observe_bios_copy(&mut self, _source: u32, _destination: u32, _bytes: u32) {}
+
     /// Verified immutable palette output for the existing BIOS LZ77 HLE.
     /// The owned read permits ordered bus writes without a live bus borrow.
     fn decoded_base_palette(&self, _source: u32) -> Option<crate::rom_data::PaletteRead> { None }

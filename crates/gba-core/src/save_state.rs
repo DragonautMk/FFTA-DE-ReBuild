@@ -88,6 +88,8 @@ impl Machine {
         state.bus.zoom_hd_scratch = std::mem::take(&mut self.bus.zoom_hd_scratch);
         state.bus.hd_sources = std::mem::take(&mut self.bus.hd_sources);
         state.bus.hd_portrait_ids = std::mem::take(&mut self.bus.hd_portrait_ids);
+        state.bus.hd_sprite_uploads.reset(std::mem::take(&mut self.bus.hd_sprite_uploads.frames));
+        state.bus.hd_map_layers = std::mem::take(&mut self.bus.hd_map_layers);
         state.bus.hd_effects = std::mem::take(&mut self.bus.hd_effects);
         state.bus.hd_below = std::mem::take(&mut self.bus.hd_below);
         self.cpu = state.cpu;

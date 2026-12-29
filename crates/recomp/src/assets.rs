@@ -1228,6 +1228,12 @@ fn attach_hd(machine: &mut gba_core::Machine, folders: &[PathBuf], dataset: Opti
         if !machine.bus.set_hd_portraits(pack.tiles.portrait_ids()) {
             report += "HD portraits by ID require the exact European ROM.\n";
         }
+        if !machine.bus.set_hd_sprite_frames(pack.tiles.sprite_frames()) {
+            report += "HD sprites by ID require the exact European ROM.\n";
+        }
+        if !machine.bus.set_hd_map_layers(pack.tiles.map_layers()) {
+            report += "HD maps by ID require the exact European ROM.\n";
+        }
         report += &format!("HD pictures: {}, {} tiles at {}x\n", pack.pictures, pack.tiles.cells(), pack.scale);
     }
     print!("{report}");

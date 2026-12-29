@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: HD-PORTRAIT-BY-ID completed.
-- Last verified result: EUR dialogue atlas, mod order, actor and fallback PASS (ubg8odi5, 2gizgbjx).
-- Remaining work: direct IDs for sprites, maps and other paths; Windows validation.
-- Errors or blockers: other paths need source identity evidence.
-- Next action: verify sprite provenance before expanding direct replacement.
-- References: ASSET_PIPELINE_TODO.md; asset_pack.md#replace-a-dialogue-portrait-by-id.
+- Task: CHAR-SAVE-FIFTY-RELEASE partial; release point 1.
+- Last verified result: combined EUR Linux and Windows/Wine PASS, plus 42 Wine save regressions.
+- Remaining work: interactive restart, slot copy and restore on Wine and native Windows.
+- Errors or blockers: native Windows host unavailable.
+- Next action: run the desktop menu check with disposable saves on the release build.
+- References: CHARACTER_RACE_EXPANSION_TODO.md; clan-fifty-owned-save-regression record.

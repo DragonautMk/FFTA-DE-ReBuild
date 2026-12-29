@@ -2900,6 +2900,7 @@ fn render_host_tile_row(
     oy: i32,
     outside: Option<u16>,
     mut src: Option<&mut SrcLine>,
+    map: Option<&HdMapRow<'_>>,
 ) {
     let y = (line as isize + vofs as isize) as i32;
     let ty = y.div_euclid(8) + oy;
@@ -2917,6 +2918,7 @@ fn render_host_tile_row(
             outside
         };
         if let Some(entry) = entry {
+            let hd_cell = map.and_then(|map| map.cell(tx, ty, entry));
             let fy = if entry & 0x0800 != 0 { 7 - py } else { py };
             let tile = char_base + (entry as usize & 1023) * 32 + fy * 4;
             let palette = (entry as usize >> 12) * 16;
@@ -2937,7 +2939,11 @@ fn render_host_tile_row(
                     TRANSPARENT
                 } else {
                     if let Some(src) = src.as_deref_mut() {
-                        src[sx + i] = crate::hd::source(tile - fy * 4, palette / 16, false, fx, fy, entry & 0x0400 != 0, entry & 0x0800 != 0);
+                        src[sx + i] = if let Some(cell) = hd_cell {
+                            cell | (py as u32) << 3 | (px + i) as u32
+                        } else {
+                            crate::hd::source(tile - fy * 4, palette / 16, false, fx, fy, entry & 0x0400 != 0, entry & 0x0800 != 0)
+                        };
                     }
                     pal16(mem, palette + index as usize)
                 };
@@ -3027,6 +3033,52 @@ fn render_text_bg_hardware(
     render_text_bg_hardware_src(mem, bg, line, out, ex, rw, None);
 }
 
+#[derive(Default)]
+struct HdMapRow<'a> {
+    layers: Vec<&'a crate::hd::MapCells>,
+    origin: (i32, i32),
+}
+
+impl HdMapRow<'_> {
+    fn cell(&self, x: i32, y: i32, entry: u16) -> Option<u32> {
+        self.layers.iter().find_map(|layer| layer.cell(x, y, entry))
+    }
+}
+
+fn hd_map_source(mem: &MemMap, bg: usize) -> HdMapRow<'_> {
+    use crate::hd::MapLayer;
+    let mut row = HdMapRow::default();
+    if mem.hd_map_layers.is_empty() {
+        return row;
+    }
+    let base = if ffta_world_map(mem, bg) {
+        // BG0 uploads relief at 06005000; BG1 uploads land at 06006000.
+        MapLayer::World(1 - bg)
+    } else {
+        let Some(plane) = crate::ffta_stage::layer(mem, bg) else { return row };
+        let back = match mem.ffta_stage.bases[plane] {
+            Some(0x0200_91a0) => 0,
+            Some(0x0200_b1a0) => 1,
+            _ => return row,
+        };
+        let id = u16::from_le_bytes([mem.ewram[0x7f10], mem.ewram[0x7f11]]) as usize;
+        row.origin = mem.ffta_stage.origins[plane].unwrap();
+        MapLayer::Battle(id * 2 + back)
+    };
+    let mut variants: Vec<_> = mem.hd_map_layers.iter().filter(|(key, cells)| {
+        let relevant = match (base, **key) {
+            (MapLayer::Battle(id), MapLayer::Motion(layer, _, _)) => id == layer,
+            (MapLayer::World(0), MapLayer::WorldPatch(_)) => true,
+            _ => false,
+        };
+        relevant && cells.active(&mem.vram)
+    }).collect();
+    variants.sort_unstable_by_key(|(key, _)| **key);
+    row.layers.extend(variants.into_iter().map(|(_, cells)| cells));
+    row.layers.extend(mem.hd_map_layers.get(&base));
+    row
+}
+
 /// `render_text_bg_hardware`, also writing the tile of each opaque pixel into `src`.
 fn render_text_bg_hardware_src(
     mem: &MemMap, bg: usize, line: usize, out: &mut Line, ex: usize, rw: usize, mut src: Option<&mut SrcLine>,
@@ -3036,6 +3088,7 @@ fn render_text_bg_hardware_src(
     let eight_bpp = cnt & 0x80 != 0;
     let screen_base = ((cnt >> 8) & 0x1F) as usize * 0x800;
     let size = (cnt >> 14) & 3;
+    let hd_map = if src.is_some() && !eight_bpp { hd_map_source(mem, bg) } else { HdMapRow::default() };
 
     let hofs = (io16(mem, 0x10 + bg * 4) & 0x1FF) as usize;
     let finite_world = ex>0 && mem.ffta_bg_edge!=FftaBgEdge::Wrap && ffta_world_map(mem,bg);
@@ -3051,7 +3104,7 @@ fn render_text_bg_hardware_src(
             let (ox, oy) = mem.ffta_stage.origins[index].unwrap();
             let base = (mem.ffta_stage.bases[index].unwrap() - 0x02000000) as usize;
             render_host_tile_row(
-                mem, line, out, ex, rw, hofs, vofs, char_base, base, ox, oy, None, src,
+                mem, line, out, ex, rw, hofs, vofs, char_base, base, ox, oy, None, src, Some(&hd_map),
             );
             return;
         }
@@ -3072,6 +3125,7 @@ fn render_text_bg_hardware_src(
                     oy,
                     Some(0),
                     src,
+                    None,
                 );
                 return;
             }
@@ -3090,6 +3144,7 @@ fn render_text_bg_hardware_src(
                 -10000,
                 Some(0),
                 src,
+                None,
             );
             return;
         }
@@ -3196,6 +3251,8 @@ fn render_text_bg_hardware_src(
         let entry_idx = block * 1024 + (ty % 32) * 32 + (tx % 32);
         let entry_off = screen_base + entry_idx * 2;
         let entry = u16::from_le_bytes([mem.vram[entry_off], mem.vram[entry_off + 1]]);
+        let (ox, oy) = hd_map.origin;
+        let hd_cell = hd_map.cell(tx as i32 + ox, ty as i32 + oy, entry);
 
         let tile = (entry & 0x3FF) as usize;
         let hflip = entry & 0x400 != 0;
@@ -3251,7 +3308,11 @@ fn render_text_bg_hardware_src(
                     for i in 0..span {
                         if out[sx + i] != TRANSPARENT {
                             let fx = if hflip { 7 - (px + i) } else { px + i };
-                            src[sx + i] = crate::hd::source(base - fy * 4, pal_base / 16, false, fx, fy, hflip, vflip);
+                            src[sx + i] = if let Some(cell) = hd_cell {
+                                cell | (py as u32) << 3 | (px + i) as u32
+                            } else {
+                                crate::hd::source(base - fy * 4, pal_base / 16, false, fx, fy, hflip, vflip)
+                            };
                         }
                     }
                 }
@@ -3849,7 +3910,7 @@ fn render_row_sprites(
                         let bank = 16 + if eight_bpp { 0 } else { palette };
                         let source = match portrait_piece {
                             Some((id, piece)) => piece.source(id, tu * 8 + fx, v as usize, a1 & 0x1000 != 0),
-                            None => crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize, a1 & 0x1000 != 0, a1 & 0x2000 != 0),
+                            None => mem.hd_sprite_uploads.remap(crate::hd::source(start, bank, eight_bpp, fx, (v % 8) as usize, a1 & 0x1000 != 0, a1 & 0x2000 != 0)),
                         };
                         out[at] = ObjPixel { owner, color, priority, semi: mode == 1, source };
                         any_semi |= mode == 1;
@@ -3942,7 +4003,7 @@ fn render_row_sprites(
                     semi: mode == 1,
                     source: match portrait_piece {
                         Some((id, piece)) => piece.source(id, u as usize, v as usize, a1 & 0x1000 != 0),
-                        None => crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize, !affine && a1 & 0x1000 != 0, !affine && a1 & 0x2000 != 0),
+                        None => mem.hd_sprite_uploads.remap(crate::hd::source(start, bank, eight_bpp, pu as usize, pv as usize, !affine && a1 & 0x1000 != 0, !affine && a1 & 0x2000 != 0)),
                     },
                 };
                 any_semi |= mode == 1;

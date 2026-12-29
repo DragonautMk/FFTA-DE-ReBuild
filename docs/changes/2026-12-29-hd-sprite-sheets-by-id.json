@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-sprite-sheets-by-id",
+  "title": "Replace EUR animated sprite sheets directly by texture ID",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR interpreter and software compositor"
+  ],
+  "changes": [
+    "Load opt-in HD sprite sheets by export ID and resolve their original animation frame DMA uploads to the corresponding atlas cells."
+  ],
+  "validation": [
+    "Managed hd-sprite-by-id-l69qa4wz passed all six HD pack tests. The original EUR snowball replay displayed sheets 0044 and 0048 with distinct replacements, respected mod order, and retained an identical native framebuffer.",
+    "The same validation unit passed the bus regression for identical native tiles, mirroring and invalidation on partial DMA and CPU overwrites."
+  ],
+  "limitations": [
+    "Supports complete original ROM-to-OBJ DMA frame uploads. A restored snapshot needs a new upload before its sheet can be identified. Relocated and alternate upload paths, maps and Windows are unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/sprite_assets.rs",
+    "crates/gba-core/src/save_state.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/hd_template.rs",
+    "crates/recomp/src/main.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

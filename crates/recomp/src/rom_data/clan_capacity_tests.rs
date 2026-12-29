@@ -1365,6 +1365,142 @@ fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
     println!("50-member saves kept live, staged and pre-mission clans apart in all three slots");
 }
 
+#[test]
+#[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
+fn european_owned_fifty_member_save_lifecycle() {
+    use crate::{
+        game_saves::GameSaves,
+        mods,
+        save_mod_owners::Active,
+        save_state::{Slots, PREVIEW_H, PREVIEW_W},
+    };
+    use gba_core::rom_data::clan_fifty_save::CARTRIDGE_BYTES;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset = crate::assets::Dataset::open(Path::new(&dataset_path)).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let manifest = |id, api| {
+        format!("id = {id:?}\nname = {id:?}\nversion = \"1\"\ndescription = \"Save test\"\napi = {api}\n")
+    };
+    for (folder, description, characters) in [
+        ("clan", manifest("clan", 8) + "clan_capacity = 50\n", None),
+        ("aster", manifest("aster", 6), Some(r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#)),
+        ("briar", manifest("briar", 6), Some(r#"{"schema":"ffta-new-characters-1","characters":{"0128":{"key":"briar","template":3,"name":"Briar"}}}"#)),
+    ] {
+        let path = temp.path().join(folder);
+        fs::create_dir_all(path.join("data")).unwrap();
+        fs::write(path.join("mod.toml"), description).unwrap();
+        if let Some(characters) = characters {
+            fs::write(path.join("data/new_characters.json"), characters).unwrap();
+        }
+    }
+    let compile = |order: &[&str]| {
+        let paths: Vec<_> = order.iter().map(|name| temp.path().join(name)).collect();
+        let compiled = mods::compile(&dataset, mods::resolve(&paths).unwrap()).unwrap();
+        Arc::new(AssetPack::decode(&compiled.pack).unwrap())
+    };
+    let pack = compile(&["clan", "aster", "briar"]);
+    let reordered = compile(&["briar", "aster", "clan"]);
+    let missing = compile(&["clan", "aster"]);
+    assert_eq!(pack.character_owners(), reordered.character_owners());
+    fs::write(temp.path().join("briar/mod.toml"), manifest("wrong-owner", 6)).unwrap();
+    let wrong = compile(&["aster", "briar", "clan"]);
+
+    let new_machine = |pack: &Arc<AssetPack>| {
+        let mut machine = Machine::new(rom.clone());
+        machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        machine
+    };
+    let mut machine = new_machine(&pack);
+    let original = temp.path().join("story.sav");
+    let path = mods::routed_save_path(&original, "", 50, true, false);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut saves = GameSaves::new(&path);
+    let backups = saves.prepare_backups(&path).unwrap();
+    let (bytes, session) = backups.start_game(true, Some(CARTRIDGE_BYTES), Active::from_pack(Some(&pack))).unwrap();
+    assert!(bytes.is_none());
+    let mut session = session.unwrap();
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    // Install controlled recruits using the original constructor and an ordinary
+    // clan record layout. The second recruit occupies the last expanded slot.
+    let first = CLAN_UNITS + 6 * SLOT_STRIDE;
+    let last = ROSTER + 49 * SLOT_STRIDE;
+    for (id, unit) in [(95, first), (128, last)] {
+        let mut descriptor = [0; 48];
+        descriptor[0] = id;
+        put(&mut machine, DESC, &descriptor);
+        run_prefix_for(&mut machine, 0x080d_6422, 0x080d_6426, &[(0, unit), (1, DESC), (2, 17)], 750_000);
+        assert_eq!(machine.bus.read8(unit + 4), id);
+    }
+    let check_clan = |machine: &mut Machine| {
+        assert_eq!(call(machine, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+        machine.bus.write8(LOCALE, 0);
+        for (unit, id, entry) in [(first, 95, 107), (last, 128, 140)] {
+            let name = call(machine, 0x0801_6648, [entry, 0, 0], 750_000);
+            assert!(name >= 0x0900_0000);
+            assert_eq!(machine.bus.read8(unit + 4), id);
+            assert_eq!(machine.bus.read32(unit), name);
+        }
+    };
+    machine.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let saved = machine.bus.save_data().unwrap().to_vec();
+    session.write(&saved).unwrap();
+    let mut states = Slots::new(&path, &rom);
+    states.save(&machine, 1, &vec![[0; 4]; PREVIEW_W * PREVIEW_H], false).unwrap();
+    drop(session);
+
+    for (blocked, error) in [(&missing, "is missing"), (&wrong, "active pack assigns")] {
+        let active = Active::from_pack(Some(blocked));
+        let failure = backups.start_game(true, Some(CARTRIDGE_BYTES), active).err().unwrap();
+        assert!(failure.contains(error), "{failure}");
+        assert_eq!(fs::read(&path).unwrap(), saved);
+        assert!(states.load(&mut new_machine(blocked), 1).is_err());
+    }
+    let active = Active::from_pack(Some(&reordered));
+    let (bytes, session) = backups.start_game(true, Some(CARTRIDGE_BYTES), active).unwrap();
+    let mut session = session.unwrap();
+    let mut reopened = new_machine(&reordered);
+    states.load(&mut reopened, 1).unwrap();
+    assert_eq!(reopened.bus.read8(last + 4), 128);
+    let mut reopened = new_machine(&reordered);
+    let clean_boot = reopened.save_state().unwrap();
+    reopened.bus.load_cartridge_save(&bytes.unwrap()).unwrap();
+    boot(&mut reopened);
+    check_clan(&mut reopened);
+
+    saves.copy_current_owned(&reopened, 2, false, &session).unwrap();
+    saves.switch_owned(&mut reopened, &clean_boot, 2, &mut session).unwrap();
+    boot(&mut reopened);
+    check_clan(&mut reopened);
+    saves.switch_owned(&mut reopened, &clean_boot, 1, &mut session).unwrap();
+    boot(&mut reopened);
+    check_clan(&mut reopened);
+    session.restart(&mut reopened, &clean_boot).unwrap();
+    boot(&mut reopened);
+    check_clan(&mut reopened);
+
+    let generation = backups.choices(CARTRIDGE_BYTES)[0].generation.unwrap();
+    let previous_level = reopened.bus.read8(last + 9);
+    reopened.bus.write8(last + 9, previous_level + 1);
+    reopened.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut reopened, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let changed = reopened.bus.save_data().unwrap();
+    assert_ne!(changed, saved);
+    session.write(changed).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), changed);
+    assert_eq!(fs::read(saves.path(2).unwrap()).unwrap(), saved);
+
+    session.restore(&backups, generation, &mut reopened, &clean_boot).unwrap();
+    boot(&mut reopened);
+    check_clan(&mut reopened);
+    assert_eq!(reopened.bus.read8(last + 9), previous_level);
+    assert_eq!(fs::read(&path).unwrap(), saved);
+    assert!(!original.exists());
+}
+
 /// Writes slot 0 with the Flash writer replaced by a failed one after it touched the chip.
 fn machine_write_fails(machine: &mut Machine) {
     machine.cpu.regs[..3].copy_from_slice(&[0, GAME, 0]);

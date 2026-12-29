@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "hd-animated-maps-world-patches-sprite-copies",
+  "title": "Identify additional EUR map and sprite textures",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR interpreter and BIOS HLE"
+  ],
+  "changes": [
+    "Allow direct HD replacements for distinct animated battle map pictures and the Bervenia Palace and Ambervale world map patches.",
+    "Track complete sprite tiles through unambiguous partial DMA, aligned EWRAM staging and emulated BIOS memory copies."
+  ],
+  "validation": [
+    "Managed hd-additional-id-paths-_1m2p0ix passed eight HD pack tests, including the animated frame and both world map unlocks.",
+    "Managed hd-sprite-ambiguous-partial-0nikhkiq passed two core regressions covering DMA, emulated BIOS copies, overwrite invalidation and ambiguous partial copies."
+  ],
+  "limitations": [
+    "Relocated and indistinguishable map pictures, guest BIOS uploads and other untraced copy routines remain open. Alternate sprite paths were exercised in controlled core tests. Native Windows was not tested."
+  ],
+  "files": [
+    "crates/gba-core/src/bus.rs",
+    "crates/gba-core/src/hd.rs",
+    "crates/gba-core/src/hle.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/ppu.rs",
+    "crates/gba-core/src/rom_data/map_motion_assets.rs",
+    "crates/gba-core/src/rom_data/map_picture_assets.rs",
+    "crates/gba-core/src/rom_data/world_map_picture_assets.rs",
+    "crates/recomp/src/hd_pack.rs",
+    "crates/recomp/src/hd_template.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

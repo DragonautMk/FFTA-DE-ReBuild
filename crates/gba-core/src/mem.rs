@@ -293,6 +293,10 @@ pub struct MemMap {
     /// Host-selected portrait IDs for the exact EUR dialogue layout.
     #[serde(skip)]
     pub(crate) hd_portrait_ids: Vec<bool>,
+    #[serde(skip)]
+    pub(crate) hd_sprite_uploads: crate::hd::SpriteUploads,
+    #[serde(skip)]
+    pub(crate) hd_map_layers: std::sync::Arc<crate::hd::MapLayers>,
     /// Beside each source, how a blend or a fade changed the pixel: see `crate::hd::effect`.
     #[serde(skip)]
     pub hd_effects: Vec<u32>,
@@ -381,6 +385,8 @@ impl MemMap {
     pub fn enable_hd(&mut self, on: bool) {
         if !on {
             self.hd_portrait_ids.clear();
+            self.hd_sprite_uploads = Default::default();
+            self.hd_map_layers = Default::default();
         }
         self.hd_sources = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
         self.hd_effects = if on { vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT] } else { Vec::new() };
@@ -402,6 +408,24 @@ impl MemMap {
                 *enabled = true;
             }
         }
+        true
+    }
+
+    pub fn set_hd_sprite_frames(&mut self, frames: std::sync::Arc<crate::hd::SpriteFrames>) -> bool {
+        if !frames.is_empty() && crate::ffta_rom::digest(&self.rom) != crate::ffta_rom::EUROPE_SHA256 {
+            self.hd_sprite_uploads = Default::default();
+            return false;
+        }
+        self.hd_sprite_uploads.reset(frames);
+        true
+    }
+
+    pub fn set_hd_map_layers(&mut self, layers: std::sync::Arc<crate::hd::MapLayers>) -> bool {
+        if !layers.is_empty() && crate::ffta_rom::digest(&self.rom) != crate::ffta_rom::EUROPE_SHA256 {
+            self.hd_map_layers = Default::default();
+            return false;
+        }
+        self.hd_map_layers = layers;
         true
     }
 
@@ -484,6 +508,8 @@ impl MemMap {
             zoom_hd_scratch: Vec::new(),
             hd_sources: Vec::new(),
             hd_portrait_ids: Vec::new(),
+            hd_sprite_uploads: Default::default(),
+            hd_map_layers: Default::default(),
             hd_effects: Vec::new(),
             hd_below: Vec::new(),
             ffta_dialogue: Default::default(),
@@ -1266,6 +1292,7 @@ impl MemMap {
             }
         }
 
+        self.hd_sprite_uploads.record(sprite_transfer.0, sprite_transfer.1, count * unit, src_adj, dst_adj);
         self.dma[i].cur_src = src;
         self.ffta_movement.observe_dma(
             sprite_transfer.0,
@@ -1603,6 +1630,10 @@ impl MemMap {
 }
 
 impl Bus for MemMap {
+    fn observe_bios_copy(&mut self, source: u32, destination: u32, bytes: u32) {
+        self.hd_sprite_uploads.record(source, destination, bytes, 0, 0);
+    }
+
     fn decoded_base_palette(&self, source: u32) -> Option<crate::rom_data::PaletteRead> {
         self.rom_resources.as_ref()?.decoded_palette(source)
     }
@@ -1707,6 +1738,7 @@ impl Bus for MemMap {
             0x02 => {
                 let offset = self.ewram_byte_offset(addr);
                 self.ewram[offset] = value;
+                self.hd_sprite_uploads.clear_staged(offset, 1);
             }
             0x03 => self.iwram[(addr & 0x7FFF) as usize] = value,
             0x04 => {
@@ -1938,6 +1970,7 @@ impl Bus for MemMap {
             0x02 => {
                 if let Some(off) = self.ewram_offset(addr, 2) {
                     self.ewram[off..off + 2].copy_from_slice(&value.to_le_bytes());
+                    self.hd_sprite_uploads.clear_staged(off, 2);
                 } else {
                     self.write8(addr, value as u8);
                     self.write8(addr.wrapping_add(1), (value >> 8) as u8);
@@ -1959,6 +1992,7 @@ impl Bus for MemMap {
             0x06 => {
                 let idx = Self::vram_index(addr & !1);
                 self.vram[idx..idx + 2].copy_from_slice(&value.to_le_bytes());
+                self.hd_sprite_uploads.clear(idx);
             }
             0x07 => {
                 let base = (addr & 0x3FE) as usize;
@@ -1982,6 +2016,7 @@ impl Bus for MemMap {
             0x02 => {
                 if let Some(off) = self.ewram_offset(a, 4) {
                     self.ewram[off..off + 4].copy_from_slice(&value.to_le_bytes());
+                    self.hd_sprite_uploads.clear_staged(off, 4);
                     if a == clan_save_assets::FIFTY_REQUEST && off >= STOCK_EWRAM_BYTES {
                         crate::rom_data::clan_fifty_save::serve_request(self, value);
                     }
@@ -2010,6 +2045,10 @@ impl Bus for MemMap {
                 let i0 = Self::vram_index(a);
                 if Self::vram_index(a.wrapping_add(2)) == i0 + 2 {
                     self.vram[i0..i0 + 4].copy_from_slice(&value.to_le_bytes());
+                    self.hd_sprite_uploads.clear(i0);
+                    if i0 & 31 == 30 {
+                        self.hd_sprite_uploads.clear(i0 + 2);
+                    }
                     return;
                 }
             }
@@ -2399,6 +2438,82 @@ mod tests {
         assert_eq!(mem.read32(0x0300_0004), 0x5566_7788);
         // Channel disabled itself.
         assert_eq!(mem.read8(0x0400_00DF) & 0x80, 0);
+    }
+
+    #[test]
+    fn hd_sprite_uploads_distinguish_identical_tiles_and_clear_on_overwrite() {
+        use crate::hd::{source, HdTiles, Resolver};
+
+        let mut mem = MemMap::new(vec![0x11; 64]);
+        let mut tiles = HdTiles::default();
+        tiles.add_sprite_frame(0x0800_0000, 3, 1).unwrap();
+        tiles.add_sprite_frame(0x0800_0020, 4, 1).unwrap();
+        mem.hd_sprite_uploads.reset(tiles.sprite_frames());
+        let dma = |mem: &mut MemMap, src, dst, words| {
+            mem.write32(0x0400_00d4, src);
+            mem.write32(0x0400_00d8, dst);
+            mem.write16(0x0400_00dc, words);
+            mem.write16(0x0400_00de, 0x8400);
+        };
+        dma(&mut mem, 0x0800_0000, 0x0601_0000, 8);
+        dma(&mut mem, 0x0800_0020, 0x0601_0020, 8);
+        assert_eq!(&mem.vram[0x10000..0x10020], &mem.vram[0x10020..0x10040]);
+        let a = source(0x10000, 16, false, 1, 2, true, true);
+        let b = source(0x10020, 17, false, 1, 2, false, false);
+        let sources = [mem.hd_sprite_uploads.remap(a), mem.hd_sprite_uploads.remap(b)];
+        assert_eq!(sources.map(|source| tiles.sprite_id(source)), [Some(3), Some(4)]);
+        let mut out = Vec::new();
+        Resolver::default().resolve(&tiles, &mem.vram, &mem.palette, &sources, &mut out);
+        assert_eq!(out[0] >> crate::hd::MIRROR_SHIFT & 3, 3);
+        mem.write16(0x0601_0002, 0x1111);
+        assert_eq!(mem.hd_sprite_uploads.remap(a), a);
+        dma(&mut mem, 0x0800_0020, 0x0601_0020, 4);
+        assert_eq!(mem.hd_sprite_uploads.remap(b), b);
+        dma(&mut mem, 0x0800_0000, 0x0601_0000, 8);
+        dma(&mut mem, 0x0800_0020, 0x0601_0020, 8);
+        mem.write32(0x0601_001e, 0x1111_1111);
+        assert_eq!(mem.hd_sprite_uploads.remap(a), a);
+        assert_eq!(mem.hd_sprite_uploads.remap(b), b);
+    }
+
+    #[test]
+    fn hd_sprite_uploads_survive_staging_and_split_dma() {
+        use crate::hd::{source, HdTiles};
+        let mut mem = MemMap::new(vec![0x11; 64]);
+        let mut tiles = HdTiles::default();
+        tiles.add_sprite_frame(0x0800_0000, 3, 2).unwrap();
+        mem.hd_sprite_uploads.reset(tiles.sprite_frames());
+        let dma = |mem: &mut MemMap, src, dst| {
+            mem.write32(0x0400_00d4, src);
+            mem.write32(0x0400_00d8, dst);
+            mem.write16(0x0400_00dc, 8);
+            mem.write16(0x0400_00de, 0x8400);
+        };
+        dma(&mut mem, 0x0800_0000, 0x0200_0000);
+        dma(&mut mem, 0x0800_0020, 0x0200_0020);
+        dma(&mut mem, 0x0200_0020, 0x0601_0000);
+        let pixel = source(0x10000, 16, false, 1, 2, false, false);
+        let resolved = mem.hd_sprite_uploads.remap(pixel);
+        assert_eq!(tiles.sprite_id(resolved), Some(3));
+        assert_eq!((resolved >> crate::hd::CELL_SHIFT) & 0x3f_ffff, 1);
+        mem.write16(0x0200_0020, 0x1111);
+        dma(&mut mem, 0x0200_0020, 0x0601_0000);
+        assert_eq!(mem.hd_sprite_uploads.remap(pixel), pixel);
+
+        let mut cpu = crate::cpu::Cpu::new();
+        cpu.regs[..3].copy_from_slice(&[0x0800_0020, 0x0200_0020, 8]);
+        assert!(crate::hle::bios_call(&mut cpu, &mut mem, 0x0c));
+        cpu.regs[..3].copy_from_slice(&[0x0200_0020, 0x0601_0000, 16]);
+        assert!(crate::hle::bios_call(&mut cpu, &mut mem, 0x0b));
+        assert_eq!(mem.hd_sprite_uploads.remap(pixel), resolved);
+        cpu.regs[2] |= 1 << 24;
+        assert!(crate::hle::bios_call(&mut cpu, &mut mem, 0x0b));
+        assert_eq!(mem.hd_sprite_uploads.remap(pixel), pixel);
+
+        tiles.add_sprite_frame(0x0800_0020, 4, 2).unwrap();
+        mem.hd_sprite_uploads.reset(tiles.sprite_frames());
+        dma(&mut mem, 0x0800_0020, 0x0601_0000);
+        assert_eq!(mem.hd_sprite_uploads.remap(pixel), pixel);
     }
 
     #[test]

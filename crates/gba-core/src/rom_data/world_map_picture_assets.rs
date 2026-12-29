@@ -17,6 +17,7 @@ const STRIDE: usize = 32;
 const LAYER_SQUARES: usize = STRIDE * 64;
 const WIDE: usize = 30;
 const HIGH: usize = 44;
+pub const HD_SIZE: (usize, usize) = (WIDE * SQUARE, HIGH * SQUARE);
 /// Palettes of the map for LCD A, LCD B and TV.
 const PALETTES: [u32; 3] = [0xb5_37a8, 0xb5_3fa8, 0xb5_3ba8];
 const BANKS: usize = 3;
@@ -32,6 +33,7 @@ struct Patch {
     name: &'static str,
     source: u32,
     wide: usize,
+    origin: (usize, usize),
     squares: &'static [u16],
 }
 const PATCHES: [Patch; 2] = [
@@ -40,6 +42,7 @@ const PATCHES: [Patch; 2] = [
         name: "bervenia_palace",
         source: 0xb5_36b8,
         wide: 10,
+        origin: (4, 18),
         squares: &[
             356, 357, 358, 545, 577, 1601, 549, 361, 362, 363, 4662, 546, 547, 548, 579, 580, 550, 551, 2331, 4662, 576, 283, 384, 385,
             386, 387, 388, 389, 2327, 573,
@@ -50,6 +53,7 @@ const PATCHES: [Patch; 2] = [
         name: "ambervale",
         source: 0xb5_36f4,
         wide: 4,
+        origin: (24, 8),
         squares: &[4662, 4662, 577, 578, 4662, 4662, 575, 580, 4662, 279, 287, 4662, 405, 283, 4662, 4662],
     },
 ];
@@ -132,6 +136,23 @@ pub fn files() -> impl Iterator<Item = String> {
 }
 
 impl Pictures {
+    pub fn hd_patch(index: usize) -> Option<(usize, usize, Vec<Option<u16>>, crate::hd::MapGuard)> {
+        let patch = PATCHES.get(index)?;
+        let (x, y) = patch.origin;
+        let entries = patch.squares.iter().map(|&entry| (number(entry) != 0).then_some(entry)).collect();
+        let guard = crate::hd::MapGuard::WorldPatch { x, y, entries: patch.squares.to_vec() };
+        Some((patch.wide * SQUARE, patch.squares.len() / patch.wide * SQUARE, entries, guard))
+    }
+
+    /// The land and relief layers in export order. Story patches have separate images.
+    pub fn hd_layer(&self, index: usize) -> Option<Vec<Option<u16>>> {
+        let sheet = self.sheets.get(index).filter(|_| index < LAYERS.len())?;
+        Some(sheet.shown().map(|(_, _, at)| {
+            let entry = sheet.squares[at];
+            (number(entry) != 0).then_some(entry)
+        }).collect())
+    }
+
     /// The unpacked tiles, relief and land, in the order in which the game loads them.
     pub fn new([tiles, relief, land]: [&[u8]; 3], byte: impl Fn(u32) -> Option<u8>) -> Result<Self, String> {
         let wrong = || "The dataset has another world map; extract the European ROM again".to_string();

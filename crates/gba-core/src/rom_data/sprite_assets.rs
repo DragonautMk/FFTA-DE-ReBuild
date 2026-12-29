@@ -41,6 +41,19 @@ const TILE_BYTES: usize = 32;
 /// Sheets by sprite number.
 pub type Sheets = BTreeMap<usize, Image>;
 
+pub struct SheetLayout {
+    pub width: usize,
+    pub height: usize,
+    pub frames: Vec<SheetFrame>,
+}
+
+pub struct SheetFrame {
+    /// Guest ROM address of this frame's raw 4bpp tile stream.
+    pub source: u32,
+    /// Top-left pixel of each tile on the exported sheet, in DMA order.
+    pub tiles: Vec<(usize, usize)>,
+}
+
 /// The bytes of the sprite archive, joined from the resources of a dataset.
 pub struct Source(Vec<(u32, Vec<u8>)>);
 impl Source {
@@ -321,6 +334,17 @@ impl Sprites {
     /// Width and height of the frames on a sheet.
     pub fn frame_size(&self, id: usize) -> Option<(usize, usize)> {
         self.sprites.get(id).filter(|sprite| !sprite.frames.is_empty()).map(|sprite| (sprite.width, sprite.height))
+    }
+
+    pub fn sheet_layout(&self, id: usize) -> Option<SheetLayout> {
+        let sprite = self.sprites.get(id).filter(|sprite| !sprite.frames.is_empty())?;
+        let (width, height) = sprite.size();
+        let frames = sprite.frames.iter().enumerate().map(|(index, frame)| SheetFrame {
+            source: GUEST_ROM + frame.offset,
+            tiles: sprite.sheet_places(index).step_by(64)
+                .map(|pixel| (pixel % width, pixel / width)).collect(),
+        }).collect();
+        Some(SheetLayout { width, height, frames })
     }
 
     fn colors(&self, sprite: &Sprite) -> Vec<[u8; 3]> {

@@ -1732,6 +1732,54 @@ the portrait's existing sprite pieces. For two mods that replace the same ID,
 the later mod in the resolved order wins. Other HD images can use the regular
 tile-matching paths described above.
 
+### Replace a sprite sheet by ID
+
+On the exact European ROM, save a redrawn sheet as
+`hd/by-id/sprites/0044.png` for `graphics/sprites/0044.png`. Use the exported
+sheet's frame order and full canvas, uniformly scaled from 1× to 8×.
+The snowball scene uses sheet `0044` for Marche (512×160 at 1×) and
+`0048` for Ritz (384×120 at 1×). Other outfits and scenes can use different
+sheets. See `data/sprites.json` for the IDs and their uses.
+
+The renderer identifies a frame from its original ROM tile data. It supports
+whole or split copies of complete tiles through DMA or the emulated BIOS
+`CpuSet` and `CpuFastSet`, including staging in external work RAM (EWRAM)
+before the upload to OBJ VRAM. A write to a staged
+tile clears its recorded identity. The replacement needs no `.native.png`
+and works across palettes.
+The original visible sprite pixels define its footprint. Shared animation
+frames use their exporting sheet's ID. When two mods replace the same sheet,
+the later mod in the resolved order wins. After loading a snapshot, the HD
+sheet takes effect when the game next uploads a recognized frame.
+The tracker also recognizes complete tiles in unambiguous partial DMA copies,
+aligned copies through EWRAM, and forward copy-mode transfers through emulated
+BIOS `CpuSet` and `CpuFastSet`. A write over a tracked tile clears its ID.
+
+### Replace a map layer by ID
+
+On the exact European ROM, put the redrawn battle layers in
+`hd/by-id/maps/0000_front.png` and `hd/by-id/maps/0000_back.png` for map
+`0000`. Use the 512×512 exported layer as the canvas. For the world map, use
+`hd/by-id/world_map/land.png` and `hd/by-id/world_map/relief.png` with the
+exported 240×352 canvas. Each PNG can use a uniform integer scale from 1× to
+8×. You can replace one layer on its own. The later mod in the resolved
+order wins for each layer.
+
+The renderer uses the map ID, layer and position to choose the replacement
+across palettes. The PNG needs no `.native.png`. Transparent parts show
+the game artwork, and each replacement stays within the layer's visible
+pixels.
+
+An animated picture uses its exported frame filename, for example
+`hd/by-id/maps/0004_back_a2.png`. Use the 512×512 frame canvas. For picture
+1, use `0004_back_a1.png` with the base layer as a reference. Only the
+selected animation's squares are replaced. The renderer requires a complete,
+distinct native upload for that animation picture.
+
+The world map also accepts `hd/by-id/world_map/bervenia_palace.png` (80×24
+at 1×) and `hd/by-id/world_map/ambervale.png` (32×32 at 1×). Each patch
+takes effect when the game writes its unlock rectangle to the land layer.
+
 ### Identify a texture by screen position
 
 Take the coordinates of a pixel in the native `--out` screenshot and replay
