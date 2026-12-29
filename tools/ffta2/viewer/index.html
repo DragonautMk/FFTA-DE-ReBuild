@@ -513,7 +513,8 @@ function otherGroups(o) {
 
 const talentChange = (r, t) => r[t + '_value'] ? `${({ set: '=', add: '+', subtract: '-' })[r[t + '_change']] || r[t + '_change']}${r[t + '_value']}` : '';
 const OTHER_COLUMNS = {
-  laws: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'battles', label: 'battles', get: r => r.battles.length },
+  laws: [{ key: '#', label: '#' }, { key: 'name', label: 'name' }, { key: 'checked', label: 'checked', title: 'checked', get: r => r.checked || '' },
+    { key: 'breaks_when', label: 'breaks when', title: 'breaks_when', get: r => r.breaks_when || '' }, { key: 'battles', label: 'battles', get: r => r.battles.length },
     { key: 'missions', label: 'missions', get: (r, n, e, v) => v.lawMissions(r).length }],
   bazaar: [{ key: '#', label: '#' }, { key: 'name', label: 'item' }, { key: 'grade', label: 'grade', get: r => r.grade || '' },
     { key: 'group', label: 'group', get: (r, n, e, v) => r.group === undefined ? '' : noCodes(v.others.bazaar.groups[pad4(r.group)].name) },
@@ -1347,7 +1348,9 @@ class Pane {
     const block = (title, intro, head, rows) => `<details class="commands"><summary>${esc(title)}</summary><p class="k">${intro}</p>`
       + `<table class="units"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></details>`;
     let html = '';
-    if (this.kind === 'laws' && o.laws) html = block('Items for keeping the laws', 'Each quest finished without breaking a law raises a streak (up to 3); that many of these items are given, slot 1 to 3. The first 10, 20, 30, 40 or 50 entries are used as the story goes on (story points above 200, 400, 680, 1030), in order, then at random (sysdata 45).',
+    if (this.kind === 'laws' && o.laws && o.laws.rules) html = `<p class="k">The rules (checked, breaks_when) were read by hand from ${esc(o.laws.rules.program)} of the European ROM; `
+      + (o.laws.rules.same_program_in_this_rom ? 'this ROM has the same program.' : '<b>this ROM has another program: the rules may differ.</b>') + '</p>';
+    if (this.kind === 'laws' && o.laws) html += block('Items for keeping the laws', 'Each quest finished without breaking a law raises a streak (up to 3); that many of these items are given, slot 1 to 3. The first 10, 20, 30, 40 or 50 entries are used as the story goes on (story points above 200, 400, 680, 1030), in order, then at random (sysdata 45).',
       ['#', 'slot 1', 'slot 2', 'slot 3'], byNumber(o.laws.bonus_items).map(n => [Number(n), ...o.laws.bonus_items[n].items.map(item)]));
     if (this.kind === 'areas' && o.auction) {
       const a = o.auction;

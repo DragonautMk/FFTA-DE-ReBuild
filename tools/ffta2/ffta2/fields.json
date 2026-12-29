@@ -174,7 +174,9 @@
   },
   "laws": {
     "seen_flag": "Sure: set when a battle with this law starts (decomp: 0x654 + law).",
-    "battles": "Not in the ROM: the battles with this law, gathered by the reader. What a law forbids is checked by the battle program battle/low/low000.sbn, which is not read."
+    "battles": "Not in the ROM: the battles with this law, gathered by the reader. What a law forbids is checked by the battle program battle/low/low000.sbn, which is not read.",
+    "checked": "Sure: when the law program (battle/low/low000.sbn) tests the law: effect (each effect that lands, and knockbacks), turn_end, opportunity_command, reaction, knockback or miss.",
+    "breaks_when": "Sure: what breaks the law, read by hand from low000.sbn of the European ROM (laws.json `rules` tells whether this ROM has the same program). It can differ from the description: e.g. Harming Males is any target that is not female."
   },
   "bazaar": {
     "ingredients": "Sure: the loot needed, all of them; making the recipe puts the item on sale and takes one of each.",
@@ -257,6 +259,7 @@
     "pose": "Sure: the unit's pose (an action of its sprite); 65535 none.",
     "speed": "Sure: the speed of the unit's animation: 1 Haste, 2 Slow.",
     "timed": "Likely: a status that lasts a number of turns.",
-    "counter": "Sure: the unit's counter (0 to 23) that counts the status down; 255 none."
+    "counter": "Sure: the unit's counter (0 to 23) that counts the status down; 255 none.",
+    "harmful": "Sure: pair 75 of the effect in sysdata 20: the effect harms its target; the law program tests it for the Harming laws and Back Attack."
   }
 }

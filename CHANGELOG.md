@@ -9,6 +9,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-29 — FFTA2 tools: laws, bazaar, auctions, rumors and notices, clan, world map and statuses ([record](docs/changes/2026-12-29-ffta2-others-laws-bazaar-auctions.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: map panel terrain ([record](docs/changes/2026-12-29-ffta2-map-terrain.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: battle maps linked to locations ([record](docs/changes/2026-12-29-ffta2-location-maps.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — FFTA2 tools: what breaks each law ([record](docs/changes/2026-12-29-ffta2-law-rules.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — FFTA2 tools: most open fields named after the decompilation; event command reference ([record](docs/changes/2026-12-29-ffta2-decomp-names-command-reference.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 viewer: rows of the tables can be selected again ([record](docs/changes/2026-12-28-ffta2-viewer-row-select.json), [details](docs/changelog/2026-12.md))
 - 2026-12-28 — FFTA2 viewer: show portrait 0 in the Jobs table ([record](docs/changes/2026-12-28-ffta2-viewer-portrait-zero.json), [details](docs/changelog/2026-12.md))

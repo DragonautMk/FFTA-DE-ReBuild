@@ -408,6 +408,8 @@ def read_others(rom, out, log):
     lossless = laws.pack_bonus_items(bonus) == sysdata[laws.BONUS_FILE]
     write_json(out / 'data' / 'laws.json', {
         'schema': 'ffta2-laws-1', 'names': 'text/<lang>/strings/14.json', 'descriptions': 'text/<lang>/strings/42.json',
+        'rules': {'program': laws.LOW_PROGRAM, 'read_from_sha1': laws.LOW_PROGRAM_SHA1,
+                  'same_program_in_this_rom': laws.rules_match(rom.archive.get(laws.LOW_PROGRAM))},
         'laws': {'%04d' % n: v for n, v in found_laws.items()},
         'bonus_items': {'%02d' % n: v for n, v in bonus.items()}})
 
@@ -521,7 +523,7 @@ def read_others(rom, out, log):
     write_json(out / 'data' / 'statuses.json', {
         'schema': 'ffta2-statuses-1', 'names': 'text/<lang>/strings/12.json',
         'statuses': {'%04d' % n: v for n, v in found_statuses.items()},
-        'effects': {'%04d' % n: v for n, v in effects.items()}, 'reactions': {'%04d' % n: v for n, v in reactions.items()}})
+        'effects': {'%04d' % n: dict(v, harmful=statuses.HARMFUL in v['works_on']) for n, v in effects.items()}, 'reactions': {'%04d' % n: v for n, v in reactions.items()}})
     counts = {'laws': len(found_laws), 'recipes': len(recipes), 'bazaar_groups': len(groups),
               'auction_houses': sum(1 for h in auctions['houses'].values() if h['area']),
               'rumors': len(rumors), 'notices': len(found_notices), 'privileges': len(privileges), 'titles': len(titles),

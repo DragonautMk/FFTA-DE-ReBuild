@@ -229,8 +229,15 @@ keep everything else so that nothing is lost:
   names.
 - **Others** (read after itsporkchopper's FFTA2 decompilation; every table is written back and compared):
   - **Laws.** There is no table of laws: a battle's `law` names one (`strings/14`, described by `strings/42`); what
-    it forbids is checked by the battle program `battle/low/low000.sbn`, not read yet. Sysdata 45 holds the
-    items given for finishing quests without breaking a law (a streak of up to three).
+    it forbids is checked by the battle program `battle/low/low000.sbn`, which holds code and no tables. Its
+    rules were read by hand with the decompilation's ScriptVm tools and are in `ffta2/laws.py` (`RULES`):
+    each law's `checked` (when the program runs: after each effect that lands, at the end of a turn, on an
+    opportunity command, a reaction, a knockback or a miss) and `breaks_when`. `laws.json` `rules` says whether
+    the ROM has the same program (SHA-1). Some rules differ from the descriptions: Harming Males is any target
+    that is not female (monsters without a gender too), Attack only counts when no MP was paid, Items are
+    abilities 1 to 38, Targeting an Area is any ability with `area` above 1. "Harms" is pair 75 of the effect
+    in sysdata 20 (`statuses.json` `harmful`). Sysdata 45 holds the items given for finishing quests without
+    breaking a law (a streak of up to three).
   - **Bazaar.** 355 recipes (sysdata 26): up to three kinds of loot make an item buyable; 106 groups (sysdata 25,
     named by `strings/24`) are the rows of the bazaar with their recipes and grades E to A. All 355 agree with
     Devin Morgan's FAQ.
@@ -417,8 +424,8 @@ through a local web server, or for `file://` addresses when started with `--allo
 - **Quest links:** story points set by scenes that no mission names (74 of the FAQ's prerequisites); following
   scene transitions would find them.
 - **Not read yet:** sysdata 22 (a table of item pairs, likely the cut Mix), 23, 37 (a dispatch score per unit
-  name) and 38 to 43 (older copies of 10 to 15); what each law forbids (battle program low000.sbn); battle
-  scripts and AI programs, music; the map sections TEX, PLTT, BACK (weather and backdrop) and CLIP and the FX
+  name) and 38 to 43 (older copies of 10 to 15); the battle programs other than the laws' (calc, process, AI)
+  as data, music; the map sections TEX, PLTT, BACK (weather and backdrop) and CLIP and the FX
   pieces.
 
 ## Credits

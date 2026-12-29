@@ -19,6 +19,7 @@ BITS_FILE, STATUS_FILE = 20, 21
 NAME_TABLE = 12
 EFFECTS, FIRST_REACTION = 180, 822
 PAIRS = 80
+HARMFUL = 75  # pair 75 of an effect: it harms the target (the law program's test, e.g. Harming Humes)
 
 
 def read_statuses(data, names=()):

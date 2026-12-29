@@ -584,6 +584,9 @@ class OthersTest(unittest.TestCase):
         bonus = struct.pack('<4H', 1, 2, 412, 0)
         self.assertEqual(laws.pack_bonus_items(laws.read_bonus_items(bonus)), bonus)
         self.assertEqual(laws.read_laws(['-', 'Fire'], {7: {'law': 1}})[1]['battles'], [7])
+        self.assertEqual(laws.read_laws(['-', 'Fire'], {})[1]['checked'], 'effect')
+        self.assertEqual(sorted(laws.RULES), list(range(1, 72)))
+        self.assertFalse(laws.rules_match(b'other'))
         area = bytes([0, 1, 2, 30, 1, 1, 0, 0]) * 2
         node = bytearray(24 * 3)
         struct.pack_into('<BBBBBBHHBB', node, 24, 0, 0, 0, 1, 10, 0, 130, 0, 0, 11)
