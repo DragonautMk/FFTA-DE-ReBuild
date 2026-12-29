@@ -5,6 +5,8 @@ Unreleased development changes since 1.4.0 (2026-12-21), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-29 — Build and validate the 1.5.0 release candidate ([record](docs/changes/2026-12-29-verify-release-1-5-0-candidate.json), [details](docs/changelog/2026-12.md))
+- 2026-12-29 — Validate authored character fields in the mod compiler ([record](docs/changes/2026-12-29-validate-authored-character-published-fields.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Exclude local FFTA2 data from source uploads ([record](docs/changes/2026-12-29-source-package-tracked-files.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Identify HD texture IDs from a rendered pixel ([record](docs/changes/2026-12-29-hd-texture-identification.json), [details](docs/changelog/2026-12.md))
 - 2026-12-29 — Replace EUR animated sprite sheets directly by texture ID ([record](docs/changes/2026-12-29-hd-sprite-sheets-by-id.json), [details](docs/changelog/2026-12.md))

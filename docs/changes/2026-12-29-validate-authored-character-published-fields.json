@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "validate-authored-character-published-fields",
+  "title": "Validate authored character fields in the mod compiler",
+  "kind": "fixed",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Check the existing API 6 authored character names in recomp against its own JSON types and parser. Keep the existing published names fixture and the core asset checks."
+  ],
+  "validation": [
+    "Rust CI run 52529145942 failed because the core test was checking fields owned by recomp. The managed release150-published-names-17ofgpna unit passes the core test and six frontend tests after the split."
+  ],
+  "limitations": [],
+  "files": [
+    "crates/gba-core/src/rom_data/published_names.rs",
+    "crates/recomp/src/asset_files.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md"
+  ]
+}

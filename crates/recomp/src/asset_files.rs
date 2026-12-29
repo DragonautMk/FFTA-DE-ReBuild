@@ -1049,6 +1049,42 @@ pub(crate) fn read_new_characters(bytes: &[u8]) -> Result<crate::new_characters:
     read_sections::<crate::new_characters::File>(bytes, crate::new_characters::SCHEMA)?.definitions()
 }
 
+#[test]
+fn published_new_character_fields_match_the_authoring_parser() {
+    use crate::new_characters::{Definition, File, FIRST, SCHEMA};
+    use std::collections::BTreeSet;
+
+    fn fields<T: DeserializeOwned>(group: &str) -> impl Iterator<Item = String> {
+        let error = serde_json::from_str::<T>(r#"{"?":0}"#).err()
+            .expect("the authoring parser rejects unknown fields").to_string();
+        let fields: Vec<_> = error.split('`').skip(3).step_by(2)
+            .map(|name| format!("{group}: {name}")).collect();
+        assert!(!fields.is_empty(), "{group}: {error}");
+        fields.into_iter()
+    }
+
+    let expected: BTreeSet<_> = include_str!("../fixtures/assets/published_names.txt")
+        .lines()
+        .filter(|line| line.starts_with("new character: ") || line.starts_with("new characters file: "))
+        .map(str::to_owned)
+        .collect();
+    let current: BTreeSet<_> = fields::<File>("new characters file")
+        .chain(fields::<Definition>("new character"))
+        .chain(std::iter::once("new characters file: schema".into()))
+        .collect();
+    assert_eq!(current, expected);
+
+    let id = format!("{FIRST:04}");
+    let bytes = serde_json::to_vec(&serde_json::json!({
+        "schema": SCHEMA,
+        "characters": { (id): {
+            "key": "aster", "owner": "example", "template": 2, "name": "Aster", "fields": {}
+        }}
+    })).unwrap();
+    let definitions = read_new_characters(&bytes).unwrap();
+    assert_eq!(definitions[&FIRST].owner.as_deref(), Some("example"));
+}
+
 fn read_maps_file(bytes: &[u8]) -> Result<MapEdits, String> {
     let file: MapsFile = read_json(bytes)?;
     if file.schema != map_assets::SCHEMA {

@@ -133,7 +133,11 @@ fn published_names_keep_their_meaning() {
     if std::env::var_os("FFTA_WRITE_NAMES").is_some() {
         std::fs::write(std::env::var_os("FFTA_WRITE_NAMES").unwrap(), current.join("\n") + "\n").unwrap();
     }
-    let published: BTreeSet<&str> = LIST.lines().filter(|line| !line.is_empty() && !line.starts_with(['#', '['])).collect();
+    // recomp validates these groups against its own authoring parser.
+    let published: BTreeSet<&str> = LIST.lines()
+        .filter(|line| !line.is_empty() && !line.starts_with(['#', '[']))
+        .filter(|line| !line.starts_with("new character: ") && !line.starts_with("new characters file: "))
+        .collect();
     let current: BTreeSet<&str> = current.iter().map(String::as_str).collect();
     let lost: Vec<_> = published.difference(&current).collect();
     assert!(lost.is_empty(), "mods already use these names. Keep the old name working, or give the file a new schema and a converter:\n{lost:#?}");

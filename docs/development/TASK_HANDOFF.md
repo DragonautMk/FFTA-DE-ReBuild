@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: RELEASE-150-PR5 partial. FFTA-DE-ReBuild PR 5 e78caf13 integrated with decomp.
-- Last verified result: generated changelogs reconciled; actual merge passes 46 focused tests. Earlier integrated suite, Chrome and source ZIP also passed.
-- Remaining work: remote CI and final release packages.
-- Errors or blockers: last GitHub CI showed action_required. Publication pending.
-- Next action: build from the decomp merge commit and verify the 1.5 packages.
-- References: RELEASE_WORKFLOW.md; PR 5; managed release150-pr5-* units. CHAR-SAVE-FIFTY-RELEASE remains partial.
+- Task: RELEASE-150-PR5 partial. Synchronized commit 82d7b281.
+- Last verified result: local desktop/Wine HD, installer, Android and ZIP checks PASS.
+- Remaining work: close Rust CI failure, pin the accepted commit, verify final packages and draft.
+- Errors or blockers: core published names test includes recomp-only character schema fields.
+- Next action: test both sides of the schema guard and recheck CI.
+- References: Rust CI 52529145942; RELEASE_WORKFLOW.md. CHAR-SAVE-FIFTY-RELEASE remains partial.
