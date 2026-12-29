@@ -1137,12 +1137,23 @@ fn character_declarations_and_references_require_the_new_api() {
         ("data/battles.json", r#"{"schema":"ffta-battles-1","battles":{"0001":{"units":{"01":{"character":"owner:aster"}}}}}"#),
     ]);
     assert!(check_new(old.path()).err().unwrap().contains("needs mod API 6"));
-    for (id, name) in [("0094", "Aster"), ("0129", "Aster"), ("0095", "{bad}")] {
+    for (id, name) in [("0094", "Aster"), ("0190", "Aster"), ("0095", "{bad}")] {
         let bytes = serde_json::json!({
             "schema": new_characters::SCHEMA,
             "characters": { (id): { "key": "aster", "template": 2, "name": name } }
         });
         assert!(asset_files::read_new_characters(&serde_json::to_vec(&bytes).unwrap()).is_err());
+    }
+    let high_id = r#"{"schema":"ffta-new-characters-1","characters":{"0189":{"key":"aster","template":2,"name":"Aster"}}}"#;
+    for (api, allowed) in [("10", false), ("11", true)] {
+        let manifest = format!("id = \"expanded\"\napi = {api}");
+        let folder = folders(&[("mod.toml", &manifest), (new_characters::FILE, high_id)]);
+        let result = check_new(folder.path());
+        if allowed {
+            assert!(result.is_ok(), "{:?}", result.err());
+        } else {
+            assert!(result.err().unwrap().contains("0189: this character ID needs mod API 11"));
+        }
     }
 }
 
@@ -1209,8 +1220,8 @@ fn qualified_recruits_compile_only_with_selected_dependency_characters() {
     use gba_core::{asset_pack::AssetPack, rom_data::recruit_assets};
     let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
     let folder = folders(&[
-        ("owner/mod.toml", "id = \"owner\"\napi = 6"),
-        ("owner/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("owner/mod.toml", "id = \"owner\"\napi = 11"),
+        ("owner/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0189":{"key":"aster","template":2,"name":"Aster"}}}"#),
         ("offer/mod.toml", "id = \"offer\"\napi = 9\nrequires = [\"owner\"]"),
         ("offer/data/recruits.json", AUTHORED_RECRUIT),
         ("unrelated/mod.toml", "id = \"unrelated\"\napi = 9"),
@@ -1222,8 +1233,8 @@ fn qualified_recruits_compile_only_with_selected_dependency_characters() {
     };
     let compiled = compile_folders(&["offer", "owner"]).unwrap();
     let pack = AssetPack::decode(&compiled.pack).unwrap();
-    assert_eq!(pack.character_owners().unwrap()[&95].key, "aster");
-    assert_eq!(pack.byte(recruit_assets::SOURCE as usize + 146 * 12 + 2), Some(160));
+    assert_eq!(pack.character_owners().unwrap()[&189].key, "aster");
+    assert_eq!(pack.byte(recruit_assets::SOURCE as usize + 146 * 12 + 2), Some(254));
     assert!(pack.covers(0x0d_5fd4));
     assert!(compile_folders(&["offer"]).err().unwrap().contains("needs the mod"));
     assert!(compile_folders(&["owner", "unrelated"]).err().unwrap().contains("selected mod-id:key"));
@@ -1239,14 +1250,14 @@ fn qualified_recruit_joins_after_a_mission_replay() {
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let fixture = fs::read(std::env::var_os("FFTA_CLAN_DISPATCH_STATE").unwrap()).unwrap();
     let folder = folders(&[
-        ("mod.toml", "id = \"owner\"\napi = 9"),
-        ("data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
+        ("mod.toml", "id = \"owner\"\napi = 11"),
+        ("data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0189":{"key":"aster","template":2,"name":"Aster"}}}"#),
         ("data/recruits.json", AUTHORED_RECRUIT),
         ("data/missions.json", r#"{"schema":"ffta-missions-1","missions":{"0182":{"recruit":"quin"}}}"#),
     ]);
     let compiled = compile(&dataset, resolve(&[folder.path().into()]).unwrap()).unwrap();
     let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
-    assert_eq!(pack.character_owners().unwrap()[&95].key, "aster");
+    assert_eq!(pack.character_owners().unwrap()[&189].key, "aster");
 
     let mut machine = Machine::new(rom);
     crate::save_state::load_bytes(&mut machine, &fixture).unwrap();
@@ -1256,7 +1267,7 @@ fn qualified_recruit_joins_after_a_mission_replay() {
     assert_ne!(machine.bus.read16(returning + 0x28) & 4, 0);
     let recruit = |machine: &mut Machine| {
         (0..CLAN_SLOTS).map(|slot| CLAN_UNITS + slot * SLOT_STRIDE)
-            .find(|&unit| machine.bus.read8(unit + 4) == 95)
+            .find(|&unit| machine.bus.read8(unit + 4) == 189)
     };
     assert!(recruit(&mut machine).is_none());
     machine.bus.write8(returning + 0x40 + 47, 6);
@@ -1306,14 +1317,14 @@ fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
         }}}
     }).to_string();
     let b_options = format!(
-        "id = \"b\"\napi = 6\nname = \"Briar\"\nversion = \"1\"\ndescription = \"Character variants\"{}",
+        "id = \"b\"\napi = 11\nname = \"Briar\"\nversion = \"1\"\ndescription = \"Character variants\"{}",
         mod_options::tests::LEVEL,
     );
     let folder = folders(&[
         ("a/mod.toml", "id = \"a\"\napi = 6"),
         ("a/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#),
         ("b/mod.toml", &b_options),
-        ("b/options/level/easy/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0128":{"key":"briar","template":3,"name":"Briar"}}}"#),
+        ("b/options/level/easy/data/new_characters.json", r#"{"schema":"ffta-new-characters-1","characters":{"0189":{"key":"briar","template":3,"name":"Briar"}}}"#),
         ("scene/mod.toml", "id = \"scene\"\napi = 6\nrequires = [\"a\", \"b\"]"),
         ("scene/data/battles.json", &battle),
         ("edit/mod.toml", "id = \"edit\"\napi = 6\nrequires = [\"a\"]"),
@@ -1325,7 +1336,7 @@ fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
     let pack = Arc::new(AssetPack::decode(&result.pack).unwrap());
     assert_eq!(pack.character_owners().unwrap(), &BTreeMap::from([
         (95, gba_core::asset_pack::CharacterOwner { mod_id: "a".into(), key: "aster".into() }),
-        (128, gba_core::asset_pack::CharacterOwner { mod_id: "b".into(), key: "briar".into() }),
+        (189, gba_core::asset_pack::CharacterOwner { mod_id: "b".into(), key: "briar".into() }),
     ]));
     let reordered = compile(&dataset, resolve(&paths(&["a", "edit", "b", "scene"])).unwrap()).unwrap();
     assert_eq!(AssetPack::decode(&reordered.pack).unwrap().character_owners(), pack.character_owners());
@@ -1366,7 +1377,7 @@ fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
     assert_eq!(usize::from(machine.bus.read8(header)), original_count + 2);
     let units = machine.bus.read32(header + 4);
     assert_eq!(machine.bus.read8(units + original_count as u32 * stride), 95);
-    assert_eq!(machine.bus.read8(units + (original_count + 1) as u32 * stride), 128);
+    assert_eq!(machine.bus.read8(units + (original_count + 1) as u32 * stride), 189);
 
     // Boot far enough to install the game's own copied IWRAM routines.
     for _ in 0..10 {
@@ -1383,7 +1394,7 @@ fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
     }
     const SERIALIZED: u32 = 0x0202_7000;
     let mut previous = 0;
-    for (slot, (id, entry)) in [(95, 107), (128, 140)].into_iter().enumerate() {
+    for (slot, (id, entry)) in [(95, 107), (189, 201)].into_iter().enumerate() {
         let clan_unit = CLAN_UNITS + (original_count + slot) as u32 * SLOT_STRIDE;
         machine.bus.write8(0x0200_1f6e, 0);
         let name = call(&mut machine, 0x0801_6648, [entry, 0, 0]);

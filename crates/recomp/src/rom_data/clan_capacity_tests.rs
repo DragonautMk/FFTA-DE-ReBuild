@@ -573,10 +573,10 @@ fn european_weighted_recruit_selection_routes_authored_ids() {
     let catalog = metadata14::Catalog::from_rom(&rom).unwrap();
     let first = catalog.decoded.records[0].source_bytes();
     let last = catalog.decoded.records[1].source_bytes();
-    let rows = [(95, first), (128, last)].into_iter().collect();
+    let rows = [(95, first), (128, last), (129, first), (189, last)].into_iter().collect();
     let pack = fifty_pack(&rom, |hash, extension| {
         let mut segments = catalog.decoded.build_relocated(hash, &rows, extension)?;
-        segments.extend(recruit_assets::build_authored_dispatch(hash, &[95, 128], 50, extension)?);
+        segments.extend(recruit_assets::build_authored_dispatch(hash, &[95, 128, 129, 189], 50, extension)?);
         Ok(segments)
     });
     let mut machine = Machine::new(rom);
@@ -587,7 +587,7 @@ fn european_weighted_recruit_selection_routes_authored_ids() {
     call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
     let overflow_id = ROSTER + 49 * SLOT_STRIDE + 4;
 
-    for (kind, id, row) in [(160, 95, first), (193, 128, last)] {
+    for (kind, id, row) in [(160, 95, first), (193, 128, last), (194, 129, first), (254, 189, last)] {
         put(&mut machine, DESC, &[100, 3, kind, 0]);
         machine.bus.write32(STACK + 0x30, POINTERS);
         run_prefix_for(&mut machine, START, 0x080d_6426, &[(8, DESC)], 750_000);
@@ -602,7 +602,8 @@ fn european_weighted_recruit_selection_routes_authored_ids() {
         (161, 1, NO_OFFER),
         (150, 150, 0x080d_6010),
         (1, 1, 0x080d_62d4),
-        (194, 1, 0x080d_62d4),
+        (195, 1, NO_OFFER),
+        (255, 1, 0x080d_62d4),
     ] {
         put(&mut machine, DESC, &[100, 3, kind, 0]);
         run_prefix_for(&mut machine, START, original_path, &[(6, list), (8, DESC)], 10_000);
@@ -656,28 +657,38 @@ fn european_event_speaker_routes_only_registered_commands_by_id() {
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let pack = fifty_pack(&rom, |hash, extension| {
         let mut segments = Vec::new();
-        let command = [15, 1, 128, 0x80];
+        let command = [15, 1, 189, 0x80];
         assert_eq!(ROM + extension.add(&mut segments, command.repeat(2))?, AUTHORED);
-        segments.extend(event_assets::build_authored_speaker_route(hash, &[AUTHORED].into(), extension)?);
+        segments.extend(event_assets::build_authored_speaker_route(hash, &[AUTHORED].into(), true, extension)?);
         Ok(segments)
     });
     let mut machine = Machine::new(rom);
     machine.bus.set_asset_pack(Some(pack)).unwrap();
     assert!(machine.bus.code_changed(0x0812_9580));
-    machine.bus.write8(CLAN_UNITS + 4, 128);
+    machine.bus.write8(CLAN_UNITS + 4, 189);
     machine.bus.write32(0x0201_59d4, DESC);
-    machine.bus.write32(DESC + 0x4d8 + 128 * 8 + 4, POINTERS);
+    machine.bus.write32(DESC + 0x4d8 + 189 * 8 + 4, POINTERS);
 
     for (command, actor) in [(AUTHORED, CLAN_UNITS), (NUMERIC, POINTERS), (0x0800_1000, POINTERS)] {
         machine.bus.write32(LIST + 4, command);
-        run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 128), (8, LIST)], 1000);
+        run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 189), (8, LIST)], 1000);
         assert_eq!(machine.cpu.regs[6], actor);
-        assert_eq!(machine.cpu.regs[5], 128);
+        assert_eq!(machine.cpu.regs[5], 189);
     }
     machine.bus.write8(CLAN_UNITS + 4, 0);
     machine.bus.write32(LIST + 4, AUTHORED);
-    run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 128), (8, LIST)], 1000);
+    run_prefix_for(&mut machine, LOOKUP_SITE, AFTER_LOOKUP, &[(5, 189), (8, LIST)], 1000);
     assert_eq!(machine.cpu.regs[6], 0);
+    for (command, id, stop) in [
+        (NUMERIC, 1, 0x0812_9810),
+        (NUMERIC, 128, 0x0812_9834),
+        (NUMERIC, 189, 0x0812_9810),
+        (AUTHORED, 189, 0x0812_9834),
+        (AUTHORED, 190, 0x0812_9810),
+    ] {
+        machine.bus.write32(LIST + 4, command);
+        run_prefix_for(&mut machine, 0x0812_9806, stop, &[(5, id), (8, LIST)], 1000);
+    }
 }
 
 #[test]
@@ -711,7 +722,7 @@ fn european_authored_say_reaches_actor_window_and_portrait_fallback() {
         let mut segments = Vec::new();
         assert_eq!(0x0800_0000 + extension.add(&mut segments, vec![15, 7, 128, 0x80])?, COMMAND);
         segments.extend(catalog.decoded.build_relocated(hash, &[(128, row)].into(), extension)?);
-        segments.extend(event_assets::build_authored_speaker_route(hash, &[COMMAND].into(), extension)?);
+        segments.extend(event_assets::build_authored_speaker_route(hash, &[COMMAND].into(), false, extension)?);
         Ok(segments)
     });
     let mut machine = Machine::new(rom);
@@ -802,7 +813,7 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
     assert_eq!(first_speaker["text"].as_u64(), Some(0));
     first_speaker.insert("unit".into(), "fixture:aster".into());
     let edits = [(1, opening)].into();
-    let speakers = [("fixture:aster".into(), 128)].into();
+    let speakers = [("fixture:aster".into(), 189)].into();
 
     for actor_present in [false, true] {
         let mut rendered = Vec::new();
@@ -810,7 +821,7 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
             let mut row = catalog.decoded.records[0].source_bytes();
             row[11..13].copy_from_slice(&[portrait, 3]);
             let pack = fifty_pack(&rom, |hash, extension| {
-                let mut segments = catalog.decoded.build_relocated(hash, &[(128, row)].into(), extension)?;
+                let mut segments = catalog.decoded.build_relocated(hash, &[(189, row)].into(), extension)?;
                 segments.extend(events.build_with_speakers(&edits, |_| 0, extension, hash, &speakers)
                     .map_err(|errors| errors.join("\n"))?);
                 Ok(segments)
@@ -829,7 +840,7 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
                         .find(|&unit| machine.bus.read8(unit + 4) == 0).unwrap();
                     let bytes = read(&mut machine, source, SLOT_STRIDE);
                     put(&mut machine, slot, &bytes);
-                    machine.bus.write8(slot + 4, 128);
+                    machine.bus.write8(slot + 4, 189);
                     actor = Some(slot);
                 }
 
@@ -1386,7 +1397,7 @@ fn european_owned_fifty_member_save_lifecycle() {
     for (folder, description, characters) in [
         ("clan", manifest("clan", 8) + "clan_capacity = 50\n", None),
         ("aster", manifest("aster", 6), Some(r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"aster","template":2,"name":"Aster"}}}"#)),
-        ("briar", manifest("briar", 6), Some(r#"{"schema":"ffta-new-characters-1","characters":{"0128":{"key":"briar","template":3,"name":"Briar"}}}"#)),
+        ("briar", manifest("briar", 11), Some(r#"{"schema":"ffta-new-characters-1","characters":{"0189":{"key":"briar","template":3,"name":"Briar"}}}"#)),
     ] {
         let path = temp.path().join(folder);
         fs::create_dir_all(path.join("data")).unwrap();
@@ -1404,7 +1415,7 @@ fn european_owned_fifty_member_save_lifecycle() {
     let reordered = compile(&["briar", "aster", "clan"]);
     let missing = compile(&["clan", "aster"]);
     assert_eq!(pack.character_owners(), reordered.character_owners());
-    fs::write(temp.path().join("briar/mod.toml"), manifest("wrong-owner", 6)).unwrap();
+    fs::write(temp.path().join("briar/mod.toml"), manifest("wrong-owner", 11)).unwrap();
     let wrong = compile(&["aster", "briar", "clan"]);
 
     let new_machine = |pack: &Arc<AssetPack>| {
@@ -1427,7 +1438,7 @@ fn european_owned_fifty_member_save_lifecycle() {
     // clan record layout. The second recruit occupies the last expanded slot.
     let first = CLAN_UNITS + 6 * SLOT_STRIDE;
     let last = ROSTER + 49 * SLOT_STRIDE;
-    for (id, unit) in [(95, first), (128, last)] {
+    for (id, unit) in [(95, first), (189, last)] {
         let mut descriptor = [0; 48];
         descriptor[0] = id;
         put(&mut machine, DESC, &descriptor);
@@ -1437,7 +1448,7 @@ fn european_owned_fifty_member_save_lifecycle() {
     let check_clan = |machine: &mut Machine| {
         assert_eq!(call(machine, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
         machine.bus.write8(LOCALE, 0);
-        for (unit, id, entry) in [(first, 95, 107), (last, 128, 140)] {
+        for (unit, id, entry) in [(first, 95, 107), (last, 189, 201)] {
             let name = call(machine, 0x0801_6648, [entry, 0, 0], 750_000);
             assert!(name >= 0x0900_0000);
             assert_eq!(machine.bus.read8(unit + 4), id);
@@ -1464,7 +1475,7 @@ fn european_owned_fifty_member_save_lifecycle() {
     let mut session = session.unwrap();
     let mut reopened = new_machine(&reordered);
     states.load(&mut reopened, 1).unwrap();
-    assert_eq!(reopened.bus.read8(last + 4), 128);
+    assert_eq!(reopened.bus.read8(last + 4), 189);
     let mut reopened = new_machine(&reordered);
     let clean_boot = reopened.save_state().unwrap();
     reopened.bus.load_cartridge_save(&bytes.unwrap()).unwrap();

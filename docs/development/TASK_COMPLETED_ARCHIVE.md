@@ -32307,3 +32307,10 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: wide-only mods attach through the standard loader. The EUR map snapshot selects variant artwork and draws both margins at 16:9 and 21:9 without changing the native framebuffer.
 - Evidence: managed hd-world-wide-5khrk2pt PASS; docs/changes/2026-12-29-hd-world-map-wide.json.
 - Limits: Linux CPU composition with synthetic artwork. Windowed GPU, Windows and Android were outside this check.
+
+### CHAR-ID-RANGE
+
+- Outcome: completed
+- Verified criteria: API 11 accepts authored IDs 129–189. ID 189 starts in the clan, joins after a mission, renders a qualified speaker portrait and survives cartridge and snapshot persistence. Raw event actor selection retains its original behavior.
+- Evidence: managed character-range-s3fnwiy3 PASS; docs/changes/2026-12-29-expand-authored-character-ids.json.
+- Limits: EUR Linux; Windows validation and public catalog mapping are tracked separately in CHARACTER_RACE_EXPANSION_TODO.md.

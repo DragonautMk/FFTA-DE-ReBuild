@@ -4,7 +4,7 @@
 //! Its journal is bound to the exact save bytes, and never treats unrecorded
 //! provenance as known. Mod removal is refused because the save may still
 //! contain that character's ID.
-use gba_core::{asset_pack::CharacterOwner, rom_data::metadata14::PORTRAIT_SELECTOR_LAST_ID};
+use gba_core::{asset_pack::CharacterOwner, rom_data::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID}};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::{BTreeMap, BTreeSet}, fs::{File, OpenOptions}, path::{Path, PathBuf}};
@@ -48,7 +48,7 @@ fn valid_key(key: &str) -> bool {
 
 fn valid_owners(owners: &Owners) -> bool {
     let mut identities = BTreeSet::new();
-    owners.iter().all(|(number, owner)| (95..=usize::from(PORTRAIT_SELECTOR_LAST_ID)).contains(number)
+    owners.iter().all(|(number, owner)| (usize::from(FIRST_AUTHORED_ID)..=usize::from(LAST_AUTHORED_ID)).contains(number)
         && crate::mod_versions::check_id(&owner.mod_id).is_ok() && valid_key(&owner.key) && identities.insert(owner))
 }
 

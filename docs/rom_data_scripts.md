@@ -1131,6 +1131,11 @@ each registered `say` command. The event operands remain the original four
 bytes. A command without a registered address still calls the actor resolver,
 even if it uses the same numeric operand as a registered command.
 
+API 11 allows IDs 129–189 to use the absent-actor fallback for registered
+speakers. The hook at `08129808` preserves the original 2–128 branch and checks
+the relocated command address before widening the range. An unregistered
+numeric command retains its original portrait range.
+
 For the absent-actor fallback, `08013260` saves the portrait and palette
 indices at window offset `0x2C`, the OBJ tile offset at `0x30`, and the
 resolved portrait archive pointer at `0x754`. The draw routine at

@@ -21,6 +21,7 @@ const COMMON_BANK: usize = 62;
 const LAST: [u8; 4] = [0x02, 0x17, 0x18, 0x19];
 
 const SAY_ACTOR_LOOKUP: u32 = 0x12_96f8;
+const SAY_PORTRAIT_CHECK: u32 = 0x12_9808;
 pub(crate) const AUTHORED_SPEAKER_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (SAY_ACTOR_LOOKUP, 0x12_9580..0x12_9978);
 
@@ -30,6 +31,7 @@ pub(crate) const AUTHORED_SPEAKER_CODE_CHANGE: (u32, std::ops::Range<u32>) =
 pub fn build_authored_speaker_route(
     rom: &str,
     commands: &BTreeSet<u32>,
+    expanded: bool,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     use super::{clan_save_assets::call, thumb_asm::{cond, Asm}};
@@ -85,6 +87,41 @@ pub fn build_authored_speaker_route(
     let mut redirect = Asm::default();
     redirect.jump(3, entry);
     segments.push(Segment { offset: SAY_ACTOR_LOOKUP, bytes: redirect.finish()? });
+    if expanded {
+        // The original check has already subtracted 2 from r5 into r0.
+        // A high numeric actor still follows the original no-portrait path.
+        use super::metadata14::{FIRST_ID, LAST_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
+        let mut code = Asm::default();
+        let portrait = code.label();
+        let no_portrait = code.label();
+        let scan = code.label();
+        code.lsl(0, 0, 24);
+        code.lsr(0, 0, 24);
+        code.cmp(0, PORTRAIT_SELECTOR_LAST_ID - FIRST_ID);
+        code.b_if(cond::LS, portrait);
+        code.cmp(0, LAST_AUTHORED_ID - FIRST_ID);
+        code.b_if(cond::HI, no_portrait);
+        code.mov_hi(1, 8);
+        code.ldr(1, 1, 4);
+        code.ldr_word(2, table);
+        code.at(scan);
+        code.ldr(0, 2, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, no_portrait);
+        code.cmp_reg(0, 1);
+        code.b_if(cond::EQ, portrait);
+        code.add(2, 4);
+        code.b(scan);
+        code.at(no_portrait);
+        code.jump(0, ROM + 0x12_9810);
+        code.at(portrait);
+        code.jump(0, ROM + 0x12_9834);
+
+        let entry = ROM + extension.add(&mut segments, code.finish()?)?;
+        let mut redirect = Asm::default();
+        redirect.jump(1, entry);
+        segments.push(Segment { offset: SAY_PORTRAIT_CHECK, bytes: redirect.finish()? });
+    }
     Ok(segments)
 }
 
@@ -582,7 +619,8 @@ impl<'a> EventSources<'a> {
                 segments.push(Segment { offset: slot, bytes: place.wrapping_sub(bank).to_le_bytes().into() });
             }
         }
-        segments.extend(build_authored_speaker_route(rom, &registered_commands, extension).map_err(|error| vec![error])?);
+        let expanded = speakers.values().any(|&id| id > super::metadata14::PORTRAIT_SELECTOR_LAST_ID);
+        segments.extend(build_authored_speaker_route(rom, &registered_commands, expanded, extension).map_err(|error| vec![error])?);
         Ok(segments)
     }
 }

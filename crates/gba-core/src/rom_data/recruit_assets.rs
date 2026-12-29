@@ -1,5 +1,6 @@
 //! Editable recruits: who can ask to join after a mission. Format and rules: docs/asset_pack.md.
 use super::ability_assets::{AbilityLists, Names};
+use super::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
 use super::record_assets::{RECRUITS, changed_runs};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -63,11 +64,8 @@ fn characters() -> impl Iterator<Item = (u8, &'static str)> {
     lists().filter(|list| list.0 >= 138).map(|(row, name)| (row as u8, name))
 }
 
-/// The exact EUR recruit table uses no candidate kind in 160 through 193.
+/// The exact EUR recruit table uses no candidate kind in 160 through 254.
 const FIRST_AUTHORED_KIND: u8 = 160;
-const FIRST_AUTHORED_ID: u8 = 95;
-const AUTHORED_COUNT: u8 =
-    super::metadata14::PORTRAIT_SELECTOR_LAST_ID - FIRST_AUTHORED_ID + 1;
 const AUTHORED_DISPATCH: u32 = 0x0d_5fd4;
 pub(crate) const AUTHORED_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (AUTHORED_DISPATCH, 0x0d_5f3c..0x0d_64e0);
@@ -92,7 +90,13 @@ pub fn build_authored_dispatch(
         CLAN_CAPACITY | NEXT_CLAN_CAPACITY => ROSTER_ALIAS,
         _ => return Err(format!("Unsupported clan capacity {capacity}")),
     };
-    let mut enabled = vec![0; usize::from(AUTHORED_COUNT)];
+    let last = if ids.iter().any(|&id| id > PORTRAIT_SELECTOR_LAST_ID) {
+        LAST_AUTHORED_ID
+    } else {
+        PORTRAIT_SELECTOR_LAST_ID
+    };
+    let count = last - FIRST_AUTHORED_ID + 1;
+    let mut enabled = vec![0; usize::from(count)];
     for &id in ids {
         let index = id.wrapping_sub(FIRST_AUTHORED_ID) as usize;
         let slot = enabled.get_mut(index).ok_or("Invalid authored recruit ID")?;
@@ -107,7 +111,7 @@ pub fn build_authored_dispatch(
     code.code(0x4640); // mov r0, r8, the selected row
     code.ldrb(0, 0, KIND as u16);
     code.sub(0, FIRST_AUTHORED_KIND);
-    code.cmp(0, AUTHORED_COUNT - 1);
+    code.cmp(0, count - 1);
     code.b_if(cond::HI, stock);
     code.adr(1, table);
     code.ldrb_reg(6, 1, 0);
@@ -273,7 +277,7 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         Some("none") => record[KIND] = ORDINARY,
         Some(name) if name.contains(':') => {
             match characters_by_reference.get(name).copied() {
-                Some(id) if (FIRST_AUTHORED_ID..FIRST_AUTHORED_ID + AUTHORED_COUNT).contains(&id) => {
+                Some(id) if (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&id) => {
                     record[KIND] = FIRST_AUTHORED_KIND + (id - FIRST_AUTHORED_ID);
                 }
                 _ => errors.push(format!("character {name:?} needs a selected mod-id:key definition")),

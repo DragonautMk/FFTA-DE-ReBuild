@@ -207,7 +207,7 @@ Four files with the same form as items: every field is optional, and `name` is a
 |---|---|---|---|
 | `data/jobs.json` | `ffta-jobs-1` | `jobs`, 100 entries | `strings/names` |
 | `data/characters.json` | `ffta-characters-1` | `characters`, 93 entries from 0002 | `strings/story_names` |
-| `data/new_characters.json` | `ffta-new-characters-1` | `characters`, IDs 0095–0128 | Name in the definition |
+| `data/new_characters.json` | `ffta-new-characters-1` | `characters`, IDs 0095–0189 (0129–0189 require API 11) | Name in the definition |
 | `data/abilities.json` | `ffta-abilities-1` | `abilities`, 344 entries | `strings/menu_labels` |
 | `data/missions.json` | `ffta-missions-1` | `missions`, 511 entries | `strings/mission_names` |
 
@@ -947,8 +947,10 @@ Save a definition like this beside `mod.toml`, in `data/new_characters.json`.
 }
 ```
 
-Choose a free ID between `0095` and `0128` and keep that ID and its key for
-future versions. The key follows the same spelling rules as a mod ID and
+Choose a free ID between `0095` and `0189` and keep that ID and its key for
+future versions. Declare `api = 11` to define or override a character in
+`0129–0189`. IDs `0095–0128` still use the original API 6 declaration.
+The key follows the same spelling rules as a mod ID and
 belongs to the defining mod. `template` supplies the original job, portrait,
 sprite and palette fields from one ID between 2 and 94. The optional
 `fields` can change those fields as in `data/characters.json`. The loader
@@ -974,9 +976,10 @@ their character references. Give each new starting unit a `job` (0 uses the
 character's job), an `x` and `y`, and set `"enemy": false`.
 
 Packs that add characters use [separate cartridge saves](save_backups.md#character-mod-ownership).
-The added selectors apply to battle units and the starting clan. Recruitment
-after a mission, scripted event speakers and increased clan capacity still
-have their original selectors and limits.
+Use qualified character references for battle units, the starting clan,
+post-mission recruits (API 9) and event `say` speakers (API 10). Numeric
+event selectors keep their actor registry behavior. Clan capacity is selected
+separately through [clan expansion](modding.md#clan-expansion).
 
 Jobs have the same `sprite` and `portrait` fields. `sprite` accepts numbers that the table already uses.
 A monster's sprite on a person works on the unit screen, but the party list has no small picture for

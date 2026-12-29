@@ -125,6 +125,8 @@ development phase. Native Windows remains unverified.
       Start a new clan from the resulting pack in the original EUR interpreter
       and check all six original members plus the two authored characters.
       See the [change record][authored-characters].
+- [x] Extend the authored character range with [mod API 11](../asset_pack.md#additional-characters).
+- [ ] Validate API 11 on Windows and publish its catalog mapping with a supporting release.
 - [ ] Verify save and snapshot identity in real gameplay across load-order
       changes, restart, update and removal, including wrong and missing owners.
   - [x] Add an isolated, save-byte-bound character identity journal. It

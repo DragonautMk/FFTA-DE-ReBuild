@@ -225,10 +225,11 @@ fn validate_owners(owners: &[(usize, String)]) -> Result<(), String> {
 }
 
 fn validate_character_owners(owners: &[(usize, CharacterOwner)]) -> Result<(), String> {
-    let mut previous = 94;
+    use crate::rom_data::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID};
+    let mut previous = usize::from(FIRST_AUTHORED_ID) - 1;
     let mut identities = BTreeSet::new();
     for (number, identity) in owners {
-        if *number <= previous || *number > usize::from(crate::rom_data::metadata14::PORTRAIT_SELECTOR_LAST_ID)
+        if *number <= previous || *number > usize::from(LAST_AUTHORED_ID)
             || !valid_owner_name(&identity.mod_id) || !valid_owner_name(&identity.key) || !identities.insert(identity) {
             return Err("Asset pack has invalid character ownership".into());
         }

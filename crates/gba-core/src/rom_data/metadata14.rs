@@ -33,6 +33,9 @@ pub const EXTRA_REFERENCES: &[(u32, u32)] = &[
 /// The portrait selector accepts IDs up to this value. This alone does not
 /// establish that all game consumers or saves support every ID in this range.
 pub const PORTRAIT_SELECTOR_LAST_ID: u8 = 128;
+pub const FIRST_AUTHORED_ID: u8 = FIRST_ID + RECORD_COUNT as u8;
+/// The authored range uses recruit kinds 160–254 and reserves 255.
+pub const LAST_AUTHORED_ID: u8 = 189;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
@@ -149,8 +152,8 @@ impl Metadata14 {
         }
         self.validate()?;
         let last_original = usize::from(FIRST_ID) + RECORD_COUNT - 1;
-        if changes.keys().any(|id| *id < FIRST_ID || *id > PORTRAIT_SELECTOR_LAST_ID) {
-            return Err("Character row is outside the checked portrait selector range".into());
+        if changes.keys().any(|id| !(FIRST_ID..=LAST_AUTHORED_ID).contains(id)) {
+            return Err("Character row is outside the supported character range".into());
         }
         let Some(last) = changes.keys().copied().max().filter(|id| usize::from(*id) > last_original) else {
             return Err("Character table relocation needs at least one additional row".into());

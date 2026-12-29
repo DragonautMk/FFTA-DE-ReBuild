@@ -1475,3 +1475,6 @@ new character: fields
 
 # Mod API 10
 # Extends the say unit operand with a qualified character reference.
+
+# Mod API 11
+# Extends the existing authored character ID range through 0189.

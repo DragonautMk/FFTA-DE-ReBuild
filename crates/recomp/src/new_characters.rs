@@ -3,7 +3,7 @@ use crate::mod_versions;
 use gba_core::asset_pack::CharacterOwner;
 use gba_core::rom_data::{
     battle_assets::{AddedCharacter, BattleEdits},
-    metadata14::{FIRST_ID, PORTRAIT_SELECTOR_LAST_ID, RECORD_BYTES},
+    metadata14::{FIRST_AUTHORED_ID, FIRST_ID, LAST_AUTHORED_ID, RECORD_BYTES},
     record_assets::{Edit, Value, CHARACTERS},
     text_short,
 };
@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 
 pub const FILE: &str = "data/new_characters.json";
 pub const SCHEMA: &str = "ffta-new-characters-1";
-pub const FIRST: usize = CHARACTERS.count;
-pub const LAST: usize = PORTRAIT_SELECTOR_LAST_ID as usize;
+pub const FIRST: usize = FIRST_AUTHORED_ID as usize;
+pub const LAST: usize = LAST_AUTHORED_ID as usize;
 
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

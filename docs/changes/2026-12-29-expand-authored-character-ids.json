@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-29",
+  "slug": "expand-authored-character-ids",
+  "title": "Expand authored character IDs through 0189",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Give mods 61 additional character IDs under API 11. Extend table relocation, ownership checks, qualified recruits and absent-actor portraits while preserving the original numeric event selector rules."
+  ],
+  "validation": [
+    "Managed character-range-s3fnwiy3 PASS, 20 tests. EUR replays and controlled tests cover ID 189 in the starting clan, post-mission admission, registered actor and fallback portraits, and cartridge, snapshot, restart and backup round trips. Controlled recruits also cover 129 and the legacy endpoints. The local catalog suite passed 14 tests."
+  ],
+  "limitations": [
+    "EUR only. Windows and catalog publication remain open. The local catalog checkout is stage/mods-release150/catalog with API 11 marked unreleased."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_character_owners.rs",
+    "crates/recomp/src/save_character_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/rom_data_scripts.md"
+  ]
+}

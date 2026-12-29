@@ -8,6 +8,13 @@ use std::collections::{BTreeMap, BTreeSet};
 const BATTLES: &str = "data/battles.json";
 
 pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -> Result<(), Vec<String>> {
+    let expanded_api = crate::mod_info::EXPANDED_CHARACTER_API;
+    let legacy_last = usize::from(gba_core::rom_data::metadata14::PORTRAIT_SELECTOR_LAST_ID);
+    if manifest.api != 0 && manifest.api < expanded_api {
+        if let Some((&id, _)) = edits.new_characters.last_key_value().filter(|(id, _)| **id > legacy_last) {
+            return Err(vec![format!("{FILE} {id:04}: this character ID needs mod API {expanded_api} or later")]);
+        }
+    }
     if !edits.new_characters.is_empty() || new_characters::battle_references(&edits.battles).next().is_some() {
         namespace_contract(manifest, "new-character")?;
     }

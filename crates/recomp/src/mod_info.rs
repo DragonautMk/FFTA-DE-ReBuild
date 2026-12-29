@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = AUTHORED_SPEAKER_API;
+pub const MOD_API: i64 = EXPANDED_CHARACTER_API;
+pub const EXPANDED_CHARACTER_API: i64 = 11;
 pub const AUTHORED_SPEAKER_API: i64 = 10;
 pub const AUTHORED_RECRUIT_API: i64 = 9;
 pub const FIFTY_CLAN_API: i64 = 8;
