@@ -9098,8 +9098,8 @@ while fixed character selectors keep their original byte encoding. This
 allows two encounters with shared source descriptors to use different
 logical identities.
 
-The profile compiler uses fixed bindings for direct IDs, the starting clan,
-dialogue speakers and characters with custom Party images.
+The profile compiler uses fixed bindings for direct IDs, the starting clan
+and characters with custom Party images.
 When the fixed linker cannot accommodate a profile, eligible battle
 references use their compiled descriptors and share the remaining guest
 slots. Fixed story-name indices keep their established numbering, and
@@ -9108,6 +9108,17 @@ candidates can share that pool. At `080D5FD4`, the paged dispatch uses the
 candidate row selected by the original weighted draw to resolve the logical
 identity. The original constructor and per-candidate equipment and mastery
 setup then use the resolved slot.
+An extended recruit list lives in a relocated sequence of 12-byte rows. At
+`080D5FA4` the guest loads the chosen list's start pointer, then runs the
+original weighted loop through its kind-zero terminator. Loadouts and
+logical identities use the relocated candidate addresses.
+
+A qualified speaker can also use the pool. At `081296F8`, the relocated
+`say` command resolves its logical ID. The guest uses the bound unit when
+one exists and the character metadata for a portrait otherwise. A speaker
+binding created solely for dialogue can be reused after the handler reads
+it. Numeric selectors still use the original actor registry.
+
 For a profile with paged recruits, the Party dismissal path at `0806424C`
 marks the chosen member's slot as released before the original unit fill.
 Allocation still checks the live roster and the retained save and retry
@@ -9123,7 +9134,7 @@ construction and the original guest fill continuation across 161 distinct
 encounters in one machine. It recreates the same guest while an alternate
 record still holds its slot and verifies a different identity takes another
 slot until that record is cleared. Paths that copy descriptors, full retry
-and second-scene inputs, event paging, prompt refusal and remapping
+and second-scene inputs, prompt refusal and remapping
 occupied cartridge bindings remain open.
 
 The paged cartridge hooks inspect the serialized clan and, for the suspend

@@ -11,6 +11,7 @@ pub const SCHEMA: &str = "ffta-recruits-1";
 pub const SOURCE: u32 = 0x6e_92dc;
 const RECORD_BYTES: usize = 12;
 const RECORD_COUNT: usize = 160;
+const MAX_CANDIDATES: usize = 9999;
 const CHANCE: usize = 0;
 const LEVEL: usize = 1;
 const KIND: usize = 2;
@@ -80,8 +81,31 @@ const FIRST_AUTHORED_KIND: u8 = 160;
 const EXTENDED_AUTHORED_KIND: u8 = 159;
 const PAGED_AUTHORED_KIND: u8 = 255;
 const AUTHORED_DISPATCH: u32 = 0x0d_5fd4;
+const LIST_BASE: u32 = 0x0d_5fa4;
 pub(crate) const AUTHORED_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (AUTHORED_DISPATCH, 0x0d_5f3c..0x0d_64e0);
+pub(crate) const LIST_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (LIST_BASE, 0x0d_5f3c..0x0d_64e0);
+
+fn redirect_lists(
+    relocated: &BTreeMap<usize, u32>, extension: &mut crate::asset_pack::Extension,
+    segments: &mut Vec<Segment>,
+) -> Result<(), String> {
+    // The guest narrows the selector to a byte before indexing the list.
+    let pointers = (0..=usize::from(u8::MAX)).flat_map(|row| {
+        relocated.get(&row).copied()
+            .unwrap_or(0x0800_0000 + SOURCE + (row * RECORD_BYTES) as u32)
+            .to_le_bytes()
+    }).collect();
+    let table = 0x0800_0000 + extension.add(segments, pointers)?;
+    let mut code = super::thumb_asm::Asm::default();
+    code.lsl(0, 6, 2);
+    code.ldr_word(1, table);
+    code.add3(0, 0, 1);
+    code.ldr(0, 0, 0);
+    code.jump(1, 0x080d_5fae);
+    super::clan_roster_assets::redirect(segments, extension, LIST_BASE, 1, code)
+}
 
 /// Route selected authored candidates to the existing story-unit constructor.
 /// Only the enabled character IDs may enter this route.
@@ -334,18 +358,21 @@ impl Table {
     pub fn build_with_characters(
         &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, AddedCharacter>,
     ) -> Result<(Vec<Segment>, Loadouts), Vec<String>> {
-        self.build_with_paged_characters(names, edits, characters, &BTreeMap::new())
+        self.build_with_paged_characters(names, edits, characters, &BTreeMap::new(), None)
             .map(|build| (build.segments, build.loadouts))
     }
 
     pub fn build_with_paged_characters(
         &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, AddedCharacter>,
         paged: &BTreeMap<String, PagedOpponent>,
+        mut extension: Option<&mut crate::asset_pack::Extension>,
     ) -> Result<CompiledRecruits, Vec<String>> {
         let mut new = self.0.clone();
         let mut errors = Vec::new();
         let mut loadouts = Loadouts::new();
         let mut logical_candidates = BTreeMap::new();
+        let mut segments = Vec::new();
+        let mut relocated = BTreeMap::new();
         for (list, candidates) in &edits.lists {
             let Some((start, _)) = lists().find(|known| known.1 == list) else {
                 let known: Vec<_> = lists().map(|list| list.1).collect();
@@ -353,41 +380,76 @@ impl Table {
                 continue;
             };
             let places = self.places(start);
+            let count = candidates.keys().filter_map(|key| key.parse::<usize>().ok())
+                .filter(|&n| n <= MAX_CANDIDATES).max().unwrap_or(0).max(places);
+            let mut rows = self.0[start * RECORD_BYTES..(start + places) * RECORD_BYTES].to_vec();
+            rows.resize((count + 1) * RECORD_BYTES, 0);
+            let mut payloads = BTreeMap::new();
+            let mut identities = BTreeMap::new();
+            for at in places + 1..=count {
+                if candidates.get(&format!("{at:02}")).is_none_or(|edit| {
+                    edit.chance.is_none() || edit.character.as_ref().is_none_or(|name| !name.contains(':'))
+                }) {
+                    errors.push(format!("data/recruits.json {list} {at:02}: appended candidates need a qualified character and chance, with no gaps"));
+                    break;
+                }
+            }
             for (key, edit) in candidates {
                 let place = format!("data/recruits.json {list} {key}");
-                let Some(at) = key.parse().ok().filter(|n| (1..=places).contains(n) && format!("{n:02}") == *key) else {
-                    errors.push(format!("{place}: this list has candidates 01 to {places:02}"));
+                let Some(at) = key.parse().ok().filter(|n| (1..=count).contains(n) && format!("{n:02}") == *key) else {
+                    errors.push(format!("{place}: use a candidate number from 01 through {MAX_CANDIDATES}"));
                     continue;
                 };
-                let row = start + at - 1;
-                let address = 0x0800_0000 + SOURCE + (row * RECORD_BYTES) as u32;
+                let offset = (at - 1) * RECORD_BYTES;
                 let reference = edit.character.as_ref();
                 let logical = reference.and_then(|reference| paged.get(reference));
                 let job = logical.map(|definition| AddedCharacter { id: 0, base_job: definition.base_job, job: definition.job });
                 let character = reference.and_then(|reference| characters.get(reference)).or(job.as_ref());
                 match loadout(names, edit, character) {
-                    Ok(Some(payload)) => { loadouts.insert(address, payload); }
+                    Ok(Some(payload)) => { payloads.insert(offset, payload); }
                     Ok(None) => {}
                     Err(error) => errors.push(format!("{place}: {error}")),
                 }
-                match change(names, self.row(row), edit, characters, logical.is_some()) {
+                match change(names, &rows[offset..offset + RECORD_BYTES], edit, characters, logical.is_some()) {
                     Ok(record) => {
-                        new[row * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&record);
+                        rows[offset..offset + RECORD_BYTES].copy_from_slice(&record);
                         if let Some(logical) = logical {
-                            logical_candidates.insert(address, logical.logical_id);
+                            identities.insert(offset, logical.logical_id);
                         }
                     }
                     Err(problems) => errors.extend(problems.into_iter().map(|e| format!("{place}: {e}"))),
                 }
             }
-            let chances: u32 = (start..start + places).map(|row| u32::from(new[row * RECORD_BYTES])).sum();
-            match u8::try_from(100 - chances as i32) {
-                Ok(left) => new[(start + places) * RECORD_BYTES] = left,
-                Err(_) => errors.push(format!("data/recruits.json {list}: the chances make {chances}; they can make 100 at most")),
+            let chances: u32 = rows.chunks_exact(RECORD_BYTES).take(count).map(|row| u32::from(row[CHANCE])).sum();
+            if chances > 100 {
+                errors.push(format!("data/recruits.json {list}: the chances make {chances}; they can make 100 at most"));
+                continue;
             }
+            rows[count * RECORD_BYTES] = (100 - chances) as u8;
+            let base = if count > places {
+                let Some(extension) = extension.as_deref_mut() else {
+                    errors.push(format!("data/recruits.json {list}: appended candidates require an asset pack"));
+                    continue;
+                };
+                let base = 0x0800_0000 + extension.add(&mut segments, rows).map_err(|error| vec![error])?;
+                relocated.insert(start, base);
+                base
+            } else {
+                let offset = start * RECORD_BYTES;
+                let candidate_bytes = places * RECORD_BYTES;
+                new[offset..offset + candidate_bytes].copy_from_slice(&rows[..candidate_bytes]);
+                new[offset + candidate_bytes] = rows[candidate_bytes];
+                0x0800_0000 + SOURCE + offset as u32
+            };
+            loadouts.extend(payloads.into_iter().map(|(offset, payload)| (base + offset as u32, payload)));
+            logical_candidates.extend(identities.into_iter().map(|(offset, id)| (base + offset as u32, id)));
         }
         if errors.is_empty() {
-            Ok(CompiledRecruits { segments: changed_runs(SOURCE, &self.0, &new), loadouts, candidates: logical_candidates })
+            if let Some(extension) = extension.filter(|_| !relocated.is_empty()) {
+                redirect_lists(&relocated, extension, &mut segments).map_err(|error| vec![error])?;
+            }
+            segments.extend(changed_runs(SOURCE, &self.0, &new));
+            Ok(CompiledRecruits { segments, loadouts, candidates: logical_candidates })
         } else {
             Err(errors)
         }

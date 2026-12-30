@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-paged-event-speakers",
+  "title": "Resolve authored EUR event speakers through the paged character pool",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Bind relocated say commands to logical characters. Share the authored pool with encounters and recruits, while keeping numeric actor selectors on the original route. Mark bindings created solely for dialogue available for subsequent reuse."
+  ],
+  "validation": [
+    "Managed issue6-paged-speakers-hejmiphe PASS, four EUR tests. A speaker-only overflow profile rendered logical character 10093 with the same framebuffer as its fixed-slot version in the opening event. The existing fixed live-actor, numeric-selector, recruit and cartridge regressions passed."
+  ],
+  "limitations": [
+    "The paged portrait was rendered with the speaker outside the live clan. Full campaign use at the 9,999-identity boundary, offer refusal, remapping conflicting save bindings and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/rom_data_gameplay.md"]
+}

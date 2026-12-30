@@ -1435,18 +1435,29 @@ fn paged_recruit_joins_after_a_mission_and_releases_on_dismissal() {
     }).collect();
     let file = serde_json::json!({"schema": new_characters::SCHEMA, "characters": characters}).to_string();
     let battles = serde_json::json!({"schema": gba_core::rom_data::battle_assets::SCHEMA, "battles": battles}).to_string();
-    let recruits = r#"{"schema":"ffta-recruits-1","lists":{"quin":{"01":{"character":"owner:unit-9999","chance":100,"equipment":[1,0,0,0,0],"abilities":["First Aid"]}}}}"#;
+    let candidates: serde_json::Map<String, Value> = [("01".into(), serde_json::json!({"chance": 0}))]
+        .into_iter()
+        .chain((2..9999).map(|row| (format!("{row:02}"), serde_json::json!({
+            "character": "owner:unit-300", "chance": 0
+        }))))
+        .chain([("9999".into(), serde_json::json!({
+            "character": "owner:unit-9999", "chance": 100,
+            "equipment": [1, 0, 0, 0, 0], "abilities": ["First Aid"]
+        }))])
+        .collect();
+    let recruits = serde_json::json!({"schema":"ffta-recruits-1", "lists":{"quin":candidates}}).to_string();
     let folder = folders(&[
         ("mod.toml", r#"id = "owner"
 api = 19"#),
         ("data/new_characters.json", &file),
         ("data/battles.json", &battles),
-        ("data/recruits.json", recruits),
+        ("data/recruits.json", &recruits),
         ("data/missions.json", r#"{"schema":"ffta-missions-1","missions":{"0182":{"recruit":"quin"}}}"#),
     ]);
     let compiled = compile(&dataset, resolve(&[folder.path().into()]).unwrap()).unwrap();
     let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
     assert!(pack.uses_paged_characters());
+    assert!(pack.covers(0x0d_5fa4));
     assert!(!pack.character_owners().unwrap().values().any(|owner| owner.key == "unit-9999"));
     let mut machine = Machine::new(rom);
     crate::save_state::load_bytes(&mut machine, &fixture).unwrap();

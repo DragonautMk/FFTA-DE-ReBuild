@@ -898,6 +898,28 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
     let compiled = compile().unwrap();
     let added = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
     assert_eq!(added.character_owners().unwrap()[&189].key, "aster");
+    let mut paged_event = event.clone();
+    let commands = paged_event["event"]["commands"].as_array_mut().unwrap();
+    let first = commands.iter().position(|cmd| cmd["do"] == "say").unwrap();
+    let line = commands[first].clone();
+    let mut definitions: serde_json::Map<String, serde_json::Value> = (95..190).chain(300..365)
+        .map(|id| (format!("{id:04}"), serde_json::json!({"key": format!("unit-{id}"), "template": 2, "name": format!("Unit {id}")})))
+        .collect();
+    definitions.insert("10093".into(), serde_json::json!({
+        "key": "aster", "template": 2, "name": "Aster", "fields": {"portrait": "art:carmine"}
+    }));
+    commands.splice(first + 1..first + 1, (300..365).map(|id| {
+        let mut line = line.clone();
+        line["unit"] = format!("fixture:unit-{id}").into();
+        line
+    }));
+    fs::write(character.join("data/new_characters.json"), serde_json::json!({
+        "schema": crate::new_characters::SCHEMA, "characters": definitions
+    }).to_string()).unwrap();
+    fs::write(character.join(event_assets::file_name(1)), paged_event.to_string()).unwrap();
+    let paged = Arc::new(AssetPack::decode(&compile().unwrap().pack).unwrap());
+    assert!(paged.uses_paged_characters());
+    assert!(!paged.character_owners().unwrap().values().any(|owner| owner.key == "aster"));
     fs::write(character.join("mod.toml"), manifest("fixture")).unwrap();
     assert!(compile().unwrap_err().contains("needs a selected definition"));
     fs::write(library.join("mod.toml"), manifest("art").replace("api = 17", "api = 16")).unwrap();
@@ -907,10 +929,11 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
 
     for actor_present in [false, true] {
         let mut rendered = Vec::new();
-        for (portrait, palette, id) in [(42, 3, 254), (103, 165, 189)] {
+        let cases = [(42, 3, 254), (103, 165, 189), (103, 165, 190)];
+        for (portrait, palette, id) in cases.into_iter().take(if actor_present { 2 } else { 3 }) {
             let mut row = catalog.decoded.records[0].source_bytes();
             row[11..13].copy_from_slice(&[portrait, 3]);
-            let pack = if id == 189 { added.clone() } else { fifty_pack(&rom, |hash, extension| {
+            let pack = if id == 190 { paged.clone() } else if id == 189 { added.clone() } else { fifty_pack(&rom, |hash, extension| {
                 let mut segments = catalog.decoded.build_relocated(hash, &[(254, row)].into(), extension)?;
                 segments.extend(events.build_with_speakers(&edits, |_| 0, extension, hash, &speakers)
                     .map_err(|errors| errors.join("\n"))?);
@@ -978,6 +1001,9 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
         }
 
         assert_eq!(rendered[0].0, rendered[1].0);
+        if !actor_present {
+            assert_eq!(rendered[1], rendered[2], "Paged and fixed speakers render identically");
+        }
         let carmine = gba_core::rom_data::palette_assets::nearest(image.colors[1]);
         assert!(rendered[1].1.iter().enumerate().any(|(index, pixel)| {
             index % 240 >= 176 && pixel & 0x7fff == carmine

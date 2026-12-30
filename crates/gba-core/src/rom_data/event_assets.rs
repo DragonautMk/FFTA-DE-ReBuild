@@ -3,6 +3,7 @@
 use super::script_archive::{ScriptArchive, KEY_OFFSET};
 use super::script_text::{ScriptText, TopTarget};
 use super::text_assets::Table;
+use super::metadata14::{PagedCharacters, SPEAKER_COMMAND, SPEAKER_REQUEST};
 use crate::asset_pack::{Extension, Segment};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -32,6 +33,13 @@ pub fn build_authored_speaker_route(
     rom: &str,
     commands: &BTreeSet<u32>,
     last_speaker: u8,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    build_speaker_route(rom, commands, last_speaker, None, extension)
+}
+
+fn build_speaker_route(
+    rom: &str, commands: &BTreeSet<u32>, last_speaker: u8, registry: Option<u32>,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     use super::{clan_save_assets::call, thumb_asm::{cond, Asm}};
@@ -71,6 +79,23 @@ pub fn build_authored_speaker_route(
     code.add(2, 4);
     code.b(scan);
     code.at(authored);
+    if let Some(registry) = registry {
+        let fixed = code.label();
+        code.ldr_word(2, SPEAKER_COMMAND);
+        code.str(1, 2, 0);
+        code.ldr_word(1, SPEAKER_REQUEST);
+        code.ldr_word(0, registry);
+        code.str(0, 1, 0);
+        code.ldr(0, 2, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, fixed);
+        code.copy(5, 0);
+        code.cmp(0, u8::MAX);
+        code.b_if(cond::NE, fixed);
+        code.mov(0, 0);
+        code.b(finish);
+        code.at(fixed);
+    }
     code.copy(0, 5);
     call(&mut code, branch, 0x080c_bd25);
     code.b(finish);
@@ -468,7 +493,7 @@ impl<'a> EventSources<'a> {
             let source = other.unwrap_or(if edits.get(&id).is_some_and(|event| event.commands.is_some()) { id } else { first });
             let source_program = self.slot(source).unwrap().2;
             let commands = match edits.get(&source).and_then(|event| event.commands.as_ref()) {
-                Some(commands) => encode_with_speakers(commands, |_| Some(0)).map(|(bytes, _)| bytes).map_err(|errors| errors.into_iter().map(|error| format!("{}: {error}", file_name(source))).collect::<Vec<_>>())?,
+                Some(commands) => encode_with_speakers(commands, |_| Some((0, None))).map(|(bytes, _)| bytes).map_err(|errors| errors.into_iter().map(|error| format!("{}: {error}", file_name(source))).collect::<Vec<_>>())?,
                 None => self.program_bytes(source_program),
             };
             let table_line = |bank: usize, line: usize| {
@@ -529,6 +554,14 @@ impl<'a> EventSources<'a> {
         &self, edits: &Events, lines: impl Fn(usize) -> usize, extension: &mut Extension,
         rom: &str, speakers: &BTreeMap<String, u8>,
     ) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_with_paged_speakers(edits, lines, extension, rom, speakers, None)
+    }
+
+    pub fn build_with_paged_speakers(
+        &self, edits: &Events, lines: impl Fn(usize) -> usize, extension: &mut Extension,
+        rom: &str, speakers: &BTreeMap<String, u8>,
+        paging: Option<(&PagedCharacters, &BTreeMap<String, u16>)>,
+    ) -> Result<Vec<Segment>, Vec<String>> {
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
         let mut own = BTreeMap::new();
         let mut follows: BTreeMap<usize, usize> = BTreeMap::new();
@@ -563,7 +596,11 @@ impl<'a> EventSources<'a> {
                     None => report(format!("same_as {name:?} is not another event")),
                 },
                 (None, Some(commands)) => {
-                    match encode_with_speakers(commands, |reference| speakers.get(reference).copied()) {
+                    match encode_with_speakers(commands, |reference| {
+                        speakers.get(reference).copied().map(|slot| (slot, None)).or_else(|| {
+                            paging?.1.get(reference).copied().map(|id| (u8::MAX, Some(id)))
+                        })
+                    }) {
                         Ok((bytes, registered)) => {
                             let table = self.texts[bank];
                             let original = self.program_bytes(program);
@@ -603,6 +640,7 @@ impl<'a> EventSources<'a> {
         // Who repeats an event gets its new commands too, unless it has others.
         let mut places = BTreeMap::new();
         let mut registered_commands = BTreeSet::new();
+        let mut logical_commands = BTreeMap::new();
         for id in self.ids() {
             let (bank, slot, program) = self.slot(id).unwrap();
             let other = follows.get(&id).copied();
@@ -616,7 +654,13 @@ impl<'a> EventSources<'a> {
                     None => extension.add(&mut segments, bytes.clone()).map_err(|e| vec![e])?,
                 };
                 places.insert(program.clone(), place);
-                registered_commands.extend(registered.iter().map(|offset| 0x0800_0000 + place + offset));
+                for &(offset, logical) in registered {
+                    let address = 0x0800_0000 + place + offset;
+                    registered_commands.insert(address);
+                    if let Some(id) = logical {
+                        logical_commands.insert(address, id);
+                    }
+                }
                 place
             } else {
                 self.archive.programs[self.slot(source).unwrap().2].source_offset
@@ -626,8 +670,17 @@ impl<'a> EventSources<'a> {
                 segments.push(Segment { offset: slot, bytes: place.wrapping_sub(bank).to_le_bytes().into() });
             }
         }
-        let last_speaker = speakers.values().copied().max().unwrap_or(0);
-        segments.extend(build_authored_speaker_route(rom, &registered_commands, last_speaker, extension).map_err(|error| vec![error])?);
+        let registry = if let Some((table, _)) = paging.filter(|_| !logical_commands.is_empty()) {
+            Some(table.build_pointer_registry(&logical_commands, extension, &mut segments).map_err(|error| vec![error])?)
+        } else {
+            None
+        };
+        let last_speaker = if registry.is_some() {
+            super::metadata14::LAST_AUTHORED_ID
+        } else {
+            speakers.values().copied().max().unwrap_or(0)
+        };
+        segments.extend(build_speaker_route(rom, &registered_commands, last_speaker, registry, extension).map_err(|error| vec![error])?);
         Ok(segments)
     }
 }
@@ -717,8 +770,8 @@ fn encode(commands: &[Map<String, Value>]) -> Result<Vec<u8>, Vec<String>> {
 }
 
 fn encode_with_speakers(
-    commands: &[Map<String, Value>], resolve: impl Fn(&str) -> Option<u8>,
-) -> Result<(Vec<u8>, Vec<u32>), Vec<String>> {
+    commands: &[Map<String, Value>], resolve: impl Fn(&str) -> Option<(u8, Option<u16>)>,
+) -> Result<(Vec<u8>, Vec<(u32, Option<u16>)>), Vec<String>> {
     let mut registered = Vec::new();
     let mut errors = Vec::new();
     let mut bytes = Vec::new();
@@ -761,9 +814,9 @@ fn encode_with_speakers(
             };
             if let Some(reference) = speaker_reference(command).filter(|_| field.name == "unit") {
                 match resolve(reference) {
-                    Some(id) => {
-                        bytes[place] = id;
-                        registered.push(command_offset);
+                    Some((slot, logical)) => {
+                        bytes[place] = slot;
+                        registered.push((command_offset, logical));
                     }
                     None => report(format!("speaker {reference:?} needs a selected mod-id:key definition")),
                 }

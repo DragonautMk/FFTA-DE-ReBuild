@@ -15,7 +15,9 @@ pub(crate) const RECRUIT_REQUEST: u32 = SCRATCH + encounter_unit_templates::RECO
 pub(super) const RECRUIT_SLOT: u32 = RECRUIT_REQUEST + 4;
 pub(in crate::rom_data) const RECRUIT_CANDIDATE: u32 = RECRUIT_REQUEST + 8;
 pub(crate) const CLAN_RELEASE_REQUEST: u32 = RECRUIT_CANDIDATE + 4;
-pub(super) const WORK_BYTES: usize = 28 + encounter_unit_templates::RECORD_BYTES;
+pub(crate) const SPEAKER_REQUEST: u32 = CLAN_RELEASE_REQUEST + 4;
+pub(in crate::rom_data) const SPEAKER_COMMAND: u32 = SPEAKER_REQUEST + 4;
+pub(super) const WORK_BYTES: usize = 36 + encounter_unit_templates::RECORD_BYTES;
 const REQUEST_MAGIC: &[u8; 8] = b"FFTAENCT";
 const HEADER_BYTES: u32 = 20;
 const ENTRY_BYTES: u32 = 8;
@@ -230,6 +232,28 @@ pub(crate) fn serve_recruit_request(bus: &mut MemMap, registry: u32) {
     })();
     bus.write32(RECRUIT_CANDIDATE, response.unwrap_or_else(|error| {
         eprintln!("Cannot construct a paged recruit: {error}");
+        u32::from(u8::MAX)
+    }));
+}
+
+pub(crate) fn serve_speaker_request(bus: &mut MemMap, registry: u32) {
+    let response = (|| {
+        let command = bus.read32(SPEAKER_COMMAND);
+        let pack = bus.asset_pack().ok_or("Missing paged speaker asset pack")?;
+        let Some((table, id)) = lookup(pack, registry, command)? else { return Ok(0) };
+        if let Some(slot) = (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID)
+            .find(|&slot| table.binding(bus, slot) == Some(id))
+        {
+            return Ok(u32::from(slot));
+        }
+        let slot = table.select_encounter_slot(bus, id)?;
+        // The dialogue handler consumes the row synchronously and retains
+        // only its portrait or an existing live unit pointer.
+        release_slot(bus, slot);
+        Ok::<u32, String>(u32::from(slot))
+    })();
+    bus.write32(SPEAKER_COMMAND, response.unwrap_or_else(|error| {
+        eprintln!("Cannot resolve a paged speaker: {error}");
         u32::from(u8::MAX)
     }));
 }

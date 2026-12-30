@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-extended-recruit-lists",
+  "title": "Expand EUR recruit lists to 9,999 candidate rows",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Allow consecutive authored candidate rows after the original list. Relocate extended lists and select their start pointer before the original weighted draw. Keep the 100-point chance budget and match loadouts and logical identities to the relocated rows."
+  ],
+  "validation": [
+    "Managed issue6-recruit-lists-3eh3bxwc PASS, five EUR tests. The mission 182 replay accepted the appended authored recruit with the configured loadout and verified dismissal reuse.",
+    "Managed issue6-recruit-max-list-sclhj1hj PASS, three EUR tests. The same replay reached candidate row 9999, with chance zero in the earlier rows and 100 on the last row. Original fixed recruitment checks passed."
+  ],
+  "limitations": [
+    "The maximum-row replay selects one authored identity. The probability budget still limits positive chance entries in a single ordinary draw. Full 9,999-character campaign use, event paging, offer refusal and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/rom_data_gameplay.md"]
+}

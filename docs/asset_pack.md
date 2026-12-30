@@ -604,6 +604,14 @@ definition supplies the job. With API 16, this candidate can add a loadout:
 The original constructor applies the equipment and learned ability flags
 when creating the recruit. Equipment goes through its usual item checks.
 
+On EUR, append numbered entries after a list's original candidates, up to
+candidate `9999`. Each appended entry needs a qualified `character` and an
+explicit `chance`. Numbering is consecutive, using the same two-digit
+minimum as existing entries. Existing and appended chances share the same
+100-point budget. The game's mission modifiers also apply to appended
+candidates. A list can contain more candidates than have a nonzero chance
+in an ordinary draw.
+
 - The export shows how many candidates each list has, from 1 to 26. Their number cannot change: use chance 0 for those you do not want.
 - A new job of another race needs its `abilities` too, even if empty.
 - `ezel`, `babus`, `ritz`, `shara` and `cid` have their own job and abilities, so leave out both fields.
@@ -1002,11 +1010,12 @@ This pool is separate from the number of characters that can join the clan.
 
 On EUR, profiles can link more battle characters by reusing encounter slots.
 When there are too many references for the fixed pool, the compiler keeps
-direct IDs, starting-clan members, dialogue speakers and characters with
-custom Party art in fixed slots. It assigns slots to other qualified battle
-characters during encounter construction and to recruits when the original
-weighted selection chooses their candidate. `recomp assets check` reports
-these as temporary encounter slots. The paged save layout records temporary bindings referenced by the
+direct IDs, starting-clan members and characters with custom Party art in
+fixed slots. It assigns slots to other qualified battle characters during
+encounter construction, to recruits when the original weighted selection
+chooses them, and to speakers when the event runs their `say` commands.
+`recomp assets check` reports these as temporary encounter slots. The paged
+save layout records temporary bindings referenced by the
 saved clan or suspended battle and preserves the selected roster capacity.
 Keep the matching compiled assets for binding-bearing saves. Existing
 27-member saves keep their three overflow members when loaded and resaved

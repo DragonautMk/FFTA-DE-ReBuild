@@ -221,8 +221,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: om41hy5k PASS, actual recruit acceptance and slot reuse after dismissal.
-- Remaining work: larger recruit pools, refusal, event paging, remapping, full campaign and Windows.
-- Errors or blockers: recruit lists retain their stock row counts.
-- Next action: extend the authored candidate pool beyond the original table while preserving the weighted draw.
+- Last verified result: hejmiphe PASS, paged event speaker 10093 rendered like a fixed speaker.
+- Remaining work: link and resolve all 9,999 identities in one pack, offer refusal, remapping and Windows.
+- Errors or blockers: current whole-pack regression exercises only 161 temporary battle identities.
+- Next action: build one profile with 9,999 distinct referenced identities and exercise all binding resolutions.
 - References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.

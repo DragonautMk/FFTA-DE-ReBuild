@@ -17,7 +17,7 @@ use gba_core::rom_data::bg_packet_data::Programs;
 use gba_core::rom_data::encounter_coordinates::EncounterCoordinates;
 use gba_core::rom_data::encounter_headers::EncounterHeaders;
 use gba_core::rom_data::encounter_unit_templates::EncounterUnitTemplates;
-use gba_core::rom_data::event_assets::EventSources;
+use gba_core::rom_data::event_assets::{self, EventSources};
 use gba_core::rom_data::event_records12::EventRecords12;
 use gba_core::rom_data::parameter_records27::ParameterRecords27;
 use gba_core::rom_data::conditional_records8::Records8;
@@ -964,9 +964,18 @@ pub fn build(
     if !edits.events.is_empty() {
         let events = dataset.events().map_err(|e| vec![e])?;
         let speakers = battle_characters.iter().map(|(name, character)| (name.clone(), character.id)).collect();
-        parts.push(events.build_with_speakers(
+        let logical: BTreeMap<_, _> = event_assets::speaker_references(&edits.events)
+            .filter_map(|(_, _, name)| paged_opponents.get(name).map(|speaker| (name.to_owned(), speaker.logical_id)))
+            .collect();
+        let mut segments = Vec::new();
+        if !logical.is_empty() {
+            paged_table = Some(build_paged_table(&mut extension, &mut segments)?);
+        }
+        parts.push(Ok(segments));
+        parts.push(events.build_with_paged_speakers(
             &edits.events, |table| dataset.sources().line_count(&edits.text, table),
             &mut extension, &hex(&dataset.rom_sha256), &speakers,
+            paged_table.as_ref().map(|table| (table, &logical)),
         ));
     }
     // The AP cost of an ability is used where the race lists repeat it.
@@ -1028,19 +1037,22 @@ pub fn build(
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
         let recruits = dataset.recruits().map_err(|e| vec![e])
-            .and_then(|table| table.build_with_paged_characters(&names, &edits.recruits, &battle_characters, &paged_opponents))
+            .and_then(|table| table.build_with_paged_characters(
+                &names, &edits.recruits, &battle_characters, &paged_opponents, Some(&mut extension),
+            ))
             .and_then(|mut recruits| {
                 let ids: Vec<_> = edits.recruits.authored_references()
                     .filter_map(|(_, _, reference)| battle_characters.get(reference).map(|character| character.id)).collect();
                 let capacity = edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS);
                 if !recruits.candidates.is_empty() {
                     let mut segments = Vec::new();
-                    let table = build_paged_table(&mut extension, &mut segments)?;
+                    if paged_table.is_none() {
+                        paged_table = Some(build_paged_table(&mut extension, &mut segments)?);
+                    }
                     segments.extend(recruit_assets::build_paged_dispatch(
-                        gba_core::ffta_rom::EUROPE_SHA256, &ids, capacity, &recruits, &table, &mut extension,
+                        gba_core::ffta_rom::EUROPE_SHA256, &ids, capacity, &recruits, paged_table.as_ref().unwrap(), &mut extension,
                     ).map_err(|error| vec![error])?);
                     recruits.segments.extend(segments);
-                    paged_table = Some(table);
                 } else if !ids.is_empty() {
                     recruits.segments.extend(recruit_assets::build_authored_dispatch_with_loadouts(
                         &hex(&dataset.rom_sha256), &ids, capacity, &recruits.loadouts, &mut extension,

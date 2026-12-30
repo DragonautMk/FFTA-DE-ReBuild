@@ -203,16 +203,16 @@ pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Li
         Err(_) => {}
     }
     let named: BTreeMap<_, _> = owners.iter().map(|(&id, owner)| (battle_reference(owner), id)).collect();
-    let mut required: BTreeSet<_> = event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference)
-        .collect();
+    let speakers = || event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference);
     // The starting clan survives encounters and Party art is indexed by slot.
-    required.extend(battle_references(&edits.battles).filter_map(|(battle, _, reference)| {
+    let mut required: BTreeSet<_> = battle_references(&edits.battles).filter_map(|(battle, _, reference)| {
         (battle == 28 || named.get(reference).and_then(|id| edits.new_characters.get(id))
             .is_some_and(|entry| entry.fields.contains_key("party_image"))).then_some(reference)
-    }));
-    required.extend(edits.recruits.authored_references().filter_map(|(_, _, reference)| {
-        named.get(reference).and_then(|id| edits.new_characters.get(id))
-            .is_some_and(|entry| entry.fields.contains_key("party_image")).then_some(reference)
+    }).collect();
+    let recruits = || edits.recruits.authored_references().map(|(_, _, reference)| reference);
+    required.extend(recruits().chain(speakers()).filter(|reference| {
+        named.get(*reference).and_then(|id| edits.new_characters.get(id))
+            .is_some_and(|entry| entry.fields.contains_key("party_image"))
     }));
     let fixed = fixed_slots(edits, owners, api, &required)?;
     let mut ordered: BTreeSet<_> = BTreeSet::new();
@@ -236,10 +236,10 @@ pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Li
         }
         paged.insert(id);
     }
-    let recruit_pages = edits.recruits.authored_references()
-        .filter_map(|(_, _, reference)| named.get(reference).copied())
+    let other_pages = recruits().chain(speakers())
+        .filter_map(|reference| named.get(reference).copied())
         .filter(|id| !fixed.contains_key(id));
-    paged.extend(recruit_pages);
+    paged.extend(other_pages);
     if remaining == 0 && !paged.is_empty() {
         return Err(vec!["The profile has no slots for temporary authored characters".into()]);
     }

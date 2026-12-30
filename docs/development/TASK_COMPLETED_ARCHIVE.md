@@ -32502,3 +32502,15 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: verified recruit acceptance and added dismissal release to paged recruit profiles.
 - Evidence: om41hy5k PASS, five EUR regressions. Real mission 182 inputs accepted logical recruit 9999 and her loadout. The dismissal fill cleared the clan member and a different authored identity reused the slot. [Change record](../changes/2026-12-30-eur-paged-recruit-dismissal.json).
 - Scope: dismissal tested at the fill boundary. Explicit refusal, larger candidate lists, event paging and Windows remain open.
+
+### CHAR-LIVE-RECRUIT-LISTS
+
+- Outcome: enabled up to 9,999 candidate rows on an EUR recruit list.
+- Evidence: 3eh3bxwc and sclhj1hj PASS. Mission 182 used the original weighted draw to reach the final appended candidate with the configured loadout. [Change record](../changes/2026-12-30-eur-extended-recruit-lists.json).
+- Scope: final-row replay uses one selected identity. Full campaign, event paging, offer refusal and Windows remain open.
+
+### CHAR-LIVE-PAGED-SPEAKERS
+
+- Outcome: connected relocated EUR dialogue commands to the logical slot allocator.
+- Evidence: hejmiphe PASS, four EUR tests. The opening portrait for paged identity 10093 matched its fixed-slot framebuffer; existing numeric actor, recruit and cartridge checks passed. [Change record](../changes/2026-12-30-eur-paged-event-speakers.json).
+- Scope: paged speaker render without a live actor; full campaign, refusal, remapping and Windows remain open.
