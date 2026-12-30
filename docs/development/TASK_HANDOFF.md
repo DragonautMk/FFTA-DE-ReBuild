@@ -221,8 +221,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: ye5gbiow PASS, 9,999 definitions and 161 paged battle references.
-- Remaining work: constructor entry points, public activation, cartridge persistence, sprite combat and Windows.
-- Errors or blockers: current public compiler retains its 160-slot limit.
-- Next action: move descriptor resolution to the shared EUR unit constructor and test stock and alternate callers.
+- Last verified result: xqmgra86 PASS, selected recruit 10093 keeps loadout and cartridge identity.
+- Remaining work: recruit lifecycle and list capacity, event paging, remapping, full campaign and Windows.
+- Errors or blockers: current recruit lists retain their original row counts.
+- Next action: test the actual recruit dialog and ensure refusal and dismissal retire temporary slots safely.
 - References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.

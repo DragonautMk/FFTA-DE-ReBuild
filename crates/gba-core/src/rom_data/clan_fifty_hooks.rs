@@ -8,7 +8,7 @@
 //! save it loaded into its staging buffer, and the one from before a mission.
 //! The additional records follow each of them.
 use super::{
-    clan_fifty_save::{ABORT, BEGIN, COMMIT, READ, ROSTER_BYTES},
+    clan_fifty_save::{ABORT, BEGIN, COMMIT, KEEP_RETRY_BINDINGS, READ, ROSTER_BYTES},
     clan_save_assets::*,
     thumb_asm::{cond, Asm, Label},
 };
@@ -17,7 +17,6 @@ use crate::{
     ffta_units::SLOT_STRIDE,
 };
 
-const EXTRA_SLOTS: u8 = (FIFTY_EXTRA_BYTES / SLOT_STRIDE) as u8;
 /// Refreshes the stored statistics of a unit, as normal saves do.
 const REFRESH_UNIT: u32 = 0x0803_13e5;
 const HALFWORD_COPY: u32 = 0x0814_5231;
@@ -38,14 +37,14 @@ fn request(a: &mut Asm, operation: u32) {
     a.ldr(0, 1, 4);
 }
 
-fn copy_extra(a: &mut Asm, branch: Label, to: u32, from: u32) {
+fn copy_extra(a: &mut Asm, branch: Label, to: u32, from: u32, extra_bytes: u32) {
     a.ldr_word(0, to);
     a.ldr_word(1, from);
-    a.ldr_word(2, FIFTY_EXTRA_BYTES);
+    a.ldr_word(2, extra_bytes);
     call(a, branch, COPY);
 }
 
-fn write_overlay() -> Result<Vec<u8>, String> {
+fn write_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let [source, save, serialize, next, abort, end] = std::array::from_fn(|_| a.label());
@@ -58,41 +57,43 @@ fn write_overlay() -> Result<Vec<u8>, String> {
     stock_size(&mut a, 2);
     call(&mut a, branch, COPY);
 
-    a.code(0x980d); // ldr r0, [sp, #0x34]: the writer's return address
-    a.ldr_word(5, FIFTY_LOADED);
-    a.ldr_word(1, WRITES_LOADED);
-    a.cmp_reg(0, 1);
-    a.b_if(cond::EQ, source);
-    a.ldr_word(5, FIFTY_RETRY);
-    a.ldr_word(1, WRITES_RETRY);
-    a.cmp_reg(0, 1);
-    a.b_if(cond::EQ, source);
-    a.ldr_word(5, OVERFLOW);
-    a.at(source);
-    a.ldr_word(6, FIFTY_STAGE);
-    a.mov(7, EXTRA_SLOTS);
-    a.at(save);
-    a.ldrb(0, 5, 4);
-    a.cmp(0, 0);
-    a.b_if(cond::EQ, next);
-    a.cmp(4, 2);
-    a.b_if(cond::EQ, serialize);
-    a.copy(0, 5);
-    call(&mut a, branch, REFRESH_UNIT);
-    a.at(serialize);
-    a.copy(0, 6);
-    a.copy(1, 5);
-    a.ldr_word(2, SLOT_STRIDE);
-    call(&mut a, branch, COPY);
-    a.copy(0, 5);
-    call(&mut a, branch, NAME_INDEX);
-    a.str(0, 6, 0);
-    a.at(next);
-    a.ldr_word(2, SLOT_STRIDE);
-    a.add3(5, 5, 2);
-    a.add3(6, 6, 2);
-    a.sub(7, 1);
-    a.b_if(cond::NE, save);
+    if extra_bytes != 0 {
+        a.code(0x980d); // ldr r0, [sp, #0x34]: the writer's return address
+        a.ldr_word(5, FIFTY_LOADED);
+        a.ldr_word(1, WRITES_LOADED);
+        a.cmp_reg(0, 1);
+        a.b_if(cond::EQ, source);
+        a.ldr_word(5, FIFTY_RETRY);
+        a.ldr_word(1, WRITES_RETRY);
+        a.cmp_reg(0, 1);
+        a.b_if(cond::EQ, source);
+        a.ldr_word(5, OVERFLOW);
+        a.at(source);
+        a.ldr_word(6, FIFTY_STAGE);
+        a.mov(7, (extra_bytes / SLOT_STRIDE) as u8);
+        a.at(save);
+        a.ldrb(0, 5, 4);
+        a.cmp(0, 0);
+        a.b_if(cond::EQ, next);
+        a.cmp(4, 2);
+        a.b_if(cond::EQ, serialize);
+        a.copy(0, 5);
+        call(&mut a, branch, REFRESH_UNIT);
+        a.at(serialize);
+        a.copy(0, 6);
+        a.copy(1, 5);
+        a.ldr_word(2, SLOT_STRIDE);
+        call(&mut a, branch, COPY);
+        a.copy(0, 5);
+        call(&mut a, branch, NAME_INDEX);
+        a.str(0, 6, 0);
+        a.at(next);
+        a.ldr_word(2, SLOT_STRIDE);
+        a.add3(5, 5, 2);
+        a.add3(6, 6, 2);
+        a.sub(7, 1);
+        a.b_if(cond::NE, save);
+    }
 
     request(&mut a, BEGIN);
     a.copy(5, 0);
@@ -124,7 +125,7 @@ fn write_overlay() -> Result<Vec<u8>, String> {
     a.finish()
 }
 
-fn read_overlay() -> Result<Vec<u8>, String> {
+fn read_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let [read, fifty, stock, plain, loaded, bind, next, finish, failure, fail] =
@@ -152,18 +153,22 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.b_if(cond::NE, stock);
 
     // A 27-member save keeps its three records after the suspended game.
-    a.ldr_word(3, MARKER_LOW);
-    a.cmp_reg(1, 3);
-    a.b_if(cond::NE, failure);
-    a.ldr_word(0, EXPANDED_BYTES);
-    a.bl(read);
-    a.cmp(0, 1);
-    a.b_if(cond::NE, failure);
-    a.ldr_word(0, FIFTY_LOADED);
-    a.ldr_word(1, SAVE_BUFFER + SUSPEND);
-    a.ldr_word(2, EXTRA_BYTES);
-    call(&mut a, branch, COPY);
-    a.b(loaded);
+    if extra_bytes != 0 {
+        a.ldr_word(3, MARKER_LOW);
+        a.cmp_reg(1, 3);
+        a.b_if(cond::NE, failure);
+        a.ldr_word(0, EXPANDED_BYTES);
+        a.bl(read);
+        a.cmp(0, 1);
+        a.b_if(cond::NE, failure);
+        a.ldr_word(0, FIFTY_LOADED);
+        a.ldr_word(1, SAVE_BUFFER + SUSPEND);
+        a.ldr_word(2, EXTRA_BYTES);
+        call(&mut a, branch, COPY);
+        a.b(loaded);
+    } else {
+        a.b(failure);
+    }
 
     // Both markers start with the same word.
     a.at(fifty);
@@ -198,25 +203,27 @@ fn read_overlay() -> Result<Vec<u8>, String> {
     a.copy(1, 6);
     stock_size(&mut a, 2);
     call(&mut a, branch, COPY);
-    a.ldr_word(6, FIFTY_LOADED);
-    a.mov(7, EXTRA_SLOTS);
-    a.at(bind);
-    a.ldrb(0, 6, 4);
-    a.cmp(0, 0);
-    a.b_if(cond::EQ, next);
-    a.copy(0, 6);
-    call(&mut a, branch, NAME_POINTER);
-    a.str(0, 6, 0);
-    a.at(next);
-    a.ldr_word(2, SLOT_STRIDE);
-    a.add3(6, 6, 2);
-    a.sub(7, 1);
-    a.b_if(cond::NE, bind);
-    a.ldr_word(1, GAME);
-    a.cmp_reg(5, 1);
-    a.b_if(cond::NE, finish);
-    copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED);
-    a.at(finish);
+    if extra_bytes != 0 {
+        a.ldr_word(6, FIFTY_LOADED);
+        a.mov(7, (extra_bytes / SLOT_STRIDE) as u8);
+        a.at(bind);
+        a.ldrb(0, 6, 4);
+        a.cmp(0, 0);
+        a.b_if(cond::EQ, next);
+        a.copy(0, 6);
+        call(&mut a, branch, NAME_POINTER);
+        a.str(0, 6, 0);
+        a.at(next);
+        a.ldr_word(2, SLOT_STRIDE);
+        a.add3(6, 6, 2);
+        a.sub(7, 1);
+        a.b_if(cond::NE, bind);
+        a.ldr_word(1, GAME);
+        a.cmp_reg(5, 1);
+        a.b_if(cond::NE, finish);
+        copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED, extra_bytes);
+        a.at(finish);
+    }
     a.mov(0, 1);
     return_to(&mut a, READ_CALL + 8);
 
@@ -244,7 +251,7 @@ fn read_overlay() -> Result<Vec<u8>, String> {
 }
 
 /// Make the additional members of the loaded save live with the others.
-fn activate(site: u32, high_source: bool) -> Result<Vec<u8>, String> {
+fn activate(site: u32, high_source: bool, extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     if high_source {
@@ -255,14 +262,14 @@ fn activate(site: u32, high_source: bool) -> Result<Vec<u8>, String> {
     a.copy(1, 4);
     a.ldr_word(2, SUSPEND / 2);
     call(&mut a, branch, HALFWORD_COPY);
-    copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED);
+    copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED, extra_bytes);
     a.jump(3, site + 10);
     a.at(branch);
     a.bx(3);
     a.finish()
 }
 
-fn keep_retry() -> Result<Vec<u8>, String> {
+fn keep_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.ldr_word(1, GAME);
@@ -270,19 +277,24 @@ fn keep_retry() -> Result<Vec<u8>, String> {
     a.ldr(3, 0, 0);
     a.copy(0, 5);
     a.bl(branch);
-    copy_extra(&mut a, branch, FIFTY_RETRY, OVERFLOW);
+    if extra_bytes != 0 {
+        copy_extra(&mut a, branch, FIFTY_RETRY, OVERFLOW, extra_bytes);
+    }
+    a.ldr_word(0, FIFTY_REQUEST);
+    a.mov(1, KEEP_RETRY_BINDINGS as u8);
+    a.str(1, 0, 0);
     a.jump(3, KEEP_RETRY + 12);
     a.at(branch);
     a.bx(3);
     a.finish()
 }
 
-fn restore_retry() -> Result<Vec<u8>, String> {
+fn restore_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.ldr(3, 5, 0);
     a.bl(branch);
-    copy_extra(&mut a, branch, OVERFLOW, FIFTY_RETRY);
+    copy_extra(&mut a, branch, OVERFLOW, FIFTY_RETRY, extra_bytes);
     a.mov(1, 0xca);
     a.jump(3, RESTORE_RETRY + 8);
     a.at(branch);
@@ -294,16 +306,24 @@ fn restore_retry() -> Result<Vec<u8>, String> {
 /// prepare the 50-member cartridge.
 pub(super) fn build(extension: &mut Extension) -> Result<Vec<Segment>, String> {
     const { assert!(ROSTER_BYTES == FIFTY_EXTRA_BYTES as usize) };
+    build_layout(extension, FIFTY_EXTRA_BYTES)
+}
+
+pub(super) fn build_layout(extension: &mut Extension, extra_bytes: u32) -> Result<Vec<Segment>, String> {
     let mut sites = vec![
-        (WRITE_CALL, write_overlay()?),
-        (READ_CALL, read_overlay()?),
+        (WRITE_CALL, write_overlay(extra_bytes)?),
+        (READ_CALL, read_overlay(extra_bytes)?),
         (LOAD_SIZE, read_size()?),
-        (NEW_GAME, clear_roster(FIFTY_EXTRA_BYTES)?),
-        (KEEP_RETRY, keep_retry()?),
-        (RESTORE_RETRY, restore_retry()?),
     ];
-    for (site, high_source) in ACTIVATE {
-        sites.push((site, activate(site, high_source)?));
+    if extra_bytes != 0 {
+        sites.push((NEW_GAME, clear_roster(extra_bytes)?));
+    }
+    sites.push((KEEP_RETRY, keep_retry(extra_bytes)?));
+    if extra_bytes != 0 {
+        sites.push((RESTORE_RETRY, restore_retry(extra_bytes)?));
+        for (site, high_source) in ACTIVATE {
+            sites.push((site, activate(site, high_source, extra_bytes)?));
+        }
     }
     install(extension, sites, FIFTY_IMAGE_BYTES)
 }

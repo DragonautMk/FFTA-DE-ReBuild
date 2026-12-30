@@ -1,6 +1,6 @@
 //! Numbered cartridge saves. Slot 1 keeps the original, unnumbered filename.
 use gba_core::{Machine, rom_data::{
-    clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES},
+    clan_fifty_save::{CARTRIDGE_BYTES, PAGED_CARTRIDGE_BYTES, FLASH_BYTES},
     clan_save_assets::{cartridge_size_matches, validate_cartridge_layout},
 }};
 use std::{
@@ -277,7 +277,7 @@ fn same_existing_file(a: &Path, b: &Path) -> bool {
 }
 
 fn erased_save(expected: usize) -> Vec<u8> {
-    let size = if expected == CARTRIDGE_BYTES { FLASH_BYTES } else { expected };
+    let size = if matches!(expected, CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) { FLASH_BYTES } else { expected };
     vec![0xff; size]
 }
 
@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS, paged_characters: false }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];

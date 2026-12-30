@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-paged-character-retry-bindings",
+  "title": "Reserve paged character slots for the EUR pre-mission retry copy",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Capture the pre-mission copy's authored slots at the existing 50-member retry hook. Keep its reservations separate from the loaded-save copy. Guest cleanup can mark a slot released while a copy still holds it, and allocation waits until those reservations expire."
+  ],
+  "validation": [
+    "Managed issue6-paged-retry-_xrq4e6a PASS, nine core and five EUR tests. The original retry keep, save and restore boundaries retained logical ID 10093 after both live records were cleared. Replacing the pre-mission copy let the same runtime slot take another identity. The 161-identity compiler and guest-reuse regression, cartridge and ownership regressions, and Giza replay also passed."
+  ],
+  "limitations": [
+    "The retry branch was exercised at its guest code boundaries. Full retry menu input, other clan capacities, public activation and Windows remain open. The experimental paged workspace now includes an additional reservation bitmap."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_fifty_hooks.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

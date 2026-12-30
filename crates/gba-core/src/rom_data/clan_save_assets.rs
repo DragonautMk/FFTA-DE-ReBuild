@@ -54,6 +54,21 @@ pub(crate) const FIFTY_PARTY_UPLOAD: u32 =
     FIFTY_PARTY_ICONS + NEXT_CLAN_CAPACITY * PARTY_ICON_BYTES;
 
 const WORKSPACE_REGIONS: [(u32, u32); 5] = workspace_regions(CLAN_CAPACITY);
+const PAGED_STOCK_REGIONS: [(u32, u32); 4] = [
+    (SAVE_BUFFER, SAVE_BUFFER_BYTES),
+    (FIFTY_STAGE, FIFTY_EXTRA_BYTES),
+    (FIFTY_LOADED, FIFTY_EXTRA_BYTES),
+    (FIFTY_REQUEST, 8),
+];
+const PAGED_27_REGIONS: [(u32, u32); 9] = {
+    let [a, b, c, d, e] = WORKSPACE_REGIONS;
+    [a, b, c, d, e,
+        (FIFTY_STAGE, FIFTY_EXTRA_BYTES),
+        (FIFTY_LOADED, FIFTY_EXTRA_BYTES),
+        (FIFTY_RETRY, EXTRA_BYTES),
+        (FIFTY_REQUEST, 8),
+    ]
+};
 const NEXT_WORKSPACE_REGIONS: [(u32, u32); 10] = {
     let [a, b, c, d, e] = workspace_regions(NEXT_CLAN_CAPACITY);
     [
@@ -84,6 +99,10 @@ fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32)] {
         &NEXT_WORKSPACE_REGIONS
     } else if base == STOCK_EWRAM_BYTES + workspace_size(&WORKSPACE_REGIONS) {
         &WORKSPACE_REGIONS
+    } else if base == STOCK_EWRAM_BYTES + workspace_size(&PAGED_STOCK_REGIONS) {
+        &PAGED_STOCK_REGIONS
+    } else if base == STOCK_EWRAM_BYTES + workspace_size(&PAGED_27_REGIONS) {
+        &PAGED_27_REGIONS
     } else {
         &[]
     }
@@ -94,6 +113,8 @@ pub(crate) fn has_character_workspace(ewram_bytes: usize) -> bool {
     ewram_bytes == start
         || ewram_bytes == start + workspace_size(&WORKSPACE_REGIONS)
         || ewram_bytes == start + workspace_size(&NEXT_WORKSPACE_REGIONS)
+        || ewram_bytes == start + workspace_size(&PAGED_STOCK_REGIONS)
+        || ewram_bytes == start + workspace_size(&PAGED_27_REGIONS)
 }
 
 pub(crate) fn workspace_offset(address: u32, ewram_bytes: usize) -> Option<usize> {
@@ -146,15 +167,31 @@ pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result
     Ok(())
 }
 
-pub(crate) fn has_fifty_workspace(bus: &MemMap) -> bool {
-    regions_for_size(bus.ewram.len()) == NEXT_WORKSPACE_REGIONS
+pub(crate) fn prepare_paged_workspace(bus: &mut MemMap, capacity: u32) -> Result<(), String> {
+    let regions: &[(u32, u32)] = match capacity {
+        CLAN_SLOTS => &PAGED_STOCK_REGIONS,
+        CLAN_CAPACITY => &PAGED_27_REGIONS,
+        _ => return Err(format!("Unsupported paged workspace capacity {capacity}")),
+    };
+    let current = bus.ewram.len();
+    let legacy = capacity == CLAN_CAPACITY && current == STOCK_EWRAM_BYTES + workspace_size(&WORKSPACE_REGIONS);
+    if (current != STOCK_EWRAM_BYTES && !legacy) || ffta_rom::digest(&bus.rom) != ffta_rom::EUROPE_SHA256 {
+        return Err("The paged cartridge requires a fresh European machine".into());
+    }
+    bus.ewram.resize(STOCK_EWRAM_BYTES + workspace_size(regions), 0);
+    Ok(())
+}
+
+pub(crate) fn has_cartridge_workspace(bus: &MemMap) -> bool {
+    let regions = regions_for_size(bus.ewram.len());
+    regions == NEXT_WORKSPACE_REGIONS || regions == PAGED_STOCK_REGIONS || regions == PAGED_27_REGIONS
 }
 
 pub(crate) fn workspace_capacity(bus: &MemMap) -> u32 {
     let regions = regions_for_size(bus.ewram.len());
     if regions == NEXT_WORKSPACE_REGIONS {
         NEXT_CLAN_CAPACITY
-    } else if regions == WORKSPACE_REGIONS {
+    } else if regions == WORKSPACE_REGIONS || regions == PAGED_27_REGIONS {
         CLAN_CAPACITY
     } else {
         CLAN_SLOTS
@@ -162,9 +199,9 @@ pub(crate) fn workspace_capacity(bus: &MemMap) -> u32 {
 }
 
 pub(super) const GAME: u32 = 0x0200_0000;
-pub(super) const NORMAL: u32 = 0x2fc4;
-pub(super) const SUSPEND: u32 = 0x3ca8;
-pub(super) const SECTORS_BYTES: u32 = 0x4000;
+pub(crate) const NORMAL: u32 = 0x2fc4;
+pub(crate) const SUSPEND: u32 = 0x3ca8;
+pub(crate) const SECTORS_BYTES: u32 = 0x4000;
 pub(super) const COPY: u32 = 0x0814_7dc1;
 const CLEAR_HELPER_WORD: u32 = 0x0837_0eb0;
 pub(super) const NAME_INDEX: u32 = 0x080c_db55;
@@ -175,11 +212,11 @@ pub(super) const WRITE_CALL: u32 = 0x0813_f2dc;
 pub(super) const READ_CALL: u32 = 0x0813_f5ac;
 pub(super) const LOAD_SIZE: u32 = 0x0813_f6b4;
 pub(super) const NEW_GAME: u32 = 0x0800_97f0;
-pub(super) const MARKER_OFFSET: u32 = SUSPEND + EXTRA_BYTES;
-const MARKER: [u8; 8] = *b"FFTA27\r\n";
+pub(crate) const MARKER_OFFSET: u32 = SUSPEND + EXTRA_BYTES;
+pub(crate) const MARKER: [u8; 8] = *b"FFTA27\r\n";
 pub(super) const MARKER_LOW: u32 = u32::from_le_bytes([MARKER[0], MARKER[1], MARKER[2], MARKER[3]]);
 pub(super) const MARKER_HIGH: u32 = u32::from_le_bytes([MARKER[4], MARKER[5], MARKER[6], MARKER[7]]);
-pub(super) const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
+pub(crate) const EXPANDED_BYTES: u32 = MARKER_OFFSET + MARKER.len() as u32;
 const SECTOR_BYTES: usize = 0x1000;
 pub(crate) const FIFTY_MARKER: [u8; 8] = *b"FFTA50\r\n";
 pub(crate) const FIFTY_MARKER_OFFSET: u32 = MARKER_OFFSET;
@@ -193,12 +230,11 @@ pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String>
 
 /// Check the host-side layout before loading or preserving a cartridge save.
 pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), String> {
-    use super::clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES, FiftySave};
-    if flash.len() == CARTRIDGE_BYTES {
-        return if capacity == NEXT_CLAN_CAPACITY {
-            FiftySave::decode(&flash[FLASH_BYTES..]).map(|_| ())
-        } else {
-            Err("This cartridge save needs the 50-member clan mod".into())
+    use super::clan_fifty_save::{CARTRIDGE_BYTES, PAGED_CARTRIDGE_BYTES, FLASH_BYTES, FiftySave};
+    if matches!(flash.len(), CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) {
+        let expected = FiftySave::decode(&flash[FLASH_BYTES..])?.capacity();
+        return if expected == capacity { Ok(()) } else {
+            Err(format!("This cartridge save requires its {expected}-member clan profile"))
         };
     }
     if capacity == NEXT_CLAN_CAPACITY && flash.len() != FLASH_BYTES {
@@ -212,7 +248,7 @@ pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), Stri
             })
     };
     if has(FIFTY_MARKER) {
-        return Err("This cartridge save lost the records of its 50-member clan. Restore a complete copy.".into());
+        return Err("This cartridge save lost its clan extension. Restore a complete copy.".into());
     }
     if has(MARKER) && capacity == CLAN_SLOTS {
         return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
@@ -222,8 +258,10 @@ pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), Stri
 
 /// An extended cartridge can also import the original 64 KiB Flash image.
 pub fn cartridge_size_matches(expected: usize, actual: usize) -> bool {
-    use super::clan_fifty_save::{CARTRIDGE_BYTES, FLASH_BYTES};
-    expected != 0 && (actual == expected || (expected == CARTRIDGE_BYTES && actual == FLASH_BYTES))
+    use super::clan_fifty_save::{CARTRIDGE_BYTES, PAGED_CARTRIDGE_BYTES, FLASH_BYTES};
+    expected != 0 && (actual == expected
+        || (matches!(expected, CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) && actual == FLASH_BYTES)
+        || (expected == PAGED_CARTRIDGE_BYTES && actual == CARTRIDGE_BYTES))
 }
 
 pub(super) fn call(a: &mut Asm, branch: Label, target: u32) {
@@ -441,6 +479,13 @@ pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>
         (NEW_GAME, clear_roster(EXTRA_BYTES)?),
     ];
     install(extension, sites, EXPANDED_BYTES)
+}
+
+pub fn build_paged_stock(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
+    if rom_sha256 != ffta_rom::EUROPE_SHA256 {
+        return Err("The paged cartridge transport requires the exact European ROM".into());
+    }
+    super::clan_fifty_hooks::build_layout(extension, 0)
 }
 
 /// Take the length of the next Flash read from the word after the save buffer.

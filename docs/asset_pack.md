@@ -996,10 +996,21 @@ order and assigns the highest available slot in `0095–0189` first.
 When any selected mod declares API 13 or later, the compiler can then assign
 slots `0190–0243` in descending order for a total of 149 additional characters.
 With API 15 it can assign another eleven slots, `0244–0254`, in descending
-order. This raises the European profile limit to 160 additional characters,
-including fixed IDs. The last eleven slots use story-name entries 256–266 via
-the wide name lookup. This pool is separate from the number of characters
-that can join the clan.
+order. This provides 160 authored slots at a time, including fixed IDs. The
+last eleven slots use story-name entries 256–266 via the wide name lookup.
+This pool is separate from the number of characters that can join the clan.
+
+On EUR, profiles can link more battle characters by reusing encounter slots.
+When there are too many references for the fixed pool, the compiler keeps
+direct IDs, starting-clan members, dialogue speakers and characters with
+custom Party art in fixed slots. It assigns slots to other qualified battle
+characters during encounter construction and to recruits when the original
+weighted selection chooses their candidate. `recomp assets check` reports
+these as temporary encounter slots. The paged save layout records temporary bindings referenced by the
+saved clan or suspended battle and preserves the selected roster capacity.
+Keep the matching compiled assets for binding-bearing saves. Existing
+27-member saves keep their three overflow members when loaded and resaved
+with a paged profile.
 
 Packs that add characters use [separate cartridge saves](save_backups.md#character-mod-ownership).
 Saves retain each occupied runtime slot and its owning mod and key. Changing

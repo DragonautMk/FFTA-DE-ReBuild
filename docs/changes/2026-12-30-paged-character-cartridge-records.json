@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "paged-character-cartridge-records",
+  "title": "Version clan save records with paged character binding data",
+  "kind": "changed",
+  "platforms": ["Linux"],
+  "changes": [
+    "Add an optional per-generation binding map with the asset-pack identity. Upgrade legacy clan extensions in memory without dropping either saved generation."
+  ],
+  "validation": [
+    "Managed issue6-cartridge-record-amthtbsq PASS, seven codec and transaction tests. The new fixture retained distinct logical owners in successive generations sharing the same physical slot, migrated old records, and rejected damage and conflicting ownership."
+  ],
+  "limitations": [
+    "The codec fixture uses synthetic records. Runtime save, load and retry hooks still require integration."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

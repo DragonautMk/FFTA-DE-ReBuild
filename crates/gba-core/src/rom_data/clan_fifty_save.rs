@@ -6,14 +6,17 @@
 //! must also serialize unit names using the original game helpers.
 use super::clan_save_assets::{
     FIFTY_IMAGE_BYTES, FIFTY_LOADED, FIFTY_MARKER, FIFTY_MARKER_OFFSET, FIFTY_REQUEST, FIFTY_STAGE,
-    NEXT_CLAN_CAPACITY, SAVE_BUFFER,
+    CLAN_CAPACITY, GAME, NEXT_CLAN_CAPACITY, SAVE_BUFFER,
 };
 use crate::{
     backup::BackupKind,
-    ffta_units::{CLAN_SLOTS, SLOT_STRIDE},
+    ffta_units::{CLAN_SLOTS, CLAN_UNITS, OTHER_SLOTS, OTHER_UNITS, SLOT_STRIDE},
     mem::MemMap,
 };
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::metadata14::{FIRST_AUTHORED_ID, FIRST_LOGICAL_ID, LAST_AUTHORED_ID, LAST_LOGICAL_ID};
 
 pub const LOGICAL_SLOTS: usize = 3;
 pub const ROSTER_BYTES: usize = ((NEXT_CLAN_CAPACITY - CLAN_SLOTS) * SLOT_STRIDE) as usize;
@@ -23,15 +26,19 @@ const RECORD_META: usize = 48;
 const DIGEST_BYTES: usize = 32;
 const RECORD_BYTES: usize = RECORD_META + ROSTER_BYTES + DIGEST_BYTES;
 pub const STORAGE_BYTES: usize = HEADER_BYTES + LOGICAL_SLOTS * 2 * RECORD_BYTES;
+const BINDING_BYTES: usize = DIGEST_BYTES + (LAST_AUTHORED_ID - FIRST_AUTHORED_ID + 1) as usize * 2;
+const PAGED_STORAGE_BYTES: usize = STORAGE_BYTES + LOGICAL_SLOTS * 2 * BINDING_BYTES;
 pub const FLASH_BYTES: usize = 0x10000;
 pub const CARTRIDGE_BYTES: usize = FLASH_BYTES + STORAGE_BYTES;
-const BACKUP_HASH: usize = CARTRIDGE_BYTES * 2;
-const BACKING_BYTES: usize = BACKUP_HASH + DIGEST_BYTES + 1;
-const TRANSACTION_FLAG: usize = BACKING_BYTES - 1;
+pub const PAGED_CARTRIDGE_BYTES: usize = FLASH_BYTES + PAGED_STORAGE_BYTES;
+const BACKING_TRAILER: usize = DIGEST_BYTES + 1;
 const IDLE: u8 = 0;
 const WRITING: u8 = 1;
 const ROSTER_READY: u8 = 2;
 const MAGIC: &[u8; 8] = b"FFTA50X1";
+const PAGED_MAGIC: &[u8; 8] = b"FFTA50X2";
+const STOCK_PAGED_MAGIC: &[u8; 8] = b"FFTA24X2";
+const EXPANDED_PAGED_MAGIC: &[u8; 8] = b"FFTA27X2";
 const RECORD_MAGIC: &[u8; 8] = b"FFTA50R1";
 const EMPTY: u8 = 0xff;
 
@@ -40,6 +47,58 @@ const EMPTY: u8 = 0xff;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FiftySave {
     bytes: Vec<u8>,
+    paged: bool,
+}
+
+/// Bindings required by the records of one save generation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CartridgeBindings {
+    pub pack: [u8; DIGEST_BYTES],
+    pub slots: BTreeMap<u8, u16>,
+}
+
+pub struct SavedRoster<'a> {
+    pub roster: &'a [u8],
+    pub bindings: Option<CartridgeBindings>,
+}
+
+impl CartridgeBindings {
+    fn encode(&self) -> Result<[u8; BINDING_BYTES], String> {
+        let mut bytes = [0; BINDING_BYTES];
+        if self.pack == [0; DIGEST_BYTES] || self.slots.is_empty() {
+            return Err("Missing paged cartridge owner or bindings".into());
+        }
+        bytes[..DIGEST_BYTES].copy_from_slice(&self.pack);
+        let mut seen = BTreeSet::new();
+        for (&slot, &id) in &self.slots {
+            if !(FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&slot)
+                || !(FIRST_LOGICAL_ID..=LAST_LOGICAL_ID).contains(&id)
+                || !seen.insert(id)
+            {
+                return Err("Invalid paged cartridge binding".into());
+            }
+            let at = DIGEST_BYTES + usize::from(slot - FIRST_AUTHORED_ID) * 2;
+            bytes[at..at + 2].copy_from_slice(&id.to_le_bytes());
+        }
+        Ok(bytes)
+    }
+
+    fn decode(bytes: &[u8]) -> Result<Option<Self>, String> {
+        if bytes.iter().all(|&b| b == 0) {
+            return Ok(None);
+        }
+        let pack = bytes[..DIGEST_BYTES].try_into().unwrap();
+        let slots = (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID)
+            .zip(bytes[DIGEST_BYTES..].chunks_exact(2))
+            .filter_map(|(slot, entry)| {
+                let id = u16::from_le_bytes([entry[0], entry[1]]);
+                (id != 0).then_some((slot, id))
+            })
+            .collect();
+        let decoded = Self { pack, slots };
+        decoded.encode()?;
+        Ok(Some(decoded))
+    }
 }
 
 /// A legacy roster already decoded and verified by the guest save reader.
@@ -50,6 +109,14 @@ pub enum LegacyRoster<'a> {
 
 /// Prepare cartridge storage on a fresh EUR machine before loading a save.
 pub fn prepare_cartridge(bus: &mut MemMap) -> Result<(), String> {
+    prepare(bus, NEXT_CLAN_CAPACITY)
+}
+
+pub(crate) fn prepare_paged_cartridge(bus: &mut MemMap, capacity: u32) -> Result<(), String> {
+    prepare(bus, capacity)
+}
+
+fn prepare(bus: &mut MemMap, capacity: u32) -> Result<(), String> {
     if bus.frames != 0 || bus.clock != 0 || bus.backup != BackupKind::Flash64 {
         return Err("The 50-member cartridge requires a fresh 64 KiB Flash machine".into());
     }
@@ -60,9 +127,15 @@ pub fn prepare_cartridge(bus: &mut MemMap) -> Result<(), String> {
     {
         return Err("The 50-member cartridge requires an unmodified Flash device".into());
     }
-    super::clan_save_assets::prepare_workspace_for_capacity(bus, NEXT_CLAN_CAPACITY)?;
+    let mut store = FiftySave::default();
+    if capacity != NEXT_CLAN_CAPACITY {
+        store = FiftySave::paged_smaller_roster(capacity);
+        super::clan_save_assets::prepare_paged_workspace(bus, capacity)?;
+    } else {
+        super::clan_save_assets::prepare_workspace_for_capacity(bus, capacity)?;
+    }
     let data = &mut bus.flash.as_mut().unwrap().data;
-    data.extend_from_slice(FiftySave::default().as_bytes());
+    data.extend_from_slice(store.as_bytes());
     let committed = data.clone();
     let check = digest(&committed);
     data.extend_from_slice(&committed);
@@ -73,21 +146,52 @@ pub fn prepare_cartridge(bus: &mut MemMap) -> Result<(), String> {
 
 pub(crate) fn is_prepared(bus: &MemMap) -> bool {
     bus.backup == BackupKind::Flash64
-        && super::clan_save_assets::has_fifty_workspace(bus)
+        && super::clan_save_assets::has_cartridge_workspace(bus)
         && bus
             .flash
             .as_ref()
-            .is_some_and(|flash| flash.data.len() == BACKING_BYTES)
+            .is_some_and(|flash| cartridge_len(&flash.data).is_ok())
+}
+
+fn cartridge_len(data: &[u8]) -> Result<usize, String> {
+    let len = data.len().saturating_sub(BACKING_TRAILER) / 2;
+    if matches!(len, CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) && len * 2 + BACKING_TRAILER == data.len() {
+        Ok(len)
+    } else {
+        Err("Invalid 50-member cartridge transaction length".into())
+    }
+}
+
+pub(crate) fn enable_paged_cartridge(bus: &mut MemMap) -> Result<(), String> {
+    if !is_prepared(bus) {
+        return Ok(());
+    }
+    validate_snapshot(bus)?;
+    let data = &mut bus.flash.as_mut().unwrap().data;
+    let len = cartridge_len(data)?;
+    if data[len * 2 + DIGEST_BYTES] != IDLE {
+        return Err("Cannot upgrade a clan save transaction in progress".into());
+    }
+    if len == CARTRIDGE_BYTES {
+        let mut tail = FiftySave::decode(&data[FLASH_BYTES..len])?;
+        tail.enable_paged_bindings()?;
+        data.truncate(FLASH_BYTES);
+        data.extend_from_slice(tail.as_bytes());
+        data.resize(PAGED_CARTRIDGE_BYTES * 2 + BACKING_TRAILER, 0);
+        update_backup(data, PAGED_CARTRIDGE_BYTES);
+    }
+    Ok(())
 }
 
 /// A pending transaction exposes only the previously committed image to the
 /// frontend, including periodic autosaves and controlled shutdown.
 pub(crate) fn committed_cartridge(bus: &MemMap) -> Option<&[u8]> {
     let data = &bus.flash.as_ref()?.data;
-    match data[TRANSACTION_FLAG] {
-        IDLE => Some(&data[..CARTRIDGE_BYTES]),
-        WRITING | ROSTER_READY if backup_valid(data) => {
-            Some(&data[CARTRIDGE_BYTES..CARTRIDGE_BYTES * 2])
+    let len = cartridge_len(data).ok()?;
+    match data[len * 2 + DIGEST_BYTES] {
+        IDLE => Some(&data[..len]),
+        WRITING | ROSTER_READY if backup_valid(data, len) => {
+            Some(&data[len..len * 2])
         }
         _ => None,
     }
@@ -95,25 +199,29 @@ pub(crate) fn committed_cartridge(bus: &MemMap) -> Option<&[u8]> {
 
 pub(crate) fn validate_snapshot(bus: &MemMap) -> Result<(), String> {
     let data = &bus.flash.as_ref().ok_or("Missing Flash device")?.data;
-    if data.len() != BACKING_BYTES
-        || !matches!(data[TRANSACTION_FLAG], IDLE | WRITING | ROSTER_READY)
-        || !backup_valid(data)
+    let len = cartridge_len(data)?;
+    if !matches!(data[len * 2 + DIGEST_BYTES], IDLE | WRITING | ROSTER_READY)
+        || !backup_valid(data, len)
     {
         return Err("Invalid 50-member cartridge transaction".into());
     }
-    FiftySave::decode(&data[FLASH_BYTES..CARTRIDGE_BYTES])?;
-    FiftySave::decode(&data[CARTRIDGE_BYTES + FLASH_BYTES..CARTRIDGE_BYTES * 2])?;
+    let capacity = super::clan_save_assets::workspace_capacity(bus);
+    for extension in [&data[FLASH_BYTES..len], &data[len + FLASH_BYTES..len * 2]] {
+        if FiftySave::decode(extension)?.capacity() != capacity {
+            return Err("The cartridge transaction belongs to a different roster layout".into());
+        }
+    }
     Ok(())
 }
 
-fn backup_valid(data: &[u8]) -> bool {
-    digest(&data[CARTRIDGE_BYTES..BACKUP_HASH]) == data[BACKUP_HASH..BACKUP_HASH + DIGEST_BYTES]
+fn backup_valid(data: &[u8], len: usize) -> bool {
+    digest(&data[len..len * 2]) == data[len * 2..len * 2 + DIGEST_BYTES]
 }
 
-fn update_backup(data: &mut [u8]) {
-    data.copy_within(..CARTRIDGE_BYTES, CARTRIDGE_BYTES);
-    let check = digest(&data[CARTRIDGE_BYTES..BACKUP_HASH]);
-    data[BACKUP_HASH..BACKUP_HASH + DIGEST_BYTES].copy_from_slice(&check);
+fn update_backup(data: &mut [u8], len: usize) {
+    data.copy_within(..len, len);
+    let check = digest(&data[len..len * 2]);
+    data[len * 2..len * 2 + DIGEST_BYTES].copy_from_slice(&check);
 }
 
 /// Start staging Flash writes while retaining a complete committed copy.
@@ -123,11 +231,12 @@ pub fn begin_transaction(bus: &mut MemMap) -> Result<(), String> {
     }
     validate_snapshot(bus)?;
     let data = &mut bus.flash.as_mut().unwrap().data;
-    if data[TRANSACTION_FLAG] != IDLE {
+    let len = cartridge_len(data)?;
+    if data[len * 2 + DIGEST_BYTES] != IDLE {
         return Err("A clan save transaction is already active".into());
     }
-    update_backup(data);
-    data[TRANSACTION_FLAG] = WRITING;
+    update_backup(data, len);
+    data[len * 2 + DIGEST_BYTES] = WRITING;
     Ok(())
 }
 
@@ -138,10 +247,11 @@ pub fn commit_transaction(bus: &mut MemMap) -> Result<(), String> {
     }
     validate_snapshot(bus)?;
     let data = &mut bus.flash.as_mut().unwrap().data;
-    if data[TRANSACTION_FLAG] != ROSTER_READY {
+    let len = cartridge_len(data)?;
+    if data[len * 2 + DIGEST_BYTES] != ROSTER_READY {
         return Err("The clan save transaction has no staged roster".into());
     }
-    data[TRANSACTION_FLAG] = IDLE;
+    data[len * 2 + DIGEST_BYTES] = IDLE;
     Ok(())
 }
 
@@ -151,36 +261,47 @@ pub fn abort_transaction(bus: &mut MemMap) -> Result<(), String> {
         return Err("The 50-member cartridge is not prepared".into());
     }
     let data = &mut bus.flash.as_mut().unwrap().data;
-    if !matches!(data[TRANSACTION_FLAG], WRITING | ROSTER_READY) {
+    let len = cartridge_len(data)?;
+    if !matches!(data[len * 2 + DIGEST_BYTES], WRITING | ROSTER_READY) {
         return Err("No clan save transaction is active".into());
     }
-    if !backup_valid(data) {
+    if !backup_valid(data, len) {
         return Err("The committed clan save backup is damaged".into());
     }
-    FiftySave::decode(&data[CARTRIDGE_BYTES + FLASH_BYTES..CARTRIDGE_BYTES * 2])?;
-    data.copy_within(CARTRIDGE_BYTES..CARTRIDGE_BYTES * 2, 0);
-    data[TRANSACTION_FLAG] = IDLE;
+    FiftySave::decode(&data[len + FLASH_BYTES..len * 2])?;
+    data.copy_within(len..len * 2, 0);
+    data[len * 2 + DIGEST_BYTES] = IDLE;
     Ok(())
 }
 
 /// Restore a legacy Flash image or an image with a checked extension. The
 /// guest remains responsible for validating the original Flash contents.
 pub(crate) fn load_cartridge(bus: &mut MemMap, bytes: &[u8]) -> Result<(), String> {
-    let tail = match bytes.len() {
+    let capacity = super::clan_save_assets::workspace_capacity(bus);
+    let mut tail = match bytes.len() {
         FLASH_BYTES => {
-            super::clan_save_assets::validate_flash_layout(bytes, true)?;
-            FiftySave::default()
+            super::clan_save_assets::validate_cartridge_layout(bytes, capacity)?;
+            if capacity == NEXT_CLAN_CAPACITY { FiftySave::default() } else { FiftySave::paged_smaller_roster(capacity) }
         }
-        CARTRIDGE_BYTES => FiftySave::decode(&bytes[FLASH_BYTES..])?,
+        CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES => FiftySave::decode(&bytes[FLASH_BYTES..])?,
         _ => return Err("Invalid 50-member cartridge save size".into()),
     };
+    if tail.capacity() != capacity {
+        return Err("The cartridge save belongs to a different roster layout".into());
+    }
     let flash = bus.flash.as_mut().ok_or("Missing Flash device")?;
-    if flash.data.len() != BACKING_BYTES || flash.data[TRANSACTION_FLAG] != IDLE {
+    let len = cartridge_len(&flash.data)?;
+    if flash.data[len * 2 + DIGEST_BYTES] != IDLE {
         return Err("The 50-member cartridge is not prepared".into());
     }
+    if len == PAGED_CARTRIDGE_BYTES {
+        tail.enable_paged_bindings()?;
+    } else if tail.paged {
+        return Err("This cartridge save needs its paged character profile".into());
+    }
     flash.data[..FLASH_BYTES].copy_from_slice(&bytes[..FLASH_BYTES]);
-    flash.data[FLASH_BYTES..CARTRIDGE_BYTES].copy_from_slice(tail.as_bytes());
-    update_backup(&mut flash.data);
+    flash.data[FLASH_BYTES..len].copy_from_slice(tail.as_bytes());
+    update_backup(&mut flash.data, len);
     Ok(())
 }
 
@@ -192,17 +313,24 @@ pub fn store_roster(
     logical: &[u8],
     roster: &[u8],
 ) -> Result<(), String> {
+    store_roster_with_bindings(bus, slot, logical, roster, None)
+}
+
+pub fn store_roster_with_bindings(
+    bus: &mut MemMap, slot: usize, logical: &[u8], roster: &[u8], bindings: Option<&CartridgeBindings>,
+) -> Result<(), String> {
     if !is_prepared(bus) {
         return Err("The 50-member cartridge is not prepared".into());
     }
     let flash = bus.flash.as_mut().unwrap();
-    if !matches!(flash.data[TRANSACTION_FLAG], WRITING | ROSTER_READY) {
+    let len = cartridge_len(&flash.data)?;
+    if !matches!(flash.data[len * 2 + DIGEST_BYTES], WRITING | ROSTER_READY) {
         return Err("No clan save transaction is active".into());
     }
-    let mut store = FiftySave::decode(&flash.data[FLASH_BYTES..CARTRIDGE_BYTES])?;
-    store.put(slot, logical, roster)?;
-    flash.data[FLASH_BYTES..CARTRIDGE_BYTES].copy_from_slice(store.as_bytes());
-    flash.data[TRANSACTION_FLAG] = ROSTER_READY;
+    let mut store = FiftySave::decode(&flash.data[FLASH_BYTES..len])?;
+    store.put_with_bindings(slot, logical, roster, bindings)?;
+    flash.data[FLASH_BYTES..len].copy_from_slice(store.as_bytes());
+    flash.data[len * 2 + DIGEST_BYTES] = ROSTER_READY;
     Ok(())
 }
 
@@ -217,33 +345,39 @@ pub fn import_legacy_roster(
         return Err("The 50-member cartridge is not prepared".into());
     }
     let flash = bus.flash.as_mut().unwrap();
-    if !matches!(flash.data[TRANSACTION_FLAG], WRITING | ROSTER_READY) {
+    let len = cartridge_len(&flash.data)?;
+    if !matches!(flash.data[len * 2 + DIGEST_BYTES], WRITING | ROSTER_READY) {
         return Err("No clan save transaction is active".into());
     }
-    let mut store = FiftySave::decode(&flash.data[FLASH_BYTES..CARTRIDGE_BYTES])?;
+    let mut store = FiftySave::decode(&flash.data[FLASH_BYTES..len])?;
     store.import_legacy(slot, logical, legacy)?;
-    flash.data[FLASH_BYTES..CARTRIDGE_BYTES].copy_from_slice(store.as_bytes());
-    flash.data[TRANSACTION_FLAG] = ROSTER_READY;
+    flash.data[FLASH_BYTES..len].copy_from_slice(store.as_bytes());
+    flash.data[len * 2 + DIGEST_BYTES] = ROSTER_READY;
     Ok(())
 }
 
 /// Read a serialized roster after the guest has verified the logical save.
 pub fn read_roster(bus: &MemMap, slot: usize, logical: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    Ok(read_store(bus)?.get(slot, logical)?.map(<[u8]>::to_vec))
+}
+
+fn read_store(bus: &MemMap) -> Result<FiftySave, String> {
     if !is_prepared(bus) {
         return Err("The 50-member cartridge is not prepared".into());
     }
     let flash = bus.flash.as_ref().unwrap();
-    if flash.data[TRANSACTION_FLAG] != IDLE {
+    let len = cartridge_len(&flash.data)?;
+    if flash.data[len * 2 + DIGEST_BYTES] != IDLE {
         return Err("A clan save transaction is active".into());
     }
-    let store = FiftySave::decode(&flash.data[FLASH_BYTES..CARTRIDGE_BYTES])?;
-    Ok(store.get(slot, logical)?.map(<[u8]>::to_vec))
+    FiftySave::decode(&flash.data[FLASH_BYTES..len])
 }
 
 pub(super) const BEGIN: u32 = 1;
 pub(super) const COMMIT: u32 = 2;
 pub(super) const ABORT: u32 = 3;
 pub(super) const READ: u32 = 4;
+pub(super) const KEEP_RETRY_BINDINGS: u32 = 5;
 
 /// Serve a storage request of the save hooks. The low byte selects the
 /// operation and the next one the logical slot. The result word is 1 only
@@ -265,6 +399,32 @@ fn workspace(bus: &MemMap, address: u32, bytes: usize) -> Result<std::ops::Range
     Ok(start..start + bytes)
 }
 
+fn saved_character_slots(slot: usize, image: &[u8], extra: &[u8]) -> BTreeSet<u8> {
+    let ids = |base: u32, count: u32| {
+        let start = (base - GAME) as usize;
+        let end = start + (count * SLOT_STRIDE) as usize;
+        image[start..end].chunks_exact(SLOT_STRIDE as usize).map(|row| row[4])
+    };
+    let guest_count = if slot == 2 { OTHER_SLOTS } else { 0 };
+    ids(CLAN_UNITS, CLAN_SLOTS)
+        .chain(extra.chunks_exact(SLOT_STRIDE as usize).map(|row| row[4]))
+        .chain(ids(OTHER_UNITS, guest_count))
+        .filter(|id| (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(id))
+        .collect()
+}
+
+fn generation_digest(roster: &[u8], bindings: Option<&CartridgeBindings>) -> Result<[u8; DIGEST_BYTES], String> {
+    if let Some(bindings) = bindings {
+        let mut hasher = Sha256::new();
+        hasher.update(b"FFTA50 paged roster v2\0");
+        hasher.update(roster);
+        hasher.update(bindings.encode()?);
+        Ok(hasher.finalize().into())
+    } else {
+        Ok(digest(roster))
+    }
+}
+
 fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), String> {
     if !is_prepared(bus) {
         return Err("The 50-member cartridge is not prepared".into());
@@ -273,15 +433,18 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
     let stage = workspace(bus, FIFTY_STAGE, ROSTER_BYTES)?;
     let loaded = workspace(bus, FIFTY_LOADED, ROSTER_BYTES)?;
     let digest_at = image.start + FIFTY_MARKER_OFFSET as usize + FIFTY_MARKER.len();
-    let active = bus.flash.as_ref().unwrap().data[TRANSACTION_FLAG] != IDLE;
+    let active = bus.flash.as_ref().unwrap().data.last() != Some(&IDLE);
     match operation {
         BEGIN => {
             // A reset between two requests leaves the previous one open.
             if active {
                 abort_transaction(bus)?;
             }
+            let roster = &bus.ewram[stage];
+            let slots = saved_character_slots(slot, &bus.ewram[image.clone()], roster);
+            let bindings = super::metadata14::capture_cartridge_bindings(bus, &slots)?;
+            let check = generation_digest(roster, bindings.as_ref())?;
             begin_transaction(bus)?;
-            let check = digest(&bus.ewram[stage]);
             let marker = image.start + FIFTY_MARKER_OFFSET as usize;
             bus.ewram[marker..digest_at].copy_from_slice(&FIFTY_MARKER);
             bus.ewram[digest_at..image.end].copy_from_slice(&check);
@@ -289,19 +452,31 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
         }
         COMMIT => {
             let roster = bus.ewram[stage].to_vec();
-            let logical = bus.ewram[image].to_vec();
-            store_roster(bus, slot, &logical, &roster)?;
+            let logical = bus.ewram[image.clone()].to_vec();
+            let slots = saved_character_slots(slot, &logical, &roster);
+            let bindings = super::metadata14::capture_cartridge_bindings(bus, &slots)?;
+            if generation_digest(&roster, bindings.as_ref())? != bus.ewram[digest_at..image.end] {
+                return Err("The clan or character bindings changed during the save".into());
+            }
+            store_roster_with_bindings(bus, slot, &logical, &roster, bindings.as_ref())?;
             commit_transaction(bus)
         }
         ABORT => abort_transaction(bus),
+        KEEP_RETRY_BINDINGS => {
+            super::metadata14::keep_retry_bindings(bus);
+            Ok(())
+        }
         READ => {
             let logical = bus.ewram[image].to_vec();
-            let roster = read_roster(bus, slot, &logical)?
+            let store = read_store(bus)?;
+            let record = store.get_with_bindings(slot, &logical)?
                 .ok_or("The save has no records for its additional clan members")?;
-            if digest(&roster) != logical[logical.len() - DIGEST_BYTES..] {
+            if generation_digest(record.roster, record.bindings.as_ref())? != logical[logical.len() - DIGEST_BYTES..] {
                 return Err("The additional clan members belong to another save".into());
             }
-            bus.ewram[loaded].copy_from_slice(&roster);
+            let slots = saved_character_slots(slot, &logical, record.roster);
+            super::metadata14::restore_cartridge_bindings(bus, &slots, record.bindings.as_ref())?;
+            bus.ewram[loaded].copy_from_slice(record.roster);
             Ok(())
         }
         _ => Err("Unknown clan storage request".into()),
@@ -313,14 +488,15 @@ struct Record<'a> {
     generation: u64,
     logical_hash: &'a [u8],
     roster: &'a [u8],
+    bindings: &'a [u8],
 }
 
 fn digest(data: &[u8]) -> [u8; DIGEST_BYTES] {
     Sha256::digest(data).into()
 }
 
-fn record_offset(slot: usize, copy: usize) -> usize {
-    HEADER_BYTES + (slot * 2 + copy) * RECORD_BYTES
+fn record_offset(slot: usize, copy: usize, size: usize) -> usize {
+    HEADER_BYTES + (slot * 2 + copy) * size
 }
 
 fn logical_digest(slot: usize, logical: &[u8]) -> Result<[u8; DIGEST_BYTES], String> {
@@ -347,21 +523,77 @@ impl Default for FiftySave {
         bytes[..8].copy_from_slice(MAGIC);
         let check = digest(&bytes[..32]);
         bytes[32..64].copy_from_slice(&check);
-        Self { bytes }
+        Self { bytes, paged: false }
     }
 }
 
 impl FiftySave {
+    fn paged_smaller_roster(capacity: u32) -> Self {
+        let mut bytes = vec![EMPTY; PAGED_STORAGE_BYTES];
+        bytes[..HEADER_BYTES].fill(0);
+        let magic = if capacity == CLAN_CAPACITY { EXPANDED_PAGED_MAGIC } else { STOCK_PAGED_MAGIC };
+        bytes[..8].copy_from_slice(magic);
+        let check = digest(&bytes[..32]);
+        bytes[32..64].copy_from_slice(&check);
+        Self { bytes, paged: true }
+    }
+
+    pub fn capacity(&self) -> u32 {
+        if self.bytes.starts_with(STOCK_PAGED_MAGIC) {
+            CLAN_SLOTS
+        } else if self.bytes.starts_with(EXPANDED_PAGED_MAGIC) {
+            CLAN_CAPACITY
+        } else {
+            NEXT_CLAN_CAPACITY
+        }
+    }
+
+    /// Extend a legacy store without changing either saved generation.
+    pub fn enable_paged_bindings(&mut self) -> Result<(), String> {
+        if self.paged {
+            return Ok(());
+        }
+        let mut bytes = vec![EMPTY; PAGED_STORAGE_BYTES];
+        bytes[..HEADER_BYTES].copy_from_slice(&self.bytes[..HEADER_BYTES]);
+        bytes[..8].copy_from_slice(PAGED_MAGIC);
+        let check = digest(&bytes[..32]);
+        bytes[32..64].copy_from_slice(&check);
+        for slot in 0..LOGICAL_SLOTS {
+            for copy in 0..2 {
+                if self.record(slot, copy)?.is_some() {
+                    let start = record_offset(slot, copy, RECORD_BYTES);
+                    let next = record_offset(slot, copy, RECORD_BYTES + BINDING_BYTES);
+                    let payload_end = next + RECORD_META + ROSTER_BYTES;
+                    bytes[next..payload_end].copy_from_slice(&self.bytes[start..start + RECORD_META + ROSTER_BYTES]);
+                    let check_start = payload_end + BINDING_BYTES;
+                    bytes[payload_end..check_start].fill(0);
+                    let check = digest(&bytes[next..check_start]);
+                    bytes[check_start..check_start + DIGEST_BYTES].copy_from_slice(&check);
+                }
+            }
+        }
+        *self = Self::decode(&bytes)?;
+        Ok(())
+    }
+
+    fn record_size(&self) -> usize {
+        RECORD_BYTES + if self.paged { BINDING_BYTES } else { 0 }
+    }
+
     /// Validate every slot before accepting bytes from storage.
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        if bytes.len() != STORAGE_BYTES {
-            return Err("Invalid 50-member clan extension size".into());
-        }
-        if &bytes[..8] != MAGIC || digest(&bytes[..32]) != bytes[32..64] {
+        let paged = match bytes.len() {
+            STORAGE_BYTES if &bytes[..8] == MAGIC => false,
+            PAGED_STORAGE_BYTES if [PAGED_MAGIC, STOCK_PAGED_MAGIC, EXPANDED_PAGED_MAGIC]
+                .iter().any(|magic| bytes.starts_with(*magic)) => true,
+            _ => return Err("Invalid 50-member clan extension format".into()),
+        };
+        if digest(&bytes[..32]) != bytes[32..64] {
             return Err("Invalid 50-member clan extension header".into());
         }
         let result = Self {
             bytes: bytes.to_vec(),
+            paged,
         };
         for slot in 0..LOGICAL_SLOTS {
             let first = result.record(slot, 0)?;
@@ -386,8 +618,8 @@ impl FiftySave {
                 if a.generation == b.generation {
                     return Err("Ambiguous 50-member clan generations".into());
                 }
-                if a.logical_hash == b.logical_hash && a.roster != b.roster {
-                    return Err("One logical save has conflicting clan rosters".into());
+                if a.logical_hash == b.logical_hash && (a.roster, a.bindings) != (b.roster, b.bindings) {
+                    return Err("One logical save has conflicting clan records".into());
                 }
             }
         }
@@ -399,12 +631,13 @@ impl FiftySave {
     }
 
     fn record(&self, slot: usize, copy: usize) -> Result<Option<Record<'_>>, String> {
-        let start = record_offset(slot, copy);
-        let data = &self.bytes[start..start + RECORD_BYTES];
+        let size = self.record_size();
+        let start = record_offset(slot, copy, size);
+        let data = &self.bytes[start..start + size];
         if data.iter().all(|&b| b == EMPTY) {
             return Ok(None);
         }
-        let check_start = RECORD_META + ROSTER_BYTES;
+        let check_start = size - DIGEST_BYTES;
         if &data[..8] != RECORD_MAGIC || digest(&data[..check_start]) != data[check_start..] {
             return Err("Damaged 50-member clan slot".into());
         }
@@ -412,16 +645,36 @@ impl FiftySave {
         if generation == 0 {
             return Err("Invalid 50-member clan generation".into());
         }
+        let roster_end = RECORD_META + ROSTER_BYTES;
+        let capacity_bytes = ((self.capacity() - CLAN_SLOTS) * SLOT_STRIDE) as usize;
+        if data[RECORD_META + capacity_bytes..roster_end].iter().any(|&byte| byte != 0) {
+            return Err("The cartridge contains members outside its roster capacity".into());
+        }
+        let bindings = &data[roster_end..check_start];
+        if self.paged {
+            CartridgeBindings::decode(bindings)?;
+        }
         Ok(Some(Record {
             generation,
             logical_hash: &data[16..48],
-            roster: &data[RECORD_META..check_start],
+            roster: &data[RECORD_META..roster_end],
+            bindings,
         }))
     }
 
     /// Find a record belonging to exactly this logical save; never silently
     /// substitute a different save generation or a damaged record.
     pub fn get(&self, slot: usize, logical: &[u8]) -> Result<Option<&[u8]>, String> {
+        self.get_with_bindings(slot, logical)?.map(|record| {
+            if record.bindings.is_some() {
+                Err("The clan records require paged character bindings".into())
+            } else {
+                Ok(record.roster)
+            }
+        }).transpose()
+    }
+
+    pub fn get_with_bindings(&self, slot: usize, logical: &[u8]) -> Result<Option<SavedRoster<'_>>, String> {
         let expected = logical_digest(slot, logical)?;
         let records = [self.record(slot, 0)?, self.record(slot, 1)?];
         let mut latest: Option<Record<'_>> = None;
@@ -433,7 +686,10 @@ impl FiftySave {
             }
         }
         if let Some(record) = latest {
-            Ok(Some(record.roster))
+            Ok(Some(SavedRoster {
+                roster: record.roster,
+                bindings: CartridgeBindings::decode(record.bindings)?,
+            }))
         } else if records.iter().any(Option::is_some) {
             Err("No clan records match this logical save generation".into())
         } else {
@@ -444,18 +700,32 @@ impl FiftySave {
     /// Prepare a new generation in memory, retaining the preceding one. Any
     /// error leaves this value unchanged. The caller owns durable publication.
     pub fn put(&mut self, slot: usize, logical: &[u8], roster: &[u8]) -> Result<(), String> {
+        self.put_with_bindings(slot, logical, roster, None)
+    }
+
+    pub fn put_with_bindings(
+        &mut self, slot: usize, logical: &[u8], roster: &[u8], bindings: Option<&CartridgeBindings>,
+    ) -> Result<(), String> {
         let logical_hash = logical_digest(slot, logical)?;
         if roster.len() != ROSTER_BYTES {
             return Err("Invalid 50-member clan roster length".into());
         }
+        let mapping = if self.paged {
+            bindings.map(CartridgeBindings::encode).transpose()?.unwrap_or([0; BINDING_BYTES])
+        } else if bindings.is_some() {
+            return Err("The clan extension does not support paged character bindings".into());
+        } else {
+            [0; BINDING_BYTES]
+        };
+        let mapping = if self.paged { &mapping[..] } else { &[] };
         let first = self.record(slot, 0)?;
         let second = self.record(slot, 1)?;
         for existing in [first, second].iter().flatten() {
             if existing.logical_hash == logical_hash {
-                return if existing.roster == roster {
+                return if existing.roster == roster && existing.bindings == mapping {
                     Ok(())
                 } else {
-                    Err("One logical save cannot identify different clan rosters".into())
+                    Err("One logical save cannot identify different clan records".into())
                 };
             }
         }
@@ -464,14 +734,17 @@ impl FiftySave {
         let generation = a.max(b).checked_add(1).ok_or("Clan generation exhausted")?;
         let copy = usize::from(a > b);
         let mut next = self.bytes.clone();
-        let start = record_offset(slot, copy);
-        let data = &mut next[start..start + RECORD_BYTES];
+        let size = self.record_size();
+        let start = record_offset(slot, copy, size);
+        let data = &mut next[start..start + size];
         data[..8].copy_from_slice(RECORD_MAGIC);
         data[8..16].copy_from_slice(&generation.to_le_bytes());
         data[16..48].copy_from_slice(&logical_hash);
         data[RECORD_META..RECORD_META + ROSTER_BYTES].copy_from_slice(roster);
-        let check = digest(&data[..RECORD_META + ROSTER_BYTES]);
-        data[RECORD_META + ROSTER_BYTES..].copy_from_slice(&check);
+        let check_start = size - DIGEST_BYTES;
+        data[RECORD_META + ROSTER_BYTES..check_start].copy_from_slice(mapping);
+        let check = digest(&data[..check_start]);
+        data[check_start..].copy_from_slice(&check);
         let header_offset = 8 + slot * 8;
         next[header_offset..header_offset + 8].copy_from_slice(&generation.to_le_bytes());
         let check = digest(&next[..32]);
@@ -551,6 +824,97 @@ mod tests {
     }
 
     #[test]
+    fn paged_extension_retains_legacy_and_distinct_binding_generations() {
+        let mut store = FiftySave::default();
+        let roster = vec![4; ROSTER_BYTES];
+        let old = image(b"ordinary");
+        let first = image(b"first binding");
+        let second = image(b"next binding");
+        let original = CartridgeBindings {
+            pack: [1; DIGEST_BYTES],
+            slots: [(FIRST_AUTHORED_ID, FIRST_LOGICAL_ID)].into_iter().collect(),
+        };
+        let reused = CartridgeBindings {
+            pack: original.pack,
+            slots: [(FIRST_AUTHORED_ID, LAST_LOGICAL_ID)].into_iter().collect(),
+        };
+        store.put(0, &old, &roster).unwrap();
+        store.put(1, &old, &roster).unwrap();
+        assert!(store.put_with_bindings(0, &first, &roster, Some(&original)).is_err());
+        store.enable_paged_bindings().unwrap();
+        assert_eq!(store.get(0, &old).unwrap(), Some(roster.as_slice()));
+        store.put_with_bindings(0, &first, &roster, Some(&original)).unwrap();
+        store.put_with_bindings(0, &second, &roster, Some(&reused)).unwrap();
+        let mut reloaded = FiftySave::decode(store.as_bytes()).unwrap();
+        for (image, expected) in [(first.as_slice(), original), (second.as_slice(), reused.clone())] {
+            let record = reloaded.get_with_bindings(0, image).unwrap().unwrap();
+            assert_eq!(record.roster, roster);
+            assert_eq!(record.bindings, Some(expected));
+            assert!(reloaded.get(0, image).is_err());
+        }
+        assert_eq!(reloaded.get(1, &old).unwrap(), Some(roster.as_slice()));
+        assert_eq!(reloaded.get(2, &old).unwrap(), None);
+        assert!(reloaded.get_with_bindings(0, &old).is_err());
+        assert!(reloaded.put(0, &second, &roster).is_err());
+        let mut invalid = reused;
+        invalid.slots.insert(LAST_AUTHORED_ID, LAST_LOGICAL_ID);
+        assert!(reloaded.put_with_bindings(2, &second, &roster, Some(&invalid)).is_err());
+        assert_eq!(reloaded, store);
+        reloaded.enable_paged_bindings().unwrap();
+        assert_eq!(reloaded, store);
+
+        let mut damaged = store.as_bytes().to_vec();
+        let start = record_offset(0, 0, store.record_size());
+        damaged[start + RECORD_META + ROSTER_BYTES] ^= 1;
+        assert!(FiftySave::decode(&damaged).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn paged_cartridge_keeps_bindings_in_the_committed_generation() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let mut machine = crate::Machine::new(rom.clone());
+        prepare_cartridge(&mut machine.bus).unwrap();
+        let old = machine.bus.save_data().unwrap().to_vec();
+        enable_paged_cartridge(&mut machine.bus).unwrap();
+        machine.bus.load_cartridge_save(&old).unwrap();
+        let before = machine.bus.save_data().unwrap().to_vec();
+        assert_eq!(before.len(), PAGED_CARTRIDGE_BYTES);
+        assert_eq!(&before[..FLASH_BYTES], &old[..FLASH_BYTES]);
+        let logical = image(b"paged");
+        let roster = vec![3; ROSTER_BYTES];
+        let bindings = CartridgeBindings {
+            pack: [5; DIGEST_BYTES],
+            slots: [(FIRST_AUTHORED_ID, LAST_LOGICAL_ID)].into_iter().collect(),
+        };
+        begin_transaction(&mut machine.bus).unwrap();
+        store_roster_with_bindings(&mut machine.bus, 2, &logical, &roster, Some(&bindings)).unwrap();
+        assert_eq!(machine.bus.save_data().unwrap(), before);
+        abort_transaction(&mut machine.bus).unwrap();
+        assert_eq!(machine.bus.save_data().unwrap(), before);
+
+        begin_transaction(&mut machine.bus).unwrap();
+        store_roster_with_bindings(&mut machine.bus, 2, &logical, &roster, Some(&bindings)).unwrap();
+        let pending = machine.save_state().unwrap();
+        let mut restored = crate::Machine::new(rom.clone());
+        prepare_cartridge(&mut restored.bus).unwrap();
+        enable_paged_cartridge(&mut restored.bus).unwrap();
+        restored.load_state(&pending).unwrap();
+        assert_eq!(restored.bus.save_data().unwrap(), before);
+        commit_transaction(&mut restored.bus).unwrap();
+        let saved = restored.bus.save_data().unwrap();
+        let mut fresh = crate::Machine::new(rom);
+        prepare_cartridge(&mut fresh.bus).unwrap();
+        assert!(fresh.bus.load_cartridge_save(saved).is_err());
+        enable_paged_cartridge(&mut fresh.bus).unwrap();
+        fresh.bus.load_cartridge_save(saved).unwrap();
+        let store = FiftySave::decode(&fresh.bus.save_data().unwrap()[FLASH_BYTES..]).unwrap();
+        let record = store.get_with_bindings(2, &logical).unwrap().unwrap();
+        assert_eq!(record.bindings, Some(bindings));
+        assert_eq!(record.roster, roster);
+    }
+
+    #[test]
     fn identical_logical_saves_cannot_identify_different_rosters() {
         let mut store = FiftySave::default();
         store
@@ -623,10 +987,11 @@ mod tests {
         assert!(store.put(3, &image(b"b"), &vec![0; ROSTER_BYTES]).is_err());
         assert_eq!(store, before);
         let mut bytes = store.as_bytes().to_vec();
-        bytes[record_offset(0, 0) + RECORD_META + 10] ^= 1;
+        let first = record_offset(0, 0, RECORD_BYTES);
+        bytes[first + RECORD_META + 10] ^= 1;
         assert!(FiftySave::decode(&bytes).is_err());
         bytes = store.as_bytes().to_vec();
-        bytes[record_offset(0, 0)..record_offset(0, 0) + RECORD_BYTES].fill(EMPTY);
+        bytes[first..first + RECORD_BYTES].fill(EMPTY);
         assert!(FiftySave::decode(&bytes).is_err());
         assert!(FiftySave::decode(&store.as_bytes()[..STORAGE_BYTES - 1]).is_err());
         bytes = store.as_bytes().to_vec();
@@ -634,7 +999,8 @@ mod tests {
         assert!(FiftySave::decode(&bytes).is_err());
         store.put(0, &image(b"b"), &vec![8; ROSTER_BYTES]).unwrap();
         bytes = store.as_bytes().to_vec();
-        bytes[record_offset(0, 1)..record_offset(0, 1) + RECORD_BYTES].fill(EMPTY);
+        let second = record_offset(0, 1, RECORD_BYTES);
+        bytes[second..second + RECORD_BYTES].fill(EMPTY);
         assert!(FiftySave::decode(&bytes).is_err());
     }
 
@@ -739,7 +1105,7 @@ mod tests {
         assert_eq!(restored.bus.save_data().unwrap(), saved);
         let mut invalid = crate::Machine::new(rom.clone());
         prepare_cartridge(&mut invalid.bus).unwrap();
-        invalid.bus.flash.as_mut().unwrap().data[TRANSACTION_FLAG] = 0xff;
+        *invalid.bus.flash.as_mut().unwrap().data.last_mut().unwrap() = 0xff;
         assert!(invalid.bus.save_data().is_none());
         let invalid_state = invalid.save_state().unwrap();
         assert!(restored.load_state(&invalid_state).is_err());

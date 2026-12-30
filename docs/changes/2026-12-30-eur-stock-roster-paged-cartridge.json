@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-stock-roster-paged-cartridge",
+  "title": "Enable encounter paging with the original EUR Party capacity",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Give the original 24-member roster its own paged cartridge layout and share the checked Flash transaction while using the original Party and roster code. Enable paging through ordinary compilation for eligible profiles without clan expansion."
+  ],
+  "validation": [
+    "Managed issue6-paged-stock-_2c7acxl PASS, nine core and five EUR tests. The standard loader attached a profile with 9,999 definitions and 161 temporary encounter references, retained the 24-member clan, and restored the named guest with logical ID 10093 from a cartridge suspend slot in a fresh session. The 50-member ownership, retry and Giza regressions passed."
+  ],
+  "limitations": [
+    "The 27-member cartridge transport, dynamic recruit and event identities, full campaign play and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_hooks.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/rom_data_gameplay.md"]
+}

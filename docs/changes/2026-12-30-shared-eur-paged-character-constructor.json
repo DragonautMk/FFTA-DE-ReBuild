@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "shared-eur-paged-character-constructor",
+  "title": "Resolve authored encounter identities in the shared EUR unit constructor",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Resolve registered authored descriptors at the common constructor entry, before the original unit-building prologue. Preserve the level argument and the behavior of unregistered descriptors. Keep the interpreter boundary for earlier experimental packs."
+  ],
+  "validation": [
+    "Managed issue6-shared-constructor-hf6mp18u PASS, four tests. The regular and alternate guest loader resolved logical character 10093 to the same temporary slot and compiled story name. An unlisted descriptor matched the stock constructor fields. The same-pack Giza return and catalog regressions passed."
+  ],
+  "limitations": [
+    "Covered pointer-preserving entry points in the EUR interpreter. Copied descriptors, full alternate scenes and retries, cartridge persistence, public activation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

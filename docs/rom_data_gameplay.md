@@ -9074,17 +9074,20 @@ their byte slots before any unit is constructed. Guest cleanup only releases
 temporary bindings, even when a fixed slot has no current live unit.
 
 The workspace is part of machine RAM, so restoring a snapshot restores the
-bindings and rows with the same asset pack identity. The binding operation
-checks the live clan and guest banks before a slot can change owners.
-Its caller must establish that previous turn copies and script references
-have expired. In the Giza probe, the released guest slot 96 resolved logical
-ID 10093 in encounter 69, with clan ID 95 retained. The two snapshots
-restored their respective bindings under the same pack.
+bindings and rows with the same asset pack identity. A slot with an existing
+owner can change owners only after guest cleanup has marked it reusable and
+the owner is absent from both live banks. Clearing the ID byte alone leaves
+the binding reserved. Cleanup still has to run at a boundary where previous
+turn copies and script references have expired. In the Giza probe, released
+guest slot 96 resolved logical ID 10093 in encounter 69, with clan ID 95
+retained. The two snapshots restored their respective bindings under the
+same pack.
 
 The experimental encounter dispatcher associates a unit descriptor pointer
-with a logical ID. The constructor call at `08129238` selects a released
-slot or a previously unused slot and passes a scratch descriptor to the
-original constructor. The Giza cleanup hook starts at `08128210`, leaving
+with a logical ID. The shared constructor entry at `080CCF9C` selects a
+released or previously unused slot and substitutes a scratch descriptor.
+Unlisted pointers take the original constructor path with the caller's
+level argument intact. The Giza cleanup hook starts at `08128210`, leaving
 `0812821C` available to the empty-record branch. It marks a binding reusable
 after the guest record is cleared and the ID is absent from both live banks.
 
@@ -9095,18 +9098,52 @@ while fixed character selectors keep their original byte encoding. This
 allows two encounters with shared source descriptors to use different
 logical identities.
 
-The experimental profile compiler uses fixed bindings for direct IDs and
-references used by recruits, dialogue speakers or custom Party images.
+The profile compiler uses fixed bindings for direct IDs, the starting clan,
+dialogue speakers and characters with custom Party images.
 When the fixed linker cannot accommodate a profile, eligible battle
 references use their compiled descriptors and share the remaining guest
 slots. Fixed story-name indices keep their established numbering, and
-temporary characters use distinct indices above that range.
+temporary characters use distinct indices above that range. Qualified recruit
+candidates can share that pool. At `080D5FD4`, the paged dispatch uses the
+candidate row selected by the original weighted draw to resolve the logical
+identity. The original constructor and per-candidate equipment and mastery
+setup then use the resolved slot.
 
 The controlled Giza replay uses a compiled descriptor for automatic
 selection in encounter 69 and restores both binding snapshots. The
-experimental profile path is exercised through the test harness. Public
-activation, other encounter entry points, recruit and event paging,
-cartridge save ownership and full second-scene inputs remain open.
+profile probe attaches through the normal mod loading path. The regular
+encounter loader and the alternate guest loader call the same constructor
+with the registered pointer. The profile probe also alternates normal guest
+construction and the original guest fill continuation across 161 distinct
+encounters in one machine. It recreates the same guest while an alternate
+record still holds its slot and verifies a different identity takes another
+slot until that record is cleared. Paths that copy descriptors, full retry
+and second-scene inputs, event paging, recruit dismissal and remapping
+occupied cartridge bindings remain open.
+
+The paged cartridge hooks inspect the serialized clan and, for the suspend
+slot, the serialized guest records. When a record needs a temporary slot, the
+writer captures the authored bindings referenced by the save. An unbound slot
+fails before Flash publication. The reader validates the roster and its binding
+map before it copies either clan or guest records into the game.
+
+The versioned clan extension can store a pack identity and the
+physical-slot to logical-ID map alongside each roster generation. The record
+checksum covers both. Legacy records can be upgraded without discarding either
+generation, and records with bindings require a binding-aware reader.
+A paged profile uses the new layout for both its working cartridge image and
+its committed backup. The extension records whether it stores the original
+24-member roster, the 27-member roster or the 50-member roster. The 24-member
+variant uses the original Party and roster code and carries no overflow unit
+records. The 27-member variant keeps three overflow records and reads older
+27-member slots before migrating them on the next save.
+A binding-bearing generation needs the same
+compiled pack content, and the reader rejects a conflicting slot assignment.
+The latest cartridge read reserves its slots while the staged roster can still
+refer to them. The pre-mission copy at `08067138` reserves its slots separately.
+A guest can be cleared while either copy still needs its slot. A different
+identity can claim the slot only after the remaining copies and live records
+release it. Replacing the pre-mission copy updates its reservations.
 
 ### Unit panel in play
 

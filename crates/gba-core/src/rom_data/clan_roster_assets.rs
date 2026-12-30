@@ -976,7 +976,22 @@ pub fn build_fifty_party(
 /// The remaining live menu and battle consumers must be covered before use
 /// in a playable mod.
 pub fn build(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
-    let mut segments = clan_save_assets::build(rom_sha256, extension)?;
+    build_twenty_seven(rom_sha256, extension, false)
+}
+
+pub fn build_paged_twenty_seven(rom_sha256: &str, extension: &mut Extension) -> Result<Vec<Segment>, String> {
+    build_twenty_seven(rom_sha256, extension, true)
+}
+
+fn build_twenty_seven(rom_sha256: &str, extension: &mut Extension, paged: bool) -> Result<Vec<Segment>, String> {
+    let mut segments = if paged {
+        if rom_sha256 != crate::ffta_rom::EUROPE_SHA256 {
+            return Err("The paged clan roster requires the exact European ROM".into());
+        }
+        super::clan_fifty_hooks::build_layout(extension, clan_save_assets::EXTRA_BYTES)?
+    } else {
+        clan_save_assets::build(rom_sha256, extension)?
+    };
     extend_admission(&mut segments, CLAN_CAPACITY as u8);
 
     extend_shared_readers(&mut segments, extension, CLAN_CAPACITY as u8)?;

@@ -7,9 +7,13 @@ use std::collections::BTreeMap;
 #[path = "metadata14_paging.rs"]
 mod paging;
 pub use paging::{PagedCharacter, PagedCharacters};
+pub(in crate::rom_data) use paging::RECRUIT_CANDIDATE;
 pub(crate) use paging::{
-    serve_encounter_request, serve_guest_release, workspace_seed,
+    capture_cartridge_bindings, keep_retry_bindings, restore_cartridge_bindings,
+    serve_encounter_request, serve_guest_release, serve_recruit_request, uses_paged_workspace, workspace_seed,
     ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, PAGED_BYTES, PAGED_TABLE,
+    FIRST_LOGICAL_ID, LAST_LOGICAL_ID,
+    RECRUIT_REQUEST,
 };
 pub const ADDRESS_BIAS: u32 = 0x6e6f50;
 pub const SOURCE_OFFSET: u32 = 0x6e6f6c;

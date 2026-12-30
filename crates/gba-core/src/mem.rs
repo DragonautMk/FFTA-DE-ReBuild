@@ -2046,6 +2046,9 @@ impl Bus for MemMap {
                             crate::rom_data::metadata14::ENCOUNTER_RELEASE => {
                                 crate::rom_data::metadata14::serve_guest_release(self, value);
                             }
+                            crate::rom_data::metadata14::RECRUIT_REQUEST => {
+                                crate::rom_data::metadata14::serve_recruit_request(self, value);
+                            }
                             _ => {}
                         }
                     }

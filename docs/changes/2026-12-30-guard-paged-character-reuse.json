@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "guard-paged-character-reuse",
+  "title": "Require guest cleanup before reassigning an authored character slot",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Allow an existing temporary binding to change owners only after guest cleanup marks it reusable. Keep the existing live-record guard and allow reconstruction of the same identity."
+  ],
+  "validation": [
+    "Managed issue6-campaign-reuse-1wykue3z PASS, four tests. In one profile with 9,999 definitions, the original encounter loader constructed 161 distinct authored characters and each compiled name matched. The test invoked the guest fill continuation between encounters and verified reconstruction and protection while the alternate guest record was live. The Giza replay also verified the guard when a guest row was cleared early with its turn copy still present."
+  ],
+  "limitations": [
+    "The 161 encounters were exercised at the loader and fill boundaries. Complete campaign play, the retry UI, other teardown routes, public activation, cartridge persistence and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

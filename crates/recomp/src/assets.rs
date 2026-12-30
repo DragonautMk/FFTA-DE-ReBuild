@@ -814,9 +814,14 @@ pub fn build(
     use gba_core::rom_data::{battle_assets::PagedOpponent, metadata14::{PagedCharacter, PagedCharacters}};
     let slots = &link.fixed;
     let mut clan_segments = match edits.clan_capacity {
+        Some(CLAN_CAPACITY) if !link.paged_names.is_empty() =>
+            clan_roster_assets::build_paged_twenty_seven(&hex(&dataset.rom_sha256), &mut extension),
         Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension),
         Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), &mut extension),
         Some(capacity) => Err(format!("Unsupported clan capacity {capacity}")),
+        None if !link.paged_names.is_empty() => gba_core::rom_data::clan_save_assets::build_paged_stock(
+            &hex(&dataset.rom_sha256), &mut extension,
+        ),
         None => Ok(Vec::new()),
     }.map_err(|error| vec![error])?;
     if let Some(capacity) = edits.clan_capacity {
@@ -894,6 +899,17 @@ pub fn build(
     }
     let fixed_owners = new_characters::linked_owners(owners, slots);
     let battle_characters = new_characters::battle_characters(&fixed_owners, &new_rows);
+    let mut paged_table = None;
+    let mut build_paged_table = |extension: &mut Extension, segments: &mut Vec<gba_core::asset_pack::Segment>| {
+        let pinned = slots.iter().map(|(&id, &slot)| {
+            paged_rows.insert(id as u16, PagedCharacter {
+                row: new_rows[&slot], story_name: new_characters::name_entry(usize::from(slot)) as u16,
+            });
+            (slot, id as u16)
+        }).collect();
+        PagedCharacters::build(gba_core::ffta_rom::EUROPE_SHA256, &paged_rows, &pinned, extension, segments)
+            .map_err(|error| vec![error])
+    };
     let mut letters = Ok(Letters::new());
     let mut font = Ok(Vec::new());
     if !edits.font.is_empty() || !edits.font_sheets.is_empty() {
@@ -1012,16 +1028,25 @@ pub fn build(
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
         let recruits = dataset.recruits().map_err(|e| vec![e])
-            .and_then(|table| table.build_with_characters(&names, &edits.recruits, &battle_characters))
-            .and_then(|(mut segments, loadouts)| {
+            .and_then(|table| table.build_with_paged_characters(&names, &edits.recruits, &battle_characters, &paged_opponents))
+            .and_then(|mut recruits| {
                 let ids: Vec<_> = edits.recruits.authored_references()
                     .filter_map(|(_, _, reference)| battle_characters.get(reference).map(|character| character.id)).collect();
-                if !ids.is_empty() {
-                    let capacity = edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS);
-                    segments.extend(recruit_assets::build_authored_dispatch_with_loadouts(&hex(&dataset.rom_sha256), &ids, capacity, &loadouts, &mut extension)
-                        .map_err(|error| vec![error])?);
+                let capacity = edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS);
+                if !recruits.candidates.is_empty() {
+                    let mut segments = Vec::new();
+                    let table = build_paged_table(&mut extension, &mut segments)?;
+                    segments.extend(recruit_assets::build_paged_dispatch(
+                        gba_core::ffta_rom::EUROPE_SHA256, &ids, capacity, &recruits, &table, &mut extension,
+                    ).map_err(|error| vec![error])?);
+                    recruits.segments.extend(segments);
+                    paged_table = Some(table);
+                } else if !ids.is_empty() {
+                    recruits.segments.extend(recruit_assets::build_authored_dispatch_with_loadouts(
+                        &hex(&dataset.rom_sha256), &ids, capacity, &recruits.loadouts, &mut extension,
+                    ).map_err(|error| vec![error])?);
                 }
-                Ok(segments)
+                Ok(recruits.segments)
             });
         parts.push(recruits);
     }
@@ -1040,22 +1065,17 @@ pub fn build(
             Ok(ground) => {
                 parts.push(maps.build(&ground, &mut extension));
                 let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
-                if paged_rows.is_empty() {
+                if link.paged_names.is_empty() {
                     parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, &mut extension));
                 } else {
                     let compiled = dataset.battles.build_with_paged_characters(
                         &names, &ground, &edits.battles, &battle_characters, &paged_opponents, &mut extension,
                     )?;
                     let mut segments = compiled.segments;
-                    let pinned = slots.iter().map(|(&id, &slot)| {
-                        paged_rows.insert(id as u16, PagedCharacter {
-                            row: new_rows[&slot], story_name: new_characters::name_entry(usize::from(slot)) as u16,
-                        });
-                        (slot, id as u16)
-                    }).collect();
-                    let table = PagedCharacters::build(
-                        gba_core::ffta_rom::EUROPE_SHA256, &paged_rows, &pinned, &mut extension, &mut segments,
-                    ).map_err(|error| vec![error])?;
+                    let table = match paged_table.take() {
+                        Some(table) => table,
+                        None => build_paged_table(&mut extension, &mut segments)?,
+                    };
                     table.build_encounter_dispatch(&compiled.descriptors, &mut extension, &mut segments)
                         .map_err(|error| vec![error])?;
                     parts.push(Ok(segments));
@@ -1070,7 +1090,7 @@ pub fn build(
             parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));
         }
     }
-    if !new_rows.is_empty() && paged_rows.is_empty() {
+    if !new_rows.is_empty() && link.paged_names.is_empty() {
         // Keep edits to original rows in both views of the table.
         let mut edited = people.clone();
         for segment in parts.iter().filter_map(|part| part.as_ref().ok()).flatten() {

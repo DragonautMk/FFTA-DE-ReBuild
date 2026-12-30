@@ -3,6 +3,7 @@ use super::{
     build_wide_name_lookup, Catalog, EXTRA_REFERENCES, FIRST_AUTHORED_ID, FIRST_ID,
     LAST_AUTHORED_ID, RECORD_BYTES, REFERENCES,
 };
+use super::super::clan_fifty_save::CartridgeBindings;
 use crate::{
     asset_pack::{AssetPack, Extension, Segment},
     ffta_rom,
@@ -13,7 +14,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "metadata14_encounter.rs"]
 mod encounters;
-pub(crate) use encounters::{serve_encounter_request, serve_guest_release, ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST};
+pub(crate) use encounters::{
+    serve_encounter_request, serve_guest_release, serve_recruit_request, ENCOUNTER_CODE_CHANGES,
+    ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, RECRUIT_REQUEST,
+};
+pub(in crate::rom_data) use encounters::RECRUIT_CANDIDATE;
 
 const SLOT_COUNT: usize = 256;
 const ROW_BYTES: usize = SLOT_COUNT * RECORD_BYTES;
@@ -22,8 +27,8 @@ const CATALOG_ROW_BYTES: usize = RECORD_BYTES + 2;
 const MAGIC: &[u8; 8] = b"FFTAPAG2";
 const CATALOG_HEADER: usize = MAGIC.len() + 4;
 const PIN_BYTES: usize = 3;
-const FIRST_LOGICAL_ID: u16 = FIRST_AUTHORED_ID as u16;
-const LAST_LOGICAL_ID: u16 = FIRST_LOGICAL_ID + 9999 - 1;
+pub(crate) const FIRST_LOGICAL_ID: u16 = FIRST_AUTHORED_ID as u16;
+pub(crate) const LAST_LOGICAL_ID: u16 = FIRST_LOGICAL_ID + 9999 - 1;
 pub(crate) const PAGED_TABLE: u32 = 0x0241_8000;
 pub(super) const PAGED_NAMES: u32 = PAGED_TABLE + ROW_BYTES as u32;
 const PAGED_IDS: u32 = PAGED_NAMES + INDEX_BYTES as u32;
@@ -31,7 +36,10 @@ const RELEASED: u16 = 0x8000;
 const PINNED: u16 = 0x4000;
 const ID_BITS: u16 = !(PINNED | RELEASED);
 const PAGED_END: u32 = PAGED_IDS + INDEX_BYTES as u32;
-pub(crate) const PAGED_BYTES: usize = ROW_BYTES + INDEX_BYTES * 2 + encounters::WORK_BYTES;
+const SAVED_SLOTS: u32 = PAGED_END + encounters::WORK_BYTES as u32;
+const SAVED_SLOT_BYTES: usize = SLOT_COUNT / 8;
+const RETRY_SLOTS: u32 = SAVED_SLOTS + SAVED_SLOT_BYTES as u32;
+pub(crate) const PAGED_BYTES: usize = ROW_BYTES + INDEX_BYTES * 2 + encounters::WORK_BYTES + SAVED_SLOT_BYTES * 2;
 
 pub struct PagedCharacter {
     pub row: [u8; RECORD_BYTES],
@@ -145,6 +153,9 @@ impl PagedCharacters {
         if live_slots(bus)[usize::from(slot)] {
             return Err("Character slot still belongs to a live record".into());
         }
+        if existing != 0 && existing & RELEASED == 0 {
+            return Err("Character slot has not been released by guest cleanup".into());
+        }
         let at = PAGED_TABLE + u32::from(slot) * RECORD_BYTES as u32;
         for (i, byte) in row[2..].iter().copied().enumerate() {
             bus.write8(at + i as u32, byte);
@@ -163,27 +174,149 @@ fn catalog_rows_end(last: u16) -> usize {
     catalog_row(last) + CATALOG_ROW_BYTES
 }
 
-fn live_slots(bus: &mut MemMap) -> [bool; SLOT_COUNT] {
+fn record_slots(bus: &MemMap) -> [bool; SLOT_COUNT] {
     let capacity = super::super::clan_save_assets::workspace_capacity(bus);
     let clan = if capacity == CLAN_SLOTS { CLAN_UNITS } else { super::super::clan_save_assets::ROSTER_ALIAS };
     let mut occupied = [false; SLOT_COUNT];
     for (base, count) in [(clan, capacity), (OTHER_UNITS, OTHER_SLOTS)] {
         for index in 0..count {
-            occupied[usize::from(bus.read8(base + index * SLOT_STRIDE + 4))] = true;
+            if let Some(at) = bus.ewram_offset(base + index * SLOT_STRIDE + 4, 1) {
+                occupied[usize::from(bus.ewram[at])] = true;
+            }
         }
     }
     occupied
 }
 
-pub(crate) fn workspace_seed(pack: &AssetPack, rom: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    let root = PAGED_TABLE.to_le_bytes();
-    let redirected = |&(_, at): &(u32, u32)| {
-        root.iter().enumerate().all(|(i, &byte)| pack.byte(at as usize + i) == Some(byte))
-    };
-    if !REFERENCES.iter().chain(EXTRA_REFERENCES).any(redirected) {
+fn reserved_slots(bus: &MemMap) -> [u8; SAVED_SLOT_BYTES] {
+    let mut reserved = [0; SAVED_SLOT_BYTES];
+    if let Some(start) = bus.ewram_offset(SAVED_SLOTS, SAVED_SLOT_BYTES * 2) {
+        let (saved, retry) = bus.ewram[start..start + SAVED_SLOT_BYTES * 2].split_at(SAVED_SLOT_BYTES);
+        for ((flags, saved), retry) in reserved.iter_mut().zip(saved).zip(retry) {
+            *flags = saved | retry;
+        }
+        let at = bus.ewram_offset(encounters::RECRUIT_SLOT, 4).unwrap();
+        let slot = usize::from(bus.ewram[at]);
+        reserved[slot / 8] |= 1 << (slot % 8);
+    }
+    reserved
+}
+
+fn live_slots(bus: &mut MemMap) -> [bool; SLOT_COUNT] {
+    let mut occupied = record_slots(bus);
+    if super::super::clan_save_assets::has_character_workspace(bus.ewram.len()) {
+        let reserved = reserved_slots(bus);
+        for (slot, used) in occupied.iter_mut().enumerate() {
+            *used |= reserved[slot / 8] & (1 << (slot % 8)) != 0;
+        }
+    }
+    occupied
+}
+
+fn reserve_slots(bus: &mut MemMap, address: u32, slots: impl Iterator<Item = u8>) {
+    let start = bus.ewram_offset(address, SAVED_SLOT_BYTES).unwrap();
+    bus.ewram[start..start + SAVED_SLOT_BYTES].fill(0);
+    for slot in slots.map(usize::from) {
+        bus.ewram[start + slot / 8] |= 1 << (slot % 8);
+    }
+}
+
+pub(crate) fn keep_retry_bindings(bus: &mut MemMap) {
+    if super::super::clan_save_assets::has_character_workspace(bus.ewram.len()) {
+        let occupied = record_slots(bus);
+        let slots = (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).filter(|&slot| occupied[usize::from(slot)]);
+        reserve_slots(bus, RETRY_SLOTS, slots);
+    }
+}
+
+pub(crate) fn capture_cartridge_bindings(
+    bus: &MemMap, slots: &BTreeSet<u8>,
+) -> Result<Option<CartridgeBindings>, String> {
+    if !super::super::clan_save_assets::has_character_workspace(bus.ewram.len()) {
         return Ok(None);
     }
-    if !REFERENCES.iter().chain(EXTRA_REFERENCES).all(redirected) {
+    let start = bus.ewram_offset(PAGED_IDS, INDEX_BYTES)
+        .ok_or("Missing paged character bindings")?;
+    let mut bindings = BTreeMap::new();
+    let mut dynamic = false;
+    let reserved = reserved_slots(bus);
+    let live = record_slots(bus);
+    for &slot in slots {
+        let at = start + usize::from(slot) * 2;
+        let binding = u16::from_le_bytes([bus.ewram[at], bus.ewram[at + 1]]);
+        let id = binding & ID_BITS;
+        let index = usize::from(slot);
+        if id == 0 || (binding & RELEASED != 0 && !live[index] && reserved[index / 8] & (1 << (index % 8)) == 0) {
+            return Err(format!("Character slot {slot} has no active binding in this cartridge save"));
+        }
+        dynamic |= binding & PINNED == 0;
+        bindings.insert(slot, id);
+    }
+    let pack = bus.asset_pack().ok_or("Missing paged character asset pack")?;
+    Ok(dynamic.then(|| CartridgeBindings { pack: pack.content_identity(), slots: bindings }))
+}
+
+pub(crate) fn restore_cartridge_bindings(
+    bus: &mut MemMap, slots: &BTreeSet<u8>, bindings: Option<&CartridgeBindings>,
+) -> Result<(), String> {
+    let prepared = super::super::clan_save_assets::has_character_workspace(bus.ewram.len());
+    let Some(bindings) = bindings else {
+        if capture_cartridge_bindings(bus, slots)?.is_some() {
+            return Err("The save lacks its temporary character bindings".into());
+        }
+        if prepared {
+            reserve_slots(bus, SAVED_SLOTS, std::iter::empty());
+        }
+        return Ok(());
+    };
+    if !prepared {
+        return Err("The cartridge save needs its paged character profile".into());
+    }
+    let pack = bus.asset_pack().ok_or("Missing paged character asset pack")?;
+    if pack.content_identity() != bindings.pack || !bindings.slots.keys().eq(slots.iter()) {
+        return Err("The saved character bindings do not match the active profile and roster".into());
+    }
+    let (catalog, bytes) = catalog_segment(pack)?;
+    let last = u16::from_le_bytes(bytes[MAGIC.len()..MAGIC.len() + 2].try_into().unwrap());
+    let table = PagedCharacters { catalog, last };
+    let start = bus.ewram_offset(PAGED_TABLE, PAGED_BYTES).unwrap();
+    let range = start..start + PAGED_BYTES;
+    let before = bus.ewram[range.clone()].to_vec();
+    for (&slot, &id) in &bindings.slots {
+        if let Err(error) = table.bind_released(bus, slot, id) {
+            bus.ewram[range].copy_from_slice(&before);
+            return Err(error);
+        }
+    }
+    reserve_slots(bus, SAVED_SLOTS, slots.iter().copied());
+    Ok(())
+}
+
+fn catalog_segment(pack: &AssetPack) -> Result<(u32, &[u8]), String> {
+    let mut catalogs = pack.segments().filter(|(at, bytes)| {
+        *at >= crate::asset_pack::EXTENSION_START && bytes.starts_with(MAGIC)
+    });
+    let (offset, catalog) = catalogs.next().ok_or("Missing paged character catalog")?;
+    if catalog.len() < CATALOG_HEADER || catalogs.next().is_some() {
+        return Err("Invalid paged character catalog segment".into());
+    }
+    Ok((offset, catalog))
+}
+
+fn redirects_workspace(pack: &AssetPack, at: u32) -> bool {
+    let root = PAGED_TABLE.to_le_bytes();
+    root.iter().enumerate().all(|(i, &byte)| pack.byte(at as usize + i) == Some(byte))
+}
+
+pub(crate) fn uses_paged_workspace(pack: &AssetPack) -> bool {
+    REFERENCES.iter().chain(EXTRA_REFERENCES).any(|&(_, at)| redirects_workspace(pack, at))
+}
+
+pub(crate) fn workspace_seed(pack: &AssetPack, rom: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    if !uses_paged_workspace(pack) {
+        return Ok(None);
+    }
+    if !REFERENCES.iter().chain(EXTRA_REFERENCES).all(|&(_, at)| redirects_workspace(pack, at)) {
         return Err("The paged character pack does not redirect all table readers".into());
     }
     let original = Catalog::from_rom(rom)?.decoded;
@@ -196,17 +329,8 @@ pub(crate) fn workspace_seed(pack: &AssetPack, rom: &[u8]) -> Result<Option<Vec<
             *byte = edited;
         }
     }
-    let mut catalogs = pack.segments().filter(|(at, bytes)| {
-        *at >= crate::asset_pack::EXTENSION_START && bytes.starts_with(MAGIC)
-    });
-    let (_, catalog) = catalogs.next().ok_or("Missing paged character catalog")?;
-    if catalogs.next().is_some() {
-        return Err("Multiple paged character catalogs".into());
-    }
+    let (_, catalog) = catalog_segment(pack)?;
     let half = |at: usize| u16::from_le_bytes([catalog[at], catalog[at + 1]]);
-    if catalog.len() < CATALOG_HEADER {
-        return Err("Incomplete paged character catalog".into());
-    }
     let last = half(MAGIC.len());
     let pinned = usize::from(half(MAGIC.len() + 2));
     if !(FIRST_LOGICAL_ID..=LAST_LOGICAL_ID).contains(&last)

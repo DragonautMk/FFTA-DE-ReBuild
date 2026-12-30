@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "enable-eur-paged-battle-profiles",
+  "title": "Enable temporary encounter slots in eligible EUR mod profiles",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Enable encounter paging in normal mod compilation when the selected profile exceeds the fixed pool and requests the 50-member save layout. Keep the starting clan, recruits, event speakers and custom Party images on fixed bindings. Route paged packs to character-owned saves even when the fixed map is empty."
+  ],
+  "validation": [
+    "Managed issue6-paged-activation-lijvlrv9 PASS. The standard mod attachment path combined separate character and clan mods, read 9,999 definitions, executed 161 temporary battle identities and reopened a save in the character-mod profile directory. The ordinary layout correctly rejected the overflowing profile.",
+    "The earlier 5c_galp5 attempt passed nine core and four other EUR checks before a fixture failure. The attach fixture was corrected to use sibling folders. Managed vamtarlv passed 25 linker, save route and ownership regressions."
+  ],
+  "limitations": [
+    "This applies to battle references with the 50-member transport in the development build. Stock and 27-member cartridge transport, dynamic recruitment and events, full campaign play and Windows are still open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-paged-character-save-hooks",
+  "title": "Restore paged character identities through the EUR 50-member save hooks",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Capture authored identities from the staged records, include the mapping in the generation digest, and restore the bindings before publishing a loaded roster. Reserve slots held by the saved staging copy and roll back partial binding changes on failure."
+  ],
+  "validation": [
+    "Managed issue6-paged-save-d_abnh3q PASS, nine core and four EUR tests. The original Flash writer and reader restored logical ID 10093 in both the overflow clan and suspend guest bank on a fresh machine. Unbound rows, incompatible packs and conflicting slots were rejected. Existing fixed-owner, 50-member storage and Giza replay regressions passed."
+  ],
+  "limitations": [
+    "The pre-mission retry copy and replacement of conflicting occupied slots still require integration. The reserved-slot workspace changes experimental snapshot layout. The regular and 27-member cartridge formats, public activation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

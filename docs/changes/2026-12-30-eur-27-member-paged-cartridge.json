@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-27-member-paged-cartridge",
+  "title": "Enable encounter paging and legacy save import for the EUR 27-member clan",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Share the paged Flash transaction with the 27-member roster and serialize only its three extra units. Preserve the existing roster and Party code. Validate legacy 27-member imports against the cartridge checksum and inspect their overflow units before recording ownership.",
+    "Limit missing-item cleanup to the selected roster capacity in both the staging and live buffers."
+  ],
+  "validation": [
+    "Managed issue6-paged-27-uig9o_xj PASS, twelve core and seven EUR tests. The standard loader opened an existing 27-member cartridge, imported a checked copy, then preserved all three extra members and the named guest with logical ID 10093 through a suspend save and restart. An unowned authored overflow unit and a file for the wrong roster layout were rejected.",
+    "The earlier qmfuihg_ run passed nine core and six EUR tests. Its 27-member attach failure identified the legacy-only pack validation, which was corrected."
+  ],
+  "limitations": [
+    "Dynamic recruit and event identities, replacement of conflicting occupied bindings, full 9,999-character campaign play and Windows are still open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/ffta_lost_items.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_hooks.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/rom_data_gameplay.md", "docs/save_backups.md"]
+}

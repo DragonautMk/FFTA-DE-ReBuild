@@ -21,7 +21,7 @@ pub mod ffta_battle_mouse;
 pub mod ffta_dialogue;
 pub mod ffta_log;
 mod ffta_lost_items;
-pub use ffta_lost_items::verify_stock_save_import;
+pub use ffta_lost_items::{verify_legacy_save_import, verify_stock_save_import};
 pub mod ffta_mouse;
 pub mod ffta_movement;
 pub mod ffta_rom;

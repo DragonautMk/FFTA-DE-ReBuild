@@ -5,7 +5,7 @@ use crate::ffta_units::{CLAN_SLOTS, SLOT_STRIDE as UNIT_BYTES};
 use crate::machine::Machine;
 use crate::rom_data::{
     clan_fifty_save,
-    clan_save_assets::{self, CLAN_CAPACITY, FIFTY_LOADED, NEXT_CLAN_CAPACITY, OVERFLOW},
+    clan_save_assets::{self, CLAN_CAPACITY, FIFTY_LOADED, OVERFLOW},
 };
 use crate::rom_data::items::{RECORD_BYTES, SOURCE_OFFSET};
 use crate::rom_data::new_item_assets::{NUMBERS, SHOP_KINDS_LAST, TABLE_WORDS};
@@ -30,14 +30,29 @@ const BATTLE_UNIT_COUNT: u32 = (0x3ca8 - BATTLE_UNITS) / UNIT_BYTES;
 /// into a character mod profile. Read the logical image with the game's
 /// sector and checksum reader, before the normal loader can discard items.
 pub fn verify_stock_save_import(rom: &[u8], bytes: &[u8]) -> Result<(), String> {
-    use crate::{ffta_rom, rom_data::metadata14::FIRST_AUTHORED_ID};
-    use clan_fifty_save::FLASH_BYTES;
+    verify_legacy_save_import(rom, bytes, CLAN_SLOTS)
+}
 
-    if ffta_rom::version(rom) != Some(ffta_rom::Version::Europe) || bytes.len() != FLASH_BYTES {
-        return Err("Stock import requires an exact European ROM and a 64 KiB cartridge save".into());
+pub fn verify_legacy_save_import(rom: &[u8], bytes: &[u8], capacity: u32) -> Result<(), String> {
+    use crate::{asset_pack::{self, AssetPack, Extension}, ffta_rom, rom_data::metadata14::FIRST_AUTHORED_ID};
+    use clan_fifty_save::FLASH_BYTES;
+    use sha2::{Digest, Sha256};
+
+    if ffta_rom::version(rom) != Some(ffta_rom::Version::Europe) || bytes.len() != FLASH_BYTES
+        || !matches!(capacity, CLAN_SLOTS | CLAN_CAPACITY)
+    {
+        return Err("Legacy import requires the exact European ROM and a supported 64 KiB cartridge save".into());
     }
-    clan_save_assets::validate_cartridge_layout(bytes, CLAN_SLOTS)?;
+    clan_save_assets::validate_cartridge_layout(bytes, capacity)?;
     let mut machine = Machine::new(rom.to_vec());
+    let expanded = capacity == CLAN_CAPACITY;
+    if expanded {
+        let segments = crate::rom_data::clan_roster_assets::build(ffta_rom::EUROPE_SHA256, &mut Extension::default())?;
+        let pack = asset_pack::encode_with_clan_capacity(
+            Sha256::digest(rom).into(), [0; 32], segments, &Default::default(), &Default::default(), capacity,
+        )?;
+        machine.bus.set_asset_pack(Some(std::sync::Arc::new(AssetPack::decode(&pack)?)))?;
+    }
     // The cartridge startup code builds the physical sector directory.
     machine.bus.load_cartridge_save(bytes)?;
     for _ in 0..120 {
@@ -47,26 +62,23 @@ pub fn verify_stock_save_import(rom: &[u8], bytes: &[u8]) -> Result<(), String> 
 
     let mut found = false;
     for slot in 0..=BATTLE {
-        machine.cpu.regs[..3].copy_from_slice(&[slot, SAVE_BASE, 0]);
-        machine.cpu.regs[13] = 0x0300_7c00;
-        machine.cpu.regs[14] = 0x0800_0301;
-        machine.cpu.regs[15] = 0x0813_f6a0;
-        machine.cpu.cpsr = 0xbf;
-        for _ in 0..16_000_000 {
-            machine.bus.frame_ready = false;
-            machine.step();
-            if machine.cpu.regs[15] == 0x0800_0300 {
-                break;
-            }
-        }
-        if machine.cpu.regs[15] != 0x0800_0300 || machine.cpu.regs[13] != 0x0300_7c00 {
-            return Err("The EUR Flash reader did not finish during stock save import".into());
-        }
-        if machine.cpu.regs[0] != 1 {
+        let expanded_slot = expanded && read_import_slot(&mut machine, slot, Some(clan_save_assets::EXPANDED_BYTES))?;
+        let standard_length = if slot == BATTLE { clan_save_assets::SUSPEND } else { clan_save_assets::NORMAL };
+        if !expanded_slot && !read_import_slot(&mut machine, slot, expanded.then_some(standard_length))? {
             continue;
         }
+        let extra = if expanded_slot {
+            let marker = SAVE_BASE + clan_save_assets::MARKER_OFFSET;
+            if !clan_save_assets::MARKER.iter().enumerate().all(|(index, &byte)| machine.bus.read8(marker + index as u32) == byte) {
+                return Err("The source save has an invalid 27-member roster marker".into());
+            }
+            CLAN_CAPACITY - CLAN_SLOTS
+        } else {
+            0
+        };
+        let extra_units = || (0..extra).map(|row| SAVE_BASE + clan_save_assets::SUSPEND + row * UNIT_BYTES);
         found = true;
-        for unit in saved_units(SAVE_BASE, slot) {
+        for unit in saved_units(SAVE_BASE, slot).chain(extra_units()) {
             if machine.bus.read8(unit + 4) >= FIRST_AUTHORED_ID {
                 return Err("The source save contains an added character. Import it with its ownership file.".into());
             }
@@ -76,7 +88,8 @@ pub fn verify_stock_save_import(rom: &[u8], bytes: &[u8]) -> Result<(), String> 
                 return Err("The source save contains an added character name. Import it with its ownership file.".into());
             }
         }
-        if saved_item_places(SAVE_BASE, slot).any(|place| NUMBERS.contains(&usize::from(machine.bus.read16(place)))) {
+        if saved_item_places(SAVE_BASE, slot).chain(extra_units().flat_map(equipment))
+            .any(|place| NUMBERS.contains(&usize::from(machine.bus.read16(place)))) {
             return Err("The source save contains an added item. Import it with its ownership file.".into());
         }
     }
@@ -84,6 +97,25 @@ pub fn verify_stock_save_import(rom: &[u8], bytes: &[u8]) -> Result<(), String> 
         return Err("The source has no readable European cartridge save slots".into());
     }
     Ok(())
+}
+
+fn read_import_slot(machine: &mut Machine, slot: u32, length: Option<u32>) -> Result<bool, String> {
+    if let Some(length) = length {
+        machine.bus.write32(clan_save_assets::SAVE_BUFFER + clan_save_assets::SECTORS_BYTES, length);
+    }
+    machine.cpu.regs[..3].copy_from_slice(&[slot, SAVE_BASE, 0]);
+    machine.cpu.regs[13] = 0x0300_7c00;
+    machine.cpu.regs[14] = 0x0800_0301;
+    machine.cpu.regs[15] = 0x0813_f6a0;
+    machine.cpu.cpsr = 0xbf;
+    for _ in 0..16_000_000 {
+        machine.bus.frame_ready = false;
+        machine.step();
+        if machine.cpu.regs[15] == 0x0800_0300 && machine.cpu.regs[13] == 0x0300_7c00 {
+            return Ok(machine.cpu.regs[0] == 1);
+        }
+    }
+    Err("The EUR Flash reader did not finish during legacy save import".into())
 }
 
 impl Machine {
@@ -114,18 +146,17 @@ impl Machine {
         let last = self.bus.read32(0x0800_0000 + SHOP_KINDS_LAST);
         let bag = base + BAG..base + BAG + BAG_ENTRIES * 4;
         let mut places: Vec<_> = saved_item_places(base, kind).collect();
-        // The 50-member loader fills its staging buffer on every successful
+        // The extended loader fills its staging buffer on every successful
         // read. It also publishes the same records to the live clan when the
         // destination is the live game. A preview must not change that clan.
-        let fifty = clan_fifty_save::is_prepared(&self.bus);
-        if fifty {
-            let staged = (0..NEXT_CLAN_CAPACITY - CLAN_SLOTS)
+        let extra = clan_save_assets::workspace_capacity(&self.bus) - CLAN_SLOTS;
+        if clan_fifty_save::is_prepared(&self.bus) {
+            let staged = (0..extra)
                 .map(|index| FIFTY_LOADED + index * UNIT_BYTES);
             places.extend(staged.flat_map(equipment));
         }
         if base == SAVE_BASE && self.bus.clan_workspace_at(OVERFLOW) {
-            let capacity = if fifty { NEXT_CLAN_CAPACITY } else { CLAN_CAPACITY };
-            let extras = (0..capacity - CLAN_SLOTS)
+            let extras = (0..extra)
                 .map(|index| OVERFLOW + index * UNIT_BYTES);
             places.extend(extras.flat_map(equipment));
         }
@@ -166,6 +197,7 @@ fn equipment(unit: u32) -> impl Iterator<Item = u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY;
 
     fn loaded(table: u32, kind: u32) -> (Machine, usize) {
         let mut rom = vec![0; 0x70_0000];
@@ -220,5 +252,25 @@ mod tests {
         assert_eq!(machine.bus.read16(staged), 0);
         assert_eq!(machine.bus.read16(live), 0);
         assert_eq!(machine.bus.read16(bag), 20);
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn paged_twenty_seven_member_cleanup_stops_at_the_roster_end() {
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let mut machine = Machine::new(rom);
+        clan_fifty_save::prepare_paged_cartridge(&mut machine.bus, CLAN_CAPACITY).unwrap();
+        let last = (CLAN_CAPACITY - CLAN_SLOTS - 1) * UNIT_BYTES + WORN;
+        let live = OVERFLOW + last;
+        let staged = FIFTY_LOADED + last;
+        for address in [live, staged, live + UNIT_BYTES, staged + UNIT_BYTES] {
+            machine.bus.write16(address, 601);
+        }
+        (machine.cpu.regs[0], machine.cpu.regs[7], machine.cpu.regs[9]) = (1, SAVE_BASE, 0);
+        assert_eq!(machine.forget_lost_items(), 2);
+        assert_eq!(machine.bus.read16(staged), 0);
+        assert_eq!(machine.bus.read16(live), 0);
+        assert_eq!(machine.bus.read16(staged + UNIT_BYTES), 601);
+        assert_eq!(machine.bus.read16(live + UNIT_BYTES), 601);
     }
 }

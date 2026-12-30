@@ -11,26 +11,25 @@ const DESCRIPTOR: u32 = PAGED_END;
 pub(crate) const ENCOUNTER_REQUEST: u32 = DESCRIPTOR + 4;
 pub(crate) const ENCOUNTER_RELEASE: u32 = DESCRIPTOR + 8;
 const SCRATCH: u32 = DESCRIPTOR + 12;
-pub(super) const WORK_BYTES: usize = 12 + encounter_unit_templates::RECORD_BYTES;
+pub(crate) const RECRUIT_REQUEST: u32 = SCRATCH + encounter_unit_templates::RECORD_BYTES as u32;
+pub(super) const RECRUIT_SLOT: u32 = RECRUIT_REQUEST + 4;
+pub(in crate::rom_data) const RECRUIT_CANDIDATE: u32 = RECRUIT_REQUEST + 8;
+pub(super) const WORK_BYTES: usize = 24 + encounter_unit_templates::RECORD_BYTES;
 const REQUEST_MAGIC: &[u8; 8] = b"FFTAENCT";
 const HEADER_BYTES: u32 = 20;
 const ENTRY_BYTES: u32 = 8;
-const CONSTRUCTOR: u32 = 0x129238;
+const CONSTRUCTOR: u32 = 0x0ccf9c;
 const CLEAR_GUEST: u32 = 0x128210;
-pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 2] = [
-    (CONSTRUCTOR, 0x1291f8..0x129282),
+pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 3] = [
+    (CONSTRUCTOR, 0x0ccf9c..0x0cd4d8),
     (CLEAR_GUEST, 0x12816c..0x12822e),
+    (0x129238, 0x1291f8..0x129282), // Previous experimental packs.
 ];
 
 impl PagedCharacters {
-    /// Link the guest descriptors used by the EUR encounter constructor.
-    /// An unlisted pointer takes the original constructor path.
-    pub fn build_encounter_dispatch(
+    pub(in crate::rom_data) fn build_pointer_registry(
         &self, descriptors: &BTreeMap<u32, u16>, extension: &mut Extension, segments: &mut Vec<Segment>,
-    ) -> Result<(), String> {
-        if descriptors.is_empty() {
-            return Ok(());
-        }
+    ) -> Result<u32, String> {
         let mut bytes = REQUEST_MAGIC.to_vec();
         bytes.extend(self.catalog.to_le_bytes());
         bytes.extend(u32::from(self.last).to_le_bytes());
@@ -42,32 +41,46 @@ impl PagedCharacters {
             bytes.extend(pointer.to_le_bytes());
             bytes.extend(u32::from(id).to_le_bytes());
         }
-        let registry = extension.add(segments, bytes)?;
+        extension.add(segments, bytes)
+    }
+
+    /// Link the guest descriptors used by the EUR encounter constructor.
+    /// An unlisted pointer takes the original constructor path.
+    pub fn build_encounter_dispatch(
+        &self, descriptors: &BTreeMap<u32, u16>, extension: &mut Extension, segments: &mut Vec<Segment>,
+    ) -> Result<(), String> {
+        if descriptors.is_empty() {
+            return Ok(());
+        }
+        let registry = self.build_pointer_registry(descriptors, extension, segments)?;
 
         let mut construct = Asm::default();
         let original = construct.label();
-        let done = construct.label();
-        let branch = construct.label();
-        // The original loop has selected the destination in r4 and set r0.
+        let failed = construct.label();
+        // Preserve the caller's level in r2 while looking up its descriptor.
+        construct.code(0xb404); // push {r2}
         construct.ldr_word(2, DESCRIPTOR);
         construct.str(1, 2, 0);
         construct.ldr_word(3, registry);
         construct.str(3, 2, 4);
         construct.ldr(3, 2, 0);
+        construct.code(0xbc04); // pop {r2}
         construct.cmp(3, 0);
         construct.b_if(cond::EQ, original);
-        construct.copy(1, 3);
         construct.add(3, 1); // The failure sentinel is FFFFFFFF.
-        construct.b_if(cond::EQ, done);
+        construct.b_if(cond::EQ, failed);
+        construct.sub(3, 1);
+        construct.copy(1, 3);
         construct.at(original);
-        construct.mov(2, 0);
-        call(&mut construct, branch, 0x080c_cf9d);
-        construct.at(done);
-        construct.ldrb(0, 4, 4);
-        construct.jump(2, 0x0812_9240);
-        construct.at(branch);
-        construct.bx(3);
-        redirect(segments, extension, CONSTRUCTOR, 2, construct)?;
+        // Replay the four instructions displaced by the long branch.
+        construct.code(0xb5f0); // push {r4, r5, r6, r7, lr}
+        construct.mov_hi(7, 10);
+        construct.mov_hi(6, 9);
+        construct.mov_hi(5, 8);
+        construct.jump(3, 0x080c_cfa4);
+        construct.at(failed);
+        construct.bx(14);
+        redirect(segments, extension, CONSTRUCTOR, 3, construct)?;
 
         let mut clear = Asm::default();
         let branch = clear.label();
@@ -180,6 +193,29 @@ pub(crate) fn serve_encounter_request(bus: &mut MemMap, registry: u32) {
     }));
 }
 
+pub(crate) fn serve_recruit_request(bus: &mut MemMap, registry: u32) {
+    let response = (|| {
+        let candidate = bus.read32(RECRUIT_CANDIDATE);
+        let pack = bus.asset_pack().ok_or("Missing paged recruit asset pack")?;
+        let Some((table, id)) = lookup(pack, registry, candidate)? else { return Ok(0) };
+        // A new offer takes over the singleton offer reservation. A unit that
+        // joined the clan continues to hold its slot through its live record.
+        bus.write32(RECRUIT_SLOT, 0);
+        let slot = table.select_encounter_slot(bus, id)?;
+        let at = PAGED_IDS + u32::from(slot) * 2;
+        let flags = bus.read16(at);
+        if flags & PINNED == 0 {
+            bus.write16(at, flags | RELEASED);
+        }
+        bus.write32(RECRUIT_SLOT, u32::from(slot));
+        Ok::<u32, String>(u32::from(slot))
+    })();
+    bus.write32(RECRUIT_CANDIDATE, response.unwrap_or_else(|error| {
+        eprintln!("Cannot construct a paged recruit: {error}");
+        u32::from(u8::MAX)
+    }));
+}
+
 pub(crate) fn serve_guest_release(bus: &mut MemMap, value: u32) {
     let Ok(slot) = u8::try_from(value) else { return };
     if !(FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&slot) {
@@ -189,7 +225,7 @@ pub(crate) fn serve_guest_release(bus: &mut MemMap, value: u32) {
     if !(OTHER_UNITS..OTHER_UNITS + OTHER_SLOTS * SLOT_STRIDE).contains(&unit)
         || (unit - OTHER_UNITS) % SLOT_STRIDE != 0
         || bus.read8(unit + 4) != 0
-        || live_slots(bus)[usize::from(slot)]
+        || record_slots(bus)[usize::from(slot)]
     {
         return;
     }

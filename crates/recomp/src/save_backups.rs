@@ -1,7 +1,7 @@
 //! Two automatic startup copies of the selected cartridge save, kept as raw .sav files.
 use crate::save_mod_owners::{self, Active, Locked, Session};
 use gba_core::{Machine, rom_data::{
-    clan_fifty_save::CARTRIDGE_BYTES,
+    clan_fifty_save::{CARTRIDGE_BYTES, PAGED_CARTRIDGE_BYTES},
     clan_save_assets::{NEXT_CLAN_CAPACITY, cartridge_size_matches, validate_cartridge_layout},
 }};
 use sha2::{Digest, Sha256};
@@ -272,7 +272,11 @@ impl Backups {
             save_mod_owners::compatible(&ownership.ok_or("Save ownership is missing")?, active, false)?;
             return destination.archive_from(&source, &bytes);
         }
-        gba_core::verify_stock_save_import(rom, &bytes)?;
+        if active.paged_characters && active.clan_capacity == gba_core::rom_data::clan_save_assets::CLAN_CAPACITY {
+            gba_core::verify_legacy_save_import(rom, &bytes, active.clan_capacity)?;
+        } else {
+            gba_core::verify_stock_save_import(rom, &bytes)?;
+        }
         destination.write(None, &bytes, active, false)?;
         Ok(())
     }
@@ -312,7 +316,10 @@ impl Backups {
         if !cartridge_size_matches(expected, bytes.len()) || hash(&bytes) != entry.digest {
             return Err("Backup is damaged or has an incompatible size".into());
         }
-        if expected == CARTRIDGE_BYTES {
+        if bytes.len() == PAGED_CARTRIDGE_BYTES {
+            use gba_core::rom_data::clan_fifty_save::{FiftySave, FLASH_BYTES};
+            FiftySave::decode(&bytes[FLASH_BYTES..])?;
+        } else if matches!(expected, CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) {
             validate_cartridge_layout(&bytes, NEXT_CLAN_CAPACITY)?;
         }
         Ok(bytes)
@@ -543,7 +550,7 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS, paged_characters: false }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];

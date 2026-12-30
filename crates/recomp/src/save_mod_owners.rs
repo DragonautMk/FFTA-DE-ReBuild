@@ -24,6 +24,7 @@ pub struct Active<'a> {
     pub items: Option<&'a items::Owners>,
     pub characters: Option<&'a characters::Owners>,
     pub clan_capacity: u32,
+    pub paged_characters: bool,
 }
 
 impl<'a> Active<'a> {
@@ -32,21 +33,25 @@ impl<'a> Active<'a> {
             items: pack.and_then(|pack| pack.item_owners()),
             characters: pack.and_then(|pack| pack.character_owners()),
             clan_capacity: pack.map_or(gba_core::ffta_units::CLAN_SLOTS, |pack| pack.clan_capacity()),
+            paged_characters: pack.is_some_and(gba_core::asset_pack::AssetPack::uses_paged_characters),
         }
     }
 }
 
 impl Active<'_> {
     pub fn has_characters(self) -> bool {
-        self.characters.is_some_and(|owners| !owners.is_empty())
+        self.paged_characters || self.characters.is_some_and(|owners| !owners.is_empty())
     }
 
     pub fn validate_layout(self, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() == gba_core::rom_data::clan_fifty_save::PAGED_CARTRIDGE_BYTES && !self.paged_characters {
+            return Err("This cartridge save needs its paged character profile".into());
+        }
         gba_core::rom_data::clan_save_assets::validate_cartridge_layout(bytes, self.clan_capacity)
     }
 
     fn validate_replacement(self, old: Option<&[u8]>, bytes: &[u8]) -> Result<(), String> {
-        if self.clan_capacity == gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY {
+        if self.paged_characters || self.clan_capacity == gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY {
             self.validate_layout(bytes)?;
             if let Some(old) = old {
                 self.validate_layout(old)?;
@@ -341,6 +346,7 @@ pub struct Session {
     items: Option<items::Owners>,
     characters: Option<characters::Owners>,
     clan_capacity: u32,
+    paged_characters: bool,
     allow_unknown: bool,
 }
 
@@ -354,11 +360,12 @@ impl Session {
         Ok(Self {
             path: path.into(), expected: bytes, items: active.items.cloned(),
             characters: active.characters.cloned(), clan_capacity: active.clan_capacity, allow_unknown,
+            paged_characters: active.paged_characters,
         })
     }
 
     pub fn active(&self) -> Active<'_> {
-        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), clan_capacity: self.clan_capacity }
+        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), clan_capacity: self.clan_capacity, paged_characters: self.paged_characters }
     }
     pub fn allow_unknown(&self) -> bool { self.allow_unknown }
     pub fn path(&self) -> &Path { &self.path }

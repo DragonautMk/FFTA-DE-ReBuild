@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-paged-authored-recruits",
+  "title": "Resolve authored recruits from logical slots after candidate selection",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Allow eligible recruit references to share the paged pool. Look up the selected original candidate row, preserve the per-candidate equipment and mastery, and reserve the offered slot until the next paged offer or while a live unit owns it."
+  ],
+  "validation": [
+    "Managed issue6-paged-recruit-xqmgra86 PASS, nine core and five EUR tests. The selected candidate for logical ID 10093 resolved its name, equipment and learned ability. The live clan prevented a duplicate offer and a cartridge restart preserved the recruit. Original recruit routes and battle paging regressions also passed."
+  ],
+  "limitations": [
+    "The paged recruit fixture starts at the selected-row boundary. In-game dialog acceptance, dismissal and offer retirement, expanded recruit-list capacity, event paging and Windows remain open. The experimental paged workspace now includes the recruit mailbox."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/rom_data_gameplay.md"]
+}

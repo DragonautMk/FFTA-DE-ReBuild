@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "paged-character-flash-transactions",
+  "title": "Carry paged clan records through committed cartridge transactions",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Select the paged storage layout for 50-member paged asset packs. Keep the existing layout for other packs and accept legacy cartridge images in the new layout. Extend the backup and slot size checks to recognize the paged layout."
+  ],
+  "validation": [
+    "Managed issue6-paged-flash-pr3avjik PASS, nine core and four EUR tests. The transport preserved the previous committed image during staging, recovered an aborted write, and reopened a committed generation containing logical ID 10093. The original 50-member save, ownership and Giza replay regressions passed."
+  ],
+  "limitations": [
+    "The binding-bearing generation was staged by the host transport test. Original game save hooks still reject temporary references until capture and activation are connected. Windows remains unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/save_backups.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

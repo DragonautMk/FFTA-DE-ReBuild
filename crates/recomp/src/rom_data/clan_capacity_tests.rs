@@ -83,7 +83,7 @@ fn european_character_profile_imports_verified_stock_cartridge() {
     fs::write(&source, &vanilla).unwrap();
     let owners = BTreeMap::from([(95, asset_pack::CharacterOwner { mod_id: "mod".into(), key: "first".into() })]);
     let items = BTreeMap::new();
-    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS };
+    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS, paged_characters: false };
     let backups = Backups::new(&destination);
     backups.import_character_save(&source, active, &rom).unwrap();
     let (imported, session) = backups.start_game(false, Some(vanilla.len()), active).unwrap();
@@ -1328,6 +1328,124 @@ fn european_battle_exit_checks_the_fiftieth_member() {
 
 #[test]
 #[ignore = "requires the private exact European ROM"]
+fn european_fifty_member_save_restores_paged_bindings() {
+    use gba_core::rom_data::metadata14::{Catalog, PagedCharacter, PagedCharacters};
+
+    const FIXED_SLOT: u8 = 95;
+    const TEMPORARY_SLOT: u8 = 96;
+    const LOGICAL_ID: u16 = 10093;
+    const OTHER_ID: u16 = 500;
+    const UNBOUND_SLOT: u8 = 98;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let mut paging = None;
+    let mut make_pack = |fixed| {
+        fifty_pack(&rom, |hash, extension| {
+            let source = &Catalog::from_rom(&rom)?.decoded.records[0];
+            let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
+            let definitions = [(u16::from(FIXED_SLOT), source), (LOGICAL_ID, source), (OTHER_ID, source)].into_iter()
+                .map(|(id, row)| (id, PagedCharacter { row: row.source_bytes(), story_name: u16::from(row.byte00) }))
+                .collect();
+            let pinned = [(fixed, u16::from(FIXED_SLOT))].into_iter().collect();
+            let table = PagedCharacters::build(hash, &definitions, &pinned, extension, &mut segments)?;
+            let pointer = add_giza_followup(&rom, TEMPORARY_SLOT, extension, &mut segments)?;
+            table.build_encounter_dispatch(&[(pointer, LOGICAL_ID)].into_iter().collect(), extension, &mut segments)?;
+            paging = Some(table);
+            Ok(segments)
+        })
+    };
+    let incompatible = make_pack(FIXED_SLOT + 2);
+    let pack = make_pack(FIXED_SLOT);
+    let start = |pack: Arc<AssetPack>, save: Option<&[u8]>| {
+        let mut machine = Machine::new(rom.clone());
+        gba_core::rom_data::clan_fifty_save::prepare_cartridge(&mut machine.bus).unwrap();
+        machine.bus.set_asset_pack(Some(pack)).unwrap();
+        if let Some(save) = save {
+            machine.bus.load_cartridge_save(save).unwrap();
+        }
+        boot(&mut machine);
+        call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+        machine.bus.write16(0x0400_0208, 1);
+        machine
+    };
+    let mut machine = start(pack.clone(), None);
+    let paging = paging.unwrap();
+    paging.bind_released(&mut machine.bus, TEMPORARY_SLOT, LOGICAL_ID).unwrap();
+    let starter = read(&mut machine, CLAN_UNITS, SLOT_STRIDE);
+    for (unit, kind) in [(CLAN_UNITS, 0), (clan_save_assets::OVERFLOW, 1), (OTHER_UNITS, 2)] {
+        let before = read(&mut machine, unit, SLOT_STRIDE);
+        put(&mut machine, unit, &starter);
+        machine.bus.write8(unit + 4, UNBOUND_SLOT);
+        let committed = machine.bus.save_data().unwrap().to_vec();
+        assert_eq!(call(&mut machine, WRITE_SAVE, [kind, GAME, 0], 20_000_000), 0);
+        assert_eq!(machine.bus.save_data().unwrap(), committed);
+        put(&mut machine, unit, &before);
+    }
+
+    let extra = clan_save_assets::OVERFLOW;
+    put(&mut machine, extra, &starter);
+    machine.bus.write8(extra + 4, FIXED_SLOT);
+    // A normal save omits guests, so this temporary unit does not block it.
+    put(&mut machine, OTHER_UNITS, &starter);
+    machine.bus.write8(OTHER_UNITS + 4, TEMPORARY_SLOT);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let mut restored = start(pack.clone(), machine.bus.save_data());
+    assert_eq!(call(&mut restored, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+    assert_eq!(restored.bus.read8(extra + 4), FIXED_SLOT);
+
+    let mut missing = start(incompatible.clone(), machine.bus.save_data());
+    assert_eq!(call(&mut missing, LOAD_SAVE, [0, GAME, 0], 20_000_000), 0);
+    assert_eq!(missing.bus.read8(extra + 4), 0);
+
+    // Both the overflow roster and suspend guest contain the temporary ID.
+    machine.bus.write8(extra + 4, TEMPORARY_SLOT);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
+    let saved = machine.bus.save_data().unwrap().to_vec();
+    let mut fresh = start(pack.clone(), Some(&saved));
+    assert_eq!(paging.binding(&mut fresh.bus, TEMPORARY_SLOT), None);
+    assert_eq!(call(&mut fresh, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(paging.binding(&mut fresh.bus, TEMPORARY_SLOT), Some(LOGICAL_ID));
+    assert_eq!(fresh.bus.read8(extra + 4), TEMPORARY_SLOT);
+    assert_eq!(fresh.bus.read8(OTHER_UNITS + 4), TEMPORARY_SLOT);
+
+    let mut wrong_profile = start(incompatible, Some(&saved));
+    assert_eq!(call(&mut wrong_profile, LOAD_SAVE, [2, GAME, 0], 20_000_000), 0);
+    assert_eq!(paging.binding(&mut wrong_profile.bus, TEMPORARY_SLOT), None);
+
+    let mut conflicting = start(pack.clone(), Some(&saved));
+    paging.bind_released(&mut conflicting.bus, TEMPORARY_SLOT, OTHER_ID).unwrap();
+    assert_eq!(call(&mut conflicting, LOAD_SAVE, [2, GAME, 0], 20_000_000), 0);
+    assert_eq!(paging.binding(&mut conflicting.bus, TEMPORARY_SLOT), Some(OTHER_ID));
+    assert_eq!(conflicting.bus.save_data().unwrap(), saved);
+
+    // The pre-mission copy still holds the identity after the live records are gone.
+    const RETRY_CONTEXT: u32 = 0x0202_8000;
+    let mut retry = start(pack, None);
+    paging.bind_released(&mut retry.bus, TEMPORARY_SLOT, LOGICAL_ID).unwrap();
+    for unit in [extra, OTHER_UNITS] {
+        put(&mut retry, unit, &starter);
+        retry.bus.write8(unit + 4, TEMPORARY_SLOT);
+    }
+    retry.bus.write32(0x0200_f450, RETRY_CONTEXT);
+    run_prefix(&mut retry, 0x0806_712c, 0x0806_7144, &[]);
+    put(&mut retry, extra, &[0; SLOT_STRIDE as usize]);
+    clear_paged_guest(&mut retry, OTHER_UNITS);
+    assert!(paging.bind_released(&mut retry.bus, TEMPORARY_SLOT, OTHER_ID)
+        .unwrap_err().contains("live record"));
+    run_prefix_for(&mut retry, 0x0806_6d32, 0x0806_6d36, &[(0, 1), (1, RETRY_CONTEXT + 0x88c)], 20_000_000);
+    assert_eq!(retry.cpu.regs[0], 1);
+    run_prefix(&mut retry, 0x0806_6d3e, 0x0806_6d54, &[(4, GAME), (6, RETRY_CONTEXT)]);
+    assert_eq!(retry.bus.read8(extra + 4), TEMPORARY_SLOT);
+    assert_eq!(paging.binding(&mut retry.bus, TEMPORARY_SLOT), Some(LOGICAL_ID));
+
+    // Replacing that copy with an empty roster retires its last reference.
+    put(&mut retry, extra, &[0; SLOT_STRIDE as usize]);
+    run_prefix(&mut retry, 0x0806_712c, 0x0806_7144, &[]);
+    paging.bind_released(&mut retry.bus, TEMPORARY_SLOT, OTHER_ID).unwrap();
+    assert_eq!(paging.binding(&mut retry.bus, TEMPORARY_SLOT), Some(OTHER_ID));
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM"]
 fn european_fifty_member_saves_keep_every_copy_of_the_clan() {
     use gba_core::rom_data::clan_fifty_save::{CARTRIDGE_BYTES, ROSTER_BYTES};
     use gba_core::rom_data::clan_save_assets::{FIFTY_LOADED, FIFTY_RETRY, NEXT_CLAN_CAPACITY, OVERFLOW};
@@ -1969,7 +2087,8 @@ fn european_character_slot_reuse_within_one_pack() {
 #[test]
 #[ignore = "requires the private European ROM and extracted asset dataset"]
 fn european_compiled_profile_pages_more_than_160_battle_characters() {
-    use crate::{assets::Dataset, mods, new_characters};
+    use crate::{assets::{self, Dataset}, mods, new_characters, save_backups::Backups, save_mod_owners::Active};
+    use gba_core::rom_data::clan_fifty_save::PAGED_CARTRIDGE_BYTES;
     use gba_core::rom_data::{encounter_headers, metadata14};
     use serde_json::{json, Map, Value};
 
@@ -1977,7 +2096,9 @@ fn european_compiled_profile_pages_more_than_160_battle_characters() {
     let dataset_path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
     let dataset = Dataset::open(Path::new(&dataset_path)).unwrap();
     let temp = tempfile::tempdir().unwrap();
-    let folder = temp.path();
+    let characters = temp.path().join("characters");
+    fs::create_dir(&characters).unwrap();
+    let folder = characters.as_path();
     fs::create_dir(folder.join("data")).unwrap();
     fs::write(folder.join("mod.toml"), r#"id = "test"
 api = 19
@@ -1991,11 +2112,13 @@ description = "Logical slot test"
     fs::write(folder.join("data/new_characters.json"), json!({
         "schema": new_characters::SCHEMA, "characters": definitions
     }).to_string()).unwrap();
-    let battles: Map<String, Value> = (1..=encounter_headers::HEADER_COUNT)
-        .filter(|&id| id != GIZA_FOLLOWUP as usize && dataset.battles.unit_count(id).is_some_and(|count| count > 0))
+    let encounters: Vec<_> = (1..=encounter_headers::HEADER_COUNT)
+        .filter(|&id| id != 28 && id != GIZA_FOLLOWUP as usize && dataset.battles.unit_count(id).is_some_and(|count| count > 0))
         .take(160)
         .zip(300..460)
         .chain([(GIZA_FOLLOWUP as usize, new_characters::LAST)])
+        .collect();
+    let battles: Map<String, Value> = encounters.iter().copied()
         .map(|(battle, id)| (format!("{battle:04}"), json!({"units": {"01": {
             "character": format!("test:unit-{id}"), "abilities": [], "reaction": "none", "support": "none"
         }}})))
@@ -2004,26 +2127,204 @@ description = "Logical slot test"
     fs::write(folder.join("data/battles.json"), json!({
         "schema": gba_core::rom_data::battle_assets::SCHEMA, "battles": battles
     }).to_string()).unwrap();
-    let resolve = || mods::resolve(&[folder.to_owned()]).unwrap();
-    let ordinary = mods::compile(&dataset, resolve());
-    assert!(ordinary.err().unwrap().contains("no free character slot"));
-    let compiled = mods::compile_profile(&dataset, resolve(), true).unwrap();
-    assert_eq!(compiled.report().lines().filter(|line| line.ends_with("(temporary encounter slot)")).count(), 161);
-    let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    fs::write(folder.join("data/recruits.json"), json!({
+        "schema": gba_core::rom_data::recruit_assets::SCHEMA,
+        "lists": {"quin": {"01": {
+            "character": format!("test:unit-{}", new_characters::LAST), "chance": 100,
+            "equipment": [1, 0, 0, 0, 0], "abilities": ["First Aid"]
+        }}}
+    }).to_string()).unwrap();
+    let clan = temp.path().join("clan");
+    fs::create_dir(&clan).unwrap();
+    fs::write(clan.join("mod.toml"), r#"id = "test-clan"
+api = 8
+name = "Expanded clan"
+version = "1"
+description = "Logical slot storage"
+clan_capacity = 27
+"#).unwrap();
+    let expanded_mods = [folder.to_owned(), clan];
+    let mut machine = Machine::new(rom.clone());
+    let mods = [folder.to_owned()];
+    let report = assets::attach(&mut machine, &mods, Some(Path::new(&dataset_path)), false).unwrap();
+    assert_eq!(report.lines().filter(|line| line.ends_with("(temporary encounter slot)")).count(), 161);
+    let pack = machine.bus.asset_pack().unwrap();
+    assert!(pack.uses_paged_characters());
     let owners = pack.character_owners().unwrap();
     assert_eq!(owners.len(), new_characters::LAST_DIRECT - new_characters::FIRST + 1);
     assert_eq!(owners[&95].key, "unit-95");
-    let mut machine = Machine::new(rom);
-    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    let active = Active::from_pack(Some(pack.as_ref()));
+    assert!(Active { characters: None, ..active }.has_characters());
+    assert_eq!(machine.bus.clan_capacity(), CLAN_SLOTS);
+    let path = mods::routed_save_path(&temp.path().join("campaign.sav"), "paged", active.clan_capacity, active.has_characters(), false);
+    assert_eq!(mods::save_clan_capacity(&path), None);
+    assert_eq!(path.parent().unwrap().file_name().unwrap(), mods::CHARACTER_SAVE_DIRECTORY);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let backups = Backups::new(&path);
+    let (save, session) = backups.start_game(false, Some(PAGED_CARTRIDGE_BYTES), active).unwrap();
+    assert!(save.is_none());
+    let mut session = session.unwrap();
+    let bytes = machine.bus.save_data().unwrap();
+    assert_eq!(bytes.len(), PAGED_CARTRIDGE_BYTES);
+    session.write(bytes).unwrap();
+    let (saved, _) = backups.start_game(false, Some(PAGED_CARTRIDGE_BYTES), active).unwrap();
+    assert_eq!(saved.as_deref(), Some(bytes));
+    let header = encounter_headers::INDEX_ORIGIN + GIZA_FOLLOWUP * encounter_headers::HEADER_BYTES as u32;
+    let stock_descriptor = u32::from_le_bytes(rom[header as usize + 4..header as usize + 8].try_into().unwrap());
+    let mut stock = Machine::new(rom.clone());
+    boot(&mut stock);
     boot(&mut machine);
     assert_eq!(machine.bus.read8(OTHER_UNITS + 4), 0);
     run_prefix(&mut machine, 0x0812_91f8, 0x0812_9240, &[(0, GIZA_FOLLOWUP)]);
-    let slot = (new_characters::LAST_DIRECT + 1) as u32;
-    assert_eq!(u32::from(machine.bus.read8(OTHER_UNITS + 4)), slot);
+    let slot = machine.bus.read8(OTHER_UNITS + 4);
+    assert!((metadata14::LAST_DIRECT_AUTHORED_ID + 1..=metadata14::LAST_AUTHORED_ID).contains(&slot));
     let story_name = new_characters::name_entry(usize::from(metadata14::LAST_AUTHORED_ID)) + 161;
     let expected = call(&mut machine, 0x0801_6648, [story_name as u32, 0, 0], 350_000);
     assert_ne!(expected, 0);
     assert_eq!(machine.bus.read32(OTHER_UNITS), expected);
+
+    machine.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
+    let saved = machine.bus.save_data().unwrap().to_vec();
+    let mut restarted = Machine::new(machine.bus.rom.to_vec());
+    assets::attach(&mut restarted, &mods, Some(Path::new(&dataset_path)), false).unwrap();
+    restarted.bus.load_cartridge_save(&saved).unwrap();
+    boot(&mut restarted);
+    restarted.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut restarted, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(restarted.bus.read8(OTHER_UNITS + 4), slot);
+    assert_eq!(restarted.bus.read32(OTHER_UNITS), expected);
+    assert_eq!(restarted.bus.clan_capacity(), CLAN_SLOTS);
+    machine.bus.write16(0x0400_0208, 0);
+
+    // The alternate guest loader passes the original descriptor pointer.
+    let descriptor = machine.bus.read32(0x0800_0000 + header + 4);
+    let alternate = OTHER_UNITS + SLOT_STRIDE;
+    run_prefix(&mut machine, 0x0812_8740, 0x0812_8748, &[(5, alternate), (1, descriptor)]);
+    assert_eq!(machine.bus.read8(alternate + 4), slot);
+    assert_eq!(machine.bus.read32(alternate), expected);
+
+    // Unlisted descriptors preserve the original constructor and level.
+    let unlisted = alternate + SLOT_STRIDE;
+    for runtime in [&mut stock, &mut machine] {
+        runtime.bus.write32(0x0300_34b0, 0x1234_5678);
+        call(runtime, INITIALIZE, [unlisted, stock_descriptor, 9], 350_000);
+    }
+    assert_ne!(machine.bus.read8(unlisted + 4), 0);
+    // The compiled story table can relocate the pointer in the first word.
+    assert_eq!(read(&mut machine, unlisted + 4, SLOT_STRIDE - 4), read(&mut stock, unlisted + 4, SLOT_STRIDE - 4));
+
+    // Reconstruct the same guest after cleanup while its other copy stays live.
+    clear_paged_guest(&mut machine, OTHER_UNITS);
+    run_prefix(&mut machine, 0x0812_91f8, 0x0812_9240, &[(0, GIZA_FOLLOWUP)]);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 4), slot);
+    assert_eq!(machine.bus.read32(OTHER_UNITS), expected);
+    clear_paged_guest(&mut machine, OTHER_UNITS);
+
+    let mut reused = std::collections::BTreeSet::new();
+    for (index, (battle, id)) in encounters.into_iter().enumerate() {
+        run_prefix(&mut machine, 0x0812_91f8, 0x0812_9240, &[(0, battle as u32)]);
+        let physical = machine.bus.read8(OTHER_UNITS + 4);
+        assert!((metadata14::LAST_DIRECT_AUTHORED_ID + 1..=metadata14::LAST_AUTHORED_ID).contains(&physical));
+        if index == 0 {
+            assert_ne!(physical, slot, "The alternate guest still holds its slot");
+            assert_eq!(machine.bus.read32(alternate), expected);
+            clear_paged_guest(&mut machine, alternate);
+        }
+        let name_index = new_characters::name_entry(usize::from(metadata14::LAST_AUTHORED_ID)) + index + 1;
+        let name = call(&mut machine, 0x0801_6648, [name_index as u32, 0, 0], 350_000);
+        assert_ne!(name, 0);
+        assert_eq!(machine.bus.read32(OTHER_UNITS), name, "Logical character {id}");
+        reused.insert(physical);
+        clear_paged_guest(&mut machine, OTHER_UNITS);
+    }
+    assert!(reused.len() < 161);
+
+    // Load the old 27-member cartridge, then save an encounter with a temporary guest.
+    let mut legacy = Machine::new(rom.clone());
+    legacy.bus.set_asset_pack(Some(build_clan_pack(&rom, true))).unwrap();
+    boot(&mut legacy);
+    call(&mut legacy, 0x0800_97f0, [0; 3], 750_000);
+    let starter = read(&mut legacy, CLAN_UNITS, SLOT_STRIDE);
+    for member in 0..3 {
+        let unit = clan_save_assets::OVERFLOW + member * SLOT_STRIDE;
+        put(&mut legacy, unit, &starter);
+        legacy.bus.write8(unit + 9, 41 + member as u8);
+    }
+    legacy.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut legacy, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let overflow = read(&mut legacy, clan_save_assets::OVERFLOW, 3 * SLOT_STRIDE);
+    let legacy_bytes = legacy.bus.save_data().unwrap();
+    assert_eq!(legacy_bytes.len(), 0x10000);
+    let start_expanded = |bytes: Option<&[u8]>| {
+        let mut machine = Machine::new(rom.clone());
+        assets::attach(&mut machine, &expanded_mods, Some(Path::new(&dataset_path)), false).unwrap();
+        if let Some(bytes) = bytes {
+            machine.bus.load_cartridge_save(bytes).unwrap();
+        }
+        boot(&mut machine);
+        machine.bus.write16(0x0400_0208, 1);
+        assert_eq!(machine.bus.clan_capacity(), 27);
+        machine
+    };
+    let mut expanded = start_expanded(Some(legacy_bytes));
+    let active = Active::from_pack(expanded.bus.asset_pack().map(|pack| pack.as_ref()));
+    let legacy_path = temp.path().join("legacy-27.sav");
+    let imported = Backups::new(&temp.path().join("imported-27.sav"));
+    fs::write(&legacy_path, legacy_bytes).unwrap();
+    imported.import_character_save(&legacy_path, active, &rom).unwrap();
+    assert_eq!(fs::read(imported.source()).unwrap(), legacy_bytes);
+    assert_eq!(fs::read(legacy_path).unwrap(), legacy_bytes);
+    assert_eq!(call(&mut expanded, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+    assert_eq!(read(&mut expanded, clan_save_assets::OVERFLOW, 3 * SLOT_STRIDE), overflow);
+    assert_eq!(&expanded.bus.save_data().unwrap()[..0x10000], legacy_bytes);
+    run_prefix(&mut expanded, 0x0812_91f8, 0x0812_9240, &[(0, GIZA_FOLLOWUP)]);
+    let guest = expanded.bus.read8(OTHER_UNITS + 4);
+    let name = call(&mut expanded, 0x0801_6648, [story_name as u32, 0, 0], 350_000);
+    assert!((metadata14::LAST_DIRECT_AUTHORED_ID + 1..=metadata14::LAST_AUTHORED_ID).contains(&guest));
+    assert_eq!(expanded.bus.read32(OTHER_UNITS), name);
+    assert_eq!(call(&mut expanded, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
+    let expanded_bytes = expanded.bus.save_data().unwrap();
+    assert_eq!(expanded_bytes.len(), PAGED_CARTRIDGE_BYTES);
+    assert!(restarted.bus.load_cartridge_save(expanded_bytes).is_err());
+    let mut expanded_restart = start_expanded(Some(expanded_bytes));
+    assert_eq!(call(&mut expanded_restart, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    assert_eq!(read(&mut expanded_restart, clan_save_assets::OVERFLOW, 3 * SLOT_STRIDE), overflow);
+    assert_eq!(expanded_restart.bus.read8(OTHER_UNITS + 4), guest);
+    assert_eq!(expanded_restart.bus.read32(OTHER_UNITS), name);
+
+    // The chosen recruit row has the wide identity, equipment and mastery.
+    let mut recruited = start_expanded(None);
+    let candidate = 0x0800_0000 + gba_core::rom_data::recruit_assets::SOURCE + 146 * 12;
+    assert_eq!(recruited.bus.read8(candidate + 2), 255);
+    let member = clan_save_assets::OVERFLOW + 2 * SLOT_STRIDE;
+    recruited.bus.write32(0x0300_7c30, member);
+    run_prefix_for(&mut recruited, 0x080d_64c6, 0x080d_6426, &[(8, candidate)], 750_000);
+    let recruited_slot = recruited.bus.read8(member + 4);
+    assert!((metadata14::LAST_DIRECT_AUTHORED_ID + 1..=metadata14::LAST_AUTHORED_ID).contains(&recruited_slot));
+    assert_eq!(recruited.bus.read32(member), name);
+    assert!((0..5).any(|at| recruited.bus.read16(member + 0x2a + 2 * at) == 1));
+    let row = &dataset.records[3][2 * 14..3 * 14];
+    let ability = dataset.ability_lists.row(dataset.ability_lists.race(row[1]), row[2], "First Aid", None).unwrap();
+    assert_ne!(recruited.bus.read8(member + 0x40 + ability as u32) & 0x80, 0);
+    run_prefix(&mut recruited, 0x080d_64c6, 0x080d_5f8e, &[(8, candidate)]);
+    assert_eq!(call(&mut recruited, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let mut resumed = start_expanded(recruited.bus.save_data());
+    assert_eq!(call(&mut resumed, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+    assert_eq!(resumed.bus.read8(member + 4), recruited_slot);
+    assert_eq!(resumed.bus.read32(member), name);
+
+    // Unknown ownership in the last overflow row must block legacy import.
+    legacy.bus.write8(clan_save_assets::OVERFLOW + 2 * SLOT_STRIDE + 4, metadata14::FIRST_AUTHORED_ID);
+    assert_eq!(call(&mut legacy, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let error = gba_core::verify_legacy_save_import(&rom, legacy.bus.save_data().unwrap(), 27).unwrap_err();
+    assert!(error.contains("contains an added character"), "{error}");
+}
+
+fn clear_paged_guest(machine: &mut Machine, unit: u32) {
+    let fill = machine.bus.read32(0x0812_8230);
+    run_prefix(machine, 0x0812_8210, 0x0812_821c, &[(0, fill), (4, unit)]);
+    assert_eq!(machine.bus.read8(unit + 4), 0);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2207,6 +2508,10 @@ fn european_giza_return(identity: GizaIdentity) {
                                 if let Some(paging) = &paging {
                                     assert!(paging.bind_released(&mut machine.bus, GUEST_ID, NEXT_GUEST)
                                         .unwrap_err().contains("live record"));
+                                    machine.bus.write8(unit + 4, 0);
+                                    assert!(paging.bind_released(&mut machine.bus, GUEST_ID, NEXT_GUEST)
+                                        .unwrap_err().contains("guest cleanup"));
+                                    machine.bus.write8(unit + 4, GUEST_ID);
                                 }
                                 guest_snapshot = Some(machine.save_state().unwrap());
                             }

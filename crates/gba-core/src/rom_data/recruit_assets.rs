@@ -1,6 +1,6 @@
 //! Editable recruits: who can ask to join after a mission. Format and rules: docs/asset_pack.md.
 use super::ability_assets::{AbilityLists, Names};
-use super::{battle_assets::AddedCharacter, metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID}};
+use super::{battle_assets::{AddedCharacter, PagedOpponent}, metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID, PagedCharacters, RECRUIT_CANDIDATE, RECRUIT_REQUEST}};
 use super::record_assets::{RECRUITS, changed_runs};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -53,6 +53,11 @@ pub struct Candidate {
 }
 const LOADOUT_BYTES: usize = 32;
 pub type Loadouts = BTreeMap<u32, [u8; LOADOUT_BYTES]>;
+pub struct CompiledRecruits {
+    pub segments: Vec<Segment>,
+    pub loadouts: Loadouts,
+    pub candidates: BTreeMap<u32, u16>,
+}
 /// Content of the file: the candidates of each list by number, from `01`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -73,6 +78,7 @@ fn characters() -> impl Iterator<Item = (u8, &'static str)> {
 const FIRST_AUTHORED_KIND: u8 = 160;
 /// Unused EUR candidate kind. The job byte carries an extended character ID.
 const EXTENDED_AUTHORED_KIND: u8 = 159;
+const PAGED_AUTHORED_KIND: u8 = 255;
 const AUTHORED_DISPATCH: u32 = 0x0d_5fd4;
 pub(crate) const AUTHORED_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (AUTHORED_DISPATCH, 0x0d_5f3c..0x0d_64e0);
@@ -94,6 +100,23 @@ pub fn build_authored_dispatch_with_loadouts(
     ids: &[u8],
     capacity: u32,
     loadouts: &Loadouts,
+    extension: &mut crate::asset_pack::Extension,
+) -> Result<Vec<Segment>, String> {
+    build_dispatch(rom, ids, capacity, loadouts, None, extension)
+}
+
+pub fn build_paged_dispatch(
+    rom: &str, ids: &[u8], capacity: u32, recruits: &CompiledRecruits, table: &PagedCharacters,
+    extension: &mut crate::asset_pack::Extension,
+) -> Result<Vec<Segment>, String> {
+    let mut segments = Vec::new();
+    let registry = table.build_pointer_registry(&recruits.candidates, extension, &mut segments)?;
+    segments.extend(build_dispatch(rom, ids, capacity, &recruits.loadouts, Some(registry), extension)?);
+    Ok(segments)
+}
+
+fn build_dispatch(
+    rom: &str, ids: &[u8], capacity: u32, loadouts: &Loadouts, registry: Option<u32>,
     extension: &mut crate::asset_pack::Extension,
 ) -> Result<Vec<Segment>, String> {
     use crate::ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE};
@@ -133,9 +156,29 @@ pub fn build_authored_dispatch_with_loadouts(
     let stock = code.label();
     let missing = code.label();
     let scan = code.label();
+    let check_clan = code.label();
     let table = code.data(enabled);
     code.code(0x4640); // mov r0, r8, the selected row
     code.ldrb(0, 0, KIND as u16);
+    if let Some(registry) = registry {
+        let direct = code.label();
+        code.cmp(0, PAGED_AUTHORED_KIND);
+        code.b_if(cond::NE, direct);
+        code.ldr_word(1, RECRUIT_CANDIDATE);
+        code.mov_hi(0, 8);
+        code.str(0, 1, 0);
+        code.ldr_word(2, RECRUIT_REQUEST);
+        code.ldr_word(0, registry);
+        code.str(0, 2, 0);
+        code.ldr(0, 1, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, stock);
+        code.cmp(0, u8::MAX);
+        code.b_if(cond::EQ, missing);
+        code.copy(6, 0);
+        code.b(check_clan);
+        code.at(direct);
+    }
     let enabled_id = code.label();
     if extended {
         let direct = code.label();
@@ -159,6 +202,7 @@ pub fn build_authored_dispatch_with_loadouts(
     code.ldrb_reg(6, 1, 0);
     code.cmp(6, 0);
     code.b_if(cond::EQ, missing);
+    code.at(check_clan);
     code.ldr_word(1, base + 4);
     code.ldr_word(2, SLOT_STRIDE);
     code.mov(0, capacity as u8);
@@ -289,9 +333,18 @@ impl Table {
     pub fn build_with_characters(
         &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, AddedCharacter>,
     ) -> Result<(Vec<Segment>, Loadouts), Vec<String>> {
+        self.build_with_paged_characters(names, edits, characters, &BTreeMap::new())
+            .map(|build| (build.segments, build.loadouts))
+    }
+
+    pub fn build_with_paged_characters(
+        &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, AddedCharacter>,
+        paged: &BTreeMap<String, PagedOpponent>,
+    ) -> Result<CompiledRecruits, Vec<String>> {
         let mut new = self.0.clone();
         let mut errors = Vec::new();
         let mut loadouts = Loadouts::new();
+        let mut logical_candidates = BTreeMap::new();
         for (list, candidates) in &edits.lists {
             let Some((start, _)) = lists().find(|known| known.1 == list) else {
                 let known: Vec<_> = lists().map(|list| list.1).collect();
@@ -307,14 +360,22 @@ impl Table {
                 };
                 let row = start + at - 1;
                 let address = 0x0800_0000 + SOURCE + (row * RECORD_BYTES) as u32;
-                let character = edit.character.as_ref().and_then(|reference| characters.get(reference));
+                let reference = edit.character.as_ref();
+                let logical = reference.and_then(|reference| paged.get(reference));
+                let job = logical.map(|definition| AddedCharacter { id: 0, base_job: definition.base_job, job: definition.job });
+                let character = reference.and_then(|reference| characters.get(reference)).or(job.as_ref());
                 match loadout(names, edit, character) {
                     Ok(Some(payload)) => { loadouts.insert(address, payload); }
                     Ok(None) => {}
                     Err(error) => errors.push(format!("{place}: {error}")),
                 }
-                match change(names, self.row(row), edit, characters) {
-                    Ok(record) => new[row * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&record),
+                match change(names, self.row(row), edit, characters, logical.is_some()) {
+                    Ok(record) => {
+                        new[row * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&record);
+                        if let Some(logical) = logical {
+                            logical_candidates.insert(address, logical.logical_id);
+                        }
+                    }
                     Err(problems) => errors.extend(problems.into_iter().map(|e| format!("{place}: {e}"))),
                 }
             }
@@ -324,7 +385,11 @@ impl Table {
                 Err(_) => errors.push(format!("data/recruits.json {list}: the chances make {chances}; they can make 100 at most")),
             }
         }
-        if errors.is_empty() { Ok((changed_runs(SOURCE, &self.0, &new), loadouts)) } else { Err(errors) }
+        if errors.is_empty() {
+            Ok(CompiledRecruits { segments: changed_runs(SOURCE, &self.0, &new), loadouts, candidates: logical_candidates })
+        } else {
+            Err(errors)
+        }
     }
 }
 
@@ -359,7 +424,10 @@ fn loadout(names: &Names, edit: &Candidate, character: Option<&AddedCharacter>) 
     Ok(Some(bytes))
 }
 
-fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_reference: &BTreeMap<String, AddedCharacter>) -> Result<Vec<u8>, Vec<String>> {
+fn change(
+    names: &Names, original: &[u8], edit: &Candidate,
+    characters_by_reference: &BTreeMap<String, AddedCharacter>, paged: bool,
+) -> Result<Vec<u8>, Vec<String>> {
     let lists = names.original;
     let mut errors = Vec::new();
     let mut record = original.to_vec();
@@ -381,6 +449,7 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         // The original keeps some other number for an ordinary unit.
         Some("none") if characters().all(|character| character.0 != original[KIND]) => {}
         Some("none") => record[KIND] = ORDINARY,
+        Some(_) if paged => record[KIND] = PAGED_AUTHORED_KIND,
         Some(name) if name.contains(':') => {
             match characters_by_reference.get(name).map(|character| character.id) {
                 Some(id) if (FIRST_AUTHORED_ID..=LAST_DIRECT_AUTHORED_ID).contains(&id) => {
@@ -400,7 +469,7 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         None => {}
     }
     if record[KIND] >= FIRST_OF_STORY {
-        if edit.job.is_some() || (edit.abilities.is_some() && !edit.character.as_ref().is_some_and(|name| characters_by_reference.contains_key(name))) {
+        if edit.job.is_some() || (edit.abilities.is_some() && !paged && !edit.character.as_ref().is_some_and(|name| characters_by_reference.contains_key(name))) {
             errors.push("this character has a job and abilities of their own; leave out both".into());
         }
         return if errors.is_empty() { Ok(record) } else { Err(errors) };

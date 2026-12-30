@@ -377,26 +377,6 @@ impl AssetPack {
             FIFTY_CLAN_VERSION => NEXT_CLAN_CAPACITY,
             _ => CLAN_SLOTS,
         };
-        if clan_capacity != CLAN_SLOTS {
-            let rom = rom_sha256.iter().map(|b| format!("{b:02x}")).collect::<String>();
-            let mut extension = Extension::default();
-            let required = if clan_capacity == NEXT_CLAN_CAPACITY {
-                clan_roster_assets::build_fifty_party(&rom, &mut extension)?
-            } else {
-                clan_roster_assets::build(&rom, &mut extension)?
-            };
-            for segment in required {
-                let expected = spans.binary_search_by_key(&segment.offset, |span| span.offset)
-                    .ok().map(|at| spans[at])
-                    .filter(|span| span.length as usize == segment.bytes.len());
-                if expected.is_none_or(|span| {
-                    let start = payload_at + span.start as usize;
-                    body[start..start + span.length as usize] != segment.bytes
-                }) {
-                    return Err(format!("Expanded clan pack is missing its runtime patch at {:06X}", segment.offset));
-                }
-            }
-        }
         // A state may contain item IDs even if the same guest bytes are supplied by
         // another mod. Include semantic ownership, not its JSON formatting.
         let mut content = Sha256::new();
@@ -440,7 +420,7 @@ impl AssetPack {
             .filter(|(at, _)| changes(*at))
             .map(|(_, function)| function)
             .collect();
-        Ok(Self {
+        let pack = Self {
             interpreted,
             rom_sha256,
             dataset_sha256: data[44..76].try_into().unwrap(),
@@ -455,7 +435,30 @@ impl AssetPack {
             payload: body[payload_at..payload_end].to_vec(),
             pages,
             bytes_read: AtomicU64::new(0),
-        })
+        };
+        if clan_capacity != CLAN_SLOTS {
+            let rom = rom_sha256.iter().map(|b| format!("{b:02x}")).collect::<String>();
+            let mut extension = Extension::default();
+            let required = if clan_capacity == NEXT_CLAN_CAPACITY {
+                clan_roster_assets::build_fifty_party(&rom, &mut extension)?
+            } else if pack.uses_paged_characters() {
+                clan_roster_assets::build_paged_twenty_seven(&rom, &mut extension)?
+            } else {
+                clan_roster_assets::build(&rom, &mut extension)?
+            };
+            for segment in required {
+                let expected = pack.spans.binary_search_by_key(&segment.offset, |span| span.offset)
+                    .ok().map(|at| pack.spans[at])
+                    .filter(|span| span.length as usize == segment.bytes.len());
+                if expected.is_none_or(|span| {
+                    let start = payload_at + span.start as usize;
+                    body[start..start + span.length as usize] != segment.bytes
+                }) {
+                    return Err(format!("Expanded clan pack is missing its runtime patch at {:06X}", segment.offset));
+                }
+            }
+        }
+        Ok(pack)
     }
 
     /// The file this pack was read from.
@@ -469,6 +472,10 @@ impl AssetPack {
 
     /// `None` means this pack predates character ownership records.
     pub fn character_owners(&self) -> Option<&BTreeMap<usize, CharacterOwner>> { self.character_owners.as_ref() }
+
+    pub fn uses_paged_characters(&self) -> bool { metadata14::uses_paged_workspace(self) }
+
+    pub(crate) fn content_identity(&self) -> [u8; 32] { self.content_sha256 }
 
     pub fn clan_capacity(&self) -> u32 {
         self.clan_capacity
@@ -581,6 +588,11 @@ impl crate::MemMap {
             }
         }
         if let Some(seed) = seed {
+            if !clan_fifty_save::is_prepared(self) {
+                clan_fifty_save::prepare_paged_cartridge(self, capacity)?;
+            } else {
+                clan_fifty_save::enable_paged_cartridge(self)?;
+            }
             self.ewram.extend(seed);
         }
         self.asset_pack = pack;

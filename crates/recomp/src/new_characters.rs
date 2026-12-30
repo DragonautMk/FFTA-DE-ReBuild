@@ -196,21 +196,23 @@ fn fixed_slots(edits: &FolderEdits, owners: &Owners, api: i64, references: &BTre
     Ok(slots)
 }
 
-pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64, paging: bool) -> Result<Link, Vec<String>> {
+pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Link, Vec<String>> {
     match link(edits, owners, api) {
         Ok(fixed) => return Ok(Link { fixed, ..Link::default() }),
-        Err(errors) if !paging || api < crate::mod_info::WIDE_CHARACTER_NAMES_API => return Err(errors),
+        Err(errors) if api < crate::mod_info::WIDE_CHARACTER_NAMES_API => return Err(errors),
         Err(_) => {}
     }
-    let battle_ids: BTreeSet<_> = battle_references(&edits.battles).map(|(_, _, reference)| reference).collect();
     let named: BTreeMap<_, _> = owners.iter().map(|(&id, owner)| (battle_reference(owner), id)).collect();
-    let mut required: BTreeSet<_> = edits.recruits.authored_references().map(|(_, _, reference)| reference)
-        .chain(event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference))
+    let mut required: BTreeSet<_> = event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference)
         .collect();
-    // Party art is indexed by the guest slot. Keep these bindings fixed.
-    required.extend(battle_ids.iter().copied().filter(|reference| {
-        named.get(*reference).and_then(|id| edits.new_characters.get(id))
-            .is_some_and(|entry| entry.fields.contains_key("party_image"))
+    // The starting clan survives encounters and Party art is indexed by slot.
+    required.extend(battle_references(&edits.battles).filter_map(|(battle, _, reference)| {
+        (battle == 28 || named.get(reference).and_then(|id| edits.new_characters.get(id))
+            .is_some_and(|entry| entry.fields.contains_key("party_image"))).then_some(reference)
+    }));
+    required.extend(edits.recruits.authored_references().filter_map(|(_, _, reference)| {
+        named.get(reference).and_then(|id| edits.new_characters.get(id))
+            .is_some_and(|entry| entry.fields.contains_key("party_image")).then_some(reference)
     }));
     let fixed = fixed_slots(edits, owners, api, &required)?;
     let mut ordered: BTreeSet<_> = BTreeSet::new();
@@ -233,6 +235,13 @@ pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64, paging: bool
             return Err(vec![format!("data/battles.json battle {battle:04}: not enough temporary character slots")]);
         }
         paged.insert(id);
+    }
+    let recruit_pages = edits.recruits.authored_references()
+        .filter_map(|(_, _, reference)| named.get(reference).copied())
+        .filter(|id| !fixed.contains_key(id));
+    paged.extend(recruit_pages);
+    if remaining == 0 && !paged.is_empty() {
+        return Err(vec!["The profile has no slots for temporary authored characters".into()]);
     }
     // Keep every fixed slot's historical name index, including 244–254.
     let paged_names = paged.into_iter().zip(name_entry(usize::from(LAST_AUTHORED_ID)) + 1..).collect();

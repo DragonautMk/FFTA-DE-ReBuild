@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "guard-paged-character-cartridge-saves",
+  "title": "Protect 50-member cartridge saves from missing paged character bindings",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Check the character bindings of serialized clan and suspend guest records in the 50-member transport before a cartridge write or read can publish them."
+  ],
+  "validation": [
+    "Managed issue6-cartridge-guard-43bm3g_a PASS, four tests. The original guest writer rejected a temporary character in the stock clan, overflow clan and suspend guest bank while preserving the previous cartridge bytes. A fixed character survived a normal save and restart, and a load with the binding missing was rejected. Existing 50-member save, ownership and Giza replay regressions passed."
+  ],
+  "limitations": [
+    "The 50-member guard does not persist temporary bindings. The original and 27-member cartridge transports, public activation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

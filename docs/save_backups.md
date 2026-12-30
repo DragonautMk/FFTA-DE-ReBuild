@@ -84,6 +84,12 @@ item IDs before creating a new ownership record. The source bytes stay in
 place. Select an empty destination with no backups. The import command
 then starts play using the imported copy.
 
+For a paged 27-member profile, the same command can import a legacy
+27-member cartridge. The import checks the original and overflow members
+for authored names, characters and items. A legacy cartridge with added
+content needs its matching ownership file. The next in-game save converts
+the imported copy to the binding-aware format.
+
 With Clan Expansion 50 and authored characters enabled together, the desktop
 uses the `CharacterModSaves` directory inside `ExpandedClan50Saves`. A
 cartridge save restores the expanded roster and its character identities

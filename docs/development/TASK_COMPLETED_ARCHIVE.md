@@ -32430,3 +32430,69 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed experimental profile compilation and guest construction.
 - Evidence: ye5gbiow PASS, four tests. Profile with 9,999 definitions links 161 temporary encounter references and constructs ID 10093 on EUR. [Change record](../changes/2026-12-30-paged-character-profile-compiler.json).
 - Scope: public activation, remaining entry points, persistent bindings and Windows stay open.
+
+### CHAR-LIVE-SHARED-CONSTRUCTOR
+
+- Outcome: completed the shared EUR constructor boundary for registered descriptor pointers.
+- Evidence: hf6mp18u PASS, four tests. Regular and alternate callers resolved the same high logical ID, stock fields matched, and Giza return passed. [Change record](../changes/2026-12-30-shared-eur-paged-character-constructor.json).
+- Scope: copied descriptors, full scene and retry cleanup, public activation, cartridge persistence and Windows remain open.
+
+### CHAR-LIVE-REUSE
+
+- Outcome: completed release guard and sequential EUR guest reuse at tested boundaries.
+- Evidence: 1wykue3z PASS, four tests. One profile constructed 161 different characters through the encounter loader and original guest fill. Giza return and live-reference guards passed. [Change record](../changes/2026-12-30-guard-paged-character-reuse.json).
+- Scope: full retry inputs, other teardown routes, public activation and persistent owners remain open.
+
+### CHAR-LIVE-CARTRIDGE-GUARD
+
+- Outcome: completed protection for 50-member guest save and load hooks.
+- Evidence: 43bm3g_a PASS, four tests. Temporary rows could not replace committed Flash, fixed rows round-tripped, and missing fixed rows failed load. [Change record](../changes/2026-12-30-guard-paged-character-cartridge-saves.json).
+- Scope: temporary-binding serialization, other transports and Windows remain open. Prior run 9_i23jxf has no terminal receipt and its workspace is preserved.
+
+### CHAR-LIVE-CARTRIDGE-RECORD
+
+- Outcome: completed the versioned binding extension codec.
+- Evidence: amthtbsq PASS, seven tests. Migration, separate generations, reuse of a slot under different logical owners, damage rejection. [Change record](../changes/2026-12-30-paged-character-cartridge-records.json).
+- Scope: runtime and frontend integration remain open.
+
+### CHAR-LIVE-PAGED-FLASH
+
+- Outcome: completed paged cartridge transport with migration and atomic staging.
+- Evidence: pr3avjik PASS, nine core and four EUR tests. Legacy load, abort, pending snapshot, commit, logical binding reopen and old-layout rejection passed. [Change record](../changes/2026-12-30-paged-character-flash-transactions.json).
+- Scope: original save hook capture and activation, other capacities and Windows remain open.
+
+### CHAR-LIVE-PAGED-SAVE
+
+- Outcome: connected the EUR 50-member game save hooks to the binding-aware cartridge format.
+- Evidence: d_abnh3q PASS, nine core and four EUR tests. The original Flash routines reopened logical ID 10093 in the clan and guest records and rejected conflicting slots without altering the cartridge. [Change record](../changes/2026-12-30-eur-paged-character-save-hooks.json).
+- Scope: pre-mission copies, conflicting-slot remapping, other capacities, activation and Windows remain open.
+
+### CHAR-LIVE-RETRY
+
+- Outcome: completed paged slot reservations across the EUR 50-member pre-mission copy.
+- Evidence: _xrq4e6a PASS, nine core and five EUR tests. Retry keep, save and restore protected ID 10093 after guest cleanup and allowed reuse after replacement. [Change record](../changes/2026-12-30-eur-paged-character-retry-bindings.json).
+- Scope: retry menu inputs, other capacities, activation and Windows remain open.
+
+### CHAR-LIVE-PROFILE-ACTIVATION
+
+- Outcome: enabled encounter paging in normal compilation for eligible EUR 50-member profiles.
+- Evidence: lijvlrv9 PASS, normal attachment with two mods, 9,999 definitions, 161 identities and routed save reopen. vamtarlv PASS, 25 regressions. [Change record](../changes/2026-12-30-enable-eur-paged-battle-profiles.json).
+- Scope: stock and 27-member saves, dynamic recruits and events, full campaign and Windows remain open.
+
+### CHAR-LIVE-STOCK-TRANSPORT
+
+- Outcome: enabled paged profiles and binding-aware cartridge saves with the original 24-member clan.
+- Evidence: _2c7acxl PASS, nine core and five EUR tests. Normal attachment reached 161 temporary encounter identities and a fresh 24-member machine reopened the named guest with ID 10093. [Change record](../changes/2026-12-30-eur-stock-roster-paged-cartridge.json).
+- Scope: 27-member paging, recruitment and event paging, full campaign and Windows remain open.
+
+### CHAR-LIVE-27-TRANSPORT
+
+- Outcome: enabled paged profiles and legacy cartridge migration for the EUR 27-member clan.
+- Evidence: uig9o_xj PASS, twelve core and seven EUR tests. The original Flash routines preserved all three overflow records and logical guest ID 10093 after a legacy import and suspend restart. [Change record](../changes/2026-12-30-eur-27-member-paged-cartridge.json).
+- Scope: dynamic recruitment and events, conflicting bindings, full campaign and Windows remain open.
+
+### CHAR-LIVE-PAGED-RECRUIT
+
+- Outcome: connected selected EUR recruit candidates to the logical slot allocator.
+- Evidence: xqmgra86 PASS, nine core and five EUR tests. Candidate 10093 kept name, equipment, mastery and cartridge identity. A live duplicate was rejected. [Change record](../changes/2026-12-30-eur-paged-authored-recruits.json).
+- Scope: actual acceptance and dismissal transitions, expanded recruit-list capacity, event paging and Windows remain open.

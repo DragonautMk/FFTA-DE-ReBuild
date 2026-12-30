@@ -2077,11 +2077,7 @@ fn selected_sound_instruments(
 
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
-pub fn compile(dataset: &Dataset, mods: Resolved) -> Result<Compiled, String> {
-    compile_profile(dataset, mods, false)
-}
-
-pub(crate) fn compile_profile(dataset: &Dataset, mut mods: Resolved, paging: bool) -> Result<Compiled, String> {
+pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
     let mut warnings = Vec::new();
     let mut names;
     let mut original_sound_instruments: Option<instrument_assets::Instruments> = None;
@@ -2226,7 +2222,7 @@ pub(crate) fn compile_profile(dataset: &Dataset, mut mods: Resolved, paging: boo
                 }
                 dependency_sprite_animations(dataset, &mods, &contents, at, &mut edits)?;
                 let scoped_characters = character_rules::inherit(&mods, &contents, at, &character_owners, &mut edits)?;
-                let link = new_characters::link_profile(&edits, &scoped_characters, mod_info::MOD_API, paging)?;
+                let link = new_characters::link_profile(&edits, &scoped_characters, mod_info::MOD_API)?;
                 assets::build(dataset, &edits, &scoped_characters, &link)?;
                 if !own_sprite_sheets.is_empty() {
                     let sprites = dataset.sprites().map_err(|error| vec![error])?;
@@ -2332,7 +2328,7 @@ pub(crate) fn compile_profile(dataset: &Dataset, mut mods: Resolved, paging: boo
     result.item_owners.retain(|number, _| present.contains(number));
     character_owners.retain(|number, _| edits.new_characters.contains_key(number));
     let api = mods.layers.iter().map(|layer| layer.manifest.api).max().unwrap_or_default();
-    let link = new_characters::link_profile(&edits, &character_owners, api, paging).map_err(&explain)?;
+    let link = new_characters::link_profile(&edits, &character_owners, api).map_err(&explain)?;
     result.names.extend(link.fixed.iter().filter_map(|(&id, &slot)| {
         let owner = character_owners.get(&id)?;
         let guest = if id > new_characters::LAST_DIRECT { format!(" (runtime slot {slot:04})") } else { String::new() };
