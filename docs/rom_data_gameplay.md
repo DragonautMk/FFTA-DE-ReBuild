@@ -9068,6 +9068,11 @@ paired with a 16-bit logical ID and a 16-bit story-name entry. The
 constructor at `080CD430` reads that entry for bound slots and uses the
 original name path for other slots.
 
+The catalog can seed fixed bindings when the pack is attached. It copies
+their character rows and name entries into the same workspace and reserves
+their byte slots before any unit is constructed. Guest cleanup only releases
+temporary bindings, even when a fixed slot has no current live unit.
+
 The workspace is part of machine RAM, so restoring a snapshot restores the
 bindings and rows with the same asset pack identity. The binding operation
 checks the live clan and guest banks before a slot can change owners.
@@ -9090,10 +9095,18 @@ while fixed character selectors keep their original byte encoding. This
 allows two encounters with shared source descriptors to use different
 logical identities.
 
+The experimental profile compiler uses fixed bindings for direct IDs and
+references used by recruits, dialogue speakers or custom Party images.
+When the fixed linker cannot accommodate a profile, eligible battle
+references use their compiled descriptors and share the remaining guest
+slots. Fixed story-name indices keep their established numbering, and
+temporary characters use distinct indices above that range.
+
 The controlled Giza replay uses a compiled descriptor for automatic
-selection in encounter 69 and restores both binding snapshots. Profile
-compiler integration, other encounter entry points, recruit and event
-dispatch, cartridge save ownership and full second-scene inputs remain open.
+selection in encounter 69 and restores both binding snapshots. The
+experimental profile path is exercised through the test harness. Public
+activation, other encounter entry points, recruit and event paging,
+cartridge save ownership and full second-scene inputs remain open.
 
 ### Unit panel in play
 

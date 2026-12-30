@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 mod paging;
 pub use paging::{PagedCharacter, PagedCharacters};
 pub(crate) use paging::{
-    install_workspace, serve_encounter_request, serve_guest_release, workspace_seed,
+    serve_encounter_request, serve_guest_release, workspace_seed,
     ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, PAGED_BYTES, PAGED_TABLE,
 };
 pub const ADDRESS_BIAS: u32 = 0x6e6f50;

@@ -40,6 +40,13 @@ pub type Definitions = BTreeMap<usize, Definition>;
 pub type Owners = BTreeMap<usize, CharacterOwner>;
 pub type Slots = BTreeMap<usize, u8>;
 
+#[derive(Default)]
+pub struct Link {
+    pub fixed: Slots,
+    /// Logical IDs paired with their unique indices in the story-name table.
+    pub paged_names: BTreeMap<usize, usize>,
+}
+
 impl File {
     pub fn definitions(self) -> Result<Definitions, String> {
         self.characters.into_iter().map(|(slot, entry)| {
@@ -153,15 +160,16 @@ pub fn last_slot(api: i64) -> u8 {
 }
 
 pub fn link(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Slots, Vec<String>> {
-    let mut slots: Slots = edits.new_characters.range(..=LAST_DIRECT)
-        .map(|(&id, _)| (id, id as u8)).collect();
-    if edits.new_characters.range(LAST_DIRECT + 1..).next().is_none() {
-        return Ok(slots);
-    }
     let references: BTreeSet<_> = battle_references(&edits.battles).map(|(_, _, reference)| reference)
         .chain(edits.recruits.authored_references().map(|(_, _, reference)| reference))
         .chain(event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference))
         .collect();
+    fixed_slots(edits, owners, api, &references)
+}
+
+fn fixed_slots(edits: &FolderEdits, owners: &Owners, api: i64, references: &BTreeSet<&str>) -> Result<Slots, Vec<String>> {
+    let mut slots: Slots = edits.new_characters.range(..=LAST_DIRECT)
+        .map(|(&id, _)| (id, id as u8)).collect();
     let last = last_slot(api);
     let mut free = (FIRST_AUTHORED_ID..=LAST_DIRECT_AUTHORED_ID).rev()
         .filter(|&slot| !edits.new_characters.contains_key(&usize::from(slot)))
@@ -186,6 +194,49 @@ pub fn link(edits: &FolderEdits, owners: &Owners, api: i64) -> Result<Slots, Vec
         }
     }
     Ok(slots)
+}
+
+pub fn link_profile(edits: &FolderEdits, owners: &Owners, api: i64, paging: bool) -> Result<Link, Vec<String>> {
+    match link(edits, owners, api) {
+        Ok(fixed) => return Ok(Link { fixed, ..Link::default() }),
+        Err(errors) if !paging || api < crate::mod_info::WIDE_CHARACTER_NAMES_API => return Err(errors),
+        Err(_) => {}
+    }
+    let battle_ids: BTreeSet<_> = battle_references(&edits.battles).map(|(_, _, reference)| reference).collect();
+    let named: BTreeMap<_, _> = owners.iter().map(|(&id, owner)| (battle_reference(owner), id)).collect();
+    let mut required: BTreeSet<_> = edits.recruits.authored_references().map(|(_, _, reference)| reference)
+        .chain(event_assets::speaker_references(&edits.events).map(|(_, _, reference)| reference))
+        .collect();
+    // Party art is indexed by the guest slot. Keep these bindings fixed.
+    required.extend(battle_ids.iter().copied().filter(|reference| {
+        named.get(*reference).and_then(|id| edits.new_characters.get(id))
+            .is_some_and(|entry| entry.fields.contains_key("party_image"))
+    }));
+    let fixed = fixed_slots(edits, owners, api, &required)?;
+    let mut ordered: BTreeSet<_> = BTreeSet::new();
+    for (battle, _, reference) in battle_references(&edits.battles) {
+        if let Some(&id) = named.get(reference).filter(|id| !fixed.contains_key(id)) {
+            ordered.insert((battle, id));
+        }
+    }
+    let remaining = usize::from(LAST_AUTHORED_ID) - FIRST + 1 - fixed.len();
+    let mut paged = BTreeSet::new();
+    let mut encounter = None;
+    let mut used = 0;
+    for (battle, id) in ordered {
+        if encounter != Some(battle) {
+            encounter = Some(battle);
+            used = 0;
+        }
+        used += 1;
+        if used > remaining {
+            return Err(vec![format!("data/battles.json battle {battle:04}: not enough temporary character slots")]);
+        }
+        paged.insert(id);
+    }
+    // Keep every fixed slot's historical name index, including 244–254.
+    let paged_names = paged.into_iter().zip(name_entry(usize::from(LAST_AUTHORED_ID)) + 1..).collect();
+    Ok(Link { fixed, paged_names })
 }
 
 pub fn linked_owners(owners: &Owners, slots: &Slots) -> Owners {

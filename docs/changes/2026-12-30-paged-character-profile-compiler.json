@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "paged-character-profile-compiler",
+  "title": "Compile large authored battle profiles into a paged EUR character pack",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Connect an experimental profile compiler path to the descriptor registry, name tables and fixed character seed. Keep recruits, dialogue speakers and custom Party art bound to fixed slots when battle references need paging."
+  ],
+  "validation": [
+    "Managed issue6-profile-paging-ye5gbiow PASS, four tests. A profile containing 9,999 definitions compiled 161 temporary battle references alongside its fixed characters. The EUR constructor reached logical character 10093 with the name address from the compiled table. Same-pack Giza replay and the legacy catalog/linker checks passed."
+  ],
+  "limitations": [
+    "The profile path is enabled by the test harness. The fixture constructs one of the 161 temporary references. Other encounter entry points, complete campaign play, public activation, cartridge persistence and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

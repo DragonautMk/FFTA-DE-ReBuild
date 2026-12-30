@@ -32418,3 +32418,15 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed battle descriptor registry compilation and replay.
 - Evidence: r31vveap PASS, six compiler tests and two EUR replays. The compiled encounter 69 descriptor assigns logical ID 10093 to the released slot. [Change record](../changes/2026-12-30-compiled-paged-encounter-descriptors.json).
 - Scope: profile compiler integration, other entry points, persistence and Windows remain open.
+
+### CHAR-LIVE-PINNED
+
+- Outcome: completed fixed character initialization and protection in a paged EUR pack.
+- Evidence: 137wfcek PASS, two Linux EUR replays. A fixed slot is reserved before its unit exists. Giza retains the fixed clan member and automatically reuses the temporary slot for ID 10093. [Change record](../changes/2026-12-30-pinned-paged-character-slots.json).
+- Scope: profile compiler integration, other entry points, cartridge transport and Windows remain open.
+
+### CHAR-LIVE-PROFILE
+
+- Outcome: completed experimental profile compilation and guest construction.
+- Evidence: ye5gbiow PASS, four tests. Profile with 9,999 definitions links 161 temporary encounter references and constructs ID 10093 on EUR. [Change record](../changes/2026-12-30-paged-character-profile-compiler.json).
+- Scope: public activation, remaining entry points, persistent bindings and Windows stay open.

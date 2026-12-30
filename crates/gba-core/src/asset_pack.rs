@@ -581,7 +581,7 @@ impl crate::MemMap {
             }
         }
         if let Some(seed) = seed {
-            metadata14::install_workspace(self, &seed);
+            self.ewram.extend(seed);
         }
         self.asset_pack = pack;
         Ok(())

@@ -195,7 +195,7 @@ pub(crate) fn serve_guest_release(bus: &mut MemMap, value: u32) {
     }
     let address = PAGED_IDS + u32::from(slot) * 2;
     let id = bus.read16(address);
-    if id != 0 {
+    if id != 0 && id & PINNED == 0 {
         bus.write16(address, id | RELEASED);
     }
 }

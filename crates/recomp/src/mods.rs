@@ -2077,7 +2077,11 @@ fn selected_sound_instruments(
 
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
-pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
+pub fn compile(dataset: &Dataset, mods: Resolved) -> Result<Compiled, String> {
+    compile_profile(dataset, mods, false)
+}
+
+pub(crate) fn compile_profile(dataset: &Dataset, mut mods: Resolved, paging: bool) -> Result<Compiled, String> {
     let mut warnings = Vec::new();
     let mut names;
     let mut original_sound_instruments: Option<instrument_assets::Instruments> = None;
@@ -2222,8 +2226,8 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 }
                 dependency_sprite_animations(dataset, &mods, &contents, at, &mut edits)?;
                 let scoped_characters = character_rules::inherit(&mods, &contents, at, &character_owners, &mut edits)?;
-                let slots = new_characters::link(&edits, &scoped_characters, mod_info::MOD_API)?;
-                assets::build(dataset, &edits, &new_characters::linked_owners(&scoped_characters, &slots), &slots)?;
+                let link = new_characters::link_profile(&edits, &scoped_characters, mod_info::MOD_API, paging)?;
+                assets::build(dataset, &edits, &scoped_characters, &link)?;
                 if !own_sprite_sheets.is_empty() {
                     let sprites = dataset.sprites().map_err(|error| vec![error])?;
                     let details = sprites.export_details();
@@ -2328,17 +2332,21 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
     result.item_owners.retain(|number, _| present.contains(number));
     character_owners.retain(|number, _| edits.new_characters.contains_key(number));
     let api = mods.layers.iter().map(|layer| layer.manifest.api).max().unwrap_or_default();
-    let slots = new_characters::link(&edits, &character_owners, api).map_err(&explain)?;
-    result.names.extend(slots.iter().filter_map(|(&id, &slot)| {
+    let link = new_characters::link_profile(&edits, &character_owners, api, paging).map_err(&explain)?;
+    result.names.extend(link.fixed.iter().filter_map(|(&id, &slot)| {
         let owner = character_owners.get(&id)?;
         let guest = if id > new_characters::LAST_DIRECT { format!(" (runtime slot {slot:04})") } else { String::new() };
         Some(format!("{}: character {} = {id:04}{guest}", owner.mod_id, owner.key))
     }));
-    let character_owners = new_characters::linked_owners(&character_owners, &slots);
-    let built = assets::build(dataset, &edits, &character_owners, &slots).map_err(explain)?;
+    result.names.extend(link.paged_names.keys().filter_map(|&id| {
+        let owner = character_owners.get(&id)?;
+        Some(format!("{}: character {} = {id:04} (temporary encounter slot)", owner.mod_id, owner.key))
+    }));
+    let built = assets::build(dataset, &edits, &character_owners, &link).map_err(explain)?;
+    let character_owners = new_characters::linked_owners(&character_owners, &link.fixed);
     let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
     let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
-    result.pack = if character_owners.is_empty() && edits.clan_capacity.is_none() {
+    result.pack = if character_owners.is_empty() && link.paged_names.is_empty() && edits.clan_capacity.is_none() {
         gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?
     } else {
         gba_core::asset_pack::encode_with_clan_capacity(

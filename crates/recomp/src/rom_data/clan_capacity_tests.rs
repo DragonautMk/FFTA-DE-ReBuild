@@ -1966,6 +1966,66 @@ fn european_character_slot_reuse_within_one_pack() {
     european_giza_return(GizaIdentity::Paged);
 }
 
+#[test]
+#[ignore = "requires the private European ROM and extracted asset dataset"]
+fn european_compiled_profile_pages_more_than_160_battle_characters() {
+    use crate::{assets::Dataset, mods, new_characters};
+    use gba_core::rom_data::{encounter_headers, metadata14};
+    use serde_json::{json, Map, Value};
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset = Dataset::open(Path::new(&dataset_path)).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path();
+    fs::create_dir(folder.join("data")).unwrap();
+    fs::write(folder.join("mod.toml"), r#"id = "test"
+api = 19
+name = "Paged battle profile"
+version = "1"
+description = "Logical slot test"
+"#).unwrap();
+    let definitions: Map<String, Value> = (new_characters::FIRST..=new_characters::LAST)
+        .map(|id| (format!("{id:04}"), json!({"key": format!("unit-{id}"), "template": 2, "name": format!("Unit {id}")})))
+        .collect();
+    fs::write(folder.join("data/new_characters.json"), json!({
+        "schema": new_characters::SCHEMA, "characters": definitions
+    }).to_string()).unwrap();
+    let battles: Map<String, Value> = (1..=encounter_headers::HEADER_COUNT)
+        .filter(|&id| id != GIZA_FOLLOWUP as usize && dataset.battles.unit_count(id).is_some_and(|count| count > 0))
+        .take(160)
+        .zip(300..460)
+        .chain([(GIZA_FOLLOWUP as usize, new_characters::LAST)])
+        .map(|(battle, id)| (format!("{battle:04}"), json!({"units": {"01": {
+            "character": format!("test:unit-{id}"), "abilities": [], "reaction": "none", "support": "none"
+        }}})))
+        .collect();
+    assert_eq!(battles.len(), 161);
+    fs::write(folder.join("data/battles.json"), json!({
+        "schema": gba_core::rom_data::battle_assets::SCHEMA, "battles": battles
+    }).to_string()).unwrap();
+    let resolve = || mods::resolve(&[folder.to_owned()]).unwrap();
+    let ordinary = mods::compile(&dataset, resolve());
+    assert!(ordinary.err().unwrap().contains("no free character slot"));
+    let compiled = mods::compile_profile(&dataset, resolve(), true).unwrap();
+    assert_eq!(compiled.report().lines().filter(|line| line.ends_with("(temporary encounter slot)")).count(), 161);
+    let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    let owners = pack.character_owners().unwrap();
+    assert_eq!(owners.len(), new_characters::LAST_DIRECT - new_characters::FIRST + 1);
+    assert_eq!(owners[&95].key, "unit-95");
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 4), 0);
+    run_prefix(&mut machine, 0x0812_91f8, 0x0812_9240, &[(0, GIZA_FOLLOWUP)]);
+    let slot = (new_characters::LAST_DIRECT + 1) as u32;
+    assert_eq!(u32::from(machine.bus.read8(OTHER_UNITS + 4)), slot);
+    let story_name = new_characters::name_entry(usize::from(metadata14::LAST_AUTHORED_ID)) + 161;
+    let expected = call(&mut machine, 0x0801_6648, [story_name as u32, 0, 0], 350_000);
+    assert_ne!(expected, 0);
+    assert_eq!(machine.bus.read32(OTHER_UNITS), expected);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum GizaIdentity {
     None,
@@ -1979,6 +2039,7 @@ fn european_giza_return(identity: GizaIdentity) {
     use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, metadata14};
 
     const CLAN_ID: u8 = 95;
+    const CLAN_LOGICAL_ID: u16 = 250;
     const GUEST_ID: u8 = 96;
     const NEXT_GUEST: u16 = 10093;
     const NEXT_NAME: u16 = 10105;
@@ -2003,14 +2064,15 @@ fn european_giza_return(identity: GizaIdentity) {
             let next = &catalog.decoded.records[1];
             let mut wide_row = next.source_bytes();
             wide_row[0] = 0; // A lookup through the original byte cannot yield the wide name.
-            let rows = [(u16::from(CLAN_ID), first, u16::from(first.byte00)),
+            let rows = [(CLAN_LOGICAL_ID, first, u16::from(first.byte00)),
                 (u16::from(GUEST_ID), first, u16::from(first.byte00))]
                 .into_iter().map(|(id, row, story_name)| {
                     (id, metadata14::PagedCharacter { row: row.source_bytes(), story_name })
                 })
                 .chain([(NEXT_GUEST, metadata14::PagedCharacter { row: wide_row, story_name: NEXT_NAME })])
                 .collect();
-            let table = metadata14::PagedCharacters::build(hash, &rows, extension, &mut segments)?;
+            let pinned = [(CLAN_ID, CLAN_LOGICAL_ID)].into_iter().collect();
+            let table = metadata14::PagedCharacters::build(hash, &rows, &pinned, extension, &mut segments)?;
             let battles = compile_giza_followup(next, NEXT_GUEST, extension)?;
             assert_eq!(battles.descriptors.values().copied().collect::<Vec<_>>(), [NEXT_GUEST]);
             segments.extend(battles.segments);
@@ -2028,7 +2090,8 @@ fn european_giza_return(identity: GizaIdentity) {
     machine.bus.set_asset_pack(Some(pack)).unwrap();
     if let Some(paging) = &paging {
         machine.bus.write8(LOCALE, 0);
-        paging.bind_released(&mut machine.bus, CLAN_ID, u16::from(CLAN_ID)).unwrap();
+        assert_eq!(paging.binding(&mut machine.bus, CLAN_ID), Some(CLAN_LOGICAL_ID));
+        assert!(paging.bind_released(&mut machine.bus, CLAN_ID, NEXT_GUEST).unwrap_err().contains("fixed binding"));
         paging.bind_released(&mut machine.bus, GUEST_ID, u16::from(GUEST_ID)).unwrap();
     }
     machine.bus.write8(0x0200_20e4, 0x80);
@@ -2142,10 +2205,8 @@ fn european_giza_return(identity: GizaIdentity) {
                                 guest = Some((unit, copies[0]));
                                 assert_eq!(read_holders(&mut machine, guest.unwrap()), (GUEST_ID, GUEST_ID, count));
                                 if let Some(paging) = &paging {
-                                    for slot in [CLAN_ID, GUEST_ID] {
-                                        assert!(paging.bind_released(&mut machine.bus, slot, NEXT_GUEST)
-                                            .unwrap_err().contains("live record"));
-                                    }
+                                    assert!(paging.bind_released(&mut machine.bus, GUEST_ID, NEXT_GUEST)
+                                        .unwrap_err().contains("live record"));
                                 }
                                 guest_snapshot = Some(machine.save_state().unwrap());
                             }
@@ -2230,7 +2291,7 @@ fn european_giza_return(identity: GizaIdentity) {
             assert!(machine.bus.set_asset_pack(None).is_err());
             machine.load_state(&suspended).unwrap();
             assert_eq!(paging.binding(&mut machine.bus, GUEST_ID), Some(u16::from(GUEST_ID)));
-            assert_eq!(paging.binding(&mut machine.bus, CLAN_ID), Some(u16::from(CLAN_ID)));
+            assert_eq!(paging.binding(&mut machine.bus, CLAN_ID), Some(CLAN_LOGICAL_ID));
             assert_eq!(machine.bus.read8(guest + 4), GUEST_ID);
             assert_eq!(machine.bus.read8(last + 4), CLAN_ID);
             machine.load_state(&next_state).unwrap();

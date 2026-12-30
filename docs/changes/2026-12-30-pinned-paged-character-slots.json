@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "pinned-paged-character-slots",
+  "title": "Reserve fixed character slots when a paged EUR pack opens",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Serialize fixed slot assignments in the paged catalog. Validate and seed their rows, name selectors and logical IDs on pack attachment, then protect the fixed assignments from replacement and guest cleanup."
+  ],
+  "validation": [
+    "Managed issue6-pinned-characters-137wfcek PASS, two replays. The pack seeds logical ID 250 in guest slot 95 and rejects reassignment before a unit occupies it. Giza returns with the clan member intact, reuses temporary slot 96 for logical ID 10093 and restores the bindings in snapshots."
+  ],
+  "limitations": [
+    "The replay supplies an experimental catalog and pinned map. Public profile linking, other encounter entry points, cartridge transport and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

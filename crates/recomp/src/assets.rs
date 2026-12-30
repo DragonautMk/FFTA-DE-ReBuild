@@ -807,10 +807,12 @@ pub fn build(
     dataset: &Dataset,
     edits: &FolderEdits,
     owners: &new_characters::Owners,
-    slots: &new_characters::Slots,
+    link: &new_characters::Link,
 ) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
     use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
+    use gba_core::rom_data::{battle_assets::PagedOpponent, metadata14::{PagedCharacter, PagedCharacters}};
+    let slots = &link.fixed;
     let mut clan_segments = match edits.clan_capacity {
         Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension),
         Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), &mut extension),
@@ -822,7 +824,7 @@ pub fn build(
             .map_err(|error| vec![error])?);
     }
     let people = &dataset.records[3];
-    let portrait_refs: BTreeSet<_> = slots.keys()
+    let portrait_refs: BTreeSet<_> = slots.keys().chain(link.paged_names.keys())
         .filter_map(|id| new_characters::portrait_reference(&edits.new_characters[id]))
         .collect();
     if portrait_refs.len() > portrait_assets::ADDITIONAL_COUNT {
@@ -839,6 +841,8 @@ pub fn build(
     let (added_sprites, sprite_ids) = named_sprites(edits)?;
     let equipment = (!added_sprites.is_empty()).then(|| dataset.equipment()).transpose().map_err(|error| vec![error])?;
     let mut new_rows = BTreeMap::new();
+    let mut paged_rows = BTreeMap::new();
+    let mut paged_opponents = BTreeMap::new();
     let mut party_images = BTreeMap::new();
     for (&id, entry) in &edits.new_characters {
         let slot = slots.get(&id).copied();
@@ -859,7 +863,7 @@ pub fn build(
                 vec![format!("{} {id:04}: sprite {reference:?} needs a selected definition from this mod or a required mod", new_characters::FILE)]
             })?);
         }
-        let row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry, portrait, sprite_numbers)
+        let mut row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry, portrait, sprite_numbers)
             .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])?;
         if let Some(equipment) = &equipment {
             for (_, reference) in new_characters::sprite_references(entry) {
@@ -873,12 +877,23 @@ pub fn build(
                 let tiles = clan_roster_assets::encode_party_image(image).map_err(|error| vec![error])?;
                 party_images.insert(slot, tiles);
             }
+        } else if let Some(&story_name) = link.paged_names.get(&id) {
+            let owner = owners.get(&id).ok_or_else(|| vec![format!("Missing character owner for {id:04}")])?;
+            let logical_id = id as u16;
+            row[0] = 0;
+            paged_opponents.insert(new_characters::battle_reference(owner), PagedOpponent {
+                logical_id, base_job: row[1], job: row[2],
+            });
+            paged_rows.insert(logical_id, PagedCharacter { row, story_name: story_name as u16 });
         }
     }
-    if (!new_rows.is_empty() || !added_sprites.is_empty()) && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256 {
+    if (!new_rows.is_empty() || !paged_rows.is_empty() || !added_sprites.is_empty())
+        && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256
+    {
         return Err(vec!["Added characters require the exact European ROM".into()]);
     }
-    let battle_characters = new_characters::battle_characters(owners, &new_rows);
+    let fixed_owners = new_characters::linked_owners(owners, slots);
+    let battle_characters = new_characters::battle_characters(&fixed_owners, &new_rows);
     let mut letters = Ok(Letters::new());
     let mut font = Ok(Vec::new());
     if !edits.font.is_empty() || !edits.font_sheets.is_empty() {
@@ -890,7 +905,7 @@ pub fn build(
         font,
         // Without its letters, a text would only repeat the same mistakes.
         letters.and_then(|letters| {
-            let (text, more) = with_new_lines(dataset, edits, slots)?;
+            let (text, more) = with_new_lines(dataset, edits, link)?;
             dataset.sources().build_more(&text, &more, &edits.languages, &letters, &mut extension)
         }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
@@ -1025,7 +1040,26 @@ pub fn build(
             Ok(ground) => {
                 parts.push(maps.build(&ground, &mut extension));
                 let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
-                parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, &mut extension));
+                if paged_rows.is_empty() {
+                    parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, &mut extension));
+                } else {
+                    let compiled = dataset.battles.build_with_paged_characters(
+                        &names, &ground, &edits.battles, &battle_characters, &paged_opponents, &mut extension,
+                    )?;
+                    let mut segments = compiled.segments;
+                    let pinned = slots.iter().map(|(&id, &slot)| {
+                        paged_rows.insert(id as u16, PagedCharacter {
+                            row: new_rows[&slot], story_name: new_characters::name_entry(usize::from(slot)) as u16,
+                        });
+                        (slot, id as u16)
+                    }).collect();
+                    let table = PagedCharacters::build(
+                        gba_core::ffta_rom::EUROPE_SHA256, &paged_rows, &pinned, &mut extension, &mut segments,
+                    ).map_err(|error| vec![error])?;
+                    table.build_encounter_dispatch(&compiled.descriptors, &mut extension, &mut segments)
+                        .map_err(|error| vec![error])?;
+                    parts.push(Ok(segments));
+                }
             }
             // Places in battles depend on the maps, so they come after.
             Err(errors) => parts.push(Err(errors)),
@@ -1036,7 +1070,7 @@ pub fn build(
             parts.push(table.build(source, edits, |id| dataset.record_name(table, source, id)));
         }
     }
-    if !new_rows.is_empty() {
+    if !new_rows.is_empty() && paged_rows.is_empty() {
         // Keep edits to original rows in both views of the table.
         let mut edited = people.clone();
         for segment in parts.iter().filter_map(|part| part.as_ref().ok()).flatten() {
@@ -1086,11 +1120,13 @@ pub fn build(
 }
 
 /// Add names for characters and names and descriptions for items at the end of their tables.
-fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits, slots: &new_characters::Slots) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
+fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits, link: &new_characters::Link) -> Result<(Cow<'a, text_assets::Edits>, text_assets::More), Vec<String>> {
     let mut text = Cow::Borrowed(&edits.text);
     let mut more = text_assets::More::new();
     let sources = dataset.sources();
-    if let Some(last) = slots.values().copied().max().map(usize::from) {
+    let fixed = link.fixed.iter().map(|(&id, &slot)| (id, new_characters::name_entry(usize::from(slot))));
+    let names = fixed.chain(link.paged_names.iter().map(|(&id, &name)| (id, name)));
+    if let Some(last) = names.clone().map(|(_, name)| name).max() {
         let table = Table::Strings(text_assets::STORY_NAMES);
         let first = sources.entry_count(table, 0);
         if first != gba_core::rom_data::text_short::ENTRY_COUNT {
@@ -1099,11 +1135,10 @@ fn with_new_lines<'a>(dataset: &Dataset, edits: &'a FolderEdits, slots: &new_cha
         if edits.text.iter().any(|(&(table_id, _), entries)| table_id == table && entries.range(first..).next().is_some()) {
             return Err(vec![format!("Added story names come from {}", new_characters::FILE)]);
         }
-        more.insert(table, new_characters::name_entry(last) + 1 - first);
-        let names = text.to_mut().entry((table, 0)).or_default();
-        names.extend(slots.iter().map(|(id, &slot)| {
-            (new_characters::name_entry(usize::from(slot)), edits.new_characters[id].name.clone())
-        }));
+        more.insert(table, last + 1 - first);
+        text.to_mut().entry((table, 0)).or_default().extend(
+            names.map(|(id, name)| (name, edits.new_characters[&id].name.clone()))
+        );
     }
     if edits.new_items == NewItems::default() {
         return Ok((text, more));

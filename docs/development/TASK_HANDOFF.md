@@ -221,8 +221,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: r31vveap PASS, compiler-generated encounter registry.
-- Remaining work: profile compiler, other encounter paths, recruits, events, cartridge persistence, sprite combat and Windows.
-- Errors or blockers: current profile compiler still links up to 160 character slots.
-- Next action: seed pinned rows on pack attach and route overflow battle references through the compiled registry.
+- Last verified result: ye5gbiow PASS, 9,999 definitions and 161 paged battle references.
+- Remaining work: constructor entry points, public activation, cartridge persistence, sprite combat and Windows.
+- Errors or blockers: current public compiler retains its 160-slot limit.
+- Next action: move descriptor resolution to the shared EUR unit constructor and test stock and alternate callers.
 - References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.
