@@ -12,6 +12,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-30 — Add independent animation sheets for authored characters ([record](docs/changes/2026-12-30-named-character-sprite-sheets.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Add independent portraits for authored characters ([record](docs/changes/2026-12-30-named-character-portraits.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Import cartridge progress into a character mod profile ([record](docs/changes/2026-12-30-import-character-profile-save.json), [details](docs/changelog/2026-12.md))
+- 2026-12-30 — Compile logical character references into EUR encounter descriptors ([record](docs/changes/2026-12-30-compiled-paged-encounter-descriptors.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Verify guest slot reuse at the next EUR encounter constructor ([record](docs/changes/2026-12-30-character-slot-second-encounter.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Trace character slot lifetime through the EUR battle return ([record](docs/changes/2026-12-30-character-slot-lifetime-at-battle-return.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Equip and train authored recruits ([record](docs/changes/2026-12-30-authored-recruit-loadouts.json), [details](docs/changelog/2026-12.md))

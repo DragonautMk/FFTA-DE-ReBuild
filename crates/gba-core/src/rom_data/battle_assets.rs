@@ -275,7 +275,23 @@ impl Battles {
         characters: &BTreeMap<String, AddedCharacter>,
         out: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_with_paged_characters(names, ground, edits, characters, &BTreeMap::new(), out)
+            .map(|built| built.segments)
+    }
+
+    /// Compile descriptors and record the logical character at each relocated
+    /// descriptor address that needs a runtime binding.
+    pub fn build_with_paged_characters(
+        &self,
+        names: &Names,
+        ground: &Ground,
+        edits: &BattleEdits,
+        characters: &BTreeMap<String, AddedCharacter>,
+        paged: &BTreeMap<String, PagedOpponent>,
+        out: &mut Extension,
+    ) -> Result<CompiledBattles, Vec<String>> {
         let mut segments = Vec::new();
+        let mut descriptors = BTreeMap::new();
         let mut errors = Vec::new();
         for (&id, battle) in edits {
             let place = format!("data/battles.json battle {id:04}");
@@ -301,6 +317,8 @@ impl Battles {
                 }
             }
             let mut added = BTreeMap::new();
+            let mut in_place = Vec::new();
+            let mut logical = BTreeMap::new();
             for (key, unit) in &battle.units {
                 let place = format!("{place} unit {key}");
                 let number = key.parse::<usize>().ok().filter(|n| format!("{n:02}") == *key && (1..=MOST_UNITS.max(units.len())).contains(n));
@@ -314,21 +332,36 @@ impl Battles {
                     errors.push(format!("{place}: a new unit needs {missing}"));
                     continue;
                 }
-                match self.edit(names, original, unit, characters) {
+                let reference = match unit.get("character") {
+                    Some(Value::Text(reference)) => Some(reference),
+                    _ => None,
+                };
+                let paged = reference.and_then(|reference| paged.get(reference));
+                let placeholder = paged.map(|person| AddedCharacter { id: 1, base_job: person.base_job, job: person.job });
+                let character = placeholder.as_ref().or_else(|| reference.and_then(|reference| characters.get(reference)));
+                match self.edit(names, original, unit, character) {
                     Ok(record) if (moved || new || record[X..=Y] != original[X..=Y]) && !holds(ground, map, (record[X], record[Y])) => {
                         errors.push(format!("{place}: {}", no_room(map, (record[X], record[Y]))));
                     }
-                    Ok(record) if new => {
-                        added.insert(number, record);
-                    }
                     Ok(record) => {
-                        let at = SOURCE + ((units.start + number - 1) * RECORD_BYTES) as u32;
-                        segments.extend(changed_runs(at, original, &record));
+                        if new {
+                            added.insert(number, record);
+                        } else {
+                            let at = SOURCE + ((units.start + number - 1) * RECORD_BYTES) as u32;
+                            in_place.extend(changed_runs(at, original, &record));
+                        }
+                        if let Some(person) = paged {
+                            logical.insert(number, person.logical_id);
+                        }
                     }
                     Err(problems) => errors.extend(problems.into_iter().map(|e| format!("{place}: {e}"))),
                 }
             }
-            if !added.is_empty() {
+            let paged_list = !logical.is_empty();
+            if !paged_list {
+                segments.append(&mut in_place);
+            }
+            if !added.is_empty() || paged_list {
                 let all = units.len() + added.len();
                 if !added.keys().copied().eq(units.len() + 1..=all) {
                     errors.push(format!("{place}: new units must follow the others without gaps, from {:02}", units.len() + 1));
@@ -337,7 +370,8 @@ impl Battles {
                 // The whole list moves, so it takes the changes made in place with it.
                 let start = SOURCE + (units.start * RECORD_BYTES) as u32;
                 let mut records = self.records[units.start * RECORD_BYTES..units.end * RECORD_BYTES].to_vec();
-                for segment in &segments {
+                let changes = if paged_list { &in_place } else { &segments };
+                for segment in changes {
                     let at = segment.offset.wrapping_sub(start) as usize;
                     if let Some(part) = records.get_mut(at..at.saturating_add(segment.bytes.len())) {
                         part.copy_from_slice(&segment.bytes);
@@ -345,7 +379,13 @@ impl Battles {
                 }
                 records.extend(added.into_values().flatten());
                 match out.add(&mut segments, records) {
-                    Ok(moved) => header[UNITS_LINK..UNITS_LINK + 4].copy_from_slice(&(GUEST_ROM + moved).to_le_bytes()),
+                    Ok(moved) => {
+                        let pointer = GUEST_ROM + moved;
+                        header[UNITS_LINK..UNITS_LINK + 4].copy_from_slice(&pointer.to_le_bytes());
+                        descriptors.extend(logical.into_iter().map(|(number, id)| {
+                            (pointer + ((number - 1) * RECORD_BYTES) as u32, id)
+                        }));
+                    }
                     Err(error) => errors.push(format!("{place}: {error}")),
                 }
                 header[0] = all as u8;
@@ -353,7 +393,7 @@ impl Battles {
             let start = encounter_headers::SOURCE + ((id - 1) * HEADER_BYTES) as u32;
             segments.extend(changed_runs(start, &self.scenes[id - 1].header, &header));
         }
-        if errors.is_empty() { Ok(segments) } else { Err(errors) }
+        if errors.is_empty() { Ok(CompiledBattles { segments, descriptors }) } else { Err(errors) }
     }
 
     /// Everything but the units. Returns the map and the new header.
@@ -442,7 +482,7 @@ impl Battles {
         names: &Names,
         original: &[u8],
         edit: &Edit,
-        characters: &BTreeMap<String, AddedCharacter>,
+        character: Option<&AddedCharacter>,
     ) -> Result<Vec<u8>, Vec<String>> {
         let lists = names.original;
         let mut errors = Vec::new();
@@ -457,7 +497,7 @@ impl Battles {
                     errors.push("character must be 1 for an ordinary unit, or a character from 2".into())
                 }
                 "character" if let Value::Text(reference) = value => {
-                    if let Some(character) = characters.get(reference) {
+                    if let Some(character) = character {
                         record[0] = character.id;
                         added_character = Some(character);
                     } else {
@@ -523,6 +563,17 @@ pub struct AddedCharacter {
     pub id: u8,
     pub base_job: u8,
     pub job: u8,
+}
+
+pub struct PagedOpponent {
+    pub logical_id: u16,
+    pub base_job: u8,
+    pub job: u8,
+}
+
+pub struct CompiledBattles {
+    pub segments: Vec<Segment>,
+    pub descriptors: BTreeMap<u32, u16>,
 }
 
 fn holds(ground: &Ground, map: usize, (x, y): Place) -> bool {

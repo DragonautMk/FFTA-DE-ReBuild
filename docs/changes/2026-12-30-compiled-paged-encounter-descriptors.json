@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "compiled-paged-encounter-descriptors",
+  "title": "Compile logical character references into EUR encounter descriptors",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Generate a descriptor-to-logical-ID registry from authored battle unit edits and isolate relocated lists when encounters share source descriptors."
+  ],
+  "validation": [
+    "Managed issue6-compiled-encounter-r31vveap PASS. Six battle compiler tests include shared source descriptors and a fixed character selector next to paged IDs. The Giza replay uses a compiled descriptor for logical character 10093, and the original 50-member return replay also passes."
+  ],
+  "limitations": [
+    "The replay supplies an experimental character catalog and starts the second scene at the verified constructor boundary. Public profile compilation, full scene execution, cartridge bindings and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/battle_assets.rs",
+    "crates/gba-core/src/rom_data/battle_assets_tests.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

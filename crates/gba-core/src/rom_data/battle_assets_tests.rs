@@ -160,3 +160,40 @@ fn new_units_follow_the_others() {
     assert!(with(&[("04", new)]).unwrap_err().contains("without gaps, from 03"));
     assert!(with(&[("03", &new[..2])]).unwrap_err().contains("a new unit needs y"));
 }
+
+#[test]
+fn paged_descriptors_are_private_to_each_encounter() {
+    let mut battles = sample();
+    battles.places[1] = battles.places[0];
+    let lists = sample_lists();
+    let names = Names { original: &lists, edited: &lists };
+    let ground = sample_ground(162);
+    let characters = BTreeMap::from([("mod:fixed".into(), AddedCharacter { id: 95, base_job: 1, job: 1 })]);
+    let paged = BTreeMap::from([
+        ("mod:first".into(), PagedOpponent { logical_id: 256, base_job: 1, job: 1 }),
+        ("mod:last".into(), PagedOpponent { logical_id: 10093, base_job: 1, job: 1 }),
+    ]);
+    let edit = |character: &str, level| BTreeMap::from([
+        ("character".into(), text(character)),
+        ("level".into(), Value::Number(level)),
+    ]);
+    let battle = |character, level| Battle {
+        units: BTreeMap::from([
+            ("01".into(), edit("mod:fixed", level)),
+            ("02".into(), edit(character, level + 1)),
+        ]),
+        ..Default::default()
+    };
+    let edits = BTreeMap::from([(1, battle("mod:first", 7)), (2, battle("mod:last", 20))]);
+    let built = battles.build_with_paged_characters(
+        &names, &ground, &edits, &characters, &paged, &mut Extension::default(),
+    ).unwrap();
+    assert_eq!(built.descriptors.len(), 2);
+    for ((pointer, logical), (expected_id, level)) in built.descriptors.into_iter().zip([(256, 7), (10093, 20)]) {
+        assert_eq!(logical, expected_id);
+        let start = pointer - GUEST_ROM - UNIT as u32;
+        let list = &built.segments.iter().find(|segment| segment.offset == start).unwrap().bytes;
+        assert_eq!((list[0], list[3], list[UNIT], list[UNIT + 3]), (95, level, 1, level + 1));
+    }
+    assert!(built.segments.iter().all(|segment| segment.offset >= encounter_headers::SOURCE));
+}

@@ -9083,10 +9083,17 @@ original constructor. The Giza cleanup hook starts at `08128210`, leaving
 `0812821C` available to the empty-record branch. It marks a binding reusable
 after the guest record is cleared and the ID is absent from both live banks.
 
-The controlled Giza replay uses automatic selection for encounter 69 and
-restores both binding snapshots. The campaign compiler, other encounter
-entry points, recruit and event dispatch, cartridge save ownership and
-full second-scene inputs remain open.
+The battle compiler can emit descriptor addresses for qualified logical
+references. Each encounter with such a reference gets its own relocated
+descriptor list. The compiled edits for that encounter follow its list,
+while fixed character selectors keep their original byte encoding. This
+allows two encounters with shared source descriptors to use different
+logical identities.
+
+The controlled Giza replay uses a compiled descriptor for automatic
+selection in encounter 69 and restores both binding snapshots. Profile
+compiler integration, other encounter entry points, recruit and event
+dispatch, cartridge save ownership and full second-scene inputs remain open.
 
 ### Unit panel in play
 

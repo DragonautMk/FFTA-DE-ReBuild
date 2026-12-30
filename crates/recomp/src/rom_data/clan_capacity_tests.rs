@@ -1961,7 +1961,7 @@ fn european_character_slot_lifetime_at_battle_return() {
 }
 
 #[test]
-#[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
+#[ignore = "requires the private European ROM, Giza Plains mission entry fixture and asset dataset"]
 fn european_character_slot_reuse_within_one_pack() {
     european_giza_return(GizaIdentity::Paged);
 }
@@ -2011,8 +2011,10 @@ fn european_giza_return(identity: GizaIdentity) {
                 .chain([(NEXT_GUEST, metadata14::PagedCharacter { row: wide_row, story_name: NEXT_NAME })])
                 .collect();
             let table = metadata14::PagedCharacters::build(hash, &rows, extension, &mut segments)?;
-            let descriptor = add_giza_followup(&rom, 1, extension, &mut segments)?;
-            table.build_encounter_dispatch(&[(descriptor, NEXT_GUEST)].into_iter().collect(), extension, &mut segments)?;
+            let battles = compile_giza_followup(next, NEXT_GUEST, extension)?;
+            assert_eq!(battles.descriptors.values().copied().collect::<Vec<_>>(), [NEXT_GUEST]);
+            segments.extend(battles.segments);
+            table.build_encounter_dispatch(&battles.descriptors, extension, &mut segments)?;
             paging = Some(table);
             add_test_story_name(&rom, NEXT_NAME, usize::from(next.byte00), extension, &mut segments)?;
         } else if trace_identity {
@@ -2243,6 +2245,31 @@ fn european_giza_return(identity: GizaIdentity) {
 }
 
 const GIZA_FOLLOWUP: u32 = 69;
+
+fn compile_giza_followup(
+    person: &gba_core::rom_data::metadata14::Record, logical_id: u16, extension: &mut Extension,
+) -> Result<gba_core::rom_data::battle_assets::CompiledBattles, String> {
+    use gba_core::rom_data::{
+        ability_assets::Names, battle_assets::{Battle, PagedOpponent}, record_assets::Value,
+    };
+    let path = std::env::var_os("FFTA_CHARACTER_DATASET").ok_or("Missing European asset dataset")?;
+    let dataset = crate::assets::Dataset::open(Path::new(&path))?;
+    let ground = dataset.maps()?.edit(&Default::default()).map_err(|errors| errors.join("\n"))?;
+    let names = Names { original: &dataset.ability_lists, edited: &dataset.ability_lists };
+    let reference = "giza:second-guest";
+    let unit = [
+        ("character", Value::Text(reference.into())),
+        ("abilities", Value::List(Vec::new())),
+        ("reaction", Value::Text("none".into())),
+        ("support", Value::Text("none".into())),
+    ].into_iter().map(|(key, value)| (key.to_owned(), value)).collect();
+    let battle = Battle { units: [("01".into(), unit)].into_iter().collect(), ..Default::default() };
+    let [base_job, job] = person.selectors01_02;
+    let paged = [(reference.into(), PagedOpponent { logical_id, base_job, job })].into_iter().collect();
+    dataset.battles.build_with_paged_characters(
+        &names, &ground, &[(GIZA_FOLLOWUP as usize, battle)].into_iter().collect(), &Default::default(), &paged, extension,
+    ).map_err(|errors| errors.join("\n"))
+}
 
 fn add_giza_followup(
     rom: &[u8], guest_id: u8, extension: &mut Extension, segments: &mut Vec<asset_pack::Segment>,

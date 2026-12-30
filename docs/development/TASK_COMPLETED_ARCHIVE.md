@@ -32412,3 +32412,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: completed controlled encounter constructor and cleanup validation.
 - Evidence: ywpxzi_0 PASS, two Linux EUR replays. After Giza cleanup, encounter 69 selects slot 96 for logical ID 10093 and restores both snapshots. [Change record](../changes/2026-12-30-paged-encounter-dispatch.json).
 - Scope: compiler integration, other encounter readers, cartridge persistence, full second scene and Windows remain open.
+
+### CHAR-LIVE-BATTLE-LINK
+
+- Outcome: completed battle descriptor registry compilation and replay.
+- Evidence: r31vveap PASS, six compiler tests and two EUR replays. The compiled encounter 69 descriptor assigns logical ID 10093 to the released slot. [Change record](../changes/2026-12-30-compiled-paged-encounter-descriptors.json).
+- Scope: profile compiler integration, other entry points, persistence and Windows remain open.
