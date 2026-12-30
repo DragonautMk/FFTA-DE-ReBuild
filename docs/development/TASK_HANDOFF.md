@@ -221,8 +221,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: xqmgra86 PASS, selected recruit 10093 keeps loadout and cartridge identity.
-- Remaining work: recruit lifecycle and list capacity, event paging, remapping, full campaign and Windows.
-- Errors or blockers: current recruit lists retain their original row counts.
-- Next action: test the actual recruit dialog and ensure refusal and dismissal retire temporary slots safely.
+- Last verified result: om41hy5k PASS, actual recruit acceptance and slot reuse after dismissal.
+- Remaining work: larger recruit pools, refusal, event paging, remapping, full campaign and Windows.
+- Errors or blockers: recruit lists retain their stock row counts.
+- Next action: extend the authored candidate pool beyond the original table while preserving the weighted draw.
 - References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.

@@ -14,17 +14,35 @@ const SCRATCH: u32 = DESCRIPTOR + 12;
 pub(crate) const RECRUIT_REQUEST: u32 = SCRATCH + encounter_unit_templates::RECORD_BYTES as u32;
 pub(super) const RECRUIT_SLOT: u32 = RECRUIT_REQUEST + 4;
 pub(in crate::rom_data) const RECRUIT_CANDIDATE: u32 = RECRUIT_REQUEST + 8;
-pub(super) const WORK_BYTES: usize = 24 + encounter_unit_templates::RECORD_BYTES;
+pub(crate) const CLAN_RELEASE_REQUEST: u32 = RECRUIT_CANDIDATE + 4;
+pub(super) const WORK_BYTES: usize = 28 + encounter_unit_templates::RECORD_BYTES;
 const REQUEST_MAGIC: &[u8; 8] = b"FFTAENCT";
 const HEADER_BYTES: u32 = 20;
 const ENTRY_BYTES: u32 = 8;
 const CONSTRUCTOR: u32 = 0x0ccf9c;
 const CLEAR_GUEST: u32 = 0x128210;
-pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 3] = [
+const DISMISS_CLAN: u32 = 0x06424c;
+pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 4] = [
     (CONSTRUCTOR, 0x0ccf9c..0x0cd4d8),
     (CLEAR_GUEST, 0x12816c..0x12822e),
     (0x129238, 0x1291f8..0x129282), // Previous experimental packs.
+    (DISMISS_CLAN, 0x064204..0x06441a),
 ];
+
+pub(in crate::rom_data) fn build_clan_release(
+    extension: &mut Extension, segments: &mut Vec<Segment>,
+) -> Result<(), String> {
+    let mut code = Asm::default();
+    code.ldr_word(2, CLAN_RELEASE_REQUEST);
+    code.str(7, 2, 0);
+    // Replay the argument setup for the existing dismissal fill.
+    code.ldr(2, 4, 0);
+    code.copy(0, 7);
+    code.mov(1, 132);
+    code.lsl(1, 1, 1);
+    code.jump(3, ROM + DISMISS_CLAN + 8);
+    redirect(segments, extension, DISMISS_CLAN, 3, code)
+}
 
 impl PagedCharacters {
     pub(in crate::rom_data) fn build_pointer_registry(
@@ -229,6 +247,27 @@ pub(crate) fn serve_guest_release(bus: &mut MemMap, value: u32) {
     {
         return;
     }
+    release_slot(bus, slot);
+}
+
+pub(crate) fn serve_clan_release(bus: &mut MemMap, unit: u32) {
+    use crate::rom_data::clan_save_assets::{workspace_capacity, ROSTER_ALIAS};
+    let capacity = workspace_capacity(bus);
+    let valid = |base, count| unit.checked_sub(base)
+        .is_some_and(|offset| offset < count * SLOT_STRIDE && offset % SLOT_STRIDE == 0);
+    if !valid(CLAN_UNITS, CLAN_SLOTS) && !(capacity > CLAN_SLOTS && valid(ROSTER_ALIAS, capacity)) {
+        return;
+    }
+    let slot = bus.read8(unit + 4);
+    if (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&slot) {
+        release_slot(bus, slot);
+        if bus.read32(RECRUIT_SLOT) == u32::from(slot) {
+            bus.write32(RECRUIT_SLOT, 0);
+        }
+    }
+}
+
+fn release_slot(bus: &mut MemMap, slot: u8) {
     let address = PAGED_IDS + u32::from(slot) * 2;
     let id = bus.read16(address);
     if id != 0 && id & PINNED == 0 {

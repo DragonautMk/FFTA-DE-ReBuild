@@ -112,6 +112,7 @@ pub fn build_paged_dispatch(
     let mut segments = Vec::new();
     let registry = table.build_pointer_registry(&recruits.candidates, extension, &mut segments)?;
     segments.extend(build_dispatch(rom, ids, capacity, &recruits.loadouts, Some(registry), extension)?);
+    super::metadata14::build_clan_release(extension, &mut segments)?;
     Ok(segments)
 }
 

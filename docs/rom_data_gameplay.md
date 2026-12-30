@@ -9108,6 +9108,11 @@ candidates can share that pool. At `080D5FD4`, the paged dispatch uses the
 candidate row selected by the original weighted draw to resolve the logical
 identity. The original constructor and per-candidate equipment and mastery
 setup then use the resolved slot.
+For a profile with paged recruits, the Party dismissal path at `0806424C`
+marks the chosen member's slot as released before the original unit fill.
+Allocation still checks the live roster and the retained save and retry
+copies. If the dismissed member still has an offer reservation, dismissal
+clears that reservation.
 
 The controlled Giza replay uses a compiled descriptor for automatic
 selection in encounter 69 and restores both binding snapshots. The
@@ -9118,7 +9123,7 @@ construction and the original guest fill continuation across 161 distinct
 encounters in one machine. It recreates the same guest while an alternate
 record still holds its slot and verifies a different identity takes another
 slot until that record is cleared. Paths that copy descriptors, full retry
-and second-scene inputs, event paging, recruit dismissal and remapping
+and second-scene inputs, event paging, prompt refusal and remapping
 occupied cartridge bindings remain open.
 
 The paged cartridge hooks inspect the serialized clan and, for the suspend

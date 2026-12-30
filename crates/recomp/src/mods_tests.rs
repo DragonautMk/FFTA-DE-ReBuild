@@ -1413,6 +1413,111 @@ fn qualified_recruit_joins_after_a_mission_replay() {
 
 #[test]
 #[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
+fn paged_recruit_joins_after_a_mission_and_releases_on_dismissal() {
+    use gba_core::{Bus, Machine, asset_pack::AssetPack, ffta_units::{CLAN_SLOTS, CLAN_UNITS, OTHER_UNITS, SLOT_STRIDE}};
+    use gba_core::rom_data::{encounter_headers, metadata14};
+    use std::sync::Arc;
+
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let fixture = fs::read(std::env::var_os("FFTA_CLAN_DISPATCH_STATE").unwrap()).unwrap();
+    let characters: serde_json::Map<String, Value> = (95..190).chain(300..365).chain([9999])
+        .map(|id| (format!("{id:04}"), serde_json::json!({"key": format!("unit-{id}"), "template": 2, "name": format!("Unit {id}")})))
+        .collect();
+    let encounters: Vec<_> = (1..=encounter_headers::HEADER_COUNT)
+        .filter(|&id| id != 28 && dataset.battles.unit_count(id).is_some_and(|count| count > 0))
+        .take(65).zip(300..365).collect();
+    assert_eq!(encounters.len(), 65);
+    let battles: serde_json::Map<String, Value> = encounters.iter().map(|(battle, id)| {
+        (format!("{battle:04}"), serde_json::json!({"units": {"01": {
+            "character": format!("owner:unit-{id}"), "abilities": [], "reaction": "none", "support": "none"
+        }}}))
+    }).collect();
+    let file = serde_json::json!({"schema": new_characters::SCHEMA, "characters": characters}).to_string();
+    let battles = serde_json::json!({"schema": gba_core::rom_data::battle_assets::SCHEMA, "battles": battles}).to_string();
+    let recruits = r#"{"schema":"ffta-recruits-1","lists":{"quin":{"01":{"character":"owner:unit-9999","chance":100,"equipment":[1,0,0,0,0],"abilities":["First Aid"]}}}}"#;
+    let folder = folders(&[
+        ("mod.toml", r#"id = "owner"
+api = 19"#),
+        ("data/new_characters.json", &file),
+        ("data/battles.json", &battles),
+        ("data/recruits.json", recruits),
+        ("data/missions.json", r#"{"schema":"ffta-missions-1","missions":{"0182":{"recruit":"quin"}}}"#),
+    ]);
+    let compiled = compile(&dataset, resolve(&[folder.path().into()]).unwrap()).unwrap();
+    let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    assert!(pack.uses_paged_characters());
+    assert!(!pack.character_owners().unwrap().values().any(|owner| owner.key == "unit-9999"));
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &fixture).unwrap();
+    // Install the new cartridge workspace on the isolated stock replay fixture.
+    let [frames, clock] = [machine.bus.frames, machine.bus.clock];
+    machine.bus.frames = 0;
+    machine.bus.clock = 0;
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.frames = frames;
+    machine.bus.clock = clock;
+
+    let returning = CLAN_UNITS + 2 * SLOT_STRIDE;
+    assert_eq!(machine.bus.read16(returning + 0x16), 182);
+    machine.bus.write8(returning + 0x40 + 47, 6);
+    let recruit = |machine: &mut Machine| {
+        (0..CLAN_SLOTS).map(|row| CLAN_UNITS + row * SLOT_STRIDE)
+            .find(|&unit| machine.bus.read8(unit + 4) > metadata14::LAST_DIRECT_AUTHORED_ID)
+    };
+    assert!(recruit(&mut machine).is_none());
+    let input = |machine: &mut Machine, key: u16, frames| {
+        machine.bus.keys = 0x3ff ^ key;
+        for _ in 0..frames {
+            machine.run_frame(1_000_000);
+            assert!(machine.bus.frame_ready);
+        }
+    };
+    for (key, frames) in [(0, 30), (0x10, 22), (0, 3), (0x40, 8), (0, 5)] {
+        input(&mut machine, key, frames);
+    }
+    for pause in [1300].into_iter().chain([230; 10]) {
+        input(&mut machine, 1, 3);
+        input(&mut machine, 0, pause);
+        if recruit(&mut machine).is_some() { break; }
+    }
+    let unit = recruit(&mut machine).expect("the accepted paged recruit must enter the clan");
+    let slot = machine.bus.read8(unit + 4);
+    let name = machine.bus.read32(unit);
+    assert!(name >= 0x0900_0000, "the recruit must receive the relocated name");
+    assert!((0..5).any(|at| machine.bus.read16(unit + 0x2a + 2 * at) == 1));
+    let row = &dataset.records[3][2 * 14..3 * 14];
+    let ability = dataset.ability_lists.row(dataset.ability_lists.race(row[1]), row[2], "First Aid", None).unwrap();
+    assert_ne!(machine.bus.read8(unit + 0x40 + ability as u32) & 0x80, 0);
+
+    let run_to = |machine: &mut Machine, from, to, regs: &[(usize, u32)]| {
+        machine.cpu.cpsr = 0xbf;
+        machine.cpu.regs[13] = 0x0300_7c00;
+        machine.cpu.regs[15] = from;
+        for &(reg, value) in regs {
+            machine.cpu.regs[reg] = value;
+        }
+        for _ in 0..350_000 {
+            machine.bus.frame_ready = false;
+            machine.step();
+            if machine.cpu.regs[15] == to {
+                return;
+            }
+        }
+        panic!("run from {from:08x} did not reach {to:08x}");
+    };
+    run_to(&mut machine, 0x0806_424c, 0x0806_4258, &[(4, 0x0837_0eb0), (7, unit)]);
+    assert_eq!(machine.bus.read8(unit + 4), 0);
+    let header = 0x0800_0000 + encounter_headers::INDEX_ORIGIN
+        + encounters[0].0 as u32 * encounter_headers::HEADER_BYTES as u32;
+    let descriptor = machine.bus.read32(header + 4);
+    run_to(&mut machine, 0x0812_8740, 0x0812_8748, &[(5, OTHER_UNITS), (1, descriptor)]);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 4), slot);
+    assert_ne!(machine.bus.read32(OTHER_UNITS), name);
+}
+
+#[test]
+#[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
 fn authored_characters_compile_and_keep_names_through_guest_save_encoding() {
     use gba_core::{Bus, Machine, asset_pack::AssetPack, rom_data::{encounter_headers, encounter_unit_templates}};
     use std::sync::Arc;

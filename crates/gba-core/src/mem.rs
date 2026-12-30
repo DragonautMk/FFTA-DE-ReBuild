@@ -2049,6 +2049,9 @@ impl Bus for MemMap {
                             crate::rom_data::metadata14::RECRUIT_REQUEST => {
                                 crate::rom_data::metadata14::serve_recruit_request(self, value);
                             }
+                            crate::rom_data::metadata14::CLAN_RELEASE_REQUEST => {
+                                crate::rom_data::metadata14::serve_clan_release(self, value);
+                            }
                             _ => {}
                         }
                     }

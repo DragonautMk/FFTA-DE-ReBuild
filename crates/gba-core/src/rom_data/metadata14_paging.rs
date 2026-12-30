@@ -15,10 +15,10 @@ use std::collections::{BTreeMap, BTreeSet};
 #[path = "metadata14_encounter.rs"]
 mod encounters;
 pub(crate) use encounters::{
-    serve_encounter_request, serve_guest_release, serve_recruit_request, ENCOUNTER_CODE_CHANGES,
-    ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, RECRUIT_REQUEST,
+    serve_clan_release, serve_encounter_request, serve_guest_release, serve_recruit_request,
+    CLAN_RELEASE_REQUEST, ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, RECRUIT_REQUEST,
 };
-pub(in crate::rom_data) use encounters::RECRUIT_CANDIDATE;
+pub(in crate::rom_data) use encounters::{build_clan_release, RECRUIT_CANDIDATE};
 
 const SLOT_COUNT: usize = 256;
 const ROW_BYTES: usize = SLOT_COUNT * RECORD_BYTES;

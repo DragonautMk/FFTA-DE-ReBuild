@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "eur-paged-recruit-dismissal",
+  "title": "Release a paged recruit slot through the EUR Party dismissal path",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Mark the selected clan unit's temporary slot released before the original Party dismissal fill. Keep the existing live, staged-save and retry guards, and clear the dismissed recruit's remaining offer reservation."
+  ],
+  "validation": [
+    "Managed issue6-recruit-lifetime-om41hy5k PASS, five EUR gameplay regressions. Real mission 182 inputs accepted the paged recruit with the configured loadout. The original dismissal fill cleared the clan slot, and another authored encounter member then reused the physical ID. The previous tgryci4i run passed nine core tests before the replay manifest compile error was corrected."
+  ],
+  "limitations": [
+    "The dismissal was exercised at the original fill boundary. Explicit in-game refusal, expanded recruit-list capacity, event paging, full campaign and Windows remain open. The experimental paged workspace adds a dismissal request word."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md"]
+}

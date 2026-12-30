@@ -20,6 +20,7 @@ Each line links its record and the full text in the monthly history
 - 2026-12-30 — Require guest cleanup before reassigning an authored character slot ([record](docs/changes/2026-12-30-guard-paged-character-reuse.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Protect 50-member cartridge saves from missing paged character bindings ([record](docs/changes/2026-12-30-guard-paged-character-cartridge-saves.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Enable encounter paging with the original EUR Party capacity ([record](docs/changes/2026-12-30-eur-stock-roster-paged-cartridge.json), [details](docs/changelog/2026-12.md))
+- 2026-12-30 — Release a paged recruit slot through the EUR Party dismissal path ([record](docs/changes/2026-12-30-eur-paged-recruit-dismissal.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Restore paged character identities through the EUR 50-member save hooks ([record](docs/changes/2026-12-30-eur-paged-character-save-hooks.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Reserve paged character slots for the EUR pre-mission retry copy ([record](docs/changes/2026-12-30-eur-paged-character-retry-bindings.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Resolve authored recruits from logical slots after candidate selection ([record](docs/changes/2026-12-30-eur-paged-authored-recruits.json), [details](docs/changelog/2026-12.md))

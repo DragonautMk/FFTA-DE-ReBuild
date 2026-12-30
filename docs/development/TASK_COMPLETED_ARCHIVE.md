@@ -32496,3 +32496,9 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: connected selected EUR recruit candidates to the logical slot allocator.
 - Evidence: xqmgra86 PASS, nine core and five EUR tests. Candidate 10093 kept name, equipment, mastery and cartridge identity. A live duplicate was rejected. [Change record](../changes/2026-12-30-eur-paged-authored-recruits.json).
 - Scope: actual acceptance and dismissal transitions, expanded recruit-list capacity, event paging and Windows remain open.
+
+### CHAR-LIVE-RECRUIT-LIFETIME
+
+- Outcome: verified recruit acceptance and added dismissal release to paged recruit profiles.
+- Evidence: om41hy5k PASS, five EUR regressions. Real mission 182 inputs accepted logical recruit 9999 and her loadout. The dismissal fill cleared the clan member and a different authored identity reused the slot. [Change record](../changes/2026-12-30-eur-paged-recruit-dismissal.json).
+- Scope: dismissal tested at the fill boundary. Explicit refusal, larger candidate lists, event paging and Windows remain open.
