@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "import-character-profile-save",
+  "title": "Import cartridge progress into a character mod profile",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Add an explicit play-time import into an empty CharacterModSaves slot. Preserve recorded source ownership. For an unowned stock cartridge, use the EUR Flash reader to examine each loadable logical slot before seeding destination ownership."
+  ],
+  "validation": [
+    "Managed issue6-character-save-import-zswrbe9n PASS, 13 tests. An exact EUR Flash write imported byte for byte and reopened with ownership. Checks covered owned migration, occupied target refusal, source preservation, rejection of a mod-only character in File 2, the 50-member lifecycle and the combined ownership journal."
+  ],
+  "limitations": [
+    "Window launch and native Windows were not exercised. This change does not add named sprite sheets, new portraits or more guest character slots."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_lost_items.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs"
+  ],
+  "references": [
+    "docs/save_backups.md"
+  ]
+}

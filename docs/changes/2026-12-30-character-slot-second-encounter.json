@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "character-slot-second-encounter",
+  "title": "Verify guest slot reuse at the next EUR encounter constructor",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Extend the Giza Plains probe with a second encounter overlay and a suspended first-encounter snapshot."
+  ],
+  "validation": [
+    "Managed issue6-slot-rebind-5x4q5sex PASS, two replays. Encounter 69 constructed a different character in guest slot 96 with the expected story name. The complete clan record for ID 95 stayed byte-for-byte equal. The first snapshot refused the second overlay and loaded with the original overlay."
+  ],
+  "limitations": [
+    "The host switches overlays explicitly. The second probe ends after unit construction and before scene setup. Automatic slot assignment, binding recovery within one campaign pack, cartridge saves and Windows remain open."
+  ],
+  "files": ["crates/recomp/src/rom_data/clan_capacity_tests.rs"],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

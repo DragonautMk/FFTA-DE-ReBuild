@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "named-character-sprite-sheets",
+  "title": "Add independent animation sheets for authored characters",
+  "kind": "added",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Mod API 19 accepts a qualified PNG and animation description for each independent sprite. The compiler allocates sprite IDs, preserves the original directory entries, and checks the primary sequences and standard battle signals needed by the authored character's initial jobs."
+  ],
+  "validation": [
+    "Managed issue6-named-sprites-vg_o3z1h PASS, five tests. Covered API and dependency gates, missing weapon actions and battle signals, ID 256 in both character fields, original directory compatibility, exact generated OBJ bytes via both guest lookups, and the existing owned 50-member save lifecycle.",
+    "The staged catalog passed 17 tests, including namespace, owner path and API level checks."
+  ],
+  "limitations": [
+    "Full combat replay, other scene consumers, job changes, Windows and the 9,999 in-campaign character limit remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/equipment_assets.rs",
+    "crates/gba-core/src/rom_data/sprite_additions.rs",
+    "crates/gba-core/src/rom_data/sprite_animations.rs",
+    "crates/gba-core/src/rom_data/sprite_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/asset_images.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/modding.md"]
+}

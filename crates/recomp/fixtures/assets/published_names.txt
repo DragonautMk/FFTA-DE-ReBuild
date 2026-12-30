@@ -1490,3 +1490,15 @@ new character: fields
 
 # Mod API 15
 # Enables up to 160 additional characters in one European profile.
+
+# Mod API 16
+# Adds equipment and learned abilities to qualified recruit candidates.
+
+# Mod API 17
+graphics/new_portraits/
+
+# Mod API 18
+graphics/party_images/
+
+# Mod API 19
+graphics/new_sprites/

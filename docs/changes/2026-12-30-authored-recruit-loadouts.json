@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "authored-recruit-loadouts",
+  "title": "Equip and train authored recruits",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Mod API 16 adds candidate-specific equipment and mastered ability data. Qualified references use the owning character definition for job and race, and the EUR recruit dispatch fills the existing constructor descriptor."
+  ],
+  "validation": [
+    "Managed issue6-recruit-loadout-qsh66eb_ PASS, seven tests. An actual post-mission replay accepted the character in slot 254 with item 1 equipped and First Aid mastered. Checks also cover API 15 rejection, API namespace registration, dependency validation, unchanged legacy pack output and the existing weighted selector. The staged catalog passed 14 tests."
+  ],
+  "limitations": [
+    "Windows and catalog publication remain open. Named sprite sheets, new portraits and clan-list pictures, save import and 9999 runtime slots are separate pending criteria."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

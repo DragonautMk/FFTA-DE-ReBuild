@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "named-character-portraits",
+  "title": "Add independent portraits for authored characters",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Mod API 17 resolves portrait images by owning mod ID and key. It appends portrait tiles, piece lists and palettes for selected character references and preserves the original rows."
+  ],
+  "validation": [
+    "Managed issue6-named-portrait-4ebfbnrw and issue6-portrait-color-if7sopnf PASS. The opening replay showed image 103 and its palette color in the rendered window for both unit-backed and fallback dialogue. Checks covered declared dependencies, a missing dependency, API 16 rejection, ownership-path refusal and legacy qualified speakers. The staged catalog passed 15 tests."
+  ],
+  "limitations": [
+    "A European pack can add 91 portrait palettes. A separate Party image, named sprite sheets, 9999 runtime slots and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/portrait_assets.rs",
+    "crates/gba-core/src/rom_data/portrait_assets_tests.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md",
+    "docs/rom_data_color_palettes.md"
+  ]
+}

@@ -68,12 +68,56 @@ pub fn name_entry(id: usize) -> usize {
     text_short::ENTRY_COUNT + id - FIRST
 }
 
-pub fn row(source: &[u8], id: usize, entry: &Definition) -> Result<[u8; RECORD_BYTES], String> {
+pub fn portrait_reference(entry: &Definition) -> Option<&str> {
+    match entry.fields.get("portrait") {
+        Some(Value::Text(reference)) => Some(reference),
+        _ => None,
+    }
+}
+
+pub fn party_image_reference(entry: &Definition) -> Result<Option<&str>, String> {
+    match entry.fields.get("party_image") {
+        Some(Value::Text(reference)) => Ok(Some(reference)),
+        Some(_) => Err("party_image must be a qualified mod-id:key reference".into()),
+        None => Ok(None),
+    }
+}
+
+pub const SPRITE_FIELDS: [&str; 2] = ["sprite", "alternate_sprite"];
+
+pub fn sprite_references(entry: &Definition) -> impl Iterator<Item = (usize, &str)> {
+    SPRITE_FIELDS.into_iter().enumerate().filter_map(|(index, field)| {
+        match entry.fields.get(field) {
+            Some(Value::Text(reference)) if reference.contains(':') => Some((index, reference.as_str())),
+            _ => None,
+        }
+    })
+}
+
+pub fn row(
+    source: &[u8], id: usize, entry: &Definition, portrait: Option<(u8, u8)>, sprites: [Option<u16>; 2],
+) -> Result<[u8; RECORD_BYTES], String> {
     let start = entry.template * RECORD_BYTES;
     let mut row: [u8; RECORD_BYTES] = source.get(start..start + RECORD_BYTES)
         .and_then(|bytes| bytes.try_into().ok()).ok_or("missing original template")?;
     for (field, value) in &entry.fields {
+        if (field == "portrait" && portrait.is_some()) || field == "party_image"
+            || SPRITE_FIELDS.iter().zip(sprites).any(|(key, id)| field == key && id.is_some())
+        {
+            continue;
+        }
         CHARACTERS.set(source, id, &mut row, field, value)?;
+    }
+    for (number, target) in sprites.into_iter().zip(row[4..8].chunks_exact_mut(2)) {
+        if let Some(number) = number {
+            target.copy_from_slice(&number.to_le_bytes());
+        }
+    }
+    if let Some((picture, palette)) = portrait {
+        if entry.fields.contains_key("portrait_palette") || entry.fields.contains_key("enemy_portrait_palette") {
+            return Err("A qualified portrait supplies its own palette for both sides".into());
+        }
+        row[11..14].copy_from_slice(&[picture, palette, palette]);
     }
     if id > usize::from(LAST_AUTHORED_ID) {
         return Err("Character slot exceeds the supported range".into());

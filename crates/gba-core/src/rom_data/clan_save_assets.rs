@@ -75,11 +75,25 @@ fn workspace_size(regions: &[(u32, u32)]) -> usize {
 }
 
 fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32)] {
-    if ewram_bytes == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
-        &NEXT_WORKSPACE_REGIONS
+    let base = if has_character_workspace(ewram_bytes) {
+        ewram_bytes - super::metadata14::PAGED_BYTES
     } else {
+        ewram_bytes
+    };
+    if base == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
+        &NEXT_WORKSPACE_REGIONS
+    } else if base == STOCK_EWRAM_BYTES + workspace_size(&WORKSPACE_REGIONS) {
         &WORKSPACE_REGIONS
+    } else {
+        &[]
     }
+}
+
+pub(crate) fn has_character_workspace(ewram_bytes: usize) -> bool {
+    let start = STOCK_EWRAM_BYTES + super::metadata14::PAGED_BYTES;
+    ewram_bytes == start
+        || ewram_bytes == start + workspace_size(&WORKSPACE_REGIONS)
+        || ewram_bytes == start + workspace_size(&NEXT_WORKSPACE_REGIONS)
 }
 
 pub(crate) fn workspace_offset(address: u32, ewram_bytes: usize) -> Option<usize> {
@@ -90,6 +104,11 @@ pub(crate) fn workspace_offset(address: u32, ewram_bytes: usize) -> Option<usize
         }
         offset += bytes as usize;
     }
+    let start = super::metadata14::PAGED_TABLE;
+    let end = start + super::metadata14::PAGED_BYTES as u32;
+    if has_character_workspace(ewram_bytes) && (start..end).contains(&address) {
+        return Some(offset + (address - start) as usize);
+    }
     None
 }
 
@@ -97,6 +116,9 @@ pub(crate) fn intersects_workspace(first: u32, last: u32, ewram_bytes: usize) ->
     regions_for_size(ewram_bytes)
         .iter()
         .any(|&(start, bytes)| first < start + bytes && last >= start)
+        || (has_character_workspace(ewram_bytes)
+            && first < super::metadata14::PAGED_TABLE + super::metadata14::PAGED_BYTES as u32
+            && last >= super::metadata14::PAGED_TABLE)
 }
 
 /// Reserve the additional memory before running a program that uses the
@@ -115,7 +137,8 @@ pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result
         NEXT_CLAN_CAPACITY => &NEXT_WORKSPACE_REGIONS,
         _ => return Err(format!("Unsupported clan workspace capacity {capacity}")),
     };
-    let size = STOCK_EWRAM_BYTES + workspace_size(regions);
+    let size = STOCK_EWRAM_BYTES + workspace_size(regions)
+        + if has_character_workspace(bus.ewram.len()) { super::metadata14::PAGED_BYTES } else { 0 };
     if bus.ewram.len() != STOCK_EWRAM_BYTES && bus.ewram.len() != size {
         return Err("Changing the clan workspace requires a fresh machine".into());
     }
@@ -124,7 +147,18 @@ pub fn prepare_workspace_for_capacity(bus: &mut MemMap, capacity: u32) -> Result
 }
 
 pub(crate) fn has_fifty_workspace(bus: &MemMap) -> bool {
-    bus.ewram.len() == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS)
+    regions_for_size(bus.ewram.len()) == NEXT_WORKSPACE_REGIONS
+}
+
+pub(crate) fn workspace_capacity(bus: &MemMap) -> u32 {
+    let regions = regions_for_size(bus.ewram.len());
+    if regions == NEXT_WORKSPACE_REGIONS {
+        NEXT_CLAN_CAPACITY
+    } else if regions == WORKSPACE_REGIONS {
+        CLAN_CAPACITY
+    } else {
+        CLAN_SLOTS
+    }
 }
 
 pub(super) const GAME: u32 = 0x0200_0000;

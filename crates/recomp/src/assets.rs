@@ -58,7 +58,7 @@ use gba_core::rom_data::mission_records70::Records70;
 use gba_core::rom_data::obj_graphics::Graphics;
 use gba_core::rom_data::obj_lists::Lists;
 use gba_core::rom_data::palette_assets;
-use gba_core::rom_data::portrait_assets::Portraits;
+use gba_core::rom_data::portrait_assets::{self, Portraits};
 use gba_core::rom_data::record_assets::{self, RecordTable, Value, ABILITIES, CHARACTERS, CLANS, EFFECTS, JOBS, MISSIONS, RUMORS, SCENES};
 use gba_core::rom_data::script_archive::ScriptArchive;
 use gba_core::rom_data::script_text::ScriptText;
@@ -69,7 +69,7 @@ use serde::{de::DeserializeOwned, Deserialize};
 use sha2::{Digest, Sha256};
 use std::borrow::Cow;
 use std::cell::OnceCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -764,6 +764,44 @@ fn language_chooser(dataset: &Dataset, edits: &FolderEdits, extension: &mut Exte
     new_language_assets::add_chooser(&edits.languages, tiles, extension).map_err(|e| vec![e])
 }
 
+type NamedSprites<'a> = Vec<(&'a str, &'a sprite_assets::Sheet, &'a portrait_assets::Image)>;
+
+fn named_sprites(edits: &FolderEdits) -> Result<(NamedSprites<'_>, BTreeMap<&str, u16>), Vec<String>> {
+    let mut sprites = Vec::new();
+    let mut ids = BTreeMap::new();
+    for (reference, sheet) in &edits.new_sprite_sheets {
+        let image = edits.new_sprite_images.get(reference)
+            .ok_or_else(|| vec![format!("Sprite {reference:?} needs its PNG")])?;
+        let id = u16::try_from(sprite_assets::COUNT + sprites.len())
+            .map_err(|_| vec!["Too many named sprites".into()])?;
+        sprites.push((reference.as_str(), sheet, image));
+        ids.insert(reference.as_str(), id);
+    }
+    if let Some(reference) = edits.new_sprite_images.keys().find(|reference| !ids.contains_key(reference.as_str())) {
+        return Err(vec![format!("Sprite {reference:?} needs its JSON sheet description")]);
+    }
+    Ok((sprites, ids))
+}
+
+fn check_named_sprite_jobs(
+    dataset: &Dataset, edits: &FolderEdits, equipment: &Masks, sheet: &sprite_assets::Sheet, jobs: &[u8],
+) -> Result<(), String> {
+    let records = &dataset.records[0];
+    for job in jobs.iter().copied().collect::<BTreeSet<_>>() {
+        let id = usize::from(job);
+        let start = id * JOBS.record_bytes;
+        let mut row = records.get(start..start + JOBS.record_bytes).ok_or("missing job record")?.to_vec();
+        if let Some(value) = edits.records.get(JOBS.id).and_then(|jobs| jobs.get(&id)).and_then(|job| job.get("equipment_set")) {
+            JOBS.set(records, id, &mut row, "equipment_set", value)?;
+        }
+        let set = usize::from(row[equipment_assets::JOB_SET]);
+        let actions = equipment_assets::required_weapon_actions(equipment, &edits.equipment, set);
+        sheet.require_actions(actions.iter().map(String::as_str))
+            .map_err(|error| format!("job {id:04}: {error}"))?;
+    }
+    Ok(())
+}
+
 /// Compile edits. Every family reports its problems before the build stops.
 pub fn build(
     dataset: &Dataset,
@@ -773,23 +811,71 @@ pub fn build(
 ) -> Result<Vec<u8>, Vec<String>> {
     let mut extension = Extension::default();
     use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
-    let clan_segments = match edits.clan_capacity {
+    let mut clan_segments = match edits.clan_capacity {
         Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension),
         Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), &mut extension),
         Some(capacity) => Err(format!("Unsupported clan capacity {capacity}")),
         None => Ok(Vec::new()),
     }.map_err(|error| vec![error])?;
+    if let Some(capacity) = edits.clan_capacity {
+        clan_segments.extend(clan_roster_assets::build_party_counter(&hex(&dataset.rom_sha256), capacity, &mut extension)
+            .map_err(|error| vec![error])?);
+    }
     let people = &dataset.records[3];
+    let portrait_refs: BTreeSet<_> = slots.keys()
+        .filter_map(|id| new_characters::portrait_reference(&edits.new_characters[id]))
+        .collect();
+    if portrait_refs.len() > portrait_assets::ADDITIONAL_COUNT {
+        return Err(vec![format!("A profile can add at most {} portraits", portrait_assets::ADDITIONAL_COUNT)]);
+    }
+    let added_portraits = portrait_refs.iter().map(|&reference| {
+        let image = edits.new_portraits.get(reference)
+            .ok_or_else(|| vec![format!("Portrait {reference:?} needs a selected definition from this mod or a required mod")])?;
+        Ok((reference, image))
+    }).collect::<Result<Vec<_>, Vec<String>>>()?;
+    let portraits: BTreeMap<_, _> = added_portraits.iter().enumerate().map(|(index, &(reference, _))| {
+        (reference, ((portrait_assets::COUNT + index) as u8, (portrait_assets::PALETTE_COUNT + index) as u8))
+    }).collect();
+    let (added_sprites, sprite_ids) = named_sprites(edits)?;
+    let equipment = (!added_sprites.is_empty()).then(|| dataset.equipment()).transpose().map_err(|error| vec![error])?;
     let mut new_rows = BTreeMap::new();
+    let mut party_images = BTreeMap::new();
     for (&id, entry) in &edits.new_characters {
         let slot = slots.get(&id).copied();
-        let row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry)
+        let party_image = new_characters::party_image_reference(entry)
+            .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])?
+            .map(|reference| edits.party_images.get(reference)
+                .ok_or_else(|| vec![format!("{} {id:04}: Party image {reference:?} needs a selected definition from this mod or a required mod", new_characters::FILE)]))
+            .transpose()?;
+        let portrait = new_characters::portrait_reference(entry).map(|reference| {
+            if !edits.new_portraits.contains_key(reference) {
+                return Err(vec![format!("{} {id:04}: portrait {reference:?} needs a selected definition from this mod or a required mod", new_characters::FILE)]);
+            }
+            Ok(portraits.get(reference).copied().unwrap_or((0, 0)))
+        }).transpose()?;
+        let mut sprite_numbers = [None; 2];
+        for (index, reference) in new_characters::sprite_references(entry) {
+            sprite_numbers[index] = Some(*sprite_ids.get(reference).ok_or_else(|| {
+                vec![format!("{} {id:04}: sprite {reference:?} needs a selected definition from this mod or a required mod", new_characters::FILE)]
+            })?);
+        }
+        let row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry, portrait, sprite_numbers)
             .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])?;
+        if let Some(equipment) = &equipment {
+            for (_, reference) in new_characters::sprite_references(entry) {
+                check_named_sprite_jobs(dataset, edits, equipment, &edits.new_sprite_sheets[reference], &row[1..4])
+                    .map_err(|error| vec![format!("{} {id:04} sprite {reference:?}: {error}", new_characters::FILE)])?;
+            }
+        }
         if let Some(slot) = slot {
             new_rows.insert(slot, row);
+            if let Some(image) = party_image {
+                let tiles = clan_roster_assets::encode_party_image(image).map_err(|error| vec![error])?;
+                party_images.insert(slot, tiles);
+            }
         }
     }
-    if !new_rows.is_empty() && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256 {
+    if (!new_rows.is_empty() || !added_sprites.is_empty()) && hex(&dataset.rom_sha256) != gba_core::ffta_rom::EUROPE_SHA256 {
         return Err(vec!["Added characters require the exact European ROM".into()]);
     }
     let battle_characters = new_characters::battle_characters(owners, &new_rows);
@@ -809,7 +895,9 @@ pub fn build(
         }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
-        dataset.portraits.build(&edits.portrait_images, &edits.portraits, &mut extension),
+        dataset.portraits.build_with_additions(&edits.portrait_images, &edits.portraits, &added_portraits, &mut extension),
+        clan_roster_assets::build_party_images(&hex(&dataset.rom_sha256), &party_images, &mut extension)
+            .map_err(|error| vec![error]),
     ];
     if !edits.languages.is_empty() {
         parts.push(language_chooser(dataset, edits, &mut extension));
@@ -837,6 +925,10 @@ pub fn build(
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() || !edits.animations.is_empty() {
         let sprites = dataset.sprites().map_err(|e| vec![e])?;
         parts.push(sprites.build(&edits.sprite_sheets, &edits.sprites, &edits.animations, &mut extension));
+    }
+    if !added_sprites.is_empty() {
+        let sprites = dataset.sprites().map_err(|error| vec![error])?;
+        parts.push(sprites.build_additions(&added_sprites, &mut extension).map_err(|error| vec![error]));
     }
     if !edits.events.is_empty() {
         let events = dataset.events().map_err(|e| vec![e])?;
@@ -904,15 +996,14 @@ pub fn build(
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
-        let characters = battle_characters.iter().map(|(name, character)| (name.clone(), character.id)).collect();
         let recruits = dataset.recruits().map_err(|e| vec![e])
-            .and_then(|table| table.build_with_characters(&names, &edits.recruits, &characters))
-            .and_then(|mut segments| {
+            .and_then(|table| table.build_with_characters(&names, &edits.recruits, &battle_characters))
+            .and_then(|(mut segments, loadouts)| {
                 let ids: Vec<_> = edits.recruits.authored_references()
-                    .filter_map(|(_, _, reference)| characters.get(reference).copied()).collect();
+                    .filter_map(|(_, _, reference)| battle_characters.get(reference).map(|character| character.id)).collect();
                 if !ids.is_empty() {
                     let capacity = edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS);
-                    segments.extend(recruit_assets::build_authored_dispatch(&hex(&dataset.rom_sha256), &ids, capacity, &mut extension)
+                    segments.extend(recruit_assets::build_authored_dispatch_with_loadouts(&hex(&dataset.rom_sha256), &ids, capacity, &loadouts, &mut extension)
                         .map_err(|error| vec![error])?);
                 }
                 Ok(segments)

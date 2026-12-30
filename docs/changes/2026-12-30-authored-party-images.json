@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "authored-party-images",
+  "title": "Add independent Party images for authored characters",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR"
+  ],
+  "changes": [
+    "Mod API 18 links indexed 32x40 Party images by owning mod ID and key. The startup and individual refresh upload paths use the linked character slot and retain the original palette and tile allocation."
+  ],
+  "validation": [
+    "Managed issue6-party-image-skny6cqe PASS, six tests. Normal Party entry displayed the exact 640 generated tile bytes and an individual refresh restored them in the 24-, 27- and 50-member layouts. Checks also covered a required art mod, API 17 rejection, unchanged stock icon and dismissal behavior, and the published namespace. The staged catalog passed 16 tests."
+  ],
+  "limitations": [
+    "Tested with the EUR interpreter and a private world-map snapshot. Native Windows, catalog publication, named sprite sheets and 9999 in-campaign slots remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/asset_images.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_character_rules.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/new_characters.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

@@ -72,6 +72,18 @@ mod, the game stops before loading or restoring that save. Enable the mod that
 provided the saved identity, or select an empty slot. The same guard refuses
 an existing cartridge file with unknown ownership in a character profile.
 
+To start an empty character mod slot from an existing cartridge file, use
+`recomp play ROM --import-character-save SOURCE.sav`. The usual ROM, mod
+profile and save-slot selection determine the destination. With an explicit
+asset pack, add `--assets PACK` as you would for normal play.
+
+The import preserves a source with compatible recorded ownership. For a
+64 KiB European stock save without ownership records, the game reads the
+cartridge's normal and suspend slots and checks for mod-only character and
+item IDs before creating a new ownership record. The source bytes stay in
+place. Select an empty destination with no backups. The import command
+then starts play using the imported copy.
+
 With Clan Expansion 50 and authored characters enabled together, the desktop
 uses the `CharacterModSaves` directory inside `ExpandedClan50Saves`. A
 cartridge save restores the expanded roster and its character identities

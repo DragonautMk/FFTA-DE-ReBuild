@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "character-slot-lifetime-at-battle-return",
+  "title": "Trace character slot lifetime through the EUR battle return",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Instrument the existing Giza Plains replay to follow a temporary character ID and a deployed clan member's ID through the battle result and Party return."
+  ],
+  "validation": [
+    "Managed issue6-slot-expiry-eib12b_z PASS. The tagged guest remained at result entry and its live record was cleared before the Party screen. The deployed member kept its tagged ID, equipment and expected AP. The existing untagged replay also passed."
+  ],
+  "limitations": [
+    "The replay uses controlled IDs and sets enemy HP to zero in scratch. Reuse in a second encounter, continuity across scenes and saved states, and Windows remain open."
+  ],
+  "files": ["crates/recomp/src/rom_data/clan_capacity_tests.rs"],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

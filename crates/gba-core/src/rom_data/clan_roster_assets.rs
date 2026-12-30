@@ -35,7 +35,7 @@ fn copy_register(offset: u32, dest: u8, source: u8) -> Segment {
     halfword(offset, source << 3 | dest, 0x1c)
 }
 
-fn redirect(
+pub(super) fn redirect(
     segments: &mut Vec<Segment>,
     extension: &mut Extension,
     offset: u32,
@@ -143,6 +143,96 @@ const PARTY_FLAGS_50: u32 = 0x7700;
 const OBJ_BASE: u32 = 0x0601_0000;
 const ICON_TILES: u16 = 20;
 const EXTRA_ICON_FIRST: u16 = 4;
+const PARTY_ICON_ID: u16 = 2;
+const PARTY_ICON_COPY: u32 = 0x0814_5231; // CpuSet wrapper, with size in halfwords.
+pub const PARTY_IMAGE_WIDTH: usize = 32;
+pub const PARTY_IMAGE_HEIGHT: usize = 40;
+pub(crate) const PARTY_IMAGE_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (0x8a958, 0x8a920..0x8aa4c);
+
+/// The object list draws a 32x32 square followed by a 32x8 strip.
+pub fn encode_party_image(image: &super::portrait_assets::Image) -> Result<Vec<u8>, String> {
+    if (image.width, image.height) != (PARTY_IMAGE_WIDTH, PARTY_IMAGE_HEIGHT)
+        || image.pixels.len() != PARTY_IMAGE_WIDTH * PARTY_IMAGE_HEIGHT
+        || image.pixels.iter().any(|&pixel| pixel > 15 || usize::from(pixel) >= image.colors.len())
+    {
+        return Err("Party images must be 32x40 with palette indices 0–15".into());
+    }
+    let mut tiles = Vec::with_capacity(PARTY_ICON_BYTES as usize);
+    for top in (0..PARTY_IMAGE_HEIGHT).step_by(8) {
+        for left in (0..PARTY_IMAGE_WIDTH).step_by(8) {
+            for y in top..top + 8 {
+                let at = y * PARTY_IMAGE_WIDTH + left;
+                tiles.extend(image.pixels[at..at + 8].chunks_exact(2).map(|p| p[0] | p[1] << 4));
+            }
+        }
+    }
+    Ok(tiles)
+}
+
+pub fn build_party_images(
+    rom: &str,
+    images: &std::collections::BTreeMap<u8, Vec<u8>>,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    if images.is_empty() {
+        return Ok(Vec::new());
+    }
+    if rom != crate::ffta_rom::EUROPE_SHA256 {
+        return Err("Party images require the exact European ROM".into());
+    }
+    let mut segments = Vec::new();
+    let mut pointers = [0u32; 256];
+    for (&id, tiles) in images {
+        if tiles.len() != PARTY_ICON_BYTES as usize {
+            return Err("Invalid Party tile length".into());
+        }
+        pointers[usize::from(id)] = 0x0800_0000 + extension.add(&mut segments, tiles.clone())?;
+    }
+    let table = 0x0800_0000 + extension.add(&mut segments, pointers.into_iter().flat_map(u32::to_le_bytes).collect())?;
+    for (offset, register, unit_offset, resume) in [
+        (0x8a958, 1, 6, 0x0808_a960),
+        (0x8aa00, 3, 1, 0x0808_aa08),
+    ] {
+        // The original selector writes its palette to sp[0] or sp[1].
+        // Use the third byte of the same four-byte frame for the character ID.
+        let mut code = Asm::default();
+        code.copy(0, register);
+        code.add(0, 128);
+        code.add3(0, 0, unit_offset);
+        code.mov_hi(1, 13);
+        code.ldrb(2, 0, 4);
+        code.strb(2, 1, PARTY_ICON_ID);
+        code.jump(3, resume);
+        redirect(&mut segments, extension, offset, if register == 3 { 2 } else { 3 }, code)?;
+    }
+    for (offset, resume) in [(0x8a988, 0x0808_a994), (0x8aa20, 0x0808_aa2c)] {
+        let mut code = Asm::default();
+        let stock = code.label();
+        let copy = code.label();
+        let branch = code.label();
+        code.mov_hi(1, 13);
+        code.ldrb(0, 1, PARTY_ICON_ID);
+        code.lsl(0, 0, 2);
+        code.ldr_word(1, table);
+        code.add3(0, 0, 1);
+        code.ldr(0, 0, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, stock);
+        code.b(copy);
+        code.at(stock);
+        code.mov_hi(0, 9);
+        code.at(copy);
+        code.copy(1, 4);
+        code.ldr_word(2, PARTY_ICON_BYTES / 2);
+        clan_save_assets::call(&mut code, branch, PARTY_ICON_COPY);
+        code.jump(3, resume);
+        code.at(branch);
+        code.bx(3);
+        redirect(&mut segments, extension, offset, 0, code)?;
+    }
+    Ok(segments)
+}
 
 fn party_icon_tile(slot: u16) -> u16 {
     if slot < 8 {
@@ -485,6 +575,39 @@ fn extend_party_layout(
     selected.ldrh(0, 0, 0);
     selected.jump(1, 0x0807_54a4);
     redirect(segments, extension, 0x7549c, 1, selected)
+}
+
+/// Display the selected position, live roster size and expanded capacity.
+/// This UI patch is separate from the required cartridge layout patches.
+pub fn build_party_counter(
+    rom_sha256: &str, capacity: u32, extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    if rom_sha256 != crate::ffta_rom::EUROPE_SHA256 || ![CLAN_CAPACITY, clan_save_assets::NEXT_CLAN_CAPACITY].contains(&capacity) {
+        return Err("Party count requires an expanded European clan".into());
+    }
+    let mut counter = Asm::default();
+    counter.ldr(2, 4, 0);
+    counter.ldr_word(0, 0x095c);
+    counter.add3(0, 2, 0);
+    counter.ldrb(0, 0, 0);
+    counter.ldr_word(1, capacity << 8);
+    counter.add3(0, 0, 1);
+    // The highlighted row uses the zero-based ordered-list index at +0986.
+    counter.ldr_word(1, 0x0986);
+    counter.add3(1, 2, 1);
+    counter.ldrb(1, 1, 0);
+    counter.lsl(1, 1, 16);
+    counter.add3(0, 0, 1);
+    counter.ldr_word(1, crate::ffta_party::COUNTER_REQUEST);
+    counter.str(0, 1, 0);
+    // Replay the displaced scroll-position lookup.
+    counter.ldr_word(1, 0x097a);
+    counter.add3(0, 2, 1);
+    counter.mov(3, 0);
+    counter.jump(1, 0x0807_3bcc);
+    let mut segments = Vec::new();
+    redirect(&mut segments, extension, 0x73bc4, 1, counter)?;
+    Ok(segments)
 }
 
 fn extend_dispatch_results(segments: &mut Vec<Segment>, last: u8) {

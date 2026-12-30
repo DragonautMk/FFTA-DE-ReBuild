@@ -116,7 +116,7 @@ pub struct Action {
 }
 impl Action {
     pub(super) const NAMES: [&'static str; PARTS] = ["front", "front_2", "front_3", "back", "back_2", "back_3"];
-    fn parts(&self) -> [&Option<Vec<Step>>; PARTS] {
+    pub(super) fn parts(&self) -> [&Option<Vec<Step>>; PARTS] {
         [&self.front, &self.front_2, &self.front_3, &self.back, &self.back_2, &self.back_3]
     }
     fn parts_mut(&mut self) -> [&mut Option<Vec<Step>>; PARTS] {
@@ -219,7 +219,7 @@ impl Sprites {
         Ok(actions)
     }
 
-    fn encode(&self, id: usize, step: &Step, redrawn: &Redrawn) -> Result<[u8; STEP], String> {
+    pub(super) fn encode(&self, id: usize, room: usize, step: &Step, redrawn: &Redrawn) -> Result<[u8; STEP], String> {
         let mut bytes = [0; STEP];
         bytes[8] = step.time;
         if step.time == 0 {
@@ -249,7 +249,6 @@ impl Sprites {
                 let count = self.sprites.get(sheet).map_or(0, |sprite| sprite.frames.len());
                 format!("frame {number} is not on sheet {sheet:04}, which has {count} and what you draw after them")
             })?;
-            let room = self.sprites[id].room;
             if drawn.tiles > room {
                 return Err(format!("frame {number} of sheet {sheet:04} needs {} squares of 8x8 pixels; this sprite has room for {room}", drawn.tiles));
             }
@@ -441,7 +440,7 @@ impl Sprites {
         }
         let mut bytes = (u16::try_from(steps.len()).map_err(|_| "too many steps")? as u32).to_le_bytes().to_vec();
         for (i, step) in steps.iter().enumerate() {
-            bytes.extend(self.encode(id, step, redrawn).map_err(|e| format!("step {}: {e}", i + 1))?);
+            bytes.extend(self.encode(id, self.sprites[id].room, step, redrawn).map_err(|e| format!("step {}: {e}", i + 1))?);
         }
         let signals = |steps: &[Step]| steps.iter().filter_map(|step| step.signal).collect::<BTreeSet<_>>();
         if let Some(lost) = signals(&original).difference(&signals(steps)).next() {

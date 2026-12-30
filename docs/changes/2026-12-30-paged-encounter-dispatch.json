@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "paged-encounter-dispatch",
+  "title": "Prototype automatic EUR encounter character binding",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Add experimental descriptor-based allocation and cleanup hooks for the paged character table. Place the cleanup redirect before the fill argument setup to preserve the empty-slot branch destination."
+  ],
+  "validation": [
+    "Managed issue6-automatic-encounter-ywpxzi_0 PASS, two replays. The corrected Giza cleanup returned to Party, encounter 69 automatically reused slot 96 for logical ID 10093 with the full story name, and both bindings survived snapshot round trips. The stock-constructor 50-member return replay also passed."
+  ],
+  "limitations": [
+    "The test uses a controlled descriptor registry and stops after the second unit constructor. Campaign compiler integration, other entry points, cartridge persistence and Windows remain open."
+  ],
+  "files": ["crates/gba-core/src/rom_data/metadata14_encounter.rs"],
+  "references": ["docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

@@ -10,6 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "sprite_animations.rs"]
 mod animations;
+#[path = "sprite_additions.rs"]
+mod additions;
+pub use additions::Sheet;
 pub use animations::{attack_actions, file_name as animation_name, Action, Actions, Animations, Step, FOLDER as ANIMATIONS_FOLDER, SCHEMA as ANIMATIONS_SCHEMA};
 
 pub const SCHEMA: &str = "ffta-sprites-1";
@@ -236,6 +239,8 @@ impl Sprite {
 
 pub struct Sprites {
     sprites: Vec<Sprite>,
+    roots: Vec<u32>,
+    rooms: Vec<u16>,
     /// Name and colors, as LCD A shows them.
     palettes: Vec<(String, [u16; COLORS])>,
     /// Sheet and number of each picture, by the place of its pixels.
@@ -250,6 +255,9 @@ impl Sprites {
         let roots = (0..COUNT as u32)
             .map(|id| Ok(source.word(DIRECTORY + id * 4)?.wrapping_sub(GUEST_ROM)))
             .collect::<Result<Vec<u32>, String>>()?;
+        let rooms = (0..COUNT as u32)
+            .map(|id| source.half(ROOMS + id * 2))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut ends: BTreeSet<u32> = roots.iter().copied().collect();
         ends.insert(DIRECTORY);
         let mut sprites: Vec<Sprite> = Vec::new();
@@ -296,7 +304,7 @@ impl Sprites {
                 sprite.frames.push(Frame::read(source, pixels, list).map_err(place)?);
             }
             sprite.info.borrows.values_mut().for_each(|frames| frames.sort_unstable());
-            let stated = source.half(ROOMS + id as u32 * 2).map_err(place)?;
+            let stated = rooms[id];
             sprite.room = animations::room(stated.into(), sprite.frames.iter().map(|frame| frame.tiles.len() / TILE_BYTES));
             if !sprite.frames.is_empty() {
                 let places = || sprite.frames.iter().flat_map(|frame| &frame.places);
@@ -323,7 +331,7 @@ impl Sprites {
         if palettes.is_empty() {
             return Err("no palette for the sprites".into());
         }
-        Ok(Self { sprites, palettes, owners, sequences })
+        Ok(Self { sprites, roots, rooms, palettes, owners, sequences })
     }
 
     /// Numbers of the sprites with a sheet.

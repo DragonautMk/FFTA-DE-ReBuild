@@ -363,6 +363,7 @@ or the recorder's accumulator) contribute extra entry-point seeds automatically.
         "--rom-data        opt-in verified decoded game data (normal enablement awaits equivalence/cost gates)",
         "--assets PATH     use modified assets: a pack, a mod folder or a folder of mods; repeat to add more folders. Replaces the player's folder of mods",
         "--no-mods         ignore the player's folder of mods",
+        "--import-character-save FILE  copy a cartridge save into the empty character mod slot selected for play",
         "--state FILE      start from a saved snapshot (.ffstate), e.g. to look at one scene with modified pictures",
         "--benchmark FILE   developer-only bounded GUI replay (TOML config; no cartridge writes)",
         "--interp           force the interpreter (skip/ignore native translation)",

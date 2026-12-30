@@ -573,8 +573,8 @@ With `api = 9`, a candidate can reference an added character by its owning
 mod ID and stable key. For example, set `"character": "sky-crew:vaan"` on
 an existing candidate row. If another mod owns the definition, include that
 mod in `requires` or depend on a mod that requires it. The selected files must
-provide the character definition. Leave out `job` and `abilities` because
-the authored recruit uses its own character data.
+provide the character definition, which supplies the job. With API 16 the
+candidate can also set [equipment and mastered abilities](asset_pack.md#recruits).
 
 
 ### The start of a new game
@@ -907,7 +907,7 @@ Players choose in **System > Mods**: they press Enter on the mod, and pick for e
 
 ### Mod API level
 
-The level says what mods can use. This development version has level 15, shown in **System > Mods** and by `recomp mods`.
+The level says what mods can use. This development version has level 18, shown in **System > Mods** and by `recomp mods`.
 It rises when the files or `mod.toml` gain something new.
 
 Planning a new API level must include the cross-mod identity and collision
@@ -949,6 +949,10 @@ the format reference together.
 | 13 | [Up to 149 additional characters per European profile](asset_pack.md#additional-characters), using extra runtime slots for logical IDs |
 | 14 | [Catalogs with up to 9,999 character definitions](asset_pack.md#additional-characters), using logical IDs through 10093 |
 | 15 | [Up to 160 additional characters per European profile](asset_pack.md#additional-characters), using runtime slots through 0254 |
+| 16 | [Equipment and mastered abilities for authored recruits](asset_pack.md#recruits) |
+| 17 | [Named EUR portraits with independent palettes](asset_pack.md#add-a-portrait-for-an-authored-character) |
+| 18 | [Named Party images for authored characters](asset_pack.md#add-a-party-image-for-an-authored-character) |
+| 19 | [Independent sprite sheets for authored characters](asset_pack.md#add-an-independent-sprite-sheet) |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -976,6 +980,11 @@ declaration applies to the whole mod and remains active across its option
 choices and updates while that field is present. Use `requires` with a
 version constraint when a mod depends on a specific expansion mod. The load
 order does not change the layout, and invalid capacities are rejected.
+
+In the expanded European game, the Party command bar shows the current
+number of clan members and the configured capacity, such as `24/50`.
+A separate number, such as `#3`, shows the selected member's position in the
+current sort order. Both indicators follow the bar as the roster scrolls.
 
 The expanded game uses its own profile saves under `ExpandedClanSaves`
 for 27 members or `ExpandedClan50Saves` for 50. The 50-member profile can

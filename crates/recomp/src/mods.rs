@@ -2408,6 +2408,13 @@ fn merge_with_details(
             if name == audio_assets::SOUNDFONT_FILE {
                 continue;
             }
+            if [asset_files::NEW_PORTRAITS_FOLDER, asset_files::PARTY_IMAGES_FOLDER, asset_files::NEW_SPRITES_FOLDER]
+                .iter().any(|folder| name.starts_with(folder))
+            {
+                merger.claim(&name, &id, result.get(&name).map(|old| *old == bytes));
+                result.insert(name, bytes);
+                continue;
+            }
             if name.ends_with(".wav") {
                 // A new number has no original.
                 if !original(&name).is_ok_and(|original| original == bytes) {

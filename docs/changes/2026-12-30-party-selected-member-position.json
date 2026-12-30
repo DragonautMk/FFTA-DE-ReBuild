@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "party-selected-member-position",
+  "title": "Show the selected member's position in expanded Party",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Render the one-based position of the highlighted member in the current Party order. The position and the existing member count use separate areas of the moving command bar."
+  ],
+  "validation": [
+    "Managed party-header-ui-r1twcyrz PASS, three tests. Pixel assertions verified #1, #27 and #50 against the visible cursor position. Screenshot review confirmed that #50 and 50/50 are visible together, and that dismissal updates the display to #49 and 49/50."
+  ],
+  "limitations": [
+    "Verified in the EUR interpreter with the default command-bar graphics. Windows and alternate skins were not exercised."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_party.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/modding.md"]
+}

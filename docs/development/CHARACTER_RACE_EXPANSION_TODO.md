@@ -103,6 +103,8 @@ development phase. Native Windows remains unverified.
           together. See the [API 9 change record](../changes/2026-12-28-authored-character-recruit-data.json).
     - [x] Verify an actual post-mission offer and acceptance using a compiled mod.
           See the [EUR input replay](../changes/2026-12-29-authored-character-recruit-mission-replay.json).
+    - [x] Compile candidate-specific equipment and mastered abilities with API 16.
+          See the [issue 6 replay](../changes/2026-12-30-authored-recruit-loadouts.json).
     - [x] Verify the EUR event actor and portrait selector boundaries for
           added IDs. See [event speaker selectors](../rom_data_scripts.md#event-speaker-selectors-eur).
     - [x] Route registered `say` commands to the character lookup while
@@ -140,10 +142,26 @@ development phase. Native Windows remains unverified.
   - [ ] Verify when an encounter's and an event's byte slots can be rebound.
         Track units that survive those transitions, including recruits and the
         starting clan. Suspended or restored battles must recover the same bindings.
+        [Giza Plains and encounter 69 prove controlled reuse through construction](../rom_data_gameplay.md#guest-character-ids-at-battle-return-eur).
+        [One-pack snapshot bindings also pass the controlled replay](../rom_data_gameplay.md#paged-character-table-within-one-asset-pack-eur).
+        The controlled encounter 69 constructor now selects the released
+        slot automatically. Verify the campaign compiler, full scene and
+        retry under one campaign asset pack.
   - [ ] Bind cartridge and snapshot data to stable logical owners across slot
         reuse, save, copy, restore and load. Run one campaign fixture that
         exercises more than 149 distinct characters and an export using all 9,999.
-- [ ] Validate APIs 11–15 on Windows and publish their catalog mappings with a supporting release.
+- [x] Compile and render named EUR portraits with independent palettes.
+      See the [API 17 checks](../changes/2026-12-30-named-character-portraits.json).
+- [x] Compile independent Party pictures for authored characters.
+      See the [API 18 upload and refresh checks](../changes/2026-12-30-authored-party-images.json).
+- [x] Link independent sprite sheets and verify the EUR animation and tile-room readers.
+      See the [API 19 reader checks](../changes/2026-12-30-named-character-sprite-sheets.json).
+- [ ] Validate independent sprite sheets in ordinary combat, including attack signals,
+      the alternate sprite and job changes.
+- [ ] Validate APIs 11–19 on Windows and publish their catalog mappings with a supporting release.
+- [x] Import a compatible cartridge save into an empty character mod profile
+      via [the play command](../save_backups.md#character-mod-ownership).
+      See the [EUR import verification](../changes/2026-12-30-import-character-profile-save.json).
 - [ ] Verify save and snapshot identity in real gameplay across load-order
       changes, restart, update and removal, including wrong and missing owners.
   - [x] Add an isolated, save-byte-bound character identity journal. It

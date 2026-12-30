@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "paged-character-table",
+  "title": "Keep live character bindings in a single European asset pack",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Add paged EUR character metadata with an immutable definition catalog and a RAM table attached with the asset pack. The authenticated name constructor uses the full story-name entry and snapshot RAM carries the active binding."
+  ],
+  "validation": [
+    "Managed issue6-paged-table-42184hdq PASS, three replay checks. The paged test rejected replacement of live clan and guest slots. It reused ID 96 for logical ID 10093, preserved the clan record, and restored snapshots of both bindings under one pack.",
+    "Managed issue6-paged-table-9pnx200c PASS, two checks. The paged encounter resolved story-name entry 10105 with a zero in the original byte field. The independent 27-member cartridge and workspace regression passed."
+  ],
+  "limitations": [
+    "The replay calls the released-slot binding operation explicitly at the observed Giza boundary. Campaign compilation, automatic selection for encounter, event and recruit references, cartridge persistence, full second-scene inputs and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

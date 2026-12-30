@@ -7,7 +7,11 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = WIDE_CHARACTER_NAMES_API;
+pub const MOD_API: i64 = AUTHORED_SPRITE_API;
+pub const AUTHORED_SPRITE_API: i64 = 19;
+pub const AUTHORED_PARTY_IMAGE_API: i64 = 18;
+pub const AUTHORED_PORTRAIT_API: i64 = 17;
+pub const AUTHORED_RECRUIT_LOADOUT_API: i64 = 16;
 pub const WIDE_CHARACTER_NAMES_API: i64 = 15;
 pub const LARGE_CHARACTER_CATALOG_API: i64 = 14;
 pub const EXTENDED_CHARACTER_POOL_API: i64 = 13;
@@ -41,6 +45,10 @@ pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "new-character", introduced_api: 6, declaration: "data/new_characters.json entry", scope: "global story character number", identity: "mod id + stable key", collision: "fixed ID; overrides require the owner", save: "separate profile and byte-bound ownership journal" },
     ApiNamespace { id: "authored-speaker", introduced_api: AUTHORED_SPEAKER_API, declaration: "data/events/*.json say unit = mod-id:key", scope: "selected event command", identity: "referenced character owner and stable key", collision: "existing event merge rules; character definition must be selected and scoped to dependencies", save: "event command and character remain pack-dependent" },
     ApiNamespace { id: "authored-recruit", introduced_api: AUTHORED_RECRUIT_API, declaration: "data/recruits.json character = mod-id:key", scope: "candidate list and row", identity: "referenced character owner and stable key", collision: "existing candidate merge rules; definition must be selected and scoped to dependencies", save: "existing character ownership journal" },
+    ApiNamespace { id: "authored-recruit-loadout", introduced_api: AUTHORED_RECRUIT_LOADOUT_API, declaration: "data/recruits.json equipment and abilities for character = mod-id:key", scope: "candidate list and row", identity: "selected candidate and referenced character", collision: "existing candidate merge and dependency rules", save: "ordinary equipment and learned ability fields" },
+    ApiNamespace { id: "authored-portrait", introduced_api: AUTHORED_PORTRAIT_API, declaration: "graphics/new_portraits/<mod-id>/<key>.png and qualified character portrait fields", scope: "mod-local portrait", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
+    ApiNamespace { id: "authored-party-image", introduced_api: AUTHORED_PARTY_IMAGE_API, declaration: "graphics/party_images/<mod-id>/<key>.png and qualified character party_image fields", scope: "mod-local Party image", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
+    ApiNamespace { id: "authored-sprite", introduced_api: AUTHORED_SPRITE_API, declaration: "graphics/new_sprites/<mod-id>/<key>.png and .json, and qualified character sprite fields", scope: "mod-local animation sheets", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
     ApiNamespace { id: "clan-capacity", introduced_api: CLAN_CAPACITY_API, declaration: "mod.toml clan_capacity = 27 (API 7), 50 (API 8)", scope: "active profile", identity: "roster capacity", collision: "identical requests share one layout; mixed capacities are rejected", save: "separate save family and per-slot layout marker" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
@@ -123,13 +131,13 @@ const AREAS: [(&str, &[&str]); 25] = [
     ("maps", &["data/maps.json", "data/map_palettes.json", "data/map_animations.json", "graphics/maps/"]),
     ("missions", &["data/missions.json"]),
     ("music", &["audio/songs/"]),
-    ("portraits", &["data/portraits.json", "graphics/portraits/"]),
+    ("portraits", &["data/portraits.json", "graphics/portraits/", crate::asset_files::NEW_PORTRAITS_FOLDER, crate::asset_files::PARTY_IMAGES_FOLDER]),
     ("progress", &["data/progress.json", "data/new_game.json"]),
     ("recruits", &["data/recruits.json"]),
     ("rules", &["data/rules.json"]),
     ("rumors", &["data/rumors.json"]),
     ("sounds", &["audio/samples/", "data/instruments.json"]),
-    ("sprites", &["data/sprites.json", "data/animations/", "graphics/sprites/", "graphics/menu_units/"]),
+    ("sprites", &["data/sprites.json", "data/animations/", "graphics/sprites/", "graphics/menu_units/", crate::asset_files::NEW_SPRITES_FOLDER]),
     ("status", &["data/status_rules.json", "graphics/status_signs/"]),
     ("texts", &["text/"]),
     ("unit_colors", &["data/palettes.json"]),
@@ -285,7 +293,7 @@ mod tests {
             assert!(ids.insert(namespace.id), "duplicate namespace {}", namespace.id);
         }
         assert_eq!(ids, BTreeSet::from([
-            "mod", "new-item", "new-character", "clan-capacity", "authored-recruit", "authored-speaker", "song", "sample", "effect", "instrument",
+            "mod", "new-item", "new-character", "clan-capacity", "authored-recruit", "authored-recruit-loadout", "authored-portrait", "authored-party-image", "authored-sprite", "authored-speaker", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
             "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
         ]));

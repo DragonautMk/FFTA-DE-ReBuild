@@ -116,6 +116,14 @@ in the party list, unit screen, battle and dialogue.
 - The lists in `metadata14` start with the entry of `strings/story_names`; byte `01` goes to unit `+05`
   and byte `02` to `+07`, the two jobs that the job getter `CBEC8` receives; byte `03` goes to `+08`.
 
+API 17 adds directory entries for named portraits. The kind-4 tile
+directory uses relative offsets, so original entries can continue to point
+to their existing streams after relocation. The pack extends the OBJ list
+directory and rebuilds all three palette books with the additional rows.
+The byte-sized palette selector leaves 91 rows after the 165 originals.
+The opening replay rendered image 103 with palette 165 through both the
+unit-backed and numeric portrait paths.
+
 ## Who uses each palette
 
 December 12, 2026. These facts name the palettes in the

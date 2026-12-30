@@ -35,6 +35,7 @@ fn sample() -> Portraits {
     let colors: [u16; COLORS] = std::array::from_fn(|i| i as u16);
     Portraits {
         directory: 0x1000,
+        tile_sources: vec![0x1100; COUNT],
         portraits,
         archives: [0x2000, 0x3000, 0x4000],
         palettes: std::array::from_fn(|_| vec![colors; 3]),

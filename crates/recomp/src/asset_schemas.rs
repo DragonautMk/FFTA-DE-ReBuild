@@ -158,6 +158,23 @@ fn new_character_schema(source: &[u8]) -> Value {
     let key = json!({ "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" });
     let choices = record_assets::CHARACTERS.choices(source).into_iter()
         .filter(|(name, _)| !matches!(*name, "name" | "name_entry"));
+    let mut fields = record_schema(choices);
+    let portrait = fields["properties"]["portrait"].take();
+    fields["properties"]["portrait"] = json!({"anyOf": [portrait, {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$"
+    }]});
+    fields["properties"]["party_image"] = json!({
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$"
+    });
+    for field in new_characters::SPRITE_FIELDS {
+        let stock = fields["properties"][field].take();
+        fields["properties"][field] = json!({"anyOf": [stock, {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$"
+        }]});
+    }
     json!({
         "type": "object",
         "properties": {
@@ -172,7 +189,7 @@ fn new_character_schema(source: &[u8]) -> Value {
                         "owner": key,
                         "template": { "type": "integer", "minimum": 2, "maximum": new_characters::FIRST - 1 },
                         "name": { "type": "string", "minLength": 1 },
-                        "fields": record_schema(choices),
+                        "fields": fields,
                     },
                     "required": ["key", "template", "name"],
                     "additionalProperties": false

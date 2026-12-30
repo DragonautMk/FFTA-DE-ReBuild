@@ -4,6 +4,13 @@ use crate::asset_pack::{Extension, Segment};
 use crate::ffta_rom;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[path = "metadata14_paging.rs"]
+mod paging;
+pub use paging::{PagedCharacter, PagedCharacters};
+pub(crate) use paging::{
+    install_workspace, serve_encounter_request, serve_guest_release, workspace_seed,
+    ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, PAGED_BYTES, PAGED_TABLE,
+};
 pub const ADDRESS_BIAS: u32 = 0x6e6f50;
 pub const SOURCE_OFFSET: u32 = 0x6e6f6c;
 pub const END_OFFSET: u32 = 0x6e7482;
@@ -44,18 +51,28 @@ const WIDE_NAME_LOOKUP: u32 = 0x0c_d430;
 pub(crate) const WIDE_NAME_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (WIDE_NAME_LOOKUP, 0x0c_cf9c..0x0c_d4d8);
 
-fn build_wide_name_lookup(extension: &mut Extension, segments: &mut Vec<Segment>) -> Result<(), String> {
+fn build_wide_name_lookup(extension: &mut Extension, segments: &mut Vec<Segment>, paged: bool) -> Result<(), String> {
     use super::{clan_save_assets::call, thumb_asm::{Asm, cond}};
     let mut code = Asm::default();
     let ordinary = code.label();
     let branch = code.label();
     code.ldrb(1, 3, 0); // descriptor character ID
-    code.cmp(1, LAST_BYTE_NAME_ID);
-    code.b_if(cond::LS, ordinary);
-    code.cmp(1, LAST_AUTHORED_ID);
-    code.b_if(cond::HI, ordinary);
-    code.copy(0, 1);
-    code.add(0, super::text_short::ENTRY_COUNT as u8 - FIRST_AUTHORED_ID);
+    if paged {
+        code.lsl(0, 1, 1);
+        code.ldr_word(2, paging::PAGED_NAMES);
+        code.add3(0, 0, 2);
+        code.ldrh(0, 0, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, ordinary);
+        code.sub(0, 1);
+    } else {
+        code.cmp(1, LAST_BYTE_NAME_ID);
+        code.b_if(cond::LS, ordinary);
+        code.cmp(1, LAST_AUTHORED_ID);
+        code.b_if(cond::HI, ordinary);
+        code.copy(0, 1);
+        code.add(0, super::text_short::ENTRY_COUNT as u8 - FIRST_AUTHORED_ID);
+    }
     // The usual name setter narrows its index to a byte. Use the same
     // story table and name-kind field, then rejoin before a template override.
     call(&mut code, branch, 0x0801_6649);
@@ -63,7 +80,7 @@ fn build_wide_name_lookup(extension: &mut Extension, segments: &mut Vec<Segment>
     code.mov(1, 131);
     code.lsl(1, 1, 1);
     code.add3(1, 7, 1);
-    code.mov(0, 1);
+    code.mov(0, 1); // Story name kind.
     code.strb(0, 1, 0);
     code.jump(1, 0x080c_d456);
     code.at(ordinary);
@@ -216,7 +233,7 @@ impl Metadata14 {
             bytes: address.to_vec(),
         }));
         if last > LAST_BYTE_NAME_ID {
-            build_wide_name_lookup(extension, &mut segments)?;
+            build_wide_name_lookup(extension, &mut segments, false)?;
         }
         Ok(segments)
     }

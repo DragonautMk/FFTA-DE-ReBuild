@@ -29,8 +29,37 @@ pub(super) fn check_api(manifest: &Manifest, edits: &asset_files::FolderEdits) -
     if edits.recruits.authored_references().next().is_some() {
         namespace_contract(manifest, "authored-recruit")?;
     }
+    if edits.recruits.lists.values().flat_map(|list| list.values()).any(|candidate| {
+        candidate.equipment.is_some() || (candidate.abilities.is_some()
+            && candidate.character.as_ref().is_some_and(|reference| reference.contains(':')))
+    }) {
+        namespace_contract(manifest, "authored-recruit-loadout")?;
+    }
     if event_assets::speaker_references(&edits.events).next().is_some() {
         namespace_contract(manifest, "authored-speaker")?;
+    }
+    if !edits.new_portraits.is_empty() || edits.new_characters.values().any(|entry| new_characters::portrait_reference(entry).is_some()) {
+        namespace_contract(manifest, "authored-portrait")?;
+    }
+    if !edits.party_images.is_empty() || edits.new_characters.values().any(|entry| entry.fields.contains_key("party_image")) {
+        namespace_contract(manifest, "authored-party-image")?;
+    }
+    if !edits.new_sprite_sheets.is_empty() || !edits.new_sprite_images.is_empty()
+        || edits.new_characters.values().any(|entry| new_characters::sprite_references(entry).next().is_some())
+    {
+        namespace_contract(manifest, "authored-sprite")?;
+    }
+    let prefix = format!("{}:", manifest.id);
+    if let Some(reference) = edits.new_sprite_sheets.keys().chain(edits.new_sprite_images.keys())
+        .find(|reference| !reference.starts_with(&prefix))
+    {
+        return Err(vec![format!("Sprite {reference:?} must be declared in its owning mod")]);
+    }
+    if let Some(reference) = edits.new_portraits.keys().find(|reference| !reference.starts_with(&prefix)) {
+        return Err(vec![format!("Portrait {reference:?} must be declared in its owning mod")]);
+    }
+    if let Some(reference) = edits.party_images.keys().find(|reference| !reference.starts_with(&prefix)) {
+        return Err(vec![format!("Party image {reference:?} must be declared in its owning mod")]);
     }
     Ok(())
 }
@@ -114,6 +143,22 @@ pub(super) fn inherit(
         .find(|(_, _, reference)| !active.contains(*reference))
     {
         return Err(vec![format!("{} command entry {}: speaker {reference:?} needs a selected mod-id:key definition from this mod or a required mod", event_assets::file_name(event), index + 1)]);
+    }
+    for layer in needed {
+        for (file, bytes) in contents[layer].iter().filter(|(file, _)| file.starts_with(asset_files::NEW_SPRITES_FOLDER)) {
+            asset_files::read_new_sprite(edits, file, bytes, true).map_err(|error| vec![format!("{file}: {error}")])?;
+        }
+        for (folder, images, decode) in [
+            (asset_files::NEW_PORTRAITS_FOLDER, &mut edits.new_portraits, crate::asset_images::decode as fn(&[u8]) -> _),
+            (asset_files::PARTY_IMAGES_FOLDER, &mut edits.party_images, crate::asset_images::decode_party),
+        ] {
+            for (file, bytes) in contents[layer].iter().filter(|(file, _)| file.starts_with(folder)) {
+                let reference = asset_files::named_image_reference(file, folder).map_err(|error| vec![format!("{file}: {error}")])?;
+                if let std::collections::btree_map::Entry::Vacant(slot) = images.entry(reference) {
+                    slot.insert(decode(bytes).map_err(|error| vec![format!("{file}: {error}")])?);
+                }
+            }
+        }
     }
     edits.new_characters = scoped;
     Ok(allowed)

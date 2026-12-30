@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-30",
+  "slug": "party-member-counter",
+  "title": "Show member count and capacity in expanded Party",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Show occupied clan slots and the configured capacity inside the moving Party command bar in 27- and 50-member profiles."
+  ],
+  "validation": [
+    "Managed party-header-ui-uyvojrk7 PASS, three tests. Compared rendered Party frames with the stock and expansion baseline. At entry, pixel changes for the expanded profiles are confined to the counter. Verified 24/27, 27/27 and 50/50, then 26/27 and 49/50 after dismissal with the command bar at the bottom. The counter disappears on the world map.",
+    "A rebuilt mod pack passed the Party image upload and refresh regression for the 24-, 27- and 50-member layouts."
+  ],
+  "limitations": [
+    "The visual check used the EUR interpreter on Linux, one world-map fixture and the default palette. Native Windows and alternate UI skins were not exercised."
+  ],
+  "files": [
+    "crates/gba-core/src/ffta_party.rs",
+    "crates/gba-core/src/lib.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/modding.md"]
+}

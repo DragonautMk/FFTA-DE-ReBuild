@@ -32342,3 +32342,73 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Verified criteria: 160 linked EUR slots, slot 254 after mission recruitment, portrait, locale rebinding and owned cartridge and snapshot persistence.
 - Evidence: character-wide-pool-fb1paigs PASS, 21 tests; docs/changes/2026-12-29-wide-character-runtime-pool.json.
 - Limits: Linux EUR only; campaign paging, Windows and catalog publication are open.
+
+### ISSUE-6-RECRUIT-LOADOUTS
+
+- Outcome: completed
+- Verified criteria: API 16 candidate loadouts reach the EUR unit constructor.
+- Evidence: issue6-recruit-loadout-qsh66eb_ PASS; docs/changes/2026-12-30-authored-recruit-loadouts.json.
+- Limits: Linux EUR only; Windows and publication are open.
+
+### ISSUE-6-CHARACTER-SAVE-IMPORT
+
+- Outcome: completed
+- Verified criteria: explicit stock and owned import into an empty character save slot; source preserved and unowned mod IDs refused.
+- Evidence: issue6-character-save-import-zswrbe9n PASS, 13 tests; docs/changes/2026-12-30-import-character-profile-save.json.
+- Limits: Linux EUR backend; interactive launch and Windows are open.
+
+### ISSUE-6-NAMED-PORTRAITS
+
+- Outcome: completed
+- Verified criteria: named portrait library dependency, independent palette and portrait rendered in both EUR opening dialogue paths.
+- Evidence: issue6-named-portrait-4ebfbnrw and issue6-portrait-color-if7sopnf PASS; docs/changes/2026-12-30-named-character-portraits.json.
+- Limits: Linux EUR only; Party pictures, Windows and publication are open.
+
+### ISSUE-6-PARTY-IMAGES
+
+- Outcome: completed
+- Verified criteria: API 18 named image compilation, full upload and single icon refresh in EUR Party for 24, 27 and 50 members.
+- Evidence: issue6-party-image-skny6cqe PASS; docs/changes/2026-12-30-authored-party-images.json.
+- Limits: Linux EUR only; Windows and publication are open.
+
+### ISSUE-6-NAMED-SPRITE-READERS
+
+- Outcome: completed the API 19 compiler and EUR table-reader slice.
+- Evidence: managed issue6-named-sprites-vg_o3z1h PASS (five tests); staged catalog (17 tests). [Change record](../changes/2026-12-30-named-character-sprite-sheets.json).
+- Scope: ordinary combat, the alternate sprite in water, job changes, Windows and the 9,999 campaign slots remain open in the parent work.
+
+### CHAR-LIVE-EXPIRY
+
+- Outcome: completed the controlled EUR Giza Plains guest identity trace.
+- Evidence: eib12b_z PASS, two replays. The tagged guest clears at the fill from 08128218, with the clan identity retained. [Change record](../changes/2026-12-30-character-slot-lifetime-at-battle-return.json).
+- Scope: another encounter, event and retry/restore paths, actual reassignment and 9,999 campaign characters remain open.
+
+### CHAR-LIVE-REBIND
+
+- Outcome: completed controlled reuse at the original second encounter constructor.
+- Evidence: 5x4q5sex PASS, two replays. Encounter 69 reuses guest ID 96 with a different story name and retains the entire clan record. The original overlay is required for the suspended first encounter. [Change record](../changes/2026-12-30-character-slot-second-encounter.json).
+- Scope: automatic selection, full second scene, single-pack restore and cartridge save remain open.
+
+### CHAR-LIVE-PAGED-TABLE
+
+- Outcome: completed one-pack writable metadata and snapshot binding proof.
+- Evidence: 42184hdq and 9pnx200c PASS. The released byte slot 96 binds logical ID 10093 with the full story-name index 10105. Both binding snapshots load in the same pack and live clan/guest replacements are refused. [Change record](../changes/2026-12-30-paged-character-table.json).
+- Scope: compiler and dispatcher integration, cartridge persistence, full scenes and Windows remain open.
+
+### PARTY-HEADER-UI
+
+- Outcome: completed the EUR expanded Party count and capacity display.
+- Evidence: uyvojrk7 PASS, three tests. Frame comparisons cover both command-bar positions, dismissal and exit. [Change record](../changes/2026-12-30-party-member-counter.json).
+- Scope: Linux interpreter and default palette. Windows and alternate UI skins were not exercised.
+
+### PARTY-MEMBER-POSITION
+
+- Outcome: completed the selected member ordinal display in expanded EUR Party.
+- Evidence: r1twcyrz PASS, three tests. Checked first and last positions and the display after dismissal. [Change record](../changes/2026-12-30-party-selected-member-position.json).
+- Scope: Linux EUR interpreter and default command-bar graphics.
+
+### CHAR-LIVE-ENCOUNTER
+
+- Outcome: completed controlled encounter constructor and cleanup validation.
+- Evidence: ywpxzi_0 PASS, two Linux EUR replays. After Giza cleanup, encounter 69 selects slot 96 for logical ID 10093 and restores both snapshots. [Change record](../changes/2026-12-30-paged-encounter-dispatch.json).
+- Scope: compiler integration, other encounter readers, cartridge persistence, full second scene and Windows remain open.

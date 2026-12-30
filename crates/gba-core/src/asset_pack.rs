@@ -2,7 +2,7 @@
 //! serves ahead of the decoded dataset and the cartridge image. Layout and rules:
 //! docs/asset_pack.md.
 use crate::ffta_units::CLAN_SLOTS;
-use crate::rom_data::{clan_fifty_save, clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
+use crate::rom_data::{clan_fifty_save, clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}, metadata14};
 use sha2::{Digest, Sha256};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -429,9 +429,11 @@ impl AssetPack {
         let interpreted = INTERPRETED.into_iter()
             .chain(crate::rom_data::text_assets::STORY_NAME_SEARCHES)
             .chain([crate::rom_data::metadata14::WIDE_NAME_CODE_CHANGE])
+            .chain(crate::rom_data::metadata14::ENCOUNTER_CODE_CHANGES)
             .chain(crate::rom_data::clan_save_assets::CODE_CHANGES)
             .chain(crate::rom_data::clan_fifty_hooks::CODE_CHANGES)
             .chain(crate::rom_data::clan_roster_assets::CODE_CHANGES)
+            .chain([crate::rom_data::clan_roster_assets::PARTY_IMAGE_CODE_CHANGE])
             .chain([crate::rom_data::recruit_assets::AUTHORED_CODE_CHANGE])
             .chain([crate::rom_data::event_assets::AUTHORED_SPEAKER_CODE_CHANGE])
             .chain(crate::rom_data::race_assets::CODE_CHANGES)
@@ -557,6 +559,15 @@ impl crate::MemMap {
                 return Err("This ROM leaves no room for relocated assets".into());
             }
         }
+        let paged = crate::rom_data::clan_save_assets::has_character_workspace(self.ewram.len());
+        if paged && self.asset_pack.as_ref().map(|pack| pack.content_sha256) != pack.as_ref().map(|pack| pack.content_sha256) {
+            return Err("Restart the game to change a paged character asset pack".into());
+        }
+        let seed = if paged {
+            None
+        } else {
+            pack.as_ref().map(|pack| metadata14::workspace_seed(pack, &self.rom)).transpose()?.flatten()
+        };
         let capacity = pack.as_ref().map_or(CLAN_SLOTS, |pack| pack.clan_capacity());
         let previous = self.clan_capacity();
         if capacity != previous {
@@ -568,6 +579,9 @@ impl crate::MemMap {
                 CLAN_CAPACITY => crate::rom_data::clan_save_assets::prepare_workspace(self)?,
                 _ => self.ewram.truncate(crate::mem::STOCK_EWRAM_BYTES),
             }
+        }
+        if let Some(seed) = seed {
+            metadata14::install_workspace(self, &seed);
         }
         self.asset_pack = pack;
         Ok(())

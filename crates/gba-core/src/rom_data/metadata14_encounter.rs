@@ -1,0 +1,201 @@
+//! EUR encounter constructor and cleanup for paged authored guests.
+use super::*;
+use crate::asset_pack::{EXTENSION_START, GUEST_END};
+use crate::rom_data::{
+    clan_roster_assets::redirect, clan_save_assets::call,
+    encounter_unit_templates, thumb_asm::{cond, Asm},
+};
+
+const ROM: u32 = 0x0800_0000;
+const DESCRIPTOR: u32 = PAGED_END;
+pub(crate) const ENCOUNTER_REQUEST: u32 = DESCRIPTOR + 4;
+pub(crate) const ENCOUNTER_RELEASE: u32 = DESCRIPTOR + 8;
+const SCRATCH: u32 = DESCRIPTOR + 12;
+pub(super) const WORK_BYTES: usize = 12 + encounter_unit_templates::RECORD_BYTES;
+const REQUEST_MAGIC: &[u8; 8] = b"FFTAENCT";
+const HEADER_BYTES: u32 = 20;
+const ENTRY_BYTES: u32 = 8;
+const CONSTRUCTOR: u32 = 0x129238;
+const CLEAR_GUEST: u32 = 0x128210;
+pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 2] = [
+    (CONSTRUCTOR, 0x1291f8..0x129282),
+    (CLEAR_GUEST, 0x12816c..0x12822e),
+];
+
+impl PagedCharacters {
+    /// Link the guest descriptors used by the EUR encounter constructor.
+    /// An unlisted pointer takes the original constructor path.
+    pub fn build_encounter_dispatch(
+        &self, descriptors: &BTreeMap<u32, u16>, extension: &mut Extension, segments: &mut Vec<Segment>,
+    ) -> Result<(), String> {
+        if descriptors.is_empty() {
+            return Ok(());
+        }
+        let mut bytes = REQUEST_MAGIC.to_vec();
+        bytes.extend(self.catalog.to_le_bytes());
+        bytes.extend(u32::from(self.last).to_le_bytes());
+        bytes.extend(u32::try_from(descriptors.len()).map_err(|_| "Too many paged descriptors")?.to_le_bytes());
+        for (&pointer, &id) in descriptors {
+            if !valid_descriptor(pointer) || !(FIRST_LOGICAL_ID..=self.last).contains(&id) {
+                return Err("Invalid paged encounter descriptor or logical ID".into());
+            }
+            bytes.extend(pointer.to_le_bytes());
+            bytes.extend(u32::from(id).to_le_bytes());
+        }
+        let registry = extension.add(segments, bytes)?;
+
+        let mut construct = Asm::default();
+        let original = construct.label();
+        let done = construct.label();
+        let branch = construct.label();
+        // The original loop has selected the destination in r4 and set r0.
+        construct.ldr_word(2, DESCRIPTOR);
+        construct.str(1, 2, 0);
+        construct.ldr_word(3, registry);
+        construct.str(3, 2, 4);
+        construct.ldr(3, 2, 0);
+        construct.cmp(3, 0);
+        construct.b_if(cond::EQ, original);
+        construct.copy(1, 3);
+        construct.add(3, 1); // The failure sentinel is FFFFFFFF.
+        construct.b_if(cond::EQ, done);
+        construct.at(original);
+        construct.mov(2, 0);
+        call(&mut construct, branch, 0x080c_cf9d);
+        construct.at(done);
+        construct.ldrb(0, 4, 4);
+        construct.jump(2, 0x0812_9240);
+        construct.at(branch);
+        construct.bx(3);
+        redirect(segments, extension, CONSTRUCTOR, 2, construct)?;
+
+        let mut clear = Asm::default();
+        let branch = clear.label();
+        // The empty-slot branch rejoins at 0812821C, so keep that
+        // continuation intact and replace only the fill argument setup.
+        clear.ldr(2, 0, 0);
+        clear.copy(0, 4);
+        clear.mov(1, 132);
+        clear.lsl(1, 1, 1);
+        clear.ldrb(3, 4, 4);
+        clear.code(0xb408); // Preserve the ID across the original fill.
+        call(&mut clear, branch, 0x0814_5c11);
+        clear.code(0xbc02); // pop {r1}
+        clear.ldr_word(2, DESCRIPTOR);
+        clear.str(4, 2, 0);
+        clear.str(1, 2, 8);
+        clear.jump(3, 0x0812_821c);
+        clear.at(branch);
+        clear.bx(3);
+        redirect(segments, extension, CLEAR_GUEST, 3, clear)
+    }
+
+    fn select_encounter_slot(&self, bus: &mut MemMap, id: u16) -> Result<u8, String> {
+        let slots = FIRST_AUTHORED_ID..=LAST_AUTHORED_ID;
+        if let Some(slot) = slots.clone().find(|&slot| self.binding(bus, slot) == Some(id)) {
+            self.bind_released(bus, slot, id)?;
+            return Ok(slot);
+        }
+        let occupied = live_slots(bus);
+        let mut unused = None;
+        let mut released = None;
+        for slot in slots.filter(|&slot| !occupied[usize::from(slot)]) {
+            let current = bus.read16(PAGED_IDS + u32::from(slot) * 2);
+            if current & RELEASED != 0 {
+                released = Some(slot);
+                break;
+            }
+            if current == 0 && unused.is_none() {
+                unused = Some(slot);
+            }
+        }
+        let slot = released.or(unused).ok_or("No free character slot for the encounter")?;
+        self.bind_released(bus, slot, id)?;
+        Ok(slot)
+    }
+}
+
+fn valid_descriptor(pointer: u32) -> bool {
+    (ROM..=ROM + GUEST_END - encounter_unit_templates::RECORD_BYTES as u32).contains(&pointer)
+}
+
+fn lookup(pack: &AssetPack, registry: u32, descriptor: u32) -> Result<Option<(PagedCharacters, u16)>, String> {
+    let word = |at: u32| -> Result<u32, String> {
+        let mut bytes = [0; 4];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = pack.byte(at as usize + i).ok_or("Incomplete encounter registry")?;
+        }
+        Ok(u32::from_le_bytes(bytes))
+    };
+    if !(EXTENSION_START..=GUEST_END - HEADER_BYTES).contains(&registry)
+        || !REQUEST_MAGIC.iter().enumerate().all(|(i, &byte)| pack.byte(registry as usize + i) == Some(byte))
+    {
+        return Err("Invalid encounter registry".into());
+    }
+    let catalog = word(registry + 8)?;
+    let last = u16::try_from(word(registry + 12)?).ok().filter(|id| (FIRST_LOGICAL_ID..=LAST_LOGICAL_ID).contains(id))
+        .ok_or("Invalid encounter catalog extent")?;
+    let table = registry + HEADER_BYTES;
+    let mut high = word(registry + 16)?;
+    if high > (GUEST_END - table) / ENTRY_BYTES {
+        return Err("Invalid encounter registry extent".into());
+    }
+    let mut low = 0;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        let at = table + middle * ENTRY_BYTES;
+        match word(at)?.cmp(&descriptor) {
+            std::cmp::Ordering::Less => low = middle + 1,
+            std::cmp::Ordering::Greater => high = middle,
+            std::cmp::Ordering::Equal => {
+                let id = u16::try_from(word(at + 4)?).map_err(|_| "Invalid encounter character ID")?;
+                return Ok(Some((PagedCharacters { catalog, last }, id)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn serve_encounter_request(bus: &mut MemMap, registry: u32) {
+    let descriptor = bus.read32(DESCRIPTOR);
+    let response = (|| {
+        let pack = bus.asset_pack().ok_or("Missing paged encounter asset pack")?;
+        let Some((table, id)) = lookup(pack, registry, descriptor)? else { return Ok(0) };
+        if !valid_descriptor(descriptor) {
+            return Err("Invalid paged encounter descriptor".into());
+        }
+        let slot = table.select_encounter_slot(bus, id)?;
+        let mut bytes = std::array::from_fn::<_, { encounter_unit_templates::RECORD_BYTES }, _>(|i| {
+            bus.read8(descriptor + i as u32)
+        });
+        bytes[0] = slot;
+        for (i, byte) in bytes.into_iter().enumerate() {
+            bus.write8(SCRATCH + i as u32, byte);
+        }
+        Ok::<u32, String>(SCRATCH)
+    })();
+    bus.write32(DESCRIPTOR, response.unwrap_or_else(|error| {
+        eprintln!("Cannot construct a paged encounter character: {error}");
+        u32::MAX
+    }));
+}
+
+pub(crate) fn serve_guest_release(bus: &mut MemMap, value: u32) {
+    let Ok(slot) = u8::try_from(value) else { return };
+    if !(FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(&slot) {
+        return;
+    }
+    let unit = bus.read32(DESCRIPTOR);
+    if !(OTHER_UNITS..OTHER_UNITS + OTHER_SLOTS * SLOT_STRIDE).contains(&unit)
+        || (unit - OTHER_UNITS) % SLOT_STRIDE != 0
+        || bus.read8(unit + 4) != 0
+        || live_slots(bus)[usize::from(slot)]
+    {
+        return;
+    }
+    let address = PAGED_IDS + u32::from(slot) * 2;
+    let id = bus.read16(address);
+    if id != 0 {
+        bus.write16(address, id | RELEASED);
+    }
+}

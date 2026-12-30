@@ -282,6 +282,8 @@ pub struct MemMap {
     /// screen row j - extra_y(). Allocated for the maximum size.
     pub wide_framebuffer: Vec<u16>,
     #[serde(skip)]
+    pub(crate) party_count: Option<crate::ffta_party::Count>,
+    #[serde(skip)]
     pub(crate) zoom_scratch: Vec<u16>,
     /// Tiles and effects of the zoom rows that the parallel lanes draw, with HD packs.
     #[serde(skip)]
@@ -504,6 +506,7 @@ impl MemMap {
             frames: 0,
             framebuffer: vec![0; VISIBLE_WIDTH * VISIBLE_SCANLINES as usize],
             wide_framebuffer: vec![0; MAX_RENDER_WIDTH * MAX_RENDER_HEIGHT],
+            party_count: None,
             zoom_scratch: Vec::new(),
             zoom_hd_scratch: Vec::new(),
             hd_sources: Vec::new(),
@@ -918,6 +921,7 @@ impl MemMap {
                 }
                 if line == VISIBLE_SCANLINES {
                     crate::ppu::render_ffta_zoom_rows(self);
+                    crate::ffta_party::draw(self);
                     self.frame_ready = true;
                     self.frames += 1;
                     if self.frames % 30 == 0 {
@@ -1586,13 +1590,20 @@ impl MemMap {
 
     #[inline]
     pub(crate) fn clan_workspace_at(&self, address: u32) -> bool {
+        self.workspace_bank_at(address)
+            && address < crate::rom_data::metadata14::PAGED_TABLE
+            && clan_save_assets::workspace_offset(address, self.ewram.len()).is_some()
+    }
+
+    #[inline]
+    fn workspace_bank_at(&self, address: u32) -> bool {
         address >> 18 == clan_save_assets::ROSTER_ALIAS >> 18
             && self.ewram.len() > STOCK_EWRAM_BYTES
     }
 
     #[inline]
     fn ewram_byte_offset(&self, address: u32) -> usize {
-        if self.clan_workspace_at(address) {
+        if self.workspace_bank_at(address) {
             if let Some(offset) = clan_save_assets::workspace_offset(address, self.ewram.len()) {
                 return offset;
             }
@@ -1602,7 +1613,7 @@ impl MemMap {
 
     #[inline]
     pub(crate) fn ewram_offset(&self, address: u32, length: usize) -> Option<usize> {
-        if self.clan_workspace_at(address) {
+        if self.workspace_bank_at(address) {
             let first = self.ewram_byte_offset(address);
             let distance = u32::try_from(length.saturating_sub(1)).ok()?;
             let end = address.checked_add(distance)?;
@@ -2014,6 +2025,10 @@ impl Bus for MemMap {
         let a = addr & !1;
         match a >> 24 {
             0x02 => {
+                if a == crate::ffta_party::COUNTER_REQUEST && self.clan_workspace_at(clan_save_assets::OVERFLOW) {
+                    crate::ffta_party::update(self, value);
+                    return;
+                }
                 if let Some(off) = self.ewram_offset(a, 4) {
                     self.ewram[off..off + 4].copy_from_slice(&value.to_le_bytes());
                     self.hd_sprite_uploads.clear_staged(off, 4);
@@ -2022,6 +2037,17 @@ impl Bus for MemMap {
                     }
                     if a == clan_save_assets::FIFTY_PARTY_UPLOAD && off >= STOCK_EWRAM_BYTES {
                         crate::rom_data::clan_roster_assets::upload_party_icon(self, value);
+                    }
+                    if off >= STOCK_EWRAM_BYTES {
+                        match a {
+                            crate::rom_data::metadata14::ENCOUNTER_REQUEST => {
+                                crate::rom_data::metadata14::serve_encounter_request(self, value);
+                            }
+                            crate::rom_data::metadata14::ENCOUNTER_RELEASE => {
+                                crate::rom_data::metadata14::serve_guest_release(self, value);
+                            }
+                            _ => {}
+                        }
                     }
                     return;
                 }

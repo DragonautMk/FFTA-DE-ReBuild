@@ -37,6 +37,14 @@ fn worn() -> impl Iterator<Item = (usize, &'static str)> {
     TYPES.into_iter().enumerate().filter(|(_, name)| ![BY_RACE, NOT_WORN].contains(name))
 }
 
+/// Weapon attack action numbers for the effective equipment set.
+pub fn required_weapon_actions(masks: &Masks, edits: &Equipment, set: usize) -> Vec<String> {
+    let Some(word) = masks.words.get(set).filter(|_| set != 0) else { return Vec::new() };
+    let edited = edits.sets.get(&format!("{set:02}"));
+    worn().filter(|(bit, name)| edited.and_then(|set| set.types.get(*name)).copied().unwrap_or(word >> bit & 1 != 0))
+        .flat_map(|(_, name)| attack_actions(name)).collect()
+}
+
 pub fn export(masks: &Masks, jobs: impl Fn(usize) -> String) -> Result<Equipment, String> {
     masks.validate()?;
     let set = |at: usize| {

@@ -1361,7 +1361,17 @@ fn qualified_recruit_joins_after_a_mission_replay() {
     let enabled = fs::read_to_string(&manifest).unwrap().replace("api = 12", "api = 13");
     fs::write(&manifest, &enabled).unwrap();
     assert!(compile_test().unwrap_err().contains("API 15 enables the widened pool"));
-    fs::write(manifest, enabled.replace("api = 13", "api = 15")).unwrap();
+    let enabled = enabled.replace("api = 13", "api = 15");
+    fs::write(&manifest, &enabled).unwrap();
+    let row = &dataset.records[3][2 * 14..3 * 14];
+    let ability_row = dataset.ability_lists.row(dataset.ability_lists.race(row[1]), row[2], "First Aid", None).unwrap();
+    let recruits = folder.path().join("data/recruits.json");
+    let mut loadout: Value = serde_json::from_str(AUTHORED_RECRUIT).unwrap();
+    loadout["lists"]["quin"]["01"]["equipment"] = serde_json::json!([1, 0, 0, 0, 0]);
+    loadout["lists"]["quin"]["01"]["abilities"] = serde_json::json!(["First Aid"]);
+    fs::write(recruits, serde_json::to_vec(&loadout).unwrap()).unwrap();
+    assert!(check_new(folder.path()).err().unwrap().contains("needs mod API 16"));
+    fs::write(manifest, enabled.replace("api = 15", "api = 16")).unwrap();
     let compiled = compile_test().unwrap();
     let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
     assert_eq!(pack.character_owners().unwrap()[&254].key, "aster");
@@ -1397,6 +1407,8 @@ fn qualified_recruit_joins_after_a_mission_replay() {
     assert_eq!(machine.bus.read16(returning + 0x16), 0);
     let name = machine.bus.read32(unit);
     assert!(name >= 0x0900_0000, "the recruit must receive the relocated name");
+    assert!((0..5).any(|slot| machine.bus.read16(unit + 0x2a + 2 * slot) == 1));
+    assert_ne!(machine.bus.read8(unit + 0x40 + ability_row as u32) & 0x80, 0);
 }
 
 #[test]

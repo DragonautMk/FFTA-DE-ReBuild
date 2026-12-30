@@ -14,6 +14,8 @@ pub const SCHEMA: &str = "ffta-portraits-1";
 pub const WIDTH: usize = 64;
 pub const HEIGHT: usize = 104;
 pub const COUNT: usize = 103;
+pub const PALETTE_COUNT: usize = 165;
+pub const ADDITIONAL_COUNT: usize = 256 - PALETTE_COUNT;
 /// Color 0 is transparent and the game fills the other 47.
 const COLORS: usize = 48;
 /// Portrait pixels select colors from here on in the 256-color sprite palette.
@@ -26,6 +28,8 @@ const TILE_BYTES: usize = 64;
 const GUEST_ROM: u32 = 0x0800_0000;
 /// Literals with the address of the piece-list directory.
 const LIST_LITERALS: [u32; 2] = [0xcf378, 0xcf3ac];
+const TILE_LITERALS: [u32; 4] = [0xcf258, 0xcf294, 0xcf2bc, 0xcf300];
+const PALETTE_LITERALS: [u32; 3] = [0xcf354, 0xcf340, 0xcf330];
 /// Piece sizes in tiles, by shape and size code.
 const SIZES: [[(usize, usize); 4]; 3] = [
     [(1, 1), (2, 2), (4, 4), (8, 8)],
@@ -141,6 +145,7 @@ impl Portrait {
 
 pub struct Portraits {
     directory: u32,
+    tile_sources: Vec<u32>,
     portraits: Vec<Portrait>,
     /// By color mode, then palette: the address of the palette's entry and its colors.
     archives: [u32; 3],
@@ -214,6 +219,7 @@ impl Portraits {
         }
         let count = palettes[0].len();
         if portraits.len() != COUNT
+            || count != PALETTE_COUNT
             || palettes.iter().any(|book| book.len() != count)
             || portraits.iter().flat_map(|p| &p.palettes).any(|&p| p >= count)
         {
@@ -221,6 +227,7 @@ impl Portraits {
         }
         Ok(Self {
             directory: archive.source_offset,
+            tile_sources: archive.banks.iter().map(|bank| bank.source_offset).collect(),
             portraits,
             archives: std::array::from_fn(|i| books[i].source_offset),
             palettes,
@@ -273,9 +280,23 @@ impl Portraits {
         details: &Details,
         out: &mut Extension,
     ) -> Result<Vec<Segment>, Vec<String>> {
+        self.build_with_additions(images, details, &[], out)
+    }
+
+    pub fn build_with_additions(
+        &self,
+        images: &Images,
+        details: &Details,
+        added: &[(&str, &Image)],
+        out: &mut Extension,
+    ) -> Result<Vec<Segment>, Vec<String>> {
+        if added.len() > ADDITIONAL_COUNT {
+            return Err(vec![format!("A profile can add at most {ADDITIONAL_COUNT} portraits")]);
+        }
         let (mut segments, mut errors) = (Vec::new(), Vec::new());
         let mut palettes = self.palettes.clone();
         let mut lists = BTreeMap::new();
+        let mut tile_sources = self.tile_sources.clone();
         for (&id, image) in images {
             let result = self.build_image(id, image, &mut palettes).and_then(|(pixels, pieces)| {
                 let portrait = &self.portraits[id];
@@ -287,7 +308,10 @@ impl Portraits {
                     tiles.iter().map(|&v| if v == 0 { 0 } else { v + FIRST_COLOR }).collect();
                 let moved = out.add(&mut segments, compress(&tiles))?;
                 let entry = self.directory + 4;
-                segments.push(word(entry + id as u32 * 4, moved - entry));
+                if added.is_empty() {
+                    segments.push(word(entry + id as u32 * 4, moved - entry));
+                }
+                tile_sources[id] = moved;
                 if pieces != portrait.pieces {
                     lists.insert(id, list(&pieces));
                 }
@@ -297,11 +321,40 @@ impl Portraits {
                 errors.push(format!("{}: {error}", image_name(id)));
             }
         }
-        if let Err(error) = self.move_lists(&lists, out, &mut segments) {
-            errors.push(format!("graphics/portraits: {error}"));
-        }
         self.check_usage(details, &mut errors);
         self.edit_palettes(details, &mut palettes, &mut errors);
+        for &(name, image) in added {
+            let result = encode_added(image).and_then(|(tiles, pieces, palette)| {
+                let offset = out.add(&mut segments, compress(&tiles))?;
+                lists.insert(tile_sources.len(), list(&pieces));
+                tile_sources.push(offset);
+                for book in &mut palettes {
+                    book.push(palette);
+                }
+                Ok(())
+            });
+            if let Err(error) = result {
+                errors.push(format!("Portrait {name}: {error}"));
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        self.move_lists(&lists, tile_sources.len(), out, &mut segments)
+            .map_err(|error| vec![format!("graphics/portraits: {error}")])?;
+        if !added.is_empty() {
+            let base = out.next() + 4;
+            let mut directory = vec![4, 0];
+            directory.extend((tile_sources.len() as u16).to_le_bytes());
+            directory.extend(tile_sources.into_iter().flat_map(|source| source.wrapping_sub(base).to_le_bytes()));
+            let moved = out.add(&mut segments, directory).map_err(|error| vec![error])?;
+            segments.extend(TILE_LITERALS.map(|literal| word(literal, GUEST_ROM + moved)));
+            for (book, literal) in palettes.iter().zip(PALETTE_LITERALS) {
+                let moved = out.add(&mut segments, pack_palette_book(book)).map_err(|error| vec![error])?;
+                segments.push(word(literal, GUEST_ROM + moved));
+            }
+            return Ok(segments);
+        }
         for (mode, book) in palettes.iter().enumerate() {
             for (id, colors) in book.iter().enumerate().filter(|(id, c)| **c != self.palettes[mode][*id]) {
                 // One run of literal bytes; the archive's offsets are big-endian.
@@ -432,6 +485,7 @@ impl Portraits {
     fn move_lists(
         &self,
         changed: &BTreeMap<usize, Vec<u8>>,
+        count: usize,
         out: &mut Extension,
         segments: &mut Vec<Segment>,
     ) -> Result<(), String> {
@@ -439,17 +493,62 @@ impl Portraits {
             return Ok(());
         }
         let mut bytes = vec![4, 0];
-        bytes.extend((COUNT as u16).to_le_bytes());
+        bytes.extend((count as u16).to_le_bytes());
         let mut body: Vec<u8> = Vec::new();
-        for (id, portrait) in self.portraits.iter().enumerate() {
-            bytes.extend(((COUNT * 4 + body.len()) as u32).to_le_bytes());
-            body.extend(changed.get(&id).unwrap_or(&portrait.list));
+        for id in 0..count {
+            bytes.extend(((count * 4 + body.len()) as u32).to_le_bytes());
+            let pieces = changed.get(&id).or_else(|| self.portraits.get(id).map(|p| &p.list))
+                .ok_or("Missing portrait piece list")?;
+            body.extend(pieces);
         }
         bytes.extend(body);
         let moved = out.add(segments, bytes)?;
         segments.extend(LIST_LITERALS.map(|literal| word(literal, GUEST_ROM + moved)));
         Ok(())
     }
+}
+
+fn pack_palette_book(book: &[[u16; COLORS]]) -> Vec<u8> {
+    let start = 8 + book.len() * 4;
+    let size = 1 + COLORS * 2;
+    let mut bytes = vec![0x41, 0x37];
+    bytes.extend((book.len() as u16).to_be_bytes());
+    bytes.extend(((start + book.len() * size) as u32).to_be_bytes());
+    for row in 0..book.len() {
+        bytes.extend(((start + row * size) as u32).to_be_bytes());
+    }
+    for palette in book {
+        bytes.push(0x80 | (COLORS * 2 - 1) as u8);
+        bytes.extend(palette.iter().flat_map(|color| color.to_le_bytes()));
+    }
+    bytes.extend([0, 5, 0, (COLORS * 2) as u8]);
+    bytes
+}
+
+fn encode_added(image: &Image) -> Result<(Vec<u8>, Vec<Piece>, [u16; COLORS]), String> {
+    if (image.width, image.height) != (WIDTH, HEIGHT) || image.pixels.len() != WIDTH * HEIGHT {
+        return Err(format!("Expected a {WIDTH}x{HEIGHT} portrait"));
+    }
+    let mut palette = [0; COLORS];
+    let mut entries = BTreeMap::new();
+    let mut pixels = Vec::with_capacity(image.pixels.len());
+    for &pixel in &image.pixels {
+        if pixel == 0 {
+            pixels.push(0);
+            continue;
+        }
+        let color = palette_assets::nearest(*image.colors.get(usize::from(pixel)).ok_or("A pixel has no color")?);
+        let next = entries.len() + 1;
+        let index = *entries.entry(color).or_insert(next);
+        *palette.get_mut(index).ok_or("A portrait can use at most 47 visible colors")? = color;
+        pixels.push(index as u8);
+    }
+    let pieces = cut(&pixels)?;
+    let tiles = pieces.iter().flat_map(|piece| piece.pixels()).map(|at| {
+        let pixel = pixels[at];
+        if pixel == 0 { 0 } else { pixel + FIRST_COLOR }
+    }).collect();
+    Ok((tiles, pieces, palette))
 }
 
 pub fn image_name(id: usize) -> String {

@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-LIVE-POOL partial; user wants playable additions.
-- Last verified result: API 15 supports 160 live EUR slots, fb1paigs PASS.
-- Remaining work: campaign slot reuse, stable save identities, Windows and catalog release.
-- Errors or blockers: guest ID is one byte; Terra xhigh unconfirmed.
-- Next action: prove battle slot lifetime and reload before reusing temporary slots.
-- References: CHARACTER_RACE_EXPANSION_TODO.md; CHAR-SAVE-FIFTY-RELEASE remains partial.
+- Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
+- Last verified result: ywpxzi_0 PASS. Automatic constructor reused slot 96 for logical ID 10093.
+- Remaining work: compiler and other encounter paths, recruits, events, cartridge persistence, sprite combat and Windows.
+- Errors or blockers: current compiler still links up to 160 character slots.
+- Next action: emit the descriptor registry from authored battle rows and preserve pinned legacy slots.
+- References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.

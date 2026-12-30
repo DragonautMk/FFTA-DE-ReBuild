@@ -5,7 +5,7 @@ use crate::ffta_units::{CLAN_SLOTS, SLOT_STRIDE as UNIT_BYTES};
 use crate::machine::Machine;
 use crate::rom_data::{
     clan_fifty_save,
-    clan_save_assets::{CLAN_CAPACITY, FIFTY_LOADED, NEXT_CLAN_CAPACITY, OVERFLOW},
+    clan_save_assets::{self, CLAN_CAPACITY, FIFTY_LOADED, NEXT_CLAN_CAPACITY, OVERFLOW},
 };
 use crate::rom_data::items::{RECORD_BYTES, SOURCE_OFFSET};
 use crate::rom_data::new_item_assets::{NUMBERS, SHOP_KINDS_LAST, TABLE_WORDS};
@@ -25,6 +25,66 @@ const OFFER_COUNT: u32 = 64;
 const REWARDS: u32 = 0x08;
 const BATTLE_UNITS: u32 = 0x2fc4;
 const BATTLE_UNIT_COUNT: u32 = (0x3ca8 - BATTLE_UNITS) / UNIT_BYTES;
+
+/// Inspect each loadable EUR cartridge slot before admitting a stock save
+/// into a character mod profile. Read the logical image with the game's
+/// sector and checksum reader, before the normal loader can discard items.
+pub fn verify_stock_save_import(rom: &[u8], bytes: &[u8]) -> Result<(), String> {
+    use crate::{ffta_rom, rom_data::metadata14::FIRST_AUTHORED_ID};
+    use clan_fifty_save::FLASH_BYTES;
+
+    if ffta_rom::version(rom) != Some(ffta_rom::Version::Europe) || bytes.len() != FLASH_BYTES {
+        return Err("Stock import requires an exact European ROM and a 64 KiB cartridge save".into());
+    }
+    clan_save_assets::validate_cartridge_layout(bytes, CLAN_SLOTS)?;
+    let mut machine = Machine::new(rom.to_vec());
+    // The cartridge startup code builds the physical sector directory.
+    machine.bus.load_cartridge_save(bytes)?;
+    for _ in 0..120 {
+        machine.run_frame(1_000_000);
+    }
+    machine.bus.write16(0x0400_0208, 0);
+
+    let mut found = false;
+    for slot in 0..=BATTLE {
+        machine.cpu.regs[..3].copy_from_slice(&[slot, SAVE_BASE, 0]);
+        machine.cpu.regs[13] = 0x0300_7c00;
+        machine.cpu.regs[14] = 0x0800_0301;
+        machine.cpu.regs[15] = 0x0813_f6a0;
+        machine.cpu.cpsr = 0xbf;
+        for _ in 0..16_000_000 {
+            machine.bus.frame_ready = false;
+            machine.step();
+            if machine.cpu.regs[15] == 0x0800_0300 {
+                break;
+            }
+        }
+        if machine.cpu.regs[15] != 0x0800_0300 || machine.cpu.regs[13] != 0x0300_7c00 {
+            return Err("The EUR Flash reader did not finish during stock save import".into());
+        }
+        if machine.cpu.regs[0] != 1 {
+            continue;
+        }
+        found = true;
+        for unit in saved_units(SAVE_BASE, slot) {
+            if machine.bus.read8(unit + 4) >= FIRST_AUTHORED_ID {
+                return Err("The source save contains an added character. Import it with its ownership file.".into());
+            }
+            if machine.bus.read8(unit + 4) != 0 && machine.bus.read8(unit + 0x106) == 1
+                && machine.bus.read32(unit) >= crate::rom_data::text_short::ENTRY_COUNT as u32
+            {
+                return Err("The source save contains an added character name. Import it with its ownership file.".into());
+            }
+        }
+        if saved_item_places(SAVE_BASE, slot).any(|place| NUMBERS.contains(&usize::from(machine.bus.read16(place)))) {
+            return Err("The source save contains an added item. Import it with its ownership file.".into());
+        }
+    }
+    if !found {
+        return Err("The source has no readable European cartridge save slots".into());
+    }
+    Ok(())
+}
 
 impl Machine {
     /// Call it wherever the game is about to run the code at `key`.
@@ -53,12 +113,7 @@ impl Machine {
         }
         let last = self.bus.read32(0x0800_0000 + SHOP_KINDS_LAST);
         let bag = base + BAG..base + BAG + BAG_ENTRIES * 4;
-        let mut places: Vec<u32> = bag.clone().step_by(4).collect();
-        let units = (0..CLAN_SLOTS).map(|at| base + UNITS + at * UNIT_BYTES);
-        let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 })
-            .map(|at| base + BATTLE_UNITS + at * UNIT_BYTES);
-        places.extend(units.chain(fighting).flat_map(equipment));
-        places.extend((0..OFFER_COUNT).flat_map(|at| [0, 2].map(|reward| base + OFFERS + at * 16 + REWARDS + reward)));
+        let mut places: Vec<_> = saved_item_places(base, kind).collect();
         // The 50-member loader fills its staging buffer on every successful
         // read. It also publishes the same records to the live clan when the
         // destination is the live game. A preview must not change that clan.
@@ -89,6 +144,19 @@ impl Machine {
         }
         lost
     }
+}
+
+fn saved_units(base: u32, kind: u32) -> impl Iterator<Item = u32> {
+    let clan = (0..CLAN_SLOTS).map(move |at| base + UNITS + at * UNIT_BYTES);
+    let fighting = (0..if kind == BATTLE { BATTLE_UNIT_COUNT } else { 0 })
+        .map(move |at| base + BATTLE_UNITS + at * UNIT_BYTES);
+    clan.chain(fighting)
+}
+
+fn saved_item_places(base: u32, kind: u32) -> impl Iterator<Item = u32> {
+    (base + BAG..base + BAG + BAG_ENTRIES * 4).step_by(4)
+        .chain(saved_units(base, kind).flat_map(equipment))
+        .chain((0..OFFER_COUNT).flat_map(move |at| [0, 2].map(|reward| base + OFFERS + at * 16 + REWARDS + reward)))
 }
 
 fn equipment(unit: u32) -> impl Iterator<Item = u32> {

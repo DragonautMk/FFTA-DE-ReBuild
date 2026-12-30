@@ -92,6 +92,9 @@ const MAPS_FOLDER: &str = "graphics/maps";
 const PALETTES_FILE: &str = "data/palettes.json";
 const PORTRAITS_FILE: &str = "data/portraits.json";
 const PORTRAITS_FOLDER: &str = "graphics/portraits";
+pub const NEW_PORTRAITS_FOLDER: &str = "graphics/new_portraits/";
+pub const PARTY_IMAGES_FOLDER: &str = "graphics/party_images/";
+pub const NEW_SPRITES_FOLDER: &str = "graphics/new_sprites/";
 const SPRITES_FILE: &str = "data/sprites.json";
 const SPRITES_FOLDER: &str = "graphics/sprites";
 const FONT_FILE: &str = "data/font.json";
@@ -282,6 +285,10 @@ pub struct FolderEdits {
     pub palettes: Palettes,
     pub portraits: Details,
     pub portrait_images: Images,
+    pub new_portraits: BTreeMap<String, Image>,
+    pub party_images: BTreeMap<String, Image>,
+    pub new_sprite_images: BTreeMap<String, Image>,
+    pub new_sprite_sheets: BTreeMap<String, sprite_assets::Sheet>,
     /// By file, such as `data/item_icons.json`.
     pub icons: BTreeMap<&'static str, IconEdits>,
     /// By folder, such as `graphics/job_labels/en`.
@@ -626,6 +633,39 @@ fn file_number(name: &str, folder: &str, file: fn(usize) -> String) -> Option<us
 fn portrait_number(name: &str) -> Option<usize> {
     file_number(name, PORTRAITS_FOLDER, portrait_assets::image_name)
 }
+pub fn new_portrait_reference(name: &str) -> Result<String, String> {
+    named_image_reference(name, NEW_PORTRAITS_FOLDER)
+}
+
+pub fn named_image_reference(name: &str, folder: &str) -> Result<String, String> {
+    named_reference(name, folder, ".png")
+}
+
+fn named_reference(name: &str, folder: &str, suffix: &str) -> Result<String, String> {
+    let (owner, key) = name.strip_prefix(folder)
+        .and_then(|path| path.strip_suffix(suffix))
+        .and_then(|path| path.split_once('/'))
+        .ok_or_else(|| format!("Expected {folder}<mod-id>/<key>{suffix}"))?;
+    crate::mod_versions::check_id(owner)?;
+    crate::mod_versions::check_id(key)?;
+    Ok(format!("{owner}:{key}"))
+}
+
+pub fn read_new_sprite(edits: &mut FolderEdits, name: &str, bytes: &[u8], inherited: bool) -> Result<(), String> {
+    if name.ends_with(".json") {
+        let reference = named_reference(name, NEW_SPRITES_FOLDER, ".json")?;
+        if !inherited || !edits.new_sprite_sheets.contains_key(&reference) {
+            let sheet = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+            edits.new_sprite_sheets.insert(reference, sheet);
+        }
+    } else {
+        let reference = named_image_reference(name, NEW_SPRITES_FOLDER)?;
+        if !inherited || !edits.new_sprite_images.contains_key(&reference) {
+            edits.new_sprite_images.insert(reference, asset_images::decode_indexed(bytes)?);
+        }
+    }
+    Ok(())
+}
 fn sheet_number(name: &str) -> Option<usize> {
     file_number(name, SPRITES_FOLDER, sprite_assets::sheet_name)
 }
@@ -947,6 +987,18 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             audio_assets::song_place(name).ok_or("expected a name like 0001.mid, 0001.wav or 0001_intro.wav, or my-theme.wav for a new song".into()).and_then(|(id, intro)| {
                 let recording = edits.audio.recordings.entry(id).or_default();
                 *(if intro { &mut recording.intro } else { &mut recording.main }) = Some(asset_sounds::decode(bytes)?);
+                Ok(())
+            })
+        } else if name.starts_with(NEW_SPRITES_FOLDER) {
+            read_new_sprite(&mut edits, name, bytes, false)
+        } else if name.starts_with(NEW_PORTRAITS_FOLDER) {
+            new_portrait_reference(name).and_then(|reference| {
+                edits.new_portraits.insert(reference, asset_images::decode(bytes)?);
+                Ok(())
+            })
+        } else if name.starts_with(PARTY_IMAGES_FOLDER) {
+            named_image_reference(name, PARTY_IMAGES_FOLDER).and_then(|reference| {
+                edits.party_images.insert(reference, asset_images::decode_party(bytes)?);
                 Ok(())
             })
         } else if name.starts_with(PORTRAITS_FOLDER) {

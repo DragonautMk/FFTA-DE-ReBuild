@@ -583,13 +583,26 @@ Here the Paladin of `human` comes 40 times out of 100 instead of 4, five levels 
 | `character` | `none`, an original recruit name such as `eldena` or `ritz`, or a qualified `mod-id:key` with API 9 |
 | `job` | Job number, 2 to 43. It also decides the race |
 | `level` | Added to the average level of the clan, from -3 to 99 |
-| `abilities` | Two at most, already mastered, by their English names. They must belong to the race of the job |
+| `abilities` | Already mastered, by English name. Ordinary recruits accept up to two. Qualified recruits accept abilities from the character's race with API 16 |
+| `equipment` | API 16 qualified recruits. Five item numbers in battle-template order, with 0 for an empty position |
 
 A qualified recruit uses the selected definition from the same mod or its
 dependency graph. The compiler emits the candidate and the matching EUR
 dispatch together. The original level calculation applies, and the offer
-is suppressed while the same character is in the clan. The candidate must
-omit `job` and `abilities`.
+is suppressed while the same character is in the clan. The character
+definition supplies the job. With API 16, this candidate can add a loadout:
+
+```json
+{
+  "schema": "ffta-recruits-1",
+  "lists": {
+    "quin": { "01": { "character": "sky-crew:vaan", "equipment": [1, 0, 0, 0, 0], "abilities": ["First Aid"] } }
+  }
+}
+```
+
+The original constructor applies the equipment and learned ability flags
+when creating the recruit. Equipment goes through its usual item checks.
 
 - The export shows how many candidates each list has, from 1 to 26. Their number cannot change: use chance 0 for those you do not want.
 - A new job of another race needs its `abilities` too, even if empty.
@@ -1429,6 +1442,32 @@ colors that are already there, both versions follow. New colors take free places
 of that picture and all color modes, so a completely new face looks the same on both sides. To make
 them differ, also edit the palettes, which win over the PNG.
 
+### Add a portrait for an authored character
+
+With API 17, save a PNG as `graphics/new_portraits/<mod-id>/<key>.png`.
+Use the owning mod's ID in the path. Set `"fields": { "portrait": "mod-id:key" }`
+on the [character definition](#additional-characters). If the image comes
+from a library mod, declare that dependency in `requires`.
+
+The image follows the same size, color and tile rules as a replacement. It
+has its own palette, generated from the PNG for both sides and all color
+modes. The compiler allocates up to 91 independent portraits from the
+references in a European profile. Character definitions that use a named
+portrait inherit the palette from the image. Existing numeric portraits
+remain available in the same profile.
+
+### Add a Party image for an authored character
+
+With API 18, save a 32x40 indexed PNG as
+`graphics/party_images/<mod-id>/<key>.png`. Use transparent index 0 and
+visible indices 1–15. Party uses the character's in-game palette, so the PNG
+palette is a preview and the indices determine the colors drawn. The 32x32
+sprite uses the top of the image and the 32x8 sprite uses its bottom.
+
+Set `"fields": { "party_image": "mod-id:key" }` in the character definition.
+If another mod owns the image, add that mod to `requires`. The Party image
+can be selected independently of the character's larger portrait.
+
 ## Change an item icon
 
 `graphics/item_icons/0001.png` to `0521.png` are the small pictures of the menus: one 16x16 file for each item,
@@ -1577,6 +1616,30 @@ width of the sheet.
 Most units have two sprites: 0 to 123 on land and 188 to 247 in water. A new look needs both. Two mods
 can change different frames of one sheet. Two mods that add frames to one sheet must use different
 places, otherwise the later one wins and the conflict is printed.
+
+### Add an independent sprite sheet
+
+With API 19 on EUR, put an indexed PNG and a JSON description beside it in
+`graphics/new_sprites/<mod-id>/`. Both files use the same key as their
+basename. Set `"sprite": "mod-id:key"` in the fields of the
+[authored character](#additional-characters). Use `alternate_sprite` to
+choose its sheet in water. Add a library mod to `requires` when it owns
+the files.
+
+The JSON contains `frame_size`, `origin` and `actions`. Frames are cells
+of equal size, numbered from zero left to right and top to bottom. The
+origin is the pixel in each cell placed at the unit's location. Use index 0
+for transparency and 1–15 for visible pixels. The game uses the character's
+[unit palette](#change-a-unit-palette). A frame can occupy up to 16 squares
+of 8×8 pixels.
+
+`actions` uses the step lists and `same_as` syntax below. Steps refer
+to frames on the new sheet. Supply front and back sequences for the basic
+movement, hit, fallen, bare-hand and ability actions (00, 01, 02, 03, 05,
+12–14, 17–18). The compiler also checks attack actions for weapons allowed
+by the character's base, primary and secondary jobs. On both facings,
+include signal 2 in action 02. Include signals 2, 1, 0, 3 in that order
+for bare-hand and weapon attacks, using 2, 0, 3 for actions 26–28.
 
 ## Change an animation
 

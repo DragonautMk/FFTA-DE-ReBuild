@@ -254,6 +254,29 @@ impl Backups {
         Locked::open(&self.source)?.archive_from(&source, &bytes)
     }
 
+    pub fn import_character_save(&self, source: &Path, active: Active<'_>, rom: &[u8]) -> Result<(), String> {
+        if !active.has_characters() {
+            return Err("Enable a mod that adds characters before importing a character profile save".into());
+        }
+        let owned = requires_owned(source)?;
+        let has_item_record = save_mod_owners::sidecar_exists(source, ".item-owners.json")?;
+        let source = Locked::open(source)?;
+        let (bytes, ownership) = source.inspect()?;
+        let bytes = bytes.ok_or("The source cartridge save does not exist")?;
+        active.validate_layout(&bytes)?;
+        let destination = Locked::open(&self.source)?;
+        if destination.inspect()?.0.is_some() || !self.entries()?.is_empty() {
+            return Err("The character profile slot already contains a save or backups. Choose an empty slot.".into());
+        }
+        if owned || has_item_record {
+            save_mod_owners::compatible(&ownership.ok_or("Save ownership is missing")?, active, false)?;
+            return destination.archive_from(&source, &bytes);
+        }
+        gba_core::verify_stock_save_import(rom, &bytes)?;
+        destination.write(None, &bytes, active, false)?;
+        Ok(())
+    }
+
     #[cfg(test)]
     pub fn capture_owned(&self, active: crate::save_mod_owners::Active<'_>, allow_unknown: bool) -> Result<Option<Vec<u8>>, String> {
         self.read_owned(true, None, active, allow_unknown)

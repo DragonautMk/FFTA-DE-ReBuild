@@ -8584,6 +8584,14 @@ are preserved. The three extra icons use `06010080`, `06010300` and
 `06017B00..06018000` intact. The original map graphics initializer restores
 the lower OBJ tiles when Party closes.
 
+API 18 reads an authored character's Party image by its linked character
+slot. Both paths in `0808A920` capture that slot before the original
+palette selection and replace the source of the final `CpuSet` when an
+image is selected. The indexed tiles follow the two-piece list at
+`08B4BC84`: sixteen tiles for the upper square and four for the lower
+strip. The same source selection feeds the original OBJ upload and the
+50-member staging workspace. The game retains its normal palette choice.
+
 The confirmation branch at `0807549C` reads the index from the enlarged
 display records. The detail menu, status pane and icon refresh use the
 same roster alias as the selected row. The [Party validation record][party-icons]
@@ -9026,6 +9034,59 @@ AI paths.
   no differences and no calls that failed to return. The layout's offsets and
   access widths are therefore those the game uses for every stat id. This does
   not confirm the reference's names for the fields.
+
+### Guest character IDs at battle return (EUR)
+
+In the Giza Plains replay, the normal result script entered `081293F0`
+with the tagged guest ID 96 still in its live unit record. The previously
+observed CT copy no longer held that ID. A later cleanup started from the
+guest bank at `02002FC4` and walked 12 records with stride `0x108`. On the
+observed branch it removed a matching script binding before the fill at
+`08128218`. The ID byte cleared inside the IWRAM fill at `03005E8E` with
+LR `0812821D`.
+
+The original turn advance and copy-back path at `080A2F68` did not run
+between results and the end of the world-map input sequence. The clan member
+tagged with ID 95 kept that ID when Party opened.
+
+After Party opened, the same machine accepted a second overlay with the
+same clan row and relocated table address and a different row for ID 96.
+The original encounter 69 loader at `081291F8` reached the constructor
+return at `0812923E`. Its lookup resolved ID 96 to the reused guest record
+with the second story name and the clan record stayed byte-for-byte equal.
+The first encounter snapshot was rejected under the second overlay. Loading
+it with its original overlay recovered the previous binding. The controlled
+overlay switch proves reuse at the construction boundary. Automatic
+selection, a complete second scene, and cartridge persistence remain open.
+
+### Paged character table within one asset pack (EUR)
+
+The paged backend redirects the authenticated character table readers to
+EWRAM at `02418000`. Installing the pack seeds the original rows while
+its immutable catalog retains the additional definitions. A live row is
+paired with a 16-bit logical ID and a 16-bit story-name entry. The
+constructor at `080CD430` reads that entry for bound slots and uses the
+original name path for other slots.
+
+The workspace is part of machine RAM, so restoring a snapshot restores the
+bindings and rows with the same asset pack identity. The binding operation
+checks the live clan and guest banks before a slot can change owners.
+Its caller must establish that previous turn copies and script references
+have expired. In the Giza probe, the released guest slot 96 resolved logical
+ID 10093 in encounter 69, with clan ID 95 retained. The two snapshots
+restored their respective bindings under the same pack.
+
+The experimental encounter dispatcher associates a unit descriptor pointer
+with a logical ID. The constructor call at `08129238` selects a released
+slot or a previously unused slot and passes a scratch descriptor to the
+original constructor. The Giza cleanup hook starts at `08128210`, leaving
+`0812821C` available to the empty-record branch. It marks a binding reusable
+after the guest record is cleared and the ID is absent from both live banks.
+
+The controlled Giza replay uses automatic selection for encounter 69 and
+restores both binding snapshots. The campaign compiler, other encounter
+entry points, recruit and event dispatch, cartridge save ownership and
+full second-scene inputs remain open.
 
 ### Unit panel in play
 

@@ -21,6 +21,23 @@ pub fn encode(image: &Image) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+pub fn decode_party(bytes: &[u8]) -> Result<Image, String> {
+    let image = decode_indexed(bytes)?;
+    gba_core::rom_data::clan_roster_assets::encode_party_image(&image)?;
+    Ok(image)
+}
+
+pub fn decode_indexed(bytes: &[u8]) -> Result<Image, String> {
+    let reader = png::Decoder::new(Cursor::new(bytes)).read_info().map_err(|error| error.to_string())?;
+    let info = reader.info();
+    if info.color_type != png::ColorType::Indexed
+        || !info.trns.as_deref().and_then(|colors| colors.first()).is_some_and(|&a| a < OPAQUE)
+    {
+        return Err("Expected an indexed PNG with transparent index 0".into());
+    }
+    decode(bytes)
+}
+
 pub fn decode(bytes: &[u8]) -> Result<Image, String> {
     let open = |transformations| {
         let mut decoder = png::Decoder::new(Cursor::new(bytes));

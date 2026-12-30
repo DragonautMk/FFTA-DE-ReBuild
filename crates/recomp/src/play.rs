@@ -5815,6 +5815,7 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     let mut replay_path: Option<std::path::PathBuf> = None;
     let mut benchmark = None;
     let mut start_state: Option<std::path::PathBuf> = None;
+    let mut import_character_save: Option<std::path::PathBuf> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -5823,6 +5824,12 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
                 benchmark = Some(benchmark::Benchmark::load(Path::new(it.next().ok_or("--benchmark needs a TOML config path")?))?);
             }
             "--state" => start_state = Some(it.next().ok_or("--state needs a snapshot file")?.into()),
+            "--import-character-save" => {
+                if import_character_save.is_some() {
+                    return Err("--import-character-save may only be supplied once".into());
+                }
+                import_character_save = Some(it.next().ok_or("--import-character-save needs a cartridge save file")?.into());
+            }
             "--interp" => interp_only = true,
             "--rom-data" => prepare_rom_data = true,
             "--no-mods" => use_mods_folder = false,
@@ -5847,6 +5854,9 @@ fn cmd_play_inner(args: &[String], session: Option<&crate::debug_session::Sessio
     }
     if benchmark.is_some() && !assets.is_empty() {
         return Err("--benchmark measures the original assets; remove --assets".into());
+    }
+    if import_character_save.is_some() && (benchmark.is_some() || start_state.is_some()) {
+        return Err("Import a character save without a benchmark or a startup snapshot".into());
     }
     let debug_catalog = catalog_arg.as_deref().map(crate::debug_catalog::Catalog::load).transpose()?;
     // The function-boundary source for a first-launch build: open it once
@@ -6058,6 +6068,9 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         }
     }
     let active_owners = crate::save_mod_owners::Active::from_pack(machine.bus.asset_pack().map(|pack| pack.as_ref()));
+    if import_character_save.is_some() && !active_owners.has_characters() {
+        return Err("Enable a mod that adds characters before importing a character profile save".into());
+    }
     if let Some(capacity) = crate::mods::save_clan_capacity(&selected_save) {
         let can_migrate = session.is_none() && capacity < active_owners.clan_capacity;
         if capacity != active_owners.clan_capacity && !can_migrate {
@@ -6079,7 +6092,13 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         game_saves = crate::game_saves::GameSaves::new(&path);
         game_saves.set_automatic_backups(av.automatic_save_backups);
         debug_root = None;
-        if !path.exists() && original.is_file() {
+        if let Some(source) = &import_character_save {
+            if !path.ancestors().skip(1).any(|p| p.file_name().is_some_and(|name| name == crate::mods::CHARACTER_SAVE_DIRECTORY)) {
+                return Err("Select an empty CharacterModSaves slot as the destination".into());
+            }
+            crate::save_backups::Backups::new(&path).import_character_save(source, active_owners, &machine.bus.rom)?;
+            eprintln!("Imported {} into {}", source.display(), path.display());
+        } else if !path.exists() && original.is_file() {
             let backups = crate::save_backups::Backups::new(&path);
             if !backups.has_copies() {
                 if already_owned && active_owners.clan_capacity == gba_core::rom_data::clan_save_assets::NEXT_CLAN_CAPACITY {

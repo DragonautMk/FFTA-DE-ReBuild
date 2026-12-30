@@ -1,6 +1,6 @@
 //! Editable recruits: who can ask to join after a mission. Format and rules: docs/asset_pack.md.
 use super::ability_assets::{AbilityLists, Names};
-use super::metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID};
+use super::{battle_assets::AddedCharacter, metadata14::{FIRST_AUTHORED_ID, LAST_AUTHORED_ID, LAST_BYTE_NAME_ID, LAST_DIRECT_AUTHORED_ID, PORTRAIT_SELECTOR_LAST_ID}};
 use super::record_assets::{RECRUITS, changed_runs};
 use crate::asset_pack::Segment;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,12 @@ pub struct Candidate {
     /// What they already know, at most two.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub abilities: Option<Vec<String>>,
+    /// Five equipment slots, in battle-template order. Zero leaves a slot empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<[u16; 5]>,
 }
+const LOADOUT_BYTES: usize = 32;
+pub type Loadouts = BTreeMap<u32, [u8; LOADOUT_BYTES]>;
 /// Content of the file: the candidates of each list by number, from `01`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -79,6 +84,16 @@ pub fn build_authored_dispatch(
     rom: &str,
     ids: &[u8],
     capacity: u32,
+    extension: &mut crate::asset_pack::Extension,
+) -> Result<Vec<Segment>, String> {
+    build_authored_dispatch_with_loadouts(rom, ids, capacity, &Loadouts::new(), extension)
+}
+
+pub fn build_authored_dispatch_with_loadouts(
+    rom: &str,
+    ids: &[u8],
+    capacity: u32,
+    loadouts: &Loadouts,
     extension: &mut crate::asset_pack::Extension,
 ) -> Result<Vec<Segment>, String> {
     use crate::ffta_units::{CLAN_SLOTS, CLAN_UNITS, SLOT_STRIDE};
@@ -157,6 +172,39 @@ pub fn build_authored_dispatch(
     code.strb(6, 4, 0);
     code.strb(0, 4, 1);
     code.strb(0, 4, 2);
+    if !loadouts.is_empty() {
+        let payload = code.data(loadouts.iter().flat_map(|(&address, bytes)| {
+            address.to_le_bytes().into_iter().chain(bytes.iter().copied())
+        }).chain([0; 4]).collect());
+        let search = code.label();
+        let found = code.label();
+        let copy = code.label();
+        let ready = code.label();
+        code.adr(1, payload);
+        code.mov_hi(2, 8);
+        code.at(search);
+        code.ldr(3, 1, 0);
+        code.cmp(3, 0);
+        code.b_if(cond::EQ, ready);
+        code.cmp_reg(3, 2);
+        code.b_if(cond::EQ, found);
+        code.add(1, 4 + LOADOUT_BYTES as u8);
+        code.b(search);
+        code.at(found);
+        // Copy equipment and learned ability bits into the ordinary descriptor.
+        code.copy(2, 4);
+        code.add(2, 8);
+        code.add(1, 4);
+        code.mov(0, LOADOUT_BYTES as u8 / 4);
+        code.at(copy);
+        code.ldr(3, 1, 0);
+        code.str(3, 2, 0);
+        code.add(1, 4);
+        code.add(2, 4);
+        code.sub(0, 1);
+        code.b_if(cond::NE, copy);
+        code.at(ready);
+    }
     code.jump(0, 0x080d_63f8);
     code.at(missing);
     code.jump(0, 0x080d_5f8e);
@@ -235,14 +283,15 @@ impl Table {
     }
 
     pub fn build(&self, names: &Names, edits: &Recruits) -> Result<Vec<Segment>, Vec<String>> {
-        self.build_with_characters(names, edits, &BTreeMap::new())
+        self.build_with_characters(names, edits, &BTreeMap::new()).map(|(segments, _)| segments)
     }
 
     pub fn build_with_characters(
-        &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, u8>,
-    ) -> Result<Vec<Segment>, Vec<String>> {
+        &self, names: &Names, edits: &Recruits, characters: &BTreeMap<String, AddedCharacter>,
+    ) -> Result<(Vec<Segment>, Loadouts), Vec<String>> {
         let mut new = self.0.clone();
         let mut errors = Vec::new();
+        let mut loadouts = Loadouts::new();
         for (list, candidates) in &edits.lists {
             let Some((start, _)) = lists().find(|known| known.1 == list) else {
                 let known: Vec<_> = lists().map(|list| list.1).collect();
@@ -257,6 +306,13 @@ impl Table {
                     continue;
                 };
                 let row = start + at - 1;
+                let address = 0x0800_0000 + SOURCE + (row * RECORD_BYTES) as u32;
+                let character = edit.character.as_ref().and_then(|reference| characters.get(reference));
+                match loadout(names, edit, character) {
+                    Ok(Some(payload)) => { loadouts.insert(address, payload); }
+                    Ok(None) => {}
+                    Err(error) => errors.push(format!("{place}: {error}")),
+                }
                 match change(names, self.row(row), edit, characters) {
                     Ok(record) => new[row * RECORD_BYTES..][..RECORD_BYTES].copy_from_slice(&record),
                     Err(problems) => errors.extend(problems.into_iter().map(|e| format!("{place}: {e}"))),
@@ -268,7 +324,7 @@ impl Table {
                 Err(_) => errors.push(format!("data/recruits.json {list}: the chances make {chances}; they can make 100 at most")),
             }
         }
-        if errors.is_empty() { Ok(changed_runs(SOURCE, &self.0, &new)) } else { Err(errors) }
+        if errors.is_empty() { Ok((changed_runs(SOURCE, &self.0, &new), loadouts)) } else { Err(errors) }
     }
 }
 
@@ -280,7 +336,30 @@ fn known(abilities: &AbilityLists, record: &[u8]) -> Result<Vec<String>, String>
     rows(record).into_iter().map(|row| abilities.label(abilities.race(record[JOB]), record[JOB], row, None)).collect()
 }
 
-fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_reference: &BTreeMap<String, u8>) -> Result<Vec<u8>, Vec<String>> {
+fn loadout(names: &Names, edit: &Candidate, character: Option<&AddedCharacter>) -> Result<Option<[u8; LOADOUT_BYTES]>, String> {
+    if edit.equipment.is_none() && (edit.abilities.is_none() || character.is_none()) {
+        return Ok(None);
+    }
+    let character = character.ok_or("equipment requires a qualified authored character")?;
+    let mut bytes = [0; LOADOUT_BYTES];
+    if let Some(equipment) = edit.equipment {
+        for (item, slot) in equipment.into_iter().zip(bytes[..10].chunks_exact_mut(2)) {
+            if item > 999 {
+                return Err(format!("equipment item {item} is outside 0–999"));
+            }
+            slot.copy_from_slice(&item.to_le_bytes());
+        }
+    }
+    let race = names.original.race(character.base_job);
+    for name in edit.abilities.iter().flatten() {
+        let row = names.row(race, character.job, name, None).filter(|row| (1..=MOST_ROWS).contains(row))
+            .ok_or_else(|| format!("{name:?} is not an ability of the authored character's race"))?;
+        bytes[12 + (row - 1) / 8] |= 1 << ((row - 1) % 8);
+    }
+    Ok(Some(bytes))
+}
+
+fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_reference: &BTreeMap<String, AddedCharacter>) -> Result<Vec<u8>, Vec<String>> {
     let lists = names.original;
     let mut errors = Vec::new();
     let mut record = original.to_vec();
@@ -303,7 +382,7 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         Some("none") if characters().all(|character| character.0 != original[KIND]) => {}
         Some("none") => record[KIND] = ORDINARY,
         Some(name) if name.contains(':') => {
-            match characters_by_reference.get(name).copied() {
+            match characters_by_reference.get(name).map(|character| character.id) {
                 Some(id) if (FIRST_AUTHORED_ID..=LAST_DIRECT_AUTHORED_ID).contains(&id) => {
                     record[KIND] = FIRST_AUTHORED_KIND + (id - FIRST_AUTHORED_ID);
                 }
@@ -321,7 +400,7 @@ fn change(names: &Names, original: &[u8], edit: &Candidate, characters_by_refere
         None => {}
     }
     if record[KIND] >= FIRST_OF_STORY {
-        if edit.job.is_some() || edit.abilities.is_some() {
+        if edit.job.is_some() || (edit.abilities.is_some() && !edit.character.as_ref().is_some_and(|name| characters_by_reference.contains_key(name))) {
             errors.push("this character has a job and abilities of their own; leave out both".into());
         }
         return if errors.is_empty() { Ok(record) } else { Err(errors) };

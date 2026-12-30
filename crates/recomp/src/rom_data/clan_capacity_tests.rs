@@ -63,6 +63,55 @@ fn read(machine: &mut Machine, addr: u32, bytes: u32) -> Vec<u8> {
     (addr..addr + bytes).map(|p| machine.bus.read8(p)).collect()
 }
 
+#[test]
+#[ignore = "requires the private exact European ROM"]
+fn european_character_profile_imports_verified_stock_cartridge() {
+    use crate::{mods, save_backups::Backups, save_mod_owners::{Active, Locked}};
+    use std::collections::BTreeMap;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let mut machine = Machine::new(rom.clone());
+    boot(&mut machine);
+    call(&mut machine, 0x0800_97f0, [0; 3], 750_000);
+    machine.bus.write16(0x0400_0208, 1);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let vanilla = machine.bus.save_data().unwrap().to_vec();
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("story.sav");
+    let destination = mods::character_save_path(&source, "test");
+    fs::create_dir_all(destination.parent().unwrap()).unwrap();
+    fs::write(&source, &vanilla).unwrap();
+    let owners = BTreeMap::from([(95, asset_pack::CharacterOwner { mod_id: "mod".into(), key: "first".into() })]);
+    let items = BTreeMap::new();
+    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS };
+    let backups = Backups::new(&destination);
+    backups.import_character_save(&source, active, &rom).unwrap();
+    let (imported, session) = backups.start_game(false, Some(vanilla.len()), active).unwrap();
+    assert!(session.is_some());
+    assert_eq!(imported.as_deref(), Some(vanilla.as_slice()));
+    assert!(backups.import_character_save(&source, active, &rom).unwrap_err().contains("already contains"));
+    assert_eq!(fs::read(&source).unwrap(), vanilla);
+    assert!(!crate::save_mod_owners::has_record(&source).unwrap());
+
+    let second = mods::character_save_path(&source, "second");
+    Backups::new(&second).import_character_save(&destination, active, &rom).unwrap();
+    assert_eq!(fs::read(&second).unwrap(), vanilla);
+    let foreign = BTreeMap::new();
+    let active_without_owner = Active { characters: Some(&foreign), ..active };
+    assert!(crate::save_mod_owners::compatible(
+        &Locked::open(&second).unwrap().inspect().unwrap().1.unwrap(), active_without_owner, false
+    ).is_err());
+
+    // Leave File 1 intact. File 2 is independently checked for mod-only IDs.
+    machine.bus.write8(CLAN_UNITS + 4, 95);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [1, GAME, 0], 20_000_000), 1);
+    let bad = temp.path().join("other.sav");
+    fs::write(&bad, machine.bus.save_data().unwrap()).unwrap();
+    let empty = mods::character_save_path(&source, "empty");
+    assert!(Backups::new(&empty).import_character_save(&bad, active, &rom).unwrap_err().contains("added character"));
+    assert!(!empty.exists());
+}
+
 fn run_prefix(machine: &mut Machine, entry: u32, stop: u32, regs: &[(usize, u32)]) {
     run_prefix_for(machine, entry, stop, regs, 350_000);
 }
@@ -806,7 +855,7 @@ fn european_authored_say_reaches_actor_window_and_portrait_fallback() {
 fn european_authored_speaker_portraits_render_in_the_opening_event() {
     use gba_core::{
         ffta_units::OTHER_SLOTS,
-        rom_data::{event_assets, metadata14, script_archive, script_text},
+        rom_data::{event_assets, metadata14, portrait_assets, script_archive, script_text},
     };
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
@@ -819,20 +868,54 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
         .find(|cmd| cmd.get("do").and_then(|value| value.as_str()) == Some("say")).unwrap();
     assert_eq!(first_speaker["text"].as_u64(), Some(0));
     first_speaker.insert("unit".into(), "fixture:aster".into());
-    let edits = [(1, opening)].into();
+    let edits: event_assets::Events = [(1, opening)].into();
     let speakers = [("fixture:aster".into(), 254)].into();
+    let dataset_path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset = crate::assets::Dataset::open(Path::new(&dataset_path)).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let library = temp.path().join("art");
+    let character = temp.path().join("fixture");
+    let png = library.join("graphics/new_portraits/art/carmine.png");
+    fs::create_dir_all(png.parent().unwrap()).unwrap();
+    fs::create_dir_all(character.join("data/events")).unwrap();
+    let manifest = |id: &str| format!("id = {id:?}\napi = 17\nname = {id:?}\nversion = \"1\"\ndescription = \"Portrait test\"\n");
+    fs::write(library.join("mod.toml"), manifest("art")).unwrap();
+    fs::write(character.join("mod.toml"), manifest("fixture") + "requires = [\"art\"]\n").unwrap();
+    let mut image = portrait_assets::Image {
+        width: portrait_assets::WIDTH,
+        height: portrait_assets::HEIGHT,
+        colors: vec![[0, 0, 0], [248, 40, 32]],
+        pixels: vec![0; portrait_assets::WIDTH * portrait_assets::HEIGHT],
+    };
+    for row in image.pixels.chunks_exact_mut(image.width).skip(30).take(16) {
+        row[24..40].fill(1);
+    }
+    fs::write(&png, crate::asset_images::encode(&image).unwrap()).unwrap();
+    fs::write(character.join("data/new_characters.json"), r#"{"schema":"ffta-new-characters-1","characters":{"0254":{"key":"aster","template":2,"name":"Aster","fields":{"portrait":"art:carmine"}}}}"#).unwrap();
+    let event = serde_json::json!({"schema": event_assets::SCHEMA, "event": edits[&1]});
+    fs::write(character.join(event_assets::file_name(1)), event.to_string()).unwrap();
+    let compile = || crate::mods::compile(&dataset, crate::mods::resolve(&[character.clone(), library.clone()]).unwrap());
+    let compiled = compile().unwrap();
+    let added = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    assert_eq!(added.character_owners().unwrap()[&189].key, "aster");
+    fs::write(character.join("mod.toml"), manifest("fixture")).unwrap();
+    assert!(compile().unwrap_err().contains("needs a selected definition"));
+    fs::write(library.join("mod.toml"), manifest("art").replace("api = 17", "api = 16")).unwrap();
+    assert!(crate::mods::check_new(&library).err().unwrap().contains("needs mod API 17"));
+    fs::write(library.join("mod.toml"), manifest("wrong-owner")).unwrap();
+    assert!(crate::mods::check_new(&library).err().unwrap().contains("owning mod"));
 
     for actor_present in [false, true] {
         let mut rendered = Vec::new();
-        for portrait in [42, 43] {
+        for (portrait, palette, id) in [(42, 3, 254), (103, 165, 189)] {
             let mut row = catalog.decoded.records[0].source_bytes();
             row[11..13].copy_from_slice(&[portrait, 3]);
-            let pack = fifty_pack(&rom, |hash, extension| {
+            let pack = if id == 189 { added.clone() } else { fifty_pack(&rom, |hash, extension| {
                 let mut segments = catalog.decoded.build_relocated(hash, &[(254, row)].into(), extension)?;
                 segments.extend(events.build_with_speakers(&edits, |_| 0, extension, hash, &speakers)
                     .map_err(|errors| errors.join("\n"))?);
                 Ok(segments)
-            });
+            }) };
             let mut machine = Machine::new(rom.clone());
             machine.bus.set_asset_pack(Some(pack)).unwrap();
             let mut actor = None;
@@ -847,7 +930,7 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
                         .find(|&unit| machine.bus.read8(unit + 4) == 0).unwrap();
                     let bytes = read(&mut machine, source, SLOT_STRIDE);
                     put(&mut machine, slot, &bytes);
-                    machine.bus.write8(slot + 4, 254);
+                    machine.bus.write8(slot + 4, id);
                     actor = Some(slot);
                 }
 
@@ -867,14 +950,14 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
                         }
                         0x0812_985c => {
                             assert!(!actor_present);
-                            assert_eq!(&machine.cpu.regs[..2], &[u32::from(portrait), 3]);
+                            assert_eq!(&machine.cpu.regs[..2], &[u32::from(portrait), palette]);
                             window_ready = true;
                         }
                         0x0801_1d9c if window_ready && rendered_at.is_none() => {
                             let window = machine.bus.read32(0x0200_918c);
                             assert_eq!(
                                 machine.bus.read32(window + 0x2c),
-                                actor.unwrap_or(u32::from(portrait) << 8 | 3),
+                                actor.unwrap_or(u32::from(portrait) << 8 | palette),
                             );
                             rendered_at = Some(frame + 10);
                         }
@@ -895,6 +978,10 @@ fn european_authored_speaker_portraits_render_in_the_opening_event() {
         }
 
         assert_eq!(rendered[0].0, rendered[1].0);
+        let carmine = gba_core::rom_data::palette_assets::nearest(image.colors[1]);
+        assert!(rendered[1].1.iter().enumerate().any(|(index, pixel)| {
+            index % 240 >= 176 && pixel & 0x7fff == carmine
+        }), "the new portrait's color must appear in the rendered window");
         let mut changed = 0;
         for (index, (a, b)) in rendered[0].1.iter().zip(&rendered[1].1).enumerate() {
             if a != b {
@@ -1668,12 +1755,235 @@ fn enter_party(machine: &mut Machine) -> u32 {
     context
 }
 
+fn party_probe(machine: &Machine, name: &str) {
+    let Some(directory) = std::env::var_os("FFTA_PARTY_PROBE_DIR") else { return };
+    let directory = Path::new(&directory);
+    let mut image = b"P6\n240 160\n255\n".to_vec();
+    for &pixel in &machine.bus.framebuffer {
+        image.extend([0, 5, 10].map(|shift| (((pixel >> shift) & 31) * 255 / 31) as u8));
+    }
+    fs::write(directory.join(format!("{name}.ppm")), image).unwrap();
+}
+
+fn party_counter_pixels(machine: &Machine) -> Option<(usize, Vec<u16>)> {
+    [0, 152].into_iter().find_map(|top| {
+        let pixels: Vec<_> = machine.bus.framebuffer.chunks_exact(240).skip(top + 1).take(5)
+            .flat_map(|line| line[160..179].iter().copied()).collect();
+        let background = pixels.iter().find(|&&pixel| pixel != 0x1ce4).copied()?;
+        (pixels.contains(&0x1ce4) && pixels.iter().all(|&pixel| pixel == 0x1ce4 || pixel == background))
+            .then_some((top, pixels))
+    })
+}
+
+fn visible_party_counter(machine: &Machine, top: usize) -> Vec<u16> {
+    let (observed, pixels) = party_counter_pixels(machine)
+        .expect("the member counter must be visible in the rendered Party grid");
+    assert_eq!(observed, top);
+    pixels
+}
+
+fn check_party_position(machine: &Machine, top: usize, expected: &[u16]) {
+    let glyphs: Vec<_> = (0..expected.len()).map(|index| {
+        let left = 65 + index * 4;
+        (top + 1..=top + 5).flat_map(|y| (left..left + 3).map(move |x| (x, y)))
+            .fold(0, |bits, (x, y)| (bits << 1) | u16::from(machine.bus.framebuffer[y * 240 + x] == 0x1ce4))
+    }).collect();
+    assert_eq!(glyphs, expected);
+}
+
+#[test]
+#[ignore = "requires the private exact European ROM and extracted asset dataset"]
+fn european_named_sprite_reaches_guest_readers() {
+    use crate::{assets::Dataset, mods};
+    use gba_core::rom_data::{metadata14, portrait_assets::Image, sprite_assets, unit_obj_initial_pose::{OBJECT_BASE, PIXEL_BASE}};
+    use serde_json::json;
+
+    const ANIMATION: u32 = 0x0802_2174;
+    const ROOM: u32 = 0x0802_21c4;
+    const ROM: u32 = 0x0800_0000;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let art = temp.path().join("art");
+    let character = temp.path().join("character");
+    let sheet = art.join("graphics/new_sprites/art/aster");
+    fs::create_dir_all(sheet.parent().unwrap()).unwrap();
+    fs::create_dir_all(character.join("data")).unwrap();
+    let manifest = |id: &str, api| format!("id = {id:?}\napi = {api}\nname = {id:?}\nversion = \"1\"\ndescription = \"Named sprite test\"\n");
+    fs::write(art.join("mod.toml"), manifest("art", 19)).unwrap();
+    let definition = character.join("data/new_characters.json");
+    fs::write(&definition, r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"first","template":2,"name":"First","fields":{"sprite":"art:aster","alternate_sprite":"art:aster"}}}}"#).unwrap();
+    let image = Image { width: 8, height: 8, colors: vec![[0, 0, 0], [255, 0, 0]], pixels: vec![1; 64] };
+    fs::write(sheet.with_extension("png"), crate::asset_images::encode(&image).unwrap()).unwrap();
+    let step = json!([{"frame": 0, "time": 8}]);
+    let mut actions = serde_json::Map::new();
+    actions.insert("00".into(), json!({"front": step, "back": step}));
+    for action in ["01", "03", "05", "17", "18"] {
+        actions.insert(action.into(), json!({"same_as": "00"}));
+    }
+    let animated = |signals: &[u8]| {
+        let steps: Vec<_> = std::iter::once(json!({"frame": 0, "time": 8}))
+            .chain(signals.iter().map(|signal| json!({"signal": signal, "time": 1}))).collect();
+        json!({"front": steps, "back": steps})
+    };
+    actions.insert("02".into(), animated(&[2]));
+    actions.insert("12".into(), animated(&[2, 1, 0, 3]));
+    for action in ["13", "14"] {
+        actions.insert(action.into(), json!({"same_as": "12"}));
+    }
+    let write = |actions: &serde_json::Map<String, serde_json::Value>| {
+        fs::write(sheet.with_extension("json"), json!({"frame_size": [8, 8], "origin": [0, 0], "actions": actions}).to_string()).unwrap();
+    };
+    write(&actions);
+    fs::write(character.join("mod.toml"), manifest("character", 18)).unwrap();
+    assert!(mods::check_new(&character).err().unwrap().contains("needs mod API 19"));
+    fs::write(character.join("mod.toml"), manifest("character", 19)).unwrap();
+    let compile = || mods::compile(&dataset, mods::resolve(&[character.clone(), art.clone()]).unwrap());
+    assert!(compile().unwrap_err().contains("needs a selected definition"));
+    fs::write(character.join("mod.toml"), manifest("character", 19) + "requires = [\"art\"]\n").unwrap();
+    assert!(compile().unwrap_err().contains("missing action"));
+    for action in 20..=31 {
+        actions.insert(format!("{action:02}"), json!({"same_as": "12"}));
+    }
+    actions.insert("26".into(), animated(&[2, 0, 3]));
+    for action in ["27", "28"] {
+        actions.insert(action.into(), json!({"same_as": "26"}));
+    }
+    actions.insert("20".into(), json!({"same_as": "00"}));
+    write(&actions);
+    assert!(compile().unwrap_err().contains("needs signals"));
+    actions.insert("20".into(), json!({"same_as": "12"}));
+    write(&actions);
+    // Earlier names occupy IDs 248–255, forcing this character's fields
+    // and both table readers to use a value that does not fit in a byte.
+    for index in 0..8 {
+        let earlier = sheet.with_file_name(format!("art-{index}"));
+        for suffix in ["png", "json"] {
+            fs::copy(sheet.with_extension(suffix), earlier.with_extension(suffix)).unwrap();
+        }
+    }
+    let pack = Arc::new(AssetPack::decode(&compile().unwrap().pack).unwrap());
+    let mut machine = Machine::new(rom);
+    let original_list = call(&mut machine, ANIMATION, [0, 0, 0], 100);
+    let original_room = call(&mut machine, ROOM, [0, 0, 0], 100);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert_eq!(call(&mut machine, ANIMATION, [0, 0, 0], 100), original_list);
+    assert_eq!(call(&mut machine, ROOM, [0, 0, 0], 100), original_room);
+    let sprite = sprite_assets::COUNT as u32 + 8;
+    let rows = machine.bus.read32(ROM + metadata14::REFERENCES[0].1);
+    let row = rows + 95 * metadata14::RECORD_BYTES as u32;
+    assert_eq!(u32::from(machine.bus.read16(row + 4)), sprite);
+    assert_eq!(u32::from(machine.bus.read16(row + 6)), sprite);
+    let action = call(&mut machine, ANIMATION, [sprite, 0, 0], 100);
+    let sequence = machine.bus.read32(action);
+    assert_eq!(machine.bus.read32(action + 12), sequence);
+    assert_eq!(machine.bus.read32(sequence), 1);
+    let pixels = ROM + PIXEL_BASE + machine.bus.read32(sequence + 4);
+    let objects = ROM + OBJECT_BASE + machine.bus.read32(sequence + 8);
+    assert_eq!(read(&mut machine, pixels, 32), vec![0x11; 32]);
+    assert_eq!(machine.bus.read16(objects), 1);
+    assert_eq!(call(&mut machine, ROOM, [sprite, 0, 0], 100), 16);
+}
+
+#[test]
+#[ignore = "requires the private European ROM, asset dataset and IN-08 world-map fixture"]
+fn european_authored_party_image_upload_and_refresh() {
+    use gba_core::rom_data::portrait_assets::Image;
+    use crate::{assets::Dataset, mods};
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let snapshot = fs::read(std::env::var_os("FFTA_CLAN_PARTY_STATE").unwrap()).unwrap();
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let art = temp.path().join("art");
+    let png = art.join("graphics/party_images/art/square.png");
+    fs::create_dir_all(png.parent().unwrap()).unwrap();
+    let character = temp.path().join("character");
+    fs::create_dir_all(character.join("data")).unwrap();
+    let manifest = |id: &str, api| format!("id = {id:?}\napi = {api}\nname = {id:?}\nversion = \"1\"\ndescription = \"Party image test\"\n");
+    fs::write(art.join("mod.toml"), manifest("art", 18)).unwrap();
+    fs::write(character.join("data/new_characters.json"), r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"first","template":2,"name":"First","fields":{"party_image":"art:square"}}}}"#).unwrap();
+    let mut image = Image { width: 32, height: 40, colors: vec![[0, 0, 0]; 4], pixels: vec![2; 32 * 40] };
+    image.pixels[32 * 32..].fill(3);
+    fs::write(png, crate::asset_images::encode(&image).unwrap()).unwrap();
+    fs::write(character.join("mod.toml"), manifest("character", 17)).unwrap();
+    assert!(mods::check_new(&character).err().unwrap().contains("needs mod API 18"));
+    fs::write(character.join("mod.toml"), manifest("character", 18)).unwrap();
+    let compile = || mods::compile(&dataset, mods::resolve(&[character.clone(), art.clone()]).unwrap());
+    assert!(compile().unwrap_err().contains("needs a selected definition"));
+
+    for capacity in [24, 27, 50] {
+        let mut metadata = manifest("character", 18) + "requires = [\"art\"]\n";
+        if capacity != CLAN_SLOTS {
+            metadata.push_str(&format!("clan_capacity = {capacity}\n"));
+        }
+        fs::write(character.join("mod.toml"), metadata).unwrap();
+        let pack = Arc::new(AssetPack::decode(&compile().unwrap().pack).unwrap());
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
+        // Attach the experimental workspaces to the borrowed map fixture
+        // without changing its execution counters or production startup rules.
+        let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+        machine.bus.frames = 0;
+        machine.bus.clock = 0;
+        machine.bus.set_asset_pack(Some(pack)).unwrap();
+        machine.bus.frames = frames;
+        machine.bus.clock = clock;
+        let unit = if capacity == CLAN_SLOTS { CLAN_UNITS } else { ROSTER };
+        assert_ne!(machine.bus.read8(unit + 4), 0);
+        machine.bus.write8(unit + 4, 95);
+        machine.bus.write8(0x0200_20e4, 0x80);
+        enter_party(&mut machine);
+        if capacity != CLAN_SLOTS {
+            visible_party_counter(&machine, 0);
+        }
+        let address = if capacity == 50 { clan_save_assets::FIFTY_PARTY_ICONS } else { 0x0601_1000 };
+        let mut expected = vec![0x22; 16 * 32];
+        expected.extend([0x33; 4 * 32]);
+        assert_eq!(read(&mut machine, address, 640), expected, "initial upload for capacity {capacity}");
+        assert_eq!(read(&mut machine, 0x0601_1000, 640), expected, "visible icon for capacity {capacity}");
+        put(&mut machine, address, &[0; 640]);
+        call(&mut machine, 0x0808_a920, [0; 3], 500_000);
+        assert_eq!(read(&mut machine, address, 640), expected, "single icon refresh for capacity {capacity}");
+    }
+}
+
 #[test]
 #[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
 fn european_deployment_and_return_keep_the_fiftieth_member() {
+    european_giza_return(GizaIdentity::None);
+}
+
+#[test]
+#[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
+fn european_character_slot_lifetime_at_battle_return() {
+    european_giza_return(GizaIdentity::SeparatePacks);
+}
+
+#[test]
+#[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
+fn european_character_slot_reuse_within_one_pack() {
+    european_giza_return(GizaIdentity::Paged);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GizaIdentity {
+    None,
+    SeparatePacks,
+    Paged,
+}
+
+fn european_giza_return(identity: GizaIdentity) {
     use clan_save_assets::NEXT_CLAN_CAPACITY;
     use gba_core::ffta_units::{OTHER_SLOTS, TURN_STRUCT};
-    use gba_core::rom_data::clan_fifty_save::prepare_cartridge;
+    use gba_core::rom_data::{clan_fifty_save::prepare_cartridge, metadata14};
+
+    const CLAN_ID: u8 = 95;
+    const GUEST_ID: u8 = 96;
+    const NEXT_GUEST: u16 = 10093;
+    const NEXT_NAME: u16 = 10105;
+    let trace_identity = identity != GizaIdentity::None;
+    let mut paging = None;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let state = fs::read(std::env::var_os("FFTA_CLAN_DEPLOYMENT_STATE").unwrap()).unwrap();
@@ -1685,7 +1995,40 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
     fresh.bus.load_cartridge_save(&stock_flash).unwrap();
     clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
     machine.bus.flash = fresh.bus.flash.take();
-    machine.bus.set_asset_pack(Some(fifty_pack(&rom, clan_roster_assets::build_fifty_party))).unwrap();
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
+        if identity == GizaIdentity::Paged {
+            let catalog = metadata14::Catalog::from_rom(&rom)?;
+            let first = &catalog.decoded.records[0];
+            let next = &catalog.decoded.records[1];
+            let mut wide_row = next.source_bytes();
+            wide_row[0] = 0; // A lookup through the original byte cannot yield the wide name.
+            let rows = [(u16::from(CLAN_ID), first, u16::from(first.byte00)),
+                (u16::from(GUEST_ID), first, u16::from(first.byte00))]
+                .into_iter().map(|(id, row, story_name)| {
+                    (id, metadata14::PagedCharacter { row: row.source_bytes(), story_name })
+                })
+                .chain([(NEXT_GUEST, metadata14::PagedCharacter { row: wide_row, story_name: NEXT_NAME })])
+                .collect();
+            let table = metadata14::PagedCharacters::build(hash, &rows, extension, &mut segments)?;
+            let descriptor = add_giza_followup(&rom, 1, extension, &mut segments)?;
+            table.build_encounter_dispatch(&[(descriptor, NEXT_GUEST)].into_iter().collect(), extension, &mut segments)?;
+            paging = Some(table);
+            add_test_story_name(&rom, NEXT_NAME, usize::from(next.byte00), extension, &mut segments)?;
+        } else if trace_identity {
+            let catalog = metadata14::Catalog::from_rom(&rom)?;
+            let row = catalog.decoded.records[0].source_bytes();
+            let rows = [(CLAN_ID, row), (GUEST_ID, row)].into_iter().collect();
+            segments.extend(catalog.decoded.build_relocated(hash, &rows, extension)?);
+        }
+        Ok(segments)
+    });
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    if let Some(paging) = &paging {
+        machine.bus.write8(LOCALE, 0);
+        paging.bind_released(&mut machine.bus, CLAN_ID, u16::from(CLAN_ID)).unwrap();
+        paging.bind_released(&mut machine.bus, GUEST_ID, u16::from(GUEST_ID)).unwrap();
+    }
     machine.bus.write8(0x0200_20e4, 0x80);
     let template = read(&mut machine, CLAN_UNITS + SLOT_STRIDE, SLOT_STRIDE);
     let last = ROSTER + (NEXT_CLAN_CAPACITY - 1) * SLOT_STRIDE;
@@ -1710,6 +2053,18 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
     let mut started = false;
     let mut resolved = false;
     let mut defeated_opponents = 0;
+    let mut guest = None;
+    let mut guest_snapshot = None;
+    let mut previous_holders = None;
+    let mut result_holders = None;
+    let mut guest_clear = None;
+    let mut copy_back_after_results = 0;
+    let read_holders = |machine: &mut Machine, guest: (u32, u32)| {
+        let live = machine.bus.read8(guest.0 + 4);
+        let copy = machine.bus.read8(guest.1 + 4);
+        let turn_header = machine.bus.read32(TURN_STRUCT);
+        (live, copy, turn_header)
+    };
     let inputs = [
         // Open the mission and dismiss its deployment and law notices.
         (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
@@ -1727,7 +2082,8 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
                 if machine.bus.frames >= end {
                     break;
                 }
-                match machine.cpu.regs[15] {
+                let pc = machine.cpu.regs[15];
+                match pc {
                     0x0809_6614 => {
                         let context = machine.cpu.regs[0];
                         let list = machine.bus.read32(context + 12);
@@ -1746,8 +2102,8 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
                     }
                     0x080a_1694 if started && defeated_opponents == 0 => {
                         // Prepare the outcome in scratch at the first CT tick.
-                        // Only the active enemy records and their verified turn
-                        // copies change. The normal win and reward scripts run.
+                        // Set enemy HP in the live records and their verified
+                        // turn copies. The normal win and reward scripts run.
                         assert_eq!(machine.cpu.regs[0], TURN_STRUCT);
                         assert_ne!(machine.bus.read16(last + 0x28) & 0x80, 0);
                         let count = machine.bus.read32(TURN_STRUCT);
@@ -1769,19 +2125,62 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
                                 })
                                 .collect();
                             assert_eq!(copies.len(), 1);
+                            if trace_identity && guest.is_none() {
+                                // Tag one live enemy and the deployed clan member
+                                // after the game made its own turn copies.
+                                let clan_copies: Vec<_> = (0..count)
+                                    .map(|i| TURN_STRUCT + 4 + i * SLOT_STRIDE)
+                                    .filter(|&copy| machine.bus.read8(copy + 0xfb) == machine.bus.read8(last + 0xfb))
+                                    .collect();
+                                assert_eq!(clan_copies.len(), 1);
+                                machine.bus.write8(last + 4, CLAN_ID);
+                                machine.bus.write8(clan_copies[0] + 4, CLAN_ID);
+                                machine.bus.write8(unit + 4, GUEST_ID);
+                                machine.bus.write8(copies[0] + 4, GUEST_ID);
+                                guest = Some((unit, copies[0]));
+                                assert_eq!(read_holders(&mut machine, guest.unwrap()), (GUEST_ID, GUEST_ID, count));
+                                if let Some(paging) = &paging {
+                                    for slot in [CLAN_ID, GUEST_ID] {
+                                        assert!(paging.bind_released(&mut machine.bus, slot, NEXT_GUEST)
+                                            .unwrap_err().contains("live record"));
+                                    }
+                                }
+                                guest_snapshot = Some(machine.save_state().unwrap());
+                            }
                             machine.bus.write16(unit + 0x18, 0);
                             machine.bus.write16(copies[0] + 0x18, 0);
                             defeated_opponents += 1;
                         }
                         assert_eq!(defeated_opponents, 5);
                     }
-                    0x0812_93f0 if started => resolved = true,
+                    0x0812_93f0 if started => {
+                        if let Some(guest) = guest {
+                            result_holders = Some(read_holders(&mut machine, guest));
+                        }
+                        resolved = true;
+                    }
+                    0x080a_2f70 if trace_identity && resolved => copy_back_after_results += 1,
                     _ => {}
                 }
                 machine.bus.frame_ready = false;
+                let link = machine.cpu.regs[14];
                 machine.step();
+                if resolved && guest_clear.is_none() {
+                    if let Some((unit, _)) = guest {
+                        if machine.bus.read8(unit + 4) == 0 {
+                            guest_clear = Some((pc, link, machine.bus.frames));
+                        }
+                    }
+                }
             }
             assert_eq!(machine.bus.frames, end);
+            if let Some(guest) = guest {
+                let holders = read_holders(&mut machine, guest);
+                if previous_holders != Some(holders) {
+                    println!("Identity holders at input boundary frame {end}: {holders:?}");
+                    previous_holders = Some(holders);
+                }
+            }
         }
     }
     assert!(selected && started && resolved);
@@ -1790,7 +2189,19 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
     assert_eq!(machine.bus.read8(context + 0x095c), NEXT_CLAN_CAPACITY as u8);
     assert!(read(&mut machine, context + 0x7266, NEXT_CLAN_CAPACITY)
         .contains(&((NEXT_CLAN_CAPACITY - 1) as u8)));
-    assert_eq!(machine.bus.read8(last + 4), 1);
+    assert_eq!(machine.bus.read8(last + 4), if trace_identity { CLAN_ID } else { 1 });
+    if let Some(guest) = guest {
+        let results = result_holders.expect("results checkpoint");
+        assert_eq!(results.0, GUEST_ID);
+        let party = read_holders(&mut machine, guest);
+        assert_eq!(party, (0, 0, 0));
+        assert_eq!(copy_back_after_results, 0);
+        let (writer, link, frame) = guest_clear.expect("guest cleared during the result sequence");
+        println!("Identity holders at results entry: {results:?}");
+        println!("Identity holders in Party: {party:?}");
+        println!("Guest ID cleared at frame {frame}, guest PC {writer:08x}, LR {link:08x}");
+        println!("Turn copy-back calls between results and world-map input completion: {copy_back_after_results}");
+    }
     assert_eq!(machine.bus.read16(last + 0x28), 1);
     assert_eq!(machine.bus.read8(last + ABILITY), ability + 4);
     assert_eq!(machine.bus.read32(GIL), gil + 1600);
@@ -1804,7 +2215,131 @@ fn european_deployment_and_return_keep_the_fiftieth_member() {
         read(&mut machine, BAG, 0x624) == rewarded_inventory,
         "unexpected inventory change after the Giza Plains rewards"
     );
+    if let Some((guest, _)) = guest {
+        let suspended = guest_snapshot.unwrap();
+        if let Some(paging) = &paging {
+            let story_name = metadata14::Catalog::from_rom(&rom).unwrap().decoded.records[1].byte00;
+            let pinned = read(&mut machine, last, SLOT_STRIDE);
+            assert_eq!(paging.binding(&mut machine.bus, GUEST_ID), Some(u16::from(GUEST_ID)));
+            let name = check_followup_guest(&mut machine, last, guest, GUEST_ID, NEXT_NAME, &pinned);
+            assert_eq!(paging.binding(&mut machine.bus, GUEST_ID), Some(NEXT_GUEST));
+            assert_eq!(name, call(&mut machine, 0x0801_6648, [u32::from(story_name), 0, 0], 350_000));
+            let next_state = machine.save_state().unwrap();
+            assert!(machine.bus.set_asset_pack(None).is_err());
+            machine.load_state(&suspended).unwrap();
+            assert_eq!(paging.binding(&mut machine.bus, GUEST_ID), Some(u16::from(GUEST_ID)));
+            assert_eq!(paging.binding(&mut machine.bus, CLAN_ID), Some(u16::from(CLAN_ID)));
+            assert_eq!(machine.bus.read8(guest + 4), GUEST_ID);
+            assert_eq!(machine.bus.read8(last + 4), CLAN_ID);
+            machine.load_state(&next_state).unwrap();
+            assert_eq!(paging.binding(&mut machine.bus, GUEST_ID), Some(NEXT_GUEST));
+            assert_eq!(machine.bus.read32(guest), name);
+            println!("Encounter construction assigned logical ID {NEXT_GUEST} and name {NEXT_NAME} to released slot {GUEST_ID}");
+        } else {
+            check_giza_guest_reuse(&mut machine, &rom, last, guest, CLAN_ID, GUEST_ID, &suspended);
+        }
+    }
     println!("Member 50 returned to Party with 4 AP, and the clan received 1600 gil");
+}
+
+const GIZA_FOLLOWUP: u32 = 69;
+
+fn add_giza_followup(
+    rom: &[u8], guest_id: u8, extension: &mut Extension, segments: &mut Vec<asset_pack::Segment>,
+) -> Result<u32, String> {
+    use gba_core::rom_data::{encounter_headers, encounter_unit_templates};
+    const ROM: u32 = 0x0800_0000;
+    let header = encounter_headers::INDEX_ORIGIN + GIZA_FOLLOWUP * encounter_headers::HEADER_BYTES as u32;
+    let stock_pointer = u32::from_le_bytes(rom[header as usize + 4..header as usize + 8].try_into().unwrap());
+    let stock_offset = (stock_pointer - ROM) as usize;
+    let mut descriptor = rom[stock_offset..stock_offset + encounter_unit_templates::RECORD_BYTES].to_vec();
+    descriptor[0] = guest_id;
+    let pointer = ROM + extension.add(segments, descriptor)?;
+    segments.extend([
+        asset_pack::Segment { offset: header, bytes: 1u16.to_le_bytes().into() },
+        asset_pack::Segment { offset: header + 4, bytes: pointer.to_le_bytes().into() },
+    ]);
+    Ok(pointer)
+}
+
+fn check_followup_guest(
+    machine: &mut Machine, clan: u32, guest: u32, guest_id: u8, story_name: u16, clan_before: &[u8],
+) -> u32 {
+    const BUILD_ENCOUNTER_UNITS: u32 = 0x0812_91f8;
+    const AFTER_CONSTRUCTOR: u32 = 0x0812_9240;
+    const STORY_NAME: u32 = 0x0801_6648;
+    machine.bus.write16(0x0400_0208, 0);
+    // The following scene setup expects a fresh battle context. This probe
+    // starts from the returned Party state and ends at unit construction.
+    run_prefix(machine, BUILD_ENCOUNTER_UNITS, AFTER_CONSTRUCTOR, &[(0, GIZA_FOLLOWUP)]);
+    assert_eq!(call(machine, LOOKUP, [u32::from(guest_id), 0, 0], 350_000), guest);
+    let name = call(machine, STORY_NAME, [u32::from(story_name), 0, 0], 350_000);
+    assert_eq!(machine.bus.read32(guest), name);
+    assert_eq!(read(machine, clan, SLOT_STRIDE), clan_before);
+    name
+}
+
+fn add_test_story_name(
+    rom: &[u8], entry: u16, stock_name: usize, extension: &mut Extension, segments: &mut Vec<asset_pack::Segment>,
+) -> Result<(), String> {
+    use gba_core::rom_data::text_short::{ENTRY_COUNT, TABLES};
+    let start = TABLES[0] as usize;
+    let mut pointers = rom[start..start + ENTRY_COUNT * 4].to_vec();
+    let fallback: [u8; 4] = pointers[8..12].try_into().unwrap();
+    let expected: [u8; 4] = pointers[stock_name * 4..stock_name * 4 + 4].try_into().unwrap();
+    for _ in ENTRY_COUNT..usize::from(entry) {
+        pointers.extend(fallback);
+    }
+    pointers.extend(expected);
+    let root = 0x0800_0000 + extension.add(segments, pointers)?;
+    for offset in [0x166a4, 0xcd8d0] {
+        segments.push(asset_pack::Segment { offset, bytes: root.to_le_bytes().into() });
+    }
+    Ok(())
+}
+
+fn check_giza_guest_reuse(
+    machine: &mut Machine, rom: &[u8], clan: u32, guest: u32, clan_id: u8, guest_id: u8, suspended: &[u8],
+) {
+    use gba_core::rom_data::metadata14;
+    const ROM: u32 = 0x0800_0000;
+    let rows = metadata14::Catalog::from_rom(rom).unwrap().decoded;
+    let clan_row = rows.records[0].source_bytes();
+    let guest_row = rows.records[1].source_bytes();
+    assert_ne!(clan_row[0], guest_row[0]);
+    let table_literal = ROM + metadata14::REFERENCES[0].1;
+    let table = machine.bus.read32(table_literal);
+    let guest_row_address = table + u32::from(guest_id) * metadata14::RECORD_BYTES as u32;
+    assert_eq!(machine.bus.read8(guest_row_address), clan_row[0]);
+    assert_eq!(machine.bus.read8(guest + 4), 0);
+    let clan_before = read(machine, clan, SLOT_STRIDE);
+    let first = machine.bus.asset_pack().unwrap().clone();
+
+    let second = fifty_pack(rom, |hash, extension| {
+        let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
+        let changes = [(clan_id, clan_row), (guest_id, guest_row)].into_iter().collect();
+        segments.extend(rows.build_relocated(hash, &changes, extension)?);
+        add_giza_followup(rom, guest_id, extension, &mut segments)?;
+        Ok(segments)
+    });
+    // Both overlays keep their persistent rows and extension addresses.
+    // Switching them here models the lifetime boundary observed above.
+    machine.bus.set_asset_pack(Some(second)).unwrap();
+    assert_eq!(machine.bus.read32(table_literal), table);
+    assert_eq!(machine.bus.read8(guest_row_address), guest_row[0]);
+    let name = check_followup_guest(machine, clan, guest, guest_id, u16::from(guest_row[0]), &clan_before);
+    println!("Encounter {GIZA_FOLLOWUP} constructed a second identity at guest ID {guest_id}, with clan ID {clan_id} pinned");
+
+    // Both records can use the same byte, so an old snapshot must only
+    // recover under the overlay that supplied its guest definition.
+    assert!(machine.load_state(suspended).unwrap_err().contains("other modified assets"));
+    assert_eq!(machine.bus.read32(guest), name);
+    machine.bus.set_asset_pack(Some(first)).unwrap();
+    machine.load_state(suspended).unwrap();
+    assert_eq!(machine.bus.read8(guest_row_address), clan_row[0]);
+    assert_eq!(machine.bus.read8(guest + 4), guest_id);
+    assert_eq!(machine.bus.read8(clan + 4), clan_id);
+    println!("The suspended first encounter refused the second overlay and loaded with its original slot binding");
 }
 
 #[test]
@@ -1814,7 +2349,11 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     const LABELS: std::ops::Range<usize> = 0x17b00..0x18000;
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let snapshot = fs::read(std::env::var_os("FFTA_CLAN_PARTY_STATE").unwrap()).unwrap();
-    let pack = clan_pack(&rom);
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = clan_roster_assets::build(hash, extension)?;
+        segments.extend(clan_roster_assets::build_party_counter(hash, CAPACITY, extension)?);
+        Ok(segments)
+    });
     let load = |expanded| {
         let mut machine = Machine::new(rom.clone());
         crate::save_state::load_bytes(&mut machine, &snapshot).unwrap();
@@ -1828,6 +2367,7 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     let mut stock = load(false);
     let context = enter_party(&mut stock);
     assert_eq!(u32::from(stock.bus.read8(context + 0x095c)), CLAN_SLOTS);
+    party_probe(&stock, "stock");
     let stock_graphics = stock.bus.vram[0x10000..0x18000].to_vec();
     let stock_labels = stock.bus.vram[LABELS].to_vec();
     party_input(&mut stock, 2, 130);
@@ -1837,6 +2377,8 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     assert!(unchanged_size.bus.code_changed(0x0808_a920));
     assert!(unchanged_size.bus.code_changed(0x0807_5194));
     let context = enter_party(&mut unchanged_size);
+    party_probe(&unchanged_size, "24-of-27");
+    let partial = visible_party_counter(&unchanged_size, 0);
     assert_eq!(
         u32::from(unchanged_size.bus.read8(context + 0x095c)),
         CLAN_SLOTS
@@ -1862,6 +2404,10 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     }
     let context = enter_party(&mut expanded);
     assert_eq!(u32::from(expanded.bus.read8(context + 0x095c)), CAPACITY);
+    party_probe(&expanded, "27-of-27");
+    let full = visible_party_counter(&expanded, 0);
+    check_party_position(&expanded, 0, &[0o57575, 0o26227]); // #1
+    assert_ne!(full, partial);
     assert_eq!(expanded.bus.vram[LABELS], stock_labels);
     let extra_icons = expanded.bus.vram[EXTRA_TILES].to_vec();
     for icon in extra_icons.chunks_exact(640) {
@@ -1878,6 +2424,8 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     assert_eq!(expanded.bus.read8(context + 0x986), last);
     assert_eq!(expanded.bus.read8(context + 0x987), last);
     assert_eq!(expanded.bus.read32(context + 0x1d10), last_unit);
+    check_party_position(&expanded, 152, &[0o57575, 0o71747, 0o71222]); // #27
+    party_probe(&expanded, "member-27");
     assert_eq!(expanded.bus.vram[EXTRA_TILES], extra_icons);
     assert_eq!(expanded.bus.vram[LABELS], stock_labels);
     assert!(expanded.bus.oam.chunks_exact(8).any(|entry| {
@@ -1897,8 +2445,11 @@ fn european_party_icons_and_dismissal_use_the_twenty_seventh_member() {
     party_input(&mut expanded, 1, 160);
     assert_eq!(expanded.bus.read8(context + 0x095c), last);
     assert_eq!(expanded.bus.read8(last_unit + 4), 0);
+    party_probe(&expanded, "26-of-27");
+    assert_ne!(visible_party_counter(&expanded, 152), full);
     assert_eq!(read(&mut expanded, BAG, 0x624), inventory);
     party_input(&mut expanded, 2, 130);
+    assert!(party_counter_pixels(&expanded).is_none());
     assert_eq!(expanded.bus.vram[EXTRA_TILES], map_tiles);
     println!("Party rendered and dismissed the 27th member and restored the world-map tiles");
 }
@@ -1931,7 +2482,11 @@ fn european_party_icons_and_dismissal_use_the_fiftieth_member() {
     fresh.bus.load_cartridge_save(&original_flash).unwrap();
     clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
     machine.bus.flash = fresh.bus.flash.take();
-    let pack = fifty_pack(&rom, clan_roster_assets::build_fifty_party);
+    let pack = fifty_pack(&rom, |hash, extension| {
+        let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
+        segments.extend(clan_roster_assets::build_party_counter(hash, NEXT_CLAN_CAPACITY, extension)?);
+        Ok(segments)
+    });
     machine.bus.set_asset_pack(Some(pack)).unwrap();
 
     let last = NEXT_CLAN_CAPACITY - 1;
@@ -1949,6 +2504,9 @@ fn european_party_icons_and_dismissal_use_the_fiftieth_member() {
 
     let context = enter_party(&mut machine);
     assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), NEXT_CLAN_CAPACITY);
+    party_probe(&machine, "50-of-50");
+    let full = visible_party_counter(&machine, 0);
+    check_party_position(&machine, 0, &[0o57575, 0o26227]); // #1
     assert_eq!(machine.bus.vram[LABELS], labels);
     let icon = read(&mut machine, FIFTY_PARTY_ICONS + last * PARTY_ICON_BYTES, PARTY_ICON_BYTES);
     assert!(icon.iter().any(|&byte| byte != 0));
@@ -1959,6 +2517,8 @@ fn european_party_icons_and_dismissal_use_the_fiftieth_member() {
     assert_eq!(u32::from(machine.bus.read8(context + 0x986)), last);
     assert_eq!(u32::from(machine.bus.read8(context + 0x987)), last);
     assert_eq!(machine.bus.read32(context + 0x1d10), last_unit);
+    check_party_position(&machine, 152, &[0o57575, 0o74717, 0o75557]); // #50
+    party_probe(&machine, "member-50");
     let sprite_base = machine.bus.read32(0x0300_0e34);
     let last_sprite = sprite_base + (last + 3) * 28;
     assert_ne!(machine.bus.read8(last_sprite + 13), 0);
@@ -1979,8 +2539,11 @@ fn european_party_icons_and_dismissal_use_the_fiftieth_member() {
     party_input(&mut machine, 1, 160);
     assert_eq!(u32::from(machine.bus.read8(context + 0x095c)), last);
     assert_eq!(machine.bus.read8(last_unit + 4), 0);
+    party_probe(&machine, "49-of-50");
+    assert_ne!(visible_party_counter(&machine, 152), full);
     assert_eq!(read(&mut machine, BAG, 0x624), inventory);
     party_input(&mut machine, 2, 130);
+    assert!(party_counter_pixels(&machine).is_none());
     assert_eq!(machine.bus.vram[MAP_TILES], map_tiles);
     println!("Party rendered and dismissed member 50, preserving inventory and restoring map tiles");
 }
