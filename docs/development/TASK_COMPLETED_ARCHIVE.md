@@ -32556,3 +32556,9 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: completed (2026-12-31).
 - Evidence: `issue6-named-sprite-job-9v12aknu` PASS for original job confirmation and expected before/after Party tiles, with battle sprite 256 preserved. `issue6-named-sprite-party-regressions-jq37k_q9` PASS for five affected Wine checks.
 - Limits: The test seeds the authored identity in a stock world-map unit and calls the original single-row refresh. Native Windows and a subsequent battle with the changed job remain open.
+
+### ISSUE-6-PAGED-RECRUIT-REFUSAL
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-recruit-refusal-release-wg4ovfl1` PASS for ordinary EUR mission 182 No and Yes with original encounter reuse after refusal and dismissal. `issue6-recruit-release-regressions-z4hpf__q` PASS for three affected Wine checks. Private locator `wrpwy133` identifies the game's candidate fill.
+- Limits: The test begins with an active mission dispatch and directly calls the encounter constructor. Occupied-save remapping, continuous progression and native Windows remain open.

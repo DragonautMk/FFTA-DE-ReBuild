@@ -18,7 +18,9 @@ pub(crate) use encounters::{
     serve_clan_release, serve_encounter_request, serve_guest_release, serve_recruit_request, serve_speaker_request,
     CLAN_RELEASE_REQUEST, ENCOUNTER_CODE_CHANGES, ENCOUNTER_RELEASE, ENCOUNTER_REQUEST, RECRUIT_REQUEST, SPEAKER_REQUEST,
 };
-pub(in crate::rom_data) use encounters::{build_clan_release, RECRUIT_CANDIDATE, SPEAKER_COMMAND};
+pub(in crate::rom_data) use encounters::{
+    build_clan_release, build_recruit_offer_release, RECRUIT_CANDIDATE, SPEAKER_COMMAND,
+};
 
 const SLOT_COUNT: usize = 256;
 const ROW_BYTES: usize = SLOT_COUNT * RECORD_BYTES;
@@ -258,7 +260,7 @@ pub(crate) fn capture_cartridge_bindings(
 
 pub(crate) fn restore_cartridge_bindings(
     bus: &mut MemMap, slots: &BTreeSet<u8>, bindings: Option<&CartridgeBindings>,
-) -> Result<(), String> {
+) -> Result<BTreeMap<u8, u8>, String> {
     let prepared = super::super::clan_save_assets::has_character_workspace(bus.ewram.len());
     let Some(bindings) = bindings else {
         if capture_cartridge_bindings(bus, slots)?.is_some() {
@@ -267,7 +269,7 @@ pub(crate) fn restore_cartridge_bindings(
         if prepared {
             reserve_slots(bus, SAVED_SLOTS, std::iter::empty());
         }
-        return Ok(());
+        return Ok(BTreeMap::new());
     };
     if !prepared {
         return Err("The cartridge save needs its paged character profile".into());
@@ -282,14 +284,63 @@ pub(crate) fn restore_cartridge_bindings(
     let start = bus.ewram_offset(PAGED_TABLE, PAGED_BYTES).unwrap();
     let range = start..start + PAGED_BYTES;
     let before = bus.ewram[range.clone()].to_vec();
-    for (&slot, &id) in &bindings.slots {
-        if let Err(error) = table.bind_released(bus, slot, id) {
-            bus.ewram[range].copy_from_slice(&before);
-            return Err(error);
+    // This load supersedes the last staged roster on success. A failed
+    // load restores its reservations along with the table.
+    reserve_slots(bus, SAVED_SLOTS, std::iter::empty());
+    let restored = (|| {
+        let authored = FIRST_AUTHORED_ID..=LAST_AUTHORED_ID;
+        let mut occupied = live_slots(bus);
+        let mut existing = BTreeMap::new();
+        for slot in authored.clone() {
+            let flags = bus.read16(PAGED_IDS + u32::from(slot) * 2);
+            let id = flags & ID_BITS;
+            if id != 0 {
+                existing.insert(id, slot);
+            }
+            occupied[usize::from(slot)] |= flags != 0 && flags & RELEASED == 0;
         }
+
+        let mut destinations = BTreeMap::new();
+        // Keep existing identities and honor free original slots before
+        // assigning any of the displaced identities to spare slots.
+        for id in bindings.slots.values() {
+            if let Some(&target) = existing.get(id) {
+                occupied[usize::from(target)] = true;
+            }
+        }
+        for (&slot, id) in &bindings.slots {
+            let target = existing.get(id).copied()
+                .or_else(|| (!occupied[usize::from(slot)]).then_some(slot));
+            if let Some(target) = target {
+                destinations.insert(slot, target);
+                occupied[usize::from(target)] = true;
+            }
+        }
+        for (&slot, &id) in &bindings.slots {
+            let target = if let Some(&target) = destinations.get(&slot) {
+                target
+            } else {
+                let target = authored.clone().find(|&at| !occupied[usize::from(at)])
+                    .ok_or("No free character slot for the cartridge roster")?;
+                occupied[usize::from(target)] = true;
+                destinations.insert(slot, target);
+                target
+            };
+            if existing.get(&id) != Some(&target) {
+                table.bind_released(bus, target, id)?;
+                // New bindings belong to the staged roster. Once the staged
+                // copy is replaced, live records and retry copies keep ownership.
+                bus.write16(PAGED_IDS + u32::from(target) * 2, id | RELEASED);
+            }
+        }
+        reserve_slots(bus, SAVED_SLOTS, destinations.values().copied());
+        destinations.retain(|source, target| source != target);
+        Ok(destinations)
+    })();
+    if restored.is_err() {
+        bus.ewram[range].copy_from_slice(&before);
     }
-    reserve_slots(bus, SAVED_SLOTS, slots.iter().copied());
-    Ok(())
+    restored
 }
 
 fn catalog_segment(pack: &AssetPack) -> Result<(u32, &[u8]), String> {

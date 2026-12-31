@@ -399,16 +399,16 @@ fn workspace(bus: &MemMap, address: u32, bytes: usize) -> Result<std::ops::Range
     Ok(start..start + bytes)
 }
 
-fn saved_character_slots(slot: usize, image: &[u8], extra: &[u8]) -> BTreeSet<u8> {
-    let ids = |base: u32, count: u32| {
-        let start = (base - GAME) as usize;
-        let end = start + (count * SLOT_STRIDE) as usize;
-        image[start..end].chunks_exact(SLOT_STRIDE as usize).map(|row| row[4])
-    };
+fn saved_character_offsets(slot: usize) -> impl Iterator<Item = usize> {
+    let ids = |base: u32, count: u32| (0..count)
+        .map(move |index| (base - GAME + index * SLOT_STRIDE + 4) as usize);
     let guest_count = if slot == 2 { OTHER_SLOTS } else { 0 };
-    ids(CLAN_UNITS, CLAN_SLOTS)
+    ids(CLAN_UNITS, CLAN_SLOTS).chain(ids(OTHER_UNITS, guest_count))
+}
+
+fn saved_character_slots(slot: usize, image: &[u8], extra: &[u8]) -> BTreeSet<u8> {
+    saved_character_offsets(slot).map(|at| image[at])
         .chain(extra.chunks_exact(SLOT_STRIDE as usize).map(|row| row[4]))
-        .chain(ids(OTHER_UNITS, guest_count))
         .filter(|id| (FIRST_AUTHORED_ID..=LAST_AUTHORED_ID).contains(id))
         .collect()
 }
@@ -467,16 +467,28 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
             Ok(())
         }
         READ => {
-            let logical = bus.ewram[image].to_vec();
+            let logical = &bus.ewram[image.clone()];
             let store = read_store(bus)?;
-            let record = store.get_with_bindings(slot, &logical)?
+            let record = store.get_with_bindings(slot, logical)?
                 .ok_or("The save has no records for its additional clan members")?;
             if generation_digest(record.roster, record.bindings.as_ref())? != logical[logical.len() - DIGEST_BYTES..] {
                 return Err("The additional clan members belong to another save".into());
             }
-            let slots = saved_character_slots(slot, &logical, record.roster);
-            super::metadata14::restore_cartridge_bindings(bus, &slots, record.bindings.as_ref())?;
-            bus.ewram[loaded].copy_from_slice(record.roster);
+            let slots = saved_character_slots(slot, logical, record.roster);
+            let mut roster = record.roster.to_vec();
+            let changed = super::metadata14::restore_cartridge_bindings(bus, &slots, record.bindings.as_ref())?;
+            for at in saved_character_offsets(slot) {
+                let id = &mut bus.ewram[image.start + at];
+                if let Some(&target) = changed.get(id) {
+                    *id = target;
+                }
+            }
+            for row in roster.chunks_exact_mut(SLOT_STRIDE as usize) {
+                if let Some(&target) = changed.get(&row[4]) {
+                    row[4] = target;
+                }
+            }
+            bus.ewram[loaded].copy_from_slice(&roster);
             Ok(())
         }
         _ => Err("Unknown clan storage request".into()),

@@ -24,12 +24,42 @@ const ENTRY_BYTES: u32 = 8;
 const CONSTRUCTOR: u32 = 0x0ccf9c;
 const CLEAR_GUEST: u32 = 0x128210;
 const DISMISS_CLAN: u32 = 0x06424c;
-pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 4] = [
+const CLEAR_RECRUIT_OFFER: u32 = 0x0835d4;
+pub(crate) const ENCOUNTER_CODE_CHANGES: [(u32, std::ops::Range<u32>); 5] = [
     (CONSTRUCTOR, 0x0ccf9c..0x0cd4d8),
     (CLEAR_GUEST, 0x12816c..0x12822e),
     (0x129238, 0x1291f8..0x129282), // Previous experimental packs.
     (DISMISS_CLAN, 0x064204..0x06441a),
+    (CLEAR_RECRUIT_OFFER, 0x082bd8..0x083618),
 ];
+
+pub(in crate::rom_data) fn build_recruit_offer_release(
+    extension: &mut Extension, segments: &mut Vec<Segment>,
+) -> Result<(), String> {
+    let mut code = Asm::default();
+    let branch = code.label();
+    let resume = code.label();
+    // The original prompt cleanup clears the entire candidate at r1.
+    // Remember its slot so another record cannot clear this reservation.
+    code.ldrb(3, 1, 4);
+    code.code(0xb408); // push {r3}
+    code.mov_hi(0, 13);
+    code.add(0, 0x20); // Original sp+0x1c, adjusted for the push.
+    code.ldr_word(2, 0x0100_0084);
+    call(&mut code, branch, 0x0814_5231);
+    code.code(0xbc08); // pop {r3}
+    code.ldr_word(1, RECRUIT_SLOT);
+    code.ldr(2, 1, 0);
+    code.cmp_reg(2, 3);
+    code.b_if(cond::NE, resume);
+    code.mov(0, 0);
+    code.str(0, 1, 0);
+    code.at(resume);
+    code.jump(3, ROM + CLEAR_RECRUIT_OFFER + 8);
+    code.at(branch);
+    code.bx(3);
+    redirect(segments, extension, CLEAR_RECRUIT_OFFER, 3, code)
+}
 
 pub(in crate::rom_data) fn build_clan_release(
     extension: &mut Extension, segments: &mut Vec<Segment>,

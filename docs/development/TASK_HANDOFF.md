@@ -221,8 +221,8 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 ## Final handover
 
 - Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: 9v12aknu and jq37k_q9 PASS, named sprite Party job refresh and five regressions under Wine.
-- Remaining work: mission progression, refusal, remapping and native Windows.
-- Errors or blockers: recruit refusal has no ordinary replay evidence.
-- Next action: reuse the mission 182 fixture to refuse a paged offer and check that its slot can be reused by an encounter.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, asset_pack.md and rom_data_gameplay.md.
+- Last verified result: wg4ovfl1 and z4hpf__q PASS for paged recruit release.
+- Remaining work: staged slot remapping, mission progression and native Windows.
+- Errors or blockers: conflicting cartridge load fixture rejects the saved binding.
+- Next action: test same-pack remapping of clan, overflow and suspend guest IDs before activation. Preserve live, fixed and retry bindings and reject failed loads atomically.
+- References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.

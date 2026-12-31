@@ -1444,6 +1444,8 @@ fn european_fifty_member_save_restores_paged_bindings() {
 
     const FIXED_SLOT: u8 = 95;
     const TEMPORARY_SLOT: u8 = 96;
+    const REMAPPED_SLOT: u8 = 97;
+    const STAGING: u32 = 0x0200_3cb0;
     const LOGICAL_ID: u16 = 10093;
     const OTHER_ID: u16 = 500;
     const UNBOUND_SLOT: u8 = 98;
@@ -1508,6 +1510,9 @@ fn european_fifty_member_save_restores_paged_bindings() {
     assert_eq!(missing.bus.read8(extra + 4), 0);
 
     // Both the overflow roster and suspend guest contain the temporary ID.
+    let clan_unit = CLAN_UNITS + 2 * SLOT_STRIDE;
+    put(&mut machine, clan_unit, &starter);
+    machine.bus.write8(clan_unit + 4, TEMPORARY_SLOT);
     machine.bus.write8(extra + 4, TEMPORARY_SLOT);
     assert_eq!(call(&mut machine, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
     let saved = machine.bus.save_data().unwrap().to_vec();
@@ -1524,8 +1529,25 @@ fn european_fifty_member_save_restores_paged_bindings() {
 
     let mut conflicting = start(pack.clone(), Some(&saved));
     paging.bind_released(&mut conflicting.bus, TEMPORARY_SLOT, OTHER_ID).unwrap();
-    assert_eq!(call(&mut conflicting, LOAD_SAVE, [2, GAME, 0], 20_000_000), 0);
+    put(&mut conflicting, clan_unit, &starter);
+    conflicting.bus.write8(clan_unit + 4, TEMPORARY_SLOT);
+    let live_unit = read(&mut conflicting, clan_unit, SLOT_STRIDE);
+    // Stage both kinds of load while the old identity remains in the live clan.
+    assert_eq!(call(&mut conflicting, LOAD_SAVE, [2, STAGING, 0], 20_000_000), 1);
+    let loaded = clan_save_assets::FIFTY_LOADED;
+    assert_eq!(conflicting.bus.read8(STAGING + clan_unit - GAME + 4), REMAPPED_SLOT);
+    assert_eq!(conflicting.bus.read8(STAGING + OTHER_UNITS - GAME + 4), REMAPPED_SLOT);
+    assert_eq!(conflicting.bus.read8(loaded + 4), REMAPPED_SLOT);
+    assert_eq!(read(&mut conflicting, clan_unit, SLOT_STRIDE), live_unit);
     assert_eq!(paging.binding(&mut conflicting.bus, TEMPORARY_SLOT), Some(OTHER_ID));
+    assert_eq!(paging.binding(&mut conflicting.bus, REMAPPED_SLOT), Some(LOGICAL_ID));
+    assert_eq!(conflicting.bus.save_data().unwrap(), saved);
+
+    assert_eq!(call(&mut conflicting, LOAD_SAVE, [2, GAME, 0], 20_000_000), 1);
+    for unit in [clan_unit, extra, OTHER_UNITS] {
+        assert_eq!(conflicting.bus.read8(unit + 4), REMAPPED_SLOT);
+        assert_eq!(conflicting.bus.read32(unit), fresh.bus.read32(unit));
+    }
     assert_eq!(conflicting.bus.save_data().unwrap(), saved);
 
     // The pre-mission copy still holds the identity after the live records are gone.

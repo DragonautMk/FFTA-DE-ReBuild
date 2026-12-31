@@ -103,6 +103,8 @@ development phase. Native Windows remains unverified.
           together. See the [API 9 change record](../changes/2026-12-28-authored-character-recruit-data.json).
     - [x] Verify an actual post-mission offer and acceptance using a compiled mod.
           See the [EUR input replay](../changes/2026-12-29-authored-character-recruit-mission-replay.json).
+    - [x] Verify encounter slot reuse after refusing a paged post-mission offer.
+          See the [EUR mission 182 regression](../changes/2026-12-31-eur-paged-recruit-refusal.json).
     - [x] Compile candidate-specific equipment and mastered abilities with API 16.
           See the [issue 6 replay](../changes/2026-12-30-authored-recruit-loadouts.json).
     - [x] Verify the EUR event actor and portrait selector boundaries for

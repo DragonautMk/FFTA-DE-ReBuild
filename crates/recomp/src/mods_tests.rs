@@ -1413,7 +1413,7 @@ fn qualified_recruit_joins_after_a_mission_replay() {
 
 #[test]
 #[ignore = "requires the private exact EUR ROM and matching extracted dataset"]
-fn paged_recruit_joins_after_a_mission_and_releases_on_dismissal() {
+fn paged_recruit_acceptance_refusal_and_dismissal_release_the_right_slot() {
     use gba_core::{Bus, Machine, asset_pack::AssetPack, ffta_units::{CLAN_SLOTS, CLAN_UNITS, OTHER_UNITS, SLOT_STRIDE}};
     use gba_core::rom_data::{encounter_headers, metadata14};
     use std::sync::Arc;
@@ -1487,20 +1487,6 @@ api = 19"#),
     for (key, frames) in [(0, 30), (0x10, 22), (0, 3), (0x40, 8), (0, 5)] {
         input(&mut machine, key, frames);
     }
-    for pause in [1300].into_iter().chain([230; 10]) {
-        input(&mut machine, 1, 3);
-        input(&mut machine, 0, pause);
-        if recruit(&mut machine).is_some() { break; }
-    }
-    let unit = recruit(&mut machine).expect("the accepted paged recruit must enter the clan");
-    let slot = machine.bus.read8(unit + 4);
-    let name = machine.bus.read32(unit);
-    assert!(name >= 0x0900_0000, "the recruit must receive the relocated name");
-    assert!((0..5).any(|at| machine.bus.read16(unit + 0x2a + 2 * at) == 1));
-    let row = &dataset.records[3][2 * 14..3 * 14];
-    let ability = dataset.ability_lists.row(dataset.ability_lists.race(row[1]), row[2], "First Aid", None).unwrap();
-    assert_ne!(machine.bus.read8(unit + 0x40 + ability as u32) & 0x80, 0);
-
     let run_to = |machine: &mut Machine, from, to, regs: &[(usize, u32)]| {
         machine.cpu.cpsr = 0xbf;
         machine.cpu.regs[13] = 0x0300_7c00;
@@ -1517,14 +1503,52 @@ api = 19"#),
         }
         panic!("run from {from:08x} did not reach {to:08x}");
     };
-    run_to(&mut machine, 0x0806_424c, 0x0806_4258, &[(4, 0x0837_0eb0), (7, unit)]);
-    assert_eq!(machine.bus.read8(unit + 4), 0);
     let header = 0x0800_0000 + encounter_headers::INDEX_ORIGIN
         + encounters[0].0 as u32 * encounter_headers::HEADER_BYTES as u32;
     let descriptor = machine.bus.read32(header + 4);
+
+    for pause in [1300].into_iter().chain([230; 6]) {
+        input(&mut machine, 1, 3);
+        input(&mut machine, 0, pause);
+    }
+    let offered_slot = machine.bus.read8(OTHER_UNITS + 4);
+    let offered_name = machine.bus.read32(OTHER_UNITS);
+    assert!(offered_slot > metadata14::LAST_DIRECT_AUTHORED_ID);
+    assert!(offered_name >= 0x0900_0000);
+    assert!(recruit(&mut machine).is_none());
+    let offer = machine.save_state().unwrap();
+
+    // Choose No in the original horizontal Yes / No prompt.
+    for (key, frames) in [(0x10, 4), (0, 40), (1, 4), (0, 176)] {
+        input(&mut machine, key, frames);
+    }
+    assert!(recruit(&mut machine).is_none(), "a refused unit must stay out of the roster");
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 4), 0);
+    run_to(&mut machine, 0x0812_8740, 0x0812_8748, &[(5, OTHER_UNITS), (1, descriptor)]);
+    assert_eq!(machine.bus.read8(OTHER_UNITS + 4), offered_slot, "refusal must make the slot immediately reusable");
+    assert_ne!(machine.bus.read32(OTHER_UNITS), offered_name);
+
+    // From the same prompt, accept with its original default Yes selection.
+    machine.load_state(&offer).unwrap();
+    input(&mut machine, 1, 3);
+    input(&mut machine, 0, 230);
+    let unit = recruit(&mut machine).expect("the accepted paged recruit must enter the clan");
+    let slot = machine.bus.read8(unit + 4);
+    let name = machine.bus.read32(unit);
+    assert_eq!(slot, offered_slot);
+    assert_eq!(name, offered_name);
+    assert!(name >= 0x0900_0000, "the recruit must receive the relocated name");
+    assert!((0..5).any(|at| machine.bus.read16(unit + 0x2a + 2 * at) == 1));
+    let row = &dataset.records[3][2 * 14..3 * 14];
+    let ability = dataset.ability_lists.row(dataset.ability_lists.race(row[1]), row[2], "First Aid", None).unwrap();
+    assert_ne!(machine.bus.read8(unit + 0x40 + ability as u32) & 0x80, 0);
+
+    run_to(&mut machine, 0x0806_424c, 0x0806_4258, &[(4, 0x0837_0eb0), (7, unit)]);
+    assert_eq!(machine.bus.read8(unit + 4), 0);
     run_to(&mut machine, 0x0812_8740, 0x0812_8748, &[(5, OTHER_UNITS), (1, descriptor)]);
     assert_eq!(machine.bus.read8(OTHER_UNITS + 4), slot);
     assert_ne!(machine.bus.read32(OTHER_UNITS), name);
+    println!("Mission 182 reused slot {slot} after refusal and after acceptance followed by dismissal");
 }
 
 #[test]

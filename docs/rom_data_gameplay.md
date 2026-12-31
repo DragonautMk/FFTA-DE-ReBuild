@@ -9123,11 +9123,14 @@ compiles 9,999 referenced identities into two events in one pack. It steps
 each command through speaker lookup and verifies the resulting unit name,
 reusing one temporary byte slot for 9,904 identities.
 
-For a profile with paged recruits, the Party dismissal path at `0806424C`
-marks the chosen member's slot as released before the original unit fill.
-Allocation still checks the live roster and the retained save and retry
-copies. If the dismissed member still has an offer reservation, dismissal
-clears that reservation.
+For a profile with paged recruits, the offer reserves its temporary slot
+while the original prompt holds the candidate. At `080835D4`, the prompt
+cleanup clears the candidate through the original fill and then drops the
+reservation if it matches the cleared ID. A recruit who joins is protected
+by their live clan record. The Party dismissal path at `0806424C` marks the
+chosen member's slot as released before the original unit fill and clears
+any matching reservation. Allocation also checks the retained save and
+retry copies.
 
 The controlled Giza replay uses a compiled descriptor for automatic
 selection in encounter 69 and restores both binding snapshots. The
@@ -9138,8 +9141,8 @@ construction and the original guest fill continuation across 161 distinct
 encounters in one machine. It recreates the same guest while an alternate
 record still holds its slot and verifies a different identity takes another
 slot until that record is cleared. Paths that copy descriptors, full retry
-and second-scene inputs, prompt refusal and remapping
-occupied cartridge bindings remain open.
+and second-scene inputs, and remapping occupied cartridge bindings remain
+open.
 
 The paged cartridge hooks inspect the serialized clan and, for the suspend
 slot, the serialized guest records. When a record needs a temporary slot, the

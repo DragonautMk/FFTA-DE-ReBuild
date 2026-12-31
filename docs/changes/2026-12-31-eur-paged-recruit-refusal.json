@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-paged-recruit-refusal",
+  "title": "Release the EUR paged slot when a recruit offer closes",
+  "kind": "fixed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Drop the offer reservation after the original prompt clears the matching candidate, allowing the slot to be reused. A joined recruit retains its live roster binding."
+  ],
+  "validation": [
+    "The mission 182 locator captured the No selection and identified the original 264-byte candidate cleanup. Managed issue6-recruit-refusal-release-wg4ovfl1 passed. The test replays refusal and acceptance from one prompt, checks authored equipment and mastery, and observes another encounter reuse slot 190 after refusal and after dismissal.",
+    "Managed issue6-recruit-release-regressions-z4hpf__q passed the direct recruit story route, binding reuse across 161 encounters and all 9,999 definitions in one profile. Both Wine servers drained and the protected inputs were unchanged."
+  ],
+  "limitations": [
+    "The scenario starts from an already dispatched mission, uses the original encounter constructor directly to check reuse, and runs on a Windows executable under Wine. Continuous campaign progression, occupied-save remapping and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata14.rs",
+    "crates/gba-core/src/rom_data/metadata14_encounter.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/mods_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

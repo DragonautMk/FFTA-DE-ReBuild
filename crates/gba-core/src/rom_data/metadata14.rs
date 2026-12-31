@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 #[path = "metadata14_paging.rs"]
 mod paging;
 pub use paging::{PagedCharacter, PagedCharacters};
-pub(in crate::rom_data) use paging::{build_clan_release, RECRUIT_CANDIDATE, SPEAKER_COMMAND};
+pub(in crate::rom_data) use paging::{
+    build_clan_release, build_recruit_offer_release, RECRUIT_CANDIDATE, SPEAKER_COMMAND,
+};
 pub(crate) use paging::{
     capture_cartridge_bindings, keep_retry_bindings, restore_cartridge_bindings,
     serve_clan_release, serve_encounter_request, serve_guest_release, serve_recruit_request, serve_speaker_request,
