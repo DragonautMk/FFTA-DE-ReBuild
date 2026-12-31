@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-encounter-sprite-job-check",
+  "title": "Check authored sprite actions for encounter jobs",
+  "kind": "fixed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Validate the named primary and alternate sprite sheets against the jobs used by encounters that reference an authored character, including a job inherited from an original unit record."
+  ],
+  "validation": [
+    "issue6-sprite-encounter-jobs-zmxdbiyj passed. The compiler rejected the missing staff action for both inherited and explicit job 7 and accepted job 0 with the character's own job. The existing original sprite reader assertions passed."
+  ],
+  "limitations": [
+    "The check covers configured jobs and their equipment sets at compile time. Full combat replays and native Windows remain deferred."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/battle_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/asset_pack.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

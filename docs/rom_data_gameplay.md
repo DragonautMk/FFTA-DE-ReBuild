@@ -9140,15 +9140,39 @@ with the registered pointer. The profile probe also alternates normal guest
 construction and the original guest fill continuation across 161 distinct
 encounters in one machine. It recreates the same guest while an alternate
 record still holds its slot and verifies a different identity takes another
-slot until that record is cleared. Paths that copy descriptors, full retry
-and second-scene inputs, and remapping occupied cartridge bindings remain
-open.
+slot until that record is cleared. Paths that copy descriptors and full retry
+remain open.
+
+The continuous campaign replay uses an API 19 profile with 9,999 definitions
+and 66 battle references that require paging. White Flowers (encounter 315)
+constructs logical ID 10092 at byte slot 190 in both its live and turn
+records. The original rewards and cleanup return to Party. Controller inputs
+then travel to Cyril, accept Desert Peril at the pub, and start it at Eluut
+Sands. Encounter 35 binds logical ID 10093 to slot 190 in the same asset pack.
+Member 50 retains their identity, equipment and ability data when the second
+encounter initializes its battle fields. Restoring each battle snapshot also
+restores its original slot owner.
 
 The paged cartridge hooks inspect the serialized clan and, for the suspend
 slot, the serialized guest records. When a record needs a temporary slot, the
 writer captures the authored bindings referenced by the save. An unbound slot
 fails before Flash publication. The reader validates the roster and its binding
 map before it copies either clan or guest records into the game.
+
+In Desert Peril, the compiled campaign profile reaches the original
+cartridge writer from System → Save Now. The title menu's Resume Battle
+loads suspend slot 2 and restores logical character 10093 at guest slot 190.
+The byte slot is absent at the title screen between the two operations.
+An independent file-copy check reads the committed cartridge from that
+campaign and restores a byte-for-byte copy after replacing the in-memory
+cartridge with erased Flash. The original slot reader restores the name and
+byte slot, and the saved binding map resolves slot 190 to logical ID 10093.
+With the same campaign checkpoints, the desktop backup manager archives the
+suspend cartridge with its ownership records and restores it after the live
+suspend slot is consumed. The original slot reader then recovers the guest.
+The desktop snapshot manager also imports a copy into another slot, restores
+the guest and its Flash image, and returns to the preceding checkpoint on
+Undo Load.
 
 The versioned clan extension can store a pack identity and the
 physical-slot to logical-ID map alongside each roster generation. The record
@@ -9160,10 +9184,14 @@ its committed backup. The extension records whether it stores the original
 variant uses the original Party and roster code and carries no overflow unit
 records. The 27-member variant keeps three overflow records and reads older
 27-member slots before migrating them on the next save.
-A binding-bearing generation needs the same
-compiled pack content, and the reader rejects a conflicting slot assignment.
-The latest cartridge read reserves its slots while the staged roster can still
-refer to them. The pre-mission copy at `08067138` reserves its slots separately.
+A binding-bearing generation needs the same compiled pack content. The
+reader resolves each logical identity to its current slot, its saved slot
+when available, or another free slot. It rewrites the staged unit IDs
+in the clan, overflow and suspend guest records before the original name
+decoder runs. Staging preserves the live roster and committed cartridge.
+If the assignments cannot fit, the loader restores the previous binding
+table and reservations. The staged roster reserves its assigned slots.
+The pre-mission copy at `08067138` reserves its slots separately.
 A guest can be cleared while either copy still needs its slot. A different
 identity can claim the slot only after the remaining copies and live records
 release it. Replacing the pre-mission copy updates its reservations.

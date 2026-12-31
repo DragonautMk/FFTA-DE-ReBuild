@@ -32562,3 +32562,51 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: completed (2026-12-31).
 - Evidence: `issue6-recruit-refusal-release-wg4ovfl1` PASS for ordinary EUR mission 182 No and Yes with original encounter reuse after refusal and dismissal. `issue6-recruit-release-regressions-z4hpf__q` PASS for three affected Wine checks. Private locator `wrpwy133` identifies the game's candidate fill.
 - Limits: The test begins with an active mission dispatch and directly calls the encounter constructor. Occupied-save remapping, continuous progression and native Windows remain open.
+
+### ISSUE-6-CARTRIDGE-SLOT-REMAP
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-cartridge-remap-u0uf_lgz` and `issue6-cartridge-remap-regressions-t0cyng7q` PASS. Same-profile load stages and activates the remapped unit records, preserves the cartridge until an explicit save, and rolls back an assignment when the table cannot fit both saved identities.
+- Limits: The tested collision uses controlled roster records and the original Flash entry points. Cross-pack validation retains the exact pack requirement. Continuous mission progression and native Windows remain open.
+
+### ISSUE-6-CAMPAIGN-SLOT-REUSE
+
+- Outcome: completed a continuous EUR mission transition with a compiled 9,999-character pack.
+- Evidence: u97s4sw6 PASS. Normal menu input takes White Flowers through its results and starts Desert Peril under the same profile. Both guests use slot 190, and both snapshots restore the corresponding identity. [Change record](../changes/2026-12-31-eur-campaign-guest-slot-reuse.json).
+- Scope: Linux interpreter. In-game suspend and retry in the modified campaign and native Windows remain open.
+
+### ISSUE-6-CAMPAIGN-SUSPEND
+
+- Outcome: completed normal Save Now and Resume Battle in the same 9,999-character campaign replay.
+- Evidence: vp36a518 PASS. White Flowers and Desert Peril reuse slot 190. The original Flash save and title transition preserve the second guest's name and slot after Resume Battle. [Change record](../changes/2026-12-31-eur-campaign-guest-suspend.json).
+- Scope: Linux interpreter. In-game Retry and native Windows remain open.
+
+### ISSUE-6-DS20-RETRY-LOCATOR
+
+- Outcome: ruled out this controller route for the pre-mission retry restore.
+- Evidence: issue6-ds20-flee-outcome-ywg9m_hd completed the stock EUR Flee confirmation and returned to the world map. The trace did not reach 08066D4C.
+- Scope: one stock battle. The exploratory owned-backup build ku_1f7hc was canceled when the user requested lightweight testing. Its receipt was left in place.
+
+### ISSUE-6-AUTHORING-RANGE
+
+- Outcome: documented the API 15 paging threshold and a qualified encounter reference for the highest authored character ID.
+- Evidence: a lightweight source check compared the editor schema with the parser's canonical range and found exactly 9,999 keys, 0095 through 10093. The existing full-profile and suspend receipts remain PASS.
+- Scope: authoring contract. Retry, front-end copies and native Windows remain deferred.
+
+### ISSUE-6-REAL-SUSPEND-FILE-COPY
+
+- Outcome: verified a file copy of the committed Desert Peril suspend cartridge.
+- Evidence: issue6-real-suspend-copy-ag1ma2t0 PASS. The original reader restored guest slot 190 from suspend slot 2, and the copied binding map gave logical ID 10093. Source and committed cartridge bytes matched.
+- Scope: isolated Linux cartridge reader using the prior campaign fixture. Front-end backup selection, snapshot copy and native Windows remain deferred.
+
+### ISSUE-6-REAL-OWNED-BACKUP
+
+- Outcome: verified the desktop backup and snapshot managers against saved and resumed checkpoints from the compiled EUR campaign.
+- Evidence: issue6-real-owned-backup-ktmzy69r PASS. The owned backup restores guest slot 190 for logical ID 10093 after the suspend save was consumed. Snapshot import into another slot restores the guest and Flash image, and Undo Load restores the prior state.
+- Scope: isolated Linux program linking the production save modules. The desktop menu, full campaign replay and native Windows are deferred.
+
+### ISSUE-6-ENCOUNTER-SPRITE-JOBS
+
+- Outcome: completed the Issue 6 compiler check for weapon actions required by inherited and explicit encounter jobs on named authored sheets.
+- Evidence: zmxdbiyj PASS, covering missing staff action at job 7, acceptance with job 0 and the original sprite readers. [Change record](../changes/2026-12-31-eur-encounter-sprite-job-check.json).
+- Scope: Linux compiler and isolated readers. The other Issue 6 features have accepted portrait, Party image, recruit loadout and character-save import evidence. Intensive gameplay and native Windows coverage remain deferred.

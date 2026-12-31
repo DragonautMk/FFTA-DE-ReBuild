@@ -150,12 +150,24 @@ development phase. Native Windows remains unverified.
         starting clan. Suspended or restored battles must recover the same bindings.
         [Giza Plains and encounter 69 prove controlled reuse through construction](../rom_data_gameplay.md#guest-character-ids-at-battle-return-eur).
         [One-pack snapshot bindings also pass the controlled replay](../rom_data_gameplay.md#paged-character-table-within-one-asset-pack-eur).
-        The controlled encounter 69 constructor now selects the released
-        slot automatically. Verify full scene progression and retry under one
-        campaign asset pack.
-  - [ ] Bind cartridge and snapshot data to stable logical owners across slot
-        reuse, save, copy, restore and load. Exercise those transitions during
-        campaign progression and verify remapping of occupied bindings.
+        [Controller progression from White Flowers to Desert Peril and snapshot restores](../changes/2026-12-31-eur-campaign-guest-slot-reuse.json)
+        verify reuse under one campaign asset pack.
+        [Save Now and Resume Battle](../changes/2026-12-31-eur-campaign-guest-suspend.json)
+        verify the original suspend menu under the same profile.
+        Defer the full in-game retry run until intensive validation resumes.
+        Select a mission whose controller route reaches the pre-mission
+        restore at `08066D4C`; verify the surviving authored bindings there.
+  - [x] Remap occupied cartridge bindings within the same compiled pack.
+        See the [EUR cartridge reload checks](../changes/2026-12-31-eur-cartridge-slot-remap.json).
+  - [x] Verify the desktop backup and snapshot managers with real paged
+        campaign checkpoints. `issue6-real-owned-backup-ktmzy69r` passes owned
+        backup restore, copied snapshot import and Undo Load.
+  - [ ] Defer the full desktop menu replay until intensive validation resumes.
+        Restore the owned backup from the desktop menu, resume the battle
+        from the title menu and check the same guest. Exercise the snapshot
+        import and undo menu actions with the same profile.
+  - [ ] Defer native Windows coverage of the full campaign replay until a
+        native test environment is available and intensive validation resumes.
 - [x] Compile and render named EUR portraits with independent palettes.
       See the [API 17 checks](../changes/2026-12-30-named-character-portraits.json).
 - [x] Compile independent Party pictures for authored characters.

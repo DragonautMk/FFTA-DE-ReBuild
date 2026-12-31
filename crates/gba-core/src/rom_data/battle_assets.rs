@@ -200,6 +200,13 @@ impl Battles {
     pub fn unit_count(&self, battle: usize) -> Option<usize> {
         self.units(battle).map(|units| units.len())
     }
+    /// The original job selector for a one-based battle unit.
+    pub fn unit_job(&self, battle: usize, unit: usize) -> Option<u8> {
+        let units = self.units(battle)?;
+        let offset = unit.checked_sub(1)?;
+        (offset < units.len()).then(|| self.record(units.start + offset)[1])
+    }
+
     fn record(&self, at: usize) -> &[u8] {
         &self.records[at * RECORD_BYTES..(at + 1) * RECORD_BYTES]
     }

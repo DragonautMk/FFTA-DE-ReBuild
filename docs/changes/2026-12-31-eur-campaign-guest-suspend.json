@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-campaign-guest-suspend",
+  "title": "Verify in-game suspend and resume for an authored EUR guest",
+  "kind": "changed",
+  "platforms": [
+    "Linux x86-64"
+  ],
+  "changes": [
+    "Extend the campaign replay through deployment, Save Now, the title screen and Resume Battle."
+  ],
+  "validation": [
+    "The separate compiled-profile traces reached the original Flash writer and reader for suspend slot 2. issue6-desert-fresh-flash-resume-0ik4c72z restored the guest at slot 190 after the title screen with the Giza fixture's starting Flash.",
+    "issue6-campaign-suspend-linux-replay-vp36a518 passed the full controller sequence from White Flowers through Desert Peril. It verified committed Flash, the title transition, and restoration of the second authored name in the same slot."
+  ],
+  "limitations": [
+    "The replay uses a controlled White Flowers victory. In-game Retry and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

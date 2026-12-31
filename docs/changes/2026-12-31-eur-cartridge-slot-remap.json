@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-cartridge-slot-remap",
+  "title": "Restore EUR cartridge characters into free runtime slots",
+  "kind": "fixed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Use saved logical identities to remap the staged clan, overflow and suspend guest records when the original slot belongs to a different character in the same profile."
+  ],
+  "validation": [
+    "issue6-cartridge-remap-u0uf_lgz passed. A live identity kept slot 96 while the staged and then activated saved records used slot 97 with matching names. The original Flash bytes stayed unchanged.",
+    "issue6-cartridge-remap-regressions-t0cyng7q passed three tests. A remapped roster persisted through a new save and restart. The two-identities and one-free-slot failure left the paging workspace and cartridge bytes unchanged. The ordinary 50-member save checks and the 161-encounter profile regression also passed."
+  ],
+  "limitations": [
+    "The ROM-gated tests use controlled unit records and the original Flash entry points. Cross-pack loads retain their existing exact-content requirement. Continuous mission progression and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/metadata14_paging.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

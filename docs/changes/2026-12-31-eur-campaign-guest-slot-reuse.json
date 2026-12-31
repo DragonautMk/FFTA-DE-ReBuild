@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-campaign-guest-slot-reuse",
+  "title": "Verify EUR guest slot reuse through two campaign missions",
+  "kind": "changed",
+  "platforms": [
+    "Linux x86-64",
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Add a continuous controller replay through the original battle, results, travel and pub menus in one compiled 9,999-character profile."
+  ],
+  "validation": [
+    "issue6-campaign-linux-replay-u97s4sw6 passed. The two authored guests reused slot 190. Both battle snapshots restored their correct name and slot, while the clan retained its checked identity, equipment and ability data.",
+    "issue6-campaign-guest-reuse-g46o762d reached both encounters under Wine and observed slot reuse. The test stopped at an assertion comparing transient battle metadata. The updated Windows binary compiled in sn1hqpdd, whose replay was interrupted."
+  ],
+  "limitations": [
+    "The replay seeds extra clan members and sets enemy HP to zero in scratch to exercise the original White Flowers results. Mission transitions use controller input. In-game suspend and retry with the compiled profile and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

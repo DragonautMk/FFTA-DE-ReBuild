@@ -1446,6 +1446,8 @@ fn european_fifty_member_save_restores_paged_bindings() {
     const TEMPORARY_SLOT: u8 = 96;
     const REMAPPED_SLOT: u8 = 97;
     const STAGING: u32 = 0x0200_3cb0;
+    const PAGED_WORKSPACE: u32 = 0x0241_8000;
+    const PAGED_WORKSPACE_BYTES: u32 = 0x3494;
     const LOGICAL_ID: u16 = 10093;
     const OTHER_ID: u16 = 500;
     const UNBOUND_SLOT: u8 = 98;
@@ -1455,8 +1457,9 @@ fn european_fifty_member_save_restores_paged_bindings() {
         fifty_pack(&rom, |hash, extension| {
             let source = &Catalog::from_rom(&rom)?.decoded.records[0];
             let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
-            let definitions = [(u16::from(FIXED_SLOT), source), (LOGICAL_ID, source), (OTHER_ID, source)].into_iter()
-                .map(|(id, row)| (id, PagedCharacter { row: row.source_bytes(), story_name: u16::from(row.byte00) }))
+            let definitions = [u16::from(FIXED_SLOT), LOGICAL_ID, OTHER_ID].into_iter()
+                .chain(1000..=1158)
+                .map(|id| (id, PagedCharacter { row: source.source_bytes(), story_name: u16::from(source.byte00) }))
                 .collect();
             let pinned = [(fixed, u16::from(FIXED_SLOT))].into_iter().collect();
             let table = PagedCharacters::build(hash, &definitions, &pinned, extension, &mut segments)?;
@@ -1532,7 +1535,7 @@ fn european_fifty_member_save_restores_paged_bindings() {
     put(&mut conflicting, clan_unit, &starter);
     conflicting.bus.write8(clan_unit + 4, TEMPORARY_SLOT);
     let live_unit = read(&mut conflicting, clan_unit, SLOT_STRIDE);
-    // Stage both kinds of load while the old identity remains in the live clan.
+    // Stage the suspended save while the old identity remains in the live clan.
     assert_eq!(call(&mut conflicting, LOAD_SAVE, [2, STAGING, 0], 20_000_000), 1);
     let loaded = clan_save_assets::FIFTY_LOADED;
     assert_eq!(conflicting.bus.read8(STAGING + clan_unit - GAME + 4), REMAPPED_SLOT);
@@ -1549,6 +1552,31 @@ fn european_fifty_member_save_restores_paged_bindings() {
         assert_eq!(conflicting.bus.read32(unit), fresh.bus.read32(unit));
     }
     assert_eq!(conflicting.bus.save_data().unwrap(), saved);
+    assert_eq!(call(&mut conflicting, WRITE_SAVE, [0, GAME, 0], 20_000_000), 1);
+    let mut resaved = start(pack.clone(), conflicting.bus.save_data());
+    assert_eq!(call(&mut resaved, LOAD_SAVE, [0, GAME, 0], 20_000_000), 1);
+    assert_eq!(resaved.bus.read8(clan_unit + 4), REMAPPED_SLOT);
+    assert_eq!(resaved.bus.read8(extra + 4), REMAPPED_SLOT);
+    assert_eq!(paging.binding(&mut resaved.bus, REMAPPED_SLOT), Some(LOGICAL_ID));
+
+    // Two identities require remapping, but a full table leaves just one
+    // usable slot. A failure after the first assignment must roll it back.
+    let second = clan_unit + SLOT_STRIDE;
+    paging.bind_released(&mut machine.bus, UNBOUND_SLOT, OTHER_ID).unwrap();
+    put(&mut machine, second, &starter);
+    machine.bus.write8(second + 4, UNBOUND_SLOT);
+    assert_eq!(call(&mut machine, WRITE_SAVE, [2, GAME, 0], 20_000_000), 1);
+    let crowded_save = machine.bus.save_data().unwrap().to_vec();
+    let mut crowded = start(pack.clone(), Some(&crowded_save));
+    let blocked = (FIXED_SLOT + 1..=gba_core::rom_data::metadata14::LAST_AUTHORED_ID)
+        .filter(|&slot| slot != REMAPPED_SLOT);
+    for (slot, id) in blocked.zip(1000..) {
+        paging.bind_released(&mut crowded.bus, slot, id).unwrap();
+    }
+    let workspace = read(&mut crowded, PAGED_WORKSPACE, PAGED_WORKSPACE_BYTES);
+    assert_eq!(call(&mut crowded, LOAD_SAVE, [2, STAGING, 0], 20_000_000), 0);
+    assert_eq!(read(&mut crowded, PAGED_WORKSPACE, PAGED_WORKSPACE_BYTES), workspace);
+    assert_eq!(crowded.bus.save_data().unwrap(), crowded_save);
 
     // The pre-mission copy still holds the identity after the live records are gone.
     const RETRY_CONTEXT: u32 = 0x0202_8000;
@@ -2045,10 +2073,10 @@ fn check_party_position(machine: &Machine, top: usize, expected: &[u16]) {
 #[test]
 #[ignore = "requires the private exact European ROM and extracted asset dataset"]
 fn european_named_sprite_reaches_guest_readers() {
-    let _ = probe_european_named_sprite_readers();
+    let _ = probe_european_named_sprite_readers(true);
 }
 
-fn probe_european_named_sprite_readers() -> (Arc<AssetPack>, u16) {
+fn probe_european_named_sprite_readers(check_encounter_jobs: bool) -> (Arc<AssetPack>, u16) {
     use crate::{assets::Dataset, mods};
     use gba_core::rom_data::{metadata14, portrait_assets::Image, sprite_assets, unit_obj_initial_pose::{OBJECT_BASE, PIXEL_BASE}};
     use serde_json::json;
@@ -2119,6 +2147,36 @@ fn probe_european_named_sprite_readers() -> (Arc<AssetPack>, u16) {
     assert!(compile().unwrap_err().contains("needs signals"));
     actions.insert("20".into(), json!({"same_as": "12"}));
     write(&actions);
+    if check_encounter_jobs {
+        // Unit 05 retains job 7 in the original encounter. Its staff uses
+        // action 29, which character 0095's initial jobs do not require.
+        assert_eq!(dataset.battles.unit_job(62, 5), Some(7));
+        let staff_action = actions.remove("29").unwrap();
+        write(&actions);
+        let path = character.join("data/battles.json");
+        let mut unit = json!({
+            "character": "character:first", "abilities": [], "reaction": "none", "support": "none"
+        });
+        let write_battle = |unit: &serde_json::Value| {
+            fs::write(&path, json!({
+                "schema": gba_core::rom_data::battle_assets::SCHEMA,
+                "battles": { "0062": { "units": { "05": unit } } }
+            }).to_string()).unwrap();
+        };
+        write_battle(&unit);
+        let error = compile().unwrap_err();
+        assert!(error.contains("job 0007: missing action \"29\""), "{error}");
+        unit["job"] = json!(7);
+        write_battle(&unit);
+        let error = compile().unwrap_err();
+        assert!(error.contains("job 0007: missing action \"29\""), "{error}");
+        unit["job"] = json!(0);
+        write_battle(&unit);
+        compile().unwrap();
+        fs::remove_file(path).unwrap();
+        actions.insert("29".into(), staff_action);
+        write(&actions);
+    }
     // Earlier names occupy IDs 248–255, forcing this character's fields
     // and both table readers to use a value that does not fit in a byte.
     for index in 0..8 {
@@ -2176,7 +2234,7 @@ fn european_party_refreshes_the_named_sprite_unit_after_a_job_change() {
     const STANDING_IMAGE_BANK: u32 = 0x083b_5acc;
     const PROGRAM_TABLE: u32 = 0x0839_7e70;
 
-    let (pack, sprite) = probe_european_named_sprite_readers();
+    let (pack, sprite) = probe_european_named_sprite_readers(false);
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let state = fs::read(std::env::var_os("FFTA_SPRITE_JOB_STATE").unwrap()).unwrap();
     let mut machine = Machine::new(rom);
@@ -2217,7 +2275,7 @@ fn european_deployment_constructs_the_named_sprite() {
     const SELECT_PRIMARY: u32 = 0x0809_b824;
     const LOOKUP_ANIMATION: u32 = 0x0802_2174;
 
-    let (pack, sprite) = probe_european_named_sprite_readers();
+    let (pack, sprite) = probe_european_named_sprite_readers(false);
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let state = fs::read(std::env::var_os("FFTA_CLAN_DEPLOYMENT_STATE").unwrap()).unwrap();
     let mut machine = Machine::new(rom);
@@ -2279,7 +2337,7 @@ fn european_named_sprite_follows_the_water_transition() {
     const SELECT_ALTERNATE: u32 = 0x0809_b80c;
     const SELECT_PRIMARY: u32 = 0x0809_b824;
 
-    let (pack, primary) = probe_european_named_sprite_readers();
+    let (pack, primary) = probe_european_named_sprite_readers(false);
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let state = fs::read(std::env::var_os("FFTA_SPRITE_WATER_STATE").unwrap()).unwrap();
     let mut machine = Machine::new(rom);
@@ -2343,7 +2401,7 @@ fn european_named_sprites_execute_fight_animation() {
     const EMIT_SIGNAL: u32 = 0x0802_23f8;
     const FIGHT_ACTION: u32 = 21;
 
-    let (pack, primary) = probe_european_named_sprite_readers();
+    let (pack, primary) = probe_european_named_sprite_readers(false);
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let state = fs::read(std::env::var_os("FFTA_SPRITE_FIGHT_STATE").unwrap()).unwrap();
 
@@ -2479,6 +2537,18 @@ fn european_character_slot_lifetime_at_battle_return() {
 #[ignore = "requires the private European ROM, Giza Plains mission entry fixture and asset dataset"]
 fn european_character_slot_reuse_within_one_pack() {
     european_giza_return(GizaIdentity::Paged);
+}
+
+#[test]
+#[ignore = "requires the private European ROM, Giza Plains mission entry fixture and asset dataset"]
+fn european_campaign_reuses_guest_slot_between_missions() {
+    european_giza_return(GizaIdentity::Campaign);
+}
+
+#[test]
+#[ignore = "requires the private European ROM, Giza Plains mission entry fixture and asset dataset"]
+fn european_campaign_resumes_suspended_battle() {
+    european_giza_return(GizaIdentity::CampaignSuspend);
 }
 
 #[test]
@@ -2729,6 +2799,8 @@ enum GizaIdentity {
     None,
     SeparatePacks,
     Paged,
+    Campaign,
+    CampaignSuspend,
 }
 
 fn european_giza_return(identity: GizaIdentity) {
@@ -2741,7 +2813,8 @@ fn european_giza_return(identity: GizaIdentity) {
     const GUEST_ID: u8 = 96;
     const NEXT_GUEST: u16 = 10093;
     const NEXT_NAME: u16 = 10105;
-    let trace_identity = identity != GizaIdentity::None;
+    let campaign = matches!(identity, GizaIdentity::Campaign | GizaIdentity::CampaignSuspend);
+    let trace_identity = matches!(identity, GizaIdentity::SeparatePacks | GizaIdentity::Paged);
     let mut paging = None;
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
@@ -2749,43 +2822,54 @@ fn european_giza_return(identity: GizaIdentity) {
     let mut machine = Machine::new(rom.clone());
     crate::save_state::load_bytes(&mut machine, &state).unwrap();
     let stock_flash = machine.bus.save_data().unwrap().to_vec();
-    let mut fresh = Machine::new(rom.clone());
-    prepare_cartridge(&mut fresh.bus).unwrap();
-    fresh.bus.load_cartridge_save(&stock_flash).unwrap();
-    clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
-    machine.bus.flash = fresh.bus.flash.take();
-    let pack = fifty_pack(&rom, |hash, extension| {
-        let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
-        if identity == GizaIdentity::Paged {
-            let catalog = metadata14::Catalog::from_rom(&rom)?;
-            let first = &catalog.decoded.records[0];
-            let next = &catalog.decoded.records[1];
-            let mut wide_row = next.source_bytes();
-            wide_row[0] = 0; // A lookup through the original byte cannot yield the wide name.
-            let rows = [(CLAN_LOGICAL_ID, first, u16::from(first.byte00)),
-                (u16::from(GUEST_ID), first, u16::from(first.byte00))]
-                .into_iter().map(|(id, row, story_name)| {
-                    (id, metadata14::PagedCharacter { row: row.source_bytes(), story_name })
-                })
-                .chain([(NEXT_GUEST, metadata14::PagedCharacter { row: wide_row, story_name: NEXT_NAME })])
-                .collect();
-            let pinned = [(CLAN_ID, CLAN_LOGICAL_ID)].into_iter().collect();
-            let table = metadata14::PagedCharacters::build(hash, &rows, &pinned, extension, &mut segments)?;
-            let battles = compile_giza_followup(next, NEXT_GUEST, extension)?;
-            assert_eq!(battles.descriptors.values().copied().collect::<Vec<_>>(), [NEXT_GUEST]);
-            segments.extend(battles.segments);
-            table.build_encounter_dispatch(&battles.descriptors, extension, &mut segments)?;
-            paging = Some(table);
-            add_test_story_name(&rom, NEXT_NAME, usize::from(next.byte00), extension, &mut segments)?;
-        } else if trace_identity {
-            let catalog = metadata14::Catalog::from_rom(&rom)?;
-            let row = catalog.decoded.records[0].source_bytes();
-            let rows = [(CLAN_ID, row), (GUEST_ID, row)].into_iter().collect();
-            segments.extend(catalog.decoded.build_relocated(hash, &rows, extension)?);
-        }
-        Ok(segments)
-    });
-    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    if campaign {
+        // Prepare the fixture as a fresh profile would, retaining its world-map clock.
+        let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+        machine.bus.frames = 0;
+        machine.bus.clock = 0;
+        machine.bus.set_asset_pack(Some(compile_campaign_guests(&rom))).unwrap();
+        machine.bus.load_cartridge_save(&stock_flash).unwrap();
+        machine.bus.frames = frames;
+        machine.bus.clock = clock;
+    } else {
+        let mut fresh = Machine::new(rom.clone());
+        prepare_cartridge(&mut fresh.bus).unwrap();
+        fresh.bus.load_cartridge_save(&stock_flash).unwrap();
+        clan_save_assets::prepare_workspace_for_capacity(&mut machine.bus, NEXT_CLAN_CAPACITY).unwrap();
+        machine.bus.flash = fresh.bus.flash.take();
+        let pack = fifty_pack(&rom, |hash, extension| {
+            let mut segments = clan_roster_assets::build_fifty_party(hash, extension)?;
+            if identity == GizaIdentity::Paged {
+                let catalog = metadata14::Catalog::from_rom(&rom)?;
+                let first = &catalog.decoded.records[0];
+                let next = &catalog.decoded.records[1];
+                let mut wide_row = next.source_bytes();
+                wide_row[0] = 0; // A lookup through the original byte cannot yield the wide name.
+                let rows = [(CLAN_LOGICAL_ID, first, u16::from(first.byte00)),
+                    (u16::from(GUEST_ID), first, u16::from(first.byte00))]
+                    .into_iter().map(|(id, row, story_name)| {
+                        (id, metadata14::PagedCharacter { row: row.source_bytes(), story_name })
+                    })
+                    .chain([(NEXT_GUEST, metadata14::PagedCharacter { row: wide_row, story_name: NEXT_NAME })])
+                    .collect();
+                let pinned = [(CLAN_ID, CLAN_LOGICAL_ID)].into_iter().collect();
+                let table = metadata14::PagedCharacters::build(hash, &rows, &pinned, extension, &mut segments)?;
+                let battles = compile_giza_followup(next, NEXT_GUEST, extension)?;
+                assert_eq!(battles.descriptors.values().copied().collect::<Vec<_>>(), [NEXT_GUEST]);
+                segments.extend(battles.segments);
+                table.build_encounter_dispatch(&battles.descriptors, extension, &mut segments)?;
+                paging = Some(table);
+                add_test_story_name(&rom, NEXT_NAME, usize::from(next.byte00), extension, &mut segments)?;
+            } else if trace_identity {
+                let catalog = metadata14::Catalog::from_rom(&rom)?;
+                let row = catalog.decoded.records[0].source_bytes();
+                let rows = [(CLAN_ID, row), (GUEST_ID, row)].into_iter().collect();
+                segments.extend(catalog.decoded.build_relocated(hash, &rows, extension)?);
+            }
+            Ok(segments)
+        });
+        machine.bus.set_asset_pack(Some(pack)).unwrap();
+    }
     if let Some(paging) = &paging {
         machine.bus.write8(LOCALE, 0);
         assert_eq!(paging.binding(&mut machine.bus, CLAN_ID), Some(CLAN_LOGICAL_ID));
@@ -2818,6 +2902,8 @@ fn european_giza_return(identity: GizaIdentity) {
     let mut defeated_opponents = 0;
     let mut guest = None;
     let mut guest_snapshot = None;
+    let campaign_names = campaign.then(|| campaign_guest_names(&machine));
+    let mut campaign_guest = None;
     let mut previous_holders = None;
     let mut result_holders = None;
     let mut guest_clear = None;
@@ -2888,6 +2974,13 @@ fn european_giza_return(identity: GizaIdentity) {
                                 })
                                 .collect();
                             assert_eq!(copies.len(), 1);
+                            if campaign_names.is_some_and(|names| machine.bus.read32(unit) == names[0]) {
+                                let slot = machine.bus.read8(unit + 4);
+                                assert_eq!(machine.bus.read8(copies[0] + 4), slot);
+                                assert!(slot > gba_core::rom_data::metadata14::LAST_DIRECT_AUTHORED_ID);
+                                assert!(campaign_guest.replace((unit, copies[0], slot)).is_none());
+                                guest_snapshot = Some(machine.save_state().unwrap());
+                            }
                             if trace_identity && guest.is_none() {
                                 // Tag one live enemy and the deployed clan member
                                 // after the game made its own turn copies.
@@ -2980,6 +3073,36 @@ fn european_giza_return(identity: GizaIdentity) {
         read(&mut machine, BAG, 0x624) == rewarded_inventory,
         "unexpected inventory change after the Giza Plains rewards"
     );
+    if let Some(names) = campaign_names {
+        let (live, turn, slot) = campaign_guest.expect("White Flowers constructed the first authored guest");
+        assert_eq!(read_holders(&mut machine, (live, turn)), (0, 0, 0));
+        let member = read(&mut machine, last, SLOT_STRIDE);
+        let pack = machine.bus.asset_pack().unwrap().clone();
+        enter_desert_peril(&mut machine);
+        let next = (0..OTHER_SLOTS)
+            .map(|index| OTHER_UNITS + index * SLOT_STRIDE)
+            .find(|&unit| machine.bus.read32(unit) == names[1])
+            .expect("Desert Peril constructed the second authored guest");
+        assert_eq!(machine.bus.read8(next + 4), slot);
+        let current_member = read(&mut machine, last, SLOT_STRIDE);
+        // The second encounter initializes its own battle flags and actor index.
+        assert_eq!(current_member[..0x28], member[..0x28]);
+        assert_eq!(current_member[0x2a..0xf0], member[0x2a..0xf0]);
+        let second = machine.save_state().unwrap();
+        machine.load_state(&guest_snapshot.take().unwrap()).unwrap();
+        assert_eq!(machine.bus.read32(live), names[0]);
+        assert_eq!(machine.bus.read32(turn), names[0]);
+        assert_eq!(machine.bus.read8(live + 4), slot);
+        assert_eq!(machine.bus.read8(turn + 4), slot);
+        machine.load_state(&second).unwrap();
+        assert_eq!(machine.bus.read32(next), names[1]);
+        assert_eq!(machine.bus.read8(next + 4), slot);
+        assert!(Arc::ptr_eq(machine.bus.asset_pack().unwrap(), &pack));
+        println!("White Flowers and Desert Peril reused guest slot {slot} in the same 9,999-character profile");
+        if identity == GizaIdentity::CampaignSuspend {
+            resume_desert_peril(&mut machine, next, names[1], slot);
+        }
+    }
     if let Some((guest, _)) = guest {
         let suspended = guest_snapshot.unwrap();
         if let Some(paging) = &paging {
@@ -3005,6 +3128,147 @@ fn european_giza_return(identity: GizaIdentity) {
         }
     }
     println!("Member 50 returned to Party with 4 AP, and the clan received 1600 gil");
+}
+
+const WHITE_FLOWERS: u32 = 315;
+const DESERT_PERIL: u32 = 35;
+// With the direct byte IDs occupied, 66 referenced guests require paging.
+const BACKGROUND_CAMPAIGN_GUESTS: usize = 64;
+
+fn compile_campaign_guests(rom: &[u8]) -> Arc<AssetPack> {
+    use crate::{assets, new_characters};
+    use gba_core::rom_data::encounter_headers;
+    use serde_json::{json, Map, Value};
+
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    fs::create_dir(path.join("data")).unwrap();
+    fs::write(path.join("mod.toml"), r#"id = "campaign"
+api = 19
+name = "Campaign guest reuse"
+version = "1"
+description = "White Flowers and Desert Peril"
+clan_capacity = 50
+"#).unwrap();
+    let characters: Map<String, Value> = (new_characters::FIRST..=new_characters::LAST)
+        .map(|id| (format!("{id:04}"), json!({ "key": format!("guest-{id}"), "template": 2, "name": format!("Guest {id}") })))
+        .collect();
+    fs::write(path.join("data/new_characters.json"), json!({
+        "schema": new_characters::SCHEMA, "characters": characters
+    }).to_string()).unwrap();
+    let dataset = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset_path = Path::new(&dataset);
+    let dataset = assets::Dataset::open(dataset_path).unwrap();
+    let background = (1..=encounter_headers::HEADER_COUNT)
+        .filter(|&id| ![28, WHITE_FLOWERS as usize, DESERT_PERIL as usize].contains(&id)
+            && dataset.battles.unit_count(id).is_some_and(|count| count > 0))
+        .take(BACKGROUND_CAMPAIGN_GUESTS)
+        .zip(300..)
+        .map(|(battle, id)| (battle as u32, id));
+    let battles: Map<String, Value> = [
+        (WHITE_FLOWERS, new_characters::LAST - 1),
+        (DESERT_PERIL, new_characters::LAST),
+    ].into_iter().chain(background).map(|(battle, id)| (format!("{battle:04}"), json!({
+        "units": { "01": {
+            "character": format!("campaign:guest-{id}"),
+            "abilities": [],
+            "reaction": "none",
+            "support": "none"
+        }}
+    }))).collect();
+    fs::write(path.join("data/battles.json"), json!({
+        "schema": gba_core::rom_data::battle_assets::SCHEMA, "battles": battles
+    }).to_string()).unwrap();
+    assert_eq!(battles.len(), BACKGROUND_CAMPAIGN_GUESTS + 2);
+    let mut machine = Machine::new(rom.to_vec());
+    let report = assets::attach(&mut machine, &[path.to_owned()], Some(dataset_path), false).unwrap();
+    assert_eq!(
+        report.lines().filter(|line| line.ends_with("(temporary encounter slot)")).count(),
+        BACKGROUND_CAMPAIGN_GUESTS + 2,
+    );
+    machine.bus.asset_pack().unwrap().clone()
+}
+
+fn campaign_guest_names(machine: &Machine) -> [u32; 2] {
+    use gba_core::rom_data::metadata14::LAST_AUTHORED_ID;
+
+    let mut lookup = Machine::new(machine.bus.rom.to_vec());
+    lookup.bus.set_asset_pack(machine.bus.asset_pack().cloned()).unwrap();
+    lookup.bus.write8(LOCALE, 0);
+    let first = crate::new_characters::name_entry(usize::from(LAST_AUTHORED_ID)) as u32
+        + BACKGROUND_CAMPAIGN_GUESTS as u32 + 1;
+    let names = [first, first + 1].map(|entry| call(&mut lookup, 0x0801_6648, [entry, 0, 0], 350_000));
+    assert_ne!(names[0], 0);
+    assert_ne!(names[1], 0);
+    assert_ne!(names[0], names[1]);
+    names
+}
+
+fn enter_desert_peril(machine: &mut Machine) {
+    // Close Party, select Cyril, then open its ordinary pub mission board.
+    party_input(machine, 2, 130);
+    run_input(machine, 0x40, 51);
+    run_input(machine, 0, 30);
+    party_input(machine, 1, 453);
+    party_input(machine, 1, 90);
+    party_input(machine, 0x80, 40);
+    party_input(machine, 1, 80);
+    party_input(machine, 1, 90);
+    // Inspect Desert Peril, accept it and leave the pub.
+    for _ in 0..5 {
+        party_input(machine, 1, 80);
+    }
+    party_input(machine, 1, 110);
+    party_input(machine, 1, 80);
+    for frames in [120, 100, 70] {
+        party_input(machine, 2, frames);
+    }
+    party_input(machine, 1, 80);
+    party_input(machine, 2, 80);
+    // Move the cursor to Eluut Sands and enter the mission.
+    for (keys, frames) in [(0x60, 31), (0, 4), (0x40, 51), (0, 28), (0x40, 7), (0, 27)] {
+        run_input(machine, keys, frames);
+    }
+    party_input(machine, 1, 650);
+    party_input(machine, 1, 150);
+    party_input(machine, 1, 160);
+}
+
+fn resume_desert_peril(machine: &mut Machine, guest: u32, name: u32, slot: u8) {
+    // Dismiss the opening banner, dialogue and deployment notices.
+    for (key, frames) in [(1, 80), (1, 80), (1, 80), (2, 100), (4, 120), (2, 80)] {
+        party_input(machine, key, frames);
+    }
+    for _ in 0..7 {
+        party_input(machine, 1, 80);
+    }
+    // Select Montblanc beside the already deployed Marsh and confirm placement.
+    for (key, frames) in [(0x10, 50), (1, 80), (1, 80), (1, 80), (8, 80), (1, 1950)] {
+        party_input(machine, key, frames);
+    }
+    let before = machine.bus.save_data().unwrap().to_vec();
+    party_probe(machine, "desert-player-turn");
+    // Close the unit menu and select System → Save Now.
+    for (key, frames) in [(2, 80), (8, 80), (0x40, 40), (1, 80), (1, 160), (1, 200)] {
+        party_input(machine, key, frames);
+    }
+    party_probe(machine, "desert-save-result");
+    assert!(machine.bus.save_data().unwrap() != before, "Save Now did not publish a suspend save");
+    party_input(machine, 1, 1100);
+    assert_ne!(machine.bus.read32(guest), name, "Save Now did not leave the live battle");
+    party_probe(machine, "desert-title");
+    // Skip the introduction, then open the title menu on Saved Game.
+    party_input(machine, 8, 250);
+    party_input(machine, 8, 80);
+    party_probe(machine, "desert-title-menu");
+    // Choose Resume Battle and confirm consumption of the suspend save.
+    for (key, frames) in [(1, 100), (1, 160), (1, 120), (1, 80), (0x20, 30), (1, 700)] {
+        party_input(machine, key, frames);
+    }
+    party_probe(machine, "desert-resumed-battle");
+    assert_eq!(machine.bus.read32(guest), name);
+    assert_eq!(machine.bus.read8(guest + 4), slot);
+    println!("Resumed Desert Peril with the second authored guest at slot {slot}");
 }
 
 const GIZA_FOLLOWUP: u32 = 69;

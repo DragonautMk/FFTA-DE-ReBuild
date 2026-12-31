@@ -948,7 +948,7 @@ the format reference together.
 | 12 | [Logical character IDs 0190–9999](asset_pack.md#additional-characters) linked to free runtime slots per profile |
 | 13 | [Up to 149 additional characters per European profile](asset_pack.md#additional-characters), using extra runtime slots for logical IDs |
 | 14 | [Catalogs with up to 9,999 character definitions](asset_pack.md#additional-characters), using logical IDs through 10093 |
-| 15 | [Up to 160 authored slots at a time on EUR](asset_pack.md#additional-characters), using runtime slots through 0254 |
+| 15 | [Up to 160 live authored slots on EUR](asset_pack.md#additional-characters), with temporary slot reuse when the profile exceeds the fixed pool |
 | 16 | [Equipment and mastered abilities for authored recruits](asset_pack.md#recruits) |
 | 17 | [Named EUR portraits with independent palettes](asset_pack.md#add-a-portrait-for-an-authored-character) |
 | 18 | [Named Party images for authored characters](asset_pack.md#add-a-party-image-for-an-authored-character) |

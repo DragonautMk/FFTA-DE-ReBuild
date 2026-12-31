@@ -784,10 +784,10 @@ fn named_sprites(edits: &FolderEdits) -> Result<(NamedSprites<'_>, BTreeMap<&str
 }
 
 fn check_named_sprite_jobs(
-    dataset: &Dataset, edits: &FolderEdits, equipment: &Masks, sheet: &sprite_assets::Sheet, jobs: &[u8],
+    dataset: &Dataset, edits: &FolderEdits, equipment: &Masks, sheet: &sprite_assets::Sheet, jobs: &BTreeSet<u8>,
 ) -> Result<(), String> {
     let records = &dataset.records[0];
-    for job in jobs.iter().copied().collect::<BTreeSet<_>>() {
+    for &job in jobs {
         let id = usize::from(job);
         let start = id * JOBS.record_bytes;
         let mut row = records.get(start..start + JOBS.record_bytes).ok_or("missing job record")?.to_vec();
@@ -845,6 +845,20 @@ pub fn build(
     }).collect();
     let (added_sprites, sprite_ids) = named_sprites(edits)?;
     let equipment = (!added_sprites.is_empty()).then(|| dataset.equipment()).transpose().map_err(|error| vec![error])?;
+    let mut battle_jobs = BTreeMap::<&str, BTreeSet<u8>>::new();
+    if equipment.is_some() {
+        for (battle, unit, reference) in new_characters::battle_references(&edits.battles) {
+            let job = match edits.battles[&battle].units[unit].get("job") {
+                Some(Value::Number(job)) => u8::try_from(*job).ok(),
+                None => unit.parse().ok().and_then(|unit| dataset.battles.unit_job(battle, unit)),
+                _ => None,
+            };
+            // Zero selects the character's own job, which is already checked.
+            if let Some(job) = job.filter(|&job| job != 0) {
+                battle_jobs.entry(reference).or_default().insert(job);
+            }
+        }
+    }
     let mut new_rows = BTreeMap::new();
     let mut paged_rows = BTreeMap::new();
     let mut paged_opponents = BTreeMap::new();
@@ -871,8 +885,12 @@ pub fn build(
         let mut row = new_characters::row(people, slot.map(usize::from).unwrap_or(new_characters::FIRST), entry, portrait, sprite_numbers)
             .map_err(|error| vec![format!("{} {id:04}: {error}", new_characters::FILE)])?;
         if let Some(equipment) = &equipment {
+            let mut jobs: BTreeSet<_> = row[1..4].iter().copied().collect();
+            if let Some(extra) = owners.get(&id).and_then(|owner| battle_jobs.get(new_characters::battle_reference(owner).as_str())) {
+                jobs.extend(extra.iter().copied());
+            }
             for (_, reference) in new_characters::sprite_references(entry) {
-                check_named_sprite_jobs(dataset, edits, equipment, &edits.new_sprite_sheets[reference], &row[1..4])
+                check_named_sprite_jobs(dataset, edits, equipment, &edits.new_sprite_sheets[reference], &jobs)
                     .map_err(|error| vec![format!("{} {id:04} sprite {reference:?}: {error}", new_characters::FILE)])?;
             }
         }

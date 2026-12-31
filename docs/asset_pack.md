@@ -1009,6 +1009,12 @@ last eleven slots use story-name entries 256–266 via the wide name lookup.
 This pool is separate from the number of characters that can join the clan.
 
 On EUR, profiles can link more battle characters by reusing encounter slots.
+One campaign profile can reference all 9,999 authored identities across its
+content with API 15 or later. For example, add ID `10093` with key
+`last-guest` to the `characters` object of `example-mod/data/new_characters.json`.
+Use `"character": "example-mod:last-guest"` in the encounter. The highest
+authored ID is `10093` because numbering begins at `0095`. The live pool
+and the Party roster keep their own capacity limits.
 When there are too many references for the fixed pool, the compiler keeps
 direct IDs, starting-clan members and characters with custom Party art in
 fixed slots. It assigns slots to other qualified battle characters during
@@ -1657,7 +1663,10 @@ of 8×8 pixels.
 to frames on the new sheet. Supply front and back sequences for the basic
 movement, hit, fallen, bare-hand and ability actions (00, 01, 02, 03, 05,
 12–14, 17–18). The compiler also checks attack actions for weapons allowed
-by the character's base, primary and secondary jobs. On both facings,
+by the character's base, primary and secondary jobs, and by the effective
+job of any encounter unit that references the character. Omitting `job`
+on an existing unit keeps its original job selector. Set it to `0` to use
+the character's own job. On both facings,
 include signal 2 in action 02. Include signals 2, 1, 0, 3 in that order
 for bare-hand and weapon attacks, using 2, 0, 3 for actions 26–28.
 

@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: ISSUE-6 and CHAR-LIVE-POOL partial. Goal: 9,999 campaign slots.
-- Last verified result: wg4ovfl1 and z4hpf__q PASS for paged recruit release.
-- Remaining work: staged slot remapping, mission progression and native Windows.
-- Errors or blockers: conflicting cartridge load fixture rejects the saved binding.
-- Next action: test same-pack remapping of clan, overflow and suspend guest IDs before activation. Preserve live, fixed and retry bindings and reject failed loads atomically.
-- References: CHARACTER_RACE_EXPANSION_TODO.md and rom_data_gameplay.md.
+- Task: CHAR-LIVE-POOL follow-up validation deferred.
+- Last verified result: zmxdbiyj PASS for inherited and explicit encounter job sprite checks. Issue 6 implementation has bounded evidence.
+- Remaining work: controller retry, desktop UI replay, broader sprite combat, native Windows.
+- Errors or blockers: Wine lease sn1hqpdd is retained.
+- Next action: consult the deferred checklist when intensive verification resumes.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, eur-encounter-sprite-job-check.json.
