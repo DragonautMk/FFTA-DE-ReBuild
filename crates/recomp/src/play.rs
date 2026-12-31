@@ -564,6 +564,11 @@ enum ModsDone {
     Updates(Result<(crate::mod_plan::Plan, crate::mod_links::Outcome), String>),
 }
 
+enum DataJobProgress {
+    Game(crate::rom_data::MenuProgress),
+    Ffta2Complete(std::path::PathBuf),
+}
+
 struct PlayApp {
     // Core machine + persistence.
     machine: Machine,
@@ -576,7 +581,7 @@ struct PlayApp {
     workbench: crate::debug_workbench::Workbench,
     replay_path: Option<std::path::PathBuf>,
     replay_job: Option<crate::debug_replay::Job>,
-    data_job: Option<std::sync::mpsc::Receiver<Result<crate::rom_data::MenuProgress, String>>>,
+    data_job: Option<std::sync::mpsc::Receiver<Result<DataJobProgress, String>>>,
     data_estimate: Option<u64>,
     data_terminal_received: bool,
     replay_terminal: Option<Result<crate::debug_replay::Report,String>>,
@@ -3889,9 +3894,33 @@ impl PlayApp {
         self.data_job = Some(receive);
         std::thread::spawn(move || {
             let result = crate::rom_data::prepare_for_menu(&rom, |progress| {
-                send.send(Ok(progress)).map_err(|_| "Game data preparation stopped".to_owned())
+                send.send(Ok(DataJobProgress::Game(progress))).map_err(|_| "Game data preparation stopped".to_owned())
             });
             if let Err(error) = result { let _ = send.send(Err(error)); }
+        });
+    }
+
+    fn start_ffta2_data_job(&mut self) {
+        if self.data_job.is_some() {
+            return;
+        }
+        let Some(rom) = rfd::FileDialog::new()
+            .set_title("Choose your Final Fantasy Tactics A2 ROM")
+            .add_filter("Nintendo DS ROM", &["nds"])
+            .pick_file() else { return };
+        let Some(destination) = rfd::FileDialog::new()
+            .set_title("Choose the folder for Advance 2 data")
+            .pick_folder() else { return };
+
+        let (send, receive) = std::sync::mpsc::channel();
+        self.data_estimate = None;
+        self.data_terminal_received = false;
+        self.menu.data_progress(0, self.menu_text("Extracting Advance 2 data", &[]));
+        self.menu_dirty = true;
+        self.data_job = Some(receive);
+        std::thread::spawn(move || {
+            let result = crate::ffta2_extract::extract(&rom, &destination);
+            let _ = send.send(result.map(DataJobProgress::Ffta2Complete));
         });
     }
 
@@ -3908,10 +3937,19 @@ impl PlayApp {
         }
         for event in events {
             let (step, label) = match event {
-                Ok(crate::rom_data::MenuProgress::Decoding) => (0, "Analyzing game data"),
-                Ok(crate::rom_data::MenuProgress::Estimating) => (1, "Calculating data size"),
-                Ok(crate::rom_data::MenuProgress::Estimated(bytes)) => { self.data_estimate = Some(bytes); (1, "Data size calculated") },
-                Ok(crate::rom_data::MenuProgress::Stage(stage)) => {
+                Ok(DataJobProgress::Ffta2Complete(directory)) => {
+                    self.data_terminal_received = true;
+                    eprintln!("Advance 2 data extracted to {}", directory.display());
+                    let folder = directory.file_name().unwrap_or(directory.as_os_str()).to_string_lossy().into_owned();
+                    let message = self.menu_text("Advance 2 data saved in {folder}", &[("folder", folder)]);
+                    self.menu.data_progress(4, message);
+                    self.menu_dirty = true;
+                    continue;
+                }
+                Ok(DataJobProgress::Game(crate::rom_data::MenuProgress::Decoding)) => (0, "Analyzing game data"),
+                Ok(DataJobProgress::Game(crate::rom_data::MenuProgress::Estimating)) => (1, "Calculating data size"),
+                Ok(DataJobProgress::Game(crate::rom_data::MenuProgress::Estimated(bytes))) => { self.data_estimate = Some(bytes); (1, "Data size calculated") },
+                Ok(DataJobProgress::Game(crate::rom_data::MenuProgress::Stage(stage))) => {
                     let step = match stage.percent() { 0 => 1, 20 => 2, 70 | 90 => 3, _ => 4 };
                     if step == 4 { self.data_terminal_received = true; }
                     (step, stage.label())
@@ -5217,6 +5255,7 @@ impl PlayApp {
                     menu::MenuAction::SaveUiReport=>{if let Err(e)=self.debug_action(&crate::debug_control::Action::UiReport){self.menu.diagnosis_result(e);self.menu_dirty=true;}},
                     menu::MenuAction::ToggleFastForward=>{self.ff_latched=!self.ff_latched;self.menu_dirty=true;},
                     menu::MenuAction::ExtractData=>self.start_data_job(),
+                    menu::MenuAction::ExtractFfta2Data=>self.start_ffta2_data_job(),
                     menu::MenuAction::Resume => {
                         if self.replay_job.is_some() {self.menu.diagnosis_result("Finish or cancel the replay before resuming.".into());}
                         else {self.paused=false;self.lifecycle_emit(crate::debug_lifecycle::Family::Machine,"menu-resume",None,serde_json::json!({"paused":false}));}

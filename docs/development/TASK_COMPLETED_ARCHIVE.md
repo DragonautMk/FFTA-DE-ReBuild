@@ -32610,3 +32610,9 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: completed the Issue 6 compiler check for weapon actions required by inherited and explicit encounter jobs on named authored sheets.
 - Evidence: zmxdbiyj PASS, covering missing staff action at job 7, acceptance with job 0 and the original sprite readers. [Change record](../changes/2026-12-31-eur-encounter-sprite-job-check.json).
 - Scope: Linux compiler and isolated readers. The other Issue 6 features have accepted portrait, Party image, recruit loadout and character-save import evidence. Intensive gameplay and native Windows coverage remain deferred.
+
+### FFTA2-MENU-EXTRACT
+
+- Outcome: completed the desktop System action for local FFTA2 extraction using the bundled reader.
+- Evidence: e09bd_bw and uuejfwhe PASS for desktop build, menu routing and wrong-ROM refusal. Evidence check 9y70_ds2 authenticated the completed European reader run, Unicode destination and malformed-input cleanup after tmpfs Git inventory failed. [Change record](../changes/2026-12-31-ffta2-system-extraction.json).
+- Scope: Linux desktop build and isolated menu/reader checks. Native picker and Windows launch remain unverified. Python 3 is required.

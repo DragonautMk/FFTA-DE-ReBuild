@@ -15,6 +15,12 @@ Only the Python standard library is needed.
 
 ## Read the ROM
 
+In DE-ReBuild, open **System → Extract Advance 2 data**. Choose your
+`.nds` file and a destination folder. The game runs the same reader in
+the background and writes the dataset to a new `ffta2-data-*` subfolder.
+The desktop action requires Python 3 on PATH. On Windows, it also supports
+the `py -3` launcher.
+
 Dump the cartridge you own to a `.nds` file, then:
 
 ```bash

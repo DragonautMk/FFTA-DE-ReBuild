@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "ffta2-system-extraction",
+  "title": "Extract Advance 2 data from the System menu",
+  "kind": "added",
+  "platforms": [
+    "Linux desktop"
+  ],
+  "changes": [
+    "Add an independent System menu action that prompts for a Nintendo DS ROM and a destination, then runs the bundled FFTA2 reader in the background using the installed Python 3 interpreter.",
+    "Publish the reader output in a fresh subfolder and remove partial output after a reader failure."
+  ],
+  "validation": [
+    "ffta2-menu-extract-build-e09bd_bw and ffta2-menu-extract-tests-uuejfwhe passed. Tested the System action outside debug mode and confirmed that a wrong ROM is refused before creating output.",
+    "The desktop reader extracted 6,941 files in 11 data families from a local European ROM into a path with spaces and Unicode. A malformed ROM left no partial output. The original tmpfs validation wrapper failed during Git inventory after the reader passed. Read-only evidence check 9y70_ds2 verified the completed export and unchanged ROM without repeating extraction."
+  ],
+  "limitations": [
+    "Requires an installed Python 3 interpreter. The Linux reader and menu routing were checked independently. The native file picker and Windows launch were not exercised."
+  ],
+  "files": [
+    "crates/menu/src/clan_atlas.rs",
+    "crates/menu/src/lib.rs",
+    "crates/recomp/src/debug_operations.rs",
+    "crates/recomp/src/ffta2_extract.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/play.rs",
+    "tools/ffta2/README.md"
+  ],
+  "references": [
+    "tools/ffta2/README.md"
+  ]
+}

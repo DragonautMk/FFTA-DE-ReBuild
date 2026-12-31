@@ -46,6 +46,7 @@ mod ui_pixels;
 mod perf;
 mod packfile;
 mod play;
+mod ffta2_extract;
 mod rom_switch;
 mod diagnostics;
 mod debug_session;

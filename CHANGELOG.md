@@ -5,6 +5,7 @@ Unreleased development changes since 1.5.0 (2026-12-29), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-31 — Extract Advance 2 data from the System menu ([record](docs/changes/2026-12-31-ffta2-system-extraction.json), [details](docs/changelog/2026-12.md))
 - 2026-12-31 — Release the EUR paged slot when a recruit offer closes ([record](docs/changes/2026-12-31-eur-paged-recruit-refusal.json), [details](docs/changelog/2026-12.md))
 - 2026-12-31 — Verify automatic EUR sprite switching in water ([record](docs/changes/2026-12-31-eur-named-sprite-water.json), [details](docs/changelog/2026-12.md))
 - 2026-12-31 — Use the current job preview for named EUR battle sprites ([record](docs/changes/2026-12-31-eur-named-sprite-job.json), [details](docs/changelog/2026-12.md))
