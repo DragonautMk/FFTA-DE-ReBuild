@@ -32514,3 +32514,45 @@ Moved verbatim to shorten the handoff. These items keep their recorded state; th
 - Outcome: connected relocated EUR dialogue commands to the logical slot allocator.
 - Evidence: hejmiphe PASS, four EUR tests. The opening portrait for paged identity 10093 matched its fixed-slot framebuffer; existing numeric actor, recruit and cartridge checks passed. [Change record](../changes/2026-12-30-eur-paged-event-speakers.json).
 - Scope: paged speaker render without a live actor; full campaign, refusal, remapping and Windows remain open.
+
+### CHAR-LIVE-9999-PACK
+
+- Outcome: resolved all 9,999 distinct referenced identities through one EUR pack.
+- Evidence: _5vnhr9l PASS, original speaker lookup and unit constructor validated every distinct name. 83c8x939 passed opening render and numeric actor routing. [Change record](../changes/2026-12-31-eur-full-character-profile.json).
+- Scope: controlled guest entry points in Linux EUR. Campaign progression, Windows, refusal and conflict handling remain open.
+
+### CHAR-LIVE-WINDOWS
+
+- Outcome: validated the selected issue 6 regressions with the Windows test executable under Wine.
+- Evidence: me_5bu54 PASS, seven tests. Covered all 9,999 identities, saves, recruit, portrait, sprite readers and Party. Server drained. [Change record](../changes/2026-12-31-eur-character-profile-windows-wine.json).
+- Scope: guest interpreter under Wine. Native Windows, ordinary combat and full campaign progression remain open.
+
+### ISSUE-6-WIDE-SPRITE-GETTERS
+
+- Outcome: completed (2026-12-31).
+
+The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the EUR unit and animation getters. It checks two job values, four directions and the encoded attack signals. Receipt: `issue6-wide-sprite-getters-_nwmkwm1`. The F09 stock replay recovered from the private historical mirror reaches action 21 for the expected actor and task (`issue6-stock-attack-trace-1jdt2_0l`).
+
+### ISSUE-6-WIDE-SPRITE-FIGHT
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-wide-sprite-fight-5ea0ixnk` PASS on the MinGW test binary under Wine. Both candidate sheets reached action 21, produced their distinct OBJ tiles and emitted the expected signals.
+- Limits: The already constructed actor receives the selected sprite ID in memory. Automatic alternate selection and job change remain open.
+
+### ISSUE-6-NAMED-SPRITE-DEPLOYMENT
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-named-sprite-deployment-j6vw6pix` PASS in Wine. The Giza deployment controller confirmed the test unit, the original constructor selected sprite 256 and the body requested its animation.
+- Limits: The stock roster row was seeded with the authored ID before deployment. No actor sprite field was set by the test.
+
+### ISSUE-6-NAMED-SPRITE-WATER
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-named-sprite-water-2_wbj7tz` PASS in Wine. The ordinary Move and Cancel commands on Giza changed the authored actor's sprite to 257 in water and back to 256 on land through the original terrain branches.
+- Limits: The test seeds only the authored identity in the existing unit record. The original snapshots remain protected.
+
+### ISSUE-6-NAMED-SPRITE-JOB
+
+- Outcome: completed (2026-12-31).
+- Evidence: `issue6-named-sprite-job-9v12aknu` PASS for original job confirmation and expected before/after Party tiles, with battle sprite 256 preserved. `issue6-named-sprite-party-regressions-jq37k_q9` PASS for five affected Wine checks.
+- Limits: The test seeds the authored identity in a stock world-map unit and calls the original single-row refresh. Native Windows and a subsequent battle with the changed job remain open.

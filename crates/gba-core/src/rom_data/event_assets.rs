@@ -26,6 +26,46 @@ const SAY_PORTRAIT_CHECK: u32 = 0x12_9808;
 pub(crate) const AUTHORED_SPEAKER_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (SAY_ACTOR_LOOKUP, 0x12_9580..0x12_9978);
 
+fn find_speaker_command(
+    code: &mut super::thumb_asm::Asm,
+    table: u32,
+    count: usize,
+    found: super::thumb_asm::Label,
+    missing: super::thumb_asm::Label,
+) {
+    use super::thumb_asm::cond;
+    let search = code.label();
+    let lower = code.label();
+    let present = code.label();
+    let absent = code.label();
+    // r1 is the command pointer. Search aligned addresses in [r2, r3).
+    code.code(0xb410); // push {r4}
+    code.ldr_word(2, table);
+    code.ldr_word(3, table + count as u32 * 4);
+    code.at(search);
+    code.cmp_reg(2, 3);
+    code.b_if(cond::CS, absent);
+    code.add3(4, 2, 3);
+    code.lsr(4, 4, 3);
+    code.lsl(4, 4, 2);
+    code.ldr(0, 4, 0);
+    code.cmp_reg(0, 1);
+    code.b_if(cond::EQ, present);
+    code.b_if(cond::CC, lower);
+    code.copy(3, 4);
+    code.b(search);
+    code.at(lower);
+    code.copy(2, 4);
+    code.add(2, 4);
+    code.b(search);
+    code.at(present);
+    code.code(0xbc10); // pop {r4}
+    code.b(found);
+    code.at(absent);
+    code.code(0xbc10); // pop {r4}
+    code.b(missing);
+}
+
 /// Bind individual relocated say commands to character lookup. A numeric
 /// selector at any other address keeps the original actor registry semantics.
 #[doc(hidden)]
@@ -69,15 +109,19 @@ fn build_speaker_route(
     code.ldr_word(2, ROM + EXTENSION_START);
     code.cmp_reg(1, 2);
     code.b_if(cond::CC, stock);
-    code.ldr_word(2, table);
-    code.at(scan);
-    code.ldr(0, 2, 0);
-    code.cmp(0, 0);
-    code.b_if(cond::EQ, stock);
-    code.cmp_reg(0, 1);
-    code.b_if(cond::EQ, authored);
-    code.add(2, 4);
-    code.b(scan);
+    if registry.is_some() {
+        find_speaker_command(&mut code, table, commands.len(), authored, stock);
+    } else {
+        code.ldr_word(2, table);
+        code.at(scan);
+        code.ldr(0, 2, 0);
+        code.cmp(0, 0);
+        code.b_if(cond::EQ, stock);
+        code.cmp_reg(0, 1);
+        code.b_if(cond::EQ, authored);
+        code.add(2, 4);
+        code.b(scan);
+    }
     code.at(authored);
     if let Some(registry) = registry {
         let fixed = code.label();
@@ -135,15 +179,19 @@ fn build_speaker_route(
         code.b_if(cond::HI, no_portrait);
         code.mov_hi(1, 8);
         code.ldr(1, 1, 4);
-        code.ldr_word(2, table);
-        code.at(scan);
-        code.ldr(0, 2, 0);
-        code.cmp(0, 0);
-        code.b_if(cond::EQ, no_portrait);
-        code.cmp_reg(0, 1);
-        code.b_if(cond::EQ, portrait);
-        code.add(2, 4);
-        code.b(scan);
+        if registry.is_some() {
+            find_speaker_command(&mut code, table, commands.len(), portrait, no_portrait);
+        } else {
+            code.ldr_word(2, table);
+            code.at(scan);
+            code.ldr(0, 2, 0);
+            code.cmp(0, 0);
+            code.b_if(cond::EQ, no_portrait);
+            code.cmp_reg(0, 1);
+            code.b_if(cond::EQ, portrait);
+            code.add(2, 4);
+            code.b(scan);
+        }
         code.at(no_portrait);
         code.jump(0, ROM + 0x12_9810);
         code.at(portrait);

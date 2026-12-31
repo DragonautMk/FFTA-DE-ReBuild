@@ -9117,7 +9117,11 @@ A qualified speaker can also use the pool. At `081296F8`, the relocated
 `say` command resolves its logical ID. The guest uses the bound unit when
 one exists and the character metadata for a portrait otherwise. A speaker
 binding created solely for dialogue can be reused after the handler reads
-it. Numeric selectors still use the original actor registry.
+it. Numeric selectors still use the original actor registry. Paged packs
+search the sorted command addresses by bisection. The full-range probe
+compiles 9,999 referenced identities into two events in one pack. It steps
+each command through speaker lookup and verifies the resulting unit name,
+reusing one temporary byte slot for 9,904 identities.
 
 For a profile with paged recruits, the Party dismissal path at `0806424C`
 marks the chosen member's slot as released before the original unit fill.

@@ -139,25 +139,38 @@ development phase. Native Windows remains unverified.
   - [x] Prove wide story-name reverse encoding and locale rebinding through
         entry 266. [Direct lookup and tagged decode](../rom_data_text.md#eur-story-name-indices-beyond-255)
         handle entry 10105 in a controlled probe.
+  - [x] Compile and resolve all 9,999 identities in one pack. Exercise
+        encounter binding reuse for 161 distinct identities and round-trip
+        the expanded cartridge. [Linux full-range check](../changes/2026-12-31-eur-full-character-profile.json)
+        and [Windows executable checks under Wine](../changes/2026-12-31-eur-character-profile-windows-wine.json).
   - [ ] Verify when an encounter's and an event's byte slots can be rebound.
         Track units that survive those transitions, including recruits and the
         starting clan. Suspended or restored battles must recover the same bindings.
         [Giza Plains and encounter 69 prove controlled reuse through construction](../rom_data_gameplay.md#guest-character-ids-at-battle-return-eur).
         [One-pack snapshot bindings also pass the controlled replay](../rom_data_gameplay.md#paged-character-table-within-one-asset-pack-eur).
         The controlled encounter 69 constructor now selects the released
-        slot automatically. Verify the campaign compiler, full scene and
-        retry under one campaign asset pack.
+        slot automatically. Verify full scene progression and retry under one
+        campaign asset pack.
   - [ ] Bind cartridge and snapshot data to stable logical owners across slot
-        reuse, save, copy, restore and load. Run one campaign fixture that
-        exercises more than 149 distinct characters and an export using all 9,999.
+        reuse, save, copy, restore and load. Exercise those transitions during
+        campaign progression and verify remapping of occupied bindings.
 - [x] Compile and render named EUR portraits with independent palettes.
       See the [API 17 checks](../changes/2026-12-30-named-character-portraits.json).
 - [x] Compile independent Party pictures for authored characters.
       See the [API 18 upload and refresh checks](../changes/2026-12-30-authored-party-images.json).
 - [x] Link independent sprite sheets and verify the EUR animation and tile-room readers.
       See the [API 19 reader checks](../changes/2026-12-30-named-character-sprite-sheets.json).
-- [ ] Validate independent sprite sheets in ordinary combat, including attack signals,
-      the alternate sprite and job changes.
+- [x] Run a real Fight command with each independent sheet installed in the
+      live actor and observe its tile and attack signals.
+      See the [EUR Fight regression](../changes/2026-12-31-eur-named-sprite-fight.json).
+- [x] Verify that the deployment constructor selects the authored character's
+      primary sheet. See the [Giza deployment regression](../changes/2026-12-31-eur-named-sprite-deployment.json).
+- [x] Verify automatic alternate sheet selection on entering water and restore
+      the primary sheet when undoing the move.
+      See the [Giza movement regression](../changes/2026-12-31-eur-named-sprite-water.json).
+- [x] Verify that the Party preview changes with the selected job and the
+      character retains its named battle sprite.
+      See the [EUR job change regression](../changes/2026-12-31-eur-named-sprite-job.json).
 - [ ] Validate APIs 11–19 on Windows and publish their catalog mappings with a supporting release.
 - [x] Import a compatible cartridge save into an empty character mod profile
       via [the play command](../save_backups.md#character-mod-ownership).

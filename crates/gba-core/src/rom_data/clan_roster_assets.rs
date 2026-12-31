@@ -149,6 +149,53 @@ pub const PARTY_IMAGE_WIDTH: usize = 32;
 pub const PARTY_IMAGE_HEIGHT: usize = 40;
 pub(crate) const PARTY_IMAGE_CODE_CHANGE: (u32, std::ops::Range<u32>) =
     (0x8a958, 0x8a920..0x8aa4c);
+pub(crate) const PARTY_SPRITE_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (0x8a960, 0x8a920..0x8aa4c);
+
+/// Named battle sheets have no entry in the original standing-image table.
+/// Use the unit's current job for the stock preview and keep its palette.
+pub fn build_named_sprite_previews(extension: &mut Extension) -> Result<Vec<Segment>, String> {
+    let mut segments = Vec::new();
+    let mut selector = Asm::default();
+    let done = selector.label();
+    let call = selector.label();
+    selector.code(0xb510); // push {r4, lr}
+    selector.copy(4, 0);
+    clan_save_assets::call(&mut selector, call, 0x0802_33a9);
+    selector.cmp(0, super::sprite_assets::COUNT as u8);
+    selector.b_if(cond::CC, done);
+    selector.copy(0, 4);
+    selector.mov(1, 4); // Sprite property of the unit's current job.
+    clan_save_assets::call(&mut selector, call, 0x080c_cc49);
+    selector.cmp(0, super::indexed_graphics::vram_selectors::PROGRAM_SLOTS as u8);
+    selector.b_if(cond::CC, done);
+    selector.mov(0, 0);
+    selector.at(done);
+    selector.code(0xbd10); // pop {r4, pc}
+    selector.at(call);
+    selector.bx(3);
+    let selector = 0x0800_0001 + extension.add(&mut segments, selector.finish()?)?;
+
+    for (offset, resume, single) in [(0x8a960, 0x0808_a968, false), (0x8aa08, 0x0808_aa10, true)] {
+        let mut code = Asm::default();
+        let call = code.label();
+        if single {
+            code.add(1, 1); // The single refresh writes the palette to sp[1].
+        }
+        clan_save_assets::call(&mut code, call, selector);
+        if single {
+            code.ldr_word(1, 0x0800_0000 + super::indexed_graphics::vram_selectors::PROGRAM_TABLE);
+        } else {
+            code.ldr_word(1, 0x0300_2818);
+            code.ldr(2, 1, 0);
+        }
+        code.jump(3, resume);
+        code.at(call);
+        code.bx(3);
+        redirect(&mut segments, extension, offset, 3, code)?;
+    }
+    Ok(segments)
+}
 
 /// The object list draws a 32x32 square followed by a 32x8 strip.
 pub fn encode_party_image(image: &super::portrait_assets::Image) -> Result<Vec<u8>, String> {

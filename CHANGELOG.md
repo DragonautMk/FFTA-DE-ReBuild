@@ -5,6 +5,12 @@ Unreleased development changes since 1.5.0 (2026-12-29), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2026-12-31 — Verify automatic EUR sprite switching in water ([record](docs/changes/2026-12-31-eur-named-sprite-water.json), [details](docs/changelog/2026-12.md))
+- 2026-12-31 — Use the current job preview for named EUR battle sprites ([record](docs/changes/2026-12-31-eur-named-sprite-job.json), [details](docs/changelog/2026-12.md))
+- 2026-12-31 — Verify two independent EUR character sprites during Fight ([record](docs/changes/2026-12-31-eur-named-sprite-fight.json), [details](docs/changelog/2026-12.md))
+- 2026-12-31 — Verify automatic EUR sprite selection during deployment ([record](docs/changes/2026-12-31-eur-named-sprite-deployment.json), [details](docs/changelog/2026-12.md))
+- 2026-12-31 — Verify 9,999 distinct identities through one EUR character profile ([record](docs/changes/2026-12-31-eur-full-character-profile.json), [details](docs/changelog/2026-12.md))
+- 2026-12-31 — Validate the full EUR character profile and Party on the Windows executable ([record](docs/changes/2026-12-31-eur-character-profile-windows-wine.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Resolve authored encounter identities in the shared EUR unit constructor ([record](docs/changes/2026-12-30-shared-eur-paged-character-constructor.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Reserve fixed character slots when a paged EUR pack opens ([record](docs/changes/2026-12-30-pinned-paged-character-slots.json), [details](docs/changelog/2026-12.md))
 - 2026-12-30 — Show the selected member's position in expanded Party ([record](docs/changes/2026-12-30-party-selected-member-position.json), [details](docs/changelog/2026-12.md))

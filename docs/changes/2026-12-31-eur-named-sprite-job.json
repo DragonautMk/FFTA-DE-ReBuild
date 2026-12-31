@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-named-sprite-job",
+  "title": "Use the current job preview for named EUR battle sprites",
+  "kind": "fixed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Use the current job to select the original standing image when a named battle sprite has no stock preview entry. Apply the selection on the initial Party upload and single-row refresh."
+  ],
+  "validation": [
+    "issue6-named-sprite-job-9v12aknu passed. An ordinary Thief-to-Soldier change updates the checked Party tile bytes and retains battle sprite 256. The test seeds an authored identity in the borrowed world-map fixture and invokes the original single-row refresh.",
+    "issue6-named-sprite-party-regressions-jq37k_q9 passed five checks covering stock Party member 50, custom Party image upload and refresh, authored deployment, water transitions and Fight. Both managed Wine servers drained."
+  ],
+  "limitations": [
+    "Only the EUR interpreter on the Windows executable under Wine was tested. Native Windows and following the changed job into a later battle remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/indexed_graphics/vram_selectors.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

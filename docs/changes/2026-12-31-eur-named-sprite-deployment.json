@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-named-sprite-deployment",
+  "title": "Verify automatic EUR sprite selection during deployment",
+  "kind": "changed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Exercise the original Giza deployment controller and actor constructor with a mod-authored identity that uses a named sprite."
+  ],
+  "validation": [
+    "issue6-named-sprite-deployment-j6vw6pix passed. The original constructor and animation task retained sprite 256 through the ordinary deployment inputs."
+  ],
+  "limitations": [
+    "The fixture seeds the identity in the stock roster before actor construction. Terrain transitions, job-change refresh and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

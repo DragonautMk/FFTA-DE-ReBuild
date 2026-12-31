@@ -1661,6 +1661,18 @@ by the character's base, primary and secondary jobs. On both facings,
 include signal 2 in action 02. Include signals 2, 1, 0, 3 in that order
 for bare-hand and weapon attacks, using 2, 0, 3 for actions 26–28.
 
+The EUR regression checks separate primary and alternate sheets above sprite
+ID 255. In a retained Fight forecast, the original action controller runs
+the equipped-weapon sequence and its four signals for either sheet after
+the test puts the resolved ID into the existing actor. The original sprite
+getters are checked separately with two live job values. During Giza Plains
+deployment, the original constructor picks the compiled primary sheet when
+the roster entry carries the authored character ID. Moving an authored unit
+into the stream selects its alternate sheet, and cancelling the move restores
+the primary sheet. When a character uses a named battle sheet, the Party uses
+the current job's standing image by default. Change Jobs updates that preview,
+and an explicit `party_image` supplies the character's own image.
+
 ## Change an animation
 
 `data/animations/0000.json` to `0247.json`, schema `ffta-animations-1`, say which frames a sprite shows

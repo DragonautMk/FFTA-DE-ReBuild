@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub const PROGRAM_TABLE: u32 = 0x397e70;
 pub const TILE_ORDER: u32 = 0x397f24;
-const PROGRAM_SLOTS: usize = 90;
+pub(crate) const PROGRAM_SLOTS: usize = 90;
 const TILE_SLOTS: usize = 42;
 const SOURCE_SHA256: &str = "bbd939186e50fc52ac7b9f29c87c10747bc9b4ad3171dee9d6d6fe68dcdffd5d";
 const LITERALS: [(u32, u32); 5] = [

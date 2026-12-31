@@ -960,6 +960,7 @@ pub fn build(
     if !added_sprites.is_empty() {
         let sprites = dataset.sprites().map_err(|error| vec![error])?;
         parts.push(sprites.build_additions(&added_sprites, &mut extension).map_err(|error| vec![error]));
+        parts.push(clan_roster_assets::build_named_sprite_previews(&mut extension).map_err(|error| vec![error]));
     }
     if !edits.events.is_empty() {
         let events = dataset.events().map_err(|e| vec![e])?;

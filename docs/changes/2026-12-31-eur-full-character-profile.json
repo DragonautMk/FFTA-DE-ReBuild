@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-full-character-profile",
+  "title": "Verify 9,999 distinct identities through one EUR character profile",
+  "kind": "changed",
+  "platforms": ["Linux EUR"],
+  "changes": [
+    "Use binary search for registered say commands in paged packs. Verify every authored identity in one normally compiled pack across the original speaker and character name routines."
+  ],
+  "validation": [
+    "Managed issue6-full-profile-_5vnhr9l PASS. Two events in one pack referenced 9,999 distinct characters. The EUR speaker hook and unit constructor resolved 9,999 distinct names, with 95 fixed bindings and one reused slot covering the other 9,904.",
+    "The earlier issue6-full-profile-83c8x939 run passed the framebuffer and numeric selector regressions. Its capacity fixture exceeded the original per-event byte limit, which the passing run respects by using two events."
+  ],
+  "limitations": [
+    "The range check drives the original command and constructor boundaries. Full mission progression, offer refusal, occupied-slot remapping and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/event_assets.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": ["docs/rom_data_gameplay.md", "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"]
+}

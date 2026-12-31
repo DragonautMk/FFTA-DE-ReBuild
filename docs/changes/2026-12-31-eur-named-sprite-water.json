@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-named-sprite-water",
+  "title": "Verify automatic EUR sprite switching in water",
+  "kind": "changed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Exercise the original terrain selector with ordinary Move and Cancel commands on Giza Plains."
+  ],
+  "validation": [
+    "issue6-named-sprite-water-2_wbj7tz passed. The actor selected its named alternate sheet (257) in water and its named primary sheet (256) after undoing the move. Protected inputs were unchanged."
+  ],
+  "limitations": [
+    "The test seeds the authored identity in the unit record before replay. Job changes and native Windows remain outside this check."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

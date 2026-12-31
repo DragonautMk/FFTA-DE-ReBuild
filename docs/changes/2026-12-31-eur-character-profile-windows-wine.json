@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-character-profile-windows-wine",
+  "title": "Validate the full EUR character profile and Party on the Windows executable",
+  "kind": "docs",
+  "platforms": ["Windows x86-64 GNU under Wine"],
+  "changes": [
+    "Cross-compile the Windows test executable offline with the pinned MinGW toolchain and run the selected issue 6 regressions under Wine."
+  ],
+  "validation": [
+    "Managed issue6-full-profile-windows-me_5bu54 PASS, seven tests. Covered 9,999 distinct identities in one pack, encounter reuse and cartridge round-trips, the rendered opening portrait, mission recruitment and dismissal reuse, named sprite readers, and the 50-member Party including the #1 and #50 indicator checks.",
+    "The first link attempt kx1b31p5 rejected LLVM bitcode with final LTO disabled. Relinking with the release ThinLTO configuration passed. Test executable SHA-256 c26fb2fec66aa45954df5d363d72e4730634b8c00d80b2814b67d52669d95027. The managed Wine server drained and protected game inputs were unchanged."
+  ],
+  "limitations": [
+    "Wine with the guest interpreter. Native Windows, combat animation in ordinary play, full mission progression, refusal and remapping occupied save bindings remain open."
+  ],
+  "files": ["docs/development/CHARACTER_RACE_EXPANSION_TODO.md"],
+  "references": ["docs/rom_data_gameplay.md", "docs/changes/2026-12-31-eur-full-character-profile.json"]
+}

@@ -748,6 +748,91 @@ fn european_event_speaker_routes_only_registered_commands_by_id() {
 }
 
 #[test]
+#[ignore = "requires the private European ROM and extracted asset dataset"]
+fn european_one_profile_resolves_all_9999_authored_characters() {
+    use crate::{assets::Dataset, mods, new_characters};
+    use gba_core::rom_data::{event_assets, metadata14};
+    use serde_json::{json, Map, Value};
+    use std::collections::BTreeSet;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let dataset = Dataset::open(Path::new(&dataset_path)).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path();
+    fs::create_dir_all(folder.join("data/events")).unwrap();
+    fs::write(folder.join("mod.toml"), r#"id = "test"
+api = 19
+name = "Full character profile"
+version = "1"
+description = "Campaign character range validation"
+"#).unwrap();
+    let identities = new_characters::FIRST..=new_characters::LAST;
+    let definitions: Map<String, Value> = identities.clone().map(|id| {
+        (format!("{id:04}"), json!({"key": format!("unit-{id}"), "template": 2, "name": format!("Unit {id}")}))
+    }).collect();
+    fs::write(folder.join("data/new_characters.json"), json!({
+        "schema": new_characters::SCHEMA, "characters": definitions
+    }).to_string()).unwrap();
+    let split = new_characters::FIRST + 5000;
+    let ranges = [new_characters::FIRST..split, split..new_characters::LAST + 1];
+    for (event, range) in ranges.iter().enumerate() {
+        let commands: Vec<_> = range.clone().map(|id| {
+            json!({"do": "say", "text": 0, "unit": format!("test:unit-{id}"), "place": "top_left"})
+        }).chain([json!({"do": "end"})]).collect();
+        fs::write(folder.join(event_assets::file_name(event + 1)), json!({
+            "schema": event_assets::SCHEMA, "event": {"commands": commands}
+        }).to_string()).unwrap();
+    }
+
+    let compiled = mods::compile(&dataset, mods::resolve(&[folder.to_owned()]).unwrap()).unwrap();
+    let pack = Arc::new(AssetPack::decode(&compiled.pack).unwrap());
+    assert!(pack.uses_paged_characters());
+    let fixed = pack.character_owners().unwrap().len();
+    assert_eq!(fixed, 95);
+    assert_eq!(compiled.report().lines().filter(|line| line.ends_with("(temporary encounter slot)")).count(), 9999 - fixed);
+    let commands: Vec<_> = ranges.iter().flat_map(|range| {
+        let size = range.len() * 4;
+        let (offset, script) = pack.segments().find(|(_, bytes)| {
+            bytes.len() == size + 1
+                && bytes[..size].chunks_exact(4).all(|command| command[0] == 15)
+                && bytes[size] == 2
+        }).expect("relocated authored speaker program");
+        script.chunks_exact(4).enumerate().map(move |(index, command)| {
+            (0x0800_0000 + offset + index as u32 * 4, u32::from(command[2]))
+        })
+    }).collect();
+    assert_eq!(commands.len(), 9999);
+    let mut machine = Machine::new(rom);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    boot(&mut machine);
+    machine.bus.write8(LOCALE, 0);
+
+    let mut names = BTreeSet::new();
+    let mut reused = BTreeSet::new();
+    for (index, (id, (command, selector))) in identities.zip(commands).enumerate() {
+        machine.bus.write32(LIST + 4, command);
+        run_prefix_for(&mut machine, 0x0812_96f8, 0x0812_9700, &[(5, selector), (8, LIST)], 6000);
+        let slot = machine.cpu.regs[5] as u8;
+        let name_index = if id <= new_characters::LAST_DIRECT {
+            assert_eq!(usize::from(slot), id);
+            new_characters::name_entry(id)
+        } else {
+            assert!((metadata14::LAST_DIRECT_AUTHORED_ID + 1..=metadata14::LAST_AUTHORED_ID).contains(&slot));
+            reused.insert(slot);
+            new_characters::name_entry(usize::from(metadata14::LAST_AUTHORED_ID)) + index - fixed + 1
+        };
+        machine.bus.write8(DESC, slot);
+        call(&mut machine, INITIALIZE, [POINTERS, DESC, 1], 350_000);
+        let expected = call(&mut machine, 0x0801_6648, [name_index as u32, 0, 0], 350_000);
+        assert_eq!(machine.bus.read32(POINTERS), expected, "Logical character {id}");
+        assert!(expected != 0 && names.insert(expected), "Distinct name for logical character {id}");
+    }
+    assert_eq!(names.len(), 9999);
+    assert_eq!(reused.len(), 1);
+}
+
+#[test]
 #[ignore = "requires the private exact European ROM"]
 fn european_authored_say_reaches_actor_window_and_portrait_fallback() {
     use gba_core::rom_data::{event_assets, indexed_graphics, metadata14, obj_graphics};
@@ -1938,12 +2023,18 @@ fn check_party_position(machine: &Machine, top: usize, expected: &[u16]) {
 #[test]
 #[ignore = "requires the private exact European ROM and extracted asset dataset"]
 fn european_named_sprite_reaches_guest_readers() {
+    let _ = probe_european_named_sprite_readers();
+}
+
+fn probe_european_named_sprite_readers() -> (Arc<AssetPack>, u16) {
     use crate::{assets::Dataset, mods};
     use gba_core::rom_data::{metadata14, portrait_assets::Image, sprite_assets, unit_obj_initial_pose::{OBJECT_BASE, PIXEL_BASE}};
     use serde_json::json;
 
     const ANIMATION: u32 = 0x0802_2174;
     const ROOM: u32 = 0x0802_21c4;
+    const PRIMARY_SPRITE: u32 = 0x0802_33a8;
+    const ALTERNATE_SPRITE: u32 = 0x0802_33d8;
     const ROM: u32 = 0x0800_0000;
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
     let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
@@ -1956,9 +2047,14 @@ fn european_named_sprite_reaches_guest_readers() {
     let manifest = |id: &str, api| format!("id = {id:?}\napi = {api}\nname = {id:?}\nversion = \"1\"\ndescription = \"Named sprite test\"\n");
     fs::write(art.join("mod.toml"), manifest("art", 19)).unwrap();
     let definition = character.join("data/new_characters.json");
-    fs::write(&definition, r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"first","template":2,"name":"First","fields":{"sprite":"art:aster","alternate_sprite":"art:aster"}}}}"#).unwrap();
+    fs::write(&definition, r#"{"schema":"ffta-new-characters-1","characters":{"0095":{"key":"first","template":2,"name":"First","fields":{"sprite":"art:aster","alternate_sprite":"art:birch"}}}}"#).unwrap();
     let image = Image { width: 8, height: 8, colors: vec![[0, 0, 0], [255, 0, 0]], pixels: vec![1; 64] };
     fs::write(sheet.with_extension("png"), crate::asset_images::encode(&image).unwrap()).unwrap();
+    let alternate = sheet.with_file_name("birch");
+    let mut alternate_image = image.clone();
+    alternate_image.colors.push([0, 0, 255]);
+    alternate_image.pixels.fill(2);
+    fs::write(alternate.with_extension("png"), crate::asset_images::encode(&alternate_image).unwrap()).unwrap();
     let step = json!([{"frame": 0, "time": 8}]);
     let mut actions = serde_json::Map::new();
     actions.insert("00".into(), json!({"front": step, "back": step}));
@@ -1976,7 +2072,10 @@ fn european_named_sprite_reaches_guest_readers() {
         actions.insert(action.into(), json!({"same_as": "12"}));
     }
     let write = |actions: &serde_json::Map<String, serde_json::Value>| {
-        fs::write(sheet.with_extension("json"), json!({"frame_size": [8, 8], "origin": [0, 0], "actions": actions}).to_string()).unwrap();
+        let json = json!({"frame_size": [8, 8], "origin": [0, 0], "actions": actions}).to_string();
+        for path in [&sheet, &alternate] {
+            fs::write(path.with_extension("json"), &json).unwrap();
+        }
     };
     write(&actions);
     fs::write(character.join("mod.toml"), manifest("character", 18)).unwrap();
@@ -2010,23 +2109,273 @@ fn european_named_sprite_reaches_guest_readers() {
     let mut machine = Machine::new(rom);
     let original_list = call(&mut machine, ANIMATION, [0, 0, 0], 100);
     let original_room = call(&mut machine, ROOM, [0, 0, 0], 100);
-    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.set_asset_pack(Some(Arc::clone(&pack))).unwrap();
     assert_eq!(call(&mut machine, ANIMATION, [0, 0, 0], 100), original_list);
     assert_eq!(call(&mut machine, ROOM, [0, 0, 0], 100), original_room);
     let sprite = sprite_assets::COUNT as u32 + 8;
     let rows = machine.bus.read32(ROM + metadata14::REFERENCES[0].1);
     let row = rows + 95 * metadata14::RECORD_BYTES as u32;
     assert_eq!(u32::from(machine.bus.read16(row + 4)), sprite);
-    assert_eq!(u32::from(machine.bus.read16(row + 6)), sprite);
-    let action = call(&mut machine, ANIMATION, [sprite, 0, 0], 100);
-    let sequence = machine.bus.read32(action);
-    assert_eq!(machine.bus.read32(action + 12), sequence);
-    assert_eq!(machine.bus.read32(sequence), 1);
-    let pixels = ROM + PIXEL_BASE + machine.bus.read32(sequence + 4);
-    let objects = ROM + OBJECT_BASE + machine.bus.read32(sequence + 8);
-    assert_eq!(read(&mut machine, pixels, 32), vec![0x11; 32]);
-    assert_eq!(machine.bus.read16(objects), 1);
-    assert_eq!(call(&mut machine, ROOM, [sprite, 0, 0], 100), 16);
+    assert_eq!(u32::from(machine.bus.read16(row + 6)), sprite + 1);
+    machine.bus.write8(CLAN_UNITS + 4, 95);
+    for (getter, expected, tile) in [(PRIMARY_SPRITE, sprite, 0x11), (ALTERNATE_SPRITE, sprite + 1, 0x22)] {
+        for job in [2, 3] {
+            machine.bus.write8(CLAN_UNITS + 5, job);
+            assert_eq!(call(&mut machine, getter, [CLAN_UNITS, DESC, 0], 1_000), expected);
+        }
+        assert_eq!(call(&mut machine, ROOM, [expected, 0, 0], 100), 16);
+        for (number, signals) in [(0, &[][..]), (12, &[2, 1, 0, 3][..]), (26, &[2, 0, 3][..])] {
+            for facing in 0..4 {
+                let action = call(&mut machine, ANIMATION, [expected, number * 4 + facing, 0], 100);
+                let sequence = machine.bus.read32(action);
+                assert_ne!(sequence, 0);
+                assert_eq!(usize::from(machine.bus.read16(sequence)), 1 + signals.len());
+                let pixels = ROM + PIXEL_BASE + machine.bus.read32(sequence + 4);
+                let objects = ROM + OBJECT_BASE + machine.bus.read32(sequence + 8);
+                assert_eq!(read(&mut machine, pixels, 32), vec![tile; 32]);
+                assert_eq!(machine.bus.read16(objects), 1);
+                for (i, &signal) in signals.iter().enumerate() {
+                    let step = sequence + 4 + 20 * (i as u32 + 1);
+                    assert_eq!(machine.bus.read8(step + 9), 8);
+                    assert_eq!(machine.bus.read8(step + 10), signal);
+                }
+            }
+        }
+    }
+    (pack, sprite as u16)
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and source21 world-map snapshot"]
+fn european_party_refreshes_the_named_sprite_unit_after_a_job_change() {
+    const REFRESH_PARTY_IMAGES: u32 = 0x0808_a920;
+    const PARTY_TILES: u32 = 0x0601_1000;
+    const DECODE_STANDING_IMAGE: u32 = 0x0800_537c;
+    const STANDING_IMAGE_BANK: u32 = 0x083b_5acc;
+    const PROGRAM_TABLE: u32 = 0x0839_7e70;
+
+    let (pack, sprite) = probe_european_named_sprite_readers();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let state = fs::read(std::env::var_os("FFTA_SPRITE_JOB_STATE").unwrap()).unwrap();
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &state).unwrap();
+    assert_eq!(machine.bus.frames, 18969);
+    assert_eq!(machine.bus.read8(CLAN_UNITS + 4), 2);
+    assert_eq!(machine.bus.read8(CLAN_UNITS + 5), 80);
+    assert_eq!(machine.bus.read8(CLAN_UNITS + 7), 5);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert!(machine.bus.code_changed(REFRESH_PARTY_IMAGES));
+    machine.bus.write8(CLAN_UNITS + 4, 95);
+    enter_party(&mut machine);
+    let thief = read(&mut machine, PARTY_TILES, 640);
+
+    for (key, release) in [(1, 80), (0x80, 40), (0x80, 40), (1, 100), (0x20, 45), (1, 90)] {
+        party_input(&mut machine, key, release);
+    }
+    assert_eq!(machine.bus.read8(CLAN_UNITS + 7), 4, "Change Jobs must commit the selected job");
+    assert_eq!(machine.bus.read8(CLAN_UNITS + 4), 95);
+    call(&mut machine, REFRESH_PARTY_IMAGES, [0, 0, 0], 500_000);
+    let refreshed = read(&mut machine, PARTY_TILES, 640);
+    assert_ne!(thief, refreshed);
+    for (stock_sprite, shown) in [(3, thief), (2, refreshed)] {
+        let program = machine.bus.read8(PROGRAM_TABLE + 2 * stock_sprite);
+        machine.cpu.regs[3] = 1;
+        call(&mut machine, DECODE_STANDING_IMAGE, [STANDING_IMAGE_BANK, DESC, u32::from(program)], 500_000);
+        assert_eq!(shown, read(&mut machine, DESC, 640));
+    }
+    assert_eq!(call(&mut machine, 0x0802_33a8, [CLAN_UNITS, LIST, 0], 1_000), u32::from(sprite));
+    println!("Party refreshed the current job preview while keeping battle sprite {sprite}");
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and Giza Plains mission entry snapshot"]
+fn european_deployment_constructs_the_named_sprite() {
+    const UNIT: u32 = CLAN_UNITS + 5 * SLOT_STRIDE;
+    const CONFIRM_UNIT: u32 = 0x080b_d0c4;
+    const SELECT_PRIMARY: u32 = 0x0809_b824;
+    const LOOKUP_ANIMATION: u32 = 0x0802_2174;
+
+    let (pack, sprite) = probe_european_named_sprite_readers();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let state = fs::read(std::env::var_os("FFTA_CLAN_DEPLOYMENT_STATE").unwrap()).unwrap();
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &state).unwrap();
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    assert_eq!(machine.bus.read8(UNIT + 4), 1);
+    assert_eq!(machine.bus.read8(UNIT + 5), 27);
+    // Give the existing deployable roster row the authored identity before
+    // the mission creates an actor for it.
+    machine.bus.write8(UNIT + 4, 95);
+    machine.bus.write8(0x0200_20e4, 0x80);
+    let inputs = [
+        // Open the mission and clear its messages.
+        (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
+        // Wrap left to the last member and deploy.
+        (0x20, 55), (1, 55), (1, 65),
+    ];
+    let mut confirmed = false;
+    let mut actor = None;
+    let mut requested_animation = false;
+    'deployment: for (key, release_frames) in inputs {
+        for (held, frames) in [(key, 3), (0, release_frames)] {
+            let end = machine.bus.frames + frames;
+            machine.bus.keys = 0x3ff ^ held;
+            for _ in 0..frames * 1_000_000 {
+                if machine.bus.frames >= end {
+                    break;
+                }
+                let registers = &machine.cpu.regs;
+                match registers[15] {
+                    CONFIRM_UNIT if registers[1] == UNIT => confirmed = true,
+                    SELECT_PRIMARY if confirmed && machine.bus.read32(registers[5]) == UNIT => {
+                        assert_eq!(registers[0], u32::from(sprite));
+                        actor = Some(registers[5]);
+                    }
+                    LOOKUP_ANIMATION if actor.is_some() && registers[0] == u32::from(sprite) => {
+                        requested_animation = true;
+                        break 'deployment;
+                    }
+                    _ => {}
+                }
+                machine.step();
+            }
+            assert!(machine.bus.frames >= end);
+        }
+    }
+    assert!(confirmed, "the deployment menu must confirm the authored unit");
+    let actor = actor.expect("the original selector must construct the authored actor");
+    assert_eq!(machine.bus.read16(actor + 0x34), sprite);
+    assert!(requested_animation, "the constructed actor must request the named sheet");
+    println!("Giza deployment selected sprite {sprite} for the authored unit");
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and Giza Plains pre-move snapshot"]
+fn european_named_sprite_follows_the_water_transition() {
+    const ACTOR: u32 = 0x0202_2684;
+    const UNIT: u32 = CLAN_UNITS;
+    const SELECT_ALTERNATE: u32 = 0x0809_b80c;
+    const SELECT_PRIMARY: u32 = 0x0809_b824;
+
+    let (pack, primary) = probe_european_named_sprite_readers();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let state = fs::read(std::env::var_os("FFTA_SPRITE_WATER_STATE").unwrap()).unwrap();
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &state).unwrap();
+    assert_eq!(machine.bus.frames, 22389);
+    assert_eq!(machine.bus.read32(ACTOR), UNIT);
+    assert_eq!(machine.bus.read16(ACTOR + 0x34), 43);
+    assert_eq!(machine.bus.read8(UNIT + 4), 2);
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.write8(UNIT + 4, 95);
+
+    let mut water = false;
+    let mut returned = false;
+    let inputs = [
+        // Move left and twice down into the stream, then undo the move.
+        (1, 60), (0x20, 16), (0x80, 16), (0x80, 16), (1, 25), (1, 150), (2, 120),
+    ];
+    for (key, release_frames) in inputs {
+        for (held, frames) in [(key, 4), (0, release_frames)] {
+            let end = machine.bus.frames + frames;
+            machine.bus.keys = 0x3ff ^ held;
+            for _ in 0..frames * 1_000_000 {
+                if machine.bus.frames >= end {
+                    break;
+                }
+                let registers = &machine.cpu.regs;
+                if registers[5] == ACTOR {
+                    match registers[15] {
+                        SELECT_ALTERNATE => {
+                            assert_eq!(registers[0], u32::from(primary + 1));
+                            water = true;
+                        }
+                        SELECT_PRIMARY if water => {
+                            assert_eq!(registers[0], u32::from(primary));
+                            returned = true;
+                        }
+                        _ => {}
+                    }
+                }
+                machine.step();
+            }
+            assert!(machine.bus.frames >= end);
+        }
+        if key == 1 && release_frames == 150 {
+            assert!(water, "moving into water must select the alternate sheet");
+            assert_eq!(machine.bus.read16(ACTOR + 0x34), primary + 1);
+        }
+    }
+    assert!(returned, "undoing the move must select the primary sheet again");
+    assert_eq!(machine.bus.read16(ACTOR + 0x34), primary);
+    println!("Giza movement switched to sprite {} in water and restored {primary} on land", primary + 1);
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and F09 Fight forecast snapshot"]
+fn european_named_sprites_execute_fight_animation() {
+    const ACTOR: u32 = 0x0202_25f4;
+    const POLLY: u32 = 0x0200_04a0;
+    const BODY: u32 = 0x0202_04dc;
+    const LOOKUP_ANIMATION: u32 = 0x0802_2174;
+    const EMIT_SIGNAL: u32 = 0x0802_23f8;
+    const FIGHT_ACTION: u32 = 21;
+
+    let (pack, primary) = probe_european_named_sprite_readers();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let state = fs::read(std::env::var_os("FFTA_SPRITE_FIGHT_STATE").unwrap()).unwrap();
+
+    for (sprite, tile) in [(primary, 0x11), (primary + 1, 0x22)] {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &state).unwrap();
+        let first = machine.bus.frames;
+        assert_eq!(first, 8668);
+        assert_eq!(machine.bus.read32(ACTOR), POLLY);
+        assert_eq!(machine.bus.read32(ACTOR + 0x44), BODY);
+        assert_eq!(machine.bus.read16(ACTOR + 0x34), 32);
+        machine.bus.set_asset_pack(Some(Arc::clone(&pack))).unwrap();
+
+        // The borrowed forecast already has a live actor. Install each
+        // verified sprite ID at the field read by the original action task.
+        machine.bus.write16(ACTOR + 0x34, sprite);
+        let mut started = false;
+        let mut signals = Vec::new();
+        let mut uploaded = false;
+        for frame in 0..180 {
+            machine.bus.frame_ready = false;
+            machine.bus.keys = if frame < 4 || (48..52).contains(&frame) { 0x3fe } else { 0x3ff };
+            for _ in 0..1_000_000 {
+                let registers = &machine.cpu.regs;
+                match registers[15] {
+                    LOOKUP_ANIMATION if registers[4] == BODY && registers[1] / 4 == FIGHT_ACTION => {
+                        assert_eq!(registers[0], u32::from(sprite));
+                        started = true;
+                    }
+                    EMIT_SIGNAL if started && registers[5] == BODY => {
+                        signals.push((registers[0] & 0x7f) as u8);
+                    }
+                    _ => {}
+                }
+                machine.step();
+                if machine.bus.frame_ready {
+                    break;
+                }
+            }
+            assert!(machine.bus.frame_ready);
+            if started {
+                uploaded |= machine.bus.vram[0x10000..0x18000]
+                    .chunks_exact(32)
+                    .any(|data| data == [tile; 32]);
+            }
+            if signals == [2, 1, 0, 3] && uploaded {
+                break;
+            }
+        }
+        assert!(started, "Fight must request the body animation for sprite {sprite}");
+        assert_eq!(signals, [2, 1, 0, 3], "Fight signals for sprite {sprite}");
+        assert!(uploaded, "Fight must upload the custom tile for sprite {sprite}");
+        println!("Fight used sprite {sprite}, uploaded tile {tile:02x} and ran {signals:?}");
+    }
 }
 
 #[test]

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-12-31",
+  "slug": "eur-named-sprite-fight",
+  "title": "Verify two independent EUR character sprites during Fight",
+  "kind": "changed",
+  "platforms": [
+    "Windows x86-64 GNU under Wine"
+  ],
+  "changes": [
+    "Exercise the original primary and alternate unit getters, initial and attack sequence readers, and the live Fight controller with distinct API 19 sheets."
+  ],
+  "validation": [
+    "issue6-wide-sprite-getters-_nwmkwm1 passed with IDs 256 and 257, two job values, four directions and the encoded melee and ranged signals.",
+    "issue6-wide-sprite-fight-5ea0ixnk passed with the recovered F09 forecast and ordinary input. Both sheets produced their distinct OBJ tile and the ordered signals 2, 1, 0, 3. The Wine server drained and protected inputs were unchanged."
+  ],
+  "limitations": [
+    "The forecast fixture already had a live actor. The test installed the resolved sprite in that actor in memory. Automatic selection and job-change refresh remain open, as does native Windows."
+  ],
+  "files": [
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "docs/asset_pack.md"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}
