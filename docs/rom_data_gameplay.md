@@ -6987,6 +6987,12 @@ appended records. The inverse lookup at `080CCE28` extends its upper bound
 only for race 24. The isolated list can select the appended endpoint IDs
 116 and 127.
 
+An added class can point its name halfword to an appended entry in the
+shared names table. The compiler relocates each language's pointer table
+through the existing text builder and preserves the original pointer
+entries. The original property reader `080CBEC8` gives the class's name
+index to the shared reader at `080165E8`, including in Party.
+
 There are three race gates for Change Jobs: the row at `08077758`, the menu
 redraw at `0807792E` and confirmation at `080792CA`. The draft menu patch
 allows race 24 alongside every value accepted by the original threshold.
@@ -7019,12 +7025,12 @@ uses this list and resolves the new race through the appended job metadata. The
 mission 182 replay uses the stock `basic_jobs` list, opens the original
 Yes/No prompt and checks that only acceptance adds the candidate to Party.
 
-The EUR battle-result dialogue selector at `0804988A` multiplies the live
-race ID by eight before selecting a line from the stock message bank.
-Race 24 yields index 192 before the optional line offset. The draft pack
-uses the configured stock template race for that dialogue selection and
-leaves the live unit's race and class untouched. Stock race IDs and the
-special character branch keep their original selection logic.
+The EUR battle-result dialogue selectors at `0804988A` and `0804A06E`
+multiply the live race ID by eight before selecting from the stock message
+bank. The follow-up selector adds four to the base. Race 24 would index
+192 and 196 respectively before the line variation. Both selectors use
+the configured stock template for an added race. They leave the live race
+and class intact and keep the original stock and special character paths.
 
 The original F09 Fight forecast can execute a basic attack with an added
 race and class. A clone of its stock class keeps the fixture's equipment,
@@ -7082,6 +7088,12 @@ Normal Giza deployment selects the added class's primary sheet at
 same class's portrait through `080CF298` and paint its palette color
 in the framebuffer. The authored portrait still uses the stock
 bottom-right anchor, so a Party crop can exclude art above the visible area.
+
+In Giza, confirming a Move into water selects the added class's alternate
+sheet at `0809B80C` and uploads its tile to OBJ VRAM. The actor's original
+body task requests that sheet for walking and idle. This uses a generic
+clan member identity. Original story identities can retain their own
+alternate sprite through the character record.
 
 The Party grid and single-icon refresh use the same standing-image loader.
 The added-class image table indexes the unit's active job byte at `+0x07`

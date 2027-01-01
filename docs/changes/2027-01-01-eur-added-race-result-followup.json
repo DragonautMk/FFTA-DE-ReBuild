@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-result-followup",
+  "title": "Use the template race for both battle-result dialogues",
+  "kind": "fixed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Apply the draft template mapping to the second original result dialogue selector and include the hook in code-change detection."
+  ],
+  "validation": [
+    "Managed char3-result-selectors-vvca5lot passed. Both selectors match stock controls for races 1–23 and for the independent templates of races 24 and 25, including their special branches. The AP discovery regression passed."
+  ],
+  "limitations": [
+    "The comparison covers the original dialogue index selectors in the interpreter. It does not replay the full results screen on Windows or display a class unlock announcement."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

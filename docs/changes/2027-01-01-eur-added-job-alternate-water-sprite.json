@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-alternate-water-sprite",
+  "title": "Verify an added class’s alternate sprite during movement",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Replay an original Giza Move confirmation and verify alternate sheet selection, body animation requests and an authored tile in OBJ VRAM."
+  ],
+  "validation": [
+    "Managed char3-water-art-xoh15k4f passed. Job 116 of race 24 requested its named alternate sheet for walking and idle after moving into the selected water cell."
+  ],
+  "limitations": [
+    "The protected checkpoint starts with the water destination selected. The test substitutes a generic added-race identity for the existing actor in scratch. Class action animations and Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

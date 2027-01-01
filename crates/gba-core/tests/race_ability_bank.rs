@@ -6,7 +6,7 @@ use gba_core::{
         metadata52::{self, RECORD_BYTES, SOURCE_OFFSET},
         race_assets::{
             build_ability_bank, build_job_list_probe, build_job_menu_probe, build_job_table_probe,
-            build_owned_race_probe, prepare_job_discovery_probe, RaceOwners, FIRST_ADDED_RACE,
+            build_owned_race_probe, prepare_job_discovery_probe, take_job_unlocks, RaceOwners, FIRST_ADDED_RACE,
             JOB_DISCOVERY_KEY_BASE,
         },
     },
@@ -634,20 +634,20 @@ fn european_ap_mastery_discovers_added_jobs_without_opening_the_menu() {
     first.bytes_00_04[4] = FIRST_ADDED_RACE;
     first.routing = 0;
     first.bytes_20_33[0x0e..0x11].copy_from_slice(&[ap_row as u8, ap_row as u8, 0]);
-    let mut next = first.clone();
-    next.bytes_20_33[0x10] = 1;
+    let next = first.clone();
 
-    let digest = ffta_rom::EUROPE_SHA256;
     let mut extension = Extension::default();
-    let mut segments = build_ability_bank(digest, rows, &mut extension).unwrap();
-    segments.extend(build_job_table_probe(&rom, &[first, next], &mut extension).unwrap());
-    segments.extend(build_job_list_probe(digest, &[116, 117], &mut extension).unwrap());
-    let requirements = vec![0, 0, 0, 0, 116, 1, 0, 0];
-    let requirements = 0x08000000 + extension.add(&mut segments, requirements).unwrap();
-    segments.push(Segment {
-        offset: 0x0cc470,
-        bytes: requirements.to_le_bytes().to_vec(),
-    });
+    let owner = |key: &str| ModAssetOwner { mod_id: "fixture".into(), key: key.into() };
+    let owners = RaceOwners::new(owner("race"), [(116, owner("base")), (117, owner("advanced"))].into()).unwrap();
+    let mut jobs = [first, next];
+    let mut segments = gba_core::rom_data::job_requirement_assets::append_race_requirements(
+        &rom,
+        &[Default::default(), [(116, 1)].into()],
+        &mut jobs,
+        &mut extension,
+    )
+    .unwrap();
+    segments.extend(build_owned_race_probe(&rom, rows, &jobs, &owners, &mut extension).unwrap());
 
     let mut machine = Machine::new(rom);
     machine.load_state(&state).unwrap();
@@ -663,17 +663,27 @@ fn european_ap_mastery_discovers_added_jobs_without_opening_the_menu() {
         run_reward_ap(&mut machine, ap_row, cost - 2),
         (cost - 1, 0xff, false)
     );
+    assert_eq!(take_job_unlocks(&mut machine.bus).next(), None);
     assert_eq!(run_thumb(&mut machine, FLAG_READER, RETURN, race_key, 0), 0);
     assert_eq!(
         run_reward_ap(&mut machine, ap_row, cost - 1),
         (cost | 0x80, ap_row as u8, true)
     );
     assert_eq!(run_thumb(&mut machine, FLAG_READER, RETURN, race_key, 0), 1);
+    assert_eq!(take_job_unlocks(&mut machine.bus).collect::<Vec<_>>(), [117]);
+    assert_eq!(take_job_unlocks(&mut machine.bus).next(), None);
     assert_eq!(run_thumb(&mut machine, FLAG_READER, RETURN, 120, 0), 0);
     assert_eq!(
         run_reward_ap(&mut machine, ap_row, cost | 0x80),
         (cost | 0x80, 0xff, false)
     );
+    // Mastering another copy of the lesson must not announce an already
+    // discovered job, even when the AP hook reevaluates the complete list.
+    assert_eq!(
+        run_reward_ap(&mut machine, ap_row, cost - 1),
+        (cost | 0x80, ap_row as u8, true)
+    );
+    assert_eq!(take_job_unlocks(&mut machine.bus).next(), None);
 
     run_thumb(&mut machine, FLAG_WRITER, RETURN, race_key, 0);
     machine.bus.write8(UNIT + 6, 1);
@@ -682,6 +692,7 @@ fn european_ap_mastery_discovers_added_jobs_without_opening_the_menu() {
         (cost | 0x80, ap_row as u8, false)
     );
     assert_eq!(run_thumb(&mut machine, FLAG_READER, RETURN, race_key, 0), 0);
+    assert_eq!(take_job_unlocks(&mut machine.bus).next(), None);
 }
 
 const WRITE_SAVE: u32 = 0x0813f1d0;
@@ -881,4 +892,47 @@ fn european_campaign_save_round_trips_race_job_discovery_by_slot() {
     assert_eq!(pair(&mut recovery), [1, 0]);
     assert_eq!(call_flash(&mut recovery, LOAD_SAVE, 1, GAME), 1);
     assert_eq!(pair(&mut recovery), [0, 0]);
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM via FFTA_STATE_TEST_ROM"]
+fn both_result_dialogue_selectors_use_the_added_races_own_templates() {
+    let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let templates = [(24, 1), (25, 4)].into();
+    let mut extension = Extension::default();
+    let segments =
+        gba_core::rom_data::race_assets::build_result_dialogue(&rom, &templates, &mut extension)
+            .unwrap();
+    let mut stock = Machine::new(rom.clone());
+    let mut patched = Machine::new(rom);
+    attach_eur_pack(&mut patched, segments);
+
+    for (entry, resume) in [(0x0804_9884, 0x0804_9890), (0x0804_a068, 0x0804_a078)] {
+        assert!(patched.bus.code_changed(entry));
+        let select = |machine: &mut Machine, race: u8, generic: bool| {
+            machine.bus.write8(UNIT + 6, race);
+            machine.cpu.regs = [0; 16];
+            machine.cpu.regs[6] = UNIT;
+            machine.cpu.regs[15] = entry;
+            // Each original entry takes EQ only for the generic dialogue.
+            machine.cpu.cpsr = if generic { 0x4000_00bf } else { 0xbf };
+            finish_guest_call(machine, resume, 100);
+            assert_eq!(machine.bus.read8(UNIT + 6), race);
+            machine.cpu.regs[4]
+        };
+        for generic in [true, false] {
+            for race in 1..=23 {
+                assert_eq!(
+                    select(&mut patched, race, generic),
+                    select(&mut stock, race, generic),
+                );
+            }
+            for (&race, &template) in &templates {
+                assert_eq!(
+                    select(&mut patched, race, generic),
+                    select(&mut stock, template, generic),
+                );
+            }
+        }
+    }
 }

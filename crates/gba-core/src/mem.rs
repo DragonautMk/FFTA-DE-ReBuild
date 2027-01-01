@@ -230,6 +230,9 @@ pub struct MemMap {
     /// Compiled replacement assets, served ahead of the decoded dataset and the ROM.
     #[serde(skip)]
     pub(crate) asset_pack: Option<std::sync::Arc<crate::asset_pack::AssetPack>>,
+    /// Host notices are transient and do not belong to save states.
+    #[serde(skip)]
+    pub(crate) race_job_unlocks: u16,
     /// Flat copy of the ROM as served by `rom_resources`, filled on first read.
     #[serde(skip)]
     pub(crate) rom_lines: Option<Box<crate::rom_lines::RomLines>>,
@@ -487,6 +490,7 @@ impl MemMap {
             rom,
             rom_resources: None,
             asset_pack: None,
+            race_job_unlocks: 0,
             rom_lines: None,
             sram: vec![0xFF; 0x1_0000],
             clock: 0,
@@ -1982,6 +1986,9 @@ impl Bus for MemMap {
         crate::debug_memory::record(addr, 2, true, value as u32);
         if let Some(log) = self.ffta_diagnostics.as_mut() {
             log.write(self.frames, addr, 2, value as u32);
+        }
+        if crate::rom_data::race_assets::record_job_unlock(self, addr, value) {
+            return;
         }
         // Bypass the byte-write quirks for naturally sized accesses.
         match addr >> 24 {

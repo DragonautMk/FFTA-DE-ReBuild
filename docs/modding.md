@@ -1307,6 +1307,14 @@ and its classes independently. A pack with both races gets its own save
 family. A rebuilt race-24-only pack continues using the original save
 family when its owners and slots match.
 
+### Name an added class
+
+Set `"name": "Dune Scout"` in the added job's `data`. Pass
+`--dataset <EUR dataset>` immediately after the ROM path. The name is plain
+text using the original game font and appears in all five built-in languages.
+It can change without changing the job key or campaign save family. Omit the
+field to use the template class name.
+
 ### Add class sprites and portraits
 
 An added job's `data` can set `sprite`, `alternate_sprite` and `portrait`

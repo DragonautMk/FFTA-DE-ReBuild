@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-class-names",
+  "title": "Name additional EUR classes",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Give added jobs an optional plain-text name compiled into the shared localized names tables. Unnamed jobs inherit their template name."
+  ],
+  "validation": [
+    "Managed char3-job-name-kleeya8m passed. Party requested the added job name, the original reader returned the authored text in all five built-in locales, and the stock template name kept its pointer. Missing dataset and invalid markup were rejected.",
+    "Three draft ownership and selection tests and both existing class art replays in char3-art-replay-hmfoclqc passed."
+  ],
+  "limitations": [
+    "A matching EUR dataset is required for named jobs. The draft uses one name across all built-in locales. Party validation substitutes the added unit identity on a protected checkpoint. Windows remains unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

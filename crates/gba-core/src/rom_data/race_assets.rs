@@ -22,6 +22,7 @@ const JOB_SCAN_START: u32 = 0x0cc3cc;
 const JOB_SCAN_NEXT: u32 = 0x0cc558;
 const JOB_LIST_ENTRY: u32 = 0x0cc37c;
 const RESULT_DIALOGUE: u32 = 0x049884;
+const RESULT_FOLLOWUP_DIALOGUE: u32 = 0x04a068;
 const REWARD_AP_COMPLETE: u32 = 0x04afa4;
 const ABILITY_JOB_ENTRY: u32 = 0x0cce28;
 const ABILITY_JOB_NEXT: u32 = 0x0cce7c;
@@ -36,6 +37,9 @@ const READ_FLAG: u32 = 0x0cce98;
 const WRITE_FLAG: u32 = 0x0ccecc;
 pub(super) const DISCOVERY_START: u32 = 0x0240_f010;
 pub(super) const DISCOVERY_BYTES: usize = JOB_ID_SPACE / 8;
+const ADDED_JOB_FLAGS: u32 = DISCOVERY_START + DISCOVERY_BYTES as u32 - 2;
+const JOB_UNLOCK_PORT: u32 = 0x0240_f000;
+const FIRST_JOB_IN_UNLOCK_WORD: u8 = 112;
 const JOB_MENU_ROW: u32 = 0x077758;
 const JOB_MENU_REDRAW: u32 = 0x07792c;
 const JOB_MENU_CONFIRM: u32 = 0x0792c8;
@@ -148,11 +152,16 @@ pub fn build_owned_races_probe(
         return Err("Every added job record needs a stable owner on its slot".into());
     }
     let mut groups = BTreeMap::<u8, Vec<u8>>::new();
+    let mut unlock_mask = 0u16;
     for (job, (&id, (_, race))) in jobs.iter().zip(&owners.jobs) {
         if job.bytes_00_04[4] != *race {
             return Err(format!("Job {id} does not match its race owner"));
         }
         groups.entry(*race).or_default().push(id);
+        // The authenticated requirements table has no prerequisites in row 0.
+        if job.bytes_20_33[0x10] != 0 {
+            unlock_mask |= 1 << (id - FIRST_JOB_IN_UNLOCK_WORD);
+        }
         let rows = banks[race];
         let [first, last] = [job.bytes_20_33[0x0e], job.bytes_20_33[0x0f]];
         if first == 0 || last < first || usize::from(last) >= rows.len() {
@@ -165,7 +174,7 @@ pub fn build_owned_races_probe(
     let digest = ffta_rom::EUROPE_SHA256;
     let last = *banks.last_key_value().unwrap().0;
     segments.extend(build_ability_banks(digest, banks, extension)?);
-    segments.extend(build_job_lists(&groups, extension)?);
+    segments.extend(build_job_lists(&groups, unlock_mask, extension)?);
     segments.extend(build_job_menu(digest, last, extension)?);
     segments.extend(super::race_save_probe::build(digest, owners, extension)?);
     Ok(segments)
@@ -398,7 +407,7 @@ pub fn build_job_list_probe(
         ));
     }
 
-    build_job_lists(&[(FIRST_ADDED_RACE, jobs)].into(), extension)
+    build_job_lists(&[(FIRST_ADDED_RACE, jobs)].into(), 0, extension)
 }
 
 fn branch_if_stock_race(code: &mut Asm, register: u16, last: u8, stock: Label) {
@@ -410,6 +419,7 @@ fn branch_if_stock_race(code: &mut Asm, register: u16, last: u8, stock: Label) {
 
 fn build_job_lists(
     groups: &BTreeMap<u8, Vec<u8>>,
+    unlock_mask: u16,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     let last = *groups.last_key_value().unwrap().0;
@@ -477,7 +487,7 @@ fn build_job_lists(
         });
     }
     segments.extend(build_discovery_flags(extension)?);
-    segments.extend(build_ap_discovery(last, extension)?);
+    segments.extend(build_ap_discovery(last, unlock_mask, extension)?);
     Ok(segments)
 }
 
@@ -491,34 +501,36 @@ pub fn build_result_dialogue(
     if ffta_rom::digest(rom) != ffta_rom::EUROPE_SHA256 || templates.values().any(|race| !(1..=5).contains(race)) {
         return Err("The race dialogue needs an authenticated EUR ROM and a playable template race".into());
     }
-    let mut code = Asm::default();
-    let generic = code.label();
-    let resume_generic = code.label();
-    // The entry redirect preserves the flags from the original kind check.
-    code.b_if(cond::EQ, generic);
-    code.mov(4, 0x48);
-    code.jump(3, ROM + 0x049890);
-    code.at(generic);
-    code.ldrb(0, 6, 6);
-    for (&race, &template) in templates {
-        let next = code.label();
-        code.cmp(0, race);
-        code.b_if(cond::NE, next);
-        code.mov(0, template);
-        code.b(resume_generic);
-        code.at(next);
-    }
-    code.at(resume_generic);
-    code.jump(3, ROM + 0x04988c);
-
     let mut segments = Vec::new();
-    super::clan_roster_assets::redirect(
-        &mut segments, extension, RESULT_DIALOGUE, 3, code,
-    )?;
+    for (entry, special_line, special_resume, generic_resume) in [
+        (RESULT_DIALOGUE, 0x48, 0x049890, 0x04988c),
+        (RESULT_FOLLOWUP_DIALOGUE, 0x4c, 0x04a078, 0x04a070),
+    ] {
+        let mut code = Asm::default();
+        let generic = code.label();
+        let resume_generic = code.label();
+        // The aligned redirect preserves the flags from the original kind check.
+        code.b_if(cond::EQ, generic);
+        code.mov(4, special_line);
+        code.jump(3, ROM + special_resume);
+        code.at(generic);
+        code.ldrb(0, 6, 6);
+        for (&race, &template) in templates {
+            let next = code.label();
+            code.cmp(0, race);
+            code.b_if(cond::NE, next);
+            code.mov(0, template);
+            code.b(resume_generic);
+            code.at(next);
+        }
+        code.at(resume_generic);
+        code.jump(3, ROM + generic_resume);
+        super::clan_roster_assets::redirect(&mut segments, extension, entry, 3, code)?;
+    }
     Ok(segments)
 }
 
-fn build_ap_discovery(last: u8, extension: &mut Extension) -> Result<Vec<Segment>, String> {
+fn build_ap_discovery(last: u8, unlock_mask: u16, extension: &mut Extension) -> Result<Vec<Segment>, String> {
     let mut code = Asm::default();
     let resume = code.label();
     let call = code.label();
@@ -533,9 +545,27 @@ fn build_ap_discovery(last: u8, extension: &mut Extension) -> Result<Vec<Segment
     // discoveries. Its twelve output bytes belong to this temporary call.
     code.code(0xb502); // push {r1, lr}
     code.code(0xb084); // sub sp, #16
+    if unlock_mask != 0 {
+        code.ldr_word(2, ADDED_JOB_FLAGS);
+        code.ldrh(2, 2, 0);
+        code.str_sp(2, 12); // The twelve class list bytes end before this word.
+    }
     code.mov_hi(1, 13);
     code.ldr_word(3, (ROM + JOB_LIST_ENTRY) | 1);
     code.bl(call);
+    if unlock_mask != 0 {
+        let unchanged = code.label();
+        code.ldr_word(2, ADDED_JOB_FLAGS);
+        code.ldrh(2, 2, 0);
+        code.code(0x9803); // ldr r0, [sp, #12], flags before the AP check
+        code.code(0x4382); // bics r2, r0, retain only newly set bits
+        code.ldr_word(0, u32::from(unlock_mask));
+        code.code(0x4002); // ands r2, r0, exclude classes with no requirements
+        code.b_if(cond::EQ, unchanged);
+        code.ldr_word(0, JOB_UNLOCK_PORT);
+        code.code(0x8002); // strh r2, [r0]
+        code.at(unchanged);
+    }
     code.code(0xb004); // add sp, #16
     code.code(0xbc06); // pop {r1, r2}
     code.mov_hi(14, 2);
@@ -555,6 +585,23 @@ fn build_ap_discovery(last: u8, extension: &mut Extension) -> Result<Vec<Segment
     jump.jump(3, target);
     segments.push(Segment { offset: REWARD_AP_COMPLETE, bytes: jump.finish()? });
     Ok(segments)
+}
+
+// This synthetic port shares an address with the expanded-clan request word.
+// The two workspaces are mutually exclusive.
+pub(crate) fn record_job_unlock(bus: &mut MemMap, addr: u32, bits: u16) -> bool {
+    if addr != JOB_UNLOCK_PORT || bus.ewram.len() != super::clan_save_assets::race_workspace_size() {
+        return false;
+    }
+    bus.race_job_unlocks |= bits & 0xfff0;
+    true
+}
+
+/// Take the appended job IDs discovered through the latest AP awards.
+pub fn take_job_unlocks(bus: &mut MemMap) -> impl Iterator<Item = u8> {
+    let bits = std::mem::take(&mut bus.race_job_unlocks);
+    (metadata52::RECORD_COUNT as u8..JOB_ID_SPACE as u8)
+        .filter(move |&job| bits & (1 << (job - FIRST_JOB_IN_UNLOCK_WORD)) != 0)
 }
 
 /// Give the race discovery probe a separate bank on the stock clan profile.
@@ -690,7 +737,7 @@ fn build_job_menu(
     Ok(segments)
 }
 
-pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 12] = [
+pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 13] = [
     (COUNT, COUNT..0x0cd9e8),
     (JOB_SCAN_START, 0x0cc37c..0x0cc57c),
     (JOB_SCAN_NEXT, 0x0cc37c..0x0cc57c),
@@ -701,6 +748,7 @@ pub(crate) const CODE_CHANGES: [(u32, std::ops::Range<u32>); 12] = [
     (READ_FLAG, READ_FLAG..WRITE_FLAG),
     (WRITE_FLAG, WRITE_FLAG..0x0ccf00),
     (RESULT_DIALOGUE, 0x048904..0x04bb00),
+    (RESULT_FOLLOWUP_DIALOGUE, 0x048904..0x04bb00),
     (REWARD_AP_COMPLETE, 0x048904..0x04bb00),
     (STARTER_LOOP_SETUP, 0x0097f0..0x009914),
 ];

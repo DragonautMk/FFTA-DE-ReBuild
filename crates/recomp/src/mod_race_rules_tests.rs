@@ -1464,3 +1464,167 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     assert_eq!(machine.bus.read8(UNIT + 7), JOB);
     println!("Race {RACE}, job {JOB} cast Cure through the original Action menu");
 }
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and Giza water Move checkpoint"]
+fn added_job_uses_its_alternate_sheet_when_moving_into_water() {
+    use gba_core::{ffta_units::CLAN_UNITS, rom_data::sprite_assets, Bus, Machine};
+
+    const ACTOR: u32 = 0x0202_2684;
+    const ACTIVE_JOB: u32 = CLAN_UNITS + 7;
+    const RACE: u32 = CLAN_UNITS + 6;
+    const TERRAIN: u32 = 0x0200_7f10;
+    const ALTERNATE_SHEET: u32 = sprite_assets::COUNT as u32 + 1;
+
+    let (rom, pack) = compile_class_art_fixture();
+    let checkpoint = fs::read(std::env::var_os("FFTA_GIZA_WATER_MOVE_STATE").unwrap()).unwrap();
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+    assert_eq!(machine.bus.frames, 22649);
+    assert_eq!(machine.bus.read32(ACTOR), CLAN_UNITS);
+    assert_eq!(machine.bus.read8(ACTIVE_JOB), 5);
+    assert_eq!(machine.bus.read8(RACE), 1);
+    let stride = u32::from(machine.bus.read8(TERRAIN + 8));
+    let cells = machine.bus.read32(TERRAIN + 4);
+    assert_eq!(machine.bus.read8(cells + 2 * (5 + 7 * stride) + 1) & 2, 2);
+    let body = machine.bus.read32(ACTOR + 0x44);
+
+    // Keep the selected destination, terrain, and live movement state. Only
+    // substitute a generic added-race unit identity before pressing A. The
+    // story identity would keep using its own sprite record.
+    let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+    machine.bus.frames = 0;
+    machine.bus.clock = 0;
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.frames = frames;
+    machine.bus.clock = clock;
+    machine.bus.write8(CLAN_UNITS + 4, 1);
+    machine.bus.write8(CLAN_UNITS + 5, 116);
+    machine.bus.write8(RACE, 24);
+    machine.bus.write8(ACTIVE_JOB, 116);
+
+    let alternate_tile_uploaded = |machine: &Machine| {
+        machine.bus.vram[0x10000..0x18000]
+            .chunks_exact(32)
+            .any(|tile| tile == [0x22; 32])
+    };
+    assert!(!alternate_tile_uploaded(&machine));
+    let mut selected = false;
+    let mut move_animation = false;
+    let mut idle_animation = false;
+    let mut uploaded = false;
+    for frame in 0..110 {
+        machine.bus.keys = if frame < 3 { 0x3fe } else { 0x3ff };
+        machine.bus.frame_ready = false;
+        for _ in 0..1_000_000 {
+            let r = machine.cpu.regs;
+            match r[15] {
+                0x0809_b80c if r[5] == ACTOR => {
+                    assert_eq!(r[0], ALTERNATE_SHEET);
+                    selected = true;
+                }
+                0x0802_2174 if selected && r[4] == body && r[0] == ALTERNATE_SHEET => {
+                    move_animation |= r[1] / 4 == 1;
+                    idle_animation |= r[1] / 4 == 0;
+                }
+                _ => {}
+            }
+            machine.step();
+            if machine.bus.frame_ready {
+                break;
+            }
+        }
+        assert!(machine.bus.frame_ready);
+        uploaded |= move_animation && alternate_tile_uploaded(&machine);
+        if idle_animation && uploaded {
+            break;
+        }
+    }
+    assert!(selected && move_animation && idle_animation && uploaded);
+    assert_eq!(u32::from(machine.bus.read16(ACTOR + 0x34)), ALTERNATE_SHEET);
+    assert_eq!(machine.bus.read8(RACE), 24);
+    assert_eq!(machine.bus.read8(ACTIVE_JOB), 116);
+    println!("Race 24, job 116 selected and uploaded its alternate sheet in water");
+}
+
+#[test]
+#[ignore = "requires the private EUR ROM, dataset and Party checkpoint"]
+fn added_job_name_resolves_in_every_builtin_locale_and_the_party_menu() {
+    use gba_core::{ffta_units::CLAN_UNITS, rom_data::text_catalogs::Program, Bus, Machine};
+
+    const NAME_READER: u32 = 0x0801_65e8;
+    const JOB_PROPERTY: u32 = 0x080c_bec8;
+    const NAME: &str = "Dune Scout";
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    definition["jobs"]["0116"]["data"]["name"] = "{newline}".into();
+    let invalid = write_mod(root.path(), "invalid", "", definition.clone());
+    assert!(resolve(&[invalid]).err().unwrap().contains("nonempty plain text"));
+
+    definition["jobs"]["0116"]["data"]["name"] = NAME.into();
+    let library = resolve(&[write_mod(root.path(), "library", "", definition)]).unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
+    assert!(library.build(&rom).err().unwrap().contains("--dataset"));
+    let bytes = library.build_with_dataset(&rom, Some(&dataset)).unwrap();
+    let pack = std::sync::Arc::new(AssetPack::decode(&bytes).unwrap());
+
+    let mut stock = Machine::new(rom.clone());
+    boot_campaign(&mut stock);
+    let mut authored = Machine::new(rom.clone());
+    authored.bus.set_asset_pack(Some(pack.clone())).unwrap();
+    boot_campaign(&mut authored);
+    let name_index = call_campaign(&mut authored, JOB_PROPERTY, [116, 116, 0]);
+    let first = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0);
+    assert_eq!(name_index, first as u32);
+    let template_name = call_campaign(&mut stock, JOB_PROPERTY, [2, 2, 0]);
+    assert_ne!(name_index, template_name);
+    let expected = text_assets::from_markup(NAME, &Default::default()).unwrap();
+    for locale in 0..text_assets::LOCALES.len() as u8 {
+        stock.bus.write8(0x0200_1f6e, locale);
+        authored.bus.write8(0x0200_1f6e, locale);
+        assert_eq!(
+            call_campaign(&mut authored, NAME_READER, [template_name, 0, 0]),
+            call_campaign(&mut stock, NAME_READER, [template_name, 0, 0]),
+        );
+        let pointer = call_campaign(&mut authored, NAME_READER, [name_index, 0, 0]);
+        let mut program = vec![0, 0];
+        program.extend((0..40).map(|offset| authored.bus.read8(pointer + offset)));
+        assert_eq!(Program::decode(&program, 0).unwrap().0.units, expected);
+    }
+
+    let checkpoint = fs::read(std::env::var_os("FFTA_RACE_MENU_STATE").unwrap()).unwrap();
+    let mut party = Machine::new(rom);
+    crate::save_state::load_bytes(&mut party, &checkpoint).unwrap();
+    let (frames, clock) = (party.bus.frames, party.bus.clock);
+    party.bus.frames = 0;
+    party.bus.clock = 0;
+    party.bus.set_asset_pack(Some(pack)).unwrap();
+    party.bus.frames = frames;
+    party.bus.clock = clock;
+    for (offset, value) in [(4, 1), (5, 116), (6, 24), (7, 116)] {
+        party.bus.write8(CLAN_UNITS + offset, value);
+    }
+    let mut read_name = false;
+    'menu: for (key, frames) in [(0, 30), (8, 3), (0, 90), (1, 3), (0, 150), (1, 3), (0, 150)] {
+        party.bus.keys = 0x3ff ^ key;
+        for _ in 0..frames {
+            party.bus.frame_ready = false;
+            for _ in 0..1_000_000 {
+                let r = party.cpu.regs;
+                if r[15] == NAME_READER && r[0] == name_index {
+                    read_name = true;
+                    break 'menu;
+                }
+                party.step();
+                if party.bus.frame_ready {
+                    break;
+                }
+            }
+            assert!(party.bus.frame_ready);
+        }
+    }
+    assert!(read_name, "Party must request the added job name");
+    println!("Party read the job 116 name, with the same authored text in all five built-in locales");
+}

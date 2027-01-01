@@ -9,7 +9,7 @@ use crate::mod_versions::check_id;
 use gba_core::{
     asset_pack::{self, AssetPack, Extension, ModAssetOwner, Segment},
     ffta_rom,
-    rom_data::{ability_assets::encode_ap_cost, conditional_descriptor_banks, job_requirement_assets, metadata52, race_assets, recruit_assets},
+    rom_data::{ability_assets::encode_ap_cost, conditional_descriptor_banks, job_requirement_assets, metadata52, race_assets, recruit_assets, text_assets},
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -127,6 +127,7 @@ fn edit_lessons(
 struct Job {
     race: String,
     template: u8,
+    name: Option<String>,
     first_ability: Option<u8>,
     last_ability: Option<u8>,
     sprite: Option<String>,
@@ -358,6 +359,11 @@ impl Profile {
                 let allowed = dependency_layers(mods, at);
                 for (key, entry) in new_jobs {
                     let slot = id(&key, first_job..=127, "job")?;
+                    if entry.data.name.as_ref().is_some_and(|name| {
+                        name.trim().is_empty() || name.contains(['{', '}']) || name.chars().any(char::is_control)
+                    }) {
+                        return Err(format!("job {slot:04}: name must be nonempty plain text"));
+                    }
                     let reference = &entry.data.race;
                     let known = races.iter().find(|(_, race)| {
                         *reference == format!("{}:{}", race.owner.mod_id, race.owner.key)
@@ -501,6 +507,42 @@ impl Profile {
         self.build_with_dataset(rom, None)
     }
 
+    fn build_job_names(
+        &self,
+        dataset: Option<&Dataset>,
+        extension: &mut Extension,
+        segments: &mut Vec<Segment>,
+    ) -> Result<BTreeMap<u8, u16>, String> {
+        let named = self.jobs.iter().filter_map(|(&slot, job)| {
+            job.data.name.as_ref().map(|name| (slot, name))
+        });
+        if named.clone().next().is_none() {
+            return Ok(BTreeMap::new());
+        }
+        let dataset = dataset.ok_or("Added class names require --dataset with an authenticated EUR dataset")?;
+        if assets::hex(&dataset.rom_sha256) != ffta_rom::EUROPE_SHA256 {
+            return Err("The EUR race pack and names dataset must use the same ROM".into());
+        }
+        let sources = dataset.sources();
+        let table = text_assets::Table::Strings(text_assets::NAMES);
+        let first = sources.entry_count(table, 0);
+        if first == 0 || (1..text_assets::LOCALES.len()).any(|lang| sources.entry_count(table, lang) != first) {
+            return Err("Unexpected EUR names table length".into());
+        }
+        let mut ids = BTreeMap::new();
+        let mut lines = BTreeMap::new();
+        for (index, (slot, name)) in named.enumerate() {
+            let entry = first + index;
+            ids.insert(slot, u16::try_from(entry).map_err(|_| "Too many entries in the EUR names table")?);
+            lines.insert(entry, name.clone());
+        }
+        let more = [(table, lines.len())].into();
+        let edits = [((table, 0), lines)].into();
+        segments.extend(sources.build_more(&edits, &more, &[], &Default::default(), extension)
+            .map_err(|errors| format!("{FILE} class names: {}", errors.join("\n")))?);
+        Ok(ids)
+    }
+
     fn build_with_dataset(&self, rom: &[u8], dataset: Option<&Dataset>) -> Result<Vec<u8>, String> {
         let banks = conditional_descriptor_banks::Catalog::from_rom(rom)?.decoded;
         let digest = ffta_rom::EUROPE_SHA256.as_bytes();
@@ -531,6 +573,7 @@ impl Profile {
 
         let owners = self.owners()?;
         let mut extension = Extension::default();
+        let names = self.build_job_names(dataset, &mut extension, &mut segments)?;
         let graphics = if self.art.new_sprite_sheets.is_empty() && self.art.new_portraits.is_empty() {
             assets::RaceArt::default()
         } else {
@@ -581,6 +624,9 @@ impl Profile {
                 .filter(|record| record.routing == 0 && record.bytes_00_04[4] == template_race && record.bytes_06_1f[0] == 1)
                 .ok_or_else(|| format!("{FILE} job {slot:04}: template {} must be a direct playable job of stock race {}", job.template, template_race))?;
             let mut row = source.clone();
+            if let Some(name) = names.get(&slot) {
+                row.bytes_00_04[..2].copy_from_slice(&name.to_le_bytes());
+            }
             row.bytes_00_04[2] = slot - metadata52::RECORD_COUNT as u8 + 1;
             row.bytes_00_04[4] = race;
             row.bytes_20_33[0x0e] = job.first_ability.unwrap_or(source.bytes_20_33[0x0e]);

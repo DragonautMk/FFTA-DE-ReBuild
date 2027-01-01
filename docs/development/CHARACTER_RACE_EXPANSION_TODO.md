@@ -412,6 +412,8 @@ roster iteration limits.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.
+  - [x] Author a display name for an added class and verify it through the
+        original localized name reader and Party menu.
   - [x] Author independent mastery costs for stock and added EUR race banks.
         Verify stock-only and combined packs through the original AP award.
   - [x] Reassign compatible abilities in stock and added race banks and
@@ -424,7 +426,9 @@ roster iteration limits.
         and the authored portrait pixels in Party unit details.
   - [x] Compile class-owned Party images and verify the original grid upload
         and single-icon refresh after an added class change.
-  - [ ] Verify alternate poses and action animations through ordinary input.
+  - [x] Confirm a Move into water and verify alternate walking and idle
+        sprite requests and the named tile upload.
+  - [ ] Exercise named sprite animations for class actions through ordinary input.
 - [ ] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.

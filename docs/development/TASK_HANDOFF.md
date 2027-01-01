@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3 alternate class sprite in EUR.
-- Last verified result: named normal art uploads and assigned Cure casts.
-- Remaining work: controller-driven transition to the alternate named sheet. Other CHAR-3 gates remain open.
-- Errors or blockers: known dry checkpoints cannot exercise this branch.
-- Next action: use the protected Giza water Move selection to verify the alternate sheet lookup and OBJ upload.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, rom_data_maps.md.
+- Task: CHAR-3 class unlock events in EUR.
+- Last verified result: original AP handler updates per-class discovery after mastery.
+- Remaining work: distinguish fresh transitions from repeats and connect them to a visible result notice.
+- Errors or blockers: current discovery list marks eligibility even for previously known jobs.
+- Next action: emit only newly set prerequisite-class bits after the original AP check and verify award, repeat and baseline controls.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-result-selectors-vvca5lot.

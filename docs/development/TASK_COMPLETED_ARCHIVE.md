@@ -32767,3 +32767,21 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: an assigned Cure appeared in the added class's Action command and healed the caster and a nearby ally after original target selection and confirmation.
 - Evidence: [class-action regression](../changes/2027-01-01-eur-added-class-cure.json).
 - Scope: EUR interpreter with an Action-menu checkpoint and an authored job. Other ability kinds and Windows remain open under CHAR-3.
+
+### CHAR-3-ALTERNATE-WATER-ART
+
+- Outcome: original Giza Move confirmation selected and uploaded the named alternate sheet for the added job.
+- Evidence: char3-water-art-xoh15k4f PASS. [Change record](../changes/2027-01-01-eur-added-job-alternate-water-sprite.json).
+- Scope: EUR interpreter, walking and idle on a water cell. Other action animations remain under CHAR-3.
+
+### CHAR-3-CLASS-NAMES
+
+- Outcome: an optional class name reaches the original Party reader and is available in all five built-in locales.
+- Evidence: char3-job-name-kleeya8m PASS. [Change record](../changes/2027-01-01-eur-added-class-names.json).
+- Scope: EUR draft with a matching dataset. Class unlock announcements and public mod API registration remain open.
+
+### CHAR-3-RESULT-FOLLOWUP
+
+- Outcome: both original EUR result dialogue selectors use each added race's own configured stock template.
+- Evidence: char3-result-selectors-vvca5lot PASS. [Change record](../changes/2027-01-01-eur-added-race-result-followup.json).
+- Scope: original guest selectors and AP regression. Class-specific unlock display and native Windows remain open.
