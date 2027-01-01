@@ -1227,6 +1227,11 @@ Data whose purpose is still unknown is not editable. It is
 ## Additional EUR races and classes
 
 Declare `api = 20` in `mod.toml` and use the schema `ffta-new-races-1`.
+Run `recomp assets schemas <EUR dataset> <mod folder>` to generate the editor
+schema for `data/new_races.json`. It covers complete definitions and lists the
+valid race slots, job slots and stock job templates. The author check resolves
+references, selected options and ability rows against the actual profile.
+
 To play from folders, enable the race mod and its dependencies in
 **System > Mods**, or run `recomp play <EUR ROM> --assets <mod folder>`
 and repeat `--assets` for each dependency.

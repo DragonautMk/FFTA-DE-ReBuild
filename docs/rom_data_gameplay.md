@@ -7079,6 +7079,11 @@ while `assets check --rom` and `assets build --rom` validate and compile with
 the runtime's selected profile rules. The author check also validates
 alternate mod options against the same ROM and dataset.
 
+The EUR editor schema lists the fixed race and job slots and derives the
+available job templates from the dataset's direct playable stock records.
+It describes the complete definition, while the author compiler validates
+the merged options, cross-mod references and race-specific lesson ranges.
+
 When ordinary job prerequisites create new rows, the race compiler extends
 that compiled table and preserves its stock row indices. Both guest
 requirement pointers use the same final table. Stock selector edits travel

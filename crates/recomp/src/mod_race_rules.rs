@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const FILE: &str = "data/new_races.json";
 const SCHEMA: &str = "ffta-new-races-probe-1";
-const PUBLIC_SCHEMA: &str = "ffta-new-races-1";
+pub(crate) const PUBLIC_SCHEMA: &str = "ffta-new-races-1";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

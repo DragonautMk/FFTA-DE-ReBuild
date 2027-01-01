@@ -199,6 +199,108 @@ fn new_character_schema(source: &[u8]) -> Value {
     })
 }
 
+fn new_race_schema(jobs: &[u8]) -> Value {
+    use gba_core::rom_data::{conditional_descriptor_banks, items, metadata52, race_assets};
+    let integer = |min, max| json!({"type": "integer", "minimum": min, "maximum": max});
+    let stock_race = integer(1, 5);
+    let max_lesson = *conditional_descriptor_banks::BANK_COUNTS[..5].iter().max().unwrap() - 1;
+    let stock_jobs: Vec<_> = jobs.chunks_exact(metadata52::RECORD_BYTES).enumerate()
+        .filter(|(_, row)| (1..=5).contains(&row[4]) && row[5] == 0 && row[6] == 1)
+        .map(|(id, _)| id)
+        .collect();
+    let rows = |values: Value| json!({
+        "type": "object", "propertyNames": {"pattern": "^[0-9]{4}$"}, "additionalProperties": values
+    });
+    let mut race_fields = json!({
+        "ability_ap": rows(json!({"type": "integer", "minimum": 0, "maximum": 1270, "multipleOf": 10})),
+        "ability_assignments": rows(json!({
+            "type": "object",
+            "properties": {"race": stock_race, "row": integer(1, max_lesson)},
+            "required": ["race", "row"],
+            "additionalProperties": false
+        }))
+    });
+    let definition = |slots: Vec<String>, properties: &Value, required: &[&str]| json!({
+        "type": "object",
+        "propertyNames": {"enum": slots},
+        "additionalProperties": {
+            "type": "object",
+            "required": ["key", "data"],
+            "additionalProperties": false,
+            "properties": {
+                "key": {"$ref": "#/definitions/key"},
+                "owner": {"anyOf": [{"$ref": "#/definitions/key"}, {"type": "null"}]},
+                "data": {"type": "object", "properties": properties, "required": required, "additionalProperties": false}
+            }
+        }
+    });
+    let slot_keys = |range: std::ops::RangeInclusive<usize>| range.map(|id| format!("{id:04}")).collect();
+    let race_edits = definition(slot_keys(1..=5), &race_fields, &[]);
+    race_fields["template"] = stock_race;
+    let race_fields = definition(
+        slot_keys(usize::from(race_assets::FIRST_ADDED_RACE)..=usize::from(race_assets::LAST_ADDED_RACE)),
+        &race_fields,
+        &["template"],
+    );
+    let qualified = json!({"$ref": "#/definitions/qualified"});
+    let optional = |field: Value| json!({"anyOf": [field, {"type": "null"}]});
+    let job_fields = definition(slot_keys(metadata52::RECORD_COUNT..=127), &json!({
+        "race": qualified,
+        "template": {"enum": stock_jobs},
+        "name": optional(json!({"type": "string", "minLength": 1, "pattern": "^[^{}\\u0000-\\u001f\\u007f]+$"})),
+        "first_ability": optional(integer(1, max_lesson)),
+        "last_ability": optional(integer(1, max_lesson)),
+        "sprite": optional(qualified.clone()),
+        "alternate_sprite": optional(qualified.clone()),
+        "portrait": optional(qualified.clone()),
+        "party_image": optional(qualified.clone()),
+        "requires": {
+            "type": "object", "maxProperties": 2,
+            "propertyNames": qualified,
+            "additionalProperties": integer(1, 255)
+        }
+    }), &["race", "template"]);
+    let mut loadout = json!({
+        "job": qualified,
+        "equipment": {"type": "array", "minItems": 5, "maxItems": 5, "items": integer(0, items::RECORD_COUNT - 1)},
+        "abilities": {"type": "array", "uniqueItems": true, "items": integer(1, max_lesson)}
+    });
+    loadout["level"] = integer(1, 99);
+    let starter = json!({"type": "object", "properties": loadout, "required": ["job", "level"], "additionalProperties": false});
+    loadout.as_object_mut().unwrap().remove("level");
+    loadout["list"] = json!({"type": "string", "minLength": 1, "examples": ["basic_jobs", "human"]});
+    loadout["candidate"] = json!({"type": "integer", "minimum": 1});
+    let recruit = json!({
+        "type": "object", "properties": loadout, "required": ["job", "list", "candidate"], "additionalProperties": false
+    });
+    json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "FFTARecomp EUR races and classes",
+        "type": "object",
+        "required": ["schema"],
+        "additionalProperties": false,
+        "definitions": {
+            "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"},
+            "qualified": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$"}
+        },
+        "properties": {
+            "schema": {"const": crate::mods::RACE_SCHEMA},
+            "races": race_fields,
+            "race_edits": race_edits,
+            "jobs": job_fields,
+            "starter": optional(starter),
+            "recruit": optional(recruit)
+        },
+        "anyOf": [
+            {"required": ["races"], "properties": {"races": {"minProperties": 1}}},
+            {"required": ["race_edits"], "properties": {"race_edits": {"minProperties": 1}}},
+            {"required": ["jobs"], "properties": {"jobs": {"minProperties": 1}}},
+            {"required": ["starter"], "properties": {"starter": {"type": "object"}}},
+            {"required": ["recruit"], "properties": {"recruit": {"type": "object"}}}
+        ]
+    })
+}
+
 /// Files with the same form share one description.
 fn group(name: &str) -> Option<(String, String)> {
     let stem = name.strip_suffix(".json")?;
@@ -247,6 +349,14 @@ pub fn write(dataset: &Dataset, folder: &Path) -> Result<PathBuf, String> {
         assets::write(&place.join(format!("{short}.json")), schema.to_string().as_bytes())?;
         associations.push(json!({ "fileMatch": [files], "url": format!("./{FOLDER}/schemas/{short}.json") }));
     }
+    if assets::hex(&dataset.rom_sha256) == gba_core::ffta_rom::EUROPE_SHA256 {
+        let schema = new_race_schema(&dataset.records[0]);
+        assets::write(&place.join("new_races.json"), schema.to_string().as_bytes())?;
+        associations.push(json!({
+            "fileMatch": [format!("**/{}", crate::mods::RACE_PROBE_FILE)],
+            "url": format!("./{FOLDER}/schemas/new_races.json")
+        }));
+    }
     // Settings the author already has are theirs to change.
     let settings = folder.join(FOLDER).join("settings.json");
     if !settings.exists() {
@@ -287,5 +397,29 @@ mod tests {
         assert_eq!((&reward[0]["multipleOf"], &reward[1]["enum"][0]), (&json!(200), &json!("random")));
         assert_eq!(group("data/events/0001.json").unwrap(), ("events".into(), "**/data/events/**/*.json".into()));
         assert!(group("audio/songs/0001.mid").is_none());
+    }
+
+    #[test]
+    #[ignore = "requires an authenticated EUR dataset"]
+    fn exports_api_20_race_editor_schema() {
+        let dataset = std::env::var("FFTA_CHARACTER_DATASET").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        super::assets::cmd(&[
+            "schemas".into(),
+            dataset,
+            folder.path().to_str().unwrap().into(),
+        ]).unwrap();
+        let settings = std::fs::read(folder.path().join(".vscode/settings.json")).unwrap();
+        let settings: Value = serde_json::from_slice(&settings).unwrap();
+        assert!(settings["json.schemas"].as_array().unwrap().contains(&json!({
+            "fileMatch": ["**/data/new_races.json"], "url": "./.vscode/schemas/new_races.json"
+        })));
+        let bytes = std::fs::read(folder.path().join(".vscode/schemas/new_races.json")).unwrap();
+        let schema: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(schema["properties"]["schema"]["const"], crate::mods::RACE_SCHEMA);
+        assert_eq!(schema["properties"]["races"]["propertyNames"]["enum"], json!(["0024", "0025"]));
+        if let Some(work) = std::env::var_os("FFTA_VALIDATION_WORK") {
+            std::fs::write(Path::new(&work).join("new_races-schema.json"), bytes).unwrap();
+        }
     }
 }

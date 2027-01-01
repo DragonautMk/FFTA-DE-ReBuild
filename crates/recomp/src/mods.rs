@@ -23,6 +23,7 @@ mod character_rules;
 #[path = "mod_race_rules.rs"]
 mod race_rules;
 pub(crate) use race_rules::FILE as RACE_PROBE_FILE;
+pub(crate) use race_rules::PUBLIC_SCHEMA as RACE_SCHEMA;
 pub(crate) use race_rules::compile_for_play as compile_race_for_play;
 
 pub const MANIFEST: &str = "mod.toml";

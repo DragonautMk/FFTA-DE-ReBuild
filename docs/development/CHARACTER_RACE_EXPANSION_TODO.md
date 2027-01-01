@@ -31,6 +31,8 @@ development phase. Native Windows remains unverified.
   [`record_assets.rs`](../../crates/gba-core/src/rom_data/record_assets.rs),
   [`ability_assets.rs`](../../crates/gba-core/src/rom_data/ability_assets.rs)
 
+- Race/job/ability ID map: [CHARACTER_RACE_ID_MAP.md](CHARACTER_RACE_ID_MAP.md).
+
 ## CHAR-1: new character definitions
 
 - [x] Inspect the [Vaan/Penelo mod](https://github.com/KilianDargel/ffta-sky-pirate-vaan)
@@ -379,6 +381,32 @@ roster iteration limits.
 - [ ] Map race IDs, categories, jobs, equipment, abilities, palettes, sprites,
       portraits, recruitment, laws and UI consumers; distinguish existing
       playable races from monster categories and reserved values.
+  - [x] Map stock race IDs and mod-owned slots; distinguish playable races,
+        monster categories, the special Judge category, empty rows and
+        unmapped values.
+  - [x] Map stock physical job IDs, names, race fields and kind values for
+        the five playable races, monster categories, empty rows and special
+        Judge/story/battle rows.
+  - [x] Map stock ability-bank owners, row counts and sparse-entry behavior;
+        verify the special Judge sequence.
+  - [x] Enumerate every stock ability entry in row order for all 23 banks,
+        including repeated, sparse and empty entries.
+  - [x] Classify stock ability rows by the six project kind labels and
+        summarize per-bank counts.
+  - [x] Map stock equipment-set ownership for player, monster, special,
+        story and Judge rows; record the Viera ribbon exception.
+  - [x] Map stock sprite, clan/enemy unit and portrait palette fields by
+        race category, including zero-field special rows.
+  - [x] Map stock sprite, alternate sprite and portrait IDs by race
+        category, including absent alternate sprites and zero-field rows.
+  - [x] Map stock ordinary recruit lists, race-specific/mixed coverage,
+        story recruits and the absence of monster/Judge stock lists.
+  - [x] Map stock race-damage laws, the monster special case and
+        general healing laws; record the law 77 second-parameter discrepancy.
+  - [x] Map known stock UI consumers: Change Jobs, class list, ability
+        list, recruit, law, Party/job metadata and internal race labels.
+  - [ ] Map equipment, abilities, palettes, sprites, portraits, recruitment,
+        laws and UI consumers for each race category.
   - [x] Verify ability descriptor relocation and the original constructor's
         race count store on EUR.
   - [x] Identify the Change Jobs row gate and verify the original class
@@ -399,7 +427,7 @@ roster iteration limits.
         probe, including legacy loads and damaged extension refusal.
   - [x] Surface class-specific unlock notices in the desktop draft frontend.
   - [ ] Integrate discovery into production saves with stable mod ownership.
-- [ ] Define mod-owned race IDs and dependencies, collision/override and save
+- [x] Define mod-owned race IDs and dependencies, collision/override and save
       semantics; integrate their contract into the shared mod API inventory.
   - [x] Bind an isolated EUR race and its appended class IDs to stable mod
         identities in the draft compiler and Flash generations.
@@ -419,8 +447,9 @@ roster iteration limits.
         incompatible assignments, costs and edited item teaching.
   - [x] Register supported race and job namespaces in Mod API 20 and use
         the desktop compiler for standard author checks and pack builds.
-  - [ ] Extend the editor schema export and integrate additional asset
-        families with the race compiler.
+  - [x] Export the EUR editor schema for API 20 race definitions and
+        associate it with the authoring file.
+  - [ ] Integrate additional asset families with the race compiler.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.
