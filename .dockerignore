@@ -9,6 +9,9 @@
 !recomplauncher.json
 !crates/
 !crates/**
+!tools/
+!tools/ffta2/
+!tools/ffta2/**
 !assets/
 !assets/**
 !TinyCC/

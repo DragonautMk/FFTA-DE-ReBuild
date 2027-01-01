@@ -30,6 +30,7 @@ FROM ${FFTA_TOOLCHAIN} AS build
 WORKDIR /workspace
 COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
+COPY tools/ffta2/ tools/ffta2/
 COPY assets/ assets/
 COPY TinyCC/ TinyCC/
 COPY Licenses/ Licenses/

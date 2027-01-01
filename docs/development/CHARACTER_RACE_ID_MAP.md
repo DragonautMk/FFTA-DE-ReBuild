@@ -415,6 +415,25 @@ The controlled race 24 gate and class-list behavior are in
 `crates/gba-core/src/rom_data/race_assets.rs`. Internal labels are in
 `crates/gba-core/src/rom_data/ability_assets.rs`.
 
+## Per-category consumer summary
+
+This table summarizes the bounded source maps above. It does not prove every
+runtime consumer or every original scene.
+
+| Race/category | Equipment | Abilities | Palette / sprite / portrait | Recruitment | Laws | Known UI |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1–5 playable | Player jobs use sets 1–34; shared sets occur across races. | Banks 1–5, with actions/reactions/supports/combos. | Player sprite, alternate, portrait and palette fields; clan/enemy unit palette nibble. | Race-specific and mixed ordinary lists use jobs 2–43. | Laws 77–81 target race parameters 1–5. | Change Jobs, class list, ability list, recruit, Party/job metadata. |
+| 6–18 monster categories | Rows 44–71 use set 0. | Banks 6–18; selected monster_action entries occur in Jelly, Lamia, Antlion, Toughskin, Tonberry, Undead and Fairy. | Category sprite/portrait/palette fields; selected alternate sprites are 65535. | No ordinary stock recruit list. | Law 82 is the monster special case. | Ability list and battle/Party monster presentation. |
+| 19 biskmatar | Row 86 set 2; row 87 set 0. | Bank 19. | Special rows have zero sprite/portrait/palette fields. | No ordinary stock recruit list. | Law 82 monster special case. | Ability list and special battle/Party rows. |
+| 20 runeseeker | Rows 83/84 use sets 23/20. | Bank 20. | Special rows have zero sprite/portrait/palette fields. | No ordinary stock recruit list. | Law 82 monster special case. | Ability list and special battle/Party rows. |
+| 21 totema | Rows 97–102 use set 0. | Bank 21. | Totema rows have zero sprite/portrait/palette fields. | No ordinary stock recruit list. | Law 82 monster special case. | Ability list and battle/Party Totema rows. |
+| 22 li_grim | Rows 88–89/108 use set 0. | Bank 22. | Li-grim rows have zero sprite/portrait/palette fields. | No ordinary stock recruit list. | Law 82 monster special case. | Ability list and battle/Party Li-grim rows. |
+| 23 judge | Battle rows 104–107 use set 0; party rows 112–115 use set 2. | Bank 23: empty row, then abilities 338–345. | Judge rows have zero sprite/portrait/palette fields. | No ordinary stock recruit list. | Law 77 has parameter 23 in addition to Human 1; runtime meaning remains to reconcile. | Change Jobs disabled; Judge party rows and ability list. |
+| 24–25 added | Mod-owned race/job contract; no stock set map. | Added race banks are compiler-owned. | Named sprites, portraits and Party images are mod-owned references. | Optional API 20 recruit definition. | No stock law mapping. | Controlled draft/UI evidence exists; normal public UI consumer map remains open. |
+
+The 24–25 row is a mod-owned contract, not a stock category. The 26–255
+range remains unmapped.
+
 ## Ability-entry sequences
 
 Each sequence is the ability ID at `+4` of every 8-byte entry, in row order.

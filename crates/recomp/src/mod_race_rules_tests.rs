@@ -142,6 +142,67 @@ fn draft_races_reject_unscoped_missing_and_colliding_definitions() {
 }
 
 #[test]
+fn draft_races_reject_exhausted_race_and_job_slots() {
+    let root = tempfile::tempdir().unwrap();
+    let mut base_definition = race();
+    base_definition["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    let base = write_mod(root.path(), "library", "", base_definition);
+    let second = write_mod(
+        root.path(),
+        "river",
+        "",
+        serde_json::json!({
+            "races": {"0025":{"key":"brook","data":{"template":2}}},
+            "jobs": {"0117":{"key":"guard","data":{"race":"river:brook","template":13}}}
+        }),
+    );
+    assert!(resolve(&[base.clone(), second.clone()]).unwrap().owners().is_ok());
+
+    let third = write_mod(
+        root.path(),
+        "third",
+        "",
+        serde_json::json!({"races":{"0026":{"key":"third","data":{"template":1}}}}),
+    );
+    let error = resolve(&[base.clone(), second.clone(), third])
+        .err()
+        .unwrap();
+    assert!(error.contains("race") && error.contains("0026"), "{error}");
+
+    let overflow = write_mod(
+        root.path(),
+        "overflow",
+        "requires = [\"library\"]\n",
+        serde_json::json!({
+            "jobs":{"0128":{"key":"overflow","data":{"race":"library:tern","template":2}}}
+        }),
+    );
+    let error = resolve(&[base, overflow]).err().unwrap();
+    assert!(error.contains("job") && error.contains("0128"), "{error}");
+}
+
+#[test]
+fn public_race_api_check_install_requires_api_20() {
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    let folder = write_mod(root.path(), "library", "", definition.clone());
+    definition["schema"] = PUBLIC_SCHEMA.into();
+    fs::write(folder.join(FILE), definition.to_string()).unwrap();
+    let install = || super::super::check_new(&folder);
+    assert!(install().err().unwrap().contains("needs mod API 20"));
+
+    let manifest = folder.join("mod.toml");
+    fs::write(
+        &manifest,
+        fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("api = 19", "api = 20"),
+    )
+    .unwrap();
+    assert!(install().is_ok());
+}
+
+#[test]
 fn draft_races_follow_selected_mod_choices() {
     let root = tempfile::tempdir().unwrap();
     let base = write_mod(
@@ -1086,6 +1147,10 @@ fn stock_and_added_races_use_independent_authored_mastery_costs() {
 const TEST_PORTRAIT_COLOR: u16 = 0x10be;
 
 fn compile_class_art_fixture() -> (Vec<u8>, std::sync::Arc<AssetPack>) {
+    compile_class_art_fixture_with(race())
+}
+
+fn compile_class_art_fixture_with(mut data: serde_json::Value) -> (Vec<u8>, std::sync::Arc<AssetPack>) {
     use gba_core::rom_data::portrait_assets;
     use serde_json::json;
 
@@ -1136,8 +1201,9 @@ fn compile_class_art_fixture() -> (Vec<u8>, std::sync::Arc<AssetPack>) {
     }
     fs::write(portrait.join("face.png"), crate::asset_images::encode(&image).unwrap()).unwrap();
 
-    let mut data = race();
-    data["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    if data["jobs"]["0116"].is_null() {
+        data["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    }
     let style = &mut data["jobs"]["0116"]["data"];
     style["sprite"] = "art:land".into();
     style["alternate_sprite"] = "art:water".into();
@@ -1455,9 +1521,9 @@ fn stock_and_added_races_use_independent_ability_assignments() {
 }
 
 #[test]
-#[ignore = "requires an authenticated EUR ROM and the original F09 Action state"]
+#[ignore = "requires an authenticated EUR ROM, dataset and the original F09 Action state"]
 fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
-    use gba_core::{Bus, Machine};
+    use gba_core::{rom_data::sprite_assets, Bus, Machine};
     use serde_json::json;
 
     const ACTOR: u32 = 0x0202_25f4;
@@ -1468,7 +1534,6 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     const LESSON: u8 = 65;
     const CURE: u32 = 1;
 
-    let root = tempfile::tempdir().unwrap();
     let mut definition = race();
     definition["races"]["0024"]["data"] = json!({
         "template": 4,
@@ -1478,10 +1543,8 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     jobs["jobs"]["0116"]["data"]["first_ability"] = LESSON.into();
     jobs["jobs"]["0116"]["data"]["last_ability"] = LESSON.into();
     definition["jobs"] = jobs["jobs"].take();
-    let library = write_mod(root.path(), "library", "", definition);
-    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let (rom, pack) = compile_class_art_fixture_with(definition);
     let action = fs::read(std::env::var_os("FFTA_CLASS_ACTION_STATE").unwrap()).unwrap();
-    let bytes = resolve(&[library]).unwrap().build(&rom).unwrap();
     let mut machine = Machine::new(rom);
     crate::save_state::load_bytes(&mut machine, &action).unwrap();
     assert_eq!(machine.bus.frames, 8561);
@@ -1494,7 +1557,6 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     let (frames, clock) = (machine.bus.frames, machine.bus.clock);
     machine.bus.frames = 0;
     machine.bus.clock = 0;
-    let pack = std::sync::Arc::new(AssetPack::decode(&bytes).unwrap());
     machine.bus.set_asset_pack(Some(pack)).unwrap();
     machine.bus.frames = frames;
     machine.bus.clock = clock;
@@ -1505,9 +1567,17 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     machine.bus.write16(UNIT + 0x18, 10);
     machine.bus.write16(NEARBY_ALLY + 0x18, 10);
     let initial_mp = machine.bus.read16(UNIT + 0x1c);
+    let body = machine.bus.read32(ACTOR + 0x44);
+    const NAMED_SHEET: u32 = sprite_assets::COUNT as u32;
+    let named_tile_uploaded = |machine: &Machine| {
+        machine.bus.vram[0x10000..0x18000]
+            .chunks_exact(32)
+            .any(|tile| tile == [0x11; 32])
+    };
 
     let mut reads_authored_lesson = false;
     let mut forecasts_cure_on_self = false;
+    let mut named_animation = false;
     let mut play = |machine: &mut Machine, key: u16, frames| {
         machine.bus.keys = 0x3ff ^ key;
         for _ in 0..frames {
@@ -1518,6 +1588,8 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
                     r[15] == 0x080d_0ed4 && r[0] == u32::from(RACE) && r[1] == u32::from(LESSON);
                 forecasts_cure_on_self |=
                     r[15] == 0x0813_1820 && r[0] == UNIT && r[1] == UNIT && r[2] == CURE;
+                named_animation |=
+                    r[15] == 0x0802_2174 && r[0] == NAMED_SHEET && r[4] == body;
                 machine.step();
                 if machine.bus.frame_ready {
                     break;
@@ -1544,6 +1616,8 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     play(&mut machine, 0, 180);
     assert!(reads_authored_lesson);
     assert!(forecasts_cure_on_self);
+    assert!(named_animation, "Cure must select the added class's named sprite sheet");
+    assert!(named_tile_uploaded(&machine), "Cure must upload the named sprite tile");
     assert_eq!(machine.bus.read16(UNIT + 0x18), 36);
     assert_eq!(machine.bus.read16(NEARBY_ALLY + 0x18), 34);
     assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp - 6);

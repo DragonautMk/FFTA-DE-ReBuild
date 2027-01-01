@@ -378,7 +378,7 @@ roster iteration limits.
 
 ## CHAR-3: race management and creation
 
-- [ ] Map race IDs, categories, jobs, equipment, abilities, palettes, sprites,
+- [x] Map race IDs, categories, jobs, equipment, abilities, palettes, sprites,
       portraits, recruitment, laws and UI consumers; distinguish existing
       playable races from monster categories and reserved values.
   - [x] Map stock race IDs and mod-owned slots; distinguish playable races,
@@ -405,8 +405,8 @@ roster iteration limits.
         general healing laws; record the law 77 second-parameter discrepancy.
   - [x] Map known stock UI consumers: Change Jobs, class list, ability
         list, recruit, law, Party/job metadata and internal race labels.
-  - [ ] Map equipment, abilities, palettes, sprites, portraits, recruitment,
-        laws and UI consumers for each race category.
+  - [x] Map equipment, abilities, palettes, sprites, portraits, recruitment,
+        laws and UI consumers for each race category as a bounded source map.
   - [x] Verify ability descriptor relocation and the original constructor's
         race count store on EUR.
   - [x] Identify the Change Jobs row gate and verify the original class
@@ -449,7 +449,9 @@ roster iteration limits.
         the desktop compiler for standard author checks and pack builds.
   - [x] Export the EUR editor schema for API 20 race definitions and
         associate it with the authoring file.
-  - [ ] Integrate additional asset families with the race compiler.
+  - [x] Integrate additional asset families with the race compiler:
+        named primary/alternate sprites, portraits and class-owned Party
+        images use selected mod dependencies and the existing named builders.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.
@@ -470,7 +472,13 @@ roster iteration limits.
   - [x] Confirm a Move into water and verify alternate walking and idle
         sprite requests and the named tile upload.
   - [ ] Exercise named sprite animations for class actions through ordinary input.
-- [ ] Verify two independent race mods, cross-mod references and overrides,
+    - [x] Extend the original F09 Cure Action replay to the named-art
+          fixture and assert named-sheet selection plus named-tile upload
+          during the ordinary-input class action.
+    - [ ] Run the protected replay with the private EUR ROM, matching dataset
+          and original Action checkpoint; verify the named action animation
+          and retain the evidence.
+- [x] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.
   - [x] Exercise original New Game construction and cartridge reload with a
@@ -494,7 +502,24 @@ roster iteration limits.
 - [ ] Validate applicable original behavior and unchanged saves against the
       project's [original-code-first workflow](ORIGINAL_CODE_WORKFLOW.md); keep
       any unmatched behavior explicitly partial.
+  - [x] Stock-size legacy save loading and race owner-binding lifecycle:
+        original keys, different-owner refusal, staging/retry/corrupt checks
+        and two-race cold reopen/refusal under a single-race pack.
+  - [ ] Validate the full applicable original behavior and unchanged saves
+        against the original-code-first workflow; keep unmatched behavior
+        explicitly partial.
 - [ ] Validate runtime, author CLI, dependency diagnostics and save lifecycle
       on Linux and Windows; distinguish Wine from native Windows.
+  - [x] Linux public API author check requires API 20 and accepts API 20.
+  - [x] Linux runtime, dependency diagnostics and save lifecycle for draft
+        races are covered by the two-race guest/Flash, resolver, folder
+        activation and owner-binding evidence.
+  - [ ] Validate runtime, dependency diagnostics and save lifecycle on
+        Windows; distinguish Wine from native Windows.
 - [ ] Update the modding guide, schemas, API/catalog inventory, change record
       and this checklist as each integrated result is verified.
+  - [x] Update the modding guide, editor schema, API namespace inventory,
+        change record and this checklist for the integrated race/job results.
+  - [ ] Publish the public catalog API 20 race/job namespace and verify
+        catalog/runtime parity. The local catalog clone is dirty and its
+        latest commit is API 3; it has no current race/job namespace entry.
