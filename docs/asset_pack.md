@@ -2511,6 +2511,15 @@ Namespace API checks apply when a mod actually declares assets in that
 namespace. A mod that does not add languages, items or rumors can keep its
 original API level when used alongside newer mods.
 
+## Pack file, version 6
+
+Version 6 is the experimental stock-clan EUR race profile. Its metadata
+is the 32-byte race and job ownership fingerprint used in the Flash trailer.
+The decoder checks that the save hooks match the declared fingerprint.
+Attaching the pack prepares the discovery workspace on a fresh machine.
+The fingerprint participates in snapshot identity and desktop campaign
+save routing. See [the draft EUR race workflow](modding.md#check-a-draft-eur-race).
+
 ## Evidence
 
 - Items: an unedited export builds an empty pack. In `recomp runc`, English shop: with
@@ -2627,7 +2636,7 @@ small routine that `080097F0` calls and that gives the new list. Seen from the s
 the interpreter: 123,456 gil, two more kinds of items, one taken away, one changed, a starting unit with another job and level, and a seventh unit.
 
 **Requirements of jobs.** The table at `086E6BF4` has 20 rows of two pairs, job and number, and byte `+0x30` of a job is its row. `080CC37C` lists the
-jobs of a unit and the code at `08064300` finds those that have just opened. New rows go to a longer copy of the table. In a saved EUR game on Linux, a bangaa
+jobs of a unit, and the clan management handler reads the table at `08064300`. New rows go to a longer copy of the table. In a saved EUR game on Linux, a bangaa
 could change to Dragoon, closed before, and no longer to Warrior, Bishop and Templar. The note about a new job after a battle was not tried.
 
 **Equipment and thrown items.** Masks at `086E0B44`, one bit for each type of item, read by `080CE5F0`, `080CEE98` and `080CEFD8`. Lists of thrown

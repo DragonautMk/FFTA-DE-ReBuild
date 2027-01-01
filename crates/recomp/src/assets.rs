@@ -75,7 +75,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const USAGE: &str =
-    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | schemas <dataset> <mod folder> | inspect <pack>";
+    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | check-race-probe <EUR ROM> <mod folder>... | build-race-probe <EUR ROM> <mod folder>... <pack> | schemas <dataset> <mod folder> | inspect <pack>";
 /// "Magic Trophy", in the numbers shared by all items.
 const FIRST_MISSION_ITEM: usize = 395;
 
@@ -1476,6 +1476,16 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
                 return Err(format!("{} problem(s) with other choices of the player:\n  {}", problems.len(), problems.join("\n  ")));
             }
             println!("No problems found");
+        }
+        ["check-race-probe", rom, ref folders @ ..] if !folders.is_empty() => {
+            let folders: Vec<_> = folders.iter().map(PathBuf::from).collect();
+            print!("{}", mods::check_race_probe(&folders, &read(Path::new(rom))?)?);
+        }
+        ["build-race-probe", rom, ref folders @ .., output] if !folders.is_empty() => {
+            let folders: Vec<_> = folders.iter().map(PathBuf::from).collect();
+            let bytes = mods::build_race_probe(&folders, &read(Path::new(rom))?)?;
+            crate::save_backups::atomic_write(Path::new(output), &bytes, false)?;
+            println!("Built experimental EUR race pack {output}");
         }
         ["schemas", dataset, folder] => {
             let place = crate::asset_schemas::write(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;

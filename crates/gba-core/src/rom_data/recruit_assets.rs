@@ -310,6 +310,35 @@ impl Recruits {
     }
 }
 
+/// Replace one generic candidate while keeping its original chance and level offset.
+#[doc(hidden)]
+pub fn build_race_candidate(
+    rom: &[u8], list: &str, position: usize, job: u8,
+) -> Result<Segment, String> {
+    let place = format!("recruit {list:?} candidate {position}");
+    if !(super::metadata52::RECORD_COUNT as u8..=127).contains(&job) {
+        return Err(format!("{place}: expected an additional job from 116 to 127"));
+    }
+    let source = SOURCE as usize;
+    let rows = rom.get(source..source + RECORD_COUNT * RECORD_BYTES)
+        .ok_or("Missing EUR recruit table")?;
+    let table = Table::new(rows)?;
+    let (start, _) = lists().find(|&(_, name)| name == list)
+        .ok_or_else(|| format!("{place}: unknown recruit list"))?;
+    if !(1..=table.places(start)).contains(&position) {
+        return Err(format!("{place}: choose an existing candidate (numbered from 1)"));
+    }
+    let row = start + position - 1;
+    let original = table.row(row);
+    if original[KIND] != ORDINARY || original[CHANCE] & 0x7f == 0 {
+        return Err(format!("{place}: choose a generic candidate with a positive chance"));
+    }
+    let mut bytes = original.to_vec();
+    bytes[JOB] = job;
+    bytes[ABILITIES].fill(0);
+    Ok(Segment { offset: SOURCE + (row * RECORD_BYTES) as u32, bytes })
+}
+
 /// Original rows.
 pub struct Table(Vec<u8>);
 

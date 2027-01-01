@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-desktop-draft-race-pack",
+  "title": "Attach explicit EUR race packs with separate campaign saves",
+  "kind": "added",
+  "platforms": [
+    "Linux desktop loader and EUR guest interpreter"
+  ],
+  "changes": [
+    "Store the race binding in asset pack version 6 and verify its original Flash hooks before activation.",
+    "Export an explicit draft pack and route desktop campaign slots under the ownership fingerprint."
+  ],
+  "validation": [
+    "Managed unit char3-desktop-race-pack-trxcy0_r passed eight checks covering export, overwrite refusal, round-trip metadata, altered bindings, desktop attachment, save routing and existing mod behavior. char3-desktop-core-regression-11zycrew passed the seven EUR guest regressions."
+  ],
+  "limitations": [
+    "Tested through the real desktop attachment path and isolated guest routines. Native Windows, a full desktop window replay, mod installation and obtaining an added-race unit in a normal campaign remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data/race_save_probe.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/modding.md"
+  ]
+}

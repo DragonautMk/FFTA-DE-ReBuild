@@ -83,7 +83,7 @@ fn european_character_profile_imports_verified_stock_cartridge() {
     fs::write(&source, &vanilla).unwrap();
     let owners = BTreeMap::from([(95, asset_pack::CharacterOwner { mod_id: "mod".into(), key: "first".into() })]);
     let items = BTreeMap::new();
-    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS, paged_characters: false };
+    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS, paged_characters: false, race_binding: None };
     let backups = Backups::new(&destination);
     backups.import_character_save(&source, active, &rom).unwrap();
     let (imported, session) = backups.start_game(false, Some(vanilla.len()), active).unwrap();
@@ -2803,6 +2803,155 @@ enum GizaIdentity {
     CampaignSuspend,
 }
 
+const GIZA_RETURN_INPUTS: [(u16, u64); 27] = [
+    // Open the mission and dismiss its deployment and law notices.
+    (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
+    // Wrap left to the last clan member, deploy, confirm facing, and start.
+    (0x20, 55), (1, 55), (1, 65), (8, 75), (1, 160), (8, 50), (1, 250),
+    // Finish the intro and confirm the original battle results.
+    (1, 160), (1, 160), (1, 600), (8, 150), (1, 220), (1, 220),
+    (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220),
+];
+
+#[test]
+#[ignore = "requires the private European ROM and Giza Plains mission entry fixture"]
+fn european_added_race_deploys_and_returns_to_party() {
+    use gba_core::ffta_units::{OTHER_SLOTS, TURN_STRUCT};
+
+    const MEMBER: u32 = CLAN_UNITS + 6 * SLOT_STRIDE;
+    const JOB: u8 = 116;
+    const RACE: u8 = 24;
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let stock = gba_core::rom_data::metadata52::Catalog::from_rom(&rom).unwrap();
+    let template = stock.decoded.records[2].source_bytes();
+    let expected_sheet = u16::from_le_bytes([template[7], template[8]]);
+    let state = fs::read(std::env::var_os("FFTA_CLAN_DEPLOYMENT_STATE").unwrap()).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    fs::create_dir(path.join("data")).unwrap();
+    fs::write(path.join("mod.toml"), r#"id = "test-race"
+api = 19
+name = "Draft race battle fixture"
+version = "1"
+description = "Giza deployment and return"
+"#).unwrap();
+    fs::write(path.join("data/new_races.json"), r#"{
+        "schema": "ffta-new-races-probe-1",
+        "races": { "0024": { "key": "tern", "data": { "template": 1 } } },
+        "jobs": { "0116": { "key": "scout", "data": { "race": "test-race:tern", "template": 2 } } },
+        "starter": { "job": "test-race:scout", "level": 4 }
+    }"#).unwrap();
+    let pack = Arc::new(AssetPack::decode(
+        &crate::mods::build_race_probe(&[path.into()], &rom).unwrap()
+    ).unwrap());
+
+    let mut origin = Machine::new(rom.clone());
+    origin.bus.set_asset_pack(Some(Arc::clone(&pack))).unwrap();
+    boot(&mut origin);
+    origin.bus.write8(LOCALE, 0);
+    call(&mut origin, 0x0800_97f0, [0; 3], 2_000_000);
+    let member = read(&mut origin, MEMBER, SLOT_STRIDE);
+    assert_eq!(&member[4..10], &[1, JOB, RACE, JOB, 0, 4]);
+
+    let mut machine = Machine::new(rom);
+    crate::save_state::load_bytes(&mut machine, &state).unwrap();
+    let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+    // Attach to this borrowed checkpoint only in the test. The actual pack
+    // loader still requires a fresh machine.
+    machine.bus.frames = 0;
+    machine.bus.clock = 0;
+    machine.bus.set_asset_pack(Some(pack)).unwrap();
+    machine.bus.frames = frames;
+    machine.bus.clock = clock;
+    assert_eq!(machine.bus.read8(MEMBER + 4), 0);
+    put(&mut machine, MEMBER, &member);
+    machine.bus.write8(0x0200_20e4, 0x80);
+
+    let gil = machine.bus.read32(GAME + 0x1f64);
+    let mut selection = None;
+    let mut actor = None;
+    let mut entered = false;
+    let mut sprite_selected = false;
+    let mut resolved = false;
+    let mut defeated = 0;
+    for (key, release_frames) in GIZA_RETURN_INPUTS {
+        for (held, frames) in [(key, 3), (0, release_frames)] {
+            let end = machine.bus.frames + frames;
+            machine.bus.keys = 0x3ff ^ held;
+            for _ in 0..frames * 1_000_000 {
+                if machine.bus.frames == end {
+                    break;
+                }
+                let [r0, r1, ..] = machine.cpu.regs;
+                match machine.cpu.regs[15] {
+                    0x080b_d0c4 => selection = Some(r1),
+                    0x080b_d0c8 if selection == Some(MEMBER) => actor = Some(r0),
+                    0x0809_6644 if actor.is_some() => {
+                        let object = actor.unwrap();
+                        assert_eq!(machine.bus.read32(object), MEMBER);
+                        entered = true;
+                    }
+                    0x0809_b824 if actor == Some(machine.cpu.regs[5]) => {
+                        assert_eq!(r0, u32::from(expected_sheet));
+                        sprite_selected = true;
+                    }
+                    0x080a_1694 if entered && defeated == 0 => {
+                        assert_eq!(r0, TURN_STRUCT);
+                        let count = machine.bus.read32(TURN_STRUCT);
+                        assert_eq!(count, 7);
+                        let copy = |machine: &mut Machine, unit| {
+                            let index = machine.bus.read8(unit + 0xfb);
+                            let copies: Vec<_> = (0..count)
+                                .map(|at| TURN_STRUCT + 4 + at * SLOT_STRIDE)
+                                .filter(|&at| machine.bus.read8(at + 0xfb) == index)
+                                .collect();
+                            assert_eq!(copies.len(), 1);
+                            copies[0]
+                        };
+                        let clan_copy = copy(&mut machine, MEMBER);
+                        assert_eq!(read(&mut machine, clan_copy + 4, 6), &member[4..10]);
+                        // Set enemy HP in the live and turn records so that
+                        // the normal outcome, rewards and cleanup execute.
+                        for slot in 0..OTHER_SLOTS {
+                            let unit = OTHER_UNITS + slot * SLOT_STRIDE;
+                            if machine.bus.read16(unit + 0x18) == 0
+                                || machine.bus.read16(unit + 0x28) & 0x8001 != 0x8001
+                            {
+                                continue;
+                            }
+                            let turn = copy(&mut machine, unit);
+                            machine.bus.write16(unit + 0x18, 0);
+                            machine.bus.write16(turn + 0x18, 0);
+                            defeated += 1;
+                        }
+                        assert_eq!(defeated, 5);
+                    }
+                    0x0812_93f0 if entered => {
+                        assert_eq!(read(&mut machine, MEMBER, 10), member[..10]);
+                        assert_eq!(read(&mut machine, MEMBER + 0x2a, 10), member[0x2a..0x34]);
+                        resolved = true;
+                    }
+                    _ => {}
+                }
+                machine.bus.frame_ready = false;
+                machine.step();
+            }
+            assert_eq!(machine.bus.frames, end);
+        }
+    }
+    assert!(entered, "the deployment must start with the added-race member, last confirmation {selection:x?}, actor {actor:x?}");
+    assert!(sprite_selected, "the deployed actor must select its template sprite");
+    assert!(resolved, "the original result handler must run");
+    let context = enter_party(&mut machine);
+    let members = machine.bus.read8(context + 0x095c);
+    assert!((7..=8).contains(&members));
+    assert!(read(&mut machine, context + 0x09be, u32::from(members)).contains(&6));
+    assert_eq!(read(&mut machine, MEMBER, 10), member[..10]);
+    assert_eq!(read(&mut machine, MEMBER + 0x2a, 10), member[0x2a..0x34]);
+    assert_eq!(machine.bus.read32(GAME + 0x1f64), gil + 1600);
+    println!("Giza deployed race {RACE}, job {JOB}, and returned the member to Party");
+}
+
 fn european_giza_return(identity: GizaIdentity) {
     use clan_save_assets::NEXT_CLAN_CAPACITY;
     use gba_core::ffta_units::{OTHER_SLOTS, TURN_STRUCT};
@@ -2914,16 +3063,7 @@ fn european_giza_return(identity: GizaIdentity) {
         let turn_header = machine.bus.read32(TURN_STRUCT);
         (live, copy, turn_header)
     };
-    let inputs = [
-        // Open the mission and dismiss its deployment and law notices.
-        (1, 200), (1, 180), (1, 130), (1, 130), (2, 100), (4, 120), (2, 80),
-        // Wrap left to member 50, deploy, confirm facing, and start.
-        (0x20, 55), (1, 55), (1, 65), (8, 75), (1, 160), (8, 50), (1, 250),
-        // Finish the intro and confirm the original battle results.
-        (1, 160), (1, 160), (1, 600), (8, 150), (1, 220), (1, 220),
-        (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220), (1, 220),
-    ];
-    for (key, release_frames) in inputs {
+    for (key, release_frames) in GIZA_RETURN_INPUTS {
         for (held, frames) in [(key, 3), (0, release_frames)] {
             let end = machine.bus.frames + frames;
             machine.bus.keys = 0x3ff ^ held;

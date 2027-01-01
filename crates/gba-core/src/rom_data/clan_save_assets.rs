@@ -84,6 +84,10 @@ const NEXT_WORKSPACE_REGIONS: [(u32, u32); 10] = {
         (FIFTY_PARTY_ICONS, NEXT_CLAN_CAPACITY * PARTY_ICON_BYTES + 4),
     ]
 };
+const RACE_WORKSPACE_REGIONS: [(u32, u32); 2] = [
+    (SAVE_BUFFER, SAVE_BUFFER_BYTES),
+    (super::race_assets::DISCOVERY_START, 3 * super::race_assets::DISCOVERY_BYTES as u32),
+];
 
 fn workspace_size(regions: &[(u32, u32)]) -> usize {
     regions.iter().map(|(_, length)| *length as usize).sum()
@@ -103,6 +107,8 @@ fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32)] {
         &PAGED_STOCK_REGIONS
     } else if base == STOCK_EWRAM_BYTES + workspace_size(&PAGED_27_REGIONS) {
         &PAGED_27_REGIONS
+    } else if base == race_workspace_size() {
+        &RACE_WORKSPACE_REGIONS
     } else {
         &[]
     }
@@ -140,6 +146,10 @@ pub(crate) fn intersects_workspace(first: u32, last: u32, ewram_bytes: usize) ->
         || (has_character_workspace(ewram_bytes)
             && first < super::metadata14::PAGED_TABLE + super::metadata14::PAGED_BYTES as u32
             && last >= super::metadata14::PAGED_TABLE)
+}
+
+pub(super) fn race_workspace_size() -> usize {
+    STOCK_EWRAM_BYTES + workspace_size(&RACE_WORKSPACE_REGIONS)
 }
 
 /// Reserve the additional memory before running a program that uses the
@@ -208,7 +218,7 @@ pub(super) const NAME_INDEX: u32 = 0x080c_db55;
 pub(super) const NAME_POINTER: u32 = 0x080c_dc11;
 pub(super) const FLASH_WRITE: u32 = 0x0813_f3b1;
 pub(super) const FLASH_READ: u32 = 0x0813_f6a1;
-pub(super) const WRITE_CALL: u32 = 0x0813_f2dc;
+pub(crate) const WRITE_CALL: u32 = 0x0813_f2dc;
 pub(super) const READ_CALL: u32 = 0x0813_f5ac;
 pub(super) const LOAD_SIZE: u32 = 0x0813_f6b4;
 pub(super) const NEW_GAME: u32 = 0x0800_97f0;
@@ -230,6 +240,14 @@ pub fn validate_flash_layout(flash: &[u8], expanded: bool) -> Result<(), String>
 
 /// Check the host-side layout before loading or preserving a cartridge save.
 pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), String> {
+    validate_cartridge_layout_for_machine(flash, capacity, false)
+}
+
+pub(crate) fn validate_cartridge_layout_for_machine(
+    flash: &[u8],
+    capacity: u32,
+    race_probe: bool,
+) -> Result<(), String> {
     use super::clan_fifty_save::{CARTRIDGE_BYTES, PAGED_CARTRIDGE_BYTES, FLASH_BYTES, FiftySave};
     if matches!(flash.len(), CARTRIDGE_BYTES | PAGED_CARTRIDGE_BYTES) {
         let expected = FiftySave::decode(&flash[FLASH_BYTES..])?.capacity();
@@ -252,6 +270,9 @@ pub fn validate_cartridge_layout(flash: &[u8], capacity: u32) -> Result<(), Stri
     }
     if has(MARKER) && capacity == CLAN_SLOTS {
         return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
+    }
+    if super::race_save_probe::has_race_marker(flash) && !race_probe {
+        return Err("This cartridge save requires the EUR race discovery probe".into());
     }
     Ok(())
 }
@@ -448,10 +469,14 @@ pub(super) fn return_to(a: &mut Asm, address: u32) {
 }
 
 pub(super) fn clear_roster(extra_bytes: u32) -> Result<Vec<u8>, String> {
+    clear_new_game_workspace(OVERFLOW, extra_bytes)
+}
+
+pub(super) fn clear_new_game_workspace(start: u32, bytes: u32) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.code(0xb500); // push {lr}
-    clear(&mut a, branch, OVERFLOW, extra_bytes);
+    clear(&mut a, branch, start, bytes);
     a.code(0xbc08); // pop {r3}
     a.mov_hi(14, 3);
 

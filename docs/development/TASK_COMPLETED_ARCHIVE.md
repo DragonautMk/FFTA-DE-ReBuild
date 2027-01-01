@@ -32616,3 +32616,93 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: completed the desktop System action for local FFTA2 extraction using the bundled reader.
 - Evidence: e09bd_bw and uuejfwhe PASS for desktop build, menu routing and wrong-ROM refusal. Evidence check 9y70_ds2 authenticated the completed European reader run, Unicode destination and malformed-input cleanup after tmpfs Git inventory failed. [Change record](../changes/2026-12-31-ffta2-system-extraction.json).
 - Scope: Linux desktop build and isolated menu/reader checks. Native picker and Windows launch remain unverified. Python 3 is required.
+
+### CHAR-3-RACE-BANK
+
+- Outcome: verified that the draft builder appends an independent EUR race ability bank while preserving the original counted banks.
+- Evidence: char3-race-regression-_ogl_n76 PASS via the cartridge interpreter. [Change record](../changes/2027-01-01-verify-eur-race-ability-bank.json).
+- Scope: descriptor selection and original unit count store. The playable race and mod authoring criteria remain under CHAR-3.
+
+### CHAR-3-JOB-FILTER
+
+- Outcome: verified the original class candidate range and the comparison of unit race to job race before eligibility.
+- Evidence: char3-job-candidates-9iepkfxj PASS. The range excludes job 112 and recognizes an in-range job assigned to race 24.
+- Scope: bounded comparison only. Complete class enumeration requires a valid unit and mastery state.
+
+### CHAR-3-JOB-LIST
+
+- Outcome: verified a race-24 job list driven by explicit higher candidate slots. The original guest requirements and the twelve-entry output boundary passed.
+- Evidence: char3-extended-job-list-0xx9m611 PASS. [Change record](../changes/2027-01-01-eur-race-job-list-probe.json).
+- Scope: isolated guest scan and scratch flags. Real appended records, menu activation, persistent flag ownership and notifications remain part of CHAR-3.
+
+### CHAR-3-JOB-TABLE
+
+- Outcome: verified independent EUR job records at IDs 116–127 and preservation of the 116 stock records.
+- Evidence: char3-appended-job-table-m89ajvm3 PASS on original property, inverse and class list readers. [Change record](../changes/2027-01-01-eur-appended-race-job-records.json).
+- Scope: isolated guest reads with a locally generated pack. Menu activation, discovery flags and durable mod ownership remain part of CHAR-3.
+
+### CHAR-3-JOB-MENU
+
+- Outcome: the original Change Jobs menu committed an appended job on a scratch race-24 unit.
+- Evidence: char3-appended-job-wheel-g92yhniw PASS, including a sweep of all race-byte inputs at the three gates and a retained campaign replay. [Change record](../changes/2027-01-01-eur-race-change-jobs-wheel.json).
+- Scope: isolated pack and guest interpretation. Persistent discovery, notifications and public race authoring remain part of CHAR-3.
+
+### CHAR-3-DISCOVERY
+
+- Outcome: isolated EUR race-24 class discovery from stock flags and verified its snapshot lifecycle.
+- Evidence: char3-isolated-job-discovery-6cwwmsb5 PASS. [Change record](../changes/2027-01-01-eur-isolated-race-job-discovery.json).
+- Scope: stock-size scratch workspace and machine snapshots. Cartridge saves, post-battle notifications and mod ownership remain part of CHAR-3.
+
+### CHAR-3-AP-DISCOVERY
+
+- Outcome: an original AP award at the mastery threshold discovers the qualifying race-24 class without opening Change Jobs.
+- Evidence: char3-job-discovery-ap-award-s_a1eb4t PASS. [Change record](../changes/2027-01-01-eur-added-job-ap-discovery.json).
+- Scope: controlled guest reward handler, stock control and existing mastery result data. A dedicated announcement and Flash persistence remain part of CHAR-3.
+
+### CHAR-3-FLASH
+
+- Outcome: race-24 discovery survives the original campaign Flash writer and reader in the stock-size probe.
+- Evidence: char3-race-flash-save-3mm2wzux PASS. [Change record](../changes/2027-01-01-eur-race-discovery-cartridge-save.json).
+- Scope: normal and suspend slots, legacy input, staging, retry and corrupt payload refusal. Named ownership, ordinary menu validation and expanded clan profiles remain part of CHAR-3.
+
+### CHAR-3-OWNERSHIP
+
+- Outcome: the isolated race compiler and Flash slots bind race and job IDs to stable mod identities.
+- Evidence: char3-race-owner-binding-gq3zrr5t PASS. [Change record](../changes/2027-01-01-eur-race-save-owner-binding.json).
+- Scope: authenticated stock-size EUR probe. Selected dependency scopes, overrides and public registration remain part of CHAR-3.
+
+### CHAR-3-RESOLVER
+
+- Outcome: the draft author check resolves selected race and job owners and compiles the EUR profile in memory.
+- Evidence: char3-draft-race-resolver-voupzr7u PASS. [Change record](../changes/2027-01-01-eur-draft-race-resolver.json).
+- Scope: author CLI. Runtime activation and public authoring remain under CHAR-3.
+
+### CHAR-3-REQUIREMENTS
+
+- Outcome: draft mods can author qualified class mastery prerequisites resolved through selected dependencies.
+- Evidence: char3-authored-job-requirements-s9z51ljw PASS, including original guest threshold, preserved requirement bytes and invalid definitions. [Change record](../changes/2027-01-01-eur-authored-class-prerequisites.json).
+- Scope: isolated author check and guest scanner. Playable activation remains part of CHAR-3.
+
+### CHAR-3-DESKTOP
+
+- Outcome: an explicit version 6 pack attaches through the desktop loader and routes campaign saves by race and class ownership.
+- Evidence: char3-desktop-race-pack-trxcy0_r and char3-desktop-core-regression-11zycrew PASS. [Change record](../changes/2027-01-01-eur-desktop-draft-race-pack.json).
+- Scope: stock-size EUR profile. Obtaining the unit during ordinary gameplay, public installation and expanded clan saves remain under CHAR-3.
+
+### CHAR-3-STARTER
+
+- Outcome: an optional named class enters a new EUR campaign as a seventh generic starter.
+- Evidence: char3-new-game-starter-tb3jye40 PASS with original New Game and cold Flash reopen. [Change record](../changes/2027-01-01-eur-added-race-campaign-starter.json).
+- Scope: stock-size draft profile. Recruitment, battle and presentation remain part of CHAR-3.
+
+### CHAR-3-RECRUIT
+
+- Outcome: an optional draft recruit uses an added class in a saved EUR draft campaign.
+- Evidence: char3-recruit-2h1_w_m2 PASS with the original mission 28 draw, accept handler and Flash reopen. [Change record](../changes/2027-01-01-eur-added-race-recruit.json).
+- Scope: stock-size EUR profile with a prepared accept context. Ordinary recruitment UI, battle and custom loadouts remain part of CHAR-3.
+
+### CHAR-3-BATTLE
+
+- Outcome: an added-race EUR member deploys in Giza and returns to Party after the original rewards. The results selector uses the template's dialogue.
+- Evidence: char3-battle-1d6_xbiq PASS. [Change record](../changes/2027-01-01-eur-added-race-battle-return.json).
+- Scope: stock-size draft profile, controlled victory. Recruitment UI, player-issued actions and presentation remain part of CHAR-3.

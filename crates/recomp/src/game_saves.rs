@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn selected<'a>(items: &'a crate::save_item_owners::Owners, characters: &'a crate::save_character_owners::Owners) -> crate::save_mod_owners::Active<'a> {
-        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS, paged_characters: false }
+        crate::save_mod_owners::Active { items: Some(items), characters: Some(characters), clan_capacity: gba_core::ffta_units::CLAN_SLOTS, paged_characters: false, race_binding: None }
     }
     fn machine() -> Machine {
         let mut rom = vec![0; 512];

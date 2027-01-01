@@ -873,6 +873,8 @@ pub fn parse(files: &Files) -> Result<FolderEdits, Vec<String>> {
             read_records_file(table, bytes).map(|records| {
                 edits.records.insert(table.id, records);
             })
+        } else if name == crate::mods::RACE_PROBE_FILE {
+            Err("draft race definitions require recomp assets check-race-probe".into())
         } else if name == ITEMS_FILE {
             read_items_file(bytes).map(|items| edits.items = items)
         } else if name == LISTS_FILE {

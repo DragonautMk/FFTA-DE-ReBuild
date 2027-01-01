@@ -379,14 +379,50 @@ roster iteration limits.
 - [ ] Map race IDs, categories, jobs, equipment, abilities, palettes, sprites,
       portraits, recruitment, laws and UI consumers; distinguish existing
       playable races from monster categories and reserved values.
+  - [x] Verify ability descriptor relocation and the original constructor's
+        race count store on EUR.
+  - [x] Identify the Change Jobs row gate and verify the original class
+        candidate comparison and scan range on EUR.
+  - [x] Verify original eligibility, mastery and the twelve-entry list capacity
+        using explicit higher job slots in an isolated race-24 pack.
+  - [x] Verify independent appended EUR job slots through original descriptor,
+        reverse lookup and class list readers.
+  - [x] Exercise the original Change Jobs menu with an appended job on the
+        retained EUR campaign checkpoint in scratch memory.
+  - [x] Isolate race-24 class discovery from stock flags and verify snapshot
+        reload on the stock-size EUR probe.
+  - [x] Reevaluate race-24 class requirements after AP mastery in the original
+        reward handler.
+  - [x] Verify per-slot discovery persistence in the stock-size EUR cartridge
+        probe, including legacy loads and damaged extension refusal.
+  - [ ] Surface class-specific unlock announcements and integrate discovery
+        into production saves with stable mod ownership.
 - [ ] Define mod-owned race IDs and dependencies, collision/override and save
       semantics; integrate their contract into the shared mod API inventory.
+  - [x] Bind an isolated EUR race and its appended class IDs to stable mod
+        identities in the draft compiler and Flash generations.
+  - [x] Resolve selected definitions in the isolated author check and validate
+        dependency visibility and overrides across mods.
+  - [x] Compile qualified class prerequisites and verify original mastery
+        checks against the generated table.
+  - [x] Build and attach an explicit desktop race pack with its own
+        campaign save family.
+  - [ ] Register supported race and job namespaces in the public mod API and
+        activate the compiled profile through normal play.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.
 - [ ] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.
+  - [x] Exercise original New Game construction and cartridge reload with a
+        named added class as the seventh clan member.
+  - [x] Verify the original mission draw, accept handler and Flash reload with
+        an added-race recruit in a saved EUR draft campaign.
+  - [x] Deploy an added-race unit in EUR Giza Plains, reach the original
+        rewards and verify the same unit on return to Party.
+  - [ ] Replay the ordinary recruitment UI and exercise player-issued battle
+        actions with the added-race unit.
 
 ## Completion
 

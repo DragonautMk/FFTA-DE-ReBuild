@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-save-owner-binding",
+  "title": "Bind EUR race saves to stable race and job owners",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge and stock-size clan probe"
+  ],
+  "changes": [
+    "Compile a coherent draft race profile with one stable named owner for every appended job slot.",
+    "Include a canonical race and job ownership fingerprint in each checksummed Flash generation."
+  ],
+  "validation": [
+    "Managed unit char3-race-owner-binding-gq3zrr5t passed seven regressions. The cartridge probe accepted updated job data with the original keys, rejected a different race owner and reassigned job slots, and retained legacy stock loading, staging, retry and corrupt payload checks."
+  ],
+  "limitations": [
+    "Selected mod scopes and override authorization still need integration with the public resolver. Named binding is limited to the stock-size EUR probe. Unbound FFRACE01 generations are rejected."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data/race_save_probe.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

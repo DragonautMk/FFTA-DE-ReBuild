@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-recruit",
+  "title": "Recruit an added class in a saved EUR campaign",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "An optional draft recruit selects an existing generic candidate and resolves its new job through the selected mod dependencies."
+  ],
+  "validation": [
+    "Managed unit char3-recruit-2h1_w_m2 passed six focused tests. The original mission 28 draw produced job 116 of race 24 in a reopened draft campaign, the original accept handler filled slot seven, and a second Flash reopen preserved the complete unit and the original six clan records."
+  ],
+  "limitations": [
+    "Tested through bounded guest routines and a prepared accept context. Full recruitment UI replay, custom loadouts, battle, migration from standard campaign saves and Windows validation remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

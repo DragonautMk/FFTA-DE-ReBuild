@@ -6118,13 +6118,17 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
     }
     let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0 || active_owners.has_characters());
     let original_save = modded.then_some(selected_save);
+    if !modded && session.is_none() {
+        crate::mods::race_save_path(Path::new(&sav_path), None, "")?;
+    }
     if let Some(original) = &original_save {
         let profile = mods_folder.as_deref().map(crate::mods::profile).transpose().ok().flatten().unwrap_or_default();
         let already_owned = crate::save_backups::requires_owned(original)?;
-        let path = crate::mods::routed_save_path(
+        let race_path = crate::mods::race_save_path(original, active_owners.race_binding.as_ref(), &profile)?;
+        let path = race_path.unwrap_or_else(|| crate::mods::routed_save_path(
             original, &profile, active_owners.clan_capacity, active_owners.has_characters(), already_owned,
-        );
-        if active_owners.has_characters() || active_owners.clan_capacity != gba_core::ffta_units::CLAN_SLOTS || already_owned {
+        ));
+        if active_owners.race_binding.is_some() || active_owners.has_characters() || active_owners.clan_capacity != gba_core::ffta_units::CLAN_SLOTS || already_owned {
             std::fs::create_dir_all(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))
                 .map_err(|e| format!("Cannot prepare the mod save directory: {e}"))?;
         }

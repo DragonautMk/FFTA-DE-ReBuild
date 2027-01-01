@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-authored-class-prerequisites",
+  "title": "Compile authored race class mastery prerequisites",
+  "kind": "added",
+  "platforms": [
+    "Linux author CLI and EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve class prerequisites through selected mod dependencies, reject cycles and impossible counts, and append rows using the stock job-requirement encoder."
+  ],
+  "validation": [
+    "Managed unit char3-authored-job-requirements-s9z51ljw passed six tests. The original guest class scanner selected an authored class after mastery reached the configured threshold, and the original requirement bytes matched the source."
+  ],
+  "limitations": [
+    "Playable mod activation and additional race authoring remain outside the draft check."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/job_requirement_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

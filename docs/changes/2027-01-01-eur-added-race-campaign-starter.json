@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-campaign-starter",
+  "title": "Create an added-race starter in a new EUR campaign",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve an optional starter against the selected class owners and append its template only to the original New Game loop."
+  ],
+  "validation": [
+    "Managed unit char3-new-game-starter-tb3jye40 passed nine focused tests. The original guest initialized a level-four race-24 job-116 unit as member seven, preserved the original six records byte for byte, and restored the added unit through a cold Flash reopen."
+  ],
+  "limitations": [
+    "Tested through the original initialization and Flash routines. Mid-campaign recruitment, battle and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

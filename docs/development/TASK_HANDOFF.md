@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-LIVE-POOL follow-up validation deferred.
-- Last verified result: zmxdbiyj PASS for inherited and explicit encounter job sprite checks. Issue 6 implementation has bounded evidence.
-- Remaining work: controller retry, desktop UI replay, broader sprite combat, native Windows.
-- Errors or blockers: Wine lease sn1hqpdd is retained.
-- Next action: consult the deferred checklist when intensive verification resumes.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, eur-encounter-sprite-job-check.json.
+- Task: CHAR-3 partial. Continue EUR additional race support.
+- Last verified result: race 24/job 116 deploys in Giza and returns to Party with original rewards.
+- Remaining work: recruitment UI, player-issued battle actions, custom assets/loadouts, announcements and public API.
+- Errors or blockers: custom race presentation and expanded clan saves remain unverified.
+- Next action: verify the recruitment offer and acceptance using original menu controls.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-battle-1d6_xbiq.

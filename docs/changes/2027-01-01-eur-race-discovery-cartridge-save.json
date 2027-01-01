@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-discovery-cartridge-save",
+  "title": "Preserve EUR race discovery in campaign Flash slots",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge and stock-size clan probe"
+  ],
+  "changes": [
+    "Store independent race discovery flags in a versioned trailer included in the original Flash checksum.",
+    "Track live, loaded and pre-mission copies separately and reject marked Flash images outside the prepared probe."
+  ],
+  "validation": [
+    "Managed unit char3-race-flash-save-3mm2wzux passed all seven regressions. Real EUR Flash routines restored distinct normal and suspend slot flags after a cold restart, read a legacy slot, delayed staged flags until activation, used loaded and retry bindings when writing, cleared discovery on New Game, and rejected a corrupt trailer without overwriting live flags."
+  ],
+  "limitations": [
+    "This internal stock-size probe persists guest job IDs. Named author ownership, expanded clan profiles, native Windows, ordinary menu-driven Save and Load, and the class announcement remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data/race_save_probe.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

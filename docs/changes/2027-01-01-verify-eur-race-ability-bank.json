@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "verify-eur-race-ability-bank",
+  "title": "Verify the EUR additional race ability bank",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge"
+  ],
+  "changes": [
+    "Add a ROM-gated regression for the draft ability bank builder and document the Change Jobs candidate boundaries."
+  ],
+  "validation": [
+    "Managed unit char3-race-regression-_ogl_n76 passed. It checked all 684 original bank records, a bank-zero selection, 142 added descriptors, 512 count inputs and four unit constructor count stores.",
+    "Managed unit char3-job-candidates-9iepkfxj passed the original candidate filter for all 42 IDs, a matching race field at job 2 and the exclusion of job 112."
+  ],
+  "limitations": [
+    "Full class eligibility, mastery, unlocking, menus, save identity, public race authoring and Windows execution remain unverified."
+  ],
+  "files": [
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

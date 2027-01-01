@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-ap-discovery",
+  "title": "Discover added EUR jobs when an AP award masters an ability",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge and retained checkpoint"
+  ],
+  "changes": [
+    "Call the original class requirements evaluator after a race-24 unit masters an ability in the AP reward handler.",
+    "Identify the secondary job requirement reader as part of clan management."
+  ],
+  "validation": [
+    "Managed unit char3-job-discovery-ap-award-s_a1eb4t passed six regressions. The original guest AP loop left the added job undiscovered below the threshold, registered mastery and unlocked it at the threshold, and skipped rediscovery for an already mastered ability. The stock Human control kept its mastery result without evaluating added jobs."
+  ],
+  "limitations": [
+    "The reward proof enters the original per-lesson AP path on a controlled checkpoint. A separate class announcement, in-game Flash persistence and a full battle replay with an added race remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/asset_pack.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

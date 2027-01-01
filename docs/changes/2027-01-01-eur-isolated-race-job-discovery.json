@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-isolated-race-job-discovery",
+  "title": "Isolate EUR race-24 job discovery from stock flags",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge and stock-size clan probe"
+  ],
+  "changes": [
+    "Give the scratch race-24 class list a separate discovery bitset while keeping stock keys attached to the original flag bank."
+  ],
+  "validation": [
+    "Managed unit char3-isolated-job-discovery-6cwwmsb5 passed all five race regressions. A stock flag alone did not reveal the added class, mastery set the custom flag, and a fresh machine restored it from a snapshot while the cleared stock flag stayed clear.",
+    "The same run confirmed the retained campaign Party wheel still changes the scratch race-24 unit from job 116 to 127."
+  ],
+  "limitations": [
+    "Snapshot persistence is verified for the stock-size probe. In-game cartridge saves, post-battle notifications, expanded clan profiles, public mod authoring and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

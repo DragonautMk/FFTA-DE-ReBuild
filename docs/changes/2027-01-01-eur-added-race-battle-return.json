@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-battle-return",
+  "title": "Complete the EUR battle return for an added race",
+  "kind": "fixed",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve the added race to its template only when selecting stock battle-result dialogue. Preserve the authored race and job on the live record."
+  ],
+  "validation": [
+    "Managed char3-battle-1d6_xbiq passed the Giza Plains deployment and Party return, the 50-member deployment and return regression, and the added-race recruit Flash regression. Giza used job 116 and race 24 in the turn records and retained them after awarding 1,600 gil."
+  ],
+  "limitations": [
+    "The replay uses a protected EUR checkpoint, injects a starter produced by the original constructor and zeros enemy HP in scratch. Player-issued actions, other missions and Windows remain unverified."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

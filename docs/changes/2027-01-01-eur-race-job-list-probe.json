@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-job-list-probe",
+  "title": "Exercise the original EUR job list with explicit race-24 candidates",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge"
+  ],
+  "changes": [
+    "Add an internal, opt-in job list hook for a fixed set of up to twelve higher job slots on race 24.",
+    "Keep the original candidate scan for stock races and skip undeclared job aliases for the additional race."
+  ],
+  "validation": [
+    "Managed unit char3-extended-job-list-0xx9m611 passed both race tests. It compared list output and flag bytes for all five stock playable races and verified below-threshold, exact-threshold, previously discovered and full 12-entry cases for race 24."
+  ],
+  "limitations": [
+    "Scratch overlays use existing job slots and original shared discovery flags. Appended records, the menu input and rendering route, independent flags, save integration and Windows execution remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

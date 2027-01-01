@@ -5,6 +5,20 @@ Unreleased development changes since 1.5.0 (2026-12-29), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2027-01-01 — Verify the EUR additional race ability bank ([record](docs/changes/2027-01-01-verify-eur-race-ability-bank.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Bind EUR race saves to stable race and job owners ([record](docs/changes/2027-01-01-eur-race-save-owner-binding.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Exercise the original EUR job list with explicit race-24 candidates ([record](docs/changes/2027-01-01-eur-race-job-list-probe.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Preserve EUR race discovery in campaign Flash slots ([record](docs/changes/2027-01-01-eur-race-discovery-cartridge-save.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Change to an appended EUR job in the original Party menu ([record](docs/changes/2027-01-01-eur-race-change-jobs-wheel.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Isolate EUR race-24 job discovery from stock flags ([record](docs/changes/2027-01-01-eur-isolated-race-job-discovery.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Resolve draft EUR race definitions from selected mods ([record](docs/changes/2027-01-01-eur-draft-race-resolver.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Attach explicit EUR race packs with separate campaign saves ([record](docs/changes/2027-01-01-eur-desktop-draft-race-pack.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Compile authored race class mastery prerequisites ([record](docs/changes/2027-01-01-eur-authored-class-prerequisites.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Verify appended EUR job records for race 24 ([record](docs/changes/2027-01-01-eur-appended-race-job-records.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Recruit an added class in a saved EUR campaign ([record](docs/changes/2027-01-01-eur-added-race-recruit.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Create an added-race starter in a new EUR campaign ([record](docs/changes/2027-01-01-eur-added-race-campaign-starter.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Complete the EUR battle return for an added race ([record](docs/changes/2027-01-01-eur-added-race-battle-return.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Discover added EUR jobs when an AP award masters an ability ([record](docs/changes/2027-01-01-eur-added-job-ap-discovery.json), [details](docs/changelog/2027-01.md))
 - 2026-12-31 — Extract Advance 2 data from the System menu ([record](docs/changes/2026-12-31-ffta2-system-extraction.json), [details](docs/changelog/2026-12.md))
 - 2026-12-31 — Release the EUR paged slot when a recruit offer closes ([record](docs/changes/2026-12-31-eur-paged-recruit-refusal.json), [details](docs/changelog/2026-12.md))
 - 2026-12-31 — Verify automatic EUR sprite switching in water ([record](docs/changes/2026-12-31-eur-named-sprite-water.json), [details](docs/changelog/2026-12.md))

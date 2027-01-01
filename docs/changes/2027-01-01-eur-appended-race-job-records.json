@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-appended-race-job-records",
+  "title": "Verify appended EUR job records for race 24",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge"
+  ],
+  "changes": [
+    "Relocate the draft race job table and append independent IDs 116 through 127.",
+    "Extend the original ability-to-job scan for race 24 and allow those IDs in the isolated class list."
+  ],
+  "validation": [
+    "Managed unit char3-appended-job-table-m89ajvm3 passed all three race regressions. It verified eight table references, byte identity and 48 guest properties for each of the 116 stock records, 48 properties and two raw tail readers for each appended job, all twelve inverse mappings, and list output for IDs 116 and 127."
+  ],
+  "limitations": [
+    "The draft packs use shared discovery flags in scratch memory. Class selection in the UI, notifications, save migration, public mod authoring and Windows execution remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

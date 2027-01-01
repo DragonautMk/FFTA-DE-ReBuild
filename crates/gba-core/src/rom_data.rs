@@ -56,6 +56,7 @@ pub mod clan_save_assets;
 pub mod clan_fifty_save;
 pub mod clan_fifty_hooks;
 pub mod race_assets;
+pub mod race_save_probe;
 pub mod palette_assets;
 pub mod portrait_assets;
 pub mod sprite_assets;

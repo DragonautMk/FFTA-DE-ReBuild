@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-change-jobs-wheel",
+  "title": "Change to an appended EUR job in the original Party menu",
+  "kind": "added",
+  "platforms": [
+    "Linux guest interpreter, exact EUR cartridge and retained campaign checkpoint"
+  ],
+  "changes": [
+    "Add an isolated patch for the Change Jobs row, redraw and confirmation gates for race 24."
+  ],
+  "validation": [
+    "Managed unit char3-appended-job-wheel-g92yhniw passed five regressions, including a sweep of all 256 race-byte values through the three gates and real Party input that selected appended job 127 from job 116.",
+    "The live unit retained race 24 and the protected cartridge image and checkpoint were unchanged."
+  ],
+  "limitations": [
+    "The menu proof uses a scratch unit and a locally built pack. Class discovery persistence, notifications, public mod authoring and Windows execution remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/development/CHARACTER_RACE_EXPANSION_TODO.md"
+  ]
+}

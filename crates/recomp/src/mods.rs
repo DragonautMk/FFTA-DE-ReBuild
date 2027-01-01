@@ -20,6 +20,9 @@ use std::path::{Path, PathBuf};
 
 #[path = "mod_character_rules.rs"]
 mod character_rules;
+#[path = "mod_race_rules.rs"]
+mod race_rules;
+pub(crate) use race_rules::FILE as RACE_PROBE_FILE;
 
 pub const MANIFEST: &str = "mod.toml";
 /// In a folder of mods: which ones to use, in load order.
@@ -985,6 +988,38 @@ pub fn resolve(folders: &[PathBuf]) -> Result<Resolved, String> {
         return Err(format!("the mod {:?} is given twice", twice.manifest.id));
     }
     sort(found)
+}
+
+pub fn check_race_probe(folders: &[PathBuf], rom: &[u8]) -> Result<String, String> {
+    race_rules::check(&resolve(folders)?, rom)
+}
+
+pub fn build_race_probe(folders: &[PathBuf], rom: &[u8]) -> Result<Vec<u8>, String> {
+    race_rules::build(&resolve(folders)?, rom)
+}
+
+const RACE_SAVE_DIRECTORY: &str = "RaceProbeSaves";
+
+pub fn race_save_path(original: &Path, binding: Option<&[u8; 32]>, profile: &str) -> Result<Option<PathBuf>, String> {
+    let family = original.ancestors().skip(1).find(|path| path.file_name().is_some_and(|name| name == RACE_SAVE_DIRECTORY));
+    let Some(binding) = binding else {
+        return if family.is_some() {
+            Err("Select the matching race asset pack to open this campaign save".into())
+        } else {
+            Ok(None)
+        };
+    };
+    let identity = crate::assets::hex(binding);
+    if let Some(family) = family {
+        if original.parent().is_some_and(|parent| parent.parent() == Some(family) && parent.file_name().is_some_and(|name| name == identity.as_str())) {
+            return Ok(Some(original.to_path_buf()));
+        }
+        return Err("This campaign save belongs to a different race asset pack".into());
+    }
+    let source = crate::game_saves::GameSaves::new(original);
+    let base = save_path(source.base_path(), profile);
+    let result = original.with_file_name(RACE_SAVE_DIRECTORY).join(identity).join(base.file_name().ok_or("Missing campaign save filename")?);
+    crate::game_saves::GameSaves::new(&result).path(source.current).map(Some)
 }
 
 fn leave_out(found: &mut Resolved, at: usize, reason: String) -> Result<(), String> {

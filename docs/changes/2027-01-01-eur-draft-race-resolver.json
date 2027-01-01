@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-draft-race-resolver",
+  "title": "Resolve draft EUR race definitions from selected mods",
+  "kind": "added",
+  "platforms": [
+    "Linux author CLI and exact EUR cartridge"
+  ],
+  "changes": [
+    "Add an in-memory author check using the existing mod graph and selected options."
+  ],
+  "validation": [
+    "Managed unit char3-draft-race-resolver-voupzr7u passed dependency, collision, override, selected option and EUR compilation tests, plus the existing character ownership test."
+  ],
+  "limitations": [
+    "Draft definitions are outside the public mod API and the check produces no playable pack."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/asset_files.rs"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

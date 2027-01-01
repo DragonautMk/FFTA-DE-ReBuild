@@ -37,6 +37,51 @@ pub struct Requirements {
 
 type Row = BTreeMap<usize, u8>;
 
+fn append_rows(bytes: &mut Vec<u8>, rows: &[Row]) {
+    for row in rows {
+        let pairs = row.iter().map(|(job, count)| [*job as u8, *count]).chain(std::iter::repeat([0; 2])).take(MOST);
+        bytes.extend(pairs.flatten());
+    }
+}
+
+fn relocate(bytes: Vec<u8>, segments: &mut Vec<Segment>, out: &mut Extension) -> Result<(), String> {
+    let at = out.add(segments, bytes)?;
+    segments.extend(WORDS.map(|offset| Segment { offset, bytes: (0x0800_0000 + at).to_le_bytes().to_vec() }));
+    Ok(())
+}
+
+/// Append requirements for direct jobs in the isolated race profile.
+pub fn append_race_requirements(
+    rom: &[u8],
+    required: &[BTreeMap<u8, u8>],
+    jobs: &mut [super::metadata52::Record],
+    out: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    if jobs.len() != required.len()
+        || required.iter().any(|row| row.len() > MOST || row.iter().any(|(&id, &count)| id == 0 || count == 0))
+    {
+        return Err("Each added job needs at most two nonzero mastery requirements".into());
+    }
+    let table = super::metadata4::Catalog::from_rom(rom)?.decoded;
+    let mut rows = rows(&table);
+    let original = rows.len();
+    for (job, row) in jobs.iter_mut().zip(required) {
+        let row: Row = row.iter().map(|(&id, &count)| (usize::from(id), count)).collect();
+        let at = rows.iter().position(|known| *known == row).unwrap_or_else(|| {
+            rows.push(row);
+            rows.len() - 1
+        });
+        job.bytes_20_33[0x10] = u8::try_from(at).map_err(|_| "The class requirement table is full")?;
+    }
+    let mut segments = Vec::new();
+    if rows.len() > original {
+        let mut bytes = table.source_bytes();
+        append_rows(&mut bytes, &rows[original..]);
+        relocate(bytes, &mut segments, out)?;
+    }
+    Ok(segments)
+}
+
 fn number(key: &str) -> Option<usize> {
     key.parse().ok().filter(|id| JOB_RANGE.contains(id) && format!("{id:04}") == key)
 }
@@ -109,12 +154,8 @@ pub fn build(table: &Metadata4, jobs: &[u8], edits: &Requirements, taken: impl F
     debug_assert!(rows.len() <= MOST_ROWS);
     if rows.len() > original {
         let mut bytes = table.source_bytes();
-        for row in &rows[original..] {
-            let pairs = row.iter().map(|(job, count)| [*job as u8, *count]).chain(std::iter::repeat([0; 2])).take(MOST);
-            bytes.extend(pairs.flatten());
-        }
-        let at = out.add(&mut segments, bytes).map_err(|error| vec![format!("data/job_requirements.json: {error}")])?;
-        segments.extend(WORDS.map(|offset| Segment { offset, bytes: (0x0800_0000 + at).to_le_bytes().to_vec() }));
+        append_rows(&mut bytes, &rows[original..]);
+        relocate(bytes, &mut segments, out).map_err(|error| vec![format!("data/job_requirements.json: {error}")])?;
     }
     Ok(segments)
 }

@@ -6911,10 +6911,120 @@ model, runtime, ordinary use, Linux, USA and native Windows remain to verify.
 No performance measurement was made.
 
 
-The interrupted race-expansion work contains an experimental relocation
-builder for an additional ability bank. Its generated code and readers have
-not yet been tested. Job assignment, race labels, menus and save identity
-remain open.
+## Additional race boundaries (EUR)
+
+The original race ability table at `086DF4D4` has 23 counted banks and a
+separate bank 0. The draft relocation builder preserves these pointers and
+adds bank 24 in an asset-pack extension. The selector at `080D0ED4` indexes
+the relocated pointer table and computes the eight-byte row address. In the
+unit constructor starting at `080CD9E8`, the code reads live race byte
+`+0x06`, calls the count routine at `080CD938` and stores the result in
+unit byte `+0x34`. The builder leaves the original count dispatch in place
+for every race except 24.
+
+The original Change Jobs row at `08077748` checks the same race byte and
+disables the row for values above 5. The class list routine at `080CC37C`
+clears twelve output bytes and scans job IDs 43 down to 2. At `080CC3F8` it
+compares job record byte `+0x04` with the unit's race. An isolated run of this
+comparison accepted a scratch race-24 job at ID 2 and never considered the
+same race field at ID 112. Eligibility and mastery checks start after this
+comparison. The wheel at `08088544` separates bit 7 into another field and uses
+the low seven bits as the job ID. The scan can emit a marked entry when a job
+has no prerequisites or qualifies on the current check. An already discovered
+job can also remain in the list without the marker when the unit falls below
+its mastery threshold.
+
+The draft race-24 job list uses one to twelve explicit existing job slots in
+descending order and reuses the original race comparison and AP checks. An
+initial scan through every intermediate slot hung at job 85: its alias byte
+`0xFF` makes the original selector retry the same record when the candidate
+is also passed as the fallback. The explicit list avoids this path and the
+scratch pack provides direct records for those candidates. The original scan
+remains active for the other races. The list checks action-kind descriptors
+and compares the unit's AP to the stored cost.
+
+Stock class discovery uses key `job + 3` in the shared flags at `02001F70`.
+Expanding that formula to job 59 would reach key 62, which a clan management
+routine clears at `08064288`. The draft race-24 class list now
+uses keys `0x8000 + job`. The flag helpers at `080CCE98` and `080CCECC`
+route these keys to a separate sixteen-byte bitset in the prepared EUR
+workspace and keep reading and writing the original bank for stock keys.
+This workspace currently applies to the stock-size clan probe. Its bytes
+follow the machine snapshot, so the unlocked class remains available after
+restoring a snapshot and dropping below its mastery threshold.
+
+The secondary requirements reader at `08064300` belongs to the clan management
+handler at `08064204`. In the reward handler at `08048904`, the code writes
+earned AP at `0804AF88` and queues a mastered ability when an award crosses
+its cost. The draft patch at `0804AFA4` calls the original class list for
+race 24 after that unit's lessons have been processed, provided at least one
+ability became mastered. The normal mastery result data is still published.
+
+The EUR stock-size cartridge probe stores an eight-byte format marker, an
+ownership fingerprint and sixteen discovery bytes starting at logical offset
+`0x3CA8`. The original Flash writer and reader checksum the entire extended image while keeping
+the normal and suspend payloads at their existing offsets. Each slot
+restores its own discovery state. Legacy slots start with an empty discovery
+bank, and a damaged extension fails before replacing live discovery flags.
+
+The probe keeps live, staged-load and pre-mission copies separately. It
+activates the staged bits with the corresponding world image and clears all
+three copies for a new game. Flash data carrying the marker requires the
+prepared stock-size race profile. The fingerprint includes the race's
+`mod-id:key` and every appended job's owner and stable key in numeric slot
+order. Changes to class data keep the same binding when the identities and
+slots stay fixed. A changed race owner, moved job or missing binding causes
+the slot to fail before activation. Early probe images marked `FFRACE01`
+lack ownership metadata and are rejected by the current probe. The 27- and
+50-member save formats are separate.
+
+The draft job table relocates the 116 stock records from `086E5464` and
+appends up to twelve direct race-24 records at IDs 116–127. All eight aligned
+table references certified by the metadata52 catalog point to the relocated
+copy. The adjacent requirements table at `086E6BF4` stays in place. The
+original property reader at `080CBEC8` and the two raw tail readers use the
+appended records. The inverse lookup at `080CCE28` extends its upper bound
+only for race 24. The isolated list can select the appended endpoint IDs
+116 and 127.
+
+There are three race gates for Change Jobs: the row at `08077758`, the menu
+redraw at `0807792E` and confirmation at `080792CA`. The draft menu patch
+allows race 24 alongside every value accepted by the original threshold.
+On the retained EUR campaign checkpoint, a scratch race-24 unit opened the
+wheel using ordinary button input. The original wheel decoded both appended
+job IDs, and confirmation changed the unit's live job byte from 116 to 127
+while keeping its race at 24.
+
+The internal profile compiler requires one stable identity per appended job
+and checks its ability row range against the new race's bank. The draft
+`assets check-race-probe` command gathers identities from the existing
+resolver's selected layers and options. Qualified race references require a
+visible definition. An override preserves the original owner and slot and
+requires a direct dependency. This command checks the compiler output in
+memory.
+
+An optional starter definition resolves a qualified added job through the
+selected dependencies. The EUR patch supplies a private seven-template list
+to the New Game loop at `08009854`. The original six templates and shared
+encounter header stay intact. The original constructor initializes the
+generic seventh unit from its appended job and race ability bank. The starter
+inherits neither equipment nor mastered abilities from the template.
+
+An optional recruit definition resolves a qualified added job against the
+same dependency scope. The draft compiler patches one existing generic row
+at `086E92DC + 12 × row`, retaining the original chance, level offset, kind
+and trailing bytes. It writes the appended job and clears the two inherited
+ability fields. The original drawing and construction routine `080D5F3C`
+uses this list and resolves the new race through the appended job metadata.
+
+The EUR battle-result dialogue selector at `0804988A` multiplies the live
+race ID by eight before selecting a line from the stock message bank.
+Race 24 yields index 192 before the optional line offset. The draft pack
+uses the configured stock template race for that dialogue selection and
+leaves the live unit's race and class untouched. Stock race IDs and the
+special character branch keep their original selection logic.
+
+Class-specific announcements and expanded clan integration remain open.
 
 ## Typed conditional descriptor bank model
 

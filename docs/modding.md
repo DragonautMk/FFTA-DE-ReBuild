@@ -1223,6 +1223,76 @@ list, the restart and the separate save. Windows has not been tested yet.
 Data whose purpose is still unknown is not editable. It is
 [listed with what we know](asset_pack.md#not-exported), and you are welcome to help identify it.
 
+## Check a draft EUR race
+
+`recomp assets check-race-probe <EUR ROM> <mod folder>...` resolves the
+selected folders and options, then compiles their draft race in memory.
+The command reports the owning keys and creates no playable pack.
+To build a pack for the desktop loader, use
+`recomp assets build-race-probe <EUR ROM> <mod folder>... race.pack`.
+Start the same local EUR ROM with `recomp play <EUR ROM> --assets race.pack`.
+The builder creates a new file and refuses to replace an existing one.
+Campaign saves go under `RaceProbeSaves/<ownership fingerprint>/`.
+Renaming the pack or adjusting class data keeps the save path when the
+race and job owners and their slots stay the same.
+
+Draft definitions are outside the public mod API. The pack requires the
+stock clan size. An optional starter adds a generic member when a new
+campaign is created. An optional recruit can join after a mission.
+
+Put the draft data in `data/new_races.json`:
+
+```json
+{
+  "schema": "ffta-new-races-probe-1",
+  "races": {
+    "0024": { "key": "tern", "data": { "template": 1 } }
+  },
+  "jobs": {
+    "0116": { "key": "scout", "data": { "race": "race-library:tern", "template": 2 } }
+  },
+  "starter": { "job": "race-library:scout", "level": 4 },
+  "recruit": { "list": "human", "candidate": 1, "job": "race-library:scout" }
+}
+```
+
+In this example the declaring mod ID is `race-library`. The prototype
+accepts race 24 and a contiguous set of job IDs beginning at 116 and
+ending by 127. `template` selects a stock ability bank for the race
+or a playable stock class from that race for each job. A job may set
+`first_ability` and `last_ability` within the copied bank.
+
+The selected mods can declare one `starter`. Its job must be visible to
+the declaring mod and have no mastery prerequisites. Choose a level from
+1 to 99. The game adds the starter after the six original clan members,
+without equipment or mastered abilities inherited from the stock template.
+
+The selected mods can declare one `recruit`. Select a named list from the
+EUR recruit data, an existing generic candidate by its number starting at 1,
+and a job defined by the declaring mod or one of its required mods. A mission
+that draws that candidate offers the added class with the original chance
+and level offset. The draft candidate does not inherit the original
+candidate's learned abilities. Custom recruit equipment and learned abilities
+are outside this draft format. A saved campaign in the same race pack
+family can receive the offer after loading.
+
+In battle results, an added race uses its template race’s stock dialogue.
+The clan member keeps its authored race and job after the rewards.
+
+The optional `requires` field inside a job's `data` maps up to two qualified
+job keys to the number of action abilities the unit must master in each.
+For example, `"requires": { "race-library:scout": 1 }` requires one mastered
+action from Scout. The referenced jobs must be visible through the selected
+mod's dependencies or defined by that mod. Cycles, zero counts and counts
+above the referenced job's action range are rejected.
+
+A job can reference a race from the mod itself or a required mod.
+To override an existing row, preserve its slot and `key`, set `owner`
+to the defining mod ID and list that mod directly in `requires`.
+A job override replaces the earlier job definition. A race override also
+preserves its template ability bank. Independently claimed slots and
+references removed by a selected option are errors.
+
 ## What comes next
 
 More graphics, and the notes of the sound effects. See the [plan](development/ASSET_PIPELINE_TODO.md).
