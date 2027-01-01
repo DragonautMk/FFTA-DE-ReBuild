@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-class-cure",
+  "title": "Verify an assigned ability through the original battle menu",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Compile a mod assigning Cure to an added class and drive the original class command, target selection, forecast and confirmation with controller input."
+  ],
+  "validation": [
+    "Managed char3-class-cure-xfgqs895 passed. Cure raised the caster from 10 to 36 HP and a nearby ally from 10 to 34 HP and cost 6 MP. No HP or MP changed before the final confirmation."
+  ],
+  "limitations": [
+    "The protected F09 checkpoint starts in the Action menu. The test sets the live actor’s race, class and mastery and lowers two units’ HP in scratch. Coverage is for one stock action assigned to an added job. Windows remains unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

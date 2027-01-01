@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-recruit-prompt",
+  "title": "Verify the EUR recruit prompt for an added race",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Add an original-input replay that draws an added-race recruit from the basic jobs list, branches from one Yes/No prompt and checks the accepted member in the Party list."
+  ],
+  "validation": [
+    "Managed char3-recruit-ui-final-8x3fvtlc passed the mission 182 refusal and acceptance replay and the saved-campaign recruit and Flash regression."
+  ],
+  "limitations": [
+    "The replay uses a protected EUR dispatch checkpoint with a prepared successful mission outcome. It covers the original menu and Party membership. Custom labels, portrait assets, other missions and Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

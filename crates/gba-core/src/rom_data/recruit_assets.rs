@@ -310,11 +310,20 @@ impl Recruits {
     }
 }
 
+const RACE_LOADOUT: u32 = 0x0d_6350;
+pub(crate) const RACE_LOADOUT_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (RACE_LOADOUT, 0x0d_5f3c..0x0d_64e0);
+
 /// Replace one generic candidate while keeping its original chance and level offset.
 #[doc(hidden)]
 pub fn build_race_candidate(
-    rom: &[u8], list: &str, position: usize, job: u8,
-) -> Result<Segment, String> {
+    rom: &[u8],
+    list: &str,
+    position: usize,
+    job: u8,
+    loadout: &super::race_assets::UnitLoadout,
+    extension: &mut crate::asset_pack::Extension,
+) -> Result<Vec<Segment>, String> {
     let place = format!("recruit {list:?} candidate {position}");
     if !(super::metadata52::RECORD_COUNT as u8..=127).contains(&job) {
         return Err(format!("{place}: expected an additional job from 116 to 127"));
@@ -336,7 +345,32 @@ pub fn build_race_candidate(
     let mut bytes = original.to_vec();
     bytes[JOB] = job;
     bytes[ABILITIES].fill(0);
-    Ok(Segment { offset: SOURCE + (row * RECORD_BYTES) as u32, bytes })
+    let offset = SOURCE + (row * RECORD_BYTES) as u32;
+    let mut segments = vec![Segment { offset, bytes }];
+    let payload = loadout.bytes();
+    if payload.iter().any(|&byte| byte != 0) {
+        use super::thumb_asm::{cond, Asm};
+        let mut code = Asm::default();
+        let other = code.label();
+        let data = code.data(payload.to_vec());
+        code.mov_hi(1, 8); // The original draw keeps the candidate pointer in r8.
+        code.ldr_word(2, 0x0800_0000 + offset);
+        code.cmp_reg(1, 2);
+        code.b_if(cond::NE, other);
+        code.adr(2, data);
+        for at in (0..32).step_by(4) {
+            code.ldr(3, 2, at);
+            code.str(3, 4, 8 + at);
+        }
+        code.at(other);
+        // Replay the instructions overwritten by the hook for every candidate.
+        code.ldrb(0, 1, 2);
+        code.sub(0, 0x8a);
+        code.copy(5, 4);
+        code.jump(3, 0x080d_6358);
+        super::clan_roster_assets::redirect(&mut segments, extension, RACE_LOADOUT, 3, code)?;
+    }
+    Ok(segments)
 }
 
 /// Original rows.

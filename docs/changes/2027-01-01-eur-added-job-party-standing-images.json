@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-party-standing-images",
+  "title": "Use a custom Party image for each added EUR job",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve class Party images from selected mod dependencies and look up their tile payloads by the unit active job on both original Party refresh paths."
+  ],
+  "validation": [
+    "Managed char3-standing-jc3loncb passed two tests. The Party grid uploaded the first class image. The original Change Jobs menu selected job 117 and a direct single-icon refresh uploaded its different image. Character-owned Party image regressions passed for 24, 27 and 50 members."
+  ],
+  "limitations": [
+    "Uses the active unit palette and protects the original Party fixture. Added-class Party images were tested in the stock-size EUR draft. Native Windows and expanded race saves remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

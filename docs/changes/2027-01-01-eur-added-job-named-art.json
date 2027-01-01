@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-named-art",
+  "title": "Bind added EUR jobs to named sprites and portraits",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve primary and alternate sprites and portraits through selected mod dependencies, compile them with the existing named asset builders and fill each appended job selector."
+  ],
+  "validation": [
+    "Managed char3-class-art-1tqydrcj passed four tests. The draft CLI compiled the pack and original EUR readers consumed both distinct sprite tiles, the authored portrait pixels and its palette. The existing named-character sprite reader and two-race Flash tests passed."
+  ],
+  "limitations": [
+    "Requires a matching EUR dataset for named artwork. The guest test calls graphic readers with a prepared unit. Full battle and portrait menu rendering, custom Party standing images and Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

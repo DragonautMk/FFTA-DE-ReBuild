@@ -14,6 +14,14 @@ const KIND: usize = 6;
 const AP: usize = 7;
 /// A unit counts its AP in seven bits, in tens.
 const MOST_AP: u32 = 127;
+/// Convert the displayed AP cost to the seven-bit value stored in a lesson.
+pub fn encode_ap_cost(cost: u32) -> Result<u8, String> {
+    if cost % 10 != 0 || cost > MOST_AP * 10 {
+        return Err(format!("ap_cost must be a multiple of 10 up to {}", MOST_AP * 10));
+    }
+    Ok((cost / 10) as u8)
+}
+
 const FIRST_ROW: usize = 0x2e;
 const LAST_ROW: usize = 0x2f;
 const MOST_LESSONS: usize = 9;
@@ -308,11 +316,9 @@ impl AbilityLists {
             return Err("kind is only a label; it comes with the ability".into());
         }
         if let Some(cost) = edit.ap_cost {
-            if cost % 10 != 0 || cost > MOST_AP * 10 {
-                return Err(format!("ap_cost must be a multiple of 10 up to {}", MOST_AP * 10));
-            }
-            if cost / 10 != u32::from(original.bytes[AP]) {
-                target.bytes[AP] = (cost / 10) as u8;
+            let ap = encode_ap_cost(cost)?;
+            if ap != original.bytes[AP] {
+                target.bytes[AP] = ap;
             }
         }
         Ok(())

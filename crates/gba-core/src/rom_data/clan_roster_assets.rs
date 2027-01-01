@@ -222,6 +222,24 @@ pub fn build_party_images(
     images: &std::collections::BTreeMap<u8, Vec<u8>>,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_party_images_for_field(rom, images, 4, extension)
+}
+
+/// Apply class-owned Party graphics using the live unit's active job.
+pub fn build_job_party_images(
+    rom: &str,
+    images: &std::collections::BTreeMap<u8, Vec<u8>>,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    build_party_images_for_field(rom, images, 7, extension)
+}
+
+fn build_party_images_for_field(
+    rom: &str,
+    images: &std::collections::BTreeMap<u8, Vec<u8>>,
+    selector: u16,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     if images.is_empty() {
         return Ok(Vec::new());
     }
@@ -242,13 +260,13 @@ pub fn build_party_images(
         (0x8aa00, 3, 1, 0x0808_aa08),
     ] {
         // The original selector writes its palette to sp[0] or sp[1].
-        // Use the third byte of the same four-byte frame for the character ID.
+        // Use the third byte of the same four-byte frame for the image selector.
         let mut code = Asm::default();
         code.copy(0, register);
         code.add(0, 128);
         code.add3(0, 0, unit_offset);
         code.mov_hi(1, 13);
-        code.ldrb(2, 0, 4);
+        code.ldrb(2, 0, selector);
         code.strb(2, 1, PARTY_ICON_ID);
         code.jump(3, resume);
         redirect(&mut segments, extension, offset, if register == 3 { 2 } else { 3 }, code)?;

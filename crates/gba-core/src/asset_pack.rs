@@ -437,7 +437,7 @@ impl AssetPack {
                 crate::rom_data::clan_roster_assets::PARTY_IMAGE_CODE_CHANGE,
                 crate::rom_data::clan_roster_assets::PARTY_SPRITE_CODE_CHANGE,
             ])
-            .chain([crate::rom_data::recruit_assets::AUTHORED_CODE_CHANGE, crate::rom_data::recruit_assets::LIST_CODE_CHANGE])
+            .chain([crate::rom_data::recruit_assets::AUTHORED_CODE_CHANGE, crate::rom_data::recruit_assets::LIST_CODE_CHANGE, crate::rom_data::recruit_assets::RACE_LOADOUT_CODE_CHANGE])
             .chain([crate::rom_data::event_assets::AUTHORED_SPEAKER_CODE_CHANGE])
             .chain(crate::rom_data::race_assets::CODE_CHANGES)
             .chain(crate::rom_data::race_save_probe::CODE_CHANGES)

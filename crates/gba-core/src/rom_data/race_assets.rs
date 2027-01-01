@@ -1,4 +1,4 @@
-//! European ability-bank and job-table experiments for a single additional race.
+//! European ability-bank and job-table experiments for additional races.
 use super::{
     conditional_descriptor_bank_zero::BANK_ROOT,
     conditional_descriptor_banks::{Record, BANK_COUNTS, BANK_OFFSETS},
@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const ROM: u32 = 0x0800_0000;
 const COUNT: u32 = 0x0cd938;
 pub const FIRST_ADDED_RACE: u8 = BANK_OFFSETS.len() as u8 + 1;
+pub const LAST_ADDED_RACE: u8 = 25;
 const MAX_ROWS: usize = BANK_COUNTS[0];
 const JOB_SCAN_START: u32 = 0x0cc3cc;
 const JOB_SCAN_NEXT: u32 = 0x0cc558;
@@ -43,17 +44,33 @@ const STARTER_LOOP_SETUP: u32 = 0x00983c;
 /// Stable owners of the added race and of the job IDs in its Flash payload.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RaceOwners {
-    race: ModAssetOwner,
-    jobs: BTreeMap<u8, ModAssetOwner>,
+    races: BTreeMap<u8, ModAssetOwner>,
+    jobs: BTreeMap<u8, (ModAssetOwner, u8)>,
 }
 
 impl RaceOwners {
     pub fn new(race: ModAssetOwner, jobs: BTreeMap<u8, ModAssetOwner>) -> Result<Self, String> {
+        Self::with_races(
+            [(FIRST_ADDED_RACE, race)].into(),
+            jobs.into_iter().map(|(id, owner)| (id, (owner, FIRST_ADDED_RACE))).collect(),
+        )
+    }
+
+    pub fn with_races(
+        races: BTreeMap<u8, ModAssetOwner>,
+        jobs: BTreeMap<u8, (ModAssetOwner, u8)>,
+    ) -> Result<Self, String> {
         let valid = |owner: &ModAssetOwner| {
             valid_owner_name(&owner.mod_id) && valid_owner_name(&owner.key)
         };
-        if !valid(&race) {
-            return Err("The added race needs a valid mod ID and stable key".into());
+        let slots = FIRST_ADDED_RACE..=LAST_ADDED_RACE;
+        if races.is_empty()
+            || races.len() > slots.len()
+            || !races.keys().copied().eq(slots.take(races.len()))
+            || races.values().any(|owner| !valid(owner))
+            || races.values().collect::<BTreeSet<_>>().len() != races.len()
+        {
+            return Err("Use contiguous race IDs starting at 24 with distinct valid owners and keys".into());
         }
         let first = metadata52::RECORD_COUNT as u8;
         if jobs.is_empty()
@@ -63,8 +80,8 @@ impl RaceOwners {
             return Err("The added race needs contiguous owned job IDs starting at 116 and ending by 127".into());
         }
         let mut identities = BTreeSet::new();
-        for (&id, owner) in &jobs {
-            if !valid(owner) {
+        for (&id, (owner, race)) in &jobs {
+            if !valid(owner) || !races.contains_key(race) {
                 return Err(format!("Added job {id} needs a valid mod ID and stable key"));
             }
             if !identities.insert(owner) {
@@ -74,21 +91,35 @@ impl RaceOwners {
                 ));
             }
         }
-        Ok(Self { race, jobs })
+        if races.keys().any(|id| !jobs.values().any(|(_, race)| race == id)) {
+            return Err("Each added race needs at least one owned job".into());
+        }
+        Ok(Self { races, jobs })
     }
 
     pub(crate) fn fingerprint(&self) -> [u8; 32] {
         let mut hash = Sha256::new();
-        hash.update(b"FFTA race ownership v1\0");
+        let single = self.races.len() == 1;
+        if single {
+            hash.update(b"FFTA race ownership v1\0");
+        } else {
+            hash.update(b"FFTA race ownership v2\0");
+            hash.update([self.races.len() as u8]);
+        }
         let mut add = |id, owner: &ModAssetOwner| {
             hash.update([id, owner.mod_id.len() as u8]);
             hash.update(owner.mod_id.as_bytes());
             hash.update([owner.key.len() as u8]);
             hash.update(owner.key.as_bytes());
         };
-        add(FIRST_ADDED_RACE, &self.race);
-        for (&id, owner) in &self.jobs {
+        for (&id, owner) in &self.races {
             add(id, owner);
+        }
+        for (&id, (owner, _)) in &self.jobs {
+            add(id, owner);
+        }
+        if !single {
+            hash.update(self.jobs.values().map(|(_, race)| *race).collect::<Vec<_>>());
         }
         hash.finalize().into()
     }
@@ -103,10 +134,26 @@ pub fn build_owned_race_probe(
     owners: &RaceOwners,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
-    if jobs.len() != owners.jobs.len() {
+    build_owned_races_probe(rom, &[(FIRST_ADDED_RACE, rows)].into(), jobs, owners, extension)
+}
+
+pub fn build_owned_races_probe(
+    rom: &[u8],
+    banks: &BTreeMap<u8, &[Record]>,
+    jobs: &[metadata52::Record],
+    owners: &RaceOwners,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    if jobs.len() != owners.jobs.len() || !banks.keys().eq(owners.races.keys()) {
         return Err("Every added job record needs a stable owner on its slot".into());
     }
-    for (job, id) in jobs.iter().zip(owners.jobs.keys()) {
+    let mut groups = BTreeMap::<u8, Vec<u8>>::new();
+    for (job, (&id, (_, race))) in jobs.iter().zip(&owners.jobs) {
+        if job.bytes_00_04[4] != *race {
+            return Err(format!("Job {id} does not match its race owner"));
+        }
+        groups.entry(*race).or_default().push(id);
+        let rows = banks[race];
         let [first, last] = [job.bytes_20_33[0x0e], job.bytes_20_33[0x0f]];
         if first == 0 || last < first || usize::from(last) >= rows.len() {
             return Err(format!(
@@ -116,20 +163,58 @@ pub fn build_owned_race_probe(
     }
     let mut segments = build_job_table_probe(rom, jobs, extension)?;
     let digest = ffta_rom::EUROPE_SHA256;
-    let job_ids: Vec<_> = owners.jobs.keys().copied().collect();
-    segments.extend(build_ability_bank(digest, rows, extension)?);
-    segments.extend(build_job_list_probe(digest, &job_ids, extension)?);
-    segments.extend(build_job_menu_probe(digest, extension)?);
+    let last = *banks.last_key_value().unwrap().0;
+    segments.extend(build_ability_banks(digest, banks, extension)?);
+    segments.extend(build_job_lists(&groups, extension)?);
+    segments.extend(build_job_menu(digest, last, extension)?);
     segments.extend(super::race_save_probe::build(digest, owners, extension)?);
     Ok(segments)
 }
 
-/// Append one generic race-24 starter to the original New Game loop. This
+/// The equipment and learned lesson fields shared by the EUR unit templates.
+pub struct UnitLoadout([u8; 32]);
+
+impl UnitLoadout {
+    pub fn new(rom: &[u8], equipment: [u16; 5], learned: &[u8], bank: &[Record]) -> Result<Self, String> {
+        let mut bytes = [0; 32];
+        for (item, destination) in equipment.into_iter().zip(bytes[..10].chunks_exact_mut(2)) {
+            if item != 0 {
+                let item_at = super::items::SOURCE_OFFSET as usize
+                    + usize::from(item) * super::items::RECORD_BYTES;
+                if usize::from(item) >= super::items::RECORD_COUNT
+                    || !rom.get(item_at + 0x0b).is_some_and(|place| (1..=7).contains(place))
+                {
+                    return Err(format!("equipment item {item} is not equippable in the EUR item table"));
+                }
+            }
+            destination.copy_from_slice(&item.to_le_bytes());
+        }
+        let mut seen = BTreeSet::new();
+        for &row in learned {
+            let at = usize::from(row);
+            if !(1..=160).contains(&at) || !bank.get(at).is_some_and(|record| record.kind != 0) {
+                return Err(format!("learned ability row {row} does not exist in this race's bank"));
+            }
+            if !seen.insert(row) {
+                return Err(format!("learned ability row {row} is repeated"));
+            }
+            bytes[12 + (at - 1) / 8] |= 1 << ((at - 1) % 8);
+        }
+        Ok(Self(bytes))
+    }
+
+    pub(super) fn bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+/// Append one generic added-race starter to the original New Game loop. This
 /// leaves the shared encounter header alone and uses a private template list.
 pub fn build_starter_probe(
     rom: &[u8],
     job: u8,
     level: u8,
+    loadout: &UnitLoadout,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
     if !(metadata52::RECORD_COUNT as u8..JOB_ID_SPACE as u8).contains(&job)
@@ -145,10 +230,9 @@ pub fn build_starter_probe(
         return Err("Unexpected EUR starting clan size".into());
     }
     starter[1..5].copy_from_slice(&[job, 0, level, 0]);
-    // Keep the generic naming mode. A different job may reject inherited gear
-    // or interpret the original learned ability slots differently.
-    starter[0x08..0x12].fill(0);
-    starter[0x14..0x2a].fill(0);
+    starter[0x08..0x12].copy_from_slice(&loadout.bytes()[..10]);
+    starter[0x14..0x28].copy_from_slice(&loadout.bytes()[12..]);
+    starter[0x28..0x2a].fill(0);
     let templates = stock.iter().flat_map(|row| row.source_bytes()).chain(starter).collect();
     let mut segments = Vec::new();
     let table = ROM + extension.add(&mut segments, templates)?;
@@ -178,18 +262,29 @@ pub fn build_ability_bank(
     rows: &[Record],
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_ability_banks(rom_sha256, &[(FIRST_ADDED_RACE, rows)].into(), extension)
+}
+
+fn build_ability_banks(
+    rom_sha256: &str,
+    banks: &BTreeMap<u8, &[Record]>,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     if rom_sha256 != ffta_rom::EUROPE_SHA256 {
         return Err("The additional race ability bank requires the exact European ROM".into());
     }
-    if !(2..=MAX_ROWS).contains(&rows.len()) || rows[0].bytes() != [0; 8] {
+    if banks.values().any(|rows| !(2..=MAX_ROWS).contains(&rows.len()) || rows[0].bytes() != [0; 8]) {
         return Err(format!("The race ability bank needs an empty first row and 2 to {MAX_ROWS} rows"));
     }
 
     let mut segments = Vec::new();
-    let added = extension.add(&mut segments, rows.iter().flat_map(Record::bytes).collect())?;
+    let mut added = Vec::new();
+    for rows in banks.values() {
+        added.push(extension.add(&mut segments, rows.iter().flat_map(Record::bytes).collect())?);
+    }
     let pointers = std::iter::once(BANK_ROOT)
         .chain(BANK_OFFSETS)
-        .chain(std::iter::once(added))
+        .chain(added)
         .flat_map(|offset| (ROM + offset).to_le_bytes())
         .collect();
     let table = ROM + extension.add(&mut segments, pointers)?;
@@ -200,15 +295,17 @@ pub fn build_ability_bank(
     // Keep the original unsigned byte conversion and resume the original
     // count dispatch for every input other than the additional race.
     let mut count = Asm::default();
-    let original = count.label();
     count.lsl(0, 0, 24);
     count.lsr(0, 0, 24);
-    count.cmp(0, FIRST_ADDED_RACE);
-    count.b_if(cond::NE, original);
-    count.mov(0, rows.len() as u8);
-    count.mov_hi(1, 14);
-    count.bx(1);
-    count.at(original);
+    for (&id, rows) in banks {
+        let next = count.label();
+        count.cmp(0, id);
+        count.b_if(cond::NE, next);
+        count.mov(0, rows.len() as u8);
+        count.mov_hi(1, 14);
+        count.bx(1);
+        count.at(next);
+    }
     count.code(0xb500); // push {lr}
     count.sub(0, 1);
     count.jump(1, ROM + COUNT + 8);
@@ -231,8 +328,8 @@ pub fn build_job_table_probe(
     if jobs.is_empty() || jobs.len() > max_jobs {
         return Err(format!("The additional race job table needs 1 to {max_jobs} jobs"));
     }
-    if jobs.iter().any(|job| job.bytes_00_04[4] != FIRST_ADDED_RACE || job.routing != 0) {
-        return Err("The additional race job table needs direct race 24 records".into());
+    if jobs.iter().any(|job| !(FIRST_ADDED_RACE..=LAST_ADDED_RACE).contains(&job.bytes_00_04[4]) || job.routing != 0) {
+        return Err("The additional race job table needs direct added-race records".into());
     }
 
     let stock = metadata52::Catalog::from_rom(rom)?.decoded;
@@ -254,8 +351,8 @@ pub fn build_job_table_probe(
     next.lsl(0, 0, 16);
     next.lsr(6, 0, 16);
     next.mov_hi(0, 8); // r8 is the input race.
-    next.cmp(0, FIRST_ADDED_RACE);
-    next.b_if(cond::NE, stock_bound);
+    let last_race = jobs.iter().map(|job| job.bytes_00_04[4]).max().unwrap();
+    branch_if_stock_race(&mut next, 0, last_race, stock_bound);
     next.cmp(6, (metadata52::RECORD_COUNT + jobs.len() - 1) as u8);
     next.b(resume);
     next.at(stock_bound);
@@ -301,22 +398,43 @@ pub fn build_job_list_probe(
         ));
     }
 
+    build_job_lists(&[(FIRST_ADDED_RACE, jobs)].into(), extension)
+}
+
+fn branch_if_stock_race(code: &mut Asm, register: u16, last: u8, stock: Label) {
+    code.cmp(register, FIRST_ADDED_RACE);
+    code.b_if(cond::CC, stock);
+    code.cmp(register, last);
+    code.b_if(cond::HI, stock);
+}
+
+fn build_job_lists(
+    groups: &BTreeMap<u8, Vec<u8>>,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    let last = *groups.last_key_value().unwrap().0;
     let mut segments = Vec::new();
     // The guest follows only the declared IDs, in descending order. Reading
     // every intervening record could enter the stock job-alias dispatch.
     let mut next_job = vec![0; JOB_ID_SPACE];
-    for pair in jobs.windows(2) {
-        next_job[usize::from(pair[1])] = pair[0];
+    let mut heads = vec![0; usize::from(last - FIRST_ADDED_RACE + 1)];
+    for (&race, jobs) in groups {
+        heads[usize::from(race - FIRST_ADDED_RACE)] = *jobs.last().unwrap();
+        for pair in jobs.windows(2) {
+            next_job[usize::from(pair[1])] = pair[0];
+        }
     }
+    let heads = ROM + extension.add(&mut segments, heads)?;
     let next_job = ROM + extension.add(&mut segments, next_job)?;
     let mut seed = Asm::default();
     let stock = seed.label();
     let start = seed.label();
     seed.mov_hi(0, 10); // r10 is the unit pointer.
     seed.ldrb(0, 0, 6);
-    seed.cmp(0, FIRST_ADDED_RACE);
-    seed.b_if(cond::NE, stock);
-    seed.mov(1, jobs[jobs.len() - 1]);
+    branch_if_stock_race(&mut seed, 0, last, stock);
+    seed.sub(0, FIRST_ADDED_RACE);
+    seed.ldr_word(1, heads);
+    seed.ldrb_reg(1, 1, 0);
     seed.ldr_word(0, u32::from(JOB_DISCOVERY_KEY_BASE));
     seed.add3(4, 1, 0);
     seed.b(start);
@@ -334,8 +452,7 @@ pub fn build_job_list_probe(
     let advance = next.label();
     next.mov_hi(0, 10);
     next.ldrb(0, 0, 6);
-    next.cmp(0, FIRST_ADDED_RACE);
-    next.b_if(cond::NE, original_next);
+    branch_if_stock_race(&mut next, 0, last, original_next);
     next.code(0x9a03); // ldr r2, [sp, #0x0c], current job
     next.ldr_word(3, next_job);
     next.ldrb_reg(2, 3, 2);
@@ -360,7 +477,7 @@ pub fn build_job_list_probe(
         });
     }
     segments.extend(build_discovery_flags(extension)?);
-    segments.extend(build_ap_discovery(extension)?);
+    segments.extend(build_ap_discovery(last, extension)?);
     Ok(segments)
 }
 
@@ -368,10 +485,10 @@ pub fn build_job_list_probe(
 #[doc(hidden)]
 pub fn build_result_dialogue(
     rom: &[u8],
-    template_race: u8,
+    templates: &BTreeMap<u8, u8>,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
-    if ffta_rom::digest(rom) != ffta_rom::EUROPE_SHA256 || !(1..=5).contains(&template_race) {
+    if ffta_rom::digest(rom) != ffta_rom::EUROPE_SHA256 || templates.values().any(|race| !(1..=5).contains(race)) {
         return Err("The race dialogue needs an authenticated EUR ROM and a playable template race".into());
     }
     let mut code = Asm::default();
@@ -383,9 +500,14 @@ pub fn build_result_dialogue(
     code.jump(3, ROM + 0x049890);
     code.at(generic);
     code.ldrb(0, 6, 6);
-    code.cmp(0, FIRST_ADDED_RACE);
-    code.b_if(cond::NE, resume_generic);
-    code.mov(0, template_race);
+    for (&race, &template) in templates {
+        let next = code.label();
+        code.cmp(0, race);
+        code.b_if(cond::NE, next);
+        code.mov(0, template);
+        code.b(resume_generic);
+        code.at(next);
+    }
     code.at(resume_generic);
     code.jump(3, ROM + 0x04988c);
 
@@ -396,14 +518,13 @@ pub fn build_result_dialogue(
     Ok(segments)
 }
 
-fn build_ap_discovery(extension: &mut Extension) -> Result<Vec<Segment>, String> {
+fn build_ap_discovery(last: u8, extension: &mut Extension) -> Result<Vec<Segment>, String> {
     let mut code = Asm::default();
     let resume = code.label();
     let call = code.label();
     code.mov_hi(0, 8); // The original AP loop keeps the unit in r8.
     code.ldrb(2, 0, 6);
-    code.cmp(2, FIRST_ADDED_RACE);
-    code.b_if(cond::NE, resume);
+    branch_if_stock_race(&mut code, 2, last, resume);
     code.code(0x9a13); // ldr r2, [sp, #0x4c], ability mastered this award
     code.cmp(2, 0);
     code.b_if(cond::EQ, resume);
@@ -498,11 +619,13 @@ fn build_discovery_flags(extension: &mut Extension) -> Result<Vec<Segment>, Stri
     Ok(segments)
 }
 
-fn branch_if_job_menu_race(code: &mut Asm, allowed: Label) {
+fn branch_if_job_menu_race(code: &mut Asm, last: u8, allowed: Label) {
     code.cmp(0, 5);
     code.b_if(cond::LS, allowed);
-    code.cmp(0, FIRST_ADDED_RACE);
-    code.b_if(cond::EQ, allowed);
+    let outside = code.label();
+    branch_if_stock_race(code, 0, last, outside);
+    code.b(allowed);
+    code.at(outside);
 }
 
 /// Enable the original Change Jobs menu for a scratch race-24 unit. The
@@ -511,13 +634,21 @@ pub fn build_job_menu_probe(
     rom_sha256: &str,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_job_menu(rom_sha256, FIRST_ADDED_RACE, extension)
+}
+
+fn build_job_menu(
+    rom_sha256: &str,
+    last: u8,
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     if rom_sha256 != ffta_rom::EUROPE_SHA256 {
         return Err("The additional race job menu requires the exact European ROM".into());
     }
 
     let mut row = Asm::default();
     let enabled = row.label();
-    branch_if_job_menu_race(&mut row, enabled);
+    branch_if_job_menu_race(&mut row, last, enabled);
     row.jump(2, ROM + 0x0777b8);
     row.at(enabled);
     row.mov(0, 4);
@@ -528,7 +659,7 @@ pub fn build_job_menu_probe(
     let highlighted = redraw.label();
     let resume = redraw.label();
     redraw.ldrb(0, 1, 6);
-    branch_if_job_menu_race(&mut redraw, highlighted);
+    branch_if_job_menu_race(&mut redraw, last, highlighted);
     redraw.b(resume);
     redraw.at(highlighted);
     redraw.mov(7, 1);
@@ -538,7 +669,7 @@ pub fn build_job_menu_probe(
     let mut confirm = Asm::default();
     let select = confirm.label();
     confirm.ldrb(0, 0, 6);
-    branch_if_job_menu_race(&mut confirm, select);
+    branch_if_job_menu_race(&mut confirm, last, select);
     confirm.jump(1, ROM + 0x07935c);
     confirm.at(select);
     confirm.ldr_word(1, ROM + 0x0792d8);

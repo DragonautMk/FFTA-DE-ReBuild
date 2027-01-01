@@ -1232,7 +1232,8 @@ To build a pack for the desktop loader, use
 `recomp assets build-race-probe <EUR ROM> <mod folder>... race.pack`.
 Start the same local EUR ROM with `recomp play <EUR ROM> --assets race.pack`.
 The builder creates a new file and refuses to replace an existing one.
-Campaign saves go under `RaceProbeSaves/<ownership fingerprint>/`.
+Packs that add races route campaign saves under
+`RaceProbeSaves/<ownership fingerprint>/`.
 Renaming the pack or adjusting class data keeps the save path when the
 race and job owners and their slots stay the same.
 
@@ -1257,24 +1258,33 @@ Put the draft data in `data/new_races.json`:
 ```
 
 In this example the declaring mod ID is `race-library`. The prototype
-accepts race 24 and a contiguous set of job IDs beginning at 116 and
-ending by 127. `template` selects a stock ability bank for the race
-or a playable stock class from that race for each job. A job may set
+accepts race 24 and optionally race 25, each with at least one class.
+The two races share a contiguous set of job IDs from 116 through 127.
+`template` selects a stock ability bank for the race or a playable
+stock class from that race for each job. A job may set
 `first_ability` and `last_ability` within the copied bank.
 
 The selected mods can declare one `starter`. Its job must be visible to
 the declaring mod and have no mastery prerequisites. Choose a level from
 1 to 99. The game adds the starter after the six original clan members,
-without equipment or mastered abilities inherited from the stock template.
+using the loadout options below.
 
 The selected mods can declare one `recruit`. Select a named list from the
 EUR recruit data, an existing generic candidate by its number starting at 1,
 and a job defined by the declaring mod or one of its required mods. A mission
 that draws that candidate offers the added class with the original chance
-and level offset. The draft candidate does not inherit the original
-candidate's learned abilities. Custom recruit equipment and learned abilities
-are outside this draft format. A saved campaign in the same race pack
-family can receive the offer after loading.
+and level offset. A saved campaign in the same race pack family can receive
+the offer after loading.
+
+Both `starter` and `recruit` accept optional `equipment` and `abilities`
+fields. For example, `"equipment": [1, 0, 0, 0, 0]` passes stock item 1
+with four empty positions to the original constructor. Use equippable EUR
+item IDs, with a zero for each empty position. The original constructor
+initializes the unit with that descriptor. With `"abilities": [1, 3]`, the unit
+starts with lesson rows 1 and 3 mastered in its race's final ability bank.
+Use distinct row numbers. Omit the fields for an empty starting loadout.
+
+
 
 In battle results, an added race uses its template race’s stock dialogue.
 The clan member keeps its authored race and job after the rewards.
@@ -1283,15 +1293,74 @@ The optional `requires` field inside a job's `data` maps up to two qualified
 job keys to the number of action abilities the unit must master in each.
 For example, `"requires": { "race-library:scout": 1 }` requires one mastered
 action from Scout. The referenced jobs must be visible through the selected
-mod's dependencies or defined by that mod. Cycles, zero counts and counts
-above the referenced job's action range are rejected.
+mod's dependencies or defined by that mod, and belong to the same race.
+Cycles, zero counts and counts above the referenced job's action range
+are rejected.
 
 A job can reference a race from the mod itself or a required mod.
 To override an existing row, preserve its slot and `key`, set `owner`
 to the defining mod ID and list that mod directly in `requires`.
-A job override replaces the earlier job definition. A race override also
-preserves its template ability bank. Independently claimed slots and
-references removed by a selected option are errors.
+A job override preserves its race and a race override preserves its
+template ability bank. Independently claimed slots and
+references removed by a selected option are errors. A second mod can own race 25
+and its classes independently. A pack with both races gets its own save
+family. A rebuilt race-24-only pack continues using the original save
+family when its owners and slots match.
+
+### Add class sprites and portraits
+
+An added job's `data` can set `sprite`, `alternate_sprite` and `portrait`
+to qualified keys such as `art:scout`. A named sprite uses matching JSON
+and indexed PNG files under `graphics/new_sprites/art/`. A named portrait
+uses a PNG under `graphics/new_portraits/art/`. Use the existing [sprite sheet](asset_pack.md#add-an-independent-sprite-sheet)
+and [portrait](asset_pack.md#add-a-portrait-for-an-authored-character) formats.
+Declare `art` as a required mod if it owns the files. Omitted fields use the
+class template.
+
+Pass `--dataset <EUR dataset>` immediately after the ROM path in
+`check-race-probe` or `build-race-probe` when a class refers to a named sprite or portrait.
+The dataset must match the EUR ROM. The compiler checks the sprite actions
+required by the template class.
+
+Set `party_image` to a qualified key for a 32×40 indexed PNG in
+`graphics/party_images/<mod-id>/`. The image uses the unit's normal
+clan palette, with index 0 transparent. The Party uses the active job
+to select this image, including after a class change. Omit the field for
+the normal standing preview. A pack with Party images as its only custom art can be built without
+`--dataset`.
+
+### Edit race abilities and mastery costs
+
+Use `race_edits` in the same file. For example, this changes the first
+ability row of stock race 1 to 120 AP:
+
+```json
+{
+  "schema": "ffta-new-races-probe-1",
+  "race_edits": {
+    "0001": { "key": "human-ap", "data": { "ability_ap": { "0001": 120 } } }
+  }
+}
+```
+
+Race IDs `0001` through `0005` select the original playable races. Use
+four-digit row IDs from the race's ability list, and AP costs from 0 to
+1270 in steps of 10. The edit keeps the ability, its row ID and any
+recorded mastery. A mod can override the whole edit by preserving its
+key, naming its owner and directly requiring that mod.
+
+Use `ability_assignments` to replace the ability in an existing row.
+For example, `"ability_assignments": {"0020": {"race": 2, "row": 20}}`
+copies stock race 2's lesson row 20 into the selected race's row 20.
+The source and destination must contain abilities of the same kind.
+The destination keeps its AP cost unless `ability_ap` also changes it.
+Saved progress follows the row, so a unit that mastered it retains
+mastery when the assignment changes.
+
+An added race can set either field inside its own `data`. These edits
+apply to its copied bank. Both source rows and templates are read from
+the original EUR ROM. A pack that only edits stock lessons uses the ordinary
+desktop asset-pack save routing.
 
 ## What comes next
 

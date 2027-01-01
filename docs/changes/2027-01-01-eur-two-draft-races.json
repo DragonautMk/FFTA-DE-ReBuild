@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-two-draft-races",
+  "title": "Support two independent races in one EUR draft pack",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Give race 25 its own ability bank, job list and template dialogue. Bind both races and the job-to-race assignments when two races share a campaign, while retaining the original one-race fingerprint."
+  ],
+  "validation": [
+    "Managed char3-two-races-lzijw6j3 passed seven tests including independent mod selection, race-specific prerequisites, a race-24 starter and a race-25 recruit with distinct bank sizes and class lists, cold Flash reopen and refusal under the single-race pack. char3-two-races-core-xws1pdcn passed seven single-race guest regression tests."
+  ],
+  "limitations": [
+    "Supports race IDs 24 and 25 with shared job slots 116 through 127 in the stock-size EUR draft. The combined campaign test uses original guest entry points and a prepared recruit-accept context. Existing-race editing, public mod integration and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

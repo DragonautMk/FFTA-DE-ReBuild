@@ -412,6 +412,19 @@ roster iteration limits.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.
+  - [x] Author independent mastery costs for stock and added EUR race banks.
+        Verify stock-only and combined packs through the original AP award.
+  - [x] Reassign compatible abilities in stock and added race banks and
+        verify the original descriptor and equipped-reaction readers.
+  - [x] Author equipment and mastered abilities for added-race starters and
+        recruits and verify both loadouts after Flash reload.
+  - [x] Compile independent primary and alternate sprites and portraits for
+        added classes and exercise the original EUR graphic readers.
+  - [x] Observe the named primary sprite upload during EUR Giza deployment
+        and the authored portrait pixels in Party unit details.
+  - [x] Compile class-owned Party images and verify the original grid upload
+        and single-icon refresh after an added class change.
+  - [ ] Verify alternate poses and action animations through ordinary input.
 - [ ] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.
@@ -421,8 +434,15 @@ roster iteration limits.
         an added-race recruit in a saved EUR draft campaign.
   - [x] Deploy an added-race unit in EUR Giza Plains, reach the original
         rewards and verify the same unit on return to Party.
-  - [ ] Replay the ordinary recruitment UI and exercise player-issued battle
-        actions with the added-race unit.
+  - [x] Replay acceptance and refusal in the EUR recruitment UI and verify
+        that Party lists the accepted added-race member.
+  - [x] Compile two independent EUR draft race mods, create and recruit
+        members of both races, compare their class lists and reopen them from
+        the same Flash save. Preserve the single-race binding.
+  - [x] Confirm a basic Fight from the original EUR forecast with an added
+        race and class, comparing damage and animation to the stock class.
+  - [x] Cast an assigned Cure through the original class command, target
+        selection, forecast and confirmation with an added-race unit.
 
 ## Completion
 

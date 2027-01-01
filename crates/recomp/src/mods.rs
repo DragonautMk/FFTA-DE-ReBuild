@@ -990,12 +990,12 @@ pub fn resolve(folders: &[PathBuf]) -> Result<Resolved, String> {
     sort(found)
 }
 
-pub fn check_race_probe(folders: &[PathBuf], rom: &[u8]) -> Result<String, String> {
-    race_rules::check(&resolve(folders)?, rom)
+pub fn check_race_probe(folders: &[PathBuf], rom: &[u8], dataset: Option<&Dataset>) -> Result<String, String> {
+    race_rules::check(&resolve(folders)?, rom, dataset)
 }
 
-pub fn build_race_probe(folders: &[PathBuf], rom: &[u8]) -> Result<Vec<u8>, String> {
-    race_rules::build(&resolve(folders)?, rom)
+pub fn build_race_probe(folders: &[PathBuf], rom: &[u8], dataset: Option<&Dataset>) -> Result<Vec<u8>, String> {
+    race_rules::build(&resolve(folders)?, rom, dataset)
 }
 
 const RACE_SAVE_DIRECTORY: &str = "RaceProbeSaves";

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-art-replay",
+  "title": "Verify added class art on original EUR screens",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Replay the original Giza deployment and Party selection using the same added-class starter. Check the custom tile upload and the authored portrait color in the rendered frame."
+  ],
+  "validation": [
+    "Managed char3-art-replay-awfycbpz passed the screen replay and the direct graphics reader regression. The original constructor created the starter, the Giza input selected its sheet and loaded the expected OBJ tile, and Party details rendered the authored portrait."
+  ],
+  "limitations": [
+    "Uses local copies of protected EUR checkpoints and a synthetic art fixture patterned across the visible portrait crop. Alternate poses in battle, custom standing previews and Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

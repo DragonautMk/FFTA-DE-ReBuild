@@ -75,7 +75,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const USAGE: &str =
-    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | check-race-probe <EUR ROM> <mod folder>... | build-race-probe <EUR ROM> <mod folder>... <pack> | schemas <dataset> <mod folder> | inspect <pack>";
+    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | check-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... | build-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... <pack> | schemas <dataset> <mod folder> | inspect <pack>";
 /// "Magic Trophy", in the numbers shared by all items.
 const FIRST_MISSION_ITEM: usize = 395;
 
@@ -802,6 +802,41 @@ fn check_named_sprite_jobs(
     Ok(())
 }
 
+#[derive(Default)]
+pub(super) struct RaceArt<'a> {
+    pub sprites: BTreeMap<&'a str, u16>,
+    pub portraits: BTreeMap<&'a str, (u8, u8)>,
+}
+
+pub(super) fn build_race_art<'a>(
+    dataset: &Dataset,
+    edits: &'a FolderEdits,
+    sprite_jobs: &BTreeMap<&str, BTreeSet<u8>>,
+    out: &mut Extension,
+    segments: &mut Vec<gba_core::asset_pack::Segment>,
+) -> Result<RaceArt<'a>, String> {
+    let (sheets, sprites) = named_sprites(edits).map_err(|errors| errors.join("\n"))?;
+    if !sheets.is_empty() {
+        let equipment = dataset.equipment()?;
+        for &(name, sheet, _) in &sheets {
+            check_named_sprite_jobs(dataset, edits, &equipment, sheet, &sprite_jobs[name])
+                .map_err(|error| format!("sprite {name:?}: {error}"))?;
+        }
+        segments.extend(dataset.sprites()?.build_additions(&sheets, out)?);
+        segments.extend(gba_core::rom_data::clan_roster_assets::build_named_sprite_previews(out)?);
+    }
+    let images: Vec<_> = edits.new_portraits.iter().map(|(name, image)| (name.as_str(), image)).collect();
+    if !images.is_empty() {
+        segments.extend(dataset.portraits.build_with_additions(
+            &Default::default(), &Default::default(), &images, out,
+        ).map_err(|errors| errors.join("\n"))?);
+    }
+    let portraits = images.iter().enumerate().map(|(index, &(name, _))| {
+        (name, ((portrait_assets::COUNT + index) as u8, (portrait_assets::PALETTE_COUNT + index) as u8))
+    }).collect();
+    Ok(RaceArt { sprites, portraits })
+}
+
 /// Compile edits. Every family reports its problems before the build stops.
 pub fn build(
     dataset: &Dataset,
@@ -1477,15 +1512,30 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             }
             println!("No problems found");
         }
-        ["check-race-probe", rom, ref folders @ ..] if !folders.is_empty() => {
+        [command @ ("check-race-probe" | "build-race-probe"), rom, ref arguments @ ..] => {
+            let (dataset, paths) = match arguments {
+                [flag, path, tail @ ..] if *flag == "--dataset" =>
+                    (Some(Dataset::open(Path::new(path))?), tail),
+                _ => (None, arguments),
+            };
+            let (output, folders) = if command == "build-race-probe" {
+                let (output, folders) = paths.split_last().ok_or_else(|| format!("usage: {USAGE}"))?;
+                (Some(output), folders)
+            } else {
+                (None, paths)
+            };
+            if folders.is_empty() {
+                return Err(format!("usage: {USAGE}"));
+            }
             let folders: Vec<_> = folders.iter().map(PathBuf::from).collect();
-            print!("{}", mods::check_race_probe(&folders, &read(Path::new(rom))?)?);
-        }
-        ["build-race-probe", rom, ref folders @ .., output] if !folders.is_empty() => {
-            let folders: Vec<_> = folders.iter().map(PathBuf::from).collect();
-            let bytes = mods::build_race_probe(&folders, &read(Path::new(rom))?)?;
-            crate::save_backups::atomic_write(Path::new(output), &bytes, false)?;
-            println!("Built experimental EUR race pack {output}");
+            let rom = read(Path::new(rom))?;
+            if let Some(output) = output {
+                let bytes = mods::build_race_probe(&folders, &rom, dataset.as_ref())?;
+                crate::save_backups::atomic_write(Path::new(output), &bytes, false)?;
+                println!("Built experimental EUR race pack {output}");
+            } else {
+                print!("{}", mods::check_race_probe(&folders, &rom, dataset.as_ref())?);
+            }
         }
         ["schemas", dataset, folder] => {
             let place = crate::asset_schemas::write(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;

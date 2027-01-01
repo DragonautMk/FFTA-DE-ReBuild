@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-authored-race-ability-assignments",
+  "title": "Reassign existing abilities in EUR race banks",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Allow stock and added races to assign same-kind stock ability descriptors to stable lesson rows. Keep the existing cost unless explicitly edited."
+  ],
+  "validation": [
+    "Managed char3-assignments-9k8tp4_h passed eight tests. The original guest resolves the edited stock reaction and the independently authored added-race action. The checks cover kind mismatch, separate AP edits, two-race Flash binding and the existing ability-list format."
+  ],
+  "limitations": [
+    "Donors are existing playable race rows. Progress continues to follow the destination row when an assignment changes. Class-specific battle commands, new ability identities, public integration and Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

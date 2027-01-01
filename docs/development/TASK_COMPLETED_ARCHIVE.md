@@ -32706,3 +32706,64 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: an added-race EUR member deploys in Giza and returns to Party after the original rewards. The results selector uses the template's dialogue.
 - Evidence: char3-battle-1d6_xbiq PASS. [Change record](../changes/2027-01-01-eur-added-race-battle-return.json).
 - Scope: stock-size draft profile, controlled victory. Recruitment UI, player-issued actions and presentation remain part of CHAR-3.
+
+### CHAR-3-RECRUIT-UI
+
+- Outcome: the original mission 182 prompt refused and accepted the race-24 job-116 candidate. Party listed member seven after acceptance.
+- Evidence: char3-recruit-ui-final-8x3fvtlc PASS. [Change record](../changes/2027-01-01-eur-added-race-recruit-prompt.json).
+- Scope: stock-size EUR profile and a prepared dispatch outcome. Battle actions and presentation remain part of CHAR-3.
+
+### CHAR-3-ACTION
+
+- Outcome: an authored race and class executed basic Fight after the original forecast and confirmation inputs, matching the stock class.
+- Evidence: char3-action-final-65kqy3ma PASS. [Change record](../changes/2027-01-01-eur-added-race-fight-action.json).
+- Scope: EUR F09 with an existing actor and target. Class-specific actions and selection remain under CHAR-3.
+
+### CHAR-3-TWO-RACES
+
+- Outcome: two independent draft mods supply races 24 and 25 in one EUR campaign with separate class lists, ability banks and a shared Flash save.
+- Evidence: char3-two-races-lzijw6j3 and char3-two-races-core-xws1pdcn PASS. [Change record](../changes/2027-01-01-eur-two-draft-races.json).
+- Scope: stock-size draft with the original single-race fingerprint preserved. Existing-race edits and public integration remain under CHAR-3.
+
+### CHAR-3-STOCK-EDITS
+
+- Outcome: stock and added EUR races can have independently authored mastery costs.
+- Evidence: char3-stock-edits-95tbnrvi PASS. [Change record](../changes/2027-01-01-eur-authored-race-mastery-costs.json).
+- Scope: existing ability rows. Ability identities, loadouts, presentation and public integration remain under CHAR-3.
+
+### CHAR-3-LOADOUTS
+
+- Outcome: draft added-race starters and recruits can start with specified EUR equipment and mastered lesson rows.
+- Evidence: char3-loadouts-uuo2eeyx PASS with original New Game, the mission 182 prompt and Flash reload. [Change record](../changes/2027-01-01-eur-added-race-loadouts.json).
+- Scope: stock-size EUR draft and stock item IDs. Custom items, presentation and public integration remain under CHAR-3.
+
+### CHAR-3-ART
+
+- Outcome: an added class references its own primary and alternate sprite sheets, portrait and associated palette.
+- Evidence: char3-class-art-1tqydrcj PASS. [Change record](../changes/2027-01-01-eur-added-job-named-art.json).
+- Scope: selected EUR mod art and original graphic readers. Ordinary rendered views and public integration remain under CHAR-3.
+
+### CHAR-3-ART-REPLAY
+
+- Outcome: original Giza deployment uploads the added class's primary sprite and Party details render its portrait.
+- Evidence: char3-art-replay-awfycbpz PASS. [Change record](../changes/2027-01-01-eur-added-job-art-replay.json).
+- Scope: stock-size EUR draft. Alternate poses, custom standing previews and public integration remain under CHAR-3.
+- Diagnosis: Sol 6.1 was requested with xhigh when the reader succeeded but the framebuffer check failed. The read-only consultation confirmed the fixture crop and RGB555 expectation. Effective model settings were not independently exposed.
+
+### CHAR-3-STANDING
+
+- Outcome: an added job can use a qualified 32x40 Party image. The grid and single-icon refresh follow the active job.
+- Evidence: char3-standing-jc3loncb PASS. [Change record](../changes/2027-01-01-eur-added-job-party-standing-images.json).
+- Scope: stock-size EUR draft and original unit palette. Expanded profiles remain under CHAR-3.
+
+### CHAR-3-ASSIGN
+
+- Outcome: stock and added EUR race banks can independently reassign existing abilities of the same kind.
+- Evidence: char3-assignments-9k8tp4_h PASS. [Change record](../changes/2027-01-01-eur-authored-race-ability-assignments.json).
+- Scope: stable existing lesson rows. New ability IDs and class command execution remain part of CHAR-3.
+
+### CHAR-3-CLASS-ACTION
+
+- Outcome: an assigned Cure appeared in the added class's Action command and healed the caster and a nearby ally after original target selection and confirmation.
+- Evidence: [class-action regression](../changes/2027-01-01-eur-added-class-cure.json).
+- Scope: EUR interpreter with an Action-menu checkpoint and an authored job. Other ability kinds and Windows remain open under CHAR-3.

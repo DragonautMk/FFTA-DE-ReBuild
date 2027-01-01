@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-authored-race-mastery-costs",
+  "title": "Edit stock and added race mastery costs in EUR packs",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Add owned stock race AP edits and independent AP costs for copied race banks. Stock-only edits emit an ordinary pack, and combined edits retain the existing race and job save binding."
+  ],
+  "validation": [
+    "Managed char3-stock-edits-95tbnrvi passed seven tests. The original guest AP award mastered the selected lesson at 100 AP in stock, 120 AP in the edited original race and 40 AP in the added race. The suite also checked conflicts, invalid values and rows, two-race Flash and the existing ability-list format."
+  ],
+  "limitations": [
+    "Covers mastery costs for existing ability rows. Ability replacement, new ability identities, equipment, custom presentation and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/ability_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

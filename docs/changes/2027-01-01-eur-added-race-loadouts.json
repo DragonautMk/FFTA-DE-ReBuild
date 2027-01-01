@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-loadouts",
+  "title": "Give added-race starters and recruits authored loadouts",
+  "kind": "added",
+  "platforms": [
+    "Linux author compiler and EUR guest interpreter"
+  ],
+  "changes": [
+    "Compile original item IDs and the selected race ability rows into the shared unit descriptor. Feed the optional loadout to New Game or the selected ordinary recruit without changing the weighted draw."
+  ],
+  "validation": [
+    "Managed char3-loadouts-uuo2eeyx passed five tests. The original constructor equipped distinct starter and recruit weapons, mastered the configured lesson rows and restored both loadouts through Flash. The mission 182 Yes/No replay and two-race and mastery-cost regressions also passed."
+  ],
+  "limitations": [
+    "Supports stock EUR items and existing lesson rows in draft packs. Custom item registration and presentation, class-specific actions and Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/src/rom_data/recruit_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

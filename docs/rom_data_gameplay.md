@@ -7015,7 +7015,9 @@ same dependency scope. The draft compiler patches one existing generic row
 at `086E92DC + 12 × row`, retaining the original chance, level offset, kind
 and trailing bytes. It writes the appended job and clears the two inherited
 ability fields. The original drawing and construction routine `080D5F3C`
-uses this list and resolves the new race through the appended job metadata.
+uses this list and resolves the new race through the appended job metadata. The
+mission 182 replay uses the stock `basic_jobs` list, opens the original
+Yes/No prompt and checks that only acceptance adds the candidate to Party.
 
 The EUR battle-result dialogue selector at `0804988A` multiplies the live
 race ID by eight before selecting a line from the stock message bank.
@@ -7023,6 +7025,69 @@ Race 24 yields index 192 before the optional line offset. The draft pack
 uses the configured stock template race for that dialogue selection and
 leaves the live unit's race and class untouched. Stock race IDs and the
 special character branch keep their original selection logic.
+
+The original F09 Fight forecast can execute a basic attack with an added
+race and class. A clone of its stock class keeps the fixture's equipment,
+stats and animation. Under the same confirmation input, the target loses
+the same HP on the same frame and the original body task emits the same
+four signals in order. This test begins with a live actor and a selected
+target.
+
+A two-race draft extends the count dispatcher and ability-bank pointer table
+to race 25. The class list seeds each race from its own highest declared job
+and follows links only within that race. Jobs share the appended metadata
+slots, and prerequisite jobs must use the same race's ability bank. The
+results dialogue selects each race's own template. The two-race Flash
+fingerprint binds both race owners and every job's owner and race assignment.
+A single-race draft still uses the original fingerprint.
+
+A stock race AP edit replaces only byte seven of an existing descriptor
+row. The original reward path at `0804AF26` obtains that byte through the
+race and lesson row before deciding whether to award mastery. The draft
+compiler applies edits to appended banks separately from their stock
+templates, so a combined pack can give the same lesson different costs in
+the original and added races. Stock-only edits use the ordinary asset-pack
+format because they introduce no persistent race or job IDs.
+
+Ability assignments replace the first three halfwords of a selected
+lesson with those of a stock descriptor of the same kind. The original
+descriptor and equipped-reaction readers consume the altered metadata.
+Row indices and the mastery bits stored against those indices are
+preserved. AP changes remain a separate field.
+
+The EUR Action menu for an added class resolves its bounded lesson list
+through `080D0ED4`. In the F09 replay, job 116 reads its only lesson from
+race 24 row 65, assigned to Cure from stock race 1 row 58. Selecting the
+caster's tile forecasts action 1 through `08131820`. Confirming the forecast
+and then the original Do it prompt applies healing to the caster and a
+nearby ally and deducts the MP cost.
+
+Starter and recruit loadouts share the original descriptor layout. Five item
+IDs occupy offsets `0x08..0x11`. The learned lesson bitmap starts at
+`0x14`, with zero-based bit index equal to the one-based lesson row minus
+one. The normal recruit path builds the descriptor first. A hook at
+`080D6350` writes the loadout only when the weighted draw selected the
+authored row. Both routes use the original unit constructor, including
+its normal stat and mastery initialization.
+
+An appended job can refer to named battle sprite sheets and a portrait.
+The draft compiler writes their resolved IDs into the existing 52-byte
+job fields at offsets `0x07`, `0x09` and `0x0D`. It fills both portrait
+palette selectors with the added palette ID. The sprite, portrait and
+palette directories use the existing named-asset builders and share the
+pack's extension allocator with the job and save patches.
+
+Normal Giza deployment selects the added class's primary sheet at
+`0809B824` and uploads its tile to OBJ VRAM. Party details read the
+same class's portrait through `080CF298` and paint its palette color
+in the framebuffer. The authored portrait still uses the stock
+bottom-right anchor, so a Party crop can exclude art above the visible area.
+
+The Party grid and single-icon refresh use the same standing-image loader.
+The added-class image table indexes the unit's active job byte at `+0x07`
+when selecting the 640-byte OBJ tile payload. The original palette and
+object layout are still used. A missing image entry falls back to the
+standing preview selected by the original job sprite path.
 
 Class-specific announcements and expanded clan integration remain open.
 

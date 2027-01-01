@@ -2842,7 +2842,7 @@ description = "Giza deployment and return"
         "starter": { "job": "test-race:scout", "level": 4 }
     }"#).unwrap();
     let pack = Arc::new(AssetPack::decode(
-        &crate::mods::build_race_probe(&[path.into()], &rom).unwrap()
+        &crate::mods::build_race_probe(&[path.into()], &rom, None).unwrap()
     ).unwrap());
 
     let mut origin = Machine::new(rom.clone());

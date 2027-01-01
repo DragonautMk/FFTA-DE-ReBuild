@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3 partial. Continue EUR additional race support.
-- Last verified result: race 24/job 116 deploys in Giza and returns to Party with original rewards.
-- Remaining work: recruitment UI, player-issued battle actions, custom assets/loadouts, announcements and public API.
-- Errors or blockers: custom race presentation and expanded clan saves remain unverified.
-- Next action: verify the recruitment offer and acceptance using original menu controls.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-battle-1d6_xbiq.
+- Task: CHAR-3 alternate class sprite in EUR.
+- Last verified result: named normal art uploads and assigned Cure casts.
+- Remaining work: controller-driven transition to the alternate named sheet. Other CHAR-3 gates remain open.
+- Errors or blockers: known dry checkpoints cannot exercise this branch.
+- Next action: use the protected Giza water Move selection to verify the alternate sheet lookup and OBJ upload.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, rom_data_maps.md.

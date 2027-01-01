@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-race-fight-action",
+  "title": "Verify a player-confirmed Fight for an added race",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Replay the original Fight and Do it confirmations with a stock class and an authored clone, asserting the same target HP, frame timing, sprite and emitted animation signals."
+  ],
+  "validation": [
+    "Managed char3-action-final-65kqy3ma passed. The target HP changed from 37 to 4, with identical damage and animation timing for the stock class and race 24/job 116."
+  ],
+  "limitations": [
+    "The protected F09 checkpoint starts with a live actor and a selected target. The test substitutes the live race and class in scratch without altering stats or equipment. Class-specific actions, target selection and Windows remain unverified."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}
