@@ -328,7 +328,7 @@ and normal enablement retain their existing acceptance gates.
   bounded independent rolling window, view-only freeze/filter, visible losses,
   explicit copy/export and configurable poll coalescing; supported source and
   guest-frame aggregation limits remain explicit. Wine GUI/input simulation passes;
-  DBG2-12 limits producer work to32events per frontend tick with explicit drops,
+  DBG2-12 limits producer work to 32 events per frontend tick with explicit drops,
   bounds retained/search data and shares immutable frozen entries; its Wine
   synthetic load and off/on state/clock comparison pass. Restored snapshots with
   channel taps disabled use faithful host audio/pacing without rewriting state;
@@ -479,7 +479,7 @@ and normal enablement retain their existing acceptance gates.
   before stopping; frame/clock/reason/remaining and readonly state hash are visible.
   Paused steps discard frontend audio, transitions invalidate DSP/queues and reset
   host pacing. Starting a separate replay is refused while a frame budget remains.
-  Wine GUI/CLI proves exact menu/keyboard/CLI states and22/80frame recorded endpoints
+  Wine GUI/CLI proves exact menu/keyboard/CLI states and 22/80 frame recorded endpoints
   against continuous interpreter execution; native platforms/controllers/native
   stepping and physical listening remain unverified. No normal runtime replaced.
   DBG-11 adds [bounded interpreter probes and readonly inspection](../debug_probes.md):
@@ -530,8 +530,8 @@ and normal enablement retain their existing acceptance gates.
   callback buffers. Producer decisions, mute/Fast, queue sizes and bounded reset
   contexts remain separate from physical delivery/listening, which is unknown.
   Preallocated callback storage performs no new IO/clock/allocation/lock; private
-  WAV/raw/HTML/JSON output occurs outside its mutex. Limits30s/180frames/2MiB per
-  source,3s/524288callback values/512blocks/64resets/eight reports. Live reports
+  WAV/raw/HTML/JSON output occurs outside its mutex. Limits 30s/180 frames/2 MiB per
+  source, 3s/524288 callback values/512 blocks/64 resets/eight reports. Live reports
   identify ROM/BIOS/runtime/build, seed/session pins, effective dataset/input/AV
   and actual keys; no new snapshot. Offline debug-audio states compares exact
   selected buffers in existing same-frame snapshots without guest execution;
@@ -798,7 +798,7 @@ coverage refreshes its archived sources. The host checkout is unaffected.
   file or callback I/O. Its menu states the delay, legacy config remains valid,
   and Enhanced configuration still uses faithful PCM for Normal. Native78/
   Wine79runtime and33menu checks pass; real Linux4x Normal callbacks stay
-  below131072pairs through10resyncs per mode with no holds/over-period calls.
+  below 131072 pairs through 10 resyncs per mode with no holds/over-period calls.
   The queue budget excludes backend buffering. See [Fast audio](../fast_forward_audio.md).
 
 - The observed battle laws table and its HELP window use the existing centered

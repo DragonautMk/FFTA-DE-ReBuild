@@ -427,6 +427,44 @@ roster iteration limits.
         probe, including legacy loads and damaged extension refusal.
   - [x] Surface class-specific unlock notices in the desktop draft frontend.
   - [ ] Integrate discovery into production saves with stable mod ownership.
+    - [ ] Carry per-save discovery flags in the normal production cartridge
+          save payload, not only the isolated `FFRACE02` probe.
+          Source boundary: `build_owned_races_with_stock_edits` currently
+          always calls `race_save_probe::build`; `build_owned_races_probe`
+          reaches the same function. Production and controlled probe builds
+          therefore need separate build modes. The isolated probe keeps
+          `FFRACE02` at suspend offset 0x3ca8. A normal production save can
+          use the unused stock-size tail at 0x3fc0: marker 8 bytes, owner
+          binding 32 bytes and discovery flags 16 bytes through 0x4000.
+          A normal production build mode should reuse the probe write/read
+          overlay logic with a separate trailer address and 0x4000 read size:
+          write clears/copies the stock-size payload, selects the loaded/retry/
+          current discovery source, writes marker/binding/flags at 0x3fc0,
+          then Flash-writes 0x4000; read loads 0x4000, accepts no marker as
+          legacy, rejects `FFRACE01`, rejects `FFRACE02` with mismatch, and
+          for equality copies saved flags to the loaded workspace and current
+          slot discovery state. Probe build keeps the existing 0x3ca8 trailer.
+    - [ ] Bind normal production saves to the stable race/job owner
+          fingerprint and refuse mismatched/unknown ownership safely.
+          Current save ledger routing sends `race_binding` to
+          `race_save_probe::validate_binding`, which accepts only the isolated
+          64 KiB `FFRACE02` Flash image. A normal production cartridge save
+          payload is not yet bound by this path.
+          Existing tests cover probe binding, wrong-owner encode, attach,
+          selected folders, save path and validator at `0xca8`; the
+          `race_ability_bank` probe test covers raw Flash/damaged trailer.
+          No test covers normal marker `0x3fc0`, normal binding, legacy normal
+          save or unbound normal marker.
+          Current host behavior: `validate_binding` scans only `0xca8`, so a
+          normal 64 KiB save with marker/binding at `0x3fc0` is ignored.
+          No marker, `FFRACE01` and `FFRACE02` with mismatch are all accepted
+          by that path; normal binding equality is likewise not checked.
+    - [ ] Preserve legacy stock loading, migration and refusal behavior
+          while adding the production discovery extension.
+          Current runtime probe read accepts no marker as legacy and clears
+          flags. It rejects `FFRACE01` unbound marker; host
+          `validate_binding` rejects `FFRACE01` too. Normal production save
+          migration/refusal has no equivalent test.
 - [x] Define mod-owned race IDs and dependencies, collision/override and save
       semantics; integrate their contract into the shared mod API inventory.
   - [x] Bind an isolated EUR race and its appended class IDs to stable mod
@@ -514,12 +552,24 @@ roster iteration limits.
   - [x] Linux runtime, dependency diagnostics and save lifecycle for draft
         races are covered by the two-race guest/Flash, resolver, folder
         activation and owner-binding evidence.
+  - [x] Run the public API author diagnostic under Windows GNU/Wine 10:
+        API 19 rejects the public schema and API 20 accepts it.
   - [ ] Validate runtime, dependency diagnostics and save lifecycle on
-        Windows; distinguish Wine from native Windows.
+        native Windows; distinguish Wine from native Windows.
 - [ ] Update the modding guide, schemas, API/catalog inventory, change record
       and this checklist as each integrated result is verified.
   - [x] Update the modding guide, editor schema, API namespace inventory,
         change record and this checklist for the integrated race/job results.
-  - [ ] Publish the public catalog API 20 race/job namespace and verify
-        catalog/runtime parity. The local catalog clone is dirty and its
-        latest commit is API 3; it has no current race/job namespace entry.
+  - [ ] Publish the public catalog API 20 race/job namespace with the next
+        project release and verify catalog/runtime parity. The user deferred
+        publication now as unnecessary. The local catalog clone is dirty and its
+        latest commit is API 3. Its `config.json` namespace list and
+        `test_namespace_contracts` expected set lack `authored-race` and
+        `authored-job`; `index.py` has no race/job namespace or file check.
+        Runtime inventory and runtime exact-set test contain both API 20
+        entries. A separate `/tmp/ffta-mods-api20` worktree from the same API 3
+        HEAD carries the current dirty catalog baseline plus API 20 namespace,
+        file-area, public-schema and exact-set changes. Its 11 catalog tests
+        PASS, including API 19 refusal, API 20 acceptance and probe-schema
+        refusal. Publication with the next project release and authenticated
+        catalog/runtime parity remain open.

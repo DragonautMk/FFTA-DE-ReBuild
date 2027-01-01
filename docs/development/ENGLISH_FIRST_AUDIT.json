@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "task": "ENGLISH-FIRST-PROJECT",
-  "updated": "2026-11-02",
+  "updated": "2027-01-01",
   "status": "partial",
   "objective": "English-first maintained documentation, comments, default UI, CLI, reports and tools across the root workspace and AndroidPort.",
   "review_method": [
@@ -1794,6 +1794,21 @@
       "path": "docs/To_DO/FFTA_SAVE_MANAGER_IMPLEMENTATION_PLAN.md",
       "sha256": "567bbc3ac5723ad8f7b08b5cd78e2bb940ad4d3f1796fa08ab69866363cfb80c",
       "scope": "Translated the maintained save-manager implementation plan from Italian to English; retained compatibility anchors, API identifiers, paths, acceptance requirements and historical review scope."
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "f05da4271168ff05ff692a1ab406ac1ec7210c1f90fbff8dd0ce7110c12450f8",
+      "scope": "Reviewed the complete generated unreleased changelog; maintained prose and links are English, stable EUR/AP/Flash/Party/Fight and file identifiers are retained, and generated record/history links remain unchanged."
+    },
+    {
+      "path": "docs/development/PROJECT_STATE.md",
+      "sha256": "c76127549d74c99d95878a138fdfbf87b29d6cf2a4c1b91fd2dbb2318052197a",
+      "scope": "Reviewed the complete maintained project-state knowledge file; maintained prose is English, stable tokens/IDs/paths/anchors and historical scope are retained, and six numeric-spacing defects were corrected without changing values or evidence."
+    },
+    {
+      "path": "docs/rom_data.md",
+      "sha256": "59d8aefc2e677818b354695123c96a83c265be085b789876ca8361e6348bccfb",
+      "scope": "Reviewed the complete decoded-ROM resource guide; maintained prose is English, stable EUR/e-generation/resource IDs, paths, links, evidence limits and imported game terms are retained, and three slash/ordinal spacing defects were corrected."
     }
   ],
   "preserved_history": [
@@ -1817,10 +1832,7 @@
     }
   ],
   "pending_markdown": [
-    "CHANGELOG.md",
-    "docs/development/PROJECT_STATE.md",
     "docs/development/ROM_DATA_INVENTORY.md",
-    "docs/rom_data.md",
     "docs/rom_data_gameplay.md",
     "docs/rom_data_graphics.md",
     "docs/rom_data_obj.md",

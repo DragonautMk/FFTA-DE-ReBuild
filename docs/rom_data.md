@@ -106,7 +106,7 @@ filters pass managed lifecycle and original/interpreter/compiled state-clock
 checks, including mixed old/new/raw bus and SWI/DMA reads. Actual production CLI
 create/reuse now passes for 64 generation and 66 managed files, all 64 accepted
 with no-write reuse. One authentic F09 frame loads the old cache and uses 1 read/
-2 B/one word. A new F09Wait3530 Wine full pair now passes every-frame state,
+2 B / one word. A new F09Wait3530 Wine full pair now passes every-frame state,
 clock, image, OAM, dispatch and all-audio comparison, with 476 reads/952 aggregate
 B/4 words positive; the other 68 words have targeted-reader coverage only. USA
 stays e8-d7; Linux, native Windows and new 32:9 checks remain to be done. No
@@ -955,7 +955,7 @@ families and mod phases remain open.
 
 
 EUR `v1/e46-d45` additionally publishes `palette-programs.json` /
-`graphics.palette-programs` as the 41st file/40th resource. 230 palette programs,
+`graphics.palette-programs` as the 41st file / 40th resource. 230 palette programs,
 1135 commands and 25 producer tables reconstruct 165 source spans/18697 bytes from
 typed fields and canonical program references; CPU/DMA/native reads preserve
 original task work and live indices. All 39 prior decoded files and e45 remain,
@@ -971,7 +971,7 @@ native Windows and new 32:9 scene checks remain pending. See
 [palette program consumption](rom_data_graphics.md#managed-palette-programs-and-typed-guest-reads).
 
 EUR `v1/e47-d46` additionally publishes `blend-programs.json` /
-`graphics.blend-programs` as the 42nd file/41st resource. 160 programs/345 commands/
+`graphics.blend-programs` as the 42nd file / 41st resource. 160 programs/345 commands/
 6 producer tables reconstruct 158 spans/2428 bytes from typed header/command/
 pointer fields. All 40 prior decoded files, e46 and USA e8-d7 remain. Reduced Wine
 lifecycle/authentication and 20 original-interpreter-native complete-state/clock

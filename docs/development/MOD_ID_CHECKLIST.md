@@ -175,7 +175,13 @@ coverage for every existing format or as native-Windows acceptance.
       covers namespace/API levels and low-API `claims`/`requires_assets`.
       Exact namespace-set/API parity guards now exist in both runtime and
       catalog tests; API-level additions still require intentional updates
-      in both trees.
+      in both trees. The API 20 `authored-race`/`authored-job` entries are
+      absent from the local catalog clone's API 3 config/test set, so current
+      catalog/runtime parity for those two namespaces remains open. A
+      separate API 20 preparation worktree from that HEAD passes 11 catalog
+      tests with both namespace entries, API 20 file handling and public
+      schema checks; the user deferred authenticated publication to the next
+      project release.
       [Catalog config](../../../ffta-mods/config.json),
       [catalog checks](../../../ffta-mods/index.py),
       [catalog tests](../../../ffta-mods/test_index.py).
