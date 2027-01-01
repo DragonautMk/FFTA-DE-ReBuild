@@ -32785,3 +32785,15 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: both original EUR result dialogue selectors use each added race's own configured stock template.
 - Evidence: char3-result-selectors-vvca5lot PASS. [Change record](../changes/2027-01-01-eur-added-race-result-followup.json).
 - Scope: original guest selectors and AP regression. Class-specific unlock display and native Windows remain open.
+
+### CHAR-3-UNLOCK-EVENTS
+
+- Outcome: original AP reward emits transient host job IDs for first-time discovery of classes with prerequisites.
+- Evidence: char3-job-unlock-events-wssdsb_r PASS. [Change record](../changes/2027-01-01-eur-added-job-unlock-events.json).
+- Scope: EUR event producer and Flash regression. Visible notifications remain under CHAR-3.
+
+### CHAR-3-UNLOCK-NOTICES
+
+- Outcome: desktop play queues AP unlocks and renders a notice with the added class name.
+- Evidence: char3-job-unlock-notice-gw20woln PASS. [Change record](../changes/2027-01-01-eur-added-job-unlock-notices.json).
+- Scope: EUR desktop draft, separately verified event and notice paths on Linux. Windowed end-to-end and native Windows remain unverified.

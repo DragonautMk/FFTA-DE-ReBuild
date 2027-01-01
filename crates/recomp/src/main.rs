@@ -41,6 +41,7 @@ mod fast_audio_rate;
 mod audio_profile;
 mod profile_window;
 mod fps;
+mod job_unlock_notice;
 mod fullscreen;
 mod ui_pixels;
 mod perf;

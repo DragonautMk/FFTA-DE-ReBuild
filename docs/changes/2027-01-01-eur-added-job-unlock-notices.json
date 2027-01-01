@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-unlock-notices",
+  "title": "Show unlocked classes in desktop play",
+  "kind": "added",
+  "platforms": [
+    "Desktop frontend"
+  ],
+  "changes": [
+    "Queue first-time AP class unlocks in the desktop window and display their names from the active pack through the GPU and software presenter paths."
+  ],
+  "validation": [
+    "Managed char3-job-unlock-notice-gw20woln passed. The host test injects the AP event halfword into a protected named-class pack fixture and verifies the displayed text pixels, clip bounds and three seconds of presentation time."
+  ],
+  "limitations": [
+    "The notice uses English. The guest event and host rendering were verified separately on Linux. An end-to-end windowed replay and native Windows remain unverified."
+  ],
+  "files": [
+    "crates/menu/src/lib.rs",
+    "crates/menu/src/notice.rs",
+    "crates/recomp/src/main.rs",
+    "crates/recomp/src/job_unlock_notice.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/play.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

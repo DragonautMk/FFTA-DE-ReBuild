@@ -1626,5 +1626,26 @@ fn added_job_name_resolves_in_every_builtin_locale_and_the_party_menu() {
         }
     }
     assert!(read_name, "Party must request the added job name");
+    let mut notices = crate::job_unlock_notice::Notices::default();
+    assert_eq!(crate::job_unlock_notice::job_name(&mut party.bus, 116).as_deref(), Some(NAME));
+    let window = (640, 480);
+    notices.update(&mut party.bus);
+    assert!(notices.frame(window, 1.).is_none());
+    // Inject the same halfword emitted by the separately tested AP hook.
+    party.bus.write16(0x0240_f000, 1 << (116 - 112));
+    notices.update(&mut party.bus);
+    let expected_notice = menu::notice::Notice::new("Class unlocked", NAME);
+    let frame = notices.frame(window, 1.).unwrap();
+    assert_eq!(frame.pixels, expected_notice.frame(window, 1.).unwrap().pixels);
+    let [x, y, width, height] = frame.layout.clip;
+    assert!(x + width <= window.0 as f32 && y + height <= window.1 as f32);
+    assert!(frame.sample(x + 1., y + 1.).is_some());
+    let start = std::time::Instant::now();
+    for step in 0..12 {
+        notices.presented(start + std::time::Duration::from_millis(step * 250));
+    }
+    assert!(notices.frame(window, 1.).is_some());
+    notices.presented(start + std::time::Duration::from_secs(3));
+    assert!(notices.frame(window, 1.).is_none());
     println!("Party read the job 116 name, with the same authored text in all five built-in locales");
 }

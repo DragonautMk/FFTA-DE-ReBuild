@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-added-job-unlock-events",
+  "title": "Emit first-time class unlock events after AP mastery",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Capture newly set discovery bits during the original AP award and pass the new prerequisite class IDs to a transient host consumer."
+  ],
+  "validation": [
+    "Managed char3-job-unlock-events-wssdsb_r passed. The first qualifying award emitted job 117 once. Below-threshold awards, the prerequisite-free job, an already discovered job and a stock-race award emitted no event. The Flash slot round-trip regression passed."
+  ],
+  "limitations": [
+    "The event source and consumption API are verified. The desktop notice renderer and Windows runtime validation remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/gba-core/tests/race_ability_bank.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

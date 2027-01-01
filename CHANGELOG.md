@@ -25,6 +25,8 @@ Each line links its record and the full text in the monthly history
 - 2027-01-01 — Verify a player-confirmed Fight for an added race ([record](docs/changes/2027-01-01-eur-added-race-fight-action.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Create an added-race starter in a new EUR campaign ([record](docs/changes/2027-01-01-eur-added-race-campaign-starter.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Complete the EUR battle return for an added race ([record](docs/changes/2027-01-01-eur-added-race-battle-return.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Show unlocked classes in desktop play ([record](docs/changes/2027-01-01-eur-added-job-unlock-notices.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Emit first-time class unlock events after AP mastery ([record](docs/changes/2027-01-01-eur-added-job-unlock-events.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Use a custom Party image for each added EUR job ([record](docs/changes/2027-01-01-eur-added-job-party-standing-images.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Bind added EUR jobs to named sprites and portraits ([record](docs/changes/2027-01-01-eur-added-job-named-art.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Verify added class art on original EUR screens ([record](docs/changes/2027-01-01-eur-added-job-art-replay.json), [details](docs/changelog/2027-01.md))

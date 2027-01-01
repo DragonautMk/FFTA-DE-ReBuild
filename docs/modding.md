@@ -1315,6 +1315,10 @@ text using the original game font and appears in all five built-in languages.
 It can change without changing the job key or campaign save family. Omit the
 field to use the template class name.
 
+When AP unlocks a class with mastery prerequisites for the first time, desktop
+play displays a short **Class unlocked** notice with its name. Several
+unlocks from the same reward are displayed in sequence.
+
 ### Add class sprites and portraits
 
 An added job's `data` can set `sprite`, `alternate_sprite` and `portrait`

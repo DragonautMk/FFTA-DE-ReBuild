@@ -393,10 +393,12 @@ roster iteration limits.
         reload on the stock-size EUR probe.
   - [x] Reevaluate race-24 class requirements after AP mastery in the original
         reward handler.
+  - [x] Emit a host event only for classes with prerequisites newly
+        discovered by the original AP reward handler.
   - [x] Verify per-slot discovery persistence in the stock-size EUR cartridge
         probe, including legacy loads and damaged extension refusal.
-  - [ ] Surface class-specific unlock announcements and integrate discovery
-        into production saves with stable mod ownership.
+  - [x] Surface class-specific unlock notices in the desktop draft frontend.
+  - [ ] Integrate discovery into production saves with stable mod ownership.
 - [ ] Define mod-owned race IDs and dependencies, collision/override and save
       semantics; integrate their contract into the shared mod API inventory.
   - [x] Bind an isolated EUR race and its appended class IDs to stable mod

@@ -744,6 +744,7 @@ struct PlayApp {
     // Perf + audio watchdog.
     show_stats: bool,
     fps: crate::fps::Meter,
+    job_unlock_notices: crate::job_unlock_notice::Notices,
     profile: PlayProfile,
     benchmark: Option<benchmark::Benchmark>,
     emu_ema_ms: f64,
@@ -1014,6 +1015,9 @@ impl PlayApp {
     /// color-corrected, no grid). Cloning the `Arc` avoids borrowing
     /// `self.window` while `self.presenter`/`self.sb_surface` are mutated.
     fn present_rgba(&mut self) {
+        if self.paused {
+            self.job_unlock_notices.hide();
+        }
         let Some(window) = self.window.clone() else {
             return;
         };
@@ -1093,6 +1097,7 @@ impl PlayApp {
                     self.ui_layout(phys, 1).map(|layout| self.ui_frame(layout, 1)),
                     self.fps.frame(phys, window.scale_factor()),
                     crate::fps::cheat_frame(!self.cheat_armed.is_empty(), phys, window.scale_factor()),
+                    self.job_unlock_notices.frame(phys, window.scale_factor()),
                 ];
                 let values = [0, 1].map(|i| (hd[i] && layers[i].is_some()).then_some(self.hd_ui_values[i].as_slice()));
                 use screen::ui_layer::World;
@@ -1135,6 +1140,7 @@ impl PlayApp {
                     if outcome == screen::present::PresentOutcome::Presented && !self.paused {
                         let now = Instant::now();
                         self.fps.presented(now);
+                        self.job_unlock_notices.presented(now);
                         self.profile.presented(now, false);
                     }
                     return;
@@ -1292,19 +1298,12 @@ impl PlayApp {
             }}
         }
         }
-        if !self.paused {
-            if let Some(hud) = self.fps.frame((w, h), window.scale_factor()) {
-                let [x, y, width, height] = hud.layout.clip;
-                for py in y as usize..((y + height) as usize).min(h as usize) {
-                    for px in x as usize..((x + width) as usize).min(w as usize) {
-                        if let Some(c) = hud.sample(px as f32 + 0.5, py as f32 + 0.5) {
-                            buffer[py * w as usize + px] = (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32;
-                        }
-                    }
-                }
-            }
-        }
-        if let Some(hud) = crate::fps::cheat_frame(!self.cheat_armed.is_empty(), (w, h), window.scale_factor()) {
+        let huds = [
+            (!self.paused).then(|| self.fps.frame((w, h), window.scale_factor())).flatten(),
+            crate::fps::cheat_frame(!self.cheat_armed.is_empty(), (w, h), window.scale_factor()),
+            (!self.paused).then(|| self.job_unlock_notices.frame((w, h), window.scale_factor())).flatten(),
+        ];
+        for hud in huds.into_iter().flatten() {
             let [x, y, width, height] = hud.layout.clip;
             for py in y as usize..((y + height) as usize).min(h as usize) {
                 for px in x as usize..((x + width) as usize).min(w as usize) {
@@ -1318,6 +1317,7 @@ impl PlayApp {
         if presented && !self.paused {
             let now = Instant::now();
             self.fps.presented(now);
+            self.job_unlock_notices.presented(now);
             self.profile.presented(now, true);
         } else if !presented { self.profile.presentation_skipped(); }
     }
@@ -4063,6 +4063,7 @@ impl PlayApp {
     }
 
     fn after_state_restore(&mut self) {
+        self.job_unlock_notices = Default::default();
         self.pins.invalidate("state-restored");
         self.cheat_armed.clear();self.cheat_preview=None;
         self.lifecycle_emit(crate::debug_lifecycle::Family::State,"timeline-restored",None,serde_json::json!({"frame":self.machine.bus.frames,"clock":self.machine.bus.clock,"scope":"Existing frontend restore boundary before collector discontinuity freeze"}));
@@ -4375,6 +4376,7 @@ impl PlayApp {
         if self.events_enabled(){self.ui_event("guest-frame",serde_json::json!({"keys":self.machine.bus.keys,"from_frame":frames_before,"completed_frame":self.machine.bus.frames,"recording":self.capture.is_some()}));}
         self.profile.record_ppu(ppu_timings);
         self.fps.emulated(self.machine.bus.frames.saturating_sub(frames_before));
+        self.job_unlock_notices.update(&mut self.machine.bus);
         gba_core::ffta_sprites::trace_frame(&self.machine.bus);
         let ui_start = self.profile.start();
         self.refresh_ui_layers();
@@ -6533,6 +6535,7 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
         nav_repeat: MenuDirectionRepeat::default(),
         show_stats,
         fps: crate::fps::Meter::new(Instant::now()),
+        job_unlock_notices: Default::default(),
         profile: {
             let mut profile = PlayProfile::new(std::env::var("FFTA_PROFILE").as_deref() == Ok("1"));
             if benchmark.is_none() && profile.enabled() {

@@ -6960,6 +6960,19 @@ its cost. The draft patch at `0804AFA4` calls the original class list for
 race 24 after that unit's lessons have been processed, provided at least one
 ability became mastered. The normal mastery result data is still published.
 
+The AP hook compares discovery flags immediately before and after the
+class-list call. It reports newly set bits for added classes with mastery
+requirements to the host through the race workspace's halfword event port.
+Ordinary eligibility checks, classes available without prerequisites, and
+repeated mastery awards do not emit this event. Pending host events are
+transient and do not enter cartridge saves or machine snapshots.
+
+The desktop frontend drains those events after each completed guest frame.
+It reads the job metadata and English names table from the active pack and
+queues a notice for each reported class. Both presenters use the same
+notice layer. A notice receives three seconds of visible presentation time,
+and restoring a state clears the notices from the previous timeline.
+
 The EUR stock-size cartridge probe stores an eight-byte format marker, an
 ownership fingerprint and sixteen discovery bytes starting at logical offset
 `0x3CA8`. The original Flash writer and reader checksum the entire extended image while keeping

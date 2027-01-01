@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3 class unlock events in EUR.
-- Last verified result: original AP handler updates per-class discovery after mastery.
-- Remaining work: distinguish fresh transitions from repeats and connect them to a visible result notice.
-- Errors or blockers: current discovery list marks eligibility even for previously known jobs.
-- Next action: emit only newly set prerequisite-class bits after the original AP check and verify award, repeat and baseline controls.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-result-selectors-vvca5lot.
+- Task: CHAR-3 partial. Continue EUR additional race support.
+- Last verified result: desktop notice resolves authored names and renders when the AP event arrives.
+- Remaining work: public API, expanded saves, new ability IDs and class action animation validation.
+- Errors or blockers: current draft binds existing abilities and stock-size campaigns.
+- Next action: integrate the selected race profile into normal desktop mod loading without bypassing save ownership.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-job-unlock-notice-gw20woln.

@@ -16,6 +16,7 @@ pub mod i18n;
 pub mod diagnostics;
 mod font;
 pub mod fps;
+pub mod notice;
 pub mod event_console;
 pub mod unit_panel;
 pub mod command_console;
