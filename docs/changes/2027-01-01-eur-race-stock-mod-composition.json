@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-stock-mod-composition",
+  "title": "Combine EUR race drafts with selected stock edits",
+  "kind": "added",
+  "platforms": [
+    "Desktop frontend"
+  ],
+  "changes": [
+    "Compile ordinary stock job, item and built-in menu label edits alongside added races using one extension allocator. Carry stock job edits into the relocated job table and validate loadouts against edited item slots."
+  ],
+  "validation": [
+    "Managed char3-folder-activation-6ar5fsws passed. The combined pack resolved Dune Scout, the stock job move value, the item price and menu label together and kept the race save binding. Three race selection tests and 58 ordinary mod unit tests passed."
+  ],
+  "limitations": [
+    "Mixed desktop profiles currently accept only stock jobs, stock items and built-in menu labels alongside draft race data and referenced class art. Other overlapping asset families, expanded clan saves, public API and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

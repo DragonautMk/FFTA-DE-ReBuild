@@ -75,7 +75,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub const USAGE: &str =
-    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build <dataset> <folder>... <pack> | check <dataset> <folder>... | check-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... | build-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... <pack> | schemas <dataset> <mod folder> | inspect <pack>";
+    "recomp assets export <dataset> <folder> | hd-template <dataset> <folder> | build [--rom <EUR ROM>] <dataset> <folder>... <pack> | check [--rom <EUR ROM>] <dataset> <folder>... | check-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... | build-race-probe <EUR ROM> [--dataset <dataset>] <mod folder>... <pack> | schemas <dataset> <mod folder> | inspect <pack>";
 /// "Magic Trophy", in the numbers shared by all items.
 const FIRST_MISSION_ITEM: usize = 395;
 
@@ -844,23 +844,33 @@ pub fn build(
     owners: &new_characters::Owners,
     link: &new_characters::Link,
 ) -> Result<Vec<u8>, Vec<String>> {
-    let mut extension = Extension::default();
+    let segments = build_segments(dataset, edits, owners, link, &mut Extension::default())?;
+    asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
+}
+
+pub(super) fn build_segments(
+    dataset: &Dataset,
+    edits: &FolderEdits,
+    owners: &new_characters::Owners,
+    link: &new_characters::Link,
+    extension: &mut Extension,
+) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
     use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
     use gba_core::rom_data::{battle_assets::PagedOpponent, metadata14::{PagedCharacter, PagedCharacters}};
     let slots = &link.fixed;
     let mut clan_segments = match edits.clan_capacity {
         Some(CLAN_CAPACITY) if !link.paged_names.is_empty() =>
-            clan_roster_assets::build_paged_twenty_seven(&hex(&dataset.rom_sha256), &mut extension),
-        Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), &mut extension),
-        Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), &mut extension),
+            clan_roster_assets::build_paged_twenty_seven(&hex(&dataset.rom_sha256), extension),
+        Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), extension),
+        Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), extension),
         Some(capacity) => Err(format!("Unsupported clan capacity {capacity}")),
         None if !link.paged_names.is_empty() => gba_core::rom_data::clan_save_assets::build_paged_stock(
-            &hex(&dataset.rom_sha256), &mut extension,
+            &hex(&dataset.rom_sha256), extension,
         ),
         None => Ok(Vec::new()),
     }.map_err(|error| vec![error])?;
     if let Some(capacity) = edits.clan_capacity {
-        clan_segments.extend(clan_roster_assets::build_party_counter(&hex(&dataset.rom_sha256), capacity, &mut extension)
+        clan_segments.extend(clan_roster_assets::build_party_counter(&hex(&dataset.rom_sha256), capacity, extension)
             .map_err(|error| vec![error])?);
     }
     let people = &dataset.records[3];
@@ -975,16 +985,16 @@ pub fn build(
         // Without its letters, a text would only repeat the same mistakes.
         letters.and_then(|letters| {
             let (text, more) = with_new_lines(dataset, edits, link)?;
-            dataset.sources().build_more(&text, &more, &edits.languages, &letters, &mut extension)
+            dataset.sources().build_more(&text, &more, &edits.languages, &letters, extension)
         }),
         item_assets::build(&dataset.items, &edits.items, |id| dataset.item_name(id)),
         palette_assets::build(&dataset.palettes, &edits.palettes),
-        dataset.portraits.build_with_additions(&edits.portrait_images, &edits.portraits, &added_portraits, &mut extension),
-        clan_roster_assets::build_party_images(&hex(&dataset.rom_sha256), &party_images, &mut extension)
+        dataset.portraits.build_with_additions(&edits.portrait_images, &edits.portraits, &added_portraits, extension),
+        clan_roster_assets::build_party_images(&hex(&dataset.rom_sha256), &party_images, extension)
             .map_err(|error| vec![error]),
     ];
     if !edits.languages.is_empty() {
-        parts.push(language_chooser(dataset, edits, &mut extension));
+        parts.push(language_chooser(dataset, edits, extension));
     }
     for icons in &dataset.icons {
         let (pictures, details) = (edits.icon_pictures.get(&icons.folder), icons.set.details.and_then(|(file, _)| edits.icons.get(file)));
@@ -993,7 +1003,7 @@ pub fn build(
             if icons.set == &icon_assets::ITEMS {
                 pictures.retain(|id, _| !new_item_assets::NUMBERS.contains(id));
             }
-            parts.push(icons.build(&pictures, &details, &mut extension));
+            parts.push(icons.build(&pictures, &details, extension));
         }
     }
     for (file, bytes) in &edits.visual_effects {
@@ -1004,16 +1014,16 @@ pub fn build(
     }
     if !edits.interface.is_empty() {
         let interface = dataset.interface().map_err(|e| vec![e])?;
-        parts.push(interface.build(&edits.interface, &mut extension));
+        parts.push(interface.build(&edits.interface, extension));
     }
     if !edits.sprite_sheets.is_empty() || !edits.sprites.sprites.is_empty() || !edits.animations.is_empty() {
         let sprites = dataset.sprites().map_err(|e| vec![e])?;
-        parts.push(sprites.build(&edits.sprite_sheets, &edits.sprites, &edits.animations, &mut extension));
+        parts.push(sprites.build(&edits.sprite_sheets, &edits.sprites, &edits.animations, extension));
     }
     if !added_sprites.is_empty() {
         let sprites = dataset.sprites().map_err(|error| vec![error])?;
-        parts.push(sprites.build_additions(&added_sprites, &mut extension).map_err(|error| vec![error]));
-        parts.push(clan_roster_assets::build_named_sprite_previews(&mut extension).map_err(|error| vec![error]));
+        parts.push(sprites.build_additions(&added_sprites, extension).map_err(|error| vec![error]));
+        parts.push(clan_roster_assets::build_named_sprite_previews(extension).map_err(|error| vec![error]));
     }
     if !edits.events.is_empty() {
         let events = dataset.events().map_err(|e| vec![e])?;
@@ -1023,12 +1033,12 @@ pub fn build(
             .collect();
         let mut segments = Vec::new();
         if !logical.is_empty() {
-            paged_table = Some(build_paged_table(&mut extension, &mut segments)?);
+            paged_table = Some(build_paged_table(extension, &mut segments)?);
         }
         parts.push(Ok(segments));
         parts.push(events.build_with_paged_speakers(
             &edits.events, |table| dataset.sources().line_count(&edits.text, table),
-            &mut extension, &hex(&dataset.rom_sha256), &speakers,
+            extension, &hex(&dataset.rom_sha256), &speakers,
             paged_table.as_ref().map(|table| (table, &logical)),
         ));
     }
@@ -1058,7 +1068,7 @@ pub fn build(
         }
     };
     if edits.new_game != NewGame::default() {
-        parts.push(new_game_assets::build(&edits.new_game, &edits.new_items.numbers(), &mut extension));
+        parts.push(new_game_assets::build(&edits.new_game, &edits.new_items.numbers(), extension));
     }
     if edits.equipment != Equipment::default() {
         parts.push(dataset.equipment().map_err(|e| vec![e]).and_then(|masks| equipment_assets::build(&masks, &edits.equipment)));
@@ -1068,31 +1078,31 @@ pub fn build(
             Some(Value::Number(row)) => JOBS.changes(&dataset.records[0], id, "job_requirement", *row),
             _ => false,
         };
-        let build = |table: Metadata4| job_requirement_assets::build(&table, &dataset.records[0], &edits.requirements, taken, &mut extension);
+        let build = |table: Metadata4| job_requirement_assets::build(&table, &dataset.records[0], &edits.requirements, taken, extension);
         parts.push(dataset.requirements().map_err(|e| vec![e]).and_then(build));
     }
     if edits.rules != Rules::default() {
-        parts.push(rule_assets::build(&edits.rules, &mut extension));
+        parts.push(rule_assets::build(&edits.rules, extension));
     }
     if edits.random_items != RandomItems::default() {
-        parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items, &mut extension)));
+        parts.push(dataset.random_items().map_err(|e| vec![e]).and_then(|table| table.build(&edits.random_items, extension)));
     }
     if edits.world_map != WorldMap::default() {
-        parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry), &mut extension)));
+        parts.push(dataset.world_map().map_err(|e| vec![e]).and_then(|tables| tables.build(&edits.world_map, |entry| dataset.region_name(entry), extension)));
     }
     if !edits.world_map.places.is_empty() || !edits.world_map.roads.is_empty() {
         let map = &edits.world_map;
-        parts.push(dataset.world_routes().map_err(|e| vec![e]).and_then(|routes| routes.build(&map.places, &map.roads, &mut extension)));
+        parts.push(dataset.world_routes().map_err(|e| vec![e]).and_then(|routes| routes.build(&map.places, &map.roads, extension)));
     }
     if !edits.world_images.is_empty() || !edits.world_map.palettes.is_empty() {
         let pictures = dataset.world_pictures().map_err(|e| vec![e])?;
-        parts.push(pictures.build(&edits.world_images, &edits.world_map.palettes, &mut extension));
+        parts.push(pictures.build(&edits.world_images, &edits.world_map.palettes, extension));
     }
     if edits.recruits != Recruits::default() {
         let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
         let recruits = dataset.recruits().map_err(|e| vec![e])
             .and_then(|table| table.build_with_paged_characters(
-                &names, &edits.recruits, &battle_characters, &paged_opponents, Some(&mut extension),
+                &names, &edits.recruits, &battle_characters, &paged_opponents, Some(extension),
             ))
             .and_then(|mut recruits| {
                 let ids: Vec<_> = edits.recruits.authored_references()
@@ -1101,15 +1111,15 @@ pub fn build(
                 if !recruits.candidates.is_empty() {
                     let mut segments = Vec::new();
                     if paged_table.is_none() {
-                        paged_table = Some(build_paged_table(&mut extension, &mut segments)?);
+                        paged_table = Some(build_paged_table(extension, &mut segments)?);
                     }
                     segments.extend(recruit_assets::build_paged_dispatch(
-                        gba_core::ffta_rom::EUROPE_SHA256, &ids, capacity, &recruits, paged_table.as_ref().unwrap(), &mut extension,
+                        gba_core::ffta_rom::EUROPE_SHA256, &ids, capacity, &recruits, paged_table.as_ref().unwrap(), extension,
                     ).map_err(|error| vec![error])?);
                     recruits.segments.extend(segments);
                 } else if !ids.is_empty() {
                     recruits.segments.extend(recruit_assets::build_authored_dispatch_with_loadouts(
-                        &hex(&dataset.rom_sha256), &ids, capacity, &recruits.loadouts, &mut extension,
+                        &hex(&dataset.rom_sha256), &ids, capacity, &recruits.loadouts, extension,
                     ).map_err(|error| vec![error])?);
                 }
                 Ok(recruits.segments)
@@ -1118,31 +1128,31 @@ pub fn build(
     }
     if !edits.audio.is_empty() {
         let audio = dataset.audio().map_err(|e| vec![e])?;
-        parts.push(audio.build(&edits.audio, &mut extension));
+        parts.push(audio.build(&edits.audio, extension));
     }
     // Reading the maps takes time, so only for who needs them.
     if !(edits.map_layers.is_empty() && edits.map_moving.is_empty() && edits.map_motions.is_empty() && edits.map_palettes.is_empty()) {
         let pictures = dataset.map_pictures().map_err(|e| vec![e])?;
-        parts.push(pictures.build(&edits.map_layers, &edits.map_moving, &edits.map_motions, &edits.map_palettes, &mut extension));
+        parts.push(pictures.build(&edits.map_layers, &edits.map_moving, &edits.map_motions, &edits.map_palettes, extension));
     }
     if !edits.maps.is_empty() || !edits.battles.is_empty() {
         let maps = dataset.maps().map_err(|e| vec![e])?;
         match maps.edit(&edits.maps) {
             Ok(ground) => {
-                parts.push(maps.build(&ground, &mut extension));
+                parts.push(maps.build(&ground, extension));
                 let names = Names { original, edited: edited.as_ref().unwrap_or(original) };
                 if link.paged_names.is_empty() {
-                    parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, &mut extension));
+                    parts.push(dataset.battles.build(&names, &ground, &edits.battles, &battle_characters, extension));
                 } else {
                     let compiled = dataset.battles.build_with_paged_characters(
-                        &names, &ground, &edits.battles, &battle_characters, &paged_opponents, &mut extension,
+                        &names, &ground, &edits.battles, &battle_characters, &paged_opponents, extension,
                     )?;
                     let mut segments = compiled.segments;
                     let table = match paged_table.take() {
                         Some(table) => table,
-                        None => build_paged_table(&mut extension, &mut segments)?,
+                        None => build_paged_table(extension, &mut segments)?,
                     };
-                    table.build_encounter_dispatch(&compiled.descriptors, &mut extension, &mut segments)
+                    table.build_encounter_dispatch(&compiled.descriptors, extension, &mut segments)
                         .map_err(|error| vec![error])?;
                     parts.push(Ok(segments));
                 }
@@ -1171,7 +1181,7 @@ pub fn build(
             .map(|(id, (row, _))| (id as u8, row.try_into().unwrap()));
         let rows = new_rows.into_iter().chain(rows).collect();
         parts.push(dataset.characters.build_relocated(
-            gba_core::ffta_rom::EUROPE_SHA256, &rows, &mut extension,
+            gba_core::ffta_rom::EUROPE_SHA256, &rows, extension,
         ).map_err(|error| vec![error]));
     }
     parts.push(unknown_items(edits));
@@ -1199,10 +1209,10 @@ pub fn build(
             abilities: dataset.records[1].clone(),
             rows: rows.records.iter().flat_map(|row| row.bytes()).collect(),
         };
-        segments.extend(edits.new_items.build(&dataset.items, places, &abilities, icons, &pictures, &segments, &mut extension)?);
+        segments.extend(edits.new_items.build(&dataset.items, places, &abilities, icons, &pictures, &segments, extension)?);
     }
     segments.extend(clan_segments);
-    asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
+    Ok(segments)
 }
 
 /// Add names for characters and names and descriptions for items at the end of their tables.
@@ -1401,9 +1411,12 @@ pub fn attach(
         let (pack, report) = match entry.as_ref().and_then(|entry| entry.load()) {
             Some(found) => found,
             None => {
-                let result = match dataset {
-                    Some(directory) => mods::compile(&Dataset::open(directory)?, mods)?,
-                    None => compile_for(&machine.bus.rom, mods, paths, status)?,
+                let result = match mods::compile_race_for_play(&mods, &machine.bus.rom, dataset, status)? {
+                    Some(race) => race,
+                    None => match dataset {
+                        Some(directory) => mods::compile(&Dataset::open(directory)?, mods)?,
+                        None => compile_for(&machine.bus.rom, mods, paths, status)?,
+                    },
                 };
                 let mut report = result.report();
                 let warnings: usize = result.warnings.iter().map(|(_, warnings)| warnings.len()).sum();
@@ -1470,12 +1483,51 @@ pub fn report_usage(machine: &gba_core::Machine) {
     }
 }
 
-fn compile(dataset: &str, folders: &[&str]) -> Result<mods::Compiled, String> {
+fn author_assets(command: &str, args: &[&str]) -> Result<(), String> {
+    let (rom, args) = match args {
+        ["--rom", path, rest @ ..] => (Some(read(Path::new(path))?), rest),
+        _ => (None, args),
+    };
+    let (dataset, paths) = args.split_first().ok_or_else(|| format!("usage: {USAGE}"))?;
+    let (folders, output) = if command == "build" {
+        let (output, folders) = paths.split_last().ok_or_else(|| format!("usage: {USAGE}"))?;
+        (folders, Some(*output))
+    } else {
+        (paths, None)
+    };
+    if folders.is_empty() {
+        return Err(format!("usage: {USAGE}"));
+    }
     let folders: Vec<PathBuf> = folders.iter().map(PathBuf::from).collect();
     if let Some(file) = folders.iter().find(|path| !path.is_dir()) {
         return Err(format!("{} is not a folder", file.display()));
     }
-    mods::compile(&Dataset::open(Path::new(dataset))?, mods::resolve(&folders)?)
+    let dataset = Dataset::open(Path::new(dataset))?;
+    if rom.as_ref().is_some_and(|bytes| hex(&dataset.rom_sha256) != gba_core::ffta_rom::digest(bytes)) {
+        return Err("The supplied ROM does not match the extracted dataset".into());
+    }
+    let selected = mods::resolve(&folders)?;
+    let compile = |selected| mods::compile_for_author(&dataset, selected, rom.as_deref());
+    let result = compile(selected.clone())?;
+    print!("{}{}", result.report(), result.warning_list());
+    if let Some(output) = output {
+        // Written beside the target and renamed, so a failure keeps the last working pack.
+        let temporary = PathBuf::from(format!("{output}.partial"));
+        write(&temporary, &result.pack)?;
+        fs::rename(&temporary, output).map_err(|e| format!("Cannot write {output}: {e}"))?;
+        let pack = AssetPack::decode(&result.pack)?;
+        println!("Built {output}: {} segments, id {}", pack.segments().len(), pack.id());
+    } else {
+        if !result.skipped.is_empty() {
+            return Err(format!("{} mod(s) would be skipped", result.skipped.len()));
+        }
+        let problems = mods::check_options(&selected, compile);
+        if !problems.is_empty() {
+            return Err(format!("{} problem(s) with other choices of the player:\n  {}", problems.len(), problems.join("\n  ")));
+        }
+        println!("No problems found");
+    }
+    Ok(())
 }
 
 pub fn cmd(args: &[String]) -> Result<(), String> {
@@ -1489,29 +1541,7 @@ pub fn cmd(args: &[String]) -> Result<(), String> {
             let (pictures, variants) = crate::hd_template::write_template(&Dataset::open(Path::new(dataset))?, Path::new(folder))?;
             println!("Wrote {pictures} pictures and {variants} in other colors to {folder}; see {folder}/README.md");
         }
-        ["build", dataset, ref folders @ .., output] if !folders.is_empty() => {
-            let result = compile(dataset, folders)?;
-            print!("{}{}", result.report(), result.warning_list());
-            // Written beside the target and renamed, so a failure keeps the last working pack.
-            let temporary = PathBuf::from(format!("{output}.partial"));
-            write(&temporary, &result.pack)?;
-            fs::rename(&temporary, output).map_err(|e| format!("Cannot write {output}: {e}"))?;
-            let pack = AssetPack::decode(&result.pack)?;
-            println!("Built {output}: {} segments, id {}", pack.segments().len(), pack.id());
-        }
-        ["check", dataset, ref folders @ ..] if !folders.is_empty() => {
-            let result = compile(dataset, folders)?;
-            print!("{}{}", result.report(), result.warning_list());
-            if !result.skipped.is_empty() {
-                return Err(format!("{} mod(s) would be skipped", result.skipped.len()));
-            }
-            let folders: Vec<PathBuf> = folders.iter().map(PathBuf::from).collect();
-            let problems = mods::check_options(&Dataset::open(Path::new(dataset))?, &mods::resolve(&folders)?);
-            if !problems.is_empty() {
-                return Err(format!("{} problem(s) with other choices of the player:\n  {}", problems.len(), problems.join("\n  ")));
-            }
-            println!("No problems found");
-        }
+        [command @ ("build" | "check"), ref arguments @ ..] => author_assets(command, arguments)?,
         [command @ ("check-race-probe" | "build-race-probe"), rom, ref arguments @ ..] => {
             let (dataset, paths) = match arguments {
                 [flag, path, tail @ ..] if *flag == "--dataset" =>

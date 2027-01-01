@@ -409,8 +409,18 @@ roster iteration limits.
         checks against the generated table.
   - [x] Build and attach an explicit desktop race pack with its own
         campaign save family.
-  - [ ] Register supported race and job namespaces in the public mod API and
-        activate the compiled profile through normal play.
+  - [x] Attach the selected draft profile from normal desktop mod folders
+        using the same campaign binding as an explicit pack.
+  - [x] Combine stock job, stock item and menu label edits with a race draft
+        using shared extension allocation and the relocated stock job table.
+  - [x] Compose edited stock and authored class prerequisites in one table
+        and exercise both classes through the original eligibility reader.
+  - [x] Combine ordinary and race lesson edits by field and diagnose
+        incompatible assignments, costs and edited item teaching.
+  - [x] Register supported race and job namespaces in Mod API 20 and use
+        the desktop compiler for standard author checks and pack builds.
+  - [ ] Extend the editor schema export and integrate additional asset
+        families with the race compiler.
 - [ ] Implement editing existing races and defining additional races with the
       required jobs, abilities, equipment and presentation. Reject missing or
       incompatible references with actionable diagnostics.

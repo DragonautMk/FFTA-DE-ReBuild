@@ -953,6 +953,7 @@ the format reference together.
 | 17 | [Named EUR portraits with independent palettes](asset_pack.md#add-a-portrait-for-an-authored-character) |
 | 18 | [Named Party images for authored characters](asset_pack.md#add-a-party-image-for-an-authored-character) |
 | 19 | [Independent sprite sheets for authored characters](asset_pack.md#add-an-independent-sprite-sheet) |
+| 20 | [Additional EUR races and classes, and edits to stock race lessons](#additional-eur-races-and-classes) |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -1223,29 +1224,48 @@ list, the restart and the separate save. Windows has not been tested yet.
 Data whose purpose is still unknown is not editable. It is
 [listed with what we know](asset_pack.md#not-exported), and you are welcome to help identify it.
 
-## Check a draft EUR race
+## Additional EUR races and classes
 
-`recomp assets check-race-probe <EUR ROM> <mod folder>...` resolves the
-selected folders and options, then compiles their draft race in memory.
-The command reports the owning keys and creates no playable pack.
-To build a pack for the desktop loader, use
-`recomp assets build-race-probe <EUR ROM> <mod folder>... race.pack`.
-Start the same local EUR ROM with `recomp play <EUR ROM> --assets race.pack`.
-The builder creates a new file and refuses to replace an existing one.
+Declare `api = 20` in `mod.toml` and use the schema `ffta-new-races-1`.
+To play from folders, enable the race mod and its dependencies in
+**System > Mods**, or run `recomp play <EUR ROM> --assets <mod folder>`
+and repeat `--assets` for each dependency.
+Desktop play compiles the selected definitions, including the selected mod
+options. It prepares the EUR dataset when class names or named battle art
+require it. A race mod can share a profile with stock item edits
+(`data/items.json`), stock job and prerequisite edits (`data/jobs.json` and
+`data/job_requirements.json`), ordinary lessons (`data/ability_lists.json`)
+and built-in menu label edits
+(`text/<locale>/strings/menu_labels.json`). Added classes
+derive from their original templates. Edits to those templates' stock jobs
+apply to the stock jobs. Use a separate profile for expanded clans and
+other packed edits.
+
+An ordinary lesson edit and a race edit can change different fields of the
+same stock row. An identical change is shared. If they disagree about the
+ability or AP cost, the compiler reports the race and row. It also reports
+a conflict if a race assignment would change a lesson taught by an item set
+edited in the same profile.
+
+Check the selected mods and their options with
+`recomp assets check --rom <EUR ROM> <dataset> <mod folder>...`.
+Build the same profile that desktop play uses with
+`recomp assets build --rom <EUR ROM> <dataset> <mod folder>... race.pack`.
+Start the matching local ROM with `recomp play <EUR ROM> --assets race.pack`.
+The original probe commands and schema are still accepted for existing drafts.
 Packs that add races route campaign saves under
 `RaceProbeSaves/<ownership fingerprint>/`.
 Renaming the pack or adjusting class data keeps the save path when the
 race and job owners and their slots stay the same.
 
-Draft definitions are outside the public mod API. The pack requires the
-stock clan size. An optional starter adds a generic member when a new
+Race profiles currently use the stock clan size. An optional starter adds a generic member when a new
 campaign is created. An optional recruit can join after a mission.
 
-Put the draft data in `data/new_races.json`:
+Put race definitions in `data/new_races.json`:
 
 ```json
 {
-  "schema": "ffta-new-races-probe-1",
+  "schema": "ffta-new-races-1",
   "races": {
     "0024": { "key": "tern", "data": { "template": 1 } }
   },
@@ -1329,10 +1349,10 @@ and [portrait](asset_pack.md#add-a-portrait-for-an-authored-character) formats.
 Declare `art` as a required mod if it owns the files. Omitted fields use the
 class template.
 
-Pass `--dataset <EUR dataset>` immediately after the ROM path in
-`check-race-probe` or `build-race-probe` when a class refers to a named sprite or portrait.
-The dataset must match the EUR ROM. The compiler checks the sprite actions
-required by the template class.
+Use the dataset that matches the EUR ROM when a class refers to a named sprite
+or portrait. The compiler checks the sprite actions required by the template
+class. For the legacy probe commands, pass the dataset with `--dataset`
+immediately after the ROM path.
 
 Set `party_image` to a qualified key for a 32×40 indexed PNG in
 `graphics/party_images/<mod-id>/`. The image uses the unit's normal
@@ -1348,7 +1368,7 @@ ability row of stock race 1 to 120 AP:
 
 ```json
 {
-  "schema": "ffta-new-races-probe-1",
+  "schema": "ffta-new-races-1",
   "race_edits": {
     "0001": { "key": "human-ap", "data": { "ability_ap": { "0001": 120 } } }
   }

@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const FILE: &str = "data/new_races.json";
 const SCHEMA: &str = "ffta-new-races-probe-1";
+const PUBLIC_SCHEMA: &str = "ffta-new-races-1";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +30,25 @@ struct File {
     race_edits: BTreeMap<String, Definition<RaceEdit>>,
     starter: Option<Starter>,
     recruit: Option<Recruit>,
+}
+
+fn read_definition(bytes: &[u8], manifest: &Manifest, allow_probe: bool) -> Result<File, String> {
+    let file: File = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+    if file.schema == PUBLIC_SCHEMA {
+        namespace_contract(manifest, "authored-race").map_err(|errors| errors.join("\n"))?;
+    } else if file.schema != SCHEMA || !allow_probe {
+        return Err(format!("Expected {PUBLIC_SCHEMA}"));
+    }
+    if file.races.is_empty() && file.jobs.is_empty() && file.race_edits.is_empty()
+        && file.starter.is_none() && file.recruit.is_none()
+    {
+        return Err("Supply a race, job, race edit, starter or recruit definition".into());
+    }
+    Ok(file)
+}
+
+pub(super) fn check_install(bytes: &[u8], manifest: &Manifest) -> Result<(), String> {
+    read_definition(bytes, manifest, false).map(|_| ())
 }
 
 #[derive(Deserialize)]
@@ -122,6 +142,78 @@ fn edit_lessons(
     }).collect()
 }
 
+fn merge_stock_lesson(
+    segments: &mut Vec<Segment>,
+    offset: u32,
+    original: [u8; 8],
+    lesson: [u8; 8],
+    edit: &RaceEdit,
+    race: u8,
+    row: u8,
+    ordinary_teaches: &BTreeSet<(u8, u8)>,
+) -> Result<(), String> {
+    let written: [Option<u8>; 8] = std::array::from_fn(|byte| {
+        let address = offset + byte as u32;
+        segments.iter().find_map(|segment| {
+            let relative = address.checked_sub(segment.offset)? as usize;
+            segment.bytes.get(relative).copied()
+        })
+    });
+    let effective = std::array::from_fn::<_, 8, _>(|byte| written[byte].unwrap_or(original[byte]));
+    let key = format!("{row:04}");
+    let assignment = edit.ability_assignments.contains_key(&key);
+    let cost = edit.ability_ap.contains_key(&key);
+    // The first seven bytes describe the ability as a unit. Comparing only
+    // intersecting byte offsets could produce a mix of two different skills.
+    let conflict = if assignment && written[..7].iter().any(Option::is_some) && effective[..7] != lesson[..7] {
+        Some("ability assignment")
+    } else if cost && written[7].is_some() && effective[7] != lesson[7] {
+        Some("AP cost")
+    } else {
+        None
+    };
+    if let Some(field) = conflict {
+        return Err(format!("{FILE} race {race:04} ability row {key}: {field} conflicts with data/ability_lists.json"));
+    }
+    if assignment && effective[..6] != lesson[..6] {
+        if ordinary_teaches.contains(&(race, row)) {
+            return Err(format!("{FILE} race {race:04} ability row {key}: assignment changes a lesson taught by an edited item set in data/ability_lists.json"));
+        }
+        segments.push(Segment { offset, bytes: lesson[..6].to_vec() });
+    }
+    if cost && effective[7] != lesson[7] {
+        segments.push(Segment { offset: offset + 7, bytes: vec![lesson[7]] });
+    }
+    Ok(())
+}
+
+fn ordinary_taught_rows(rom: &[u8], segments: &[Segment]) -> BTreeSet<(u8, u8)> {
+    use gba_core::rom_data::item_links::{SOURCE_OFFSET, RECORD_BYTES, RECORD_COUNT};
+    let start = SOURCE_OFFSET as usize;
+    let original = &rom[start..start + RECORD_BYTES * RECORD_COUNT];
+    let mut links = original.to_vec();
+    for segment in segments {
+        let start = segment.offset.max(SOURCE_OFFSET);
+        let stop = (segment.offset + segment.bytes.len() as u32)
+            .min(SOURCE_OFFSET + original.len() as u32);
+        if start < stop {
+            let source = (start - segment.offset) as usize;
+            let length = (stop - start) as usize;
+            links[(start - SOURCE_OFFSET) as usize..(stop - SOURCE_OFFSET) as usize]
+                .copy_from_slice(&segment.bytes[source..source + length]);
+        }
+    }
+    links.chunks_exact(RECORD_BYTES).zip(original.chunks_exact(RECORD_BYTES))
+        .filter(|(edited, stock)| *edited != *stock)
+        .flat_map(|(edited, _)| edited[2..].chunks_exact(2).take(usize::from(edited[0])))
+        .filter(|pair| usize::from(pair[0]) < metadata52::RECORD_COUNT)
+        .map(|pair| {
+            let record = metadata52::SOURCE_OFFSET as usize + usize::from(pair[0]) * metadata52::RECORD_BYTES;
+            (rom[record + 4], pair[1])
+        })
+        .collect()
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Job {
@@ -207,6 +299,7 @@ fn id(key: &str, range: std::ops::RangeInclusive<u8>, kind: &str) -> Result<u8, 
 }
 
 struct Profile {
+    shared_edits: bool,
     races: BTreeMap<u8, Claim<Race>>,
     race_edits: BTreeMap<u8, Claim<RaceEdit>>,
     art: FolderEdits,
@@ -275,6 +368,10 @@ fn load_job_art(
 
 impl Profile {
     fn resolve(mods: &Resolved) -> Result<Self, String> {
+        Self::resolve_profile(mods, false)
+    }
+
+    fn resolve_profile(mods: &Resolved, desktop: bool) -> Result<Self, String> {
         if !mods.skipped.is_empty() {
             return Err(format!(
                 "Some mods could not be selected: {}",
@@ -285,10 +382,7 @@ impl Profile {
                     .join("; ")
             ));
         }
-        if mods
-            .winners
-            .keys()
-            .any(|place| place.split(' ').next() == Some(FILE))
+        if mods.winners.keys().any(|place| place.split(' ').next() == Some(FILE))
         {
             return Err(format!(
                 "{FILE}: use an explicit owner override for each slot"
@@ -302,6 +396,7 @@ impl Profile {
         let mut jobs = BTreeMap::new();
         let mut job_races = BTreeMap::new();
         let mut scopes = BTreeMap::new();
+        let mut shared_edits = false;
         let mut contents = Vec::with_capacity(mods.layers.len());
         let mut starter: Option<(usize, Starter)> = None;
         let mut recruit: Option<(usize, Recruit)> = None;
@@ -309,9 +404,20 @@ impl Profile {
             let files = layer
                 .read()
                 .map_err(|errors| format!("{}: {}", layer.title(), errors.join("\n")))?;
+            if desktop {
+                if layer.manifest.clan_capacity.is_some() {
+                    return Err(format!("{}: the draft race profile requires the stock clan capacity", layer.title()));
+                }
+                if layer.manifest.claims.is_some() || layer.manifest.requires_assets.is_some() {
+                    return Err(format!("{}: fixed asset claims and requirements cannot be used with the draft race profile", layer.title()));
+                }
+                if let Some(name) = files.keys().find(|name| **name != FILE && !job_art_file(name) && !shared_file(name)) {
+                    return Err(format!("{}: {name} cannot be compiled with the draft race profile", layer.title()));
+                }
+                shared_edits |= files.keys().any(|name| shared_file(name));
+            }
             let art_files = files.iter().filter(|(name, _)| {
-                [NEW_SPRITES_FOLDER, NEW_PORTRAITS_FOLDER, PARTY_IMAGES_FOLDER]
-                    .iter().any(|folder| name.starts_with(folder))
+                job_art_file(name)
             }).map(|(name, bytes)| (name.clone(), bytes.clone())).collect();
             contents.push(art_files);
             let Some(bytes) = files.get(FILE) else {
@@ -319,21 +425,13 @@ impl Profile {
             };
             let mut resolve_layer = || -> Result<(), String> {
                 let File {
-                    schema,
+                    schema: _,
                     races: new_races,
                     jobs: new_jobs,
                     race_edits: new_edits,
                     starter: new_starter,
                     recruit: new_recruit,
-                } = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
-                if schema != SCHEMA
-                    || new_races.is_empty() && new_jobs.is_empty() && new_edits.is_empty()
-                        && new_starter.is_none() && new_recruit.is_none()
-                {
-                    return Err(format!(
-                        "Expected {SCHEMA} with a race, job, race edit, starter or recruit definition"
-                    ));
-                }
+                } = read_definition(bytes, &layer.manifest, true)?;
                 for (key, entry) in new_races {
                     let slot = id(&key, race_id..=race_assets::LAST_ADDED_RACE, "race")?;
                     let template = entry.data.template;
@@ -481,6 +579,7 @@ impl Profile {
             Ok::<_, String>((recruit, slot))
         }).transpose()?;
         Ok(Self {
+            shared_edits,
             races,
             race_edits,
             art: load_job_art(mods, &contents, &scopes, &jobs)?,
@@ -544,12 +643,25 @@ impl Profile {
     }
 
     fn build_with_dataset(&self, rom: &[u8], dataset: Option<&Dataset>) -> Result<Vec<u8>, String> {
-        let banks = conditional_descriptor_banks::Catalog::from_rom(rom)?.decoded;
         let digest = ffta_rom::EUROPE_SHA256.as_bytes();
-        let hash = std::array::from_fn(|i| {
+        let rom_hash = std::array::from_fn(|i| {
             u8::from_str_radix(std::str::from_utf8(&digest[i * 2..i * 2 + 2]).unwrap(), 16).unwrap()
         });
         let mut segments = Vec::new();
+        let owners = self.append_parts(rom, &rom_hash, dataset, &mut Extension::default(), &mut segments)?;
+        encode_profile(rom_hash, segments, owners.as_ref())
+    }
+
+    fn append_parts(
+        &self,
+        rom: &[u8],
+        rom_hash: &[u8; 32],
+        dataset: Option<&Dataset>,
+        extension: &mut Extension,
+        segments: &mut Vec<Segment>,
+    ) -> Result<Option<race_assets::RaceOwners>, String> {
+        let banks = conditional_descriptor_banks::Catalog::from_rom(rom)?.decoded;
+        let ordinary_teaches = ordinary_taught_rows(rom, segments);
         for (&race, edit) in &self.race_edits {
             let bank = &banks.banks[usize::from(race - 1)];
             for (row, lesson) in edit_lessons(
@@ -557,28 +669,21 @@ impl Profile {
             )? {
                 let offset = bank.source_offset + u32::from(row) * 8;
                 let original = bank.records[usize::from(row)].bytes();
-                let bytes = lesson.bytes();
-                if original[..6] != bytes[..6] {
-                    segments.push(Segment { offset, bytes: bytes[..6].to_vec() });
-                }
-                if original[7] != bytes[7] {
-                    segments.push(Segment { offset: offset + 7, bytes: vec![bytes[7]] });
-                }
+                merge_stock_lesson(segments, offset, original, lesson.bytes(), &edit.data, race, row, &ordinary_teaches)?;
             }
         }
         // Stock lesson edits add no persistent IDs or discovery data.
         if self.races.is_empty() {
-            return asset_pack::encode(hash, [0; 32], segments);
+            return Ok(None);
         }
 
         let owners = self.owners()?;
-        let mut extension = Extension::default();
-        let names = self.build_job_names(dataset, &mut extension, &mut segments)?;
+        let names = self.build_job_names(dataset, extension, segments)?;
         let graphics = if self.art.new_sprite_sheets.is_empty() && self.art.new_portraits.is_empty() {
             assets::RaceArt::default()
         } else {
             let dataset = dataset.ok_or("Added class art requires --dataset with an authenticated EUR dataset")?;
-            if dataset.rom_sha256 != hash {
+            if &dataset.rom_sha256 != rom_hash {
                 return Err("The EUR race pack and graphics dataset must use the same ROM".into());
             }
             let mut sprite_jobs = BTreeMap::<&str, BTreeSet<u8>>::new();
@@ -587,7 +692,7 @@ impl Profile {
                     sprite_jobs.entry(name.as_str()).or_default().insert(entry.data.template);
                 }
             }
-            assets::build_race_art(dataset, &self.art, &sprite_jobs, &mut extension, &mut segments)?
+            assets::build_race_art(dataset, &self.art, &sprite_jobs, extension, segments)?
         };
         let mut party_images = BTreeMap::new();
         for (&slot, entry) in &self.jobs {
@@ -598,7 +703,7 @@ impl Profile {
             }
         }
         segments.extend(gba_core::rom_data::clan_roster_assets::build_job_party_images(
-            ffta_rom::EUROPE_SHA256, &party_images, &mut extension,
+            ffta_rom::EUROPE_SHA256, &party_images, extension,
         )?);
         let original_jobs = metadata52::Catalog::from_rom(rom)?.decoded;
         let templates: BTreeMap<_, _> = self.races.iter()
@@ -658,49 +763,176 @@ impl Profile {
             }
         }
         let requirements: Vec<_> = self.requirements.values().cloned().collect();
-        segments.extend(job_requirement_assets::append_race_requirements(
+        job_requirement_assets::merge_race_requirements(
             rom,
             &requirements,
             &mut jobs,
-            &mut extension,
-        )?);
-        segments.extend(race_assets::build_owned_races_probe(
+            segments,
+            extension,
+        )?;
+        let race_segments = race_assets::build_owned_races_with_stock_edits(
             rom,
             &rows,
             &jobs,
             &owners,
-            &mut extension,
-        )?);
+            segments,
+            extension,
+        )?;
+        segments.extend(race_segments);
         segments.extend(race_assets::build_result_dialogue(
             rom,
             &templates,
-            &mut extension,
+            extension,
         )?);
         let loadout = |place, job, equipment, abilities: &[u8]| {
-            race_assets::UnitLoadout::new(rom, equipment, abilities, rows[&self.job_races[&job]])
+            race_assets::UnitLoadout::with_stock_edits(rom, segments, equipment, abilities, rows[&self.job_races[&job]])
                 .map_err(|error| format!("{FILE} {place}: {error}"))
         };
-        if let Some((starter, job)) = &self.starter {
-            let payload = loadout("starter", *job, starter.equipment, &starter.abilities)?;
+        let starter_loadout = self.starter.as_ref().map(|(starter, job)| {
+            loadout("starter", *job, starter.equipment, &starter.abilities)
+        }).transpose()?;
+        let recruit_loadout = self.recruit.as_ref().map(|(recruit, job)| {
+            loadout("recruit", *job, recruit.equipment, &recruit.abilities)
+        }).transpose()?;
+        if let Some(((starter, job), payload)) = self.starter.as_ref().zip(starter_loadout) {
             segments.extend(race_assets::build_starter_probe(
                 rom,
                 *job,
                 starter.level,
                 &payload,
-                &mut extension,
+                extension,
             )?);
         }
-        if let Some((recruit, job)) = &self.recruit {
-            let payload = loadout("recruit", *job, recruit.equipment, &recruit.abilities)?;
+        if let Some(((recruit, job), payload)) = self.recruit.as_ref().zip(recruit_loadout) {
             segments.extend(recruit_assets::build_race_candidate(
-                rom, &recruit.list, recruit.candidate, *job, &payload, &mut extension,
+                rom, &recruit.list, recruit.candidate, *job, &payload, extension,
             ).map_err(|error| format!("{FILE} {error}"))?);
         }
-        asset_pack::encode_race_probe(hash, segments, &owners)
+        Ok(Some(owners))
     }
 }
 
-/// Compile in memory so experimental packs never go through the public runtime loader.
+fn job_art_file(name: &str) -> bool {
+    [NEW_SPRITES_FOLDER, NEW_PORTRAITS_FOLDER, PARTY_IMAGES_FOLDER]
+        .iter().any(|folder| name.starts_with(folder))
+}
+
+pub(super) fn shared_file(name: &str) -> bool {
+    matches!(name, "data/items.json" | "data/jobs.json" | "data/job_requirements.json" | "data/ability_lists.json")
+        || name.strip_prefix("text/").and_then(|path| path.split_once('/')).is_some_and(|(locale, file)| {
+            text_assets::LOCALES.contains(&locale) && file == "strings/menu_labels.json"
+        })
+}
+
+fn encode_profile(
+    rom_hash: [u8; 32],
+    segments: Vec<Segment>,
+    owners: Option<&race_assets::RaceOwners>,
+) -> Result<Vec<u8>, String> {
+    match owners {
+        Some(owners) => asset_pack::encode_race_probe(rom_hash, segments, owners),
+        None => asset_pack::encode(rom_hash, [0; 32], segments),
+    }
+}
+
+/// Compile the selected draft through the same desktop path as other folders.
+pub(super) fn selected(mods: &Resolved) -> bool {
+    mods.layers.iter().any(|layer| {
+        super::mod_options::folders(&layer.folder, &layer.manifest.options, &layer.chosen)
+            .iter().any(|folder| folder.join(FILE).is_file())
+    })
+}
+
+pub(crate) fn compile_for_play(
+    mods: &Resolved,
+    rom: &[u8],
+    dataset: Option<&std::path::Path>,
+    status: bool,
+) -> Result<Option<super::Compiled>, String> {
+    if !selected(mods) {
+        return Ok(None);
+    }
+    if ffta_rom::version(rom) != Some(ffta_rom::Version::Europe) {
+        return Err("The draft race profile requires the exact European ROM".into());
+    }
+    let profile = Profile::resolve_profile(mods, true)?;
+    let needs_dataset = profile.shared_edits || !profile.art.new_sprite_sheets.is_empty()
+        || !profile.art.new_portraits.is_empty()
+        || profile.jobs.values().any(|entry| entry.data.name.is_some());
+    let dataset = if needs_dataset {
+        Some(match dataset {
+            Some(directory) => Dataset::open(directory)?,
+            None => crate::rom_data::published_directory(rom)
+                .and_then(|directory| Dataset::open(&directory))
+                .or_else(|_| {
+                    let prepared = crate::rom_data::prepare_startup(rom, status)?;
+                    Dataset::open(prepared.directory())
+                })?,
+        })
+    } else {
+        None
+    };
+    profile.compile_selected(mods, rom, dataset.as_ref()).map(Some)
+}
+
+pub(super) fn compile_for_author(
+    mods: &Resolved,
+    rom: &[u8],
+    dataset: &Dataset,
+) -> Result<super::Compiled, String> {
+    Profile::resolve_profile(mods, true)?.compile_selected(mods, rom, Some(dataset))
+}
+
+impl Profile {
+    fn compile_selected(
+        &self,
+        mods: &Resolved,
+        rom: &[u8],
+        dataset: Option<&Dataset>,
+    ) -> Result<super::Compiled, String> {
+        if let Some(dataset) = dataset.filter(|_| self.shared_edits) {
+            if assets::hex(&dataset.rom_sha256) != ffta_rom::EUROPE_SHA256 {
+                return Err("The EUR race profile and the stock edits dataset must use the same ROM".into());
+            }
+            let mut extension = Extension::default();
+            let mut result = super::compile_with_extension(dataset, mods.clone(), &mut extension, true)?;
+            if !result.skipped.is_empty() {
+                return Err(result.report());
+            }
+            let ordinary = AssetPack::decode(&result.pack)?;
+            let mut segments: Vec<_> = ordinary.segments().map(|(offset, bytes)| Segment {
+                offset,
+                bytes: bytes.to_vec(),
+            }).collect();
+            let owners = self.append_parts(rom, &dataset.rom_sha256, Some(dataset), &mut extension, &mut segments)?;
+            result.pack = encode_profile(dataset.rom_sha256, segments, owners.as_ref())?;
+            result.names.extend(self.report_names());
+            return Ok(result);
+        }
+        let pack = self.build_with_dataset(rom, dataset)?;
+        Ok(super::Compiled {
+            pack,
+            used: mods.layers.iter().map(|layer| layer.title()).collect(),
+            names: self.report_names(),
+            ..Default::default()
+        })
+    }
+
+    fn report_names(&self) -> Vec<String> {
+        let races = self.races.iter().map(|(slot, entry)| {
+            format!("{}: race {} = {slot:04}", entry.owner.mod_id, entry.owner.key)
+        });
+        let edits = self.race_edits.iter().map(|(slot, entry)| {
+            format!("{}: stock race {} = {slot:04}", entry.owner.mod_id, entry.owner.key)
+        });
+        let jobs = self.jobs.iter().map(|(slot, entry)| {
+            format!("{}: job {} = {slot:04}", entry.owner.mod_id, entry.owner.key)
+        });
+        races.chain(edits).chain(jobs).collect()
+    }
+}
+
+/// Compile in memory for the experimental authoring command.
 pub(super) fn check(mods: &Resolved, rom: &[u8], dataset: Option<&Dataset>) -> Result<String, String> {
     let profile = Profile::resolve(mods)?;
     let pack = AssetPack::decode(&profile.build_with_dataset(rom, dataset)?)?;

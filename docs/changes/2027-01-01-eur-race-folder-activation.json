@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-folder-activation",
+  "title": "Load draft EUR races from desktop mod folders",
+  "kind": "added",
+  "platforms": [
+    "Desktop frontend"
+  ],
+  "changes": [
+    "Compile a selected race draft from the ordinary desktop folder attachment path and keep the explicit pack’s existing campaign ownership binding."
+  ],
+  "validation": [
+    "Managed char3-folder-activation-53sp1h4e passed. Direct folders and the enabled mod collection produced the same pack and save binding as the explicit pack. A disabled mod stayed excluded, a mixed job edit was refused, and a dataset-backed name edit preserved the binding. Three dependency and selection tests passed."
+  ],
+  "limitations": [
+    "Folder activation is experimental and accepts race data and referenced class art on a stock-size EUR clan profile. General packed edits, expanded clan saves and public authoring API integration remain open. Linux attachment tests ran without a desktop window. Native Windows remains unverified."
+  ],
+  "files": [
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

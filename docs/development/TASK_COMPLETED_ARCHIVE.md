@@ -32797,3 +32797,33 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: desktop play queues AP unlocks and renders a notice with the added class name.
 - Evidence: char3-job-unlock-notice-gw20woln PASS. [Change record](../changes/2027-01-01-eur-added-job-unlock-notices.json).
 - Scope: EUR desktop draft, separately verified event and notice paths on Linux. Windowed end-to-end and native Windows remain unverified.
+
+### CHAR-3-DESKTOP-FOLDERS
+
+- Outcome: desktop folder attachment compiles selected EUR race drafts and keeps the explicit pack's campaign binding.
+- Evidence: char3-folder-activation-53sp1h4e PASS. [Change record](../changes/2027-01-01-eur-race-folder-activation.json).
+- Scope: isolated draft and class art activated through the desktop attachment entry point. General compiler integration and native Windows remain open.
+
+### CHAR-3-STOCK-MOD-COMPOSITION
+
+- Outcome: desktop race folders coexist with stock job, item and built-in menu label edits using a shared extension allocator.
+- Evidence: char3-folder-activation-6ar5fsws PASS. [Change record](../changes/2027-01-01-eur-race-stock-mod-composition.json).
+- Scope: selected stock families in the EUR draft. Other asset merges and expanded saves remain under CHAR-3.
+
+### CHAR-3-STOCK-REQUIREMENTS
+
+- Outcome: one relocated prerequisite table preserves ordinary stock edits and added class requirements.
+- Evidence: char3-folder-activation-73mygwje PASS. [Change record](../changes/2027-01-01-eur-race-stock-requirements.json).
+- Scope: both original table pointers and mastery eligibility on the EUR interpreter.
+
+### CHAR-3-STOCK-LESSONS
+
+- Outcome: ordinary and draft stock lesson edits coexist when they agree or touch different fields, with actionable diagnostics for conflicts.
+- Evidence: char3-mixed-ability-lists-lctrl7e4 PASS. [Change record](../changes/2027-01-01-eur-race-stock-lesson-composition.json).
+- Scope: original EUR descriptor reads and desktop profile checks. New ability identities remain under CHAR-3.
+
+### CHAR-3-PUBLIC-AUTHOR-API
+
+- Outcome: Mod API 20 describes race and class ownership. Standard author check/build and install accept the public EUR schema.
+- Evidence: char3-public-race-api-dzp415q9 PASS. [Change record](../changes/2027-01-01-eur-race-mod-api-20.json).
+- Scope: current EUR stock-size profile. Editor schema export, Windows and expanded saves remain under CHAR-3.

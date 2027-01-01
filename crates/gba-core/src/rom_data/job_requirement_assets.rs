@@ -57,13 +57,29 @@ pub fn append_race_requirements(
     jobs: &mut [super::metadata52::Record],
     out: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    let mut segments = Vec::new();
+    merge_race_requirements(rom, required, jobs, &mut segments, out)?;
+    Ok(segments)
+}
+
+/// Extend the same table used by stock edits, keeping all assigned row indices.
+pub fn merge_race_requirements(
+    rom: &[u8],
+    required: &[BTreeMap<u8, u8>],
+    jobs: &mut [super::metadata52::Record],
+    segments: &mut Vec<Segment>,
+    out: &mut Extension,
+) -> Result<(), String> {
     if jobs.len() != required.len()
         || required.iter().any(|row| row.len() > MOST || row.iter().any(|(&id, &count)| id == 0 || count == 0))
     {
         return Err("Each added job needs at most two nonzero mastery requirements".into());
     }
     let table = super::metadata4::Catalog::from_rom(rom)?.decoded;
-    let mut rows = rows(&table);
+    let stock = table.source_bytes();
+    let existing = compiled_table(segments, &stock)?;
+    let bytes = existing.map_or(stock.as_slice(), |table| table.bytes.as_slice());
+    let mut rows: Vec<_> = bytes.chunks_exact(ROW_BYTES).map(read_row).collect();
     let original = rows.len();
     for (job, row) in jobs.iter_mut().zip(required) {
         let row: Row = row.iter().map(|(&id, &count)| (usize::from(id), count)).collect();
@@ -73,21 +89,50 @@ pub fn append_race_requirements(
         });
         job.bytes_20_33[0x10] = u8::try_from(at).map_err(|_| "The class requirement table is full")?;
     }
-    let mut segments = Vec::new();
     if rows.len() > original {
-        let mut bytes = table.source_bytes();
+        let previous = existing.map(|table| table.offset);
+        let mut bytes = bytes.to_vec();
         append_rows(&mut bytes, &rows[original..]);
-        relocate(bytes, &mut segments, out)?;
+        let mut replacement = Vec::new();
+        relocate(bytes, &mut replacement, out)?;
+        if let Some(previous) = previous {
+            segments.retain(|segment| segment.offset != previous && !WORDS.contains(&segment.offset));
+        }
+        segments.extend(replacement);
     }
-    Ok(segments)
+    Ok(())
+}
+
+fn compiled_table<'a>(segments: &'a [Segment], stock: &[u8]) -> Result<Option<&'a Segment>, String> {
+    let pointers = WORDS.map(|offset| segments.iter().find(|segment| segment.offset == offset));
+    let invalid = "The compiled stock prerequisites must share one valid relocated table";
+    let (first, second) = match pointers {
+        [None, None] => return Ok(None),
+        [Some(first), Some(second)] => (first, second),
+        _ => return Err(invalid.into()),
+    };
+    if first.bytes != second.bytes {
+        return Err(invalid.into());
+    }
+    let pointer = u32::from_le_bytes(first.bytes.as_slice().try_into().map_err(|_| invalid)?);
+    let offset = pointer.checked_sub(0x0800_0000).filter(|&offset| offset >= crate::asset_pack::EXTENSION_START)
+        .ok_or(invalid)?;
+    segments.iter().find(|segment| segment.offset == offset
+        && segment.bytes.starts_with(stock)
+        && segment.bytes.len() % ROW_BYTES == 0
+        && segment.bytes.len() <= MOST_ROWS * ROW_BYTES
+    ).map(Some).ok_or_else(|| invalid.into())
 }
 
 fn number(key: &str) -> Option<usize> {
     key.parse().ok().filter(|id| JOB_RANGE.contains(id) && format!("{id:04}") == key)
 }
 fn rows(table: &Metadata4) -> Vec<Row> {
-    let row = |bytes: [u8; ROW_BYTES]| bytes.chunks(2).filter(|pair| pair[0] != 0).map(|pair| (usize::from(pair[0]), pair[1])).collect();
-    table.records.iter().map(|record| row(record.source_bytes())).collect()
+    table.records.iter().map(|record| read_row(&record.source_bytes())).collect()
+}
+
+fn read_row(bytes: &[u8]) -> Row {
+    bytes.chunks_exact(2).filter(|pair| pair[0] != 0).map(|pair| (usize::from(pair[0]), pair[1])).collect()
 }
 /// `jobs` are the original records.
 fn row_of(jobs: &[u8], id: usize) -> usize {

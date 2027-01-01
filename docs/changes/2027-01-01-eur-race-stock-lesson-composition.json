@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-stock-lesson-composition",
+  "title": "Compose ordinary and race lesson edits",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Combine ordinary ability lists with selected EUR race drafts. Compare assignments and AP costs separately and keep the resolved lessons of edited item sets consistent."
+  ],
+  "validation": [
+    "Managed char3-mixed-ability-lists-lctrl7e4 passed. The original guest reader returns the authored Cure assignment and ordinary 130 AP cost. Identical assignments coexist, and differing assignments, differing AP costs and changes to a lesson taught by an edited item set produce targeted diagnostics. The mixed desktop attachment and ownership regression passed."
+  ],
+  "limitations": [
+    "Coverage is for ordinary and draft stock lesson edits on desktop EUR. New ability identities, public API and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

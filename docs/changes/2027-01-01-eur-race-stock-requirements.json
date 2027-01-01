@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-stock-requirements",
+  "title": "Share prerequisites between stock and added EUR classes",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Extend the compiled stock prerequisite table with added class rows, keeping existing selectors and publishing one table to both original lookup sites."
+  ],
+  "validation": [
+    "Managed char3-folder-activation-73mygwje passed. Both pointers agreed, distinct stock and added rows preserved their mastery counts, and the original guest class list withheld each class before mastery and included it afterward. The combined pack preserved the campaign binding."
+  ],
+  "limitations": [
+    "Test coverage uses a stock-size EUR profile in the Linux interpreter with prepared unit mastery. Broader asset combinations and native Windows remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/job_requirement_assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

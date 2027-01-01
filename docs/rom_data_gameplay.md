@@ -7060,6 +7060,39 @@ results dialogue selects each race's own template. The two-race Flash
 fingerprint binds both race owners and every job's owner and race assignment.
 A single-race draft still uses the original fingerprint.
 
+Desktop attachment accepts the same draft definition from selected mod
+folders and from an explicit pack. Folder attachment resolves the active
+options and dependency graph before compiling and caching the race pack.
+It routes the campaign using the same ownership fingerprint as the explicit
+pack. Stock item, stock job and built-in menu label edits compile through
+the general asset pipeline and share the race pack's extension allocator.
+The stock job changes are copied into the relocated job table as well as
+applied at their original offsets. Added jobs continue to derive from the
+authenticated original templates. Starter and recruit item checks account
+for edited equipment slots. Other packed edits and expanded clans remain
+separate.
+
+Mod API 20 registers authored race and job identities. The public
+`ffta-new-races-1` schema uses the same slot ownership and campaign binding
+as the earlier probe format. Install checks the public manifest and file,
+while `assets check --rom` and `assets build --rom` validate and compile with
+the runtime's selected profile rules. The author check also validates
+alternate mod options against the same ROM and dataset.
+
+When ordinary job prerequisites create new rows, the race compiler extends
+that compiled table and preserves its stock row indices. Both guest
+requirement pointers use the same final table. Stock selector edits travel
+with the relocated job records, while added jobs get selectors for their
+own prerequisite rows.
+
+Ordinary ability list edits contribute to the stock descriptor banks and
+the relocated stock job table. On each edited stock lesson, the compiler
+compares the effective ability descriptor and AP cost separately. Identical
+changes share their bytes and incompatible writes report the relevant
+field. An assignment also checks that it does not change the resolved
+lesson of an item set edited in the same profile. The appended race banks
+continue to derive from their original templates.
+
 A stock race AP edit replaces only byte seven of an existing descriptor
 row. The original reward path at `0804AF26` obtains that byte through the
 race and lesson row before deciding whether to award mastery. The draft

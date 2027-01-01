@@ -1502,3 +1502,6 @@ graphics/party_images/
 
 # Mod API 19
 graphics/new_sprites/
+
+# Mod API 20
+data/new_races.json

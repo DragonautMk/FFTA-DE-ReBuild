@@ -148,6 +148,18 @@ pub fn build_owned_races_probe(
     owners: &RaceOwners,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_owned_races_with_stock_edits(rom, banks, jobs, owners, &[], extension)
+}
+
+/// Keep ordinary edits to stock jobs in the table used by the race profile.
+pub fn build_owned_races_with_stock_edits(
+    rom: &[u8],
+    banks: &BTreeMap<u8, &[Record]>,
+    jobs: &[metadata52::Record],
+    owners: &RaceOwners,
+    stock_edits: &[Segment],
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     if jobs.len() != owners.jobs.len() || !banks.keys().eq(owners.races.keys()) {
         return Err("Every added job record needs a stable owner on its slot".into());
     }
@@ -170,7 +182,7 @@ pub fn build_owned_races_probe(
             ));
         }
     }
-    let mut segments = build_job_table_probe(rom, jobs, extension)?;
+    let mut segments = build_job_table(rom, jobs, stock_edits, extension)?;
     let digest = ffta_rom::EUROPE_SHA256;
     let last = *banks.last_key_value().unwrap().0;
     segments.extend(build_ability_banks(digest, banks, extension)?);
@@ -185,13 +197,21 @@ pub struct UnitLoadout([u8; 32]);
 
 impl UnitLoadout {
     pub fn new(rom: &[u8], equipment: [u16; 5], learned: &[u8], bank: &[Record]) -> Result<Self, String> {
+        Self::with_stock_edits(rom, &[], equipment, learned, bank)
+    }
+
+    pub fn with_stock_edits(rom: &[u8], stock_edits: &[Segment], equipment: [u16; 5], learned: &[u8], bank: &[Record]) -> Result<Self, String> {
         let mut bytes = [0; 32];
         for (item, destination) in equipment.into_iter().zip(bytes[..10].chunks_exact_mut(2)) {
             if item != 0 {
                 let item_at = super::items::SOURCE_OFFSET as usize
-                    + usize::from(item) * super::items::RECORD_BYTES;
+                    + usize::from(item) * super::items::RECORD_BYTES + 0x0b;
+                let place = stock_edits.iter().find_map(|segment| {
+                    item_at.checked_sub(segment.offset as usize)
+                        .and_then(|offset| segment.bytes.get(offset))
+                }).or_else(|| rom.get(item_at));
                 if usize::from(item) >= super::items::RECORD_COUNT
-                    || !rom.get(item_at + 0x0b).is_some_and(|place| (1..=7).contains(place))
+                    || !place.is_some_and(|place| (1..=7).contains(place))
                 {
                     return Err(format!("equipment item {item} is not equippable in the EUR item table"));
                 }
@@ -333,6 +353,15 @@ pub fn build_job_table_probe(
     jobs: &[metadata52::Record],
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_job_table(rom, jobs, &[], extension)
+}
+
+fn build_job_table(
+    rom: &[u8],
+    jobs: &[metadata52::Record],
+    stock_edits: &[Segment],
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     let max_jobs = JOB_ID_SPACE - metadata52::RECORD_COUNT;
     if jobs.is_empty() || jobs.len() > max_jobs {
         return Err(format!("The additional race job table needs 1 to {max_jobs} jobs"));
@@ -343,6 +372,16 @@ pub fn build_job_table_probe(
 
     let stock = metadata52::Catalog::from_rom(rom)?.decoded;
     let mut table = stock.source_bytes();
+    for edit in stock_edits {
+        let start = edit.offset.max(metadata52::SOURCE_OFFSET);
+        let end = (edit.offset + edit.bytes.len() as u32).min(metadata52::END_OFFSET);
+        if start < end {
+            let source = (start - edit.offset) as usize;
+            let dest = (start - metadata52::SOURCE_OFFSET) as usize;
+            let length = (end - start) as usize;
+            table[dest..dest + length].copy_from_slice(&edit.bytes[source..source + length]);
+        }
+    }
     table.extend(jobs.iter().flat_map(metadata52::Record::source_bytes));
     let mut segments = Vec::new();
     let table = ROM + extension.add(&mut segments, table)?;

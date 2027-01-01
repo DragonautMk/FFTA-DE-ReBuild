@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = AUTHORED_SPRITE_API;
+pub const MOD_API: i64 = AUTHORED_RACE_API;
+pub const AUTHORED_RACE_API: i64 = 20;
 pub const AUTHORED_SPRITE_API: i64 = 19;
 pub const AUTHORED_PARTY_IMAGE_API: i64 = 18;
 pub const AUTHORED_PORTRAIT_API: i64 = 17;
@@ -49,6 +50,8 @@ pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "authored-portrait", introduced_api: AUTHORED_PORTRAIT_API, declaration: "graphics/new_portraits/<mod-id>/<key>.png and qualified character portrait fields", scope: "mod-local portrait", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
     ApiNamespace { id: "authored-party-image", introduced_api: AUTHORED_PARTY_IMAGE_API, declaration: "graphics/party_images/<mod-id>/<key>.png and qualified character party_image fields", scope: "mod-local Party image", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
     ApiNamespace { id: "authored-sprite", introduced_api: AUTHORED_SPRITE_API, declaration: "graphics/new_sprites/<mod-id>/<key>.png and .json, and qualified character sprite fields", scope: "mod-local animation sheets", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
+    ApiNamespace { id: "authored-race", introduced_api: AUTHORED_RACE_API, declaration: "data/new_races.json races and race_edits", scope: "selected EUR race profile", identity: "added slots 0024–0025 and mod ID plus stable key; stock edits target rows", collision: "independent slot claims collide; overrides preserve the original owner and template bank", save: "separate campaign binding for added race IDs; stock-only edits add no IDs" },
+    ApiNamespace { id: "authored-job", introduced_api: AUTHORED_RACE_API, declaration: "data/new_races.json jobs and qualified job references", scope: "selected EUR race profile", identity: "slots 0116–0127 and mod ID plus stable key", collision: "independent slot claims collide; references require the owner and overrides preserve the race", save: "separate campaign binding includes job owners, slots and races" },
     ApiNamespace { id: "clan-capacity", introduced_api: CLAN_CAPACITY_API, declaration: "mod.toml clan_capacity = 27 (API 7), 50 (API 8)", scope: "active profile", identity: "roster capacity", collision: "identical requests share one layout; mixed capacities are rejected", save: "separate save family and per-slot layout marker" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
@@ -116,7 +119,7 @@ pub fn api_problem(api: i64) -> Option<String> {
 }
 
 /// Areas a mod can name in `changes`, and the files that belong to each.
-const AREAS: [(&str, &[&str]); 25] = [
+const AREAS: [(&str, &[&str]); 26] = [
     ("abilities", &["data/abilities.json", "data/ability_lists.json", "data/effects.json"]),
     ("battles", &["data/battles.json"]),
     ("characters", &["data/characters.json", crate::new_characters::FILE]),
@@ -133,6 +136,7 @@ const AREAS: [(&str, &[&str]); 25] = [
     ("music", &["audio/songs/"]),
     ("portraits", &["data/portraits.json", "graphics/portraits/", crate::asset_files::NEW_PORTRAITS_FOLDER, crate::asset_files::PARTY_IMAGES_FOLDER]),
     ("progress", &["data/progress.json", "data/new_game.json"]),
+    ("races", &[crate::mods::RACE_PROBE_FILE]),
     ("recruits", &["data/recruits.json"]),
     ("rules", &["data/rules.json"]),
     ("rumors", &["data/rumors.json"]),
@@ -207,7 +211,9 @@ pub fn shared_values(mods: &[Vec<PathBuf>]) -> BTreeMap<(usize, usize), Vec<Shar
     for a in 0..mods.len() {
         for b in a + 1..mods.len() {
             let mut found = Vec::new();
-            for (name, first) in files[a].iter().filter(|(name, _)| !mod_names::is_own(name)) {
+            for (name, first) in files[a].iter().filter(|(name, _)| {
+                name.as_str() != crate::mods::RACE_PROBE_FILE && !mod_names::is_own(name)
+            }) {
                 if let Some(second) = files[b].get(name) {
                     differences(name, first, second, &mut found);
                 }
@@ -295,7 +301,7 @@ mod tests {
         assert_eq!(ids, BTreeSet::from([
             "mod", "new-item", "new-character", "clan-capacity", "authored-recruit", "authored-recruit-loadout", "authored-portrait", "authored-party-image", "authored-sprite", "authored-speaker", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
-            "new-language", "font-slot", "rumor", "event-task", "hd-texture-square",
+            "new-language", "font-slot", "rumor", "event-task", "hd-texture-square", "authored-race", "authored-job",
         ]));
         assert_eq!(api_namespace("new-item").unwrap().introduced_api, 2);
         assert_eq!(api_namespace("rumor").unwrap().introduced_api, 2);

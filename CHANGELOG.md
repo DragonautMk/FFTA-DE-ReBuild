@@ -7,8 +7,13 @@ Each line links its record and the full text in the monthly history
 
 - 2027-01-01 — Verify the EUR additional race ability bank ([record](docs/changes/2027-01-01-verify-eur-race-ability-bank.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Support two independent races in one EUR draft pack ([record](docs/changes/2027-01-01-eur-two-draft-races.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Share prerequisites between stock and added EUR classes ([record](docs/changes/2027-01-01-eur-race-stock-requirements.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Combine EUR race drafts with selected stock edits ([record](docs/changes/2027-01-01-eur-race-stock-mod-composition.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Compose ordinary and race lesson edits ([record](docs/changes/2027-01-01-eur-race-stock-lesson-composition.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Bind EUR race saves to stable race and job owners ([record](docs/changes/2027-01-01-eur-race-save-owner-binding.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Register authored races and classes in Mod API 20 ([record](docs/changes/2027-01-01-eur-race-mod-api-20.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Exercise the original EUR job list with explicit race-24 candidates ([record](docs/changes/2027-01-01-eur-race-job-list-probe.json), [details](docs/changelog/2027-01.md))
+- 2027-01-01 — Load draft EUR races from desktop mod folders ([record](docs/changes/2027-01-01-eur-race-folder-activation.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Preserve EUR race discovery in campaign Flash slots ([record](docs/changes/2027-01-01-eur-race-discovery-cartridge-save.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Change to an appended EUR job in the original Party menu ([record](docs/changes/2027-01-01-eur-race-change-jobs-wheel.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Isolate EUR race-24 job discovery from stock flags ([record](docs/changes/2027-01-01-eur-isolated-race-job-discovery.json), [details](docs/changelog/2027-01.md))

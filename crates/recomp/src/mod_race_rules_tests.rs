@@ -309,11 +309,14 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
     use gba_core::{Bus, Machine};
     let root = tempfile::tempdir().unwrap();
     let base = write_mod(root.path(), "library", "", race());
+    let mut classes = job("0116", "scout", 2, None);
+    classes["jobs"]["0117"] = job("0117", "ranger", 2, None)["jobs"]["0117"].clone();
+    classes["jobs"]["0117"]["data"]["requires"] = serde_json::json!({"classes:scout":1});
     let addon = write_mod(
         root.path(),
         "classes",
         "requires = [\"library\"]\n",
-        job("0116", "scout", 2, None),
+        classes.clone(),
     );
     let rom_path = std::env::var("FFTA_STATE_TEST_ROM").unwrap();
     let output = root.path().join("race.pack");
@@ -369,6 +372,90 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
         Some(&binding)
     );
     assert!(machine.bus.set_asset_pack(None).is_err());
+    let paths = [addon, base];
+    let mut from_folders = Machine::new(fs::read(&rom_path).unwrap());
+    let report = crate::assets::attach(&mut from_folders, &paths, None, false).unwrap();
+    assert!(report.contains("library: race tern = 0024"));
+    let attached = from_folders.bus.asset_pack().unwrap();
+    assert_eq!(attached.id(), pack.id());
+    assert_eq!(attached.race_binding(), Some(&binding));
+
+    fs::write(paths[0].join("data/new_items.json"), b"{}").unwrap();
+    let mut mixed = Machine::new(fs::read(&rom_path).unwrap());
+    let error = crate::assets::attach(&mut mixed, &paths, None, false).unwrap_err();
+    assert!(error.contains("classes") && error.contains("data/new_items.json"));
+    assert!(mixed.bus.asset_pack().is_none());
+    fs::remove_file(paths[0].join("data/new_items.json")).unwrap();
+
+    let disabled = write_mod(root.path(), "disabled", "", serde_json::Value::Null);
+    fs::create_dir_all(disabled.join("data")).unwrap();
+    fs::write(disabled.join("data/jobs.json"), b"{}").unwrap();
+    fs::write(root.path().join("mods.toml"), "enabled = [\"classes\", \"library\"]\n").unwrap();
+    let collection = [root.path().to_owned()];
+    let mut selected_folders = Machine::new(fs::read(&rom_path).unwrap());
+    crate::assets::attach(&mut selected_folders, &collection, None, false).unwrap();
+    assert_eq!(selected_folders.bus.asset_pack().unwrap().id(), pack.id());
+    if let Some(dataset) = std::env::var_os("FFTA_CHARACTER_DATASET") {
+        let mut named = classes;
+        named["jobs"]["0116"]["data"]["name"] = "Dune Scout".into();
+        write_mod(root.path(), "classes", "requires = [\"library\"]\n", named);
+        let mut renamed = Machine::new(fs::read(&rom_path).unwrap());
+        crate::assets::attach(&mut renamed, &collection, Some(Path::new(&dataset)), false).unwrap();
+        assert_eq!(renamed.bus.asset_pack().unwrap().race_binding(), Some(&binding));
+        assert_eq!(crate::job_unlock_notice::job_name(&mut renamed.bus, 116).as_deref(), Some("Dune Scout"));
+
+        let balance = write_mod(root.path(), "balance", "", serde_json::Value::Null);
+        fs::create_dir_all(balance.join("data")).unwrap();
+        fs::write(balance.join("data/jobs.json"), br#"{"schema":"ffta-jobs-1","jobs":{"0002":{"move":6}}}"#).unwrap();
+        fs::write(balance.join("data/job_requirements.json"), br#"{"schema":"ffta-job-requirements-1","jobs":{"0003":{"requires":{"0002":1}}}}"#).unwrap();
+        fs::write(balance.join("data/items.json"), br#"{"schema":"ffta-items-1","items":{"0001":{"buy_price":1234}}}"#).unwrap();
+        let labels = balance.join("text/en/strings");
+        fs::create_dir_all(&labels).unwrap();
+        fs::write(labels.join("menu_labels.json"), br#"{"schema":"ffta-text-1","locale":"en","table":"strings/menu_labels","entries":{"0008":"Cross here"}}"#).unwrap();
+        fs::write(root.path().join("mods.toml"), "enabled = [\"balance\", \"classes\", \"library\"]\n").unwrap();
+        let mut combined = Machine::new(fs::read(&rom_path).unwrap());
+        crate::assets::attach(&mut combined, &collection, Some(Path::new(&dataset)), false).unwrap();
+        assert_eq!(combined.bus.asset_pack().unwrap().race_binding(), Some(&binding));
+        assert_eq!(crate::job_unlock_notice::job_name(&mut combined.bus, 116).as_deref(), Some("Dune Scout"));
+        let jobs = combined.bus.read32(0x080c_bef0);
+        assert_eq!(combined.bus.read8(jobs + 2 * 52 + 0x28), 6);
+        let item = 0x0800_0000 + gba_core::rom_data::items::SOURCE_OFFSET + 32;
+        assert_eq!(combined.bus.read16(item + 4), 1234);
+        let labels = combined.bus.read32(0x0801_65e4);
+        let label = combined.bus.read32(labels + 8 * 4);
+        let mut bytes = vec![0, 0];
+        bytes.extend((0..32).map(|offset| combined.bus.read8(label + offset)));
+        let expected = text_assets::from_markup("Cross here", &Default::default()).unwrap();
+        let observed = gba_core::rom_data::text_catalogs::Program::decode(&bytes, 0).unwrap().0;
+        assert_eq!(observed.units, expected);
+
+        let requirements = combined.bus.read32(0x080c_c470);
+        assert_eq!(requirements, combined.bus.read32(0x0806_434c));
+        let stock_row = combined.bus.read8(jobs + 3 * 52 + 0x30);
+        let added_row = combined.bus.read8(jobs + 117 * 52 + 0x30);
+        assert_ne!(stock_row, added_row);
+        assert_eq!(combined.bus.read16(requirements + u32::from(stock_row) * 4), 0x0102);
+        assert_eq!(combined.bus.read16(requirements + u32::from(added_row) * 4), 0x0174);
+
+        boot_campaign(&mut combined);
+        const UNIT: u32 = 0x0203_0000;
+        const LIST: u32 = 0x0203_0200;
+        for (race, job, unlocked, flag) in [(1, 2, 3, 6), (24, 116, 117, 0x8000 + 117)] {
+            call_campaign(&mut combined, 0x080c_cecc, [flag, 0, 0]);
+            for (offset, value) in [(4, 1), (5, job), (6, race), (7, job), (0x41, 0)] {
+                combined.bus.write8(UNIT + offset, value);
+            }
+            let list_has = |machine: &mut Machine| {
+                let count = call_campaign(machine, 0x080c_c37c, [UNIT, LIST, 0]);
+                (0..count).any(|i| machine.bus.read8(LIST + i) & 0x7f == unlocked)
+            };
+            assert!(!list_has(&mut combined));
+            let lesson = call_campaign(&mut combined, 0x080d_0ed4, [u32::from(race), 1, 0]);
+            let cost = combined.bus.read8(lesson + 7);
+            combined.bus.write8(UNIT + 0x41, cost | 0x80);
+            assert!(list_has(&mut combined));
+        }
+    }
     let active = crate::save_mod_owners::Active::from_pack(Some(&pack));
     let original = root.path().join("campaign-slot-02.sav");
     let selected = super::super::race_save_path(&original, active.race_binding.as_ref(), "demo")
@@ -1648,4 +1735,103 @@ fn added_job_name_resolves_in_every_builtin_locale_and_the_party_menu() {
     notices.presented(start + std::time::Duration::from_secs(3));
     assert!(notices.frame(window, 1.).is_none());
     println!("Party read the job 116 name, with the same authored text in all five built-in locales");
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and dataset"]
+fn desktop_combines_ordinary_and_race_ability_lists_by_field() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let stock = write_mod(root.path(), "ordinary", "", serde_json::Value::Null);
+    fs::create_dir_all(stock.join("data")).unwrap();
+    let mut definition = json!({
+        "race_edits":{"0001":{"key":"lessons","data":{
+            "ability_assignments":{"0002":{"race":1,"row":58}}
+        }}}
+    });
+    let race = write_mod(root.path(), "balance", "", definition.clone());
+    let lists = stock.join("data/ability_lists.json");
+    let attach = || {
+        let mut machine = Machine::new(rom.clone());
+        crate::assets::attach(&mut machine, &[stock.clone(), race.clone()], Some(Path::new(&dataset)), false)?;
+        Ok::<_, String>(machine)
+    };
+    let write = |mut edits: serde_json::Value| {
+        edits["schema"] = "ffta-ability-lists-1".into();
+        fs::write(&lists, serde_json::to_vec(&edits).unwrap()).unwrap();
+    };
+
+    for ordinary in [
+        json!({"ap_cost":130}),
+        json!({"ability":"Cure","ap_cost":130}),
+    ] {
+        write(json!({"lists":{"human":{"02":ordinary}}}));
+        let mut machine = attach().unwrap();
+        let row = call_campaign(&mut machine, 0x080d_0ed4, [1, 2, 0]);
+        assert_eq!(machine.bus.read16(row + 4), 1);
+        assert_eq!(machine.bus.read8(row + 7), 13);
+    }
+
+    write(json!({"lists":{"human":{"02":{"ability":"Firaga","ap_cost":130}}}}));
+    let error = attach().err().unwrap();
+    assert!(error.contains("race 0001 ability row 0002: ability assignment conflicts"));
+
+    write(json!({"item_sets":{"0004":{"teaches":[{"job":2,"ability":"Powerbreak"}]}}}));
+    let error = attach().err().unwrap();
+    assert!(error.contains("row 0002: assignment changes a lesson taught by an edited item set"));
+
+    definition["race_edits"]["0001"]["data"]["ability_ap"] = json!({"0002":140});
+    write_mod(root.path(), "balance", "", definition);
+    write(json!({"lists":{"human":{"02":{"ap_cost":130}}}}));
+    let error = attach().err().unwrap();
+    assert!(error.contains("race 0001 ability row 0002: AP cost conflicts"));
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and dataset"]
+fn public_race_api_checks_and_builds_the_same_profile_as_desktop() {
+    use gba_core::{Machine, asset_pack::AssetPack};
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    definition["jobs"]["0116"]["data"]["name"] = "Dune Scout".into();
+    let folder = write_mod(root.path(), "library", crate::mod_options::tests::LEVEL, definition.clone());
+    definition["schema"] = PUBLIC_SCHEMA.into();
+    fs::write(folder.join(FILE), definition.to_string()).unwrap();
+    let manifest = folder.join("mod.toml");
+    let install = || super::super::check_new(&folder);
+    assert!(install().err().unwrap().contains("needs mod API 20"));
+    fs::write(&manifest, fs::read_to_string(&manifest).unwrap().replace("api = 19", "api = 20")).unwrap();
+    assert!(install().is_ok());
+
+    let rom = std::env::var("FFTA_STATE_TEST_ROM").unwrap();
+    let dataset = std::env::var("FFTA_CHARACTER_DATASET").unwrap();
+    let folder_arg = folder.to_str().unwrap();
+    let check = ["check", "--rom", &rom, &dataset, folder_arg].map(str::to_owned);
+    assert!(crate::assets::cmd(&["check", &dataset, folder_arg].map(str::to_owned))
+        .unwrap_err().contains("--rom"));
+
+    let picked = folder.join("options/level/hard").join(FILE);
+    fs::create_dir_all(picked.parent().unwrap()).unwrap();
+    fs::write(&picked, json!({"jobs":{"0116":{"data":{"race":"missing:race"}}}}).to_string()).unwrap();
+    assert!(crate::assets::cmd(&check).unwrap_err().contains("with level = hard"));
+    fs::remove_file(picked).unwrap();
+    crate::assets::cmd(&check).unwrap();
+
+    let output = root.path().join("public.pack");
+    crate::assets::cmd(
+        &["build", "--rom", &rom, &dataset, folder_arg, output.to_str().unwrap()].map(str::to_owned),
+    ).unwrap();
+    let pack = AssetPack::decode(&fs::read(output).unwrap()).unwrap();
+    let mut desktop = Machine::new(fs::read(rom).unwrap());
+    crate::assets::attach(&mut desktop, &[folder], Some(Path::new(&dataset)), false).unwrap();
+    let attached = desktop.bus.asset_pack().unwrap();
+    assert_eq!(pack.id(), attached.id());
+    assert_eq!(pack.race_binding(), attached.race_binding());
 }

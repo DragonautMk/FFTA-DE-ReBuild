@@ -23,6 +23,7 @@ mod character_rules;
 #[path = "mod_race_rules.rs"]
 mod race_rules;
 pub(crate) use race_rules::FILE as RACE_PROBE_FILE;
+pub(crate) use race_rules::compile_for_play as compile_race_for_play;
 
 pub const MANIFEST: &str = "mod.toml";
 /// In a folder of mods: which ones to use, in load order.
@@ -405,6 +406,10 @@ pub fn check_new(folder: &Path) -> Result<New, String> {
 fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files::FolderEdits) -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
     let read = || {
         let mut files = [mod_options::read(&layer.folder, &layer.manifest.options, chosen)?];
+        if let Some(bytes) = files[0].remove(RACE_PROBE_FILE) {
+            race_rules::check_install(&bytes, &layer.manifest)
+                .map_err(|error| vec![format!("{RACE_PROBE_FILE}: {error}")])?;
+        }
         let scope = mod_names::Scope {
             id: layer.manifest.id.clone(), api: layer.manifest.api,
             required: layer.manifest.requires.iter().map(|need| need.id.clone()).collect(),
@@ -423,14 +428,14 @@ fn check_choices(layer: &Layer, chosen: &Chosen, more: impl FnOnce(&asset_files:
 }
 
 /// What is wrong with the choices that are not in use, for authors. The others are compiled anyway.
-pub fn check_options(dataset: &Dataset, mods: &Resolved) -> Vec<String> {
+pub fn check_options(mods: &Resolved, compile: impl Fn(Resolved) -> Result<Compiled, String>) -> Vec<String> {
     let mut problems = Vec::new();
     for (at, layer) in mods.layers.iter().enumerate() {
         for chosen in &mod_options::variants(&layer.manifest.options)[1..] {
             let mut selected = mods.clone();
             selected.layers[at].chosen = chosen.clone();
             let context = format!("{} with {}", layer.title(), mod_options::explain(chosen));
-            match compile(dataset, selected) {
+            match compile(selected) {
                 Err(reason) => problems.push(format!("{context}: {reason}")),
                 Ok(result) => {
                     for (title, reasons) in result.skipped.iter().filter(|(title, _)| !mods.skipped.iter().any(|(old, _)| old == title)) {
@@ -996,6 +1001,14 @@ pub fn check_race_probe(folders: &[PathBuf], rom: &[u8], dataset: Option<&Datase
 
 pub fn build_race_probe(folders: &[PathBuf], rom: &[u8], dataset: Option<&Dataset>) -> Result<Vec<u8>, String> {
     race_rules::build(&resolve(folders)?, rom, dataset)
+}
+
+pub fn compile_for_author(dataset: &Dataset, mods: Resolved, rom: Option<&[u8]>) -> Result<Compiled, String> {
+    if race_rules::selected(&mods) {
+        let rom = rom.ok_or("Race mods require recomp assets check or build with --rom <EUR ROM>")?;
+        return race_rules::compile_for_author(&mods, rom, dataset);
+    }
+    compile(dataset, mods)
 }
 
 const RACE_SAVE_DIRECTORY: &str = "RaceProbeSaves";
@@ -2112,7 +2125,16 @@ fn selected_sound_instruments(
 
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
-pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String> {
+pub fn compile(dataset: &Dataset, mods: Resolved) -> Result<Compiled, String> {
+    compile_with_extension(dataset, mods, &mut Default::default(), false)
+}
+
+fn compile_with_extension(
+    dataset: &Dataset,
+    mut mods: Resolved,
+    extension: &mut gba_core::asset_pack::Extension,
+    race_profile: bool,
+) -> Result<Compiled, String> {
     let mut warnings = Vec::new();
     let mut names;
     let mut original_sound_instruments: Option<instrument_assets::Instruments> = None;
@@ -2136,7 +2158,10 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
                 break;
             }
             match layer.read() {
-                Ok(files) => {
+                Ok(mut files) => {
+                    if race_profile {
+                        files.retain(|name, _| race_rules::shared_file(name));
+                    }
                     if files.keys().any(|name| asset_files::of_new_language(name)) {
                         if let Err(error) = namespace_contract(&layer.manifest, "new-language") {
                             broken = Some((at, error));
@@ -2373,15 +2398,13 @@ pub fn compile(dataset: &Dataset, mut mods: Resolved) -> Result<Compiled, String
         let owner = character_owners.get(&id)?;
         Some(format!("{}: character {} = {id:04} (temporary encounter slot)", owner.mod_id, owner.key))
     }));
-    let built = assets::build(dataset, &edits, &character_owners, &link).map_err(explain)?;
+    let segments = assets::build_segments(dataset, &edits, &character_owners, &link, extension).map_err(explain)?;
     let character_owners = new_characters::linked_owners(&character_owners, &link.fixed);
-    let pack = gba_core::asset_pack::AssetPack::decode(&built)?;
-    let segments = pack.segments().map(|(offset, bytes)| gba_core::asset_pack::Segment { offset, bytes: bytes.to_vec() }).collect();
     result.pack = if character_owners.is_empty() && link.paged_names.is_empty() && edits.clan_capacity.is_none() {
-        gba_core::asset_pack::encode_with_item_owners(*pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners)?
+        gba_core::asset_pack::encode_with_item_owners(dataset.rom_sha256, dataset.sha256, segments, &result.item_owners)?
     } else {
         gba_core::asset_pack::encode_with_clan_capacity(
-            *pack.rom_sha256(), *pack.dataset_sha256(), segments, &result.item_owners, &character_owners,
+            dataset.rom_sha256, dataset.sha256, segments, &result.item_owners, &character_owners,
             edits.clan_capacity.unwrap_or(gba_core::ffta_units::CLAN_SLOTS),
         )?
     };

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "slug": "eur-race-mod-api-20",
+  "title": "Register authored races and classes in Mod API 20",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop authoring"
+  ],
+  "changes": [
+    "Register race and job namespaces and the public new_races schema. Route standard author checks and pack builds through the desktop race compiler with an explicit local EUR ROM and matching dataset."
+  ],
+  "validation": [
+    "Managed char3-public-race-api-dzp415q9 passed. The installer rejected the public schema at API 19 and accepted API 20. Author checks diagnosed an invalid alternate option, and the explicit build and desktop folder activation produced the same pack and save binding. The ordinary mod and namespace suites passed."
+  ],
+  "limitations": [
+    "Supports the current stock-size EUR profile and its verified shared asset families. Editor schema export, expanded clan saves and native Windows remain open."
+  ],
+  "files": [
+    "crates/recomp/fixtures/assets/published_names.txt",
+    "crates/recomp/src/asset_files.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mods.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}
