@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-stock-clan-race-production-saves",
+  "title": "Migrate EUR stock-clan race saves to the production Flash layout",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop and guest interpreter"
+  ],
+  "changes": [
+    "Give stock-clan desktop race packs a verified production transport while retaining explicit probe packs. Bind the full Flash image to race and class owners and check both legacy and production ownership trailers before mount or desktop backup rotation."
+  ],
+  "validation": [
+    "Managed char3-stock-production-flash-rom-68799daa passed the exact EUR stock and probe migration, normal and suspend reload, and stock, probe, wrong-owner and unbound refusal checks. The complete legacy probe lifecycle passed in char3-stock-legacy-transport-regression-30ho3c0c.",
+    "Managed char3-stock-production-desktop-7chgruim passed five focused tests covering desktop attach and author builds, production owner checks, combined 50-member unlock persistence and save routing."
+  ],
+  "limitations": [
+    "Tested on Linux with isolated EUR Flash bytes. Windows execution and interactive migration of a user campaign were outside this unit."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/race_save_probe.rs",
+    "crates/gba-core/tests/race_ability_bank.rs",
+    "crates/recomp/src/game_saves.rs",
+    "crates/recomp/src/mod_progress.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/rom_data/clan_capacity_tests.rs",
+    "crates/recomp/src/save_backups.rs",
+    "crates/recomp/src/save_mod_owners.rs",
+    "crates/recomp/src/save_mod_owners_tests.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

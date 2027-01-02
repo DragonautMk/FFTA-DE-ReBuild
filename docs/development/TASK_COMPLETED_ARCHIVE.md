@@ -32864,3 +32864,21 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: desktop author build and selected-folder attachment produce the same combined pack. Campaign routing separates capacity and race owner, and the EUR AP-earned unlock survives a desktop cartridge reload.
 - Evidence: char3-fifty-race-desktop-8kvhfa_t PASS, five focused tests. [Change record](../changes/2027-01-02-eur-fifty-race-desktop-profile.json).
 - Scope: Linux desktop and EUR guest behavior. Named action replay, further authoring and native Windows remain under CHAR-3.
+
+### CHAR-3-NAMED-FIGHT
+
+- Outcome: an added race and class use a named sheet in the confirmed original Fight action. The EUR replay observes the action request, authored tile upload and signals 2, 1, 0, 3.
+- Evidence: char3-final-named-fight-cure-tpg8r6ba PASS. [Change record](../changes/2027-01-02-eur-added-class-named-fight.json).
+- Scope: preexisting forecast actor. A named casting pose remains open under CHAR-3.
+
+### CHAR-3-STOCK-RACE-SAVE
+
+- Outcome: desktop stock-clan race packs use the production Flash transport and migrate matching legacy slots on write. Existing probe builds remain supported.
+- Evidence: char3-stock-production-flash-rom-68799daa, char3-stock-legacy-transport-regression-30ho3c0c and char3-stock-production-desktop-7chgruim PASS. [Change record](../changes/2027-01-02-eur-stock-clan-race-production-saves.json).
+- Scope: Linux EUR stock and legacy probe migration, normal and suspend slots, ownership refusal and combined profile regression.
+
+### CHAR-3-ABILITY-GETTER
+
+- Outcome: the original EUR property dispatch reads two authored ability IDs and preserves unclaimed index behavior. The remaining direct table references are mapped.
+- Evidence: char3-authored-ability-property-ldp78s86 PASS. [Change record](../changes/2027-01-02-eur-authored-ability-property-getter.json).
+- Scope: controlled getter. Authoring, lessons, direct readers and execution remain under CHAR-3.

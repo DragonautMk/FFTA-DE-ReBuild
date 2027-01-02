@@ -1,6 +1,6 @@
 //! EUR indexed records. Physical ownership does not impose a guest index limit.
 use super::SourceRange;
-use crate::ffta_rom;
+use crate::{asset_pack::{Extension, Segment}, ffta_rom};
 use serde::{Deserialize, Serialize};
 
 pub const SOURCE: u32 = 0x710e04;
@@ -10,6 +10,182 @@ pub const RECORD_COUNT: usize = 347;
 pub const SOURCE_BYTES: usize = RECORD_BYTES * RECORD_COUNT;
 pub const SOURCE_SHA256: &str = "68cea1f29a7c4a6a50e2184538d2df954c00d792f84eb59405643221410fa192";
 pub type SourceSpan = (u32, Vec<u8>, String);
+const ROM: u32 = 0x0800_0000;
+const PROPERTY_GETTER: u32 = 0x0d07a4;
+pub(crate) const AUTHORED_PROPERTY_CODE_CHANGE: (u32, std::ops::Range<u32>) =
+    (PROPERTY_GETTER, PROPERTY_GETTER..0x0d08b4);
+
+// Record offset calculations in the authenticated EUR text, menu, AI and
+// battle routines. C67DC reuses the table base loaded by C67CC.
+pub(crate) const AUTHORED_DIRECT_CODE_CHANGES: [(u32, std::ops::Range<u32>); 17] = [
+    (0x024520, 0x024490..0x0245bc),
+    (0x0248a8, 0x02477c..0x024b9c),
+    (0x026b32, 0x026afc..0x026c2c),
+    (0x027e20, 0x027d80..0x027f24),
+    (0x027eca, 0x027d80..0x027f24),
+    (0x027f7c, 0x027f24..0x028174),
+    (0x0281ca, 0x028174..0x02829c),
+    (0x0282e0, 0x02829c..0x0283d0),
+    (0x028b52, 0x028b0c..0x028cdc),
+    (0x028c2a, 0x028b0c..0x028cdc),
+    (0x0aaf50, 0x0aaf2c..0x0ab234),
+    (0x0b9570, 0x0b9290..0x0bb4b4),
+    (0x0c67c6, 0x0c61d8..0x0c6b58),
+    (0x0c67dc, 0x0c61d8..0x0c6b58),
+    (0x0c6bec, 0x0c6b58..0x0c8040),
+    (0x137aaa, 0x137a90..0x137bc0),
+    (0x137dd4, 0x137db4..0x137de8),
+];
+
+/// Keep the original table's successor indices and the full-width sentinel
+/// separate from the controlled authored range.
+pub const FIRST_AUTHORED_ABILITY_ID: u16 = 0x0200;
+
+/// Route authored IDs through the original EUR property selector and direct
+/// record address calculations without moving the original table's successors.
+pub fn build_authored_ability_probe(
+    rom: &[u8],
+    records: &[Record],
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
+    use super::thumb_asm::{cond, Asm};
+
+    Catalog::from_rom(rom)?;
+    let first = usize::from(FIRST_AUTHORED_ABILITY_ID);
+    let end = first + records.len();
+    if records.is_empty() || end > usize::from(u16::MAX)
+        || records.iter().enumerate().any(|(i, row)| usize::from(row.index) != first + i)
+    {
+        return Err("Authored ability properties need contiguous IDs starting at 0512".into());
+    }
+
+    let mut segments = Vec::new();
+    let data = records.iter().flat_map(Record::source_bytes).collect();
+    let table = ROM + extension.add(&mut segments, data)?;
+    let authored_base = table - (first * RECORD_BYTES) as u32;
+    let mut code = Asm::default();
+    let stock = code.label();
+    let select = code.label();
+
+    // Reproduce the original index/selector narrowing, offset arithmetic and
+    // stack setup before rejoining the original address addition at D07B8.
+    code.code(0xb500); // push {lr}
+    code.lsl(0, 0, 16);
+    code.lsr(0, 0, 16);
+    code.lsl(3, 1, 24);
+    code.lsr(3, 3, 24);
+    code.lsl(1, 0, 3);
+    code.sub3(1, 1, 0);
+    code.lsl(1, 1, 2);
+    code.ldr_word(2, first as u32);
+    code.cmp_reg(0, 2);
+    code.b_if(cond::CC, stock);
+    code.ldr_word(2, end as u32);
+    code.cmp_reg(0, 2);
+    code.b_if(cond::CS, stock);
+    code.ldr_word(0, authored_base);
+    code.b(select);
+    code.at(stock);
+    code.ldr_word(0, ROM + SOURCE);
+    code.at(select);
+    code.jump(2, ROM + 0x0d07b8);
+    super::clan_roster_assets::redirect(&mut segments, extension, PROPERTY_GETTER, 3, code)?;
+    for (entry, _) in AUTHORED_DIRECT_CODE_CHANGES {
+        let reader = DirectReader::from_rom(rom, entry)?;
+        reader.install(&mut segments, extension, first as u32..end as u32, authored_base)?;
+    }
+    Ok(segments)
+}
+
+struct DirectReader {
+    entry: u32,
+    index: u16,
+    stride: u16,
+    base: u16,
+    record: u16,
+    resume: u32,
+    address_add: u16,
+}
+
+impl DirectReader {
+    fn from_rom(rom: &[u8], entry: u32) -> Result<Self, String> {
+        let opcode = |at: u32| u16::from_le_bytes(rom[at as usize..at as usize + 2].try_into().unwrap());
+        let shift = opcode(entry);
+        let index = (shift >> 3) & 7;
+        let stride = shift & 7;
+        let preloaded = entry == 0x0c67dc;
+        let load = opcode(entry + 6);
+        let base = if preloaded { 3 } else { (load >> 8) & 7 };
+        let literal = ((entry + 10) & !3) + u32::from(load & 0xff) * 4;
+        let add_at = entry + if preloaded { 6 } else { 8 };
+        let address_add = opcode(add_at);
+        let record = address_add & 7;
+        let operands = [(address_add >> 3) & 7, (address_add >> 6) & 7];
+        if shift >> 6 != 3 || stride == index || base == stride
+            || opcode(entry + 2) != 0x1a00 | index << 6 | stride << 3 | stride
+            || opcode(entry + 4) != 0x0080 | stride << 3 | stride
+            || (!preloaded && (load & 0xf800 != 0x4800
+                || u32::from_le_bytes(rom[literal as usize..literal as usize + 4].try_into().unwrap()) != ROM + SOURCE))
+            || address_add & 0xfe00 != 0x1800 || !operands.contains(&base) || !operands.contains(&stride)
+        {
+            return Err(format!("Unexpected EUR ability reader at {entry:06X}"));
+        }
+        Ok(Self { entry, index, stride, base, record, resume: add_at + 2, address_add })
+    }
+
+    fn install(
+        &self,
+        segments: &mut Vec<Segment>,
+        extension: &mut Extension,
+        authored_ids: std::ops::Range<u32>,
+        authored_base: u32,
+    ) -> Result<(), String> {
+        use super::thumb_asm::{cond, Asm};
+        let mut code = Asm::default();
+        let stock = code.label();
+        let address = code.label();
+        code.lsl(self.stride, self.index, 3);
+        code.sub3(self.stride, self.stride, self.index);
+        code.lsl(self.stride, self.stride, 2);
+        code.ldr_word(self.base, authored_ids.start * RECORD_BYTES as u32);
+        code.cmp_reg(self.stride, self.base);
+        code.b_if(cond::CC, stock);
+        code.ldr_word(self.base, authored_ids.end * RECORD_BYTES as u32);
+        code.cmp_reg(self.stride, self.base);
+        code.b_if(cond::CS, stock);
+        code.ldr_word(self.base, authored_base);
+        code.b(address);
+        code.at(stock);
+        code.ldr_word(self.base, ROM + SOURCE);
+        code.at(address);
+        code.code(self.address_add);
+        if self.record != self.base {
+            code.ldr_word(self.base, ROM + SOURCE);
+        }
+        // Preserve the live registers and arithmetic flags at the original
+        // continuation. The two stack words hold the saved register and PC.
+        code.code(0xb401);
+        code.code(0xb401);
+        code.ldr_word(0, ROM + self.resume | 1);
+        code.str_sp(0, 4);
+        code.code(0xbd01);
+
+        let target = ROM + extension.add(segments, code.finish()?)? | 1;
+        let aligned = self.entry % 4 == 0;
+        let mut branch = vec![
+            0x4800 | self.stride << 8 | u16::from(!aligned),
+            0x4700 | self.stride << 3,
+        ];
+        if !aligned {
+            branch.push(0x46c0);
+        }
+        let mut bytes: Vec<u8> = branch.into_iter().flat_map(u16::to_le_bytes).collect();
+        bytes.extend(target.to_le_bytes());
+        debug_assert!(self.entry + bytes.len() as u32 <= self.resume);
+        segments.push(Segment { offset: self.entry, bytes });
+        Ok(())
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

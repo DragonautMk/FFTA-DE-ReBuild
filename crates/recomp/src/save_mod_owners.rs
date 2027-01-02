@@ -22,6 +22,7 @@ pub struct Ownership {
 #[derive(Clone, Copy)]
 pub struct Active<'a> {
     pub race_binding: Option<[u8; 32]>,
+    pub stock_race_transport: bool,
     pub items: Option<&'a items::Owners>,
     pub characters: Option<&'a characters::Owners>,
     pub clan_capacity: u32,
@@ -32,6 +33,7 @@ impl<'a> Active<'a> {
     pub fn from_pack(pack: Option<&'a gba_core::asset_pack::AssetPack>) -> Self {
         Self {
             race_binding: pack.and_then(|pack| pack.race_binding()).copied(),
+            stock_race_transport: pack.is_some_and(gba_core::asset_pack::AssetPack::uses_stock_race_transport),
             items: pack.and_then(|pack| pack.item_owners()),
             characters: pack.and_then(|pack| pack.character_owners()),
             clan_capacity: pack.map_or(gba_core::ffta_units::CLAN_SLOTS, |pack| pack.clan_capacity()),
@@ -48,7 +50,7 @@ impl Active<'_> {
     pub fn validate_layout(self, bytes: &[u8]) -> Result<(), String> {
         use gba_core::rom_data::{clan_fifty_save, clan_save_assets::NEXT_CLAN_CAPACITY};
         if let Some(binding) = self.race_binding.filter(|_| self.clan_capacity != NEXT_CLAN_CAPACITY) {
-            return gba_core::rom_data::race_save_probe::validate_binding(bytes, &binding);
+            return gba_core::rom_data::race_save_probe::validate_binding_for_layout(bytes, &binding, self.stock_race_transport);
         }
         if bytes.len() == gba_core::rom_data::clan_fifty_save::PAGED_CARTRIDGE_BYTES && !self.paged_characters {
             return Err("This cartridge save needs its paged character profile".into());
@@ -352,6 +354,7 @@ impl Locked {
 /// Tracks the exact on-disk save observed by a running session.
 pub struct Session {
     race_binding: Option<[u8; 32]>,
+    stock_race_transport: bool,
     path: PathBuf,
     expected: Option<Vec<u8>>,
     items: Option<items::Owners>,
@@ -370,6 +373,7 @@ impl Session {
         compatible(&ownership.unwrap_or_else(|| blank(active)), active, allow_unknown)?;
         Ok(Self {
             race_binding: active.race_binding,
+            stock_race_transport: active.stock_race_transport,
             path: path.into(), expected: bytes, items: active.items.cloned(),
             characters: active.characters.cloned(), clan_capacity: active.clan_capacity, allow_unknown,
             paged_characters: active.paged_characters,
@@ -377,7 +381,7 @@ impl Session {
     }
 
     pub fn active(&self) -> Active<'_> {
-        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), clan_capacity: self.clan_capacity, paged_characters: self.paged_characters, race_binding: self.race_binding }
+        Active { items: self.items.as_ref(), characters: self.characters.as_ref(), clan_capacity: self.clan_capacity, paged_characters: self.paged_characters, race_binding: self.race_binding, stock_race_transport: self.stock_race_transport }
     }
     pub fn allow_unknown(&self) -> bool { self.allow_unknown }
     pub fn path(&self) -> &Path { &self.path }

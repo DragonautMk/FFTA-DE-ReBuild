@@ -5,6 +5,104 @@ use serde_json::{json, Value};
 use std::{collections::BTreeSet, fs, path::PathBuf};
 const STACK: u32 = 0x03007d00;
 const RETURN: u32 = 0x08000300;
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM via FFTA_STATE_TEST_ROM"]
+fn authored_properties_use_the_original_selector_and_preserve_unclaimed_ids() {
+    use crate::asset_pack::{self, AssetPack, Extension};
+    use std::sync::Arc;
+
+    fn get(machine: &mut Machine, id: u32, selector: u32) -> u32 {
+        machine.cpu.regs[..2].copy_from_slice(&[id, selector]);
+        machine.cpu.regs[13] = STACK;
+        machine.cpu.regs[14] = RETURN | 1;
+        machine.cpu.regs[15] = ROM + PROPERTY_GETTER;
+        machine.cpu.cpsr = 0xbf;
+        for _ in 0..256 {
+            machine.step();
+            if machine.cpu.regs[15] == RETURN {
+                assert_eq!(machine.cpu.regs[13], STACK);
+                return machine.cpu.regs[0];
+            }
+        }
+        panic!("Ability property {selector} for ID {id} did not return");
+    }
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let mut model = Catalog::from_rom(&rom).unwrap().decoded;
+    let make = |template: usize, slot, name, mp, animation| {
+        let mut row = model.records[template].clone();
+        row.index = slot;
+        row.field00 = name;
+        row.fields04_0b[0] = mp;
+        row.field14 = animation;
+        row
+    };
+    let first = FIRST_AUTHORED_ABILITY_ID;
+    let added = [make(1, first, 123, 17, 7), make(2, first + 1, 456, 29, 8)];
+    let mut extension = Extension::default();
+    let segments = build_authored_ability_probe(&rom, &added, &mut extension).unwrap();
+    let table = ROM + segments[0].offset;
+    assert!(build_authored_ability_probe(&rom, &added[1..], &mut extension).is_err());
+    let readers = AUTHORED_DIRECT_CODE_CHANGES.map(|(entry, _)| DirectReader::from_rom(&rom, entry).unwrap());
+    let rom_sha = std::array::from_fn(|i| u8::from_str_radix(&ffta_rom::EUROPE_SHA256[i * 2..i * 2 + 2], 16).unwrap());
+    let pack = asset_pack::encode(rom_sha, [0; 32], segments).unwrap();
+    let mut stock = Machine::new(rom.clone());
+    let mut authored = Machine::new(rom);
+    authored.bus.set_asset_pack(Some(Arc::new(AssetPack::decode(&pack).unwrap()))).unwrap();
+    assert!(authored.bus.code_changed(ROM + PROPERTY_GETTER + 0x10));
+
+    let run_prefix = |machine: &mut Machine, reader: &DirectReader, id| {
+        machine.cpu.regs = std::array::from_fn(|r| (r as u32 + 1) * 0x1010);
+        machine.cpu.regs[13] = STACK;
+        machine.cpu.regs[15] = ROM + reader.entry;
+        machine.cpu.cpsr = 0xbf;
+        machine.cpu.regs[usize::from(reader.base)] = ROM + SOURCE;
+        machine.cpu.regs[usize::from(reader.index)] = id;
+        for _ in 0..96 {
+            machine.step();
+            if machine.cpu.regs[15] == ROM + reader.resume {
+                return (machine.cpu.regs, machine.cpu.cpsr);
+            }
+        }
+        panic!("Ability reader {:06X} did not reach its continuation", reader.entry);
+    };
+    for reader in &readers {
+        let register = usize::from(reader.record);
+        for id in [0, 1, 347, u32::from(first - 1), u32::from(first + 2), 0xffff] {
+            assert_eq!(run_prefix(&mut authored, reader, id), run_prefix(&mut stock, reader, id),
+                "Stock ABI at {:06X}, ability ID {id}", reader.entry);
+        }
+        for (i, row) in added.iter().enumerate() {
+            let (mut original, _) = run_prefix(&mut stock, reader, u32::from(row.index));
+            let (observed, _) = run_prefix(&mut authored, reader, u32::from(row.index));
+            original[register] = table + (i * RECORD_BYTES) as u32;
+            assert_eq!(observed, original, "Authored ABI at {:06X}, ability ID {}", reader.entry, row.index);
+        }
+    }
+
+    for id in [0, 1, 346, 347, u32::from(first - 1), u32::from(first + 2), 0xffff] {
+        for selector in 0..=34 {
+            assert_eq!(get(&mut authored, id, selector), get(&mut stock, id, selector));
+        }
+    }
+    for (i, row) in added.into_iter().enumerate() {
+        let id = u32::from(row.index);
+        let raw = row.source_bytes();
+        model.records[1] = row;
+        for selector in 0..=34 {
+            let expected = if selector == 9 {
+                table + (i * RECORD_BYTES + 12) as u32
+            } else {
+                model.lookup(1, selector).unwrap().value()
+            };
+            assert_eq!(get(&mut authored, id | 0x20000, selector | 0x100), expected);
+        }
+        let address = get(&mut authored, id, 9);
+        assert_eq!((0..4).map(|byte| authored.bus.read8(address + byte)).collect::<Vec<_>>(), raw[12..16]);
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Probe {

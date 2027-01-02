@@ -39,6 +39,34 @@ Judgemaster content, and the original Change Jobs gate accepts only races
 1–5 plus the controlled added-race probe. Slots 24–25 are a mod-owned
 extension contract, not evidence that the original ROM has two stock races.
 
+## Ability property prototype
+
+The EUR property getter at `080D07A4` uses a 16-bit ability ID and an 8-bit
+selector. This ID is separate from the race-bank lesson row used by mastery.
+The prototype serves a contiguous set of authored IDs starting at decimal
+`0512`, leaving raw successor indices after the 347 stock records available
+to the original code. The original property switch reads the authored record
+for an assigned ID and retains the original table address for other IDs.
+Selector 9 returns the address of the record's inline effect bytes.
+
+The exact EUR ROM has these Thumb PC-relative references to the original
+table. Offsets in this table are ROM-relative. The prototype redirects the
+associated address calculations for assigned IDs. The AI path also reuses
+the table base at `0C67DC` for a second ability ID and resolves it separately.
+
+| Reader group | Thumb load offsets |
+|---|---|
+| Text and display | `024526`, `0248AE`, `027E26`, `027ED0`, `0AAF56`, `0B9576` |
+| Other menu and action consumers | `026B38`, `027F82`, `0281D0`, `0282E6`, `028B58`, `028C30` |
+| AI and battle | `0C67CC`, `0C6BF2`, `137AB0`, `137DDA` |
+| Central property getter | `0D07B6` |
+
+The controlled prefix tests compare the original register and flag state
+after each direct address calculation for unassigned IDs. For authored
+IDs each prefix changes the resulting record address while preserving the
+other registers. The authoring compiler must still resolve scoped references
+from race lessons to these ability IDs.
+
 ## Physical stock job rows
 
 The table uses physical EUR `metadata52` row IDs 0–115. Rows 0–1 are empty.

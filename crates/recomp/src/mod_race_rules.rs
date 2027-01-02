@@ -310,6 +310,13 @@ struct Profile {
     recruit: Option<(Recruit, u8)>,
 }
 
+#[derive(Clone, Copy)]
+enum RaceTransport {
+    Probe,
+    Stock,
+    Fifty,
+}
+
 fn load_job_art(
     mods: &Resolved,
     contents: &[Files],
@@ -648,13 +655,17 @@ impl Profile {
     }
 
     fn build_with_dataset(&self, rom: &[u8], dataset: Option<&Dataset>) -> Result<Vec<u8>, String> {
+        self.build_with_transport(rom, dataset, RaceTransport::Probe)
+    }
+
+    fn build_with_transport(&self, rom: &[u8], dataset: Option<&Dataset>, transport: RaceTransport) -> Result<Vec<u8>, String> {
         let digest = ffta_rom::EUROPE_SHA256.as_bytes();
         let rom_hash = std::array::from_fn(|i| {
             u8::from_str_radix(std::str::from_utf8(&digest[i * 2..i * 2 + 2]).unwrap(), 16).unwrap()
         });
         let mut segments = Vec::new();
-        let owners = self.append_parts(rom, &rom_hash, dataset, &mut Extension::default(), &mut segments, false)?;
-        encode_profile(rom_hash, segments, owners.as_ref())
+        let owners = self.append_parts(rom, &rom_hash, dataset, &mut Extension::default(), &mut segments, transport)?;
+        encode_profile(rom_hash, segments, owners.as_ref(), transport)
     }
 
     fn append_parts(
@@ -664,7 +675,7 @@ impl Profile {
         dataset: Option<&Dataset>,
         extension: &mut Extension,
         segments: &mut Vec<Segment>,
-        fifty_race: bool,
+        transport: RaceTransport,
     ) -> Result<Option<race_assets::RaceOwners>, String> {
         let banks = conditional_descriptor_banks::Catalog::from_rom(rom)?.decoded;
         let ordinary_teaches = ordinary_taught_rows(rom, segments);
@@ -776,12 +787,7 @@ impl Profile {
             segments,
             extension,
         )?;
-        let build_race = if fifty_race {
-            race_assets::build_owned_race_rules
-        } else {
-            race_assets::build_owned_races_with_stock_edits
-        };
-        let race_segments = build_race(
+        let race_segments = race_assets::build_owned_race_rules(
             rom,
             &rows,
             &jobs,
@@ -790,6 +796,15 @@ impl Profile {
             extension,
         )?;
         segments.extend(race_segments);
+        match transport {
+            RaceTransport::Probe => segments.extend(gba_core::rom_data::race_save_probe::build(
+                ffta_rom::EUROPE_SHA256, &owners, extension,
+            )?),
+            RaceTransport::Stock => segments.extend(gba_core::rom_data::race_save_probe::build_production(
+                ffta_rom::EUROPE_SHA256, &owners, extension,
+            )?),
+            RaceTransport::Fifty => {}
+        }
         segments.extend(race_assets::build_result_dialogue(
             rom,
             &templates,
@@ -839,10 +854,13 @@ fn encode_profile(
     rom_hash: [u8; 32],
     segments: Vec<Segment>,
     owners: Option<&race_assets::RaceOwners>,
+    transport: RaceTransport,
 ) -> Result<Vec<u8>, String> {
-    match owners {
-        Some(owners) => asset_pack::encode_race_probe(rom_hash, segments, owners),
-        None => asset_pack::encode(rom_hash, [0; 32], segments),
+    match (owners, transport) {
+        (Some(owners), RaceTransport::Probe) => asset_pack::encode_race_probe(rom_hash, segments, owners),
+        (Some(owners), RaceTransport::Stock) => asset_pack::encode_stock_race(rom_hash, segments, owners),
+        (None, _) => asset_pack::encode(rom_hash, [0; 32], segments),
+        (Some(_), RaceTransport::Fifty) => Err("A 50-member race pack needs the shared clan compiler".into()),
     }
 }
 
@@ -921,16 +939,17 @@ impl Profile {
                 bytes: bytes.to_vec(),
             }).collect();
             let owners = self.append_parts(
-                rom, &dataset.rom_sha256, Some(dataset), &mut extension, &mut segments, fifty_owners.is_some(),
+                rom, &dataset.rom_sha256, Some(dataset), &mut extension, &mut segments,
+                if fifty_owners.is_some() { RaceTransport::Fifty } else { RaceTransport::Stock },
             )?;
             result.pack = match (owners, fifty_owners) {
-                (Some(owners), None) => asset_pack::encode_race_probe(dataset.rom_sha256, segments, &owners)?,
+                (Some(owners), None) => asset_pack::encode_stock_race(dataset.rom_sha256, segments, &owners)?,
                 _ => ordinary.file_with_segments(segments)?,
             };
             result.names.extend(self.report_names());
             return Ok(result);
         }
-        let pack = self.build_with_dataset(rom, dataset)?;
+        let pack = self.build_with_transport(rom, dataset, RaceTransport::Stock)?;
         Ok(super::Compiled {
             pack,
             used: mods.layers.iter().map(|layer| layer.title()).collect(),

@@ -20,6 +20,7 @@ pub const CLAN_CAPACITY_VERSION: u32 = 4;
 pub const FIFTY_CLAN_VERSION: u32 = 5;
 const RACE_PROBE_VERSION: u32 = 6;
 const FIFTY_RACE_VERSION: u32 = 7;
+const STOCK_RACE_VERSION: u32 = 8;
 /// Guest ROM offset where relocated data starts. The cartridge ends here; the bus decodes
 /// up to [`GUEST_END`].
 pub const EXTENSION_START: u32 = 0x0100_0000;
@@ -154,6 +155,14 @@ pub fn encode_race_probe(
     owners: &crate::rom_data::race_assets::RaceOwners,
 ) -> Result<Vec<u8>, String> {
     encode_raw(rom_sha256, [0; 32], segments, Some((RACE_PROBE_VERSION, &owners.fingerprint())))
+}
+
+pub fn encode_stock_race(
+    rom_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    owners: &crate::rom_data::race_assets::RaceOwners,
+) -> Result<Vec<u8>, String> {
+    encode_raw(rom_sha256, [0; 32], segments, Some((STOCK_RACE_VERSION, &owners.fingerprint())))
 }
 
 /// Encode both ownership maps. This records identities only; callers must
@@ -345,7 +354,9 @@ impl AssetPack {
         }
         let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
         let version = word(8);
-        if !matches!(version, VERSION | OWNERS_VERSION | CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION | FIFTY_CLAN_VERSION | RACE_PROBE_VERSION | FIFTY_RACE_VERSION) {
+        if !matches!(version, VERSION | OWNERS_VERSION | CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION
+            | FIFTY_CLAN_VERSION | RACE_PROBE_VERSION | FIFTY_RACE_VERSION | STOCK_RACE_VERSION)
+        {
             return Err(format!("Asset pack version {version} is not supported; rebuild it"));
         }
         let body = &data[..data.len() - DIGEST];
@@ -365,7 +376,7 @@ impl AssetPack {
             .filter(|&at| at.checked_add(total).and_then(|end| end.checked_add(metadata_len)) == Some(body.len()))
             .ok_or("Asset pack length does not match its segment table")?;
         let payload_end = payload_at + total;
-        let mut race_binding = if version == RACE_PROBE_VERSION {
+        let mut race_binding = if matches!(version, RACE_PROBE_VERSION | STOCK_RACE_VERSION) {
             Some(body[payload_end..].try_into().map_err(|_| "Invalid race pack binding length")?)
         } else {
             None
@@ -477,6 +488,8 @@ impl AssetPack {
             .chain([crate::rom_data::recruit_assets::AUTHORED_CODE_CHANGE, crate::rom_data::recruit_assets::LIST_CODE_CHANGE, crate::rom_data::recruit_assets::RACE_LOADOUT_CODE_CHANGE])
             .chain([crate::rom_data::event_assets::AUTHORED_SPEAKER_CODE_CHANGE])
             .chain(crate::rom_data::race_assets::CODE_CHANGES)
+            .chain([crate::rom_data::metadata28::AUTHORED_PROPERTY_CODE_CHANGE])
+            .chain(crate::rom_data::metadata28::AUTHORED_DIRECT_CODE_CHANGES)
             .chain(crate::rom_data::race_save_probe::CODE_CHANGES)
             .filter(|(at, _)| changes(*at))
             .map(|(_, function)| function)
@@ -506,7 +519,9 @@ impl AssetPack {
                 .filter(|offset| (EXTENSION_START..GUEST_END).contains(offset) && offset % 4 == 0)
                 .ok_or("Race asset pack has no valid Flash writer")?;
             let rom = rom_sha256.iter().map(|b| format!("{b:02x}")).collect::<String>();
-            for expected in race_save_probe::build_with_binding(&rom, binding, &mut Extension { next: start })? {
+            for expected in race_save_probe::build_with_binding(
+                &rom, binding, &mut Extension { next: start }, version == STOCK_RACE_VERSION,
+            )? {
                 if expected.bytes.iter().enumerate().any(|(i, &byte)| pack.byte(expected.offset as usize + i) != Some(byte)) {
                     return Err(format!("Race asset pack has a mismatched save patch at {:06X}", expected.offset));
                 }
@@ -557,6 +572,10 @@ impl AssetPack {
     pub fn uses_paged_characters(&self) -> bool { metadata14::uses_paged_workspace(self) }
 
     pub fn race_binding(&self) -> Option<&[u8; 32]> { self.race_binding.as_ref() }
+
+    pub fn uses_stock_race_transport(&self) -> bool {
+        self.ownership_version == Some(STOCK_RACE_VERSION)
+    }
 
     pub(crate) fn content_identity(&self) -> [u8; 32] { self.content_sha256 }
 

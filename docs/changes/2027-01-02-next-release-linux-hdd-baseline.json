@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "next-release-linux-hdd-baseline",
+  "title": "Establish the Linux release and save baseline from retained artifacts",
+  "kind": "docs",
+  "platforms": [
+    "Linux"
+  ],
+  "changes": [
+    "Distinguish the distribution release tag from the toolkit version and document the contradictory source commit fields in the retained 1.5.0 validation records."
+  ],
+  "validation": [
+    "Managed next-release-hdd-save-baseline-b5mcljqi passed. Three Linux package hashes verified. Both installer variants match all 93 installed payload files in the portable archive. The packaged 1.5.0 runtime accepted the external 64 KiB cartridge smoke fixture and ran 120 EUR frames. The retained current-source test executable passed 34 cartridge and backup tests including EUR expanded profile import, switch and restore."
+  ],
+  "limitations": [
+    "The cartridge fixture proves preload and boot only. Candidate upgrade from 1.5.0, final binary provenance and candidate packaging remain open. No Windows execution was performed."
+  ],
+  "files": [
+    "docs/development/RELEASE_WORKFLOW.md"
+  ],
+  "references": [
+    "docs/releases/v1.5.0.md"
+  ]
+}

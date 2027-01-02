@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-ability-property-getter",
+  "title": "Exercise new EUR ability IDs through the original property getter",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Add a bounded ability property extension for a contiguous non-stock ID range. Keep the original table and raw successor behavior outside that range. Document the direct readers that still need integration."
+  ],
+  "validation": [
+    "Managed char3-authored-ability-property-ldp78s86 passed. The original guest switch read two authored records across selectors 0 through 34, including the inline effect addresses and low-bit aliases. Seven unclaimed indices matched the unmodified ROM for the same selectors."
+  ],
+  "limitations": [
+    "Controlled core probe only. Authoring, race lesson references, direct readers and execution of new abilities are still open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata28.rs",
+    "crates/gba-core/src/rom_data/metadata28/tests.rs",
+    "crates/gba-core/src/asset_pack.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_ID_MAP.md"
+  ]
+}

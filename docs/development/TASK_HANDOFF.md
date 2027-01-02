@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3 partial. Continue EUR additional race support.
-- Last verified result: combined 50-member desktop profile and AP-earned class unlock survive reload.
-- Remaining work: named class action replay, added ability IDs, native Windows and release gates.
-- Errors or blockers: named Cure replay still needs its original Action checkpoint.
-- Next action: check the protected F09 Action inputs and run the existing named Cure replay if available.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-fifty-race-desktop-8kvhfa_t.
+- Task: CHAR-3-ABILITY-READERS. Extend EUR authored ability lookup.
+- Last verified result: original property getter handles two new IDs and preserves unclaimed IDs.
+- Remaining work: direct readers and one battle replay. Public authoring and Windows are outside this unit.
+- Errors or blockers: keep stock successors and preserve direct readers' register and flag behavior.
+- Next action: guard direct record address calculations and exercise the original action menu.
+- References: CHARACTER_RACE_ID_MAP.md, char3-authored-ability-property-ldp78s86.

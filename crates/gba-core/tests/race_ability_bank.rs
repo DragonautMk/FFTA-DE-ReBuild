@@ -699,6 +699,82 @@ const WRITE_SAVE: u32 = 0x0813f1d0;
 const LOAD_SAVE: u32 = 0x0813f588;
 const GAME: u32 = 0x02000000;
 
+#[test]
+#[ignore = "requires an authenticated EUR ROM via FFTA_STATE_TEST_ROM"]
+fn european_production_race_save_migrates_probe_and_stock_slots() {
+    use gba_core::rom_data::{race_assets::build_owned_race_rules, race_save_probe};
+
+    let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let banks = Catalog::from_rom(&rom).unwrap().decoded;
+    let rows = banks.banks[0].records.as_slice();
+    let mut job = metadata52::Catalog::from_rom(&rom).unwrap().decoded.records[2].clone();
+    job.bytes_00_04[4] = FIRST_ADDED_RACE;
+    job.bytes_20_33[0x0e..0x11].copy_from_slice(&[1, 1, 0]);
+    let jobs = [job];
+    let owner = |key: &str| ModAssetOwner { mod_id: "save-test".into(), key: key.into() };
+    let owners = |key| RaceOwners::new(owner(key), [(116, owner("scout"))].into()).unwrap();
+    let digest = std::array::from_fn(|i| u8::from_str_radix(&ffta_rom::EUROPE_SHA256[i * 2..i * 2 + 2], 16).unwrap());
+    let build = |owners: &RaceOwners, production| {
+        let mut extension = Extension::default();
+        let bytes = if production {
+            let mut segments = build_owned_race_rules(
+                &rom, &[(FIRST_ADDED_RACE, rows)].into(), &jobs, owners, &[], &mut extension,
+            ).unwrap();
+            segments.extend(race_save_probe::build_production(ffta_rom::EUROPE_SHA256, owners, &mut extension).unwrap());
+            asset_pack::encode_stock_race(digest, segments, owners).unwrap()
+        } else {
+            let segments = build_owned_race_probe(&rom, rows, &jobs, owners, &mut extension).unwrap();
+            asset_pack::encode_race_probe(digest, segments, owners).unwrap()
+        };
+        Arc::new(AssetPack::decode(&bytes).unwrap())
+    };
+    let boot = |pack, saved: Option<&[u8]>| {
+        let mut machine = Machine::new(rom.clone());
+        machine.bus.set_asset_pack(pack).unwrap();
+        if let Some(saved) = saved {
+            machine.bus.load_cartridge_save(saved).unwrap();
+        }
+        boot_flash(&mut machine);
+        machine
+    };
+    let key = u32::from(JOB_DISCOVERY_KEY_BASE) + 116;
+    let discovered = |machine: &mut Machine| run_thumb(machine, FLAG_READER, RETURN, key, 0);
+    let probe = build(&owners("race"), false);
+    let production = build(&owners("race"), true);
+    let fingerprint = *production.race_binding().unwrap();
+    let mut stock = boot(None, None);
+    stock.bus.write8(0x02001f6e, 0);
+    call_flash(&mut stock, 0x080097f0, 0, 0);
+    assert_eq!(call_flash(&mut stock, WRITE_SAVE, 1, GAME), 1);
+    let mut old = boot(Some(probe.clone()), stock.bus.save_data());
+    assert_eq!(call_flash(&mut old, LOAD_SAVE, 1, GAME), 1);
+    run_thumb(&mut old, FLAG_WRITER, RETURN, key, 1);
+    assert_eq!(call_flash(&mut old, WRITE_SAVE, 0, GAME), 1);
+
+    let mut active = boot(Some(production.clone()), old.bus.save_data());
+    assert_eq!(call_flash(&mut active, LOAD_SAVE, 0, GAME), 1);
+    assert_eq!(discovered(&mut active), 1);
+    for slot in [0, 2] {
+        assert_eq!(call_flash(&mut active, WRITE_SAVE, slot, GAME), 1);
+    }
+    let saved = active.bus.save_data().unwrap().to_vec();
+    let sector = saved.chunks_exact(0x1000).position(|s| s[0xfc0..0xfc8] == *b"FFRACE02").unwrap();
+    assert_eq!(saved[sector * 0x1000 + 0xfc8..sector * 0x1000 + 0xfe8], fingerprint);
+    assert!(old.bus.load_cartridge_save(&saved).unwrap_err().contains("production race"));
+    assert!(stock.bus.load_cartridge_save(&saved).is_err());
+    let mut foreign = boot(Some(build(&owners("other"), true)), None);
+    assert!(foreign.bus.load_cartridge_save(&saved).unwrap_err().contains("different race profile"));
+    let mut unbound = saved.clone();
+    unbound[sector * 0x1000 + 0xfc7] = b'1';
+    assert!(active.bus.load_cartridge_save(&unbound).is_err());
+
+    let mut reopened = boot(Some(production), Some(&saved));
+    for (slot, expected) in [(0, 1), (1, 0), (2, 1)] {
+        assert_eq!(call_flash(&mut reopened, LOAD_SAVE, slot, GAME), 1);
+        assert_eq!(discovered(&mut reopened), expected);
+    }
+}
+
 fn call_flash(machine: &mut Machine, routine: u32, slot: u32, image: u32) -> u32 {
     call_flash_to(machine, routine, slot, image, RETURN)
 }

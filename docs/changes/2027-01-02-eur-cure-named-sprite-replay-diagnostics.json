@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-cure-named-sprite-replay-diagnostics",
+  "title": "Trace the EUR Cure replay with an authored class sprite",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Resolve the fixture starter by the authored class key and seed the borrowed actor from the original sprite getter. Record bounded pose-related call diagnostics across the replay."
+  ],
+  "validation": [
+    "Managed char3-resume-cure-pose-trace-lk6rauz8 completed with a failed sprite assertion. The authored lesson, self forecast, healing of both units and six MP deduction pass. No calls were observed at the six monitored sprite and pose entries."
+  ],
+  "limitations": [
+    "Healing is verified for both targets in this run. The named Cure animation and upload remain unverified. The fixture starts from an already deployed actor."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

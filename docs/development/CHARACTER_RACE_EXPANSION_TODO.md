@@ -410,45 +410,12 @@ roster iteration limits.
   - [x] Verify per-slot discovery persistence in the stock-size EUR cartridge
         probe, including legacy loads and damaged extension refusal.
   - [x] Surface class-specific unlock notices in the desktop draft frontend.
-  - [ ] Integrate discovery into production saves with stable mod ownership.
-    - [ ] Carry per-save discovery flags in the normal production cartridge
-          save payload, not only the isolated `FFRACE02` probe.
-          Source boundary: `build_owned_races_with_stock_edits` currently
-          always calls `race_save_probe::build`; `build_owned_races_probe`
-          reaches the same function. Production and controlled probe builds
-          therefore need separate build modes. The isolated probe keeps
-          `FFRACE02` at suspend offset 0x3ca8. A normal production save can
-          use the unused stock-size tail at 0x3fc0: marker 8 bytes, owner
-          binding 32 bytes and discovery flags 16 bytes through 0x4000.
-          A normal production build mode should reuse the probe write/read
-          overlay logic with a separate trailer address and 0x4000 read size:
-          write clears/copies the stock-size payload, selects the loaded/retry/
-          current discovery source, writes marker/binding/flags at 0x3fc0,
-          then Flash-writes 0x4000; read loads 0x4000, accepts no marker as
-          legacy, rejects `FFRACE01`, rejects `FFRACE02` with mismatch, and
-          for equality copies saved flags to the loaded workspace and current
-          slot discovery state. Probe build keeps the existing 0x3ca8 trailer.
-    - [ ] Bind normal production saves to the stable race/job owner
-          fingerprint and refuse mismatched/unknown ownership safely.
-          Current save ledger routing sends `race_binding` to
-          `race_save_probe::validate_binding`, which accepts only the isolated
-          64 KiB `FFRACE02` Flash image. A normal production cartridge save
-          payload is not yet bound by this path.
-          Existing tests cover probe binding, wrong-owner encode, attach,
-          selected folders, save path and validator at `0xca8`; the
-          `race_ability_bank` probe test covers raw Flash/damaged trailer.
-          No test covers normal marker `0x3fc0`, normal binding, legacy normal
-          save or unbound normal marker.
-          Current host behavior: `validate_binding` scans only `0xca8`, so a
-          normal 64 KiB save with marker/binding at `0x3fc0` is ignored.
-          No marker, `FFRACE01` and `FFRACE02` with mismatch are all accepted
-          by that path; normal binding equality is likewise not checked.
-    - [ ] Preserve legacy stock loading, migration and refusal behavior
-          while adding the production discovery extension.
-          Current runtime probe read accepts no marker as legacy and clears
-          flags. It rejects `FFRACE01` unbound marker; host
-          `validate_binding` rejects `FFRACE01` too. Normal production save
-          migration/refusal has no equivalent test.
+  - [x] Integrate discovery into production saves with stable mod ownership.
+    - [x] Write discovery and the stable fingerprint in the production
+          stock-clan cartridge payload.
+    - [x] Refuse incompatible owners and unbound markers before cartridge load.
+    - [x] Load original and matching probe saves and migrate the selected
+          slot on write. Verify normal and suspend reloads.
 - [x] Define mod-owned race IDs and dependencies, collision/override and save
       semantics; integrate their contract into the shared mod API inventory.
   - [x] Bind an isolated EUR race and its appended class IDs to stable mod
@@ -492,6 +459,12 @@ roster iteration limits.
         Verify stock-only and combined packs through the original AP award.
   - [x] Reassign compatible abilities in stock and added race banks and
         verify the original descriptor and equipped-reaction readers.
+  - [ ] Define new ability IDs and use them in added-race lessons.
+    - [x] Serve a distinct authored ID range through the EUR property getter
+          and verify the original selector results for unclaimed IDs.
+    - [ ] Integrate the direct text, menu and battle readers that consume
+          new IDs, then link owned ability definitions to race lessons.
+    - [ ] Exercise an authored ability through the original battle command.
   - [x] Author equipment and mastered abilities for added-race starters and
         recruits and verify both loadouts after Flash reload.
   - [x] Compile independent primary and alternate sprites and portraits for
@@ -503,12 +476,10 @@ roster iteration limits.
   - [x] Confirm a Move into water and verify alternate walking and idle
         sprite requests and the named tile upload.
   - [ ] Exercise named sprite animations for class actions through ordinary input.
-    - [x] Extend the original F09 Cure Action replay to the named-art
-          fixture and assert named-sheet selection plus named-tile upload
-          during the ordinary-input class action.
-    - [ ] Run the protected replay with the private EUR ROM, matching dataset
-          and original Action checkpoint; verify the named action animation
-          and retain the evidence.
+    - [x] Verify the original Fight action's named sheet request, OBJ
+          upload and animation signals for an added race and class.
+    - [ ] Verify a named casting pose with a replay that reaches a caster
+          pose change.
 - [x] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.

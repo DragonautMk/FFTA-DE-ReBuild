@@ -1262,6 +1262,10 @@ Packs that add races route campaign saves under
 use `ExpandedClan50Saves/RaceProbeSaves/<ownership fingerprint>/`.
 Renaming the pack or adjusting class data keeps the save path when the
 race and job owners and their slots stay the same.
+For a stock-size clan, the current desktop pack can reopen a campaign from
+the earlier race probe when the fingerprint matches. The game migrates
+each slot when it saves that slot. Use the current desktop pack to open
+a migrated campaign.
 
 An optional starter adds a generic member when a new campaign is created.
 An optional recruit can join after a mission.

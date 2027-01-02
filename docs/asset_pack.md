@@ -2529,6 +2529,15 @@ participates in snapshot identity and is checked before mounting a
 race-owned cartridge. The desktop compiler emits version 7 when a selected
 profile adds a race and requests Clan Expansion 50.
 
+## Pack file, version 8
+
+Version 8 is the EUR stock-clan race format used by the desktop compiler.
+It retains the 32-byte ownership fingerprint and validates the production
+Flash hooks. These write a full four-sector image with the race trailer at
+logical offset `0x3FC0`. Readers accept matching version 6 campaign saves
+and original stock slots. The next in-game write migrates the selected slot
+while other slots keep their corresponding formats.
+
 ## Evidence
 
 - Items: an unedited export builds an empty pack. In `recomp runc`, English shop: with

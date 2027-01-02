@@ -6991,6 +6991,13 @@ the slot to fail before activation. Early probe images marked `FFRACE01`
 lack ownership metadata and are rejected by the current probe. Clan Expansion 50
 uses a separate save format.
 
+The stock-clan production writer stores the same fingerprint and discovery
+flags starting at logical offset `0x3FC0`. It validates the full four-sector
+image. Loading can fall back to the earlier probe checksum span or the stock
+span, depending on the markers. A stock slot starts with empty flags, and an
+owned probe slot retains its flags when it is next saved in the production
+format. Host preflight checks ownership at both trailer offsets.
+
 The 50-member generation codec reserves logical offset `0x3CA8` for the
 `FFRACE50` marker, the race profile fingerprint and sixteen discovery bytes.
 This range follows the stock suspend payload and precedes the 50-member
@@ -7061,7 +7068,9 @@ race and class. A clone of its stock class keeps the fixture's equipment,
 stats and animation. Under the same confirmation input, the target loses
 the same HP on the same frame and the original body task emits the same
 four signals in order. This test begins with a live actor and a selected
-target.
+target. A separate arm of the replay supplies the added class's named sheet
+to that existing actor. The original Fight task requests the named sheet
+for action 21, uploads its OBJ tile and emits signals 2, 1, 0 and 3.
 
 A two-race draft extends the count dispatcher and ability-bank pointer table
 to race 25. The class list seeds each race from its own highest declared job
@@ -7131,7 +7140,9 @@ through `080D0ED4`. In the F09 replay, job 116 reads its only lesson from
 race 24 row 65, assigned to Cure from stock race 1 row 58. Selecting the
 caster's tile forecasts action 1 through `08131820`. Confirming the forecast
 and then the original Do it prompt applies healing to the caster and a
-nearby ally and deducts the MP cost.
+nearby ally and deducts the MP cost. In this Action checkpoint the caster's
+body task advances the existing sequence while Cure resolves. The replay
+does not establish a new named casting pose.
 
 Starter and recruit loadouts share the original descriptor layout. Five item
 IDs occupy offsets `0x08..0x11`. The learned lesson bitmap starts at

@@ -83,7 +83,7 @@ fn european_character_profile_imports_verified_stock_cartridge() {
     fs::write(&source, &vanilla).unwrap();
     let owners = BTreeMap::from([(95, asset_pack::CharacterOwner { mod_id: "mod".into(), key: "first".into() })]);
     let items = BTreeMap::new();
-    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS, paged_characters: false, race_binding: None };
+    let active = Active { items: Some(&items), characters: Some(&owners), clan_capacity: CLAN_SLOTS, paged_characters: false, race_binding: None, stock_race_transport: false };
     let backups = Backups::new(&destination);
     backups.import_character_save(&source, active, &rom).unwrap();
     let (imported, session) = backups.start_game(false, Some(vanilla.len()), active).unwrap();

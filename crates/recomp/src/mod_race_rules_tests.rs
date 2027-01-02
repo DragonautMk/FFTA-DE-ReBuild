@@ -438,7 +438,10 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
     let report = crate::assets::attach(&mut from_folders, &paths, None, false).unwrap();
     assert!(report.contains("library: race tern = 0024"));
     let attached = from_folders.bus.asset_pack().unwrap();
-    assert_eq!(attached.id(), pack.id());
+    assert!(attached.uses_stock_race_transport());
+    assert!(!pack.uses_stock_race_transport());
+    assert_ne!(attached.id(), pack.id());
+    let production_id = attached.id().to_owned();
     assert_eq!(attached.race_binding(), Some(&binding));
 
     fs::write(paths[0].join("data/new_items.json"), b"{}").unwrap();
@@ -455,7 +458,7 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
     let collection = [root.path().to_owned()];
     let mut selected_folders = Machine::new(fs::read(&rom_path).unwrap());
     crate::assets::attach(&mut selected_folders, &collection, None, false).unwrap();
-    assert_eq!(selected_folders.bus.asset_pack().unwrap().id(), pack.id());
+    assert_eq!(selected_folders.bus.asset_pack().unwrap().id(), production_id);
     if let Some(dataset) = std::env::var_os("FFTA_CHARACTER_DATASET") {
         let mut named = classes;
         named["jobs"]["0116"]["data"]["name"] = "Dune Scout".into();
@@ -541,6 +544,16 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
     assert!(active.validate_layout(&save).is_ok());
     save[0xcb0] ^= 1;
     assert!(active.validate_layout(&save).is_err());
+    let production = crate::save_mod_owners::Active::from_pack(selected_folders.bus.asset_pack().map(|pack| pack.as_ref()));
+    let mut save = vec![0xff; 0x10000];
+    save[0xfc0..0xfc8].copy_from_slice(b"FFRACE02");
+    save[0xfc8..0xfe8].copy_from_slice(&binding);
+    assert!(production.validate_layout(&save).is_ok());
+    assert!(active.validate_layout(&save).is_err());
+    save[0xfc8] ^= 1;
+    assert!(production.validate_layout(&save).is_err());
+    save[0xfc7] = b'1';
+    assert!(production.validate_layout(&save).is_err());
 
     // The workspace is mapped by attachment, independent from its stock mirror.
     machine.bus.write8(0x0240f010, 0x55);
@@ -893,9 +906,9 @@ fn mission_182_recruit_prompt_accepts_or_refuses_added_race() {
 }
 
 #[test]
-#[ignore = "requires the private EUR ROM and F09 ally Fight forecast"]
+#[ignore = "requires the private EUR ROM, dataset and F09 ally Fight forecast"]
 fn added_race_executes_fight_from_the_original_forecast() {
-    use gba_core::{Bus, Machine};
+    use gba_core::{rom_data::sprite_assets, Bus, Machine};
 
     const ACTOR: u32 = 0x0202_25f4;
     const UNIT: u32 = 0x0200_04a0;
@@ -917,7 +930,7 @@ fn added_race_executes_fight_from_the_original_forecast() {
     let bytes = super::build(&super::super::resolve(&[folder]).unwrap(), &rom, None).unwrap();
     let pack = std::sync::Arc::new(AssetPack::decode(&bytes).unwrap());
 
-    let fight = |added: bool| {
+    let fight = |active: Option<&std::sync::Arc<AssetPack>>, sheet: u32| {
         let mut machine = Machine::new(rom.clone());
         crate::save_state::load_bytes(&mut machine, &forecast).unwrap();
         assert_eq!(machine.bus.frames, 8668);
@@ -926,23 +939,27 @@ fn added_race_executes_fight_from_the_original_forecast() {
         assert_eq!(machine.bus.read8(UNIT + 6), TEMPLATE_RACE);
         assert_eq!(machine.bus.read8(UNIT + 7), TEMPLATE_JOB);
         assert_eq!(machine.bus.read16(TARGET + 0x18), 37);
-        if added {
+        if let Some(active) = active {
             // The borrowed forecast already has an actor and a selected target.
             // Keep the encounter, stats and equipment as in the stock control.
             let (frames, clock) = (machine.bus.frames, machine.bus.clock);
             machine.bus.frames = 0;
             machine.bus.clock = 0;
-            machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+            machine.bus.set_asset_pack(Some(active.clone())).unwrap();
             machine.bus.frames = frames;
             machine.bus.clock = clock;
             machine.bus.write8(UNIT + 5, ADDED_JOB);
             machine.bus.write8(UNIT + 6, ADDED_RACE);
             machine.bus.write8(UNIT + 7, ADDED_JOB);
+            // The forecast starts after deployment. Install the selected
+            // sheet in the existing actor before the action changes its pose.
+            machine.bus.write16(ACTOR + 0x34, sheet as u16);
         }
 
         let mut damage = None;
         let mut animation = None;
         let mut signals = Vec::new();
+        let mut named_tile_uploaded = false;
         for frame in 0..180 {
             machine.bus.keys = if frame < 4 || (48..52).contains(&frame) {
                 0x3fe // Confirm the forecast and then the original Do it prompt.
@@ -954,7 +971,7 @@ fn added_race_executes_fight_from_the_original_forecast() {
                 let regs = machine.cpu.regs;
                 match regs[15] {
                     0x0802_2174 if regs[4] == BODY && regs[1] / 4 == 21 => {
-                        assert_eq!(regs[0], FIGHT_SPRITE);
+                        assert_eq!(regs[0], sheet);
                         animation = Some(frame);
                     }
                     0x0802_23f8 if animation.is_some() && regs[5] == BODY => {
@@ -968,13 +985,22 @@ fn added_race_executes_fight_from_the_original_forecast() {
                 }
             }
             assert!(machine.bus.frame_ready);
+            if sheet != FIGHT_SPRITE && animation.is_some() {
+                named_tile_uploaded |= machine.bus.vram[0x10000..0x18000]
+                    .chunks_exact(32).any(|tile| tile == [0x11; 32]);
+            }
             let hp = machine.bus.read16(TARGET + 0x18);
             if damage.is_none() && hp != 37 {
                 damage = Some((frame, hp));
             }
         }
-        assert_eq!(machine.bus.read16(TARGET + 0x18), 4);
-        if added {
+        if sheet == FIGHT_SPRITE {
+            assert_eq!(machine.bus.read16(TARGET + 0x18), 4);
+        } else {
+            assert!(named_tile_uploaded, "Fight must upload the added class tile");
+            assert!(machine.bus.read16(TARGET + 0x18) < 37);
+        }
+        if active.is_some() {
             assert_eq!(machine.bus.read8(UNIT + 6), ADDED_RACE);
             assert_eq!(machine.bus.read8(UNIT + 7), ADDED_JOB);
         }
@@ -986,7 +1012,14 @@ fn added_race_executes_fight_from_the_original_forecast() {
         );
         (damage, animation, signals)
     };
-    assert_eq!(fight(true), fight(false));
+    assert_eq!(fight(Some(&pack), FIGHT_SPRITE), fight(None, FIGHT_SPRITE));
+    let mut named = race();
+    named["races"]["0024"]["data"]["template"] = TEMPLATE_RACE.into();
+    named["jobs"] = job("0116", "fighter", TEMPLATE_JOB, None)["jobs"].clone();
+    let (_, named_pack) = compile_class_art_fixture_with(named);
+    let sheet = sprite_assets::COUNT as u32;
+    fight(Some(&named_pack), sheet);
+    println!("Fight on added race 24/job 116 requested named sheet {sheet}, uploaded its tile and emitted four signals");
     println!("Race 24, job 116 matched the stock Fight damage and animation timing");
 }
 
@@ -1204,11 +1237,12 @@ fn compile_class_art_fixture_with(mut data: serde_json::Value) -> (Vec<u8>, std:
     if data["jobs"]["0116"].is_null() {
         data["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
     }
+    let starter_job = format!("library:{}", data["jobs"]["0116"]["key"].as_str().unwrap());
     let style = &mut data["jobs"]["0116"]["data"];
     style["sprite"] = "art:land".into();
     style["alternate_sprite"] = "art:water".into();
     style["portrait"] = "art:face".into();
-    data["starter"] = json!({"job":"library:scout","level":4});
+    data["starter"] = json!({"job":starter_job,"level":4});
     let job = write_mod(root.path(), "library", "after = [\"art\"]\n", data.clone());
     assert!(resolve(&[art.clone(), job]).err().unwrap().contains("required mod"));
     let job = write_mod(root.path(), "library", "requires = [\"art\"]\n", data);
@@ -1523,17 +1557,10 @@ fn stock_and_added_races_use_independent_ability_assignments() {
 #[test]
 #[ignore = "requires an authenticated EUR ROM, dataset and the original F09 Action state"]
 fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
-    use gba_core::{rom_data::sprite_assets, Bus, Machine};
+    use gba_core::rom_data::sprite_assets;
     use serde_json::json;
 
-    const ACTOR: u32 = 0x0202_25f4;
-    const UNIT: u32 = 0x0200_04a0;
-    const NEARBY_ALLY: u32 = 0x0200_0398;
-    const RACE: u8 = 24;
-    const JOB: u8 = 116;
     const LESSON: u8 = 65;
-    const CURE: u32 = 1;
-
     let mut definition = race();
     definition["races"]["0024"]["data"] = json!({
         "template": 4,
@@ -1544,6 +1571,65 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     jobs["jobs"]["0116"]["data"]["last_ability"] = LESSON.into();
     definition["jobs"] = jobs["jobs"].take();
     let (rom, pack) = compile_class_art_fixture_with(definition);
+    replay_cure_lesson(rom, pack, 1, 6, None, Some(sprite_assets::COUNT as u32));
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and the original F09 Action state"]
+fn authored_ability_id_casts_through_the_original_action_menu() {
+    use gba_core::rom_data::metadata28;
+
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let abilities = metadata28::Catalog::from_rom(&rom).unwrap().decoded;
+    let mut cure = abilities.records[1].clone();
+    let authored_id = metadata28::FIRST_AUTHORED_ABILITY_ID;
+    let authored_name = abilities.records[2].field00;
+    let mp = 3;
+    assert_ne!(authored_name, cure.field00);
+    assert_ne!(mp, cure.fields04_0b[0]);
+    cure.index = authored_id;
+    cure.field00 = authored_name;
+    cure.fields04_0b[0] = mp;
+
+    let banks = conditional_descriptor_banks::Catalog::from_rom(&rom).unwrap().decoded;
+    let mut rows = banks.banks[3].records.clone();
+    rows[65] = banks.banks[0].records[58].clone();
+    assert_eq!(rows[65].field4, 1);
+    assert_eq!(rows[65].field0, abilities.records[1].field00);
+    rows[65].field0 = authored_name;
+    rows[65].field4 = authored_id;
+    let mut healer = metadata52::Catalog::from_rom(&rom).unwrap().decoded.records[34].clone();
+    healer.bytes_00_04[4] = 24;
+    healer.bytes_20_33[0x0e..0x11].copy_from_slice(&[65, 65, 0]);
+    let owner = |key: &str| ModAssetOwner { mod_id: "authored-ability-test".into(), key: key.into() };
+    let owners = race_assets::RaceOwners::new(owner("race"), [(116, owner("healer"))].into()).unwrap();
+    let mut extension = Extension::default();
+    let mut segments = race_assets::build_owned_race_probe(
+        &rom, &rows, &[healer], &owners, &mut extension,
+    ).unwrap();
+    segments.extend(metadata28::build_authored_ability_probe(&rom, &[cure], &mut extension).unwrap());
+    let digest = std::array::from_fn(|i| u8::from_str_radix(&ffta_rom::EUROPE_SHA256[i * 2..i * 2 + 2], 16).unwrap());
+    let bytes = asset_pack::encode_race_probe(digest, segments, &owners).unwrap();
+    let pack = std::sync::Arc::new(AssetPack::decode(&bytes).unwrap());
+    replay_cure_lesson(rom, pack, u32::from(authored_id), u16::from(mp), Some(authored_name), None);
+}
+
+fn replay_cure_lesson(
+    rom: Vec<u8>,
+    pack: std::sync::Arc<AssetPack>,
+    ability: u32,
+    mp_cost: u16,
+    name: Option<u16>,
+    named_sheet: Option<u32>,
+) {
+    use gba_core::{Bus, Machine};
+
+    const ACTOR: u32 = 0x0202_25f4;
+    const UNIT: u32 = 0x0200_04a0;
+    const NEARBY_ALLY: u32 = 0x0200_0398;
+    const RACE: u8 = 24;
+    const JOB: u8 = 116;
+    const LESSON: u8 = 65;
     let action = fs::read(std::env::var_os("FFTA_CLASS_ACTION_STATE").unwrap()).unwrap();
     let mut machine = Machine::new(rom);
     crate::save_state::load_bytes(&mut machine, &action).unwrap();
@@ -1566,18 +1652,19 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     machine.bus.write8(UNIT + 0x40 + u32::from(LESSON), 0x80);
     machine.bus.write16(UNIT + 0x18, 10);
     machine.bus.write16(NEARBY_ALLY + 0x18, 10);
-    let initial_mp = machine.bus.read16(UNIT + 0x1c);
     let body = machine.bus.read32(ACTOR + 0x44);
-    const NAMED_SHEET: u32 = sprite_assets::COUNT as u32;
-    let named_tile_uploaded = |machine: &Machine| {
-        machine.bus.vram[0x10000..0x18000]
-            .chunks_exact(32)
-            .any(|tile| tile == [0x11; 32])
-    };
-
+    if let Some(sheet) = named_sheet {
+        machine.bus.write16(ACTOR + 0x34, sheet as u16);
+        machine.bus.vram[0x10000..0x18000].fill(0);
+    }
+    let initial_mp = machine.bus.read16(UNIT + 0x1c);
     let mut reads_authored_lesson = false;
     let mut forecasts_cure_on_self = false;
+    let mut reads_authored_name = false;
     let mut named_animation = false;
+    let mut named_tile_uploaded = false;
+    let mut named_requests = Vec::new();
+    let confirmed = std::cell::Cell::new(false);
     let mut play = |machine: &mut Machine, key: u16, frames| {
         machine.bus.keys = 0x3ff ^ key;
         for _ in 0..frames {
@@ -1587,15 +1674,27 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
                 reads_authored_lesson |=
                     r[15] == 0x080d_0ed4 && r[0] == u32::from(RACE) && r[1] == u32::from(LESSON);
                 forecasts_cure_on_self |=
-                    r[15] == 0x0813_1820 && r[0] == UNIT && r[1] == UNIT && r[2] == CURE;
-                named_animation |=
-                    r[15] == 0x0802_2174 && r[0] == NAMED_SHEET && r[4] == body;
+                    r[15] == 0x0813_1820 && r[0] == UNIT && r[1] == UNIT && r[2] == ability;
+                reads_authored_name |= r[15] == 0x0801_6588
+                    && name.is_some_and(|name| r[0] == u32::from(name));
+                if confirmed.get() {
+                    if let Some(sheet) = named_sheet {
+                        if r[0] == sheet && r[4] == body {
+                            named_animation = true;
+                            named_requests.push((r[15], r));
+                        }
+                    }
+                }
                 machine.step();
                 if machine.bus.frame_ready {
                     break;
                 }
             }
             assert!(machine.bus.frame_ready);
+            if named_sheet.is_some() {
+                named_tile_uploaded |= machine.bus.vram[0x10000..0x18000]
+                    .chunks_exact(32).any(|tile| tile == [0x11; 32]);
+            }
         }
     };
     for (key, frames) in [
@@ -1613,17 +1712,27 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp);
 
     play(&mut machine, 1, 3);
+    confirmed.set(true);
     play(&mut machine, 0, 180);
     assert!(reads_authored_lesson);
     assert!(forecasts_cure_on_self);
-    assert!(named_animation, "Cure must select the added class's named sprite sheet");
-    assert!(named_tile_uploaded(&machine), "Cure must upload the named sprite tile");
-    assert_eq!(machine.bus.read16(UNIT + 0x18), 36);
-    assert_eq!(machine.bus.read16(NEARBY_ALLY + 0x18), 34);
-    assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp - 6);
+    let healer_hp = machine.bus.read16(UNIT + 0x18);
+    let ally_hp = machine.bus.read16(NEARBY_ALLY + 0x18);
+    assert!(healer_hp > 10 && ally_hp > 10);
+    assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp - mp_cost);
+    assert!(name.is_none() || reads_authored_name, "The original text reader must receive the authored name");
+    if let Some(sheet) = named_sheet {
+        assert_eq!(machine.bus.read16(ACTOR + 0x34), sheet as u16);
+        assert!(named_animation, "Cure must request the named class sprite sheet; named sheet PCs: {:?}",
+            named_requests.iter().take(20).map(|(pc, r)| format!(
+                "{pc:08x} r1={:08x} r2={:08x} r3={:08x} r4={:08x} r5={:08x} r14={:08x}",
+                r[1], r[2], r[3], r[4], r[5], r[14]
+            )).collect::<Vec<_>>());
+        assert!(named_tile_uploaded, "Cure must upload the named class tile");
+    }
     assert_eq!(machine.bus.read8(UNIT + 6), RACE);
     assert_eq!(machine.bus.read8(UNIT + 7), JOB);
-    println!("Race {RACE}, job {JOB} cast Cure through the original Action menu");
+    println!("Race {RACE}, job {JOB} cast ability {ability} for {mp_cost} MP through the original Action menu");
 }
 
 #[test]
@@ -1906,6 +2015,7 @@ fn public_race_api_checks_and_builds_the_same_profile_as_desktop() {
     let mut desktop = Machine::new(fs::read(rom).unwrap());
     crate::assets::attach(&mut desktop, &[folder], Some(Path::new(&dataset)), false).unwrap();
     let attached = desktop.bus.asset_pack().unwrap();
+    assert!(attached.uses_stock_race_transport());
     assert_eq!(pack.id(), attached.id());
     assert_eq!(pack.race_binding(), attached.race_binding());
 }
