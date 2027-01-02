@@ -9,7 +9,7 @@ use crate::mod_versions::check_id;
 use gba_core::{
     asset_pack::{self, AssetPack, Extension, ModAssetOwner, Segment},
     ffta_rom,
-    rom_data::{ability_assets::encode_ap_cost, conditional_descriptor_banks, job_requirement_assets, metadata52, race_assets, recruit_assets, text_assets},
+    rom_data::{ability_assets::encode_ap_cost, clan_save_assets::NEXT_CLAN_CAPACITY, conditional_descriptor_banks, job_requirement_assets, metadata52, race_assets, recruit_assets, text_assets},
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -405,16 +405,14 @@ impl Profile {
                 .read()
                 .map_err(|errors| format!("{}: {}", layer.title(), errors.join("\n")))?;
             if desktop {
-                if layer.manifest.clan_capacity.is_some() {
-                    return Err(format!("{}: the draft race profile requires the stock clan capacity", layer.title()));
-                }
                 if layer.manifest.claims.is_some() || layer.manifest.requires_assets.is_some() {
                     return Err(format!("{}: fixed asset claims and requirements cannot be used with the draft race profile", layer.title()));
                 }
                 if let Some(name) = files.keys().find(|name| **name != FILE && !job_art_file(name) && !shared_file(name)) {
                     return Err(format!("{}: {name} cannot be compiled with the draft race profile", layer.title()));
                 }
-                shared_edits |= files.keys().any(|name| shared_file(name));
+                shared_edits |= layer.manifest.clan_capacity.is_some()
+                    || files.keys().any(|name| shared_file(name));
             }
             let art_files = files.iter().filter(|(name, _)| {
                 job_art_file(name)
@@ -507,6 +505,13 @@ impl Profile {
         }
         if !races.is_empty() && !races.contains_key(&race_id) {
             return Err(format!("{FILE}: the selected mods must define race {race_id:04} first"));
+        }
+        if desktop && !races.is_empty() {
+            if let Some(layer) = mods.layers.iter().find(|layer| {
+                layer.manifest.clan_capacity.is_some_and(|capacity| capacity != NEXT_CLAN_CAPACITY)
+            }) {
+                return Err(format!("{}: added race IDs support the stock clan or Clan Expansion 50", layer.title()));
+            }
         }
         let mut requirements = BTreeMap::new();
         for (&slot, job) in &jobs {
@@ -648,7 +653,7 @@ impl Profile {
             u8::from_str_radix(std::str::from_utf8(&digest[i * 2..i * 2 + 2]).unwrap(), 16).unwrap()
         });
         let mut segments = Vec::new();
-        let owners = self.append_parts(rom, &rom_hash, dataset, &mut Extension::default(), &mut segments)?;
+        let owners = self.append_parts(rom, &rom_hash, dataset, &mut Extension::default(), &mut segments, false)?;
         encode_profile(rom_hash, segments, owners.as_ref())
     }
 
@@ -659,6 +664,7 @@ impl Profile {
         dataset: Option<&Dataset>,
         extension: &mut Extension,
         segments: &mut Vec<Segment>,
+        fifty_race: bool,
     ) -> Result<Option<race_assets::RaceOwners>, String> {
         let banks = conditional_descriptor_banks::Catalog::from_rom(rom)?.decoded;
         let ordinary_teaches = ordinary_taught_rows(rom, segments);
@@ -770,7 +776,12 @@ impl Profile {
             segments,
             extension,
         )?;
-        let race_segments = race_assets::build_owned_races_with_stock_edits(
+        let build_race = if fifty_race {
+            race_assets::build_owned_race_rules
+        } else {
+            race_assets::build_owned_races_with_stock_edits
+        };
+        let race_segments = build_race(
             rom,
             &rows,
             &jobs,
@@ -895,7 +906,12 @@ impl Profile {
                 return Err("The EUR race profile and the stock edits dataset must use the same ROM".into());
             }
             let mut extension = Extension::default();
-            let mut result = super::compile_with_extension(dataset, mods.clone(), &mut extension, true)?;
+            let fifty_owners = (!self.races.is_empty() && mods.layers.iter()
+                .any(|layer| layer.manifest.clan_capacity == Some(NEXT_CLAN_CAPACITY)))
+                .then(|| self.owners()).transpose()?;
+            let mut result = super::compile_with_extension(
+                dataset, mods.clone(), &mut extension, true, fifty_owners.as_ref(),
+            )?;
             if !result.skipped.is_empty() {
                 return Err(result.report());
             }
@@ -904,8 +920,13 @@ impl Profile {
                 offset,
                 bytes: bytes.to_vec(),
             }).collect();
-            let owners = self.append_parts(rom, &dataset.rom_sha256, Some(dataset), &mut extension, &mut segments)?;
-            result.pack = encode_profile(dataset.rom_sha256, segments, owners.as_ref())?;
+            let owners = self.append_parts(
+                rom, &dataset.rom_sha256, Some(dataset), &mut extension, &mut segments, fifty_owners.is_some(),
+            )?;
+            result.pack = match (owners, fifty_owners) {
+                (Some(owners), None) => asset_pack::encode_race_probe(dataset.rom_sha256, segments, &owners)?,
+                _ => ordinary.file_with_segments(segments)?,
+            };
             result.names.extend(self.report_names());
             return Ok(result);
         }

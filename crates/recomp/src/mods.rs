@@ -320,7 +320,7 @@ fn check_manifest(manifest: &Manifest) -> Result<(), String> {
             return Err(format!("clan_capacity = 50 needs api = {} or later", mod_info::FIFTY_CLAN_API));
         }
         if !matches!(capacity, CLAN_CAPACITY | NEXT_CLAN_CAPACITY) {
-            return Err("clan_capacity must be 27 or 50".into());
+            return Err(format!("Unsupported clan_capacity {capacity}. Use 50 for new clan profiles."));
         }
     }
     for id in &manifest.after {
@@ -1014,7 +1014,8 @@ pub fn compile_for_author(dataset: &Dataset, mods: Resolved, rom: Option<&[u8]>)
 
 const RACE_SAVE_DIRECTORY: &str = "RaceProbeSaves";
 
-pub fn race_save_path(original: &Path, binding: Option<&[u8; 32]>, profile: &str) -> Result<Option<PathBuf>, String> {
+pub fn race_save_path(original: &Path, binding: Option<&[u8; 32]>, profile: &str, capacity: u32) -> Result<Option<PathBuf>, String> {
+    use gba_core::{ffta_units::CLAN_SLOTS, rom_data::clan_save_assets::NEXT_CLAN_CAPACITY};
     let family = original.ancestors().skip(1).find(|path| path.file_name().is_some_and(|name| name == RACE_SAVE_DIRECTORY));
     let Some(binding) = binding else {
         return if family.is_some() {
@@ -1025,10 +1026,18 @@ pub fn race_save_path(original: &Path, binding: Option<&[u8; 32]>, profile: &str
     };
     let identity = crate::assets::hex(binding);
     if let Some(family) = family {
-        if original.parent().is_some_and(|parent| parent.parent() == Some(family) && parent.file_name().is_some_and(|name| name == identity.as_str())) {
+        if save_clan_capacity(original).unwrap_or(CLAN_SLOTS) == capacity
+            && original.parent().is_some_and(|parent| parent.parent() == Some(family) && parent.file_name().is_some_and(|name| name == identity.as_str()))
+        {
             return Ok(Some(original.to_path_buf()));
         }
         return Err("This campaign save belongs to a different race asset pack".into());
+    }
+    if capacity == NEXT_CLAN_CAPACITY {
+        let routed = routed_save_path(original, profile, capacity, false, false);
+        let (root, _) = clan_save_family(&routed).ok_or("Missing 50-member save directory")?;
+        return Ok(Some(root.join(RACE_SAVE_DIRECTORY).join(identity)
+            .join(routed.file_name().ok_or("Missing campaign save filename")?)));
     }
     let source = crate::game_saves::GameSaves::new(original);
     let base = save_path(source.base_path(), profile);
@@ -2127,7 +2136,7 @@ fn selected_sound_instruments(
 /// Build one pack from all the mods. A mod with mistakes is left out, with the reasons,
 /// unless it was given on its own.
 pub fn compile(dataset: &Dataset, mods: Resolved) -> Result<Compiled, String> {
-    compile_with_extension(dataset, mods, &mut Default::default(), false)
+    compile_with_extension(dataset, mods, &mut Default::default(), false, None)
 }
 
 fn compile_with_extension(
@@ -2135,6 +2144,7 @@ fn compile_with_extension(
     mut mods: Resolved,
     extension: &mut gba_core::asset_pack::Extension,
     race_profile: bool,
+    fifty_race: Option<&gba_core::rom_data::race_assets::RaceOwners>,
 ) -> Result<Compiled, String> {
     let mut warnings = Vec::new();
     let mut names;
@@ -2399,9 +2409,13 @@ fn compile_with_extension(
         let owner = character_owners.get(&id)?;
         Some(format!("{}: character {} = {id:04} (temporary encounter slot)", owner.mod_id, owner.key))
     }));
-    let segments = assets::build_segments(dataset, &edits, &character_owners, &link, extension).map_err(explain)?;
+    let segments = assets::build_segments(dataset, &edits, &character_owners, &link, extension, fifty_race.is_some()).map_err(explain)?;
     let character_owners = new_characters::linked_owners(&character_owners, &link.fixed);
-    result.pack = if character_owners.is_empty() && link.paged_names.is_empty() && edits.clan_capacity.is_none() {
+    result.pack = if let Some(race) = fifty_race {
+        gba_core::asset_pack::encode_fifty_race(
+            dataset.rom_sha256, dataset.sha256, segments, &result.item_owners, &character_owners, race,
+        )?
+    } else if character_owners.is_empty() && link.paged_names.is_empty() && edits.clan_capacity.is_none() {
         gba_core::asset_pack::encode_with_item_owners(dataset.rom_sha256, dataset.sha256, segments, &result.item_owners)?
     } else {
         gba_core::asset_pack::encode_with_clan_capacity(

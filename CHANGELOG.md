@@ -5,6 +5,12 @@ Unreleased development changes since 1.5.0 (2026-12-29), newest first. Generated
 Each line links its record and the full text in the monthly history
 ([docs/changelog](docs/changelog/)); release notes are in [docs/releases](docs/releases/).
 
+- 2027-01-02 — Retire the obsolete clan expansion example ([record](docs/changes/2027-01-02-retire-legacy-clan-expansion-example.json), [details](docs/changelog/2027-01.md))
+- 2027-01-02 — Apply stock race edits to expanded EUR clans ([record](docs/changes/2027-01-02-eur-stock-race-expanded-clans.json), [details](docs/changelog/2027-01.md))
+- 2027-01-02 — Export the EUR race editor schema ([record](docs/changes/2027-01-02-eur-race-editor-schema.json), [details](docs/changelog/2027-01.md))
+- 2027-01-02 — Bind race discovery to an EUR clan save generation ([record](docs/changes/2027-01-02-eur-fifty-race-save-generation.json), [details](docs/changelog/2027-01.md))
+- 2027-01-02 — Compose authored EUR races with Clan Expansion 50 on desktop ([record](docs/changes/2027-01-02-eur-fifty-race-desktop-profile.json), [details](docs/changelog/2027-01.md))
+- 2027-01-02 — Connect EUR race discovery to the 50-member cartridge ([record](docs/changes/2027-01-02-eur-fifty-race-cartridge-bridge.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Verify the EUR additional race ability bank ([record](docs/changes/2027-01-01-verify-eur-race-ability-bank.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Support two independent races in one EUR draft pack ([record](docs/changes/2027-01-01-eur-two-draft-races.json), [details](docs/changelog/2027-01.md))
 - 2027-01-01 — Share prerequisites between stock and added EUR classes ([record](docs/changes/2027-01-01-eur-race-stock-requirements.json), [details](docs/changelog/2027-01.md))

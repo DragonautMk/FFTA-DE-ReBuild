@@ -735,8 +735,16 @@ pub fn build_fifty_save(
     rom_sha256: &str,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    build_fifty_save_with_discovery(rom_sha256, extension, false)
+}
+
+fn build_fifty_save_with_discovery(
+    rom_sha256: &str,
+    extension: &mut Extension,
+    race: bool,
+) -> Result<Vec<Segment>, String> {
     let mut segments = build_fifty_admission(rom_sha256)?;
-    segments.extend(super::clan_fifty_hooks::build(extension)?);
+    segments.extend(super::clan_fifty_hooks::build(extension, race)?);
     let capacity = clan_save_assets::NEXT_CLAN_CAPACITY as u8;
     extend_shared_readers(&mut segments, extension, capacity)?;
     extend_dispatch_results(&mut segments, capacity - 1);
@@ -960,7 +968,15 @@ pub fn build_fifty_party(
     rom_sha256: &str,
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
-    let mut segments = build_fifty_save(rom_sha256, extension)?;
+    build_fifty_party_with_discovery(rom_sha256, extension, false)
+}
+
+pub fn build_fifty_party_with_discovery(
+    rom_sha256: &str,
+    extension: &mut Extension,
+    race: bool,
+) -> Result<Vec<Segment>, String> {
+    let mut segments = build_fifty_save_with_discovery(rom_sha256, extension, race)?;
     extend_party_layout(
         &mut segments, extension, clan_save_assets::NEXT_CLAN_CAPACITY, PARTY_ROWS_50, PARTY_FLAGS_50,
     )?;

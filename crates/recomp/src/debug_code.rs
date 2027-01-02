@@ -23,7 +23,7 @@ impl Settings {
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=60).contains(&self.frames) || !(1..=512).contains(&self.events) || self.start >= self.end
             || !["all", "native", "missing", "system", "hook", "interpreter"].contains(&self.kind.as_str()) {
-            return Err("Code trace needs1..60frames/1..512events, exclusive START<END and kind all/native/missing/system/hook/interpreter".into());
+            return Err("Code trace needs 1..60 frames / 1..512 events, exclusive START<END and kind all/native/missing/system/hook/interpreter".into());
         }
         Ok(())
     }
@@ -152,7 +152,7 @@ impl Trace {
                 "limits":"Explicit bounded prefix; filtered, event/time/frame limits and stop reasons visible. Events after collection stops are unobserved, not zero",
                 "acceptance":"No new ROM/DS/native parity/performance acceptance; no snapshot or guest writes"}});
         let bytes=serde_json::to_vec(&data).map_err(|e|e.to_string())?;
-        if bytes.len()>2*1024*1024{return Err("Code metadata exceeds2MiB; frozen trace retained".into());}
+        if bytes.len()>2*1024*1024{return Err("Code metadata exceeds 2 MiB; frozen trace retained".into());}
         let name=format!("{}-{}",SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_nanos(),std::process::id());
         let base=root.join("Data/config/code");fs::create_dir_all(&base).map_err(|e|e.to_string())?;
         let dir=base.join(&name);fs::create_dir(&dir).map_err(|e|e.to_string())?;

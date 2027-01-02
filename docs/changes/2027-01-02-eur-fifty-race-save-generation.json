@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-fifty-race-save-generation",
+  "title": "Bind race discovery to an EUR clan save generation",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR core validation"
+  ],
+  "changes": [
+    "Give the 50-member logical save codec an optional race owner fingerprint and discovery flags covered by the existing roster generation hash.",
+    "Refuse race-owned generations on the current ordinary 50-member read path."
+  ],
+  "validation": [
+    "Managed char3-fifty-race-generation-sa5knwx9 passed nine tests, including two new generation tests. They cover previous and current discovery state, legacy images, a changed owner and empty owner rejection."
+  ],
+  "limitations": [
+    "Two ROM-dependent tests were skipped. Combined pack activation and gameplay persistence for added races in expanded clans remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md"
+  ]
+}

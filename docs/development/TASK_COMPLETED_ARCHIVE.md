@@ -32827,3 +32827,40 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: Mod API 20 describes race and class ownership. Standard author check/build and install accept the public EUR schema.
 - Evidence: char3-public-race-api-dzp415q9 PASS. [Change record](../changes/2027-01-01-eur-race-mod-api-20.json).
 - Scope: current EUR stock-size profile. Editor schema export, Windows and expanded saves remain under CHAR-3.
+
+### CHAR-3-EDITOR-SCHEMA
+
+- Outcome: the EUR author tool exports the API 20 JSON schema and associates it with race files.
+- Evidence: char3-editor-schema-e2uujtdj PASS. [Change record](../changes/2027-01-02-eur-race-editor-schema.json).
+- Scope: complete editor definitions. Author checks enforce dependency and merged-profile rules.
+
+### CHAR-3-STOCK-RACE-EXPANDED-CLANS
+
+- Outcome: stock race lesson edits compose with existing 27- and 50-member clan packs.
+- Evidence: char3-stock-expanded-7i7if82e PASS. [Change record](../changes/2027-01-02-eur-stock-race-expanded-clans.json).
+- Scope: preserved layouts and initial cartridge loading. Added race IDs in expanded clan saves remain under CHAR-3.
+
+### CHAR-3-FIFTY-GENERATION
+
+- Outcome: the 50-member logical image binds race discovery and ownership to the roster generation. The ordinary guest loader rejects race-owned generations.
+- Evidence: char3-fifty-race-generation-sa5knwx9 PASS, nine tests. [Change record](../changes/2027-01-02-eur-fifty-race-save-generation.json).
+- Scope: codec and generation isolation. Combined packs and EUR gameplay persistence remain under CHAR-3.
+
+### CHAR-2-RETIRE-27
+
+- Outcome: Clan Expansion 50 supersedes the obsolete API 7 preview in examples, guidance and the active roadmap. Legacy cartridge formats and their migration paths remain available.
+- Earlier evidence: [workspace and Flash](../changes/2026-12-28-clan-capacity-workspace-and-flash.json), [profile routing and publication](../changes/2026-12-28-clan-expansion-mod-runtime.json), and [paged legacy import](../changes/2026-12-30-eur-27-member-paged-cartridge.json).
+- Scope: standalone preview follow-up was retired, including the unconfirmed shared Party cursor sprites and suspected overflow loss. Compatibility checks for importing existing saves belong to Clan Expansion 50.
+- Record: [Retire the obsolete clan expansion example](../changes/2027-01-02-retire-legacy-clan-expansion-example.json).
+
+### CHAR-3-FIFTY-BRIDGE
+
+- Outcome: core version 7 restores discovery in the matching 50-member world copy, with separate live, loaded and retry state and preflight ownership checks.
+- Evidence: char3-fifty-race-lifecycle-9edb6k6s PASS, 12 tests including the EUR guest save lifecycle. [Change record](../changes/2027-01-02-eur-fifty-race-cartridge-bridge.json).
+- Scope: compiled core pack with test discovery flags. Desktop compilation, save routing and earned unlocks remain under CHAR-3.
+
+### CHAR-3-FIFTY-DESKTOP
+
+- Outcome: desktop author build and selected-folder attachment produce the same combined pack. Campaign routing separates capacity and race owner, and the EUR AP-earned unlock survives a desktop cartridge reload.
+- Evidence: char3-fifty-race-desktop-8kvhfa_t PASS, five focused tests. [Change record](../changes/2027-01-02-eur-fifty-race-desktop-profile.json).
+- Scope: Linux desktop and EUR guest behavior. Named action replay, further authoring and native Windows remain under CHAR-3.

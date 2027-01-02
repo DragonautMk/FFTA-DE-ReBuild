@@ -940,7 +940,7 @@ the format reference together.
 | 4 | Dependency-qualified [effect, song and sample references](#new-songs-sounds-and-effects) |
 | 5 | Explicit [rumor claims and fixed-asset requirements](#rumors-of-the-pubs) |
 | 6 | [Additional characters](asset_pack.md#additional-characters) and qualified encounter references |
-| 7 | [27-member clan profiles](#clan-expansion) via `clan_capacity = 27` in `mod.toml` |
+| 7 | Legacy clan profile format |
 | 8 | [50-member clan profiles](#clan-expansion) via `clan_capacity = 50` in `mod.toml` |
 | 9 | [Qualified authored recruits](#who-may-ask-to-join) in `data/recruits.json` |
 | 10 | [Qualified event speakers](asset_pack.md#change-an-event) in `data/events/` |
@@ -970,11 +970,10 @@ API table must be updated together when a namespace or API level is added.
 
 ### Clan expansion
 
-Set `api = 7`, `game = "eur"` and `clan_capacity = 27` in `mod.toml`.
-For 50 members, set `api = 8` and `clan_capacity = 50`. See the
-[27-member manifest](../examples/mods/clan-expansion/mod.toml) and the
-[50-member manifest](../examples/mods/clan-expansion-50/mod.toml).
-Identical active requests share one layout. Combining 27 and 50 returns an
+Clan Expansion 50 raises the EUR Party limit to 50. Set `api = 8`,
+`game = "eur"` and `clan_capacity = 50` in `mod.toml`. See the
+[Clan Expansion 50 manifest](../examples/mods/clan-expansion-50/mod.toml).
+Identical active requests share one layout. Conflicting requests return an
 error that names both mods. Dependencies, load order and selected asset
 options cannot override a capacity declaration. The
 declaration applies to the whole mod and remains active across its option
@@ -987,9 +986,8 @@ number of clan members and the configured capacity, such as `24/50`.
 A separate number, such as `#3`, shows the selected member's position in the
 current sort order. Both indicators follow the bar as the roster scrolls.
 
-The expanded game uses its own profile saves under `ExpandedClanSaves`
-for 27 members or `ExpandedClan50Saves` for 50. The 50-member profile can
-import a copy of an existing 27-member save.
+The expanded game uses its own profile saves under `ExpandedClan50Saves`.
+It can import a copy of a save from a legacy clan profile.
 For a new profile with an existing standard save, the game copies the
 standard save. When authored characters are enabled, the corresponding
 expanded character profile starts with its own ownership journal.
@@ -1243,8 +1241,9 @@ require it. A race mod can share a profile with stock item edits
 and built-in menu label edits
 (`text/<locale>/strings/menu_labels.json`). Added classes
 derive from their original templates. Edits to those templates' stock jobs
-apply to the stock jobs. Use a separate profile for expanded clans and
-other packed edits.
+apply to the stock jobs. Both stock race edits and added races can be used
+with Clan Expansion 50. Select the race mod and Clan Expansion 50 in the
+same desktop profile, or supply both folders to the check and build commands.
 
 An ordinary lesson edit and a race edit can change different fields of the
 same stock row. An identical change is shared. If they disagree about the
@@ -1259,12 +1258,13 @@ Build the same profile that desktop play uses with
 Start the matching local ROM with `recomp play <EUR ROM> --assets race.pack`.
 The original probe commands and schema are still accepted for existing drafts.
 Packs that add races route campaign saves under
-`RaceProbeSaves/<ownership fingerprint>/`.
+`RaceProbeSaves/<ownership fingerprint>/`. With Clan Expansion 50, they
+use `ExpandedClan50Saves/RaceProbeSaves/<ownership fingerprint>/`.
 Renaming the pack or adjusting class data keeps the save path when the
 race and job owners and their slots stay the same.
 
-Race profiles currently use the stock clan size. An optional starter adds a generic member when a new
-campaign is created. An optional recruit can join after a mission.
+An optional starter adds a generic member when a new campaign is created.
+An optional recruit can join after a mission.
 
 Put race definitions in `data/new_races.json`:
 

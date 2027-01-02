@@ -10,6 +10,7 @@
 use super::{
     clan_fifty_save::{ABORT, BEGIN, COMMIT, KEEP_RETRY_BINDINGS, READ, ROSTER_BYTES},
     clan_save_assets::*,
+    race_assets::{DISCOVERY_BYTES, DISCOVERY_LOADED, DISCOVERY_RETRY, DISCOVERY_STAGE, DISCOVERY_START},
     thumb_asm::{cond, Asm, Label},
 };
 use crate::{
@@ -44,7 +45,7 @@ fn copy_extra(a: &mut Asm, branch: Label, to: u32, from: u32, extra_bytes: u32) 
     call(a, branch, COPY);
 }
 
-fn write_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
+fn write_overlay(extra_bytes: u32, race: bool) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let [source, save, serialize, next, abort, end] = std::array::from_fn(|_| a.label());
@@ -95,6 +96,24 @@ fn write_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
         a.b_if(cond::NE, save);
     }
 
+    if race {
+        let stage = a.label();
+        a.code(0x980d); // original writer's return address
+        a.ldr_word(1, DISCOVERY_LOADED);
+        a.ldr_word(2, WRITES_LOADED);
+        a.cmp_reg(0, 2);
+        a.b_if(cond::EQ, stage);
+        a.ldr_word(1, DISCOVERY_RETRY);
+        a.ldr_word(2, WRITES_RETRY);
+        a.cmp_reg(0, 2);
+        a.b_if(cond::EQ, stage);
+        a.ldr_word(1, DISCOVERY_START);
+        a.at(stage);
+        a.ldr_word(0, DISCOVERY_STAGE);
+        a.mov(2, DISCOVERY_BYTES as u8);
+        call(&mut a, branch, COPY);
+    }
+
     request(&mut a, BEGIN);
     a.copy(5, 0);
     a.cmp(0, 1);
@@ -125,7 +144,7 @@ fn write_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
     a.finish()
 }
 
-fn read_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
+fn read_overlay(extra_bytes: u32, race: bool) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     let [read, fifty, stock, plain, loaded, bind, next, finish, failure, fail] =
@@ -137,6 +156,9 @@ fn read_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
     a.ldr_word(7, SAVE_BUFFER + SECTORS_BYTES);
     clear(&mut a, branch, SAVE_BUFFER, SECTORS_BYTES);
     clear(&mut a, branch, FIFTY_LOADED, FIFTY_EXTRA_BYTES);
+    if race {
+        clear(&mut a, branch, DISCOVERY_LOADED, DISCOVERY_BYTES as u32);
+    }
 
     a.ldr_word(0, FIFTY_IMAGE_BYTES);
     a.bl(read);
@@ -222,6 +244,9 @@ fn read_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
         a.cmp_reg(5, 1);
         a.b_if(cond::NE, finish);
         copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED, extra_bytes);
+        if race {
+            copy_extra(&mut a, branch, DISCOVERY_START, DISCOVERY_LOADED, DISCOVERY_BYTES as u32);
+        }
         a.at(finish);
     }
     a.mov(0, 1);
@@ -251,7 +276,7 @@ fn read_overlay(extra_bytes: u32) -> Result<Vec<u8>, String> {
 }
 
 /// Make the additional members of the loaded save live with the others.
-fn activate(site: u32, high_source: bool, extra_bytes: u32) -> Result<Vec<u8>, String> {
+fn activate(site: u32, high_source: bool, extra_bytes: u32, race: bool) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     if high_source {
@@ -263,13 +288,16 @@ fn activate(site: u32, high_source: bool, extra_bytes: u32) -> Result<Vec<u8>, S
     a.ldr_word(2, SUSPEND / 2);
     call(&mut a, branch, HALFWORD_COPY);
     copy_extra(&mut a, branch, OVERFLOW, FIFTY_LOADED, extra_bytes);
+    if race {
+        copy_extra(&mut a, branch, DISCOVERY_START, DISCOVERY_LOADED, DISCOVERY_BYTES as u32);
+    }
     a.jump(3, site + 10);
     a.at(branch);
     a.bx(3);
     a.finish()
 }
 
-fn keep_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
+fn keep_retry(extra_bytes: u32, race: bool) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.ldr_word(1, GAME);
@@ -280,6 +308,9 @@ fn keep_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
     if extra_bytes != 0 {
         copy_extra(&mut a, branch, FIFTY_RETRY, OVERFLOW, extra_bytes);
     }
+    if race {
+        copy_extra(&mut a, branch, DISCOVERY_RETRY, DISCOVERY_START, DISCOVERY_BYTES as u32);
+    }
     a.ldr_word(0, FIFTY_REQUEST);
     a.mov(1, KEEP_RETRY_BINDINGS as u8);
     a.str(1, 0, 0);
@@ -289,12 +320,15 @@ fn keep_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
     a.finish()
 }
 
-fn restore_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
+fn restore_retry(extra_bytes: u32, race: bool) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.ldr(3, 5, 0);
     a.bl(branch);
     copy_extra(&mut a, branch, OVERFLOW, FIFTY_RETRY, extra_bytes);
+    if race {
+        copy_extra(&mut a, branch, DISCOVERY_START, DISCOVERY_RETRY, DISCOVERY_BYTES as u32);
+    }
     a.mov(1, 0xca);
     a.jump(3, RESTORE_RETRY + 8);
     a.at(branch);
@@ -304,25 +338,34 @@ fn restore_retry(extra_bytes: u32) -> Result<Vec<u8>, String> {
 
 /// Compile the save hooks for the exact European image. The runtime must
 /// prepare the 50-member cartridge.
-pub(super) fn build(extension: &mut Extension) -> Result<Vec<Segment>, String> {
+pub(super) fn build(extension: &mut Extension, race: bool) -> Result<Vec<Segment>, String> {
     const { assert!(ROSTER_BYTES == FIFTY_EXTRA_BYTES as usize) };
-    build_layout(extension, FIFTY_EXTRA_BYTES)
+    build_with_discovery(extension, FIFTY_EXTRA_BYTES, race)
 }
 
 pub(super) fn build_layout(extension: &mut Extension, extra_bytes: u32) -> Result<Vec<Segment>, String> {
+    build_with_discovery(extension, extra_bytes, false)
+}
+
+fn build_with_discovery(extension: &mut Extension, extra_bytes: u32, race: bool) -> Result<Vec<Segment>, String> {
     let mut sites = vec![
-        (WRITE_CALL, write_overlay(extra_bytes)?),
-        (READ_CALL, read_overlay(extra_bytes)?),
+        (WRITE_CALL, write_overlay(extra_bytes, race)?),
+        (READ_CALL, read_overlay(extra_bytes, race)?),
         (LOAD_SIZE, read_size()?),
     ];
     if extra_bytes != 0 {
-        sites.push((NEW_GAME, clear_roster(extra_bytes)?));
+        let clear = if race {
+            clear_new_game_workspaces(&[(OVERFLOW, extra_bytes), (DISCOVERY_START, 4 * DISCOVERY_BYTES as u32)])?
+        } else {
+            clear_roster(extra_bytes)?
+        };
+        sites.push((NEW_GAME, clear));
     }
-    sites.push((KEEP_RETRY, keep_retry(extra_bytes)?));
+    sites.push((KEEP_RETRY, keep_retry(extra_bytes, race)?));
     if extra_bytes != 0 {
-        sites.push((RESTORE_RETRY, restore_retry(extra_bytes)?));
+        sites.push((RESTORE_RETRY, restore_retry(extra_bytes, race)?));
         for (site, high_source) in ACTIVATE {
-            sites.push((site, activate(site, high_source, extra_bytes)?));
+            sites.push((site, activate(site, high_source, extra_bytes, race)?));
         }
     }
     install(extension, sites, FIFTY_IMAGE_BYTES)

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-stock-race-expanded-clans",
+  "title": "Apply stock race edits to expanded EUR clans",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Preserve the general pack metadata when composing stock race edits with a 27- or 50-member clan profile."
+  ],
+  "validation": [
+    "Managed char3-stock-expanded-7i7if82e passed. Both capacities retained their cartridge layout, accepted a reload of the initial cartridge bytes and served the edited 130 AP cost through the original descriptor reader. Profiles introducing added race IDs were refused."
+  ],
+  "limitations": [
+    "This covers stock race edits and initial cartridge loading. Added race IDs and discovery state in expanded clan saves remain open."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

@@ -36,7 +36,8 @@ fn clan_capacity_requires_api_seven_and_uses_its_own_save_family() {
     ]);
     assert!(check_new(&folder.path().join("expanded")).is_ok());
     assert!(layer(&folder.path().join("old"), true).unwrap_err().contains("api = 7"));
-    assert!(layer(&folder.path().join("other"), true).unwrap_err().contains("must be 27"));
+    let error = layer(&folder.path().join("other"), true).unwrap_err();
+    assert!(error.contains("Unsupported clan_capacity 30") && error.contains("Use 50"));
     let found = installed(folder.path()).unwrap();
     assert_eq!(found.iter().find(|mod_| mod_.id == "expanded").unwrap().changes(), ["clans"]);
 
@@ -139,7 +140,7 @@ fn fifty_member_manifest_compiles_and_rejects_mixed_capacities() {
 fn clan_expansion_compiles_with_each_catalog_mod() {
     let dataset = Dataset::open(Path::new(&std::env::var_os("FFTA_CHARACTER_DATASET").unwrap())).unwrap();
     let root = PathBuf::from(std::env::var_os("FFTA_CATALOG_TEST_MODS").unwrap());
-    let clan = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion");
+    let clan = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion-50");
     let mut failures = Vec::new();
     let ids = ["kdargel-a2-adventurers-rest", "mythril-clans", "napulitano", "no-laws", "perfect-world", "useful-treasures"];
     for id in ids {

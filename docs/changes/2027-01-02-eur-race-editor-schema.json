@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-race-editor-schema",
+  "title": "Export the EUR race editor schema",
+  "kind": "added",
+  "platforms": [
+    "Desktop authoring"
+  ],
+  "changes": [
+    "Generate the API 20 race editor schema and associate it with new_races.json."
+  ],
+  "validation": [
+    "Managed char3-editor-schema-e2uujtdj passed the schema export, three schema unit checks and Draft-07 validation of representative complete, stock-only and invalid definitions."
+  ],
+  "limitations": [
+    "Selected choices, dependencies and race-specific lesson bounds are verified by the author compiler."
+  ],
+  "files": [
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mods.rs"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

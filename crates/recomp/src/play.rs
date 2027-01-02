@@ -6115,18 +6115,20 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
     if let Some(capacity) = crate::mods::save_clan_capacity(&selected_save) {
         let can_migrate = session.is_none() && capacity < active_owners.clan_capacity;
         if capacity != active_owners.clan_capacity && !can_migrate {
-            return Err(format!("This save belongs to the {capacity}-member clan profile. Enable its clan expansion mod to open it."));
+            return Err(format!("This save belongs to the {capacity}-member clan profile. Open it with Clan Expansion 50."));
         }
     }
     let modded = session.is_none() && machine.bus.asset_pack().is_some_and(|pack| pack.segments().len() > 0 || active_owners.has_characters());
     let original_save = modded.then_some(selected_save);
     if !modded && session.is_none() {
-        crate::mods::race_save_path(Path::new(&sav_path), None, "")?;
+        crate::mods::race_save_path(Path::new(&sav_path), None, "", active_owners.clan_capacity)?;
     }
     if let Some(original) = &original_save {
         let profile = mods_folder.as_deref().map(crate::mods::profile).transpose().ok().flatten().unwrap_or_default();
         let already_owned = crate::save_backups::requires_owned(original)?;
-        let race_path = crate::mods::race_save_path(original, active_owners.race_binding.as_ref(), &profile)?;
+        let race_path = crate::mods::race_save_path(
+            original, active_owners.race_binding.as_ref(), &profile, active_owners.clan_capacity,
+        )?;
         let path = race_path.unwrap_or_else(|| crate::mods::routed_save_path(
             original, &profile, active_owners.clan_capacity, active_owners.has_characters(), already_owned,
         ));

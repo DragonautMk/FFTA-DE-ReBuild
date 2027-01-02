@@ -519,7 +519,7 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
     }
     let active = crate::save_mod_owners::Active::from_pack(Some(&pack));
     let original = root.path().join("campaign-slot-02.sav");
-    let selected = super::super::race_save_path(&original, active.race_binding.as_ref(), "demo")
+    let selected = super::super::race_save_path(&original, active.race_binding.as_ref(), "demo", active.clan_capacity)
         .unwrap()
         .unwrap();
     assert_ne!(selected, original);
@@ -529,11 +529,11 @@ fn desktop_attaches_race_pack_and_routes_its_campaign() {
         .to_string_lossy()
         .ends_with("-slot-02"));
     assert_eq!(
-        super::super::race_save_path(&selected, Some(&binding), "").unwrap(),
+        super::super::race_save_path(&selected, Some(&binding), "", active.clan_capacity).unwrap(),
         Some(selected.clone())
     );
-    assert!(super::super::race_save_path(&selected, None, "").is_err());
-    assert!(super::super::race_save_path(&selected, Some(&[0; 32]), "").is_err());
+    assert!(super::super::race_save_path(&selected, None, "", active.clan_capacity).is_err());
+    assert!(super::super::race_save_path(&selected, Some(&[0; 32]), "", active.clan_capacity).is_err());
 
     let mut save = vec![0xff; 0x10000];
     save[0xca8..0xcb0].copy_from_slice(b"FFRACE02");
@@ -1908,4 +1908,147 @@ fn public_race_api_checks_and_builds_the_same_profile_as_desktop() {
     let attached = desktop.bus.asset_pack().unwrap();
     assert_eq!(pack.id(), attached.id());
     assert_eq!(pack.race_binding(), attached.race_binding());
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and dataset"]
+fn stock_race_edits_keep_the_expanded_clan_save_layout() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset = std::env::var_os("FFTA_CHARACTER_DATASET").unwrap();
+    let balance = write_mod(root.path(), "balance", "", json!({
+        "race_edits":{"0001":{"key":"lessons","data":{"ability_ap":{"0001":130}}}}
+    }));
+    let added = race();
+    let library = write_mod(root.path(), "library", "", added);
+    for capacity in [27, 50] {
+        let clan = write_mod(root.path(), "clan", &format!("clan_capacity = {capacity}"), serde_json::Value::Null);
+        let mut machine = Machine::new(rom.clone());
+        crate::assets::attach(&mut machine, &[balance.clone(), clan.clone()], Some(Path::new(&dataset)), false).unwrap();
+        let pack = machine.bus.asset_pack().unwrap();
+        assert_eq!(pack.clan_capacity(), capacity);
+        assert!(pack.race_binding().is_none());
+        let active = crate::save_mod_owners::Active::from_pack(Some(pack));
+        let save = machine.bus.save_data().unwrap().to_vec();
+        assert!(active.validate_layout(&save).is_ok());
+        if capacity == 50 {
+            assert_eq!(save.len(), gba_core::rom_data::clan_fifty_save::CARTRIDGE_BYTES);
+        }
+        let stock_edit = call_campaign(&mut machine, 0x080d_0ed4, [1, 1, 0]);
+        assert_eq!(machine.bus.read8(stock_edit + 7), 13);
+        machine.bus.load_cartridge_save(&save).unwrap();
+
+        if capacity == 27 {
+            let mut incompatible = Machine::new(rom.clone());
+            let error = crate::assets::attach(&mut incompatible, &[library.clone(), clan], Some(Path::new(&dataset)), false).unwrap_err();
+            assert!(error.contains("added race IDs support the stock clan or Clan Expansion 50"));
+            assert!(incompatible.bus.asset_pack().is_none());
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and dataset"]
+fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
+    use gba_core::{Bus, Machine, ffta_units::{CLAN_UNITS, SLOT_STRIDE},
+        rom_data::clan_fifty_save::CARTRIDGE_BYTES};
+    use serde_json::json;
+
+    const GAME: u32 = 0x0200_0000;
+    const UNIT: u32 = CLAN_UNITS + 6 * SLOT_STRIDE;
+    const STACK: u32 = 0x0300_7d00;
+    const RESULTS: u32 = 0x0203_1000;
+    const CAPACITY: u32 = NEXT_CLAN_CAPACITY;
+    let key = u32::from(race_assets::JOB_DISCOVERY_KEY_BASE) + 117;
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"]["ability_ap"] = json!({"0001":40});
+    definition["jobs"] = job("0116", "scout", 2, None)["jobs"].clone();
+    definition["jobs"]["0116"]["data"]["first_ability"] = 1.into();
+    definition["jobs"]["0116"]["data"]["last_ability"] = 1.into();
+    definition["jobs"]["0117"] = job("0117", "ranger", 2, None)["jobs"]["0117"].clone();
+    definition["jobs"]["0117"]["data"]["requires"] = json!({"library:scout":1});
+    definition["starter"] = json!({"job":"library:scout","level":4});
+    let library = write_mod(root.path(), "library", "", definition.clone());
+    definition["schema"] = PUBLIC_SCHEMA.into();
+    fs::write(library.join(FILE), definition.to_string()).unwrap();
+    let manifest = library.join("mod.toml");
+    fs::write(&manifest, fs::read_to_string(&manifest).unwrap().replace("api = 19", "api = 20")).unwrap();
+    let clan = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion-50");
+    let rom_path = std::env::var("FFTA_STATE_TEST_ROM").unwrap();
+    let rom = fs::read(&rom_path).unwrap();
+    let dataset_path = std::env::var("FFTA_CHARACTER_DATASET").unwrap();
+    let output = root.path().join("combined.pack");
+    crate::assets::cmd(&[
+        "build", "--rom", &rom_path, &dataset_path, library.to_str().unwrap(),
+        clan.to_str().unwrap(), output.to_str().unwrap(),
+    ].map(str::to_owned)).unwrap();
+    let authored = AssetPack::decode(&fs::read(output).unwrap()).unwrap();
+    let mut machine = Machine::new(rom.clone());
+    crate::assets::attach(&mut machine, &[library, clan], Some(Path::new(&dataset_path)), false).unwrap();
+    let installed = machine.bus.asset_pack().unwrap().clone();
+    assert_eq!(authored.id(), installed.id());
+    assert_eq!(installed.clan_capacity(), CAPACITY);
+    let binding = installed.race_binding().unwrap();
+    let original = root.path().join("campaign-slot-02.sav");
+    let route = super::super::race_save_path;
+    let save_path = route(&original, Some(binding), "demo", CAPACITY).unwrap().unwrap();
+    let stock = route(&original, Some(binding), "demo", 24).unwrap().unwrap();
+    assert_eq!(save_path.strip_prefix(root.path()).unwrap(),
+        PathBuf::from("ExpandedClan50Saves/RaceProbeSaves").join(assets::hex(binding)).join("campaign-mods-demo-slot-02.sav"));
+    assert_eq!(route(&save_path, Some(binding), "", CAPACITY).unwrap(), Some(save_path.clone()));
+    assert_eq!(route(&save_path, Some(binding), "", 24).is_err(), true);
+    assert!(route(&stock, Some(binding), "", CAPACITY).is_err());
+    assert!(route(&save_path, Some(&[42; 32]), "", CAPACITY).is_err());
+
+    boot_campaign(&mut machine);
+    machine.bus.write8(0x0200_1f6e, 0);
+    call_campaign(&mut machine, 0x0800_97f0, [0; 3]);
+    assert_eq!(machine.bus.read8(UNIT + 6), 24);
+    assert_eq!(call_campaign(&mut machine, 0x080c_ce98, [key, 0, 0]), 0);
+
+    let ability = UNIT + 0x41;
+    machine.bus.write8(ability, 3);
+    let reward_context = machine.bus.read32(0x0804_b020);
+    machine.bus.write32(reward_context, RESULTS);
+    let award = machine.bus.read32(0x0804_b01c);
+    machine.bus.write8(award, 1);
+    for offset in (0..0x6c).step_by(4) {
+        machine.bus.write32(STACK + offset, 0);
+    }
+    machine.bus.write32(STACK + 0x58, 1);
+    machine.bus.write32(STACK + 0x60, 1);
+    machine.bus.write32(STACK + 0x68, 5);
+    machine.cpu.regs = [0; 16];
+    for (register, value) in [(4, 3), (6, 1), (7, ability), (8, UNIT), (13, STACK)] {
+        machine.cpu.regs[register] = value;
+    }
+    machine.cpu.cpsr = 0xbf;
+    run_campaign_to(&mut machine, 0x0804_af26, 0x0804_afb2);
+    assert_eq!(machine.bus.read8(ability), 0x84);
+    assert_eq!(race_assets::take_job_unlocks(&mut machine.bus).collect::<Vec<_>>(), [117]);
+    machine.bus.write8(ability, 0);
+    machine.bus.write16(0x0400_0208, 1);
+    assert_eq!(call_campaign(&mut machine, 0x0813_f1d0, [1, GAME, 0]), 1);
+    let bytes = machine.bus.save_data().unwrap();
+    assert_eq!(bytes.len(), CARTRIDGE_BYTES);
+    let active = crate::save_mod_owners::Active::from_pack(Some(&installed));
+    active.validate_layout(bytes).unwrap();
+    assert!(crate::save_mod_owners::Active { race_binding: None, ..active }.validate_layout(bytes).is_err());
+    assert!(crate::save_mod_owners::Active { race_binding: Some([42; 32]), ..active }.validate_layout(bytes).is_err());
+    fs::create_dir_all(save_path.parent().unwrap()).unwrap();
+    crate::save_backups::write_plain(&save_path, bytes, false).unwrap();
+    let backups = crate::save_backups::Backups::new(&save_path);
+    let (bytes, _) = backups.start_game(true, Some(CARTRIDGE_BYTES), active).unwrap();
+    let mut reopened = Machine::new(rom);
+    reopened.bus.set_asset_pack(Some(installed.clone())).unwrap();
+    reopened.bus.load_cartridge_save(&bytes.unwrap()).unwrap();
+    boot_campaign(&mut reopened);
+    assert_eq!(call_campaign(&mut reopened, 0x0813_f588, [1, GAME, 0]), 1);
+    assert_eq!(reopened.bus.read8(ability), 0);
+    assert_eq!(reopened.bus.read8(UNIT + 6), 24);
+    assert_eq!(call_campaign(&mut reopened, 0x080c_ce98, [key, 0, 0]), 1);
 }

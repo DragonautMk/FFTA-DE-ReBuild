@@ -1,12 +1,12 @@
 # European OBJ lists and animation banks
 
 EUR e70-d69 adds the [two numeric FFFF reader fields](rom_data_unit_obj.md#managed-ffff-reader-fields-and-typed-bus-consumption):
-65 files/64 resources, all63 earlier decoded files/records and e69 retained.
+65 files / 64 resources, all 63 earlier decoded files/records and e69 retained.
 The immutable owner serves only six bytes; encoded addresses and original live
 unmapped BIOS/unaligned CPU behavior stay intact. Two focused Wine filters pass
 publication/lifecycle/authentication and complete-state/clock native/bus/SWI/DMA
 checks. Actual production CLI create/no-write reuse and old-cache one-frame
-attachment now pass65generation/67managed files, all65 equal the accepted dataset.
+attachment now pass 65 generation / 67 managed files, all 65 equal the accepted dataset.
 Ordinary positive reachability/equivalence remain pending. USA remains e8-d7;
 Linux/native Windows/new32:9 remain to be checked. No performance/storage measurements.
 
@@ -24,83 +24,83 @@ Linux/native Windows/new32:9 checks remain to be done.
 No performance or storage measurements.
 
 EUR e68-d67 adds [UI byte property words](rom_data_unit_obj.md#managed-ui-byte-property-words-and-typed-runtime-reads):
-64 files/63 resources, with all 62 previous records and 63 files retained.
-The new owner serves only 72 words/144B; 184 shared words retain their actor-property
+64 files / 63 resources, with all 62 previous records and 63 files retained.
+The new owner serves only 72 words / 144 B; 184 shared words retain their actor-property
 and palette owners as actual dependencies. Two focused Wine filters pass managed
 lifecycle and original/interpreter/compiled state-clock checks, including mixed
 old/new/raw bus and SWI/DMA reads. Actual production CLI create/reuse now passes
-64 generation/66 managed files, all64 accepted and no-write reuse. One authentic
-F09 frame loads the old cache and uses1read/2B/oneword. A new F09Wait3530 Wine
-fullpair now passes everyframe state-clock-image-OAM-dispatch-allaudio, with
-476reads/952aggregateB/4words positive; other68words targeted-reader only.
+64 generation / 66 managed files, all 64 accepted and no-write reuse. One authentic
+F09 frame loads the old cache and uses 1 read / 2 B / one word. A new F09Wait3530 Wine
+fullpair now passes every-frame state-clock-image-OAM-dispatch-all-audio, with
+476 reads / 952 aggregate B / 4 words positive; other 68 words targeted-reader only.
 USA stays e8-d7; Linux/native Windows/new32:9 checks remain to be done.
 No performance/storage measurement or previous acceptance replay.
 
 EUR e67-d66 adds [actor property words](rom_data_unit_obj.md#managed-actor-property-words-and-typed-runtime-reads):
-63 files/62 resources with actual metadata52/metadata14 dependencies. All61prior
-files/records and e66are retained; USA stays e8-d7. The immutable owner serves
-four ranges/364B from182u16records, preserving raw holes, previous owners and
-original allocation/task reuse. First two focused Wine filters pass17attach+
-4full-set guards/lifecycle/all364typedB and16original/interpreter/compiled
+63 files / 62 resources with actual metadata52/metadata14 dependencies. All 61 prior
+files/records and e66 are retained; USA stays e8-d7. The immutable owner serves
+four ranges / 364 B from 182 u16 records, preserving raw holes, previous owners and
+original allocation/task reuse. First two focused Wine filters pass 17 attach +
+4 full-set guards/lifecycle/all 364 typed B and 16 original/interpreter/compiled
 complete-state-clock paths with raw sources altered. Four range boundaries,
 widths/mirrors/real-BIOS bus, CpuSet/FastSet/DMA and mixed old/new/raw reads pass.
-Actual production CLI create/reuse63generation65managed/all63accepted/no-write
-and oneframeoldcacheattachment pass (newusage0/smokeonly). One new F09Wait3530
-ordinary CLI/fullpair now passes10reads/20aggregateB/twowords with everyframe
-state-clock-central-wide-OAM-dispatch-allaudio equality. Other180words retain
-targeted source-reader coverage; new Linux/USA/nativeWindows/new32:9 remain pending. Source/model/earlier proofs stay
+Actual production CLI create/reuse 63 generation / 65 managed / all 63 accepted / no-write
+and one-frame old-cache attachment pass (new usage 0/smoke only). One new F09Wait3530
+ordinary CLI/fullpair now passes 10 reads / 20 aggregate B / two words with every-frame
+state-clock-central-wide-OAM-dispatch-all-audio equality. Other 180 words retain
+targeted source-reader coverage; new Linux/USA/native Windows/new 32:9 remain pending. Source/model/earlier proofs stay
 closed; no gameplay fixture, navigation or performance/storage measurement.
 
-EUR e66-d65adds [registry generic direct-job poses](rom_data_unit_obj.md#managed-registry-generic-direct-job-poses-and-typed-guest-reads):
-62files61resources, actual metadata52/archive and six previous typed-view
-dependencies, all60prior resources/e65retained/USAe8-d7. The new owner serves
-659newspans99824B; previous owners/rawholes/original tasks-DMA remain intact.
-Two focused Winefilters firstPASS36attach+10dependencyguards/lifecycle/allnewB/
-126newseq and25original-interpreter-compiled complete-state-clock paths/659edges/
-BIOS-SWI-DMA/mixed2new4alternate+2new2raw. Six previous owners retain shared reads.
-ActualproductionCLIprepare/reuse62generation64managed/all62matchaccepted/no-write/
-oneframeoldcacheattach firstPASS(allnewusage0/smokeonly). Ordinarynewpixel/
-fullscene and FFFF/redirect/outofcatalog/
-changedactor/globalregistryidentity remain separate. Linux-USA-nativeWindows-
-new32:9 pending; source/model/oldproofs closed/no repeat, no performance or
+EUR e66-d65 adds [registry generic direct-job poses](rom_data_unit_obj.md#managed-registry-generic-direct-job-poses-and-typed-guest-reads):
+62 files / 61 resources, actual metadata52/archive and six previous typed-view
+dependencies, all 60 prior resources/e65 retained/USA e8-d7. The new owner serves
+659 new spans / 99824 B; previous owners/raw holes/original tasks-DMA remain intact.
+Two focused Wine filters first PASS 36 attach + 10 dependency guards/lifecycle/all new B /
+126 new seq and 25 original/interpreter/compiled complete-state-clock paths/659 edges /
+BIOS-SWI-DMA/mixed 2 new/4 alternate + 2 new/2 raw. Six previous owners retain shared reads.
+Actual production CLI prepare/reuse 62 generation / 64 managed / all 62 match accepted / no-write /
+one-frame old-cache attach first PASS (all new usage 0/smoke only). Ordinary new pixel /
+full scene and FFFF/redirect/out-of-catalog /
+changed actor/global registry identity remain separate. Linux-USA-native Windows-
+new 32:9 pending; source/model/old proofs closed/no repeat, no performance or
 storage measurements.
 
 The separate [normal-mode battle pose source model](rom_data_unit_obj.md#normal-mode-battle-poses-source-projection-and-typed-model)
-now decodes2581sequences/17894frames over122normal-mode IDs, including real nulls,
-parts1/2 and command-dependent fields. New6021spans1455474B exclude byte-identical
+now decodes 2581 sequences / 17894 frames over 122 normal-mode IDs, including real nulls,
+parts1/2 and command-dependent fields. New 6021 spans / 1455474 B exclude byte-identical
 initial/equipment views. One new Wine source oracle passes constructor/reset/
-command/scheduler-DMA checks, including all1063200newpixelB; prior acceptance
-is not replayed. EUR e60-d59now publishes and consumes the new typed ranges:
-56files55resources/all54old resources/e59retained/USAe8unchanged. Two reduced
-Wine filters pass17guards/lifecycle/all1455474newtypedB and32original/interpreter/
+command/scheduler-DMA checks, including all 1063200 new pixel B; prior acceptance
+is not replayed. EUR e60-d59 now publishes and consumes the new typed ranges:
+56 files / 55 resources/all 54 old resources/e59 retained/USA e8 unchanged. Two reduced
+Wine filters pass 17 guards/lifecycle/all 1455474 new typed B and 32 original/interpreter/
 compiled full-state-clock paths with mixed older-owner/raw reads. Actual
-production CLIcreate/no-write reuse56generation/58managed files and one existing
-F09Wait3530ordinary fullstate-clock-image-OAM-dispatch-allaudio pair now pass
-842236newaggregateB/815360pixelB/fivesequences. Other2446new sequences retain
+production CLI create/no-write reuse 56 generation / 58 managed files and one existing
+F09Wait3530 ordinary full-state-clock-image-OAM-dispatch-all-audio pair now pass
+842236 new aggregate B / 815360 pixel B / five sequences. Other 2446 new sequences retain
 targeted coverage; alternate/script/live-stream pairings and new Linux/USA
 checks stay open, without performance measurements.
 
 The normal unit graphics path now has a separate [initial-pose source model](rom_data_unit_obj.md):
-121 producer IDs,477 frames and135168 decoded4bpp pixel bytes. EUR e57 now
+121 producer IDs, 477 frames and 135168 decoded 4bpp pixel bytes. EUR e57 now
 publishes and consumes this family; bounded source/model and managed/native
 Wine criteria pass. Production CLI create/no-write reuse and a positive320-frame
 Party-unit full state/image/audio pair now pass too. Other poses/parts/IDs remain open. The separate
 [Color-Mode unit/UI palette source model](rom_data_color_palettes.md) now covers
-30spans5750B with original Wine selector/copy proofs. EUR e58-d57 now publishes
+30 spans / 5750 B with original Wine selector/copy proofs. EUR e58-d57 now publishes
 and consumes typed colors/selectors with targeted lifecycle/native-state-clock
 checks passing. ActualCLI create/no-write reuse and a positive ordinaryLutia1700
-fullstate-clock-image-audio pair pass1102aggregate paletteB/fourfragments. This does not extend the
+full-state-clock-image-audio pair pass 1102 aggregate palette B / four fragments. This does not extend the
 custom UI catalogs described below.
 
 The separate [equipment pose model](rom_data_unit_obj.md#equipment-managed-publication-and-runtime-reads)
-now publishes and consumes748cells/258sequences/593spans110666B in EUR e59-d58,
+now publishes and consumes 748 cells / 258 sequences / 593 spans / 110666 B in EUR e59-d58,
 including real nulls and non-transfer commands. Two reduced Wine filters pass
-lifecycle/alltyped bytes/26original-interpreter-compiled state-clock paths.
-All53prior resource records/e58 remain intact. ActualCLI create/no-write reuse
-55generation/57managed files passes; Sheep1000/Fight700 are equipment-negative,
-no fullpairs. One authorized copiedEURPolly→Hildegard confirmedFight500fullpair
-passes allstate-clock-image-OAM-dispatch-audio/4477equipmentB/1408pixelB/twosequences;
-other256ordinary sequences targeted-only. No metrics.
+lifecycle/all typed bytes/26 original/interpreter/compiled state-clock paths.
+All 53 prior resource records/e58 remain intact. Actual CLI create/no-write reuse
+55 generation / 57 managed files passes; Sheep1000/Fight700 are equipment-negative,
+no fullpairs. One authorized copied EUR Polly→Hildegard confirmed Fight500 fullpair
+passes all-state-clock-image-OAM-dispatch-audio/4477 equipment B/1408 pixel B/two sequences;
+other 256 ordinary sequences targeted-only. No metrics.
 
 `rom_data::obj_lists` defines the next bounded sprite resource family after
 OBJ dimensions. The current catalog contains 74 static lists (175 objects, 1198 source bytes),
@@ -898,12 +898,12 @@ closed observer or resource-equivalence acceptance. It positively identifies:
 
 - Source394F4C,26B/four objects, at verified copied reader030065A8,
   LR08092469. Original026464loads the source pointer from026524 into r1;
-  026468branches through397F9C/145C10/BXr2. The callback03006B6D is supplied by
-  original0924E8 CpuSet: D968E8..D97728→03005F28..03006D68,3648B. Its ROM body
+  026468 branches through 397F9C/145C10/BX r2. The callback 03006B6D is supplied by
+  original 0924E8 CpuSet: D968E8..D97728→03005F28..03006D68, 3648 B. Its ROM body
   D9752C stores r1 at instance+158. The render path reads the active pointer at
   instance+154 and branches via397F90/145C18/BXr4 to030065A8. Full allocator,
   pending-to-active tree and callback ABI are not inferred from this bridge.
-- Source40D89E,38B/six objects, at original08001500, LR08001DBD. Its caller
+- Source 40D89E, 38 B/six objects, at original 08001500, LR 08001DBD. Its caller
   02E324 takes a live pointer from task+24, passes it through02E36C/01D28 to
   the original draw ABI. There is no exact absolute ROM pointer word for this
   source. The actual ordinary argument proves the bounded source identity;
@@ -912,24 +912,24 @@ closed observer or resource-equivalence acceptance. It positively identifies:
 
 The existing original readers' exact ROM hashes match their closed ABI proofs.
 The copied reader explicitly combines the two count bytes, accepts positive
-signed counts, starts records at+2 and steps6bytes. The new frame logs exactly
+signed counts, starts records at +2 and steps 6 bytes. The new frame logs exactly
 ten object rows across the two calls. After reader/argument authentication,
-headers4/6 and the64B total source extents match the earlier successful raw
+headers 4/6 and the 64 B total source extents match the earlier successful raw
 host requests. All attributes fit the existing lossless OBJ model. Both spans
-are disjoint from every current65owner; their concatenated/individual bytes are
+are disjoint from every current 65 owner; their concatenated/individual bytes are
 still read from the original image, not a new published dataset.
 
-Static source validation checks295window halfwords,53semantic pins,7literals,
+Static source validation checks 295 window halfwords, 53 semantic pins, 7 literals,
 copy arithmetic and original branch targets, alongside the two reused reader
 hashes. A ROM-only disassembly attempt at03006B6C produced an empty file and is
 explicitly rejected; it is not RAM source evidence. The correct mapping follows
 the authenticated copier, rather than code adjacency or a guessed relocation.
 
-The same90B audit also supplies two timing threshold bytes, four signed vertical
+The same 90 B audit also supplies two timing threshold bytes, four signed vertical
 correction words and four IWRAM control pointers; their scoped contracts are in
 [the runtime residue notes](rom_data_runtime.md#high-bus-and-host-residue-source-contracts).
 No decoder/model/runtime/revision changes occur in this source step: e71-d70,
-66generation files/65resources and USAe8-d7 remain. Publication of these two
+66 generation files / 65 resources and USA e8-d7 remain. Publication of these two
 observed indirect lists (and separate parameter work) is pending. This is not
 a complete OBJ archive or ordinary coverage of every list. Linux/USA/native
 Windows/new32:9 remain pending; no build, new fixture, navigation, performance
@@ -938,27 +938,27 @@ or storage-budget campaign. Local evidence: `target/rom-data-bus-host-high-resid
 
 ## Isolated typed model for the two observed indirect lists
 
-`obj_lists::observed` now models exactly394F4C/26B/four objects and40D89E/38B/six
+`obj_lists::observed` now models exactly 394F4C/26 B/four objects and 40D89E/38 B/six
 objects, reusing the established lossless `List`/`Object` fields. Its separate
 `ObservedLists` type validates the two ordered source identities, canonical
 counts, field widths and available shapes; source spans/byte projection restore
-all64bytes. Strict JSON rejects unknown fields and malformed input, and exact
+all 64 bytes. Strict JSON rejects unknown fields and malformed input, and exact
 EUR source verification rejects coherent model edits. Root metadata explicitly
 distinguishes constructor-bound evidence from an ordinary task argument. It
-neither invents a direct literal for40D89E nor proves that command initializer.
+neither invents a direct literal for 40D89E nor proves that command initializer.
 
 The source builder authenticates the original reader code hashes, constructor
 bridge/copy literals, branch targets and per-list source hashes. The existing
 74-list `Catalog` body and publication path are unchanged. No new file is
 published, owner attached or revision advanced in this model phase: accepted
-e71-d70still contains66files/65resources and the original74lists/175objects/
-1198source bytes. Managed integration of the two additional lists is next.
+e71-d70 still contains 66 files / 65 resources and the original 74 lists/175 objects/
+1198 source bytes. Managed integration of the two additional lists is next.
 
 One Windows frontend model-test build succeeded without diagnostics. One Wine
-filter passed on its first execution: independent10object field expectations,
-all64reconstructed bytes/two spans/boundaries, strict JSON roundtrip,14structural/
+filter passed on its first execution: independent 10 object field expectations,
+all 64 reconstructed bytes/two spans/boundaries, strict JSON roundtrip,14 structural/
 coherent/source/unknown-field guards, and six new original reader paths. Each
-asset runs through ROM1500,ROM170C and copiedRAM030065A8; model-driven output
+asset runs through ROM 1500, ROM 170C and copied RAM 030065A8; model-driven output
 matches complete destination buffers including untouched matrix/padding words.
 Callee registers, stack restoration and all RAM outside declared output/cursor/
 stack areas, plus hardware OAM/VRAM/palette guards, pass. The copied-code bytes
@@ -969,9 +969,9 @@ managed/native/ordinary-scene equivalence or a complete OBJ archive.
 
 Canonical private model JSON SHA-256:
 `4530552b2209f51bed67a0cedf5e5b66fc78f9a83f7abc0ef8c80636551c0a03`.
-All75selected input/retained-artifact hash/mtime guards and compiled sources
+All 75 selected input/retained-artifact hash/mtime guards and compiled sources
 remain exact. Existing hubs differ only by two module declarations; normal
-extraction, revisions and all66accepted dataset files remain unchanged. Required
+extraction, revisions and all 66 accepted dataset files remain unchanged. Required
 local-artifact completion finds zero disposable paths. Linux, USA, native
 Windows, new32:9, managed publication/consumption and ordinary new-owner use
 remain pending. No performance or storage-budget measurement. Local results:
@@ -987,7 +987,7 @@ retain their separate constructor/task-argument provenance. There are still
 66 generation files and 65 resources, with the same dimension dependency. All
 74 earlier lists, the other 64 resource records/files and the e71 generation are
 retained. USA remains e8-d7. The existing typed owner serves the two additional
-spans; candidate-page routing adds40D without widening either source interval.
+spans; candidate-page routing adds 40D without widening either source interval.
 
 One warning-free Windows frontend build and two focused Wine filters validate
 this integration. Managed checks cover interrupted publication, create/reuse,
@@ -998,7 +998,7 @@ complete guest state. Load/Undo/backup/restart retain the owner after its
 temporary dataset directory becomes unavailable.
 
 With all 64 new raw ROM bytes altered, six original/interpreter/native paths
-(two ROM draw entries and copied IWRAM030065A8 per list) have equal complete
+(two ROM draw entries and copied IWRAM 030065A8 per list) have equal complete
 Machine states and guest clocks. The copied code is authenticated in-memory
 setup; copier/constructor/source proofs are reused without replay. The original
 5571 instructions and 2418 native dispatches describe coverage only; native API
@@ -1010,9 +1010,9 @@ raw bytes with the second new list. Six host decode/publication checks also
 agree, using each original reader's output.
 
 The accepted file exactly matches the earlier isolated model. Dataset identity
-is8181591e6b23b7285bc42ecd05b7b356016564840b2fdf918ebe0e1d8e55d9cb;
-manifest SHA256a353c63941e5a02797873613d41f67df99631e2f4baac93e2167d2943b3df668;
-OBJ file SHA2569e7d8a492f09164cd2605782528ad038a4d6c0ca25fecdcefb00f6e0621d430f.
+is 8181591e6b23b7285bc42ecd05b7b356016564840b2fdf918ebe0e1d8e55d9cb;
+manifest SHA-256 a353c63941e5a02797873613d41f67df99631e2f4baac93e2167d2943b3df668;
+OBJ file SHA-256 9e7d8a492f09164cd2605782528ad038a4d6c0ca25fecdcefb00f6e0621d430f.
 All 77 selected input/frozen-executable guards and compiled implementations stay
 exact. The required completion helper retires only interrupted/moved fixture
 copies, retaining the accepted offline dataset and result/log/source evidence.
@@ -1029,7 +1029,7 @@ Windows and new32:9 are still unverified. Local evidence:
 ## Actual CLI for the observed indirect lists
 
 The first e72 production Windows build passes without warnings. Its retained
-CLI hash isc6d674d76f5ae96cb62882580f8cd43a5f2245810709992e30c0990404ef2caf;
+CLI hash is c6d674d76f5ae96cb62882580f8cd43a5f2245810709992e30c0990404ef2caf;
 the canonical executable's original hash/mtime are restored exactly. Only main
 source mtime changes to invalidate Cargo after restoration; content is unchanged.
 
@@ -1037,10 +1037,10 @@ Three actual Wine commands from an unrelated directory pass dataset creation,
 reuse and a single authentic F09 frame using its existing input/native cache at
 16:9. All 66 generation files match the accepted runtime dataset, with 68 managed
 files, 65 resources, 76 OBJ spans and the same dimension dependency. Reuse leaves
-all managed file hashes and mtimes unchanged. Both00394f4c and0040d89e report
-guest=true and host=true. Aggregate OBJ use is147bus reads/147source bytes,
+all managed file hashes and mtimes unchanged. Both 00394f4c and 0040d89e report
+guest=true and host=true. Aggregate OBJ use is 147 bus reads / 147 source bytes,
 14count bytes/133attribute bytes/12host reads. This establishes use; the bounded
-ordinary complete-state comparison is recorded below. All143selected CLI input/output and
+ordinary complete-state comparison is recorded below. All 143 selected CLI input/output and
 frozen-executable guards, implementation content, original state/input/cache and
 canonical binary remain exact. Completion helper retires zero paths.
 No producer logging, old acceptance, new fixture/navigation or performance/storage
@@ -1052,7 +1052,7 @@ campaign is repeated. Evidence: `target/rom-data-observed-obj-lists-cli/`.
 The declared ordinary child uses just the first F09 frame, guest8476→8477,
 because the actual CLI already positively locates both new lists in that bound.
 Only five optional guard/report lines are added to the existing generic scene
-validator, requiring guest and host use for both394F4C and40D89E. The first
+validator, requiring guest and host use for both 394F4C and 40D89E. The first
 changed Windows frontend build passes without diagnostics; its frozen hash
 is810e19a324313356200715f32bbe35a63ed58af4d4c5b41fd287b2b24a9a22f9.
 
@@ -1061,9 +1061,9 @@ checkpoint/input/cache and16:9 passes the complete serialized state and guest
 clock, central/wide captured buffers, OAM, native/fallback dispatch and every
 mixed/PSG/FIFO/bitwise-HLE audio sample. All five streams have actual samples:
 `[2196, 2196, 264, 264, 2120]`. Both source-use guards pass. Aggregate OBJ use
-exactly matches the CLI:147reads/147source bytes/14count bytes/133attribute bytes/
-12host reads.6803native and22849fallback dispatches describe coverage only.
-All75selected input/frozen-executable guards remain exact. The retained preimage
+exactly matches the CLI:147 reads / 147 source bytes / 14 count bytes / 133 attribute bytes /
+12 host reads.6803 native and22849 fallback dispatches describe coverage only.
+All 75 selected input/frozen-executable guards remain exact. The retained preimage
 confirms the exact five-line validator addition and no other implementation
 change. Required artifact completion retires zero paths.
 
@@ -1077,15 +1077,15 @@ there is no new fixture/navigation or performance/storage campaign. Evidence:
 
 ## Conditional constructor OBJ animation source and model
 
-The separately attributed literals9DBA0/9DC38 point to394FBC. Original readers
+The separately attributed literals 9DBA0/9DC38 point to 394FBC. Original readers
 show that this is an eight-byte pair table, not an OBJ list:9DB60–9DB68 uses
 `base+8*phase` as an unsigned word threshold, while9DBCC–9DBDC loads the pointer
-at `base+8*phase+4` into r1 and calls145C10 via397F9C. The existing authenticated
+at `base+8*phase+4` into r1 and calls 145C10 via 397F9C. The existing authenticated
 copier maps that constructor to D9752C/03006B6C; it writes the pending list field
 at instance+158 and returns the previous active field at+154. This reuses the
 known constructor/draw bridge without inferring the complete scheduler ABI.
 
-Both handlers iterate two16byte live slots at task+394/+3A4, gated by active
+Both handlers iterate two 16-byte live slots at task+394/+3A4, gated by active
 bit0. The counter increments, stores and reloads as u8 before the unsigned-word
 comparison. A reloaded counter greater than the threshold resets to zero and
 increments/stores the phase; a new phase greater than3 clears active bit0.
@@ -1093,11 +1093,11 @@ Thus counter255 becomes zero before comparison. The OLD phase has no prelookup
 bound: the model owns conditional phases0–3 without imposing a new guest cap or
 proving all initializers/lifetimes.
 
-Those four entries occupy32B at394FBC–394FDC, thresholds1/3/4/4. Their list
-pointers identify394F82,394F90,394F9E and394FAC, each14B/two objects,56B/eight
+Those four entries occupy 32 B at394FBC–394FDC, thresholds 1/3/4/4. Their list
+pointers identify394F82,394F90,394F9E and394FAC, each 14 B/two objects,56 B/eight
 objects total. Count-plus-six-byte-stride extents follow the original reader
 contract after pointer-flow authentication. Alignment gaps and adjacent content
-remain outside. All88B are disjoint from current manifest owners. Retained F09
+remain outside. All 88 B are disjoint from current manifest owners. Retained F09
 reports have zero data reads from these ranges; literal execution alone does
 not establish ordinary use of the pointed data.
 
@@ -1110,17 +1110,17 @@ Existing catalog publication, resources, e73-d72 and USAe8-d7 remain unchanged.
 
 One Windows frontend build passes without diagnostics. A single exact Wine
 filter, `constructor_obj_animation_model_tests::european_constructor_obj_animation_matches_original_sources`,
-passes independent models/all88source bytes/boundaries/13negative and coherent
-edit guards;15original counter prefixes include threshold edges and255wrap,
+passes independent models/all 88 source bytes/boundaries/13 negative and coherent
+edit guards;15 original counter prefixes include threshold edges and255 wrap,
 four original pointer→copied-constructor prefixes check the exact pending field,
 and the retained copied-reader oracle checks all output/matrix bytes and RAM/
 callee/OAM/VRAM/palette guards for the four NEW lists. Existing helper visibility
 alone changed; no old acceptance was rerun. Private ROM and independent JSON
 paths use `FFTA_STATE_TEST_ROM`/`FFTA_CONSTRUCTOR_ANIMATION_ROOT`.
 
-All94selected input/frozen hash-mtime guards and435compiled-source hashes pass;
+All 94 selected input/frozen hash-mtime guards and435 compiled-source hashes pass;
 hub deltas are declarations only. Required artifact completion removes no paths.
-Canonical animation SHA256 is
+Canonical animation SHA-256 is
 5d5e7720b3626234354650abbf3b22f78f93f192a39fe479e1fc697fb2bca156.
 Managed extraction, typed bus consumption and ordinary positive use are pending.
 Linux/USA/native Windows/new32:9 remain to verify. No new checkpoint/navigation,

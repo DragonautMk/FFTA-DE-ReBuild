@@ -245,11 +245,8 @@ development phase. Native Windows remains unverified.
 - [ ] Design and implement expanded storage and iteration, including safe
       migration and compatibility with ordinary saves and snapshots. Existing
       24-member behavior must remain correct with the feature disabled.
-  - [x] Verify the 27-member workspace, Flash transport, legacy slot import,
-        snapshot isolation, rejected damaged reads and preview behavior in the
-        release interpreter. See the [storage record][clan-storage].
   - [x] Reserve and verify a distinct experimental 50-member workspace,
-        preserving the 27-member layout and rejecting cross-layout snapshots.
+        preserving legacy import and rejecting cross-layout snapshots.
   - [x] Verify isolated EUR 50-member admission, count, lookup and compaction.
   - [ ] Implement and validate persistent 50-member saves, migration from
         stock and 27-member saves, and protection when the mod is disabled.
@@ -268,8 +265,8 @@ development phase. Native Windows remains unverified.
   - [ ] Expand the 50-member Party, icon allocation, roster consumers and
         deployment paths; test and publish the resulting mod.
   - [ ] Remaining 50-member work, from static analysis:
-    - [x] Share the ordering, menu and dispatch layout between 27 and 50
-          members and exercise dispatch candidate selection at slot 50.
+    - [x] Use the capacity-aware ordering, menu and dispatch layout and
+          exercise dispatch candidate selection at slot 50.
     - [ ] Close the remaining paths in the [24-slot inventory](#char-2-24-slot-inventory).
     - [x] Expand Party rows, icon allocation and cursor handling. Verify
           navigation to member 50, dismissal and return to the world map.
@@ -285,16 +282,6 @@ development phase. Native Windows remains unverified.
     - [x] Integrate and validate the local installable `clan_capacity = 50` mod.
     - [x] Publish [Clan Expansion 50 v0.1.0][clan-fifty-release] in the mod catalog.
     - [ ] Verify the API 8 release on Windows and check compatibility with the other catalog mods.
-  - [ ] Test two suspected 27-member faults, not reproduced at runtime: Party
-        rows from the 25th share cursor sprites; some loads or copied saves may
-        lose members beyond the 24th.
-  - [x] Recover the Party, dispatch and pub fixtures through the original
-        validation receipts and rerun their 27-member tests.
-  - [x] Wire the storage to the API 7 mod. Verify mixed stock and expanded
-        slots, save-profile routing and refusal with the mod disabled.
-        See [Clan Expansion][clan-runtime].
-- [x] Package, verify and publish [Clan Expansion 0.1.0][clan-release] as a
-      separately installable API 7 preview.
 - [ ] Test filling past the original boundary, scrolling and selection,
       recruit/dismiss, deployment and return, restart and save/load, including
       empty, full, overflow and mod-removal cases. Preserve user saves during tests.
@@ -305,7 +292,6 @@ development phase. Native Windows remains unverified.
   - [x] Accept a recruit into slot 27 and pay to dispatch the 27th member
         in the EUR pub. See [Recruitment and dispatch][clan-admission].
 
-[clan-storage]: ../changes/2026-12-28-clan-capacity-workspace-and-flash.json
 [clan-readers]: ../changes/2026-12-28-clan-roster-readers.json
 [clan-ordering]: ../changes/2026-12-28-clan-ordering-callers.json
 [clan-party]: ../changes/2026-12-28-clan-party-rows.json
@@ -314,8 +300,6 @@ development phase. Native Windows remains unverified.
 [party-icons]: ../changes/2026-12-28-clan-party-icons-and-dismissal.json
 [clan-return]: ../changes/2026-12-28-clan-dispatch-return.json
 [clan-admission]: ../changes/2026-12-28-clan-recruit-and-dispatch.json
-[clan-runtime]: ../changes/2026-12-28-clan-expansion-mod-runtime.json
-[clan-release]: https://github.com/DragonautMk/ffta-clan-expansion/releases/tag/v0.1.0
 
 ### CHAR-2: 24-slot inventory
 
@@ -487,6 +471,15 @@ roster iteration limits.
         the desktop compiler for standard author checks and pack builds.
   - [x] Export the EUR editor schema for API 20 race definitions and
         associate it with the authoring file.
+  - [x] Combine stock race lesson edits with Clan Expansion 50 while
+        retaining its cartridge format.
+  - [x] Persist added race discovery with Clan Expansion 50.
+    - [x] Bind race ownership and discovery bytes to individual 50-member
+          logical save generations.
+    - [x] Activate the combined 50-member core workspace and verify normal
+          saves, suspend, staged loads and retry.
+    - [x] Compose the combined pack from desktop mod folders, route its
+          campaign saves and verify an AP-earned class unlock after reload.
   - [x] Integrate additional asset families with the race compiler:
         named primary/alternate sprites, portraits and class-owned Party
         images use selected mod dependencies and the existing named builders.

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-fifty-race-cartridge-bridge",
+  "title": "Connect EUR race discovery to the 50-member cartridge",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR core validation"
+  ],
+  "changes": [
+    "Add asset-pack version 7 with the 50-member roster and race binding. Stage ownership and discovery with each matching guest roster copy and verify the binding before replacing cartridge data.",
+    "Preserve the previous stock and expanded pack encodings and keep the race event and clan storage requests distinct by write width."
+  ],
+  "validation": [
+    "Managed char3-fifty-race-lifecycle-9edb6k6s passed the 12 clan cartridge tests. The exact EUR guest paths wrote and loaded two normal slots and suspend, rejected a different owner, activated both staged copies, saved and restored a retry copy, and rewrote a staged suspend without replacing live flags."
+  ],
+  "limitations": [
+    "The core test injects discovery bits and exercises cartridge transport. Desktop mod compilation, campaign routing, authored lesson-triggered unlocks in the combined profile and Windows are still pending."
+  ],
+  "files": [
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/gba-core/src/mem.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_hooks.rs",
+    "crates/gba-core/src/rom_data/clan_fifty_save.rs",
+    "crates/gba-core/src/rom_data/clan_roster_assets.rs",
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/gba-core/src/rom_data/race_assets.rs"
+  ],
+  "references": [
+    "docs/asset_pack.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

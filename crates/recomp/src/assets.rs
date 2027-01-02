@@ -844,7 +844,7 @@ pub fn build(
     owners: &new_characters::Owners,
     link: &new_characters::Link,
 ) -> Result<Vec<u8>, Vec<String>> {
-    let segments = build_segments(dataset, edits, owners, link, &mut Extension::default())?;
+    let segments = build_segments(dataset, edits, owners, link, &mut Extension::default(), false)?;
     asset_pack::encode(dataset.rom_sha256, dataset.sha256, segments).map_err(|e| vec![e])
 }
 
@@ -854,6 +854,7 @@ pub(super) fn build_segments(
     owners: &new_characters::Owners,
     link: &new_characters::Link,
     extension: &mut Extension,
+    fifty_race: bool,
 ) -> Result<Vec<asset_pack::Segment>, Vec<String>> {
     use gba_core::rom_data::{clan_roster_assets, clan_save_assets::{CLAN_CAPACITY, NEXT_CLAN_CAPACITY}};
     use gba_core::rom_data::{battle_assets::PagedOpponent, metadata14::{PagedCharacter, PagedCharacters}};
@@ -862,7 +863,9 @@ pub(super) fn build_segments(
         Some(CLAN_CAPACITY) if !link.paged_names.is_empty() =>
             clan_roster_assets::build_paged_twenty_seven(&hex(&dataset.rom_sha256), extension),
         Some(CLAN_CAPACITY) => clan_roster_assets::build(&hex(&dataset.rom_sha256), extension),
-        Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party(&hex(&dataset.rom_sha256), extension),
+        Some(NEXT_CLAN_CAPACITY) => clan_roster_assets::build_fifty_party_with_discovery(
+            &hex(&dataset.rom_sha256), extension, fifty_race,
+        ),
         Some(capacity) => Err(format!("Unsupported clan capacity {capacity}")),
         None if !link.paged_names.is_empty() => gba_core::rom_data::clan_save_assets::build_paged_stock(
             &hex(&dataset.rom_sha256), extension,

@@ -1,8 +1,0 @@
-id = "clan-expansion"
-api = 7
-name = "Clan Expansion"
-version = "0.1.0"
-description = "Increases the European clan capacity from 24 to 27 members."
-game = "eur"
-clan_capacity = 27
-changes = ["clans"]

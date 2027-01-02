@@ -37,6 +37,9 @@ const READ_FLAG: u32 = 0x0cce98;
 const WRITE_FLAG: u32 = 0x0ccecc;
 pub(super) const DISCOVERY_START: u32 = 0x0240_f010;
 pub(super) const DISCOVERY_BYTES: usize = JOB_ID_SPACE / 8;
+pub(super) const DISCOVERY_LOADED: u32 = DISCOVERY_START + DISCOVERY_BYTES as u32;
+pub(super) const DISCOVERY_RETRY: u32 = DISCOVERY_LOADED + DISCOVERY_BYTES as u32;
+pub(super) const DISCOVERY_STAGE: u32 = DISCOVERY_RETRY + DISCOVERY_BYTES as u32;
 const ADDED_JOB_FLAGS: u32 = DISCOVERY_START + DISCOVERY_BYTES as u32 - 2;
 const JOB_UNLOCK_PORT: u32 = 0x0240_f000;
 const FIRST_JOB_IN_UNLOCK_WORD: u8 = 112;
@@ -160,6 +163,20 @@ pub fn build_owned_races_with_stock_edits(
     stock_edits: &[Segment],
     extension: &mut Extension,
 ) -> Result<Vec<Segment>, String> {
+    let mut segments = build_owned_race_rules(rom, banks, jobs, owners, stock_edits, extension)?;
+    segments.extend(super::race_save_probe::build(ffta_rom::EUROPE_SHA256, owners, extension)?);
+    Ok(segments)
+}
+
+/// Build race rules for a profile that supplies its own save transport.
+pub fn build_owned_race_rules(
+    rom: &[u8],
+    banks: &BTreeMap<u8, &[Record]>,
+    jobs: &[metadata52::Record],
+    owners: &RaceOwners,
+    stock_edits: &[Segment],
+    extension: &mut Extension,
+) -> Result<Vec<Segment>, String> {
     if jobs.len() != owners.jobs.len() || !banks.keys().eq(owners.races.keys()) {
         return Err("Every added job record needs a stable owner on its slot".into());
     }
@@ -188,7 +205,6 @@ pub fn build_owned_races_with_stock_edits(
     segments.extend(build_ability_banks(digest, banks, extension)?);
     segments.extend(build_job_lists(&groups, unlock_mask, extension)?);
     segments.extend(build_job_menu(digest, last, extension)?);
-    segments.extend(super::race_save_probe::build(digest, owners, extension)?);
     Ok(segments)
 }
 
@@ -627,9 +643,9 @@ fn build_ap_discovery(last: u8, unlock_mask: u16, extension: &mut Extension) -> 
 }
 
 // This synthetic port shares an address with the expanded-clan request word.
-// The two workspaces are mutually exclusive.
+// The halfword event and word save request are dispatched separately.
 pub(crate) fn record_job_unlock(bus: &mut MemMap, addr: u32, bits: u16) -> bool {
-    if addr != JOB_UNLOCK_PORT || bus.ewram.len() != super::clan_save_assets::race_workspace_size() {
+    if addr != JOB_UNLOCK_PORT || !super::clan_save_assets::has_race_workspace(bus.ewram.len()) {
         return false;
     }
     bus.race_job_unlocks |= bits & 0xfff0;

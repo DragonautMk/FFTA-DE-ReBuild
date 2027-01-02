@@ -28,7 +28,7 @@ impl Default for Settings {
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=180).contains(&self.frames) || self.streams.is_empty() || self.streams.len() > 5 {
-            return Err("Audio capture needs1..180frames and1..5streams".into());
+            return Err("Audio capture needs 1..180 frames and 1..5 streams".into());
         }
         for (i, s) in self.streams.iter().enumerate() {
             if !STREAMS.contains(&s.as_str()) || self.streams[..i].contains(s) {
@@ -520,14 +520,14 @@ fn row(
         sides.push(json!({"side":side,"raw":file,"sha256":hash(raw),"bytes":raw.len(),"values_or_events":raw.len()/unit(name),"preview":if has_audio{Some(preview_name)}else{None},"preview_rate":rate,"preview_channels":channels,"preview_values":pcm.len(),"preview_limited":limited,"nonfinite":pcm.iter().filter(|v|!v.is_finite()).count(),"peak":pcm.iter().filter(|v|v.is_finite()).map(|v|v.abs()).fold(0f32,f32::max),"bins":bins}));
     }
     Ok(
-        json!({"name":name,"unit_bytes":unit(name),"start_index":start,"truncated":truncated,"observed_values_or_events":observed,"sides":sides,"difference":right.map(|r|difference(name,left,r,start)),"preview_scope":if name.starts_with("fifo"){ "Isolated FIFO sample hold using period/256 at65536Hz; first phase/routing/filter unknown, max3s"}else{"Lossy PCM16 audition; raw i16/IEEE-f32 bits retained for exact comparison"}}),
+        json!({"name":name,"unit_bytes":unit(name),"start_index":start,"truncated":truncated,"observed_values_or_events":observed,"sides":sides,"difference":right.map(|r|difference(name,left,r,start)),"preview_scope":if name.starts_with("fifo"){ "Isolated FIFO sample hold using period/256 at 65536 Hz; first phase/routing/filter unknown, max 3s"}else{"Lossy PCM16 audition; raw i16/IEEE-f32 bits retained for exact comparison"}}),
     )
 }
 fn publish(dir: &Path, mut report: Value) -> Result<(), String> {
     report["scope"] = json!({"generated":"Guest buffers observed before normal frontend handoff/discard; first buffer may include pending origin data, declared in origin counts", "submitted":"Actual application callback buffer after DSP/gain and native sample conversion, normalized to f32; not physical device delivery/listening", "callbacks":"Preallocated bounded samples/blocks under existing mutex; no new callback IO/clock/allocation/lock. Published guest frame is only a producer watermark, not a per-sample origin", "listener":"Physical listening not performed; backend/device buffering, XRUNs and speaker output unknown", "preview":"PCM16 audition and bounded wave summaries; exact differences use raw bytes. FIFO preview excludes routing/filter/initial phase", "acceptance":"No new native/ROM/DS correctness or performance acceptance"});
     let json = serde_json::to_vec(&report).map_err(|e| e.to_string())?;
     if json.len() > 2 * 1024 * 1024 {
-        return Err("Audio metadata exceeds2MiB".into());
+        return Err("Audio metadata exceeds 2 MiB".into());
     }
     let embedded = String::from_utf8(json.clone())
         .unwrap()
@@ -615,7 +615,7 @@ fn states(args: &[String]) -> Result<u8, String> {
         || count > 262144
         || start.checked_add(count).is_none()
     {
-        return Err("State audio selection needs even start/count,1..262144values/events".into());
+        return Err("State audio selection needs even start/count, 1..262144 values/events".into());
     }
     let selected = Settings {
         frames: 1,

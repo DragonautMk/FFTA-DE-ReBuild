@@ -1,12 +1,10 @@
-//! Experimental storage for the 26 records beyond the original clan.
+//! Cartridge storage for records beyond the original clan and their owners.
 //!
-//! This is an isolated codec, not a cartridge or mod integration. The caller
-//! must supply the *verified logical save image* assembled by the game's Flash
-//! loader, not a guessed contiguous range of physical Flash sectors. The caller
-//! must also serialize unit names using the original game helpers.
+//! The caller supplies the verified logical save image assembled by the game's
+//! Flash loader and serializes unit names using the original game helpers.
 use super::clan_save_assets::{
     FIFTY_IMAGE_BYTES, FIFTY_LOADED, FIFTY_MARKER, FIFTY_MARKER_OFFSET, FIFTY_REQUEST, FIFTY_STAGE,
-    CLAN_CAPACITY, GAME, NEXT_CLAN_CAPACITY, SAVE_BUFFER,
+    CLAN_CAPACITY, GAME, NEXT_CLAN_CAPACITY, SAVE_BUFFER, SUSPEND,
 };
 use crate::{
     backup::BackupKind,
@@ -17,6 +15,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::metadata14::{FIRST_AUTHORED_ID, FIRST_LOGICAL_ID, LAST_AUTHORED_ID, LAST_LOGICAL_ID};
+use super::race_assets::{DISCOVERY_BYTES, DISCOVERY_LOADED, DISCOVERY_STAGE};
 
 pub const LOGICAL_SLOTS: usize = 3;
 pub const ROSTER_BYTES: usize = ((NEXT_CLAN_CAPACITY - CLAN_SLOTS) * SLOT_STRIDE) as usize;
@@ -40,6 +39,11 @@ const PAGED_MAGIC: &[u8; 8] = b"FFTA50X2";
 const STOCK_PAGED_MAGIC: &[u8; 8] = b"FFTA24X2";
 const EXPANDED_PAGED_MAGIC: &[u8; 8] = b"FFTA27X2";
 const RECORD_MAGIC: &[u8; 8] = b"FFTA50R1";
+const RACE_MARKER: &[u8; 8] = b"FFRACE50";
+const RACE_BINDING_START: usize = SUSPEND as usize + RACE_MARKER.len();
+const RACE_FLAGS_START: usize = RACE_BINDING_START + DIGEST_BYTES;
+const RACE_END: usize = RACE_FLAGS_START + DISCOVERY_BYTES;
+const _: () = assert!(RACE_END <= FIFTY_MARKER_OFFSET as usize);
 const EMPTY: u8 = 0xff;
 
 /// A checked in-memory extension. Publishing it with the original Flash data
@@ -60,6 +64,68 @@ pub struct CartridgeBindings {
 pub struct SavedRoster<'a> {
     pub roster: &'a [u8],
     pub bindings: Option<CartridgeBindings>,
+    pub race_discovery: Option<RaceDiscovery>,
+}
+
+/// Race discovery data attached to the same logical generation as the roster.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RaceDiscovery {
+    pub binding: [u8; DIGEST_BYTES],
+    pub flags: [u8; DISCOVERY_BYTES],
+}
+
+impl RaceDiscovery {
+    fn is_fifty_image(logical: &[u8]) -> bool {
+        let marker = FIFTY_MARKER_OFFSET as usize;
+        logical.len() == FIFTY_IMAGE_BYTES as usize
+            && logical[marker..marker + FIFTY_MARKER.len()] == FIFTY_MARKER
+    }
+
+    /// Stamp a prepared 50-member image before the guest computes its Flash
+    /// checksum and before the host stores the matching roster generation.
+    pub fn write(&self, logical: &mut [u8]) -> Result<(), String> {
+        if !Self::is_fifty_image(logical) || self.binding == [0; DIGEST_BYTES] {
+            return Err("Race discovery requires an owned 50-member save image".into());
+        }
+        logical[SUSPEND as usize..RACE_BINDING_START].copy_from_slice(RACE_MARKER);
+        logical[RACE_BINDING_START..RACE_FLAGS_START].copy_from_slice(&self.binding);
+        logical[RACE_FLAGS_START..RACE_END].copy_from_slice(&self.flags);
+        Ok(())
+    }
+
+    fn read(logical: &[u8]) -> Result<Option<Self>, String> {
+        if !Self::is_fifty_image(logical) || logical[SUSPEND as usize..RACE_BINDING_START] != *RACE_MARKER {
+            return Ok(None);
+        }
+        let binding = logical[RACE_BINDING_START..RACE_FLAGS_START].try_into().unwrap();
+        if binding == [0; DIGEST_BYTES] {
+            return Err("Missing race profile owner in the clan save generation".into());
+        }
+        Ok(Some(Self {
+            binding,
+            flags: logical[RACE_FLAGS_START..RACE_END].try_into().unwrap(),
+        }))
+    }
+}
+
+/// Check the owner of marked Flash sectors before replacing the current save.
+/// Only sectors with both format markers carry a race fingerprint.
+pub fn validate_race_binding(bytes: &[u8], binding: Option<&[u8; DIGEST_BYTES]>) -> Result<(), String> {
+    const SECTOR_BYTES: usize = 0x1000;
+    let flash = bytes.get(..FLASH_BYTES).ok_or("Incomplete 50-member cartridge")?;
+    for sector in flash.chunks_exact(SECTOR_BYTES) {
+        let marker = FIFTY_MARKER_OFFSET as usize % SECTOR_BYTES;
+        let race = SUSPEND as usize % SECTOR_BYTES;
+        let start = RACE_BINDING_START % SECTOR_BYTES;
+        let end = RACE_FLAGS_START % SECTOR_BYTES;
+        if sector[marker..marker + FIFTY_MARKER.len()] == FIFTY_MARKER
+            && sector[race..start] == *RACE_MARKER
+            && binding.is_none_or(|expected| sector[start..end] != expected[..])
+        {
+            return Err("The clan save generation requires its race profile".into());
+        }
+    }
+    Ok(())
 }
 
 impl CartridgeBindings {
@@ -289,6 +355,7 @@ pub(crate) fn load_cartridge(bus: &mut MemMap, bytes: &[u8]) -> Result<(), Strin
     if tail.capacity() != capacity {
         return Err("The cartridge save belongs to a different roster layout".into());
     }
+    validate_race_binding(bytes, bus.asset_pack().and_then(|pack| pack.race_binding()))?;
     let flash = bus.flash.as_mut().ok_or("Missing Flash device")?;
     let len = cartridge_len(&flash.data)?;
     if flash.data[len * 2 + DIGEST_BYTES] != IDLE {
@@ -413,16 +480,26 @@ fn saved_character_slots(slot: usize, image: &[u8], extra: &[u8]) -> BTreeSet<u8
         .collect()
 }
 
-fn generation_digest(roster: &[u8], bindings: Option<&CartridgeBindings>) -> Result<[u8; DIGEST_BYTES], String> {
-    if let Some(bindings) = bindings {
+fn generation_digest(
+    roster: &[u8],
+    bindings: Option<&CartridgeBindings>,
+    race: Option<&RaceDiscovery>,
+) -> Result<[u8; DIGEST_BYTES], String> {
+    let check = if let Some(bindings) = bindings {
         let mut hasher = Sha256::new();
         hasher.update(b"FFTA50 paged roster v2\0");
         hasher.update(roster);
         hasher.update(bindings.encode()?);
-        Ok(hasher.finalize().into())
+        hasher.finalize().into()
     } else {
-        Ok(digest(roster))
-    }
+        digest(roster)
+    };
+    Ok(if let Some(race) = race {
+        Sha256::new().chain_update(b"FFTA50 race discovery v1\0").chain_update(check)
+            .chain_update(race.binding).chain_update(race.flags).finalize().into()
+    } else {
+        check
+    })
 }
 
 fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), String> {
@@ -434,6 +511,7 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
     let loaded = workspace(bus, FIFTY_LOADED, ROSTER_BYTES)?;
     let digest_at = image.start + FIFTY_MARKER_OFFSET as usize + FIFTY_MARKER.len();
     let active = bus.flash.as_ref().unwrap().data.last() != Some(&IDLE);
+    let race_binding = bus.asset_pack().and_then(|pack| pack.race_binding()).copied();
     match operation {
         BEGIN => {
             // A reset between two requests leaves the previous one open.
@@ -443,19 +521,28 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
             let roster = &bus.ewram[stage];
             let slots = saved_character_slots(slot, &bus.ewram[image.clone()], roster);
             let bindings = super::metadata14::capture_cartridge_bindings(bus, &slots)?;
-            let check = generation_digest(roster, bindings.as_ref())?;
-            begin_transaction(bus)?;
+            let race = race_binding.map(|binding| {
+                let at = workspace(bus, DISCOVERY_STAGE, DISCOVERY_BYTES)?;
+                Ok::<_, String>(RaceDiscovery { binding, flags: bus.ewram[at].try_into().unwrap() })
+            }).transpose()?;
+            let check = generation_digest(roster, bindings.as_ref(), race.as_ref())?;
             let marker = image.start + FIFTY_MARKER_OFFSET as usize;
             bus.ewram[marker..digest_at].copy_from_slice(&FIFTY_MARKER);
             bus.ewram[digest_at..image.end].copy_from_slice(&check);
-            Ok(())
+            if let Some(race) = race {
+                race.write(&mut bus.ewram[image])?;
+            }
+            begin_transaction(bus)
         }
         COMMIT => {
             let roster = bus.ewram[stage].to_vec();
             let logical = bus.ewram[image.clone()].to_vec();
             let slots = saved_character_slots(slot, &logical, &roster);
             let bindings = super::metadata14::capture_cartridge_bindings(bus, &slots)?;
-            if generation_digest(&roster, bindings.as_ref())? != bus.ewram[digest_at..image.end] {
+            let race = RaceDiscovery::read(&logical)?;
+            if race.as_ref().map(|race| race.binding) != race_binding
+                || generation_digest(&roster, bindings.as_ref(), race.as_ref())? != bus.ewram[digest_at..image.end]
+            {
                 return Err("The clan or character bindings changed during the save".into());
             }
             store_roster_with_bindings(bus, slot, &logical, &roster, bindings.as_ref())?;
@@ -471,11 +558,16 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
             let store = read_store(bus)?;
             let record = store.get_with_bindings(slot, logical)?
                 .ok_or("The save has no records for its additional clan members")?;
-            if generation_digest(record.roster, record.bindings.as_ref())? != logical[logical.len() - DIGEST_BYTES..] {
+            let race = record.race_discovery;
+            if race.as_ref().is_some_and(|race| Some(race.binding) != race_binding) {
+                return Err("The clan save generation requires its race profile".into());
+            }
+            if generation_digest(record.roster, record.bindings.as_ref(), race.as_ref())? != logical[logical.len() - DIGEST_BYTES..] {
                 return Err("The additional clan members belong to another save".into());
             }
             let slots = saved_character_slots(slot, logical, record.roster);
             let mut roster = record.roster.to_vec();
+            let race_loaded = race_binding.map(|_| workspace(bus, DISCOVERY_LOADED, DISCOVERY_BYTES)).transpose()?;
             let changed = super::metadata14::restore_cartridge_bindings(bus, &slots, record.bindings.as_ref())?;
             for at in saved_character_offsets(slot) {
                 let id = &mut bus.ewram[image.start + at];
@@ -489,6 +581,9 @@ fn run_request(bus: &mut MemMap, operation: u32, slot: usize) -> Result<(), Stri
                 }
             }
             bus.ewram[loaded].copy_from_slice(&roster);
+            if let Some(range) = race_loaded {
+                bus.ewram[range].copy_from_slice(&race.map_or([0; DISCOVERY_BYTES], |race| race.flags));
+            }
             Ok(())
         }
         _ => Err("Unknown clan storage request".into()),
@@ -678,7 +773,9 @@ impl FiftySave {
     /// substitute a different save generation or a damaged record.
     pub fn get(&self, slot: usize, logical: &[u8]) -> Result<Option<&[u8]>, String> {
         self.get_with_bindings(slot, logical)?.map(|record| {
-            if record.bindings.is_some() {
+            if record.race_discovery.is_some() {
+                Err("The clan save generation requires its race profile".into())
+            } else if record.bindings.is_some() {
                 Err("The clan records require paged character bindings".into())
             } else {
                 Ok(record.roster)
@@ -701,6 +798,7 @@ impl FiftySave {
             Ok(Some(SavedRoster {
                 roster: record.roster,
                 bindings: CartridgeBindings::decode(record.bindings)?,
+                race_discovery: RaceDiscovery::read(logical)?,
             }))
         } else if records.iter().any(Option::is_some) {
             Err("No clan records match this logical save generation".into())
@@ -719,6 +817,7 @@ impl FiftySave {
         &mut self, slot: usize, logical: &[u8], roster: &[u8], bindings: Option<&CartridgeBindings>,
     ) -> Result<(), String> {
         let logical_hash = logical_digest(slot, logical)?;
+        RaceDiscovery::read(logical)?;
         if roster.len() != ROSTER_BYTES {
             return Err("Invalid 50-member clan roster length".into());
         }
@@ -833,6 +932,167 @@ mod tests {
             vec![3; ROSTER_BYTES]
         );
         assert!(reloaded.get(1, &image(b"wrong generation")).is_err());
+    }
+
+    #[test]
+    fn race_discovery_follows_the_exact_clan_generation() {
+        let mut plain = vec![0; FIFTY_IMAGE_BYTES as usize];
+        let marker = FIFTY_MARKER_OFFSET as usize;
+        plain[marker..marker + FIFTY_MARKER.len()].copy_from_slice(&FIFTY_MARKER);
+        let mut store = FiftySave::default();
+        let roster = vec![1; ROSTER_BYTES];
+        store.put(0, &plain, &roster).unwrap();
+        assert!(store.get_with_bindings(0, &plain).unwrap().unwrap().race_discovery.is_none());
+
+        let first = RaceDiscovery { binding: [1; DIGEST_BYTES], flags: [0; DISCOVERY_BYTES] };
+        let mut saved = plain.clone();
+        first.write(&mut saved).unwrap();
+        store.put(0, &saved, &roster).unwrap();
+        assert!(store.get(0, &plain).unwrap().is_some());
+
+        let mut second = first.clone();
+        second.flags[DISCOVERY_BYTES - 1] = 0x80;
+        let mut updated = saved.clone();
+        second.write(&mut updated).unwrap();
+        store.put(0, &updated, &roster).unwrap();
+        let store = FiftySave::decode(store.as_bytes()).unwrap();
+
+        for (logical, expected) in [(&saved, first), (&updated, second)] {
+            let record = store.get_with_bindings(0, logical).unwrap().unwrap();
+            assert_eq!(record.roster, roster);
+            assert_eq!(record.race_discovery, Some(expected));
+            assert!(store.get(0, logical).is_err());
+        }
+        assert!(store.get(0, &plain).is_err());
+        updated[RACE_BINDING_START] ^= 0x80;
+        assert!(store.get_with_bindings(0, &updated).is_err());
+    }
+
+    #[test]
+    fn race_discovery_cannot_stamp_a_legacy_image_or_record_an_empty_owner() {
+        let mut legacy = vec![0xff; super::super::clan_save_assets::EXPANDED_BYTES as usize];
+        let before = legacy.clone();
+        let discovery = RaceDiscovery { binding: [1; DIGEST_BYTES], flags: [0; DISCOVERY_BYTES] };
+        assert!(discovery.write(&mut legacy).is_err());
+        assert_eq!(legacy, before);
+        let mut store = FiftySave::default();
+        store.put(1, &legacy, &vec![0; ROSTER_BYTES]).unwrap();
+        assert!(store.get(1, &legacy).unwrap().is_some());
+
+        let mut logical = vec![0; FIFTY_IMAGE_BYTES as usize];
+        let marker = FIFTY_MARKER_OFFSET as usize;
+        logical[marker..marker + FIFTY_MARKER.len()].copy_from_slice(&FIFTY_MARKER);
+        RaceDiscovery { binding: [0; DIGEST_BYTES], flags: discovery.flags }
+            .write(&mut logical).unwrap_err();
+        assert_eq!(logical, {
+            let mut plain = vec![0; FIFTY_IMAGE_BYTES as usize];
+            plain[marker..marker + FIFTY_MARKER.len()].copy_from_slice(&FIFTY_MARKER);
+            plain
+        });
+        logical[SUSPEND as usize..RACE_BINDING_START].copy_from_slice(RACE_MARKER);
+        let before = store.clone();
+        assert!(store.put(1, &logical, &vec![0; ROSTER_BYTES]).is_err());
+        assert_eq!(store, before);
+    }
+
+    #[test]
+    #[ignore = "requires the private exact European ROM"]
+    fn fifty_race_guest_saves_restore_each_slots_discovery() {
+        use crate::{Bus, Machine, asset_pack::{self, AssetPack, Extension, ModAssetOwner}, ffta_rom};
+        use super::super::{clan_roster_assets, race_assets::{DISCOVERY_START, RaceOwners}};
+        use std::sync::Arc;
+
+        fn run(machine: &mut Machine, entry: u32, stop: u32, regs: &[(usize, u32)]) -> u32 {
+            machine.cpu.regs[13] = 0x0300_7c00;
+            machine.cpu.regs[15] = entry;
+            machine.cpu.cpsr = 0xbf;
+            for &(reg, value) in regs {
+                machine.cpu.regs[reg] = value;
+            }
+            for _ in 0..20_000_000 {
+                machine.bus.frame_ready = false;
+                machine.step();
+                if machine.cpu.regs[15] == stop {
+                    return machine.cpu.regs[0];
+                }
+            }
+            panic!("call {entry:08x} stopped at {:08x}", machine.cpu.regs[15]);
+        }
+        let call = |machine: &mut Machine, entry: u32, [a, b, c]: [u32; 3]| {
+            run(machine, entry, 0x0800_0300, &[(0, a), (1, b), (2, c), (14, 0x0800_0301)])
+        };
+
+        let rom = std::fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+        let hash = ffta_rom::EUROPE_SHA256;
+        let digest = std::array::from_fn(|i| u8::from_str_radix(&hash[i * 2..i * 2 + 2], 16).unwrap());
+        let owner = |key: &str| ModAssetOwner { mod_id: "race-test".into(), key: key.into() };
+        let owners = |key: &str| RaceOwners::new(owner(key), [(116, owner("job"))].into()).unwrap();
+        let pack = |key: &str| {
+            let segments = clan_roster_assets::build_fifty_party_with_discovery(hash, &mut Extension::default(), true).unwrap();
+            let bytes = asset_pack::encode_fifty_race(digest, [0; 32], segments, &BTreeMap::new(), &BTreeMap::new(), &owners(key)).unwrap();
+            Arc::new(AssetPack::decode(&bytes).unwrap())
+        };
+        let boot = |machine: &mut Machine| {
+            for _ in 0..120 {
+                machine.run_frame(1_000_000);
+            }
+            machine.bus.write16(0x0400_0208, 0);
+            machine.bus.write8(0x0200_1f6e, 0);
+            call(machine, 0x0800_97f0, [0; 3]);
+            machine.bus.write16(0x0400_0208, 1);
+        };
+        let active = pack("race");
+        let mut machine = Machine::new(rom.clone());
+        machine.bus.set_asset_pack(Some(active.clone())).unwrap();
+        boot(&mut machine);
+        let flag = DISCOVERY_START + DISCOVERY_BYTES as u32 - 1;
+        for (slot, bits) in [(0, 0x10), (1, 0x20), (2, 0x40)] {
+            machine.bus.write8(flag, bits);
+            assert_eq!(call(&mut machine, 0x0813_f1d0, [slot, GAME, 0]), 1);
+        }
+        let saved = machine.bus.save_data().unwrap().to_vec();
+        let mut foreign = Machine::new(rom.clone());
+        foreign.bus.set_asset_pack(Some(pack("other"))).unwrap();
+        let before = foreign.bus.save_data().unwrap().to_vec();
+        assert!(foreign.bus.load_cartridge_save(&saved).unwrap_err().contains("race profile"));
+        assert_eq!(foreign.bus.save_data().unwrap(), before);
+
+        let mut loaded = Machine::new(rom);
+        loaded.bus.set_asset_pack(Some(active)).unwrap();
+        loaded.bus.load_cartridge_save(&saved).unwrap();
+        boot(&mut loaded);
+        assert_eq!(loaded.bus.read8(flag), 0);
+        for (slot, bits) in [(2, 0x40), (0, 0x10), (1, 0x20)] {
+            assert_eq!(call(&mut loaded, 0x0813_f588, [slot, GAME, 0]), 1);
+            assert_eq!(loaded.bus.read8(flag), bits);
+        }
+
+        const STAGING: u32 = 0x0200_3cb0;
+        const RETRY_CONTEXT: u32 = 0x0202_8000;
+        assert_eq!(call(&mut loaded, 0x0813_f588, [0, STAGING, 0]), 1);
+        assert_eq!(loaded.bus.read8(flag), 0x20);
+        for (site, stop, source) in [(0x0813_eb48, 0x0813_eb52, 6), (0x0813_ebe8, 0x0813_ebf2, 8)] {
+            loaded.bus.write8(flag, 0x80);
+            run(&mut loaded, site, stop, &[(source, STAGING), (4, GAME)]);
+            assert_eq!(loaded.bus.read8(flag), 0x10);
+        }
+
+        loaded.bus.write32(0x0200_f450, RETRY_CONTEXT);
+        run(&mut loaded, 0x0806_712c, 0x0806_7144, &[(14, 0x0800_0301)]);
+        loaded.bus.write8(flag, 0x80);
+        assert_eq!(run(&mut loaded, 0x0806_6d32, 0x0806_6d36, &[(0, 1), (1, RETRY_CONTEXT + 0x88c)]), 1);
+        assert_eq!(loaded.bus.read8(flag), 0x80);
+        run(&mut loaded, 0x0806_6d3e, 0x0806_6d54, &[(4, GAME), (6, RETRY_CONTEXT)]);
+        assert_eq!(loaded.bus.read8(flag), 0x10);
+        assert_eq!(call(&mut loaded, 0x0813_f588, [1, GAME, 0]), 1);
+        assert_eq!(loaded.bus.read8(flag), 0x10);
+
+        loaded.bus.write8(flag, 0x80);
+        assert_eq!(call(&mut loaded, 0x0813_f588, [2, STAGING, 0]), 1);
+        assert_eq!(run(&mut loaded, 0x0813_0074, 0x0813_0078, &[(0, 2), (1, STAGING)]), 1);
+        assert_eq!(loaded.bus.read8(flag), 0x80);
+        assert_eq!(call(&mut loaded, 0x0813_f588, [2, GAME, 0]), 1);
+        assert_eq!(loaded.bus.read8(flag), 0x40);
     }
 
     #[test]

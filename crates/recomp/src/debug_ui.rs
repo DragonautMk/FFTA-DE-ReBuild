@@ -193,7 +193,7 @@ impl Trace {
             return Err("Start a UI trace first".into());
         }
         if w == 0 || h == 0 || w > 1600 || h > 1000 || w.checked_mul(h) != Some(pixels.len()) {
-            return Err("UI report requires a canvas up to1600x1000".into());
+            return Err("UI report requires a canvas up to 1600x1000".into());
         }
         self.freeze("report-request");
         frozen["schema"] = json!(1);
@@ -205,7 +205,7 @@ impl Trace {
         frozen["scope"] = json!({"host_text":"Actual host-menu font/advance/outline metrics on disposable redraw; original width-stop and canvas clipping unchanged", "guest_text":"Not decoded here; native guest-layer bounds and recognized selectors only", "input":"Observed keyboard/controller tokens, mapped polls, host dispatch and actual guest-frame latch; absent raw hooks remain uncovered", "timeline":"Host sequence/ms separate from guest frame/clock; stopped/truncated prefixes are not a complete replay", "no_input_injection":true,"no_guest_mutation":true});
         let bytes = serde_json::to_vec(&frozen).map_err(|e| e.to_string())?;
         if bytes.len() > 2 * 1024 * 1024 {
-            return Err("UI JSON exceeds2MiB; trace retained".into());
+            return Err("UI JSON exceeds 2 MiB; trace retained".into());
         }
         let parent = root.join("Data/config/ui");
         fs::create_dir_all(&parent).map_err(|e| e.to_string())?;

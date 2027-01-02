@@ -88,6 +88,11 @@ const RACE_WORKSPACE_REGIONS: [(u32, u32); 2] = [
     (SAVE_BUFFER, SAVE_BUFFER_BYTES),
     (super::race_assets::DISCOVERY_START, 3 * super::race_assets::DISCOVERY_BYTES as u32),
 ];
+const FIFTY_RACE_WORKSPACE_REGIONS: [(u32, u32); 11] = {
+    let [a, b, c, d, e, f, g, h, i, j] = NEXT_WORKSPACE_REGIONS;
+    [a, b, c, d, e, f, g, h, i, j,
+        (super::race_assets::DISCOVERY_START, 4 * super::race_assets::DISCOVERY_BYTES as u32)]
+};
 
 fn workspace_size(regions: &[(u32, u32)]) -> usize {
     regions.iter().map(|(_, length)| *length as usize).sum()
@@ -99,7 +104,9 @@ fn regions_for_size(ewram_bytes: usize) -> &'static [(u32, u32)] {
     } else {
         ewram_bytes
     };
-    if base == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
+    if base == fifty_race_workspace_size() {
+        &FIFTY_RACE_WORKSPACE_REGIONS
+    } else if base == STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS) {
         &NEXT_WORKSPACE_REGIONS
     } else if base == STOCK_EWRAM_BYTES + workspace_size(&WORKSPACE_REGIONS) {
         &WORKSPACE_REGIONS
@@ -119,6 +126,7 @@ pub(crate) fn has_character_workspace(ewram_bytes: usize) -> bool {
     ewram_bytes == start
         || ewram_bytes == start + workspace_size(&WORKSPACE_REGIONS)
         || ewram_bytes == start + workspace_size(&NEXT_WORKSPACE_REGIONS)
+        || ewram_bytes == start + workspace_size(&FIFTY_RACE_WORKSPACE_REGIONS)
         || ewram_bytes == start + workspace_size(&PAGED_STOCK_REGIONS)
         || ewram_bytes == start + workspace_size(&PAGED_27_REGIONS)
 }
@@ -150,6 +158,19 @@ pub(crate) fn intersects_workspace(first: u32, last: u32, ewram_bytes: usize) ->
 
 pub(super) fn race_workspace_size() -> usize {
     STOCK_EWRAM_BYTES + workspace_size(&RACE_WORKSPACE_REGIONS)
+}
+
+fn fifty_race_workspace_size() -> usize {
+    STOCK_EWRAM_BYTES + workspace_size(&FIFTY_RACE_WORKSPACE_REGIONS)
+}
+
+pub(crate) fn prepare_fifty_race_workspace(bus: &mut MemMap) {
+    debug_assert_eq!(bus.ewram.len(), STOCK_EWRAM_BYTES + workspace_size(&NEXT_WORKSPACE_REGIONS));
+    bus.ewram.resize(fifty_race_workspace_size(), 0);
+}
+
+pub(super) fn has_race_workspace(ewram_bytes: usize) -> bool {
+    ewram_bytes == race_workspace_size() || regions_for_size(ewram_bytes) == FIFTY_RACE_WORKSPACE_REGIONS
 }
 
 /// Reserve the additional memory before running a program that uses the
@@ -194,12 +215,13 @@ pub(crate) fn prepare_paged_workspace(bus: &mut MemMap, capacity: u32) -> Result
 
 pub(crate) fn has_cartridge_workspace(bus: &MemMap) -> bool {
     let regions = regions_for_size(bus.ewram.len());
-    regions == NEXT_WORKSPACE_REGIONS || regions == PAGED_STOCK_REGIONS || regions == PAGED_27_REGIONS
+    regions == NEXT_WORKSPACE_REGIONS || regions == FIFTY_RACE_WORKSPACE_REGIONS
+        || regions == PAGED_STOCK_REGIONS || regions == PAGED_27_REGIONS
 }
 
 pub(crate) fn workspace_capacity(bus: &MemMap) -> u32 {
     let regions = regions_for_size(bus.ewram.len());
-    if regions == NEXT_WORKSPACE_REGIONS {
+    if regions == NEXT_WORKSPACE_REGIONS || regions == FIFTY_RACE_WORKSPACE_REGIONS {
         NEXT_CLAN_CAPACITY
     } else if regions == WORKSPACE_REGIONS || regions == PAGED_27_REGIONS {
         CLAN_CAPACITY
@@ -269,7 +291,7 @@ pub(crate) fn validate_cartridge_layout_for_machine(
         return Err("This cartridge save lost its clan extension. Restore a complete copy.".into());
     }
     if has(MARKER) && capacity == CLAN_SLOTS {
-        return Err("This cartridge save needs the 27-member clan mod. Enable it before loading the save.".into());
+        return Err("This cartridge uses the legacy 27-member save format. Open it with Clan Expansion 50 to migrate it.".into());
     }
     if super::race_save_probe::has_race_marker(flash) && !race_probe {
         return Err("This cartridge save requires the EUR race discovery probe".into());
@@ -473,10 +495,16 @@ pub(super) fn clear_roster(extra_bytes: u32) -> Result<Vec<u8>, String> {
 }
 
 pub(super) fn clear_new_game_workspace(start: u32, bytes: u32) -> Result<Vec<u8>, String> {
+    clear_new_game_workspaces(&[(start, bytes)])
+}
+
+pub(super) fn clear_new_game_workspaces(regions: &[(u32, u32)]) -> Result<Vec<u8>, String> {
     let mut a = Asm::default();
     let branch = a.label();
     a.code(0xb500); // push {lr}
-    clear(&mut a, branch, start, bytes);
+    for &(start, bytes) in regions {
+        clear(&mut a, branch, start, bytes);
+    }
     a.code(0xbc08); // pop {r3}
     a.mov_hi(14, 3);
 

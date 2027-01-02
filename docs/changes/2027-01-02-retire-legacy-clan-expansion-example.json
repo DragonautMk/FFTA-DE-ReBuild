@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "retire-legacy-clan-expansion-example",
+  "title": "Retire the obsolete clan expansion example",
+  "kind": "changed",
+  "platforms": [
+    "EUR desktop"
+  ],
+  "changes": [
+    "Remove the obsolete API 7 clan expansion example and direct current authoring, diagnostics and the compatibility suite to Clan Expansion 50.",
+    "Keep legacy manifest and save decoding for existing profiles and migration."
+  ],
+  "validation": [
+    "Managed char2-retire-27-6lm0p4wq passed three tests covering manifest validation, the API 8 sample and migration routing with slot preservation. The remaining example manifest and its documentation link were checked.",
+    "Managed char2-retire-27-legacy-load-95hwpnhu passed the EUR guest test for loading stock and legacy expanded cartridges in all three logical slots and migrating them on save."
+  ],
+  "limitations": [
+    "The independent online catalog was outside this checkout change. The full catalog compatibility suite was not run."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/clan_save_assets.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/mods_tests.rs",
+    "crates/recomp/src/play.rs",
+    "examples/mods/clan-expansion/README.md",
+    "examples/mods/clan-expansion/mod.toml",
+    "examples/mods/clan-expansion-50/README.md"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

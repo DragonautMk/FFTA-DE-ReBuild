@@ -1,12 +1,12 @@
 # Decoded graphics formats and source contracts
 
 EUR e70-d69 adds the [two numeric FFFF reader fields](rom_data_unit_obj.md#managed-ffff-reader-fields-and-typed-bus-consumption):
-65 files/64 resources, all63 earlier decoded files/records and e69 retained.
+65 files / 64 resources, all 63 earlier decoded files/records and e69 retained.
 The immutable owner serves only six bytes; encoded addresses and original live
 unmapped BIOS/unaligned CPU behavior stay intact. Two focused Wine filters pass
 publication/lifecycle/authentication and complete-state/clock native/bus/SWI/DMA
 checks. Actual production CLI create/no-write reuse and old-cache one-frame
-attachment now pass65generation/67managed files, all65 equal the accepted dataset.
+attachment now pass 65 generation / 67 managed files, all 65 equal the accepted dataset.
 Ordinary positive reachability/equivalence remain pending. USA remains e8-d7;
 Linux/native Windows/new32:9 remain to be checked. No performance/storage measurements.
 
@@ -24,59 +24,59 @@ Linux/native Windows/new32:9 checks remain to be done.
 No performance or storage measurements.
 
 EUR e68-d67 adds [UI byte property words](rom_data_unit_obj.md#managed-ui-byte-property-words-and-typed-runtime-reads):
-64 files/63 resources, with all 62 previous records and 63 files retained.
-The new owner serves only 72 words/144B; 184 shared words retain their actor-property
+64 files / 63 resources, with all 62 previous records and 63 files retained.
+The new owner serves only 72 words / 144 B; 184 shared words retain their actor-property
 and palette owners as actual dependencies. Two focused Wine filters pass managed
 lifecycle and original/interpreter/compiled state-clock checks, including mixed
 old/new/raw bus and SWI/DMA reads. Actual production CLI create/reuse now passes
-64 generation/66 managed files, all64 accepted and no-write reuse. One authentic
-F09 frame loads the old cache and uses1read/2B/oneword. A new F09Wait3530 Wine
-fullpair now passes everyframe state-clock-image-OAM-dispatch-allaudio, with
-476reads/952aggregateB/4words positive; other68words targeted-reader only.
+64 generation / 66 managed files, all 64 accepted and no-write reuse. One authentic
+F09 frame loads the old cache and uses 1 read / 2 B / one word. A new F09Wait3530 Wine
+fullpair now passes every-frame state-clock-image-OAM-dispatch-all-audio, with
+476 reads / 952 aggregate B / 4 words positive; other 68 words targeted-reader only.
 USA stays e8-d7; Linux/native Windows/new32:9 checks remain to be done.
 No performance/storage measurement or previous acceptance replay.
 
 EUR e67-d66 adds [actor property words](rom_data_unit_obj.md#managed-actor-property-words-and-typed-runtime-reads):
-63 files/62 resources with actual metadata52/metadata14 dependencies. All61prior
-files/records and e66are retained; USA stays e8-d7. The immutable owner serves
-four ranges/364B from182u16records, preserving raw holes, previous owners and
-original allocation/task reuse. First two focused Wine filters pass17attach+
-4full-set guards/lifecycle/all364typedB and16original/interpreter/compiled
+63 files / 62 resources with actual metadata52/metadata14 dependencies. All 61 prior
+files/records and e66 are retained; USA stays e8-d7. The immutable owner serves
+four ranges / 364 B from 182 u16 records, preserving raw holes, previous owners and
+original allocation/task reuse. First two focused Wine filters pass 17 attach +
+4 full-set guards/lifecycle/all 364 typed B and 16 original/interpreter/compiled
 complete-state-clock paths with raw sources altered. Four range boundaries,
 widths/mirrors/real-BIOS bus, CpuSet/FastSet/DMA and mixed old/new/raw reads pass.
-Actual production CLI create/reuse63generation65managed/all63accepted/no-write
-and oneframeoldcacheattachment pass (newusage0/smokeonly). One new F09Wait3530
-ordinary CLI/fullpair now passes10reads/20aggregateB/twowords with everyframe
-state-clock-central-wide-OAM-dispatch-allaudio equality. Other180words retain
-targeted source-reader coverage; new Linux/USA/nativeWindows/new32:9 remain pending. Source/model/earlier proofs stay
+Actual production CLI create/reuse 63 generation / 65 managed / all 63 accepted / no-write
+and one-frame old-cache attachment pass (new usage 0/smoke only). One new F09Wait3530
+ordinary CLI/fullpair now passes 10 reads / 20 aggregate B / two words with every-frame
+state-clock-central-wide-OAM-dispatch-all-audio equality. Other 180 words retain
+targeted source-reader coverage; new Linux/USA/native Windows/new 32:9 remain pending. Source/model/earlier proofs stay
 closed; no gameplay fixture, navigation or performance/storage measurement.
 
-EUR e66-d65adds [registry generic direct-job poses](rom_data_unit_obj.md#managed-registry-generic-direct-job-poses-and-typed-guest-reads):
-62files61resources, actual metadata52/archive and six previous typed-view
-dependencies, all60prior resources/e65retained/USAe8-d7. The new owner serves
-659newspans99824B; previous owners/rawholes/original tasks-DMA remain intact.
-Two focused Winefilters firstPASS36attach+10dependencyguards/lifecycle/allnewB/
-126newseq and25original-interpreter-compiled complete-state-clock paths/659edges/
-BIOS-SWI-DMA/mixed2new4alternate+2new2raw. Six previous owners retain shared reads.
-ActualproductionCLIprepare/reuse62generation64managed/all62matchaccepted/no-write/
-oneframeoldcacheattach firstPASS(allnewusage0/smokeonly). Ordinarynewpixel/
-fullscene and FFFF/redirect/outofcatalog/
-changedactor/globalregistryidentity remain separate. Linux-USA-nativeWindows-
-new32:9 pending; source/model/oldproofs closed/no repeat, no performance or
+EUR e66-d65 adds [registry generic direct-job poses](rom_data_unit_obj.md#managed-registry-generic-direct-job-poses-and-typed-guest-reads):
+62 files / 61 resources, actual metadata52/archive and six previous typed-view
+dependencies, all 60 prior resources/e65 retained/USA e8-d7. The new owner serves
+659 new spans / 99824 B; previous owners/raw holes/original tasks-DMA remain intact.
+Two focused Wine filters first PASS 36 attach + 10 dependency guards/lifecycle/all new B /
+126 new seq and 25 original/interpreter/compiled complete-state-clock paths/659 edges /
+BIOS-SWI-DMA/mixed 2 new/4 alternate + 2 new/2 raw. Six previous owners retain shared reads.
+Actual production CLI prepare/reuse 62 generation / 64 managed / all 62 match accepted / no-write /
+one-frame old-cache attach first PASS (all new usage 0/smoke only). Ordinary new pixel /
+full scene and FFFF/redirect/out-of-catalog /
+changed actor/global registry identity remain separate. Linux-USA-native Windows-
+new 32:9 pending; source/model/old proofs closed/no repeat, no performance or
 storage measurements.
 
 The separate [normal-mode battle pose source model](rom_data_unit_obj.md#normal-mode-battle-poses-source-projection-and-typed-model)
-now decodes2581sequences/17894frames over122normal-mode IDs, including real nulls,
-parts1/2 and command-dependent fields. New6021spans1455474B exclude byte-identical
+now decodes 2581 sequences / 17894 frames over 122 normal-mode IDs, including real nulls,
+parts1/2 and command-dependent fields. New 6021 spans / 1455474 B exclude byte-identical
 initial/equipment views. One new Wine source oracle passes constructor/reset/
-command/scheduler-DMA checks, including all1063200newpixelB; prior acceptance
-is not replayed. EUR e60-d59now publishes and consumes the new typed ranges:
-56files55resources/all54old resources/e59retained/USAe8unchanged. Two reduced
-Wine filters pass17guards/lifecycle/all1455474newtypedB and32original/interpreter/
+command/scheduler-DMA checks, including all 1063200 new pixel B; prior acceptance
+is not replayed. EUR e60-d59 now publishes and consumes the new typed ranges:
+56 files / 55 resources/all 54 old resources/e59 retained/USA e8 unchanged. Two reduced
+Wine filters pass 17 guards/lifecycle/all 1455474 new typed B and 32 original/interpreter/
 compiled full-state-clock paths with mixed older-owner/raw reads. Actual
-production CLIcreate/no-write reuse56generation/58managed files and one existing
-F09Wait3530ordinary fullstate-clock-image-OAM-dispatch-allaudio pair now pass
-842236newaggregateB/815360pixelB/fivesequences. Other2446new sequences retain
+production CLI create/no-write reuse 56 generation / 58 managed files and one existing
+F09Wait3530 ordinary full-state-clock-image-OAM-dispatch-all-audio pair now pass
+842236 new aggregate B / 815360 pixel B / five sequences. Other 2446 new sequences retain
 targeted coverage; alternate/script/live-stream pairings and new Linux/USA
 checks stay open, without performance measurements.
 
@@ -93,22 +93,22 @@ The [inventory](development/ROM_DATA_INVENTORY.md) and
 semantic decoding, extraction and runtime integration work.
 
 The separate [Color-Mode unit/UI palette model](rom_data_color_palettes.md)
-identifies30 unowned spans5750B outside all52 current resource owners. Its
-2873u16 colors/four selectors and actual original Wine read/copy prefixes pass.
+identifies30 unowned spans5750 B outside all52 current resource owners. Its
+2873 u16 colors/four selectors and actual original Wine read/copy prefixes pass.
 EUR e58-d57 now publishes and consumes those typed fields; reduced Wine managed/
 lifecycle/native-state-clock checks pass. ActualCLI/no-write reuse and one
-positive ordinaryLutia1700 fullstate-clock-image-audio pair pass1102aggregate
-colorB/fourfragments; remaining26ordinary fragments/othermodes are pending.
+positive ordinary Lutia1700 full-state-clock-image-audio pair pass1102 aggregate
+color B/four fragments; remaining26 ordinary fragments/other modes are pending.
 
 The [equipment OBJ model](rom_data_unit_obj.md#equipment-managed-publication-and-runtime-reads)
-adds a separate item/action projection:593spans110666B,748cells/86nulls and
-258sequences. EUR e59-d58 now publishes and consumes its typed fields, retaining
-all53prior resource records/e58/USAe8-d7. Two reduced Wine filters pass lifecycle,
-all110666typedB and26original/interpreter/compiled state-clock paths. ActualCLI
-create/reuse-no-write55generation/57managed files now passes; Sheep1000/Fight700
+adds a separate item/action projection:593 spans110666 B,748 cells/86 nulls and
+258 sequences. EUR e59-d58 now publishes and consumes its typed fields, retaining
+all53 prior resource records/e58/USA e8-d7. Two reduced Wine filters pass lifecycle,
+all110666 typed B and26 original/interpreter/compiled state-clock paths. ActualCLI
+create/reuse-no-write55 generation/57 managed files now passes; Sheep1000/Fight700
 equipment-negative locators have no fullpairs. Authorized copiedEURPolly→Hildegard
-confirmedFight500singlefullpair passes allstate-clock-image-OAM-dispatch-audio,
-4477equipmentB/1408pixelB/two sequences; other256ordinary sequences targeted-only.
+confirmedFight500 singlefullpair passes all-state-clock-image-OAM-dispatch-audio,
+4477 equipment B/1408 pixel B/two sequences; other256 ordinary sequences targeted-only.
 
 ## E509 European BIOS LZ77 caller census
 

@@ -19,6 +19,7 @@ pub const CLAN_CAPACITY_VERSION: u32 = 4;
 /// Binds the 50-member runtime patches and cartridge extension.
 pub const FIFTY_CLAN_VERSION: u32 = 5;
 const RACE_PROBE_VERSION: u32 = 6;
+const FIFTY_RACE_VERSION: u32 = 7;
 /// Guest ROM offset where relocated data starts. The cartridge ends here; the bus decodes
 /// up to [`GUEST_END`].
 pub const EXTENSION_START: u32 = 0x0100_0000;
@@ -187,17 +188,41 @@ pub fn encode_with_clan_capacity(
     characters: &BTreeMap<usize, CharacterOwner>,
     capacity: u32,
 ) -> Result<Vec<u8>, String> {
-    let (version, schema, clan_capacity) = match capacity {
-        CLAN_SLOTS => (CHARACTER_OWNERS_VERSION, 2, None),
-        CLAN_CAPACITY => (CLAN_CAPACITY_VERSION, 2, None),
-        NEXT_CLAN_CAPACITY => (FIFTY_CLAN_VERSION, 3, Some(capacity)),
+    encode_clan_pack(rom_sha256, dataset_sha256, segments, items, characters, capacity, None)
+}
+
+pub fn encode_fifty_race(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    items: &BTreeMap<usize, String>,
+    characters: &BTreeMap<usize, CharacterOwner>,
+    owners: &crate::rom_data::race_assets::RaceOwners,
+) -> Result<Vec<u8>, String> {
+    encode_clan_pack(rom_sha256, dataset_sha256, segments, items, characters, NEXT_CLAN_CAPACITY, Some(owners.fingerprint()))
+}
+
+fn encode_clan_pack(
+    rom_sha256: [u8; 32],
+    dataset_sha256: [u8; 32],
+    segments: Vec<Segment>,
+    items: &BTreeMap<usize, String>,
+    characters: &BTreeMap<usize, CharacterOwner>,
+    capacity: u32,
+    race_binding: Option<[u8; 32]>,
+) -> Result<Vec<u8>, String> {
+    let (version, schema, clan_capacity) = match (capacity, race_binding) {
+        (CLAN_SLOTS, None) => (CHARACTER_OWNERS_VERSION, 2, None),
+        (CLAN_CAPACITY, None) => (CLAN_CAPACITY_VERSION, 2, None),
+        (NEXT_CLAN_CAPACITY, None) => (FIFTY_CLAN_VERSION, 3, Some(capacity)),
+        (NEXT_CLAN_CAPACITY, Some(_)) => (FIFTY_RACE_VERSION, 4, Some(capacity)),
         _ => return Err(format!("Unsupported clan capacity {capacity}")),
     };
     let items: Vec<_> = items.iter().map(|(number, owner)| (*number, owner.clone())).collect();
     let characters: Vec<_> = characters.iter().map(|(number, owner)| (*number, owner.clone())).collect();
     validate_owners(&items)?;
     validate_character_owners(&characters)?;
-    let metadata = serde_json::to_vec(&CharacterOwnership { schema, items, characters, clan_capacity }).map_err(|e| e.to_string())?;
+    let metadata = serde_json::to_vec(&CharacterOwnership { schema, items, characters, clan_capacity, race_binding }).map_err(|e| e.to_string())?;
     encode_raw(rom_sha256, dataset_sha256, segments, Some((version, &metadata)))
 }
 
@@ -216,6 +241,8 @@ struct CharacterOwnership {
     characters: Vec<(usize, CharacterOwner)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     clan_capacity: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    race_binding: Option<[u8; 32]>,
 }
 
 pub(crate) fn valid_owner_name(id: &str) -> bool {
@@ -318,7 +345,7 @@ impl AssetPack {
         }
         let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
         let version = word(8);
-        if !matches!(version, VERSION | OWNERS_VERSION | CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION | FIFTY_CLAN_VERSION | RACE_PROBE_VERSION) {
+        if !matches!(version, VERSION | OWNERS_VERSION | CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION | FIFTY_CLAN_VERSION | RACE_PROBE_VERSION | FIFTY_RACE_VERSION) {
             return Err(format!("Asset pack version {version} is not supported; rebuild it"));
         }
         let body = &data[..data.len() - DIGEST];
@@ -338,7 +365,7 @@ impl AssetPack {
             .filter(|&at| at.checked_add(total).and_then(|end| end.checked_add(metadata_len)) == Some(body.len()))
             .ok_or("Asset pack length does not match its segment table")?;
         let payload_end = payload_at + total;
-        let race_binding = if version == RACE_PROBE_VERSION {
+        let mut race_binding = if version == RACE_PROBE_VERSION {
             Some(body[payload_end..].try_into().map_err(|_| "Invalid race pack binding length")?)
         } else {
             None
@@ -350,14 +377,24 @@ impl AssetPack {
                 validate_owners(&metadata.items)?;
                 (Some(metadata.items.into_iter().collect::<BTreeMap<_, _>>()), None)
             }
-            CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION | FIFTY_CLAN_VERSION => {
+            CHARACTER_OWNERS_VERSION | CLAN_CAPACITY_VERSION | FIFTY_CLAN_VERSION | FIFTY_RACE_VERSION => {
                 let metadata: CharacterOwnership = serde_json::from_slice(&body[payload_end..]).map_err(|e| format!("Invalid asset pack character ownership: {e}"))?;
-                let expected = if version == FIFTY_CLAN_VERSION { (3, Some(NEXT_CLAN_CAPACITY)) } else { (2, None) };
+                let expected = match version {
+                    FIFTY_RACE_VERSION => (4, Some(NEXT_CLAN_CAPACITY)),
+                    FIFTY_CLAN_VERSION => (3, Some(NEXT_CLAN_CAPACITY)),
+                    _ => (2, None),
+                };
                 if (metadata.schema, metadata.clan_capacity) != expected {
                     return Err("Asset pack ownership schema or clan capacity does not match its version".into());
                 }
                 validate_owners(&metadata.items)?;
                 validate_character_owners(&metadata.characters)?;
+                if (version == FIFTY_RACE_VERSION) != metadata.race_binding.is_some()
+                    || metadata.race_binding == Some([0; 32])
+                {
+                    return Err("Invalid clan pack race binding".into());
+                }
+                race_binding = metadata.race_binding;
                 (Some(metadata.items.into_iter().collect()), Some(metadata.characters.into_iter().collect::<BTreeMap<_, _>>()))
             }
             _ => (None, None),
@@ -390,7 +427,7 @@ impl AssetPack {
         let rom_sha256: [u8; 32] = data[12..44].try_into().unwrap();
         let clan_capacity = match version {
             CLAN_CAPACITY_VERSION => CLAN_CAPACITY,
-            FIFTY_CLAN_VERSION => NEXT_CLAN_CAPACITY,
+            FIFTY_CLAN_VERSION | FIFTY_RACE_VERSION => NEXT_CLAN_CAPACITY,
             _ => CLAN_SLOTS,
         };
         // A state may contain item IDs even if the same guest bytes are supplied by
@@ -400,7 +437,7 @@ impl AssetPack {
         if version == CLAN_CAPACITY_VERSION {
             content.update(b"\0FFTAPACK-EXPANDED-CLAN-v1\0");
         }
-        if version == FIFTY_CLAN_VERSION {
+        if clan_capacity == NEXT_CLAN_CAPACITY {
             content.update(b"\0FFTAPACK-50-MEMBER-CLAN-v1\0");
         }
         if let Some(binding) = race_binding {
@@ -461,7 +498,7 @@ impl AssetPack {
             pages,
             bytes_read: AtomicU64::new(0),
         };
-        if let Some(binding) = race_binding {
+        if let Some(binding) = race_binding.filter(|_| clan_capacity == CLAN_SLOTS) {
             use crate::rom_data::{clan_save_assets::WRITE_CALL, race_save_probe};
             let slot = (WRITE_CALL - 0x0800_0000) as usize;
             let target = u32::from_le_bytes(std::array::from_fn(|i| pack.byte(slot + 4 + i).unwrap_or(0)));
@@ -479,7 +516,7 @@ impl AssetPack {
             let rom = rom_sha256.iter().map(|b| format!("{b:02x}")).collect::<String>();
             let mut extension = Extension::default();
             let required = if clan_capacity == NEXT_CLAN_CAPACITY {
-                clan_roster_assets::build_fifty_party(&rom, &mut extension)?
+                clan_roster_assets::build_fifty_party_with_discovery(&rom, &mut extension, race_binding.is_some())?
             } else if pack.uses_paged_characters() {
                 clan_roster_assets::build_paged_twenty_seven(&rom, &mut extension)?
             } else {
@@ -503,7 +540,12 @@ impl AssetPack {
     /// The file this pack was read from.
     pub fn file(&self) -> Result<Vec<u8>, String> {
         let segments = self.segments().map(|(offset, bytes)| Segment { offset, bytes: bytes.to_vec() });
-        encode_raw(self.rom_sha256, self.dataset_sha256, segments.collect(), self.ownership_version.zip(self.ownership_bytes.as_deref()))
+        self.file_with_segments(segments.collect())
+    }
+
+    /// Encode replacement segments under the same ROM, dataset and ownership metadata.
+    pub fn file_with_segments(&self, segments: Vec<Segment>) -> Result<Vec<u8>, String> {
+        encode_raw(self.rom_sha256, self.dataset_sha256, segments, self.ownership_version.zip(self.ownership_bytes.as_deref()))
     }
 
     /// `None` means the pack predates ownership records; an empty map is known empty.
@@ -610,19 +652,23 @@ impl crate::MemMap {
         let paged = crate::rom_data::clan_save_assets::has_character_workspace(self.ewram.len());
         let race = pack.as_ref().is_some_and(|pack| pack.race_binding().is_some());
         let previous_race = self.asset_pack.as_ref().is_some_and(|pack| pack.race_binding().is_some());
-        if race || previous_race {
-            if previous_race {
-                if self.asset_pack.as_ref().map(|pack| pack.content_sha256) != pack.as_ref().map(|pack| pack.content_sha256) {
-                    return Err("Restart the game to change a race asset pack".into());
-                }
-            } else {
-                if self.frames != 0 || self.clock != 0 || self.clan_capacity() != CLAN_SLOTS {
-                    return Err("Start a fresh stock-size EUR game to attach a race asset pack".into());
-                }
-                crate::rom_data::race_assets::prepare_job_discovery_probe(self)?;
+        let capacity = pack.as_ref().map_or(CLAN_SLOTS, |pack| pack.clan_capacity());
+        if previous_race {
+            if self.asset_pack.as_ref().map(|pack| pack.content_sha256) != pack.as_ref().map(|pack| pack.content_sha256) {
+                return Err("Restart the game to change a race asset pack".into());
             }
             self.asset_pack = pack;
             return Ok(());
+        }
+        if race {
+            if self.frames != 0 || self.clock != 0 || self.clan_capacity() != CLAN_SLOTS {
+                return Err("Start a fresh EUR game to attach a race asset pack".into());
+            }
+            if capacity == CLAN_SLOTS {
+                crate::rom_data::race_assets::prepare_job_discovery_probe(self)?;
+                self.asset_pack = pack;
+                return Ok(());
+            }
         }
         if paged && self.asset_pack.as_ref().map(|pack| pack.content_sha256) != pack.as_ref().map(|pack| pack.content_sha256) {
             return Err("Restart the game to change a paged character asset pack".into());
@@ -632,7 +678,6 @@ impl crate::MemMap {
         } else {
             pack.as_ref().map(|pack| metadata14::workspace_seed(pack, &self.rom)).transpose()?.flatten()
         };
-        let capacity = pack.as_ref().map_or(CLAN_SLOTS, |pack| pack.clan_capacity());
         let previous = self.clan_capacity();
         if capacity != previous {
             if self.frames != 0 || previous == NEXT_CLAN_CAPACITY {
@@ -643,6 +688,9 @@ impl crate::MemMap {
                 CLAN_CAPACITY => crate::rom_data::clan_save_assets::prepare_workspace(self)?,
                 _ => self.ewram.truncate(crate::mem::STOCK_EWRAM_BYTES),
             }
+        }
+        if race {
+            crate::rom_data::clan_save_assets::prepare_fifty_race_workspace(self);
         }
         if let Some(seed) = seed {
             if !clan_fifty_save::is_prepared(self) {

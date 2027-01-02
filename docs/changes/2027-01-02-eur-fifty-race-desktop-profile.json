@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-fifty-race-desktop-profile",
+  "title": "Compose authored EUR races with Clan Expansion 50 on desktop",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Compile a selected API 20 race and Clan Expansion 50 through the shared asset pipeline and select the combined save transport.",
+    "Route race campaigns by capacity and stable race owner, and check both the 50-member layout and race binding for cartridge saves."
+  ],
+  "validation": [
+    "Managed char3-fifty-race-desktop-8kvhfa_t passed five tests. The combined profile was compiled through assets build and attached from the same folders. The original guest AP handler unlocked an authored class, emitted its notice event, and a fresh desktop load recovered discovery after the lesson AP was cleared. The test also checks distinct save routes, slot numbering, binding rejection, and startup backups. Stock race compilation and ordinary 50-member save routing passed."
+  ],
+  "limitations": [
+    "Tested with the Linux desktop compiler and EUR interpreter. Native Windows and a visual desktop menu session were not run."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/assets.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/play.rs",
+    "crates/recomp/src/save_mod_owners.rs"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/asset_pack.md"
+  ]
+}

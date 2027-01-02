@@ -6949,9 +6949,9 @@ routine clears at `08064288`. The draft race-24 class list now
 uses keys `0x8000 + job`. The flag helpers at `080CCE98` and `080CCECC`
 route these keys to a separate sixteen-byte bitset in the prepared EUR
 workspace and keep reading and writing the original bank for stock keys.
-This workspace currently applies to the stock-size clan probe. Its bytes
-follow the machine snapshot, so the unlocked class remains available after
-restoring a snapshot and dropping below its mastery threshold.
+The stock-size clan probe and the combined 50-member core pack have discovery
+workspaces. These bytes follow the machine snapshot, preserving unlocks on
+restore even when the unit has since dropped below its mastery threshold.
 
 The secondary requirements reader at `08064300` belongs to the clan management
 handler at `08064204`. In the reward handler at `08048904`, the code writes
@@ -6988,8 +6988,19 @@ prepared stock-size race profile. The fingerprint includes the race's
 order. Changes to class data keep the same binding when the identities and
 slots stay fixed. A changed race owner, moved job or missing binding causes
 the slot to fail before activation. Early probe images marked `FFRACE01`
-lack ownership metadata and are rejected by the current probe. The 27- and
-50-member save formats are separate.
+lack ownership metadata and are rejected by the current probe. Clan Expansion 50
+uses a separate save format.
+
+The 50-member generation codec reserves logical offset `0x3CA8` for the
+`FFRACE50` marker, the race profile fingerprint and sixteen discovery bytes.
+This range follows the stock suspend payload and precedes the 50-member
+marker. The extension's logical image hash and the generation digest cover
+the discovery payload. The combined pack stages the flags from the same
+world copy as the roster before writing, keeps preview loads away from live
+flags, and restores the corresponding flags when a staged load or mission
+retry becomes active. Legacy generations omit the payload and start with
+empty flags. Loading with an absent or different race binding fails before
+replacing the mounted cartridge.
 
 The draft job table relocates the 116 stock records from `086E5464` and
 appends up to twelve direct race-24 records at IDs 116–127. All eight aligned
@@ -7069,8 +7080,11 @@ the general asset pipeline and share the race pack's extension allocator.
 The stock job changes are copied into the relocated job table as well as
 applied at their original offsets. Added jobs continue to derive from the
 authenticated original templates. Starter and recruit item checks account
-for edited equipment slots. Other packed edits and expanded clans remain
-separate.
+for edited equipment slots. Stock race edits can also share an expanded clan
+profile. The compiler preserves the general pack's ownership metadata and
+cartridge layout for these edits. For added race IDs with Clan Expansion 50,
+the compiler emits a combined pack that uses the expanded cartridge bridge
+and binds discovery state to the authored identities.
 
 Mod API 20 registers authored race and job identities. The public
 `ffta-new-races-1` schema uses the same slot ownership and campaign binding
@@ -8696,7 +8710,7 @@ The experimental `clan_fifty_save` codec stores 26 serialized records for
 each of the three tested logical slots, retaining two generations per slot.
 It binds each roster to the supplied logical save image, verifies its header
 and records, rejects conflicting rosters for the same image, and can prepare
-stock or 27-member imports in an unused slot.
+stock or legacy expanded imports in an unused slot.
 The fingerprint normalizes header bytes `0x12..0x16`: the EUR reader clears
 these sector-list bytes before verifying the checksum, while the writer's
 buffer contains the selected physical sectors. The 50-member guest transport
@@ -8705,14 +8719,14 @@ lost its appended extension fails to load.
 
 An opt-in EUR machine backend can append this extension to a 64 KiB Flash
 image, restore checked extensions, and expose serialized roster import and
-lookup. Stock and 27-member sessions reject the longer image. Flash chip
+lookup. Stock and legacy sessions reject the longer image. Flash chip
 erase affects the emulated hardware capacity rather than the appended data.
 During a staged transaction, cartridge-save readers receive the last complete
 image until both Flash and roster changes are committed. The retained image is
 integrity-checked. Failed transactions can be aborted, and snapshots preserve
 the pending state. The original guest paths preserve three copies of the
 overflow roster for live play, staged loads and battle retries. A successful
-save migrates an original or 27-member slot. See [the version 5 pack format](asset_pack.md#pack-file-version-5)
+save migrates an original or legacy expanded slot. See [the version 5 pack format](asset_pack.md#pack-file-version-5)
 for desktop save profiles and backup compatibility.
 
 The post-load mission cleanup at `0812FC54` runs the original 24-record pass
@@ -8724,8 +8738,8 @@ loaded overflow and only updates the active clan on a live load.
 An isolated 50-member EUR admission patch expands the original free-slot,
 count, lookup, average-level and compaction routines. A guest-interpreter test
 filled all 50 records, found the last slot and compacted it without changing
-the item bag. The 50-member test pack uses the same capacity-aware ordering,
-menu lists and dispatch buffers as the 27-member pack. Its common ordering
+the item bag. The 50-member test pack uses capacity-aware ordering,
+menu lists and dispatch buffers. Its common ordering
 routine and both dispatch selection paths reach member 50.
 
 The EUR battle setup clears the live clan's battle flag at `0809A35E`.

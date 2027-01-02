@@ -578,11 +578,11 @@ impl MemMap {
 
     /// Restore backup-media contents from a .sav file.
     pub fn load_cartridge_save(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if let Some(binding) = self.asset_pack().and_then(|pack| pack.race_binding()) {
-            crate::rom_data::race_save_probe::validate_binding(bytes, binding)?;
-        }
         if crate::rom_data::clan_fifty_save::is_prepared(self) {
             return crate::rom_data::clan_fifty_save::load_cartridge(self, bytes);
+        }
+        if let Some(binding) = self.asset_pack().and_then(|pack| pack.race_binding()) {
+            crate::rom_data::race_save_probe::validate_binding(bytes, binding)?;
         }
         clan_save_assets::validate_cartridge_layout_for_machine(
             bytes,

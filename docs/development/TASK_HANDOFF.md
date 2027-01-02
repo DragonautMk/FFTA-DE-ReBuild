@@ -58,7 +58,7 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 - Also verified: pack cache; sprites, icons, job labels, menu units, font, maps (ground, pictures, colors) and battles as files; samples and replacement recordings as WAV; frame, letter and square merging; mod folder, System > Mods page and separate save; mod API level, links with paced updates, profiles, protected saves, exact versions of needed mods, names for new content, new instruments with one number (c638c709), editor schemas, update preview, options and chosen winners (Linux window; Wine `n8ecd13b` PASS); laws; mod API 2 (`data/{progress,rumors,recruits,new_game,world_map,mission_items,random_items}.json`). Names are permanent since release 1.3.0: a test guards them, new ones need a higher `MOD_API`. Mod index and mods: `DragonautMk/ffta-*`, clones beside this repository. Records `docs/changes/2026-12-1{2,4,6,7}-*.json`.
 - Missing: Windows run, about 1.2 GB peak memory with ROM + DATA (AP-5), effect palettes, remaining interface art (AP-6), comparison profiles with mods and schema converters (AP-7). [Mod ID ownership](MOD_ID_CHECKLIST.md) also remains open.
 - AP-HD: Linux HD portrait and Wine GPU/software windows verified; grid and UI readback pass. Representative Wine CPU cost measured; native Windows remains open. [Record](../changes/2026-12-26-hd-texture-software-and-gl.json); [checklist](ASSET_PIPELINE_TODO.md#ap-8-native-systems-that-use-the-new-formats-directly).
-- CHAR-RACE: API 6 starting clan PASS; 27-member mod 0.1.0 published. Race table open. [Checklist](CHARACTER_RACE_EXPANSION_TODO.md).
+- CHAR-RACE: API 6 starting clan PASS; Clan Expansion 50 published. Race table open. [Checklist](CHARACTER_RACE_EXPANSION_TODO.md).
 - Resume: [checklist](ASSET_PIPELINE_TODO.md), [contract](../asset_pack.md). Linux build `stage/recomp-linux.sh build|test`; export FFTA_RESOURCES_DIR before `--rom-data`. Scratch `stage/assets`.
 
 ### ENGINE-GODOT
@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3 API 20 editor schema export.
-- Last verified result: public authoring and desktop attach produce the same EUR pack.
-- Remaining work: export editor rules for race slots, classes, lesson edits and loadouts.
-- Errors or blockers: current generic exporter only describes existing ROM tables.
-- Next action: export the authored schema and validate representative positive and negative files with the existing schema command.
-- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-public-race-api-dzp415q9.
+- Task: CHAR-3 partial. Continue EUR additional race support.
+- Last verified result: combined 50-member desktop profile and AP-earned class unlock survive reload.
+- Remaining work: named class action replay, added ability IDs, native Windows and release gates.
+- Errors or blockers: named Cure replay still needs its original Action checkpoint.
+- Next action: check the protected F09 Action inputs and run the existing named Cure replay if available.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-fifty-race-desktop-8kvhfa_t.

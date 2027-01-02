@@ -46,13 +46,18 @@ impl Active<'_> {
     }
 
     pub fn validate_layout(self, bytes: &[u8]) -> Result<(), String> {
-        if let Some(binding) = self.race_binding {
+        use gba_core::rom_data::{clan_fifty_save, clan_save_assets::NEXT_CLAN_CAPACITY};
+        if let Some(binding) = self.race_binding.filter(|_| self.clan_capacity != NEXT_CLAN_CAPACITY) {
             return gba_core::rom_data::race_save_probe::validate_binding(bytes, &binding);
         }
         if bytes.len() == gba_core::rom_data::clan_fifty_save::PAGED_CARTRIDGE_BYTES && !self.paged_characters {
             return Err("This cartridge save needs its paged character profile".into());
         }
-        gba_core::rom_data::clan_save_assets::validate_cartridge_layout(bytes, self.clan_capacity)
+        gba_core::rom_data::clan_save_assets::validate_cartridge_layout(bytes, self.clan_capacity)?;
+        if self.clan_capacity == NEXT_CLAN_CAPACITY {
+            clan_fifty_save::validate_race_binding(bytes, self.race_binding.as_ref())?;
+        }
+        Ok(())
     }
 
     fn validate_replacement(self, old: Option<&[u8]>, bytes: &[u8]) -> Result<(), String> {

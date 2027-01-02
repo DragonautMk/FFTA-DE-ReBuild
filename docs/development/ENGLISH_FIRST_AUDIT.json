@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "task": "ENGLISH-FIRST-PROJECT",
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "status": "partial",
   "objective": "English-first maintained documentation, comments, default UI, CLI, reports and tools across the root workspace and AndroidPort.",
   "review_method": [
@@ -862,8 +862,8 @@
     },
     {
       "path": "crates/recomp/src/debug_issue.rs",
-      "sha256": "cd4e324ada4d4c8790567c3bdafae4f629841931bf457fd96ca3f0a5439b2845",
-      "scope": "Reviewed authored prose, diagnostics and report metadata in this producer; English text and human-readable spacing corrected where needed. Stable tokens and imported/user content preserved; external producers and comparison test module remain separately pending."
+      "sha256": "ae9bb9e2fc4c2b2e897ff054414ca672bf853807883f199a182a202dc25009af",
+      "scope": "Reviewed the complete issue-report runtime source; authored diagnostics, summary metadata, privacy scopes, limits and labels are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and the sole non-ASCII character is a test href case for é."
     },
     {
       "path": "crates/recomp/src/debug_issue/report.html",
@@ -1809,7 +1809,67 @@
       "path": "docs/rom_data.md",
       "sha256": "59d8aefc2e677818b354695123c96a83c265be085b789876ca8361e6348bccfb",
       "scope": "Reviewed the complete decoded-ROM resource guide; maintained prose is English, stable EUR/e-generation/resource IDs, paths, links, evidence limits and imported game terms are retained, and three slash/ordinal spacing defects were corrected."
-    }
+    },
+    {
+      "path": "docs/changelog/2027-01.md",
+      "sha256": "d8a666e3fb5b65c3ae006ee9534fa47d54309480184c99500523006920209fab",
+      "scope": "Reviewed the complete current generated January 2027 changelog; maintained prose is English, stable IDs, unit labels, paths, links, evidence limits and generated record references are retained, and the current 2027-01-02 stock-expanded-clan and editor-schema entries are included."
+    },
+    {
+      "path": "docs/rom_data_unit_obj.md",
+      "sha256": "2da1879062f583a041e561c86f0cc1e62259166874cac03bc9ad5a2ceeb2231d",
+      "scope": "Reviewed the complete European unit OBJ source-model guide; maintained prose is English, stable EUR/e-generation/resource IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and number/text spacing defects were corrected without changing values or evidence."
+    },
+    {
+      "path": "docs/rom_data_obj.md",
+      "sha256": "fed5d3eb9453940b77cd7a1c93f11150d752c4bbf8281568326f05831f45710b",
+      "scope": "Reviewed the complete European OBJ lists/animation-bank guide; maintained prose is English, stable EUR/e-generation/resource IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and number/text spacing defects were corrected without changing values or evidence."
+    },
+    {
+      "path": "docs/rom_data_graphics.md",
+      "sha256": "06524847eeca1fe2ae1aa2d1f9cc8d763be2bc5c4ac760a1c3dfe0134a4e6018",
+      "scope": "Reviewed the complete decoded graphics formats/source-contract guide; maintained prose is English, stable EUR/e-generation/resource IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and number/text spacing defects were corrected without changing values or evidence."
+    },
+    {
+      "path": "docs/development/ROM_DATA_INVENTORY.md",
+      "sha256": "9ba0168ad3f8b997f3c079eb48ec665d01f42c3169d881c5aac991cc7837b8bf",
+      "scope": "Reviewed the complete ROM data inventory/contract guide with full-file English/Italian/non-ASCII/mixed-token heuristics and candidate inspection; maintained prose is English, stable IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and the six Italian Abilità UI occurrences are preserved as imported terminology."
+    },
+    {
+      "path": "docs/rom_data_runtime.md",
+      "sha256": "5b3ddc10ffc7fd964b47bf1599c127f091c1aadd6bdbcab1fbda08f119bbb015",
+      "scope": "Reviewed the complete direct decoded-resource runtime guide with full-file English/Italian/non-ASCII/mixed-token heuristics and candidate inspection; maintained prose is English, stable IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and the 49 Italian-heuristic per hits were all English per, not Italian text."
+    },
+    {
+      "path": "docs/rom_data_gameplay.md",
+      "sha256": "3015c5fc41c041adb78638c2cba6a15993b9ccb7d1e273f0669fef0d138bd5c8",
+      "scope": "Reviewed the complete European static gameplay records guide with full-file English/Italian/non-ASCII/mixed-token heuristics and candidate inspection; maintained prose is English, stable IDs, addresses, hashes, paths, links, evidence limits and imported game terms are retained, and Italian Abilità UI occurrences are preserved as imported terminology. The file was dirty with user changes and was not edited."
+    },
+    {
+      "path": "crates/recomp/src/debug_capture.rs",
+      "sha256": "b762fecde39b6e815a9f07cf54543de6dadb7797623084a44cd248dc386c342f",
+      "scope": "Reviewed the complete debug-capture runtime source; authored diagnostics, manifest/catalog messages and limits are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and no Italian text or non-ASCII characters were found."
+    },
+    {
+      "path": "crates/recomp/src/debug_probe.rs",
+      "sha256": "b92f3b0a8f5a4598da4e36d15e172010949b771b15ac8d0dc099386546b3293a",
+      "scope": "Reviewed the complete debug-probe runtime source; authored diagnostics, trigger/capture/inspection messages and limits are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and the sole Italian-heuristic per hit was English per."
+    },
+    {
+      "path": "crates/recomp/src/debug_code.rs",
+      "sha256": "2ae96d9e5ef67da11cec78ac7ad2520abfc4768a0ee7eb363842cd40a879b794",
+      "scope": "Reviewed the complete debug-code runtime source; authored diagnostics, report metadata, limits and labels are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and two number/text spacing defects in validation/metadata errors were corrected."
+    },
+    {
+      "path": "crates/recomp/src/debug_audio.rs",
+      "sha256": "76f9de2719e9cd1d4b0ac530e5ff0306403e5c67a8bec7f6a62c22a903a8f4de",
+      "scope": "Reviewed the complete debug-audio runtime source; authored diagnostics, report metadata, preview scopes, limits and labels are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and four number/text spacing defects in validation/metadata/preview strings were corrected."
+    },
+    {
+      "path": "crates/recomp/src/debug_ui.rs",
+      "sha256": "4edaf803c4375881f0ae42ba526e94bb8eefecef9a0af11843b6c3e4db62d429",
+      "scope": "Reviewed the complete debug-ui runtime source; authored diagnostics, report metadata, scopes, limits and labels are English, stable tokens, paths, IDs, schemas and imported data remain unchanged, and two number/text spacing defects in canvas/metadata errors were corrected."
+    },
   ],
   "preserved_history": [
     {
@@ -1832,12 +1892,6 @@
     }
   ],
   "pending_markdown": [
-    "docs/development/ROM_DATA_INVENTORY.md",
-    "docs/rom_data_gameplay.md",
-    "docs/rom_data_graphics.md",
-    "docs/rom_data_obj.md",
-    "docs/rom_data_runtime.md",
-    "docs/rom_data_unit_obj.md"
   ],
   "pending_source_areas": [
     {

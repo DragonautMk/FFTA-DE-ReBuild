@@ -1023,9 +1023,7 @@ chooses them, and to speakers when the event runs their `say` commands.
 `recomp assets check` reports these as temporary encounter slots. The paged
 save layout records temporary bindings referenced by the
 saved clan or suspended battle and preserves the selected roster capacity.
-Keep the matching compiled assets for binding-bearing saves. Existing
-27-member saves keep their three overflow members when loaded and resaved
-with a paged profile.
+Keep the matching compiled assets for binding-bearing saves.
 
 Packs that add characters use [separate cartridge saves](save_backups.md#character-mod-ownership).
 Saves retain each occupied runtime slot and its owning mod and key. Changing
@@ -2470,7 +2468,7 @@ Benchmark mode opens without writing cartridge saves.
 
 ## Pack file, version 4
 
-Version 4 enables the 27-member clan for the exact EUR ROM. It uses the
+Version 4 is the legacy expanded clan format for the exact EUR ROM. It uses the
 version 3 ownership metadata and includes a fixed roster patch allocated
 first in the extension area. The decoder verifies the required segments.
 This layout contributes to snapshot identity and reserves additional EWRAM
@@ -2496,7 +2494,7 @@ layout requires restarting with a fresh machine.
 The desktop routes ordinary sessions to `ExpandedClan50Saves`, with an
 optional `CharacterModSaves` subdirectory for saves that track character
 ownership. A new profile can start from a copy of the selected original or
-27-member cartridge file. For owned saves the copy preserves proven item
+legacy expanded cartridge file. For owned saves the copy preserves proven item
 and character ownership and requires compatibility with the active pack.
 It preserves the selected slot number and leaves the source file in place.
 Slot switching and backup restore accept both the legacy 64 KiB input and
@@ -2519,6 +2517,17 @@ The decoder checks that the save hooks match the declared fingerprint.
 Attaching the pack prepares the discovery workspace on a fresh machine.
 The fingerprint participates in snapshot identity and desktop campaign
 save routing. See [the draft EUR race workflow](modding.md#check-a-draft-eur-race).
+
+## Pack file, version 7
+
+Version 7 combines the 50-member clan runtime with the EUR race discovery
+workspace. The ownership block uses schema 4 and adds a nonzero 32-byte
+`race_binding` to the version 5 metadata. The decoder verifies the combined
+roster and save code. On a fresh machine, the core allocates the extra
+discovery banks and opens the 50-member cartridge layout. The binding
+participates in snapshot identity and is checked before mounting a
+race-owned cartridge. The desktop compiler emits version 7 when a selected
+profile adds a race and requests Clan Expansion 50.
 
 ## Evidence
 
