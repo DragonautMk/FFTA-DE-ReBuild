@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-action-lessons",
+  "title": "Define and link Cure variants for added EUR races",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Register Mod API 21 action definitions and dependency-scoped added-race lesson links. Compile the names, MP costs and inherited Cure effect into a selected profile.",
+    "Bind authored ability ownership, physical IDs and lesson placements to the added-race campaign."
+  ],
+  "validation": [
+    "Managed char3-ability-authoring-u9f2owbb passed the original Action menu replay of ID 0512 for 3 MP, dependency and binding checks, editor schema export, API 20 desktop compatibility and the existing API 20 Clan Expansion 50 class-unlock save round trip.",
+    "Managed char3-ability-fifty-save-4uk_5yfn passed API 20 and API 21 Clan Expansion 50 Flash round trips. The API 21 campaign retained earned mastery and read the authored action ID and revised MP cost after reopening with the same binding."
+  ],
+  "limitations": [
+    "Cure is the supported template. Native Windows was outside this unit. The separate named casting-pose observation did not pass."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/race_assets.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mods.rs"
+  ],
+  "references": [
+    "docs/modding.md"
+  ]
+}

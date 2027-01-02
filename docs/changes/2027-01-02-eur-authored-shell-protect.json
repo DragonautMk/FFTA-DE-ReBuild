@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-shell-protect",
+  "title": "Add Shell and Protect templates for authored EUR actions",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Offer Shell and Protect in Mod API 21 and its editor schema. Preserve original targeting, effects and descriptions while compiling owned names and MP costs."
+  ],
+  "validation": [
+    "Managed char3-authored-white-magic-uetlrx9h passed both authored casts from the E464 Action checkpoint. Forecast and dispatch used IDs 0512 and 0513, both original tasks applied a three-turn live status, and Wanda spent seven and nine MP with Half MP. The schema export and both Cure replay regressions passed."
+  ],
+  "limitations": [
+    "The scope covers the three listed white-magic action templates. Offensive templates, other ability kinds and native Windows remain outside the verified scope."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/asset_schemas.rs"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

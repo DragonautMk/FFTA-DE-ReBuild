@@ -462,9 +462,20 @@ roster iteration limits.
   - [ ] Define new ability IDs and use them in added-race lessons.
     - [x] Serve a distinct authored ID range through the EUR property getter
           and verify the original selector results for unclaimed IDs.
-    - [ ] Integrate the direct text, menu and battle readers that consume
-          new IDs, then link owned ability definitions to race lessons.
-    - [ ] Exercise an authored ability through the original battle command.
+    - [x] Integrate the direct text, menu and battle readers that consume new IDs.
+    - [x] Exercise an authored ability through the original battle command.
+    - [x] Validate public authored actions and scoped added-race lesson links.
+    - [x] Verify an authored action ID and mastery through a Clan Expansion 50
+          Flash save, including reopen with a revised MP cost.
+    - [x] Verify authored Shell and Protect through normal action selection,
+          original effect dispatch and live status application.
+    - [x] Verify authored Firaga damage through normal action selection,
+          including original power and a custom power value.
+    - [x] Compile named variants of the stock reactions through added-race
+          lessons and verify Damage > MP on an original incoming hit.
+    - [x] Compile named variants of the stock supports and compare Half MP
+          against the original and unequipped cases during an authored cast.
+    - [ ] Validate additional templates and combo abilities.
   - [x] Author equipment and mastered abilities for added-race starters and
         recruits and verify both loadouts after Flash reload.
   - [x] Compile independent primary and alternate sprites and portraits for
@@ -475,11 +486,11 @@ roster iteration limits.
         and single-icon refresh after an added class change.
   - [x] Confirm a Move into water and verify alternate walking and idle
         sprite requests and the named tile upload.
-  - [ ] Exercise named sprite animations for class actions through ordinary input.
+  - [x] Exercise named sprite animations for class actions through ordinary input.
     - [x] Verify the original Fight action's named sheet request, OBJ
           upload and animation signals for an added race and class.
-    - [ ] Verify a named casting pose with a replay that reaches a caster
-          pose change.
+    - [x] Verify the named casting pose and tile upload in the original
+          Shell and Protect confirmations.
 - [x] Verify two independent race mods, cross-mod references and overrides,
       disabled dependencies, exhaustion and save lifecycle. Exercise an added
       race through creation/recruitment, menus and battle.

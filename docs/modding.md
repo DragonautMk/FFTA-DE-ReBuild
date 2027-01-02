@@ -954,6 +954,7 @@ the format reference together.
 | 18 | [Named Party images for authored characters](asset_pack.md#add-a-party-image-for-an-authored-character) |
 | 19 | [Independent sprite sheets for authored characters](asset_pack.md#add-an-independent-sprite-sheet) |
 | 20 | [Additional EUR races and classes, and edits to stock race lessons](#additional-eur-races-and-classes) |
+| 21 | [Create actions for added EUR races](#create-actions-for-added-races) |
 
 Developers can inspect the built-in cross-mod namespace inventory with
 `recomp mods api-contracts`. It lists the declaration, scope, identity,
@@ -1224,7 +1225,7 @@ Data whose purpose is still unknown is not editable. It is
 
 ## Additional EUR races and classes
 
-Declare `api = 20` in `mod.toml` and use the schema `ffta-new-races-1`.
+Declare `api = 20` or later in `mod.toml` and use the schema `ffta-new-races-1`.
 Run `recomp assets schemas <EUR dataset> <mod folder>` to generate the editor
 schema for `data/new_races.json`. It covers complete definitions and lists the
 valid race slots, job slots and stock job templates. The author check resolves
@@ -1234,8 +1235,8 @@ To play from folders, enable the race mod and its dependencies in
 **System > Mods**, or run `recomp play <EUR ROM> --assets <mod folder>`
 and repeat `--assets` for each dependency.
 Desktop play compiles the selected definitions, including the selected mod
-options. It prepares the EUR dataset when class names or named battle art
-require it. A race mod can share a profile with stock item edits
+options. It prepares the EUR dataset when custom class or ability names
+or named battle art require it. A race mod can share a profile with stock item edits
 (`data/items.json`), stock job and prerequisite edits (`data/jobs.json` and
 `data/job_requirements.json`), ordinary lessons (`data/ability_lists.json`)
 and built-in menu label edits
@@ -1361,7 +1362,8 @@ class template.
 Use the dataset that matches the EUR ROM when a class refers to a named sprite
 or portrait. The compiler checks the sprite actions required by the template
 class. For the legacy probe commands, pass the dataset with `--dataset`
-immediately after the ROM path.
+immediately after the ROM path. To customize the EUR Shell and Protect
+casting pose, provide action `"15"` in the named battle sheet.
 
 Set `party_image` to a qualified key for a 32×40 indexed PNG in
 `graphics/party_images/<mod-id>/`. The image uses the unit's normal
@@ -1402,6 +1404,107 @@ An added race can set either field inside its own `data`. These edits
 apply to its copied bank. Both source rows and templates are read from
 the original EUR ROM. A pack that only edits stock lessons uses the ordinary
 desktop asset-pack save routing.
+
+
+### Create actions for added races
+
+With `api = 21`, declare `abilities` in `data/new_races.json` and use
+`ability_links` in an added race's `data` to place them in action lessons.
+For example, the following sections define Field Cure and put it in row
+`0065` of a race based on stock race 4. The example uses mod ID `terns`.
+
+```json
+{
+  "schema": "ffta-new-races-1",
+  "abilities": {
+    "0512": {
+      "key": "field-cure",
+      "data": { "template": 1, "name": "Field Cure", "mp_cost": 3 }
+    }
+  },
+  "races": {
+    "0024": {
+      "key": "tern",
+      "data": {
+        "template": 4,
+        "ability_links": { "0065": "terns:field-cure" },
+        "ability_ap": { "0065": 40 }
+      }
+    }
+  },
+  "jobs": {
+    "0116": {
+      "key": "healer",
+      "data": {
+        "race": "terns:tern",
+        "template": 34,
+        "first_ability": 65,
+        "last_ability": 65
+      }
+    }
+  }
+}
+```
+
+Choose consecutive decimal IDs starting at `0512`, up to `0527`, across
+the selected mods. The supported templates are Cure (`1`), Shell (`8`),
+Protect (`9`), and Firaga (`25`). Each template keeps the original
+targeting, effect and description. Supply a plain-text English name and
+an MP cost from 0 to 99. Set optional `power` to an integer from 0 to
+255 to change the value used by effects such as Firaga damage. Omit
+it to keep the template's power. A link can reference a definition in
+the same mod or a required mod. To override an existing definition, require its owner directly and
+preserve the ID and key.
+Each destination must already be an action lesson. Use either
+`ability_assignments` or `ability_links` per row. Use `ability_ap` to change
+its mastery cost.
+
+Ability owners, IDs and linked lesson rows are part of the campaign binding.
+Changes to the displayed name, MP cost or power keep the same binding.
+
+### Define a reaction for an added race
+
+Use the same `abilities` and `ability_links` fields with Mod API 21.
+For a reaction, use `"kind": "reaction"`, an authored slot from `0528`
+through `0543`, and a stock reaction ID from 1 to 15 as the template.
+The reaction slots can be assigned independently. Give the variant its
+own name, and use `ability_ap` on the lesson to set its mastery cost.
+The reaction keeps the template's rules, trigger and description.
+
+For example, add this entry under `abilities` in your `terns` mod
+to give Damage > MP a custom name:
+
+```json
+"0528": {
+  "key": "mana-ward",
+  "data": { "kind": "reaction", "template": 13, "name": "Mana Ward" }
+}
+```
+
+For a Human-based added race, put `"ability_links": {"0114": "terns:mana-ward"}`
+inside that race's `data`. The destination must already be a reaction lesson.
+The slot and link are part of the campaign binding. See the [stock reaction
+IDs](rom_data_gameplay.md#reaction-status-masks-eur) for other templates.
+
+### Define a support ability for an added race
+
+Use `"kind": "support"` in an ability definition, with an authored slot from
+`0544` through `0559` and an original support ID from 1 through 13 or 15.
+Use `ability_links` to place the definition in an existing support lesson.
+Use `ability_ap` to set the lesson's mastery cost. Each variant keeps the
+effect and description of its stock support.
+
+For example, define Half MP as Efficient Casting under `abilities`:
+
+```json
+"0544": {
+  "key": "efficient-casting",
+  "data": { "kind": "support", "template": 10, "name": "Efficient Casting" }
+}
+```
+
+For a Viera-based added race in the `terns` mod, link lesson `0052` to
+`terns:efficient-casting`.
 
 ## What comes next
 

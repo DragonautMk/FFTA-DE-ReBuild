@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// What mods can use in this program. It rises with every addition to the asset files or to
 /// `mod.toml`; docs/modding.md lists what each level brought.
-pub const MOD_API: i64 = AUTHORED_RACE_API;
+pub const MOD_API: i64 = AUTHORED_ABILITY_API;
+pub const AUTHORED_ABILITY_API: i64 = 21;
 pub const AUTHORED_RACE_API: i64 = 20;
 pub const AUTHORED_SPRITE_API: i64 = 19;
 pub const AUTHORED_PARTY_IMAGE_API: i64 = 18;
@@ -52,6 +53,7 @@ pub const API_NAMESPACES: &[ApiNamespace] = &[
     ApiNamespace { id: "authored-sprite", introduced_api: AUTHORED_SPRITE_API, declaration: "graphics/new_sprites/<mod-id>/<key>.png and .json, and qualified character sprite fields", scope: "mod-local animation sheets", identity: "owner mod ID and key", collision: "owner folder and selected dependencies", save: "resolved from the active pack's character definition" },
     ApiNamespace { id: "authored-race", introduced_api: AUTHORED_RACE_API, declaration: "data/new_races.json races and race_edits", scope: "selected EUR race profile", identity: "added slots 0024–0025 and mod ID plus stable key; stock edits target rows", collision: "independent slot claims collide; overrides preserve the original owner and template bank", save: "separate campaign binding for added race IDs; stock-only edits add no IDs" },
     ApiNamespace { id: "authored-job", introduced_api: AUTHORED_RACE_API, declaration: "data/new_races.json jobs and qualified job references", scope: "selected EUR race profile", identity: "slots 0116–0127 and mod ID plus stable key", collision: "independent slot claims collide; references require the owner and overrides preserve the race", save: "separate campaign binding includes job owners, slots and races" },
+    ApiNamespace { id: "authored-ability", introduced_api: AUTHORED_ABILITY_API, declaration: "data/new_races.json abilities and ability_links", scope: "selected EUR added race profile", identity: "actions 0512–0527, reactions 0528–0543, supports 0544–0559, combos 0560–0592, and mod ID plus stable key", collision: "independent claims collide; links require the owner and a lesson of the same kind", save: "added-race campaign binding includes ability owners, slots and lesson links" },
     ApiNamespace { id: "clan-capacity", introduced_api: CLAN_CAPACITY_API, declaration: "mod.toml clan_capacity = 50 (API 8)", scope: "active profile", identity: "roster capacity", collision: "identical requests share one layout; mixed capacities are rejected", save: "separate save family and per-slot layout marker" },
     ApiNamespace { id: "song", introduced_api: 1, declaration: "named audio/songs file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
     ApiNamespace { id: "sample", introduced_api: 1, declaration: "named audio/samples file", scope: "mod-local name", identity: "qualified mod id + name", collision: "local names merge; runtime number may allocate", save: "unverified; pack-dependent" },
@@ -301,7 +303,7 @@ mod tests {
         assert_eq!(ids, BTreeSet::from([
             "mod", "new-item", "new-character", "clan-capacity", "authored-recruit", "authored-recruit-loadout", "authored-portrait", "authored-party-image", "authored-sprite", "authored-speaker", "song", "sample", "effect", "instrument",
             "dialogue-line", "sprite-frame", "animation-action", "battle-unit",
-            "new-language", "font-slot", "rumor", "event-task", "hd-texture-square", "authored-race", "authored-job",
+            "new-language", "font-slot", "rumor", "event-task", "hd-texture-square", "authored-race", "authored-job", "authored-ability",
         ]));
         assert_eq!(api_namespace("new-item").unwrap().introduced_api, 2);
         assert_eq!(api_namespace("rumor").unwrap().introduced_api, 2);

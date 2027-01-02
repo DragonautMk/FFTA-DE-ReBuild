@@ -1204,7 +1204,7 @@ fn compile_class_art_fixture_with(mut data: serde_json::Value) -> (Vec<u8>, std:
     for action in ["01", "03", "05", "17", "18"] {
         actions.insert(action.into(), json!({"same_as":"00"}));
     }
-    for action in [13, 14, 20, 21, 22, 23, 24, 25, 29, 30, 31] {
+    for action in [13, 14, 15, 20, 21, 22, 23, 24, 25, 29, 30, 31] {
         actions.insert(format!("{action:02}"), json!({"same_as":"12"}));
     }
     for action in ["27", "28"] {
@@ -1557,7 +1557,6 @@ fn stock_and_added_races_use_independent_ability_assignments() {
 #[test]
 #[ignore = "requires an authenticated EUR ROM, dataset and the original F09 Action state"]
 fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
-    use gba_core::rom_data::sprite_assets;
     use serde_json::json;
 
     const LESSON: u8 = 65;
@@ -1571,47 +1570,663 @@ fn added_class_casts_its_assigned_cure_through_the_original_action_menu() {
     jobs["jobs"]["0116"]["data"]["last_ability"] = LESSON.into();
     definition["jobs"] = jobs["jobs"].take();
     let (rom, pack) = compile_class_art_fixture_with(definition);
-    replay_cure_lesson(rom, pack, 1, 6, None, Some(sprite_assets::COUNT as u32));
+    replay_cure_lesson(rom, pack, 1, 6, None);
+}
+
+fn write_ability_mod(root: &Path, id: &str, requires: &str, mut data: serde_json::Value) -> PathBuf {
+    let path = write_mod(root, id, requires, serde_json::Value::Null);
+    data["schema"] = PUBLIC_SCHEMA.into();
+    fs::write(path.join(FILE), data.to_string()).unwrap();
+    let manifest = path.join("mod.toml");
+    let source = fs::read_to_string(&manifest).unwrap();
+    fs::write(manifest, source.replace("api = 19", "api = 21")).unwrap();
+    path
 }
 
 #[test]
-#[ignore = "requires an authenticated EUR ROM and the original F09 Action state"]
+fn authored_ability_links_require_api_and_the_defining_dependency() {
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let action = json!({"abilities":{"0512":{"key":"field-cure","data":{
+        "template":1,"name":"Field Cure","mp_cost":3
+    }}}});
+    let spells = write_ability_mod(root.path(), "spells", "", action.clone());
+    let mut definition = race();
+    definition["races"]["0024"]["data"]["ability_links"] = json!({"0065":"spells:field-cure"});
+    definition["jobs"] = job("0116", "healer", 2, None)["jobs"].clone();
+    let library = write_ability_mod(root.path(), "library", "after = [\"spells\"]\n", definition.clone());
+    assert!(resolve(&[spells.clone(), library]).err().unwrap().contains("required mod"));
+
+    let library = write_ability_mod(root.path(), "library", "requires = [\"spells\"]\n", definition.clone());
+    let resolved = resolve(&[library.clone(), spells.clone()]).unwrap();
+    assert_eq!(resolved.ability_links[&(24, 65)], 512);
+    assert_eq!(resolved.abilities[&512].owner.mod_id, "spells");
+    let mut old = super::super::Manifest::default();
+    old.api = 20;
+    assert!(check_install(&fs::read(spells.join(FILE)).unwrap(), &old)
+        .unwrap_err().contains("needs mod API 21"));
+    assert!(check_install(&fs::read(library.join(FILE)).unwrap(), &old)
+        .unwrap_err().contains("needs mod API 21"));
+
+    definition["races"]["0024"]["data"]["ability_assignments"] = json!({"0065":{"race":1,"row":58}});
+    let library = write_ability_mod(root.path(), "library", "requires = [\"spells\"]\n", definition);
+    assert!(resolve(&[library, spells]).err().unwrap().contains("either a stock assignment or an authored link"));
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM, dataset and original F09 Action state"]
 fn authored_ability_id_casts_through_the_original_action_menu() {
-    use gba_core::rom_data::metadata28;
+    use gba_core::Machine;
+    use serde_json::json;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"] = json!({
+        "template": 4,
+        "ability_ap": {"0065": 40},
+        "ability_links": {"0065": "library:field-cure"}
+    });
+    let mut jobs = job("0116", "healer", 34, None);
+    jobs["jobs"]["0116"]["data"]["first_ability"] = 65.into();
+    jobs["jobs"]["0116"]["data"]["last_ability"] = 65.into();
+    definition["jobs"] = jobs["jobs"].take();
+    definition["abilities"] = json!({"0512":{"key":"field-cure","data":{
+        "template":1,"name":"Field Cure","mp_cost":3
+    }}});
 
     let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
-    let abilities = metadata28::Catalog::from_rom(&rom).unwrap().decoded;
-    let mut cure = abilities.records[1].clone();
-    let authored_id = metadata28::FIRST_AUTHORED_ABILITY_ID;
-    let authored_name = abilities.records[2].field00;
-    let mp = 3;
-    assert_ne!(authored_name, cure.field00);
-    assert_ne!(mp, cure.fields04_0b[0]);
-    cure.index = authored_id;
-    cure.field00 = authored_name;
-    cure.fields04_0b[0] = mp;
+    let dataset_path = PathBuf::from(std::env::var_os("FFTA_CHARACTER_DATASET").unwrap());
+    let dataset = Dataset::open(&dataset_path).unwrap();
+    let name = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0) as u16;
+    let compile = |definition| {
+        let folder = write_ability_mod(root.path(), "library", "", definition);
+        let mut machine = Machine::new(rom.clone());
+        crate::assets::attach(&mut machine, &[folder], Some(&dataset_path), false).unwrap();
+        machine.bus.asset_pack().unwrap().clone()
+    };
+    let pack = compile(definition.clone());
+    assert!(pack.uses_stock_race_transport());
+    definition["abilities"]["0512"]["data"]["mp_cost"] = 4.into();
+    let balanced = compile(definition.clone());
+    assert_eq!(pack.race_binding(), balanced.race_binding());
+    assert_ne!(pack.id(), balanced.id());
+    definition["races"]["0024"]["data"]["ability_links"] = json!({});
+    assert_ne!(pack.race_binding(), compile(definition).race_binding());
+    replay_cure_lesson(rom, pack, u32::from(metadata28::FIRST_AUTHORED_ABILITY_ID), 3, Some(name));
+}
 
-    let banks = conditional_descriptor_banks::Catalog::from_rom(&rom).unwrap().decoded;
-    let mut rows = banks.banks[3].records.clone();
-    rows[65] = banks.banks[0].records[58].clone();
-    assert_eq!(rows[65].field4, 1);
-    assert_eq!(rows[65].field0, abilities.records[1].field00);
-    rows[65].field0 = authored_name;
-    rows[65].field4 = authored_id;
-    let mut healer = metadata52::Catalog::from_rom(&rom).unwrap().decoded.records[34].clone();
-    healer.bytes_00_04[4] = 24;
-    healer.bytes_20_33[0x0e..0x11].copy_from_slice(&[65, 65, 0]);
-    let owner = |key: &str| ModAssetOwner { mod_id: "authored-ability-test".into(), key: key.into() };
-    let owners = race_assets::RaceOwners::new(owner("race"), [(116, owner("healer"))].into()).unwrap();
-    let mut extension = Extension::default();
-    let mut segments = race_assets::build_owned_race_probe(
-        &rom, &rows, &[healer], &owners, &mut extension,
-    ).unwrap();
-    segments.extend(metadata28::build_authored_ability_probe(&rom, &[cure], &mut extension).unwrap());
-    let digest = std::array::from_fn(|i| u8::from_str_radix(&ffta_rom::EUROPE_SHA256[i * 2..i * 2 + 2], 16).unwrap());
-    let bytes = asset_pack::encode_race_probe(digest, segments, &owners).unwrap();
-    let pack = std::sync::Arc::new(AssetPack::decode(&bytes).unwrap());
-    replay_cure_lesson(rom, pack, u32::from(authored_id), u16::from(mp), Some(authored_name), None);
+#[test]
+#[ignore = "requires an authenticated EUR ROM, dataset and the E464 Action checkpoint"]
+fn authored_white_magic_casts_through_the_original_action_menu() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    const ACTOR: u32 = 0x0202_25f4;
+    const ADDED_RACE: u8 = 24;
+    const ADDED_JOB: u8 = 116;
+    const FIRST_ID: u16 = metadata28::FIRST_AUTHORED_ABILITY_ID;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"] = json!({
+        "template": 4,
+        "ability_links": {"0040": "library:field-shell", "0041": "library:field-protect"}
+    });
+    definition["jobs"] = job("0116", "white-mage", 34, None)["jobs"].clone();
+    definition["jobs"]["0116"]["data"]["first_ability"] = 40.into();
+    definition["jobs"]["0116"]["data"]["last_ability"] = 41.into();
+    definition["abilities"] = json!({
+        "0512":{"key":"field-shell","data":{"template":8,"name":"Field Shell","mp_cost":14}},
+        "0513":{"key":"field-protect","data":{"template":9,"name":"Field Protect","mp_cost":18}}
+    });
+    definition["races"]["0024"]["data"]["ability_links"]["0042"] = "library:efficient-casting".into();
+    for (offset, template) in std::iter::once(10)
+        .chain(STOCK_SUPPORT_IDS.into_iter().filter(|&id| id != 10)).enumerate()
+    {
+        definition["abilities"][format!("{:04}", usize::from(FIRST_AUTHORED_SUPPORT_ID) + offset)] = json!({
+            "key": if template == 10 { "efficient-casting".into() } else { format!("support-{template}") },
+            "data":{"kind":"support","template":template,"name":"Efficient Casting"}
+        });
+    }
+    let folder = write_ability_mod(root.path(), "library", "", definition);
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = PathBuf::from(std::env::var_os("FFTA_CHARACTER_DATASET").unwrap());
+    let dataset = Dataset::open(&dataset_path).unwrap();
+    let first_name = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0) as u16;
+    let support_name = first_name + 2;
+    let checkpoint = fs::read(std::env::var_os("FFTA_WANDA_ACTION").unwrap()).unwrap();
+    let mut desktop = Machine::new(rom.clone());
+    crate::assets::attach(&mut desktop, &[folder], Some(&dataset_path), false).unwrap();
+    let pack = desktop.bus.asset_pack().unwrap().clone();
+    assert!(pack.uses_stock_race_transport());
+    let lesson = call_campaign(&mut desktop, 0x080d_0ed4, [24, 42, 0]);
+    assert_eq!(desktop.bus.read16(lesson), support_name);
+    assert_eq!(desktop.bus.read16(lesson + 2), 229);
+    assert_eq!(desktop.bus.read16(lesson + 4), 10);
+    assert_eq!(desktop.bus.read8(lesson + 6), 3);
+    for (offset, template, task_entry, support_row, expected_mp) in [
+        (0, 8, 0x0839_97f0, 52, 7),
+        (0, 8, 0x0839_97f0, 42, 7),
+        (0, 8, 0x0839_97f0, 0, 14),
+        (1, 9, 0x0839_97f8, 52, 9),
+    ] {
+        let ability = FIRST_ID + offset;
+        let name = first_name + offset;
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+        assert_eq!(machine.bus.frames, 7529);
+        let unit = machine.bus.read32(ACTOR);
+        assert_eq!(machine.bus.read8(unit + 6), 4);
+        for row in [40, 41] {
+            assert_ne!(machine.bus.read8(unit + 0x40 + row) & 0x80, 0);
+        }
+        let mp = machine.bus.read16(unit + 0x1c);
+        // The EUR live-status byte stores Shell and Protect in bits 0 and 1.
+        let status_mask = 1u8 << offset;
+        let duration_address = unit + 0xdd + u32::from(offset);
+        assert_eq!(machine.bus.read8(unit + 0xeb) & status_mask, 0);
+        assert_eq!(machine.bus.read8(duration_address), 0);
+        let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+        machine.bus.frames = 0;
+        machine.bus.clock = 0;
+        machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+        machine.bus.frames = frames;
+        machine.bus.clock = clock;
+        machine.bus.write8(unit + 5, ADDED_JOB);
+        machine.bus.write8(unit + 6, ADDED_RACE);
+        machine.bus.write8(unit + 7, ADDED_JOB);
+        machine.bus.write8(unit + 0x3b, support_row);
+        if support_row == 42 {
+            machine.bus.write8(unit + 0x40 + 42, 0x80);
+        }
+
+        let mut reads_name = false;
+        let mut forecasts = BTreeSet::new();
+        let mut authored_dispatch = false;
+        let mut effect = false;
+        let mut status_duration = 0;
+        let mut reads_support = false;
+        let mut play = |machine: &mut Machine, steps: &[(u16, u32)]| {
+            for &(keys, count) in steps {
+                machine.bus.keys = keys;
+                for _ in 0..count {
+                    machine.bus.frame_ready = false;
+                    for _ in 0..1_000_000 {
+                        let r = machine.cpu.regs;
+                        reads_support |= r[15] == 0x080d_0f60 && r[0] == unit;
+                        reads_name |= r[15] == 0x0801_6588 && r[0] == u32::from(name);
+                        if r[15] == 0x0813_1820 && r[0] == unit && r[1] == unit {
+                            forecasts.insert(r[2]);
+                        }
+                        authored_dispatch |= r[15] == 0x080d_07a4 && r[0] == u32::from(ability) && r[1] == 32;
+                        effect |= r[15] == 0x080d_7062 && r[0] == task_entry;
+                        machine.step();
+                        if machine.bus.frame_ready {
+                            break;
+                        }
+                    }
+                    assert!(machine.bus.frame_ready);
+                    if machine.bus.read8(unit + 0xeb) & status_mask != 0 {
+                        status_duration = status_duration.max(machine.bus.read8(duration_address));
+                    }
+                }
+            }
+        };
+        // Open the added class's command, then navigate to Shell or Protect.
+        play(&mut machine, &[(0x37f, 8), (0x3ff, 8), (0x3fe, 8), (0x3ff, 40)]);
+        if offset != 0 {
+            play(&mut machine, &[(0x37f, 8), (0x3ff, 8)]);
+        }
+        play(&mut machine, &[(0x3fe, 8), (0x3ff, 40), (0x3fe, 8), (0x3ff, 40)]);
+        assert_eq!(machine.bus.read16(unit + 0x1c), mp);
+        play(&mut machine, &[(0x3fe, 8), (0x3ff, 24), (0x3fe, 8), (0x3ff, 400)]);
+        let after = machine.bus.read16(unit + 0x1c);
+        println!("Template {template}: ability {ability}, forecasts {forecasts:?}, name={reads_name}, dispatch={authored_dispatch}, effect={effect}, status duration={status_duration}, support row={support_row}, MP {mp}->{after}");
+        assert!(reads_name && forecasts.contains(&u32::from(ability)) && authored_dispatch && effect);
+        assert!(reads_support);
+        assert_eq!(mp.checked_sub(after), Some(expected_mp));
+        assert_eq!(status_duration, 3, "the original effect must apply its three-turn status");
+    }
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM, dataset and E130 Montblanc checkpoint"]
+fn authored_firaga_power_changes_damage_through_the_original_action_menu() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    const ACTOR: u32 = 0x0202_28c4;
+    const STIN: u32 = 0x0200_32dc;
+    const TARGET_HP: u16 = 300;
+    const STOCK_FIRAGA: u16 = 25;
+    const ADDED_RACE: u8 = 24;
+    const ADDED_JOB: u8 = 116;
+    const ID: u16 = metadata28::FIRST_AUTHORED_ABILITY_ID;
+    const FIRAGA_TASK: u32 = 0x0839_9878;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"] = json!({
+        "template": 5,
+        "ability_links": {"0068": "library:field-firaga"}
+    });
+    definition["jobs"] = job("0116", "black-mage", 42, None)["jobs"].clone();
+    definition["abilities"] = json!({
+        "0512":{"key":"field-firaga","data":{"template":25,"name":"Field Firaga","mp_cost":12}}
+    });
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = PathBuf::from(std::env::var_os("FFTA_CHARACTER_DATASET").unwrap());
+    let checkpoint = fs::read(std::env::var_os("FFTA_MONTBLANC_ACTION").unwrap()).unwrap();
+    let dataset = Dataset::open(&dataset_path).unwrap();
+    let name = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0) as u16;
+    let compile = |definition| {
+        let folder = write_ability_mod(root.path(), "library", "", definition);
+        let mut desktop = Machine::new(rom.clone());
+        crate::assets::attach(&mut desktop, &[folder], Some(&dataset_path), false).unwrap();
+        desktop.bus.asset_pack().unwrap().clone()
+    };
+    let default = compile(definition.clone());
+    definition["abilities"]["0512"]["data"]["power"] = 20.into();
+    let tuned = compile(definition);
+    assert_eq!(default.race_binding(), tuned.race_binding());
+    assert_ne!(default.id(), tuned.id());
+
+    let replay = |pack: Option<_>, ability: u16, expected_power, cost| {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+        assert_eq!(machine.bus.frames, 23022);
+        let unit = machine.bus.read32(ACTOR);
+        assert_eq!(unit, 0x0200_0188, "Montblanc must be the acting unit");
+        assert_eq!(machine.bus.read8(unit + 7), 42);
+        let mp = machine.bus.read16(unit + 0x1c);
+        assert_eq!(machine.bus.read16(STIN + 0x18), 194);
+        // Keep the original setup and target, with enough HP to avoid clamping damage at zero.
+        machine.bus.write16(STIN + 0x18, TARGET_HP);
+        machine.bus.write16(STIN + 0x1a, TARGET_HP);
+        if let Some(pack) = pack {
+            let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+            machine.bus.frames = 0;
+            machine.bus.clock = 0;
+            machine.bus.set_asset_pack(Some(pack)).unwrap();
+            machine.bus.frames = frames;
+            machine.bus.clock = clock;
+            machine.bus.write8(unit + 5, ADDED_JOB);
+            machine.bus.write8(unit + 6, ADDED_RACE);
+            machine.bus.write8(unit + 7, ADDED_JOB);
+        }
+        let mut name_read = false;
+        let mut effect = false;
+        let mut power_read = false;
+        let mut forecasts_stin = false;
+        let mut play = |machine: &mut Machine, steps: &[(u16, u32)], forecast: bool| {
+            for &(keys, count) in steps {
+                machine.bus.keys = keys;
+                for _ in 0..count {
+                    machine.bus.frame_ready = false;
+                    for _ in 0..1_000_000 {
+                        let r = machine.cpu.regs;
+                        name_read |= r[15] == 0x0801_6588 && r[0] == u32::from(name);
+                        effect |= r[15] == 0x080d_7062 && r[0] == FIRAGA_TASK;
+                        power_read |= r[15] == 0x080d_07a4 && r[0] == u32::from(ability) && r[1] == 33;
+                        forecasts_stin |= forecast && r[15] == 0x0813_1820
+                            && r[0] == unit && r[1] == STIN && r[2] == u32::from(ability);
+                        machine.step();
+                        if machine.bus.frame_ready {
+                            break;
+                        }
+                    }
+                    assert!(machine.bus.frame_ready);
+                }
+            }
+        };
+        // Open Action, select Black Magic, and choose its third learned spell.
+        play(&mut machine, &[
+            (0x3fe, 6), (0x3ff, 30), (0x37f, 6), (0x3ff, 30),
+            (0x3fe, 6), (0x3ff, 30), (0x37f, 6), (0x3ff, 30),
+            (0x37f, 6), (0x3ff, 30), (0x3fe, 6), (0x3ff, 120),
+        ], false);
+        // Select Stin, preview, confirm the target, and accept the Do it prompt.
+        play(&mut machine, &[
+            (0x3bf, 6), (0x3ff, 30), (0x3bf, 6), (0x3ff, 30),
+            (0x3df, 6), (0x3ff, 30),
+        ], false);
+        play(&mut machine, &[(0x3fe, 6), (0x3ff, 120)], true);
+        assert_eq!(machine.bus.read16(unit + 0x1c), mp);
+        play(&mut machine, &[(0x3fe, 6), (0x3ff, 120), (0x3fe, 6), (0x3ff, 600)], true);
+
+        let after = machine.bus.read16(unit + 0x1c);
+        let hp = machine.bus.read16(STIN + 0x18);
+        println!("Firaga {ability}, power {expected_power}, MP {mp}->{after}, task={effect}, forecast={forecasts_stin}, power lookup={power_read}, target HP={TARGET_HP}->{hp}");
+        assert!(ability == STOCK_FIRAGA || name_read);
+        assert!(effect && power_read && forecasts_stin);
+        assert_eq!(mp.checked_sub(after), Some(cost));
+        assert!((1..TARGET_HP).contains(&hp), "Firaga must deal damage without depleting the target's HP");
+        TARGET_HP - hp
+    };
+
+    let original = replay(None, STOCK_FIRAGA, 50, 24);
+    let cloned = replay(Some(default), ID, 50, 12);
+    let weaker = replay(Some(tuned), ID, 20, 12);
+    assert_eq!(original, cloned);
+    assert!(weaker < original);
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM, dataset and E130 Stin target checkpoint"]
+fn authored_damage_to_mp_uses_the_original_reaction_on_an_incoming_hit() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    const STIN: u32 = 0x0200_32dc;
+    const STATE_HP: u16 = 300;
+    const DAMAGE_TO_MP: u8 = 13;
+    const ORIGINAL_ROW: u8 = 114;
+    const AUTHORED_ROW: u8 = 55;
+    const ADDED_RACE: u8 = 24;
+    const ADDED_JOB: u8 = 116;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"] = json!({
+        "template": 1,
+        "ability_ap": {"0055": 70},
+        "ability_links": {"0055": "library:mana-ward"}
+    });
+    definition["jobs"] = job("0116", "ward-ninja", 6, None)["jobs"].clone();
+    definition["abilities"] = json!({});
+    definition["abilities"]["0528"] = json!({
+        "key":"mana-ward","data":{"kind":"reaction","template":13,"name":"Mana Ward"}
+    });
+    let other_reactions = STOCK_REACTION_IDS.filter(|&id| id != u16::from(DAMAGE_TO_MP));
+    for (offset, template) in other_reactions.enumerate() {
+        definition["abilities"][format!("{:04}", FIRST_AUTHORED_REACTION_ID as usize + 1 + offset)] = json!({
+            "key":format!("reaction-{template}"),
+            "data":{"kind":"reaction","template":template,"name":"Test Reaction"}
+        });
+    }
+    let folder = write_ability_mod(root.path(), "library", "", definition.clone());
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = PathBuf::from(std::env::var_os("FFTA_CHARACTER_DATASET").unwrap());
+    let dataset = Dataset::open(&dataset_path).unwrap();
+    let name = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0) as u16;
+    let checkpoint = fs::read(std::env::var_os("FFTA_STIN_TARGET").unwrap()).unwrap();
+    let mut desktop = Machine::new(rom.clone());
+    crate::assets::attach(&mut desktop, &[folder], Some(&dataset_path), false).unwrap();
+    let pack = desktop.bus.asset_pack().unwrap().clone();
+    let lesson = call_campaign(&mut desktop, 0x080d_0ed4, [u32::from(ADDED_RACE), u32::from(AUTHORED_ROW), 0]);
+    assert_eq!(desktop.bus.read16(lesson), name);
+    assert_eq!(desktop.bus.read16(lesson + 2), 105);
+    assert_eq!(desktop.bus.read16(lesson + 4), u16::from(DAMAGE_TO_MP));
+    assert_eq!(desktop.bus.read8(lesson + 6), 2);
+    assert_eq!(desktop.bus.read8(lesson + 7), 7);
+
+    let mut mixed = definition.clone();
+    mixed["abilities"]["0512"] = json!({
+        "key":"field-cure","data":{"template":1,"name":"Field Cure","mp_cost":3}
+    });
+    let mixed_folder = write_ability_mod(root.path(), "library", "", mixed);
+    let mut mixed_desktop = Machine::new(rom.clone());
+    crate::assets::attach(&mut mixed_desktop, &[mixed_folder], Some(&dataset_path), false).unwrap();
+    let action_id = u32::from(metadata28::FIRST_AUTHORED_ABILITY_ID);
+    assert_eq!(call_campaign(&mut mixed_desktop, 0x080d_07a4, [action_id, 2, 0]), 3);
+    let mixed_row = call_campaign(
+        &mut mixed_desktop, 0x080d_0ed4, [u32::from(ADDED_RACE), u32::from(AUTHORED_ROW), 0],
+    );
+    assert_eq!(mixed_desktop.bus.read16(mixed_row), name + 1);
+    assert_eq!(mixed_desktop.bus.read16(mixed_row + 4), u16::from(DAMAGE_TO_MP));
+
+    definition["races"]["0024"]["data"]["ability_links"] = json!({"0001": "library:mana-ward"});
+    let invalid = write_ability_mod(root.path(), "library", "", definition);
+    let mut invalid_desktop = Machine::new(rom.clone());
+    let error = crate::assets::attach(&mut invalid_desktop, &[invalid], Some(&dataset_path), false).unwrap_err();
+    assert!(error.contains("requires a reaction lesson"), "{error}");
+
+    let replay = |row: u8, authored: bool| {
+        let mut machine = Machine::new(rom.clone());
+        crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+        assert_eq!(machine.bus.frames, 23436);
+        assert_eq!(machine.bus.read8(STIN + 6), 1);
+        assert_eq!(machine.bus.read16(STIN + 0x18), 194);
+        if authored {
+            let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+            machine.bus.frames = 0;
+            machine.bus.clock = 0;
+            machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+            machine.bus.frames = frames;
+            machine.bus.clock = clock;
+            machine.bus.write8(STIN + 5, ADDED_JOB);
+            machine.bus.write8(STIN + 6, ADDED_RACE);
+            machine.bus.write8(STIN + 7, ADDED_JOB);
+            machine.bus.write8(STIN + 0x40 + u32::from(row), 0x87);
+        }
+        // Give each target the same HP and MP so neither resource clips the hit.
+        for offset in [0x18, 0x1a, 0x1c, 0x1e] {
+            machine.bus.write16(STIN + offset, STATE_HP);
+        }
+        machine.bus.write8(STIN + 0x3a, row);
+        let mut routed = false;
+        for (keys, count) in [(0x3fe, 6), (0x3ff, 120), (0x3fe, 6), (0x3ff, 120), (0x3fe, 6), (0x3ff, 600)] {
+            machine.bus.keys = keys;
+            for _ in 0..count {
+                machine.bus.frame_ready = false;
+                for _ in 0..1_000_000 {
+                    let r = machine.cpu.regs;
+                    if r[15] == 0x080a_67ee {
+                        routed |= machine.bus.read32(r[13] + 780) == u32::from(DAMAGE_TO_MP);
+                    }
+                    machine.step();
+                    if machine.bus.frame_ready {
+                        break;
+                    }
+                }
+                assert!(machine.bus.frame_ready);
+            }
+        }
+        let hp = machine.bus.read16(STIN + 0x18);
+        let mp = machine.bus.read16(STIN + 0x1c);
+        println!("Reaction lesson {row}, authored={authored}, original dispatch={routed}, HP {STATE_HP}->{hp}, MP {STATE_HP}->{mp}");
+        (hp, mp, routed)
+    };
+    let (hp, mp, routed) = replay(0, false);
+    assert!((1..STATE_HP).contains(&hp));
+    assert_eq!(mp, STATE_HP);
+    assert!(!routed);
+    let stock = replay(ORIGINAL_ROW, false);
+    assert_eq!(stock.0, STATE_HP);
+    assert!((1..STATE_HP).contains(&stock.1));
+    assert!(stock.2);
+    assert_eq!(replay(AUTHORED_ROW, true), stock);
+}
+
+#[test]
+#[ignore = "requires authenticated EUR ROM, dataset and final battle state"]
+fn authored_combo_preserves_the_original_lesson_and_battle_dispatch() {
+    use gba_core::{Bus, Machine};
+    use serde_json::json;
+
+    const ACTOR: u32 = 0x0202_25f4;
+    const MONTBLANC: u32 = 0x0200_0188;
+    const RACE: u8 = 24;
+    const JOB: u8 = 116;
+    const ROW: u8 = 77;
+    const TEMPLATE: u16 = 9;
+    let root = tempfile::tempdir().unwrap();
+    let mut definition = race();
+    definition["races"]["0024"]["data"] = json!({
+        "template": 5,
+        "ability_ap": {"0077": 70},
+        "ability_links": {"0077": "library:arcane-link"}
+    });
+    definition["jobs"] = job("0116", "link-mage", 42, None)["jobs"].clone();
+    definition["abilities"] = json!({});
+    for template in STOCK_COMBO_IDS {
+        let slot = FIRST_AUTHORED_COMBO_ID + template - 1;
+        definition["abilities"][format!("{slot:04}")] = json!({
+            "key": if template == TEMPLATE { "arcane-link".into() } else { format!("combo-{template}") },
+            "data":{"kind":"combo","template":template,"name":"Arcane Link"}
+        });
+    }
+    let folder = write_ability_mod(root.path(), "library", "", definition);
+    let rom = fs::read(std::env::var_os("FFTA_STATE_TEST_ROM").unwrap()).unwrap();
+    let dataset_path = PathBuf::from(std::env::var_os("FFTA_CHARACTER_DATASET").unwrap());
+    let dataset = Dataset::open(&dataset_path).unwrap();
+    let name = dataset.sources().entry_count(text_assets::Table::Strings(text_assets::NAMES), 0) as u16;
+    let mut desktop = Machine::new(rom.clone());
+    crate::assets::attach(&mut desktop, &[folder], Some(&dataset_path), false).unwrap();
+    let pack = desktop.bus.asset_pack().unwrap().clone();
+    let lesson = call_campaign(&mut desktop, 0x080d_0ed4, [u32::from(RACE), u32::from(ROW), 0]);
+    assert_eq!(desktop.bus.read16(lesson), name + TEMPLATE - 1);
+    assert_eq!(desktop.bus.read16(lesson + 2), 483);
+    assert_eq!(desktop.bus.read16(lesson + 4), TEMPLATE);
+    assert_eq!(desktop.bus.read8(lesson + 6), 5);
+    assert_eq!(desktop.bus.read8(lesson + 7), 7);
+
+    let checkpoint = fs::read(std::env::var_os("FFTA_COMBO_STATE").unwrap()).unwrap();
+    for direction in [0x37f, 0x3df, 0x3ef] {
+        let mut seen = Vec::new();
+        for authored in [false, true] {
+            let mut machine = Machine::new(rom.clone());
+            crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+            assert_eq!(machine.bus.read32(ACTOR), MONTBLANC);
+            assert_eq!(machine.bus.read8(MONTBLANC + 0x3c), ROW);
+            if authored {
+                let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+                machine.bus.frames = 0;
+                machine.bus.clock = 0;
+                machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+                machine.bus.frames = frames;
+                machine.bus.clock = clock;
+                machine.bus.write8(MONTBLANC + 5, JOB);
+                machine.bus.write8(MONTBLANC + 6, RACE);
+                machine.bus.write8(MONTBLANC + 7, JOB);
+            }
+            let mut trace = Vec::new();
+            let mut keys = 0x3ff;
+            let mut changes = [
+                (20, 0x37f), (26, 0x3ff), (60, 0x3fe), (66, 0x3ff),
+                (110, 0x37f), (116, 0x3ff), (130, 0x37f), (136, 0x3ff),
+                (150, 0x37f), (156, 0x3ff), (200, 0x3fe), (206, 0x3ff),
+                (260, direction), (266, 0x3ff), (320, 0x3fe), (326, 0x3ff),
+                (400, 0x3fe), (406, 0x3ff), (480, 0x3fe), (486, 0x3ff),
+                (560, 0x3fe), (566, 0x3ff),
+            ].into_iter().peekable();
+            for frame in 0..700 {
+                if changes.peek().is_some_and(|&(at, _)| at == frame) {
+                    keys = changes.next().unwrap().1;
+                }
+                machine.bus.keys = keys;
+                machine.bus.frame_ready = false;
+                for _ in 0..1_000_000 {
+                    let r = machine.cpu.regs;
+                    if matches!(r[15], 0x0802_a230 | 0x0813_779c | 0x0813_77b4 | 0x080d_0f14 | 0x080d_0ed4 | 0x080a_5928)
+                        && trace.len() < 40 && !trace.iter().any(|&(at, pc, _)| at == frame && pc == r[15])
+                    {
+                        trace.push((frame, r[15], [r[0],r[1],r[2],r[14]]));
+                    }
+                    machine.step();
+                    if machine.bus.frame_ready {
+                        break;
+                    }
+                }
+                assert!(machine.bus.frame_ready);
+            }
+            let jp = machine.bus.read8(MONTBLANC + 0xd6);
+            println!("{direction:x} authored={authored} JP={jp} events={trace:x?}");
+            seen.push((jp, trace.iter().any(|event| event.1 == 0x0802_a230),
+                trace.iter().any(|event| event.1 == 0x0813_779c)));
+        }
+        assert_eq!(seen[0], seen[1]);
+    }
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM, dataset and the E465 Wanda previews"]
+fn added_class_uses_named_casting_pose_for_shell_and_protect() {
+    use gba_core::{rom_data::sprite_assets, Bus, Machine};
+
+    const ACTOR: u32 = 0x0202_25f4;
+    const POSE: u32 = 0x0809_acf8;
+    const CAST_REQUEST: u32 = 0x3c;
+    const CAST_BODY_ANIMATION: u16 = 0x3d;
+    const STOCK_SHEET: u16 = 29;
+    const NAMED_SHEET: u16 = sprite_assets::COUNT as u16;
+    const RACE: u8 = 24;
+    const JOB: u8 = 116;
+
+    let mut definition = race();
+    definition["races"]["0024"]["data"]["template"] = 4.into();
+    definition["jobs"] = job("0116", "white-mage", 34, None)["jobs"].clone();
+    let (rom, pack) = compile_class_art_fixture_with(definition);
+    for (name, env, start, task_entry) in [
+        ("Shell", "FFTA_WANDA_SHELL", 7737, 0x0839_97f0),
+        ("Protect", "FFTA_WANDA_PROTECT", 7753, 0x0839_97f8),
+    ] {
+        let checkpoint = fs::read(std::env::var_os(env).unwrap()).unwrap();
+        let mut observed = Vec::new();
+        for sheet in [STOCK_SHEET, NAMED_SHEET] {
+            let named = sheet == NAMED_SHEET;
+            let mut machine = Machine::new(rom.clone());
+            crate::save_state::load_bytes(&mut machine, &checkpoint).unwrap();
+            assert_eq!(machine.bus.frames, start);
+            assert_eq!(machine.bus.read16(ACTOR + 0x34), STOCK_SHEET);
+            let unit = machine.bus.read32(ACTOR);
+            assert_eq!(machine.bus.read8(unit + 6), 4);
+            let mp = machine.bus.read16(unit + 0x1c);
+            if named {
+                // Deployment already ran. Substitute the added class and its cached sheet
+                // without resetting the actor or its active animation.
+                let (frames, clock) = (machine.bus.frames, machine.bus.clock);
+                machine.bus.frames = 0;
+                machine.bus.clock = 0;
+                machine.bus.set_asset_pack(Some(pack.clone())).unwrap();
+                machine.bus.frames = frames;
+                machine.bus.clock = clock;
+                machine.bus.write8(unit + 5, JOB);
+                machine.bus.write8(unit + 6, RACE);
+                machine.bus.write8(unit + 7, JOB);
+                machine.bus.write16(ACTOR + 0x34, sheet);
+                machine.bus.vram[0x10000..0x18000].fill(0);
+            }
+            let mut requested_at = None;
+            let mut casting_body = false;
+            let mut uploaded = false;
+            let mut effect = false;
+            // Use the ordinary E476 dual confirmation on the retained E465 preview.
+            for frame in 0..440 {
+                machine.bus.keys = if frame < 8 || (32..40).contains(&frame) { 0x3fe } else { 0x3ff };
+                machine.bus.frame_ready = false;
+                for _ in 0..1_000_000 {
+                    let r = machine.cpu.regs;
+                    if r[15] == POSE && r[0] == ACTOR && r[1] == CAST_REQUEST {
+                        requested_at.get_or_insert(frame);
+                    }
+                    effect |= r[15] == 0x080d_7062 && r[0] == task_entry;
+                    machine.step();
+                    if machine.bus.frame_ready {
+                        break;
+                    }
+                }
+                assert!(machine.bus.frame_ready);
+                let body = machine.bus.read32(ACTOR + 0x44);
+                if requested_at.is_some() && (0x0200_0000..0x0204_0000).contains(&body)
+                    && machine.bus.read16(body + 8) == CAST_BODY_ANIMATION
+                {
+                    casting_body |= machine.bus.read16(body + 6) == sheet;
+                    if named && casting_body {
+                        uploaded |= machine.bus.vram[0x10000..0x18000]
+                            .chunks_exact(32).any(|tile| tile == [0x11; 32]);
+                    }
+                }
+            }
+            assert!(casting_body && effect, "{name} must use sheet {sheet} and reach its original effect");
+            assert_eq!(machine.bus.read16(unit + 0x1c), mp - 3);
+            assert!(!named || uploaded, "{name} must upload the named casting tile");
+            observed.push(requested_at.unwrap());
+        }
+        assert_eq!(observed[0], observed[1], "{name} changed the initial cast pose timing");
+        println!("{name} used named casting sheet {NAMED_SHEET} at frame {} and spent 3 MP", start + observed[1]);
+    }
 }
 
 fn replay_cure_lesson(
@@ -1620,7 +2235,6 @@ fn replay_cure_lesson(
     ability: u32,
     mp_cost: u16,
     name: Option<u16>,
-    named_sheet: Option<u32>,
 ) {
     use gba_core::{Bus, Machine};
 
@@ -1652,19 +2266,10 @@ fn replay_cure_lesson(
     machine.bus.write8(UNIT + 0x40 + u32::from(LESSON), 0x80);
     machine.bus.write16(UNIT + 0x18, 10);
     machine.bus.write16(NEARBY_ALLY + 0x18, 10);
-    let body = machine.bus.read32(ACTOR + 0x44);
-    if let Some(sheet) = named_sheet {
-        machine.bus.write16(ACTOR + 0x34, sheet as u16);
-        machine.bus.vram[0x10000..0x18000].fill(0);
-    }
     let initial_mp = machine.bus.read16(UNIT + 0x1c);
     let mut reads_authored_lesson = false;
     let mut forecasts_cure_on_self = false;
     let mut reads_authored_name = false;
-    let mut named_animation = false;
-    let mut named_tile_uploaded = false;
-    let mut named_requests = Vec::new();
-    let confirmed = std::cell::Cell::new(false);
     let mut play = |machine: &mut Machine, key: u16, frames| {
         machine.bus.keys = 0x3ff ^ key;
         for _ in 0..frames {
@@ -1677,24 +2282,12 @@ fn replay_cure_lesson(
                     r[15] == 0x0813_1820 && r[0] == UNIT && r[1] == UNIT && r[2] == ability;
                 reads_authored_name |= r[15] == 0x0801_6588
                     && name.is_some_and(|name| r[0] == u32::from(name));
-                if confirmed.get() {
-                    if let Some(sheet) = named_sheet {
-                        if r[0] == sheet && r[4] == body {
-                            named_animation = true;
-                            named_requests.push((r[15], r));
-                        }
-                    }
-                }
                 machine.step();
                 if machine.bus.frame_ready {
                     break;
                 }
             }
             assert!(machine.bus.frame_ready);
-            if named_sheet.is_some() {
-                named_tile_uploaded |= machine.bus.vram[0x10000..0x18000]
-                    .chunks_exact(32).any(|tile| tile == [0x11; 32]);
-            }
         }
     };
     for (key, frames) in [
@@ -1712,7 +2305,6 @@ fn replay_cure_lesson(
     assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp);
 
     play(&mut machine, 1, 3);
-    confirmed.set(true);
     play(&mut machine, 0, 180);
     assert!(reads_authored_lesson);
     assert!(forecasts_cure_on_self);
@@ -1721,15 +2313,6 @@ fn replay_cure_lesson(
     assert!(healer_hp > 10 && ally_hp > 10);
     assert_eq!(machine.bus.read16(UNIT + 0x1c), initial_mp - mp_cost);
     assert!(name.is_none() || reads_authored_name, "The original text reader must receive the authored name");
-    if let Some(sheet) = named_sheet {
-        assert_eq!(machine.bus.read16(ACTOR + 0x34), sheet as u16);
-        assert!(named_animation, "Cure must request the named class sprite sheet; named sheet PCs: {:?}",
-            named_requests.iter().take(20).map(|(pc, r)| format!(
-                "{pc:08x} r1={:08x} r2={:08x} r3={:08x} r4={:08x} r5={:08x} r14={:08x}",
-                r[1], r[2], r[3], r[4], r[5], r[14]
-            )).collect::<Vec<_>>());
-        assert!(named_tile_uploaded, "Cure must upload the named class tile");
-    }
     assert_eq!(machine.bus.read8(UNIT + 6), RACE);
     assert_eq!(machine.bus.read8(UNIT + 7), JOB);
     println!("Race {RACE}, job {JOB} cast ability {ability} for {mp_cost} MP through the original Action menu");
@@ -2063,6 +2646,16 @@ fn stock_race_edits_keep_the_expanded_clan_save_layout() {
 #[test]
 #[ignore = "requires an authenticated EUR ROM and dataset"]
 fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
+    replay_fifty_member_race_save(false);
+}
+
+#[test]
+#[ignore = "requires an authenticated EUR ROM and dataset"]
+fn desktop_fifty_member_race_campaign_keeps_authored_action_mastery() {
+    replay_fifty_member_race_save(true);
+}
+
+fn replay_fifty_member_race_save(authored_action: bool) {
     use gba_core::{Bus, Machine, ffta_units::{CLAN_UNITS, SLOT_STRIDE},
         rom_data::clan_fifty_save::CARTRIDGE_BYTES};
     use serde_json::json;
@@ -2082,11 +2675,20 @@ fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
     definition["jobs"]["0117"] = job("0117", "ranger", 2, None)["jobs"]["0117"].clone();
     definition["jobs"]["0117"]["data"]["requires"] = json!({"library:scout":1});
     definition["starter"] = json!({"job":"library:scout","level":4});
-    let library = write_mod(root.path(), "library", "", definition.clone());
-    definition["schema"] = PUBLIC_SCHEMA.into();
-    fs::write(library.join(FILE), definition.to_string()).unwrap();
-    let manifest = library.join("mod.toml");
-    fs::write(&manifest, fs::read_to_string(&manifest).unwrap().replace("api = 19", "api = 20")).unwrap();
+    let library = if authored_action {
+        definition["abilities"] = json!({"0512":{"key":"field-cure","data":{
+            "template":1,"name":"Field Cure","mp_cost":3
+        }}});
+        definition["races"]["0024"]["data"]["ability_links"] = json!({"0001":"library:field-cure"});
+        write_ability_mod(root.path(), "library", "", definition.clone())
+    } else {
+        let path = write_mod(root.path(), "library", "", definition.clone());
+        definition["schema"] = PUBLIC_SCHEMA.into();
+        fs::write(path.join(FILE), definition.to_string()).unwrap();
+        let manifest = path.join("mod.toml");
+        fs::write(&manifest, fs::read_to_string(&manifest).unwrap().replace("api = 19", "api = 20")).unwrap();
+        path
+    };
     let clan = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/mods/clan-expansion-50");
     let rom_path = std::env::var("FFTA_STATE_TEST_ROM").unwrap();
     let rom = fs::read(&rom_path).unwrap();
@@ -2098,7 +2700,7 @@ fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
     ].map(str::to_owned)).unwrap();
     let authored = AssetPack::decode(&fs::read(output).unwrap()).unwrap();
     let mut machine = Machine::new(rom.clone());
-    crate::assets::attach(&mut machine, &[library, clan], Some(Path::new(&dataset_path)), false).unwrap();
+    crate::assets::attach(&mut machine, &[library.clone(), clan.clone()], Some(Path::new(&dataset_path)), false).unwrap();
     let installed = machine.bus.asset_pack().unwrap().clone();
     assert_eq!(authored.id(), installed.id());
     assert_eq!(installed.clan_capacity(), CAPACITY);
@@ -2140,7 +2742,10 @@ fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
     run_campaign_to(&mut machine, 0x0804_af26, 0x0804_afb2);
     assert_eq!(machine.bus.read8(ability), 0x84);
     assert_eq!(race_assets::take_job_unlocks(&mut machine.bus).collect::<Vec<_>>(), [117]);
-    machine.bus.write8(ability, 0);
+    if !authored_action {
+        // Exercise the discovery flag independently of the lesson's mastery.
+        machine.bus.write8(ability, 0);
+    }
     machine.bus.write16(0x0400_0208, 1);
     assert_eq!(call_campaign(&mut machine, 0x0813_f1d0, [1, GAME, 0]), 1);
     let bytes = machine.bus.save_data().unwrap();
@@ -2154,11 +2759,27 @@ fn desktop_fifty_member_race_campaign_keeps_an_earned_class_unlock() {
     let backups = crate::save_backups::Backups::new(&save_path);
     let (bytes, _) = backups.start_game(true, Some(CARTRIDGE_BYTES), active).unwrap();
     let mut reopened = Machine::new(rom);
-    reopened.bus.set_asset_pack(Some(installed.clone())).unwrap();
+    if authored_action {
+        definition["abilities"]["0512"]["data"]["mp_cost"] = 4.into();
+        write_ability_mod(root.path(), "library", "", definition);
+        crate::assets::attach(&mut reopened, &[library, clan], Some(Path::new(&dataset_path)), false).unwrap();
+        let revised = reopened.bus.asset_pack().unwrap();
+        assert_eq!(revised.race_binding(), Some(binding));
+        assert_ne!(revised.id(), installed.id());
+    } else {
+        reopened.bus.set_asset_pack(Some(installed.clone())).unwrap();
+    }
     reopened.bus.load_cartridge_save(&bytes.unwrap()).unwrap();
     boot_campaign(&mut reopened);
     assert_eq!(call_campaign(&mut reopened, 0x0813_f588, [1, GAME, 0]), 1);
-    assert_eq!(reopened.bus.read8(ability), 0);
+    assert_eq!(reopened.bus.read8(ability), if authored_action { 0x84 } else { 0 });
     assert_eq!(reopened.bus.read8(UNIT + 6), 24);
+    if authored_action {
+        let id = u32::from(metadata28::FIRST_AUTHORED_ABILITY_ID);
+        let row = call_campaign(&mut reopened, 0x080d_0ed4, [24, 1, 0]);
+        assert_eq!(u32::from(reopened.bus.read16(row + 4)), id);
+        assert_eq!(call_campaign(&mut reopened, 0x080d_07a4, [id, 2, 0]), 4);
+        println!("Clan Expansion 50 reloaded mastery for ability {id} with the revised MP cost");
+    }
     assert_eq!(call_campaign(&mut reopened, 0x080c_ce98, [key, 0, 0]), 1);
 }

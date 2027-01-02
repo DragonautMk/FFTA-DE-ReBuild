@@ -220,9 +220,9 @@ English-first. [Resume](MEMORY_WORKFLOW.md).
 
 ## Final handover
 
-- Task: CHAR-3-ABILITY-READERS. Extend EUR authored ability lookup.
-- Last verified result: original property getter handles two new IDs and preserves unclaimed IDs.
-- Remaining work: direct readers and one battle replay. Public authoring and Windows are outside this unit.
-- Errors or blockers: keep stock successors and preserve direct readers' register and flag behavior.
-- Next action: guard direct record address calculations and exercise the original action menu.
-- References: CHARACTER_RACE_ID_MAP.md, char3-authored-ability-property-ldp78s86.
+- Task: CHAR-3-AUTHORED-COMBO. Paused by user.
+- Last verified result: 3lnqoxs3 passed support. Local combo roster and editor changes compile.
+- Remaining work: qualify original cast and verify named combo effect.
+- Errors or blockers: current validation was already running when paused. Windows deferred.
+- Next action: upon resume, inspect session 29121 and hsu4e4vp before any rerun.
+- References: CHARACTER_RACE_EXPANSION_TODO.md, char3-authored-combo-hsu4e4vp.

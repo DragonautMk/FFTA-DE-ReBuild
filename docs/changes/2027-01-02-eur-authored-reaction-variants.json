@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-reaction-variants",
+  "title": "Define named reaction variants for added EUR races",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Register authored reaction variants in Mod API 21. Give them separate authored slots while keeping the original reaction ID in the linked lesson and its original effect and description."
+  ],
+  "validation": [
+    "Managed char3-authored-reaction-_crcm_vd compiled all 15 templates, verified a mixed action and reaction profile, rejected an action lesson as a reaction destination, and replayed the same incoming Firaga with stock and authored Damage > MP. Both preserved the target at 300 HP and spent 237 MP. Editor, API, scoped links and authored action regressions passed."
+  ],
+  "limitations": [
+    "All 15 stock reaction templates compile. Damage > MP is the live reaction verified here. The E130 comparison sets target resources equally to avoid clipping. The variants reuse original reaction mechanics and native Windows was outside this unit."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs",
+    "crates/recomp/src/asset_schemas.rs"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

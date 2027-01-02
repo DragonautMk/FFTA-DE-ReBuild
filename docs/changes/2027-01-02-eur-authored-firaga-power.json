@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-firaga-power",
+  "title": "Add Firaga and optional power to authored EUR actions",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Expose Firaga and optional power in Mod API 21 and its editor schema. Keep the original action targeting, effect and default power."
+  ],
+  "validation": [
+    "Managed char3-authored-firaga-qp1xsx62 passed the original Action menu replay, both authored Firaga casts, the White Magic status replay, editor export and both Cure regressions. Stock and authored power 50 dealt 237 damage. Authored power 20 dealt 86 damage at the same configured 12 MP. Changing power preserved campaign binding."
+  ],
+  "limitations": [
+    "All compared copies set Stin to 300 HP to avoid clipping. Other offensive templates, other ability kinds and Windows remain outside this unit."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/asset_schemas.rs"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

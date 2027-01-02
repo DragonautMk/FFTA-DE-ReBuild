@@ -200,7 +200,7 @@ fn new_character_schema(source: &[u8]) -> Value {
 }
 
 fn new_race_schema(jobs: &[u8]) -> Value {
-    use gba_core::rom_data::{conditional_descriptor_banks, items, metadata52, race_assets};
+    use gba_core::rom_data::{conditional_descriptor_banks, items, metadata28, metadata52, race_assets};
     let integer = |min, max| json!({"type": "integer", "minimum": min, "maximum": max});
     let stock_race = integer(1, 5);
     let max_lesson = *conditional_descriptor_banks::BANK_COUNTS[..5].iter().max().unwrap() - 1;
@@ -236,13 +236,67 @@ fn new_race_schema(jobs: &[u8]) -> Value {
     });
     let slot_keys = |range: std::ops::RangeInclusive<usize>| range.map(|id| format!("{id:04}")).collect();
     let race_edits = definition(slot_keys(1..=5), &race_fields, &[]);
+    let qualified = json!({"$ref": "#/definitions/qualified"});
+    race_fields["ability_links"] = rows(qualified.clone());
     race_fields["template"] = stock_race;
     let race_fields = definition(
         slot_keys(usize::from(race_assets::FIRST_ADDED_RACE)..=usize::from(race_assets::LAST_ADDED_RACE)),
         &race_fields,
         &["template"],
     );
-    let qualified = json!({"$ref": "#/definitions/qualified"});
+    let templates: Vec<_> = crate::mods::ACTION_TEMPLATES.iter()
+        .map(|template| json!({"const": template.id, "title": template.name}))
+        .collect();
+    let mut ability_fields = definition(
+        slot_keys(usize::from(metadata28::FIRST_AUTHORED_ABILITY_ID)..=usize::from(crate::mods::LAST_AUTHORED_ABILITY_ID)),
+        &json!({
+            "kind": {"enum": ["action", "reaction", "support", "combo"]},
+            "template": {"type": "integer"},
+            "name": {"type": "string", "minLength": 1},
+            "mp_cost": {"anyOf": [integer(0, 99), {"type": "null"}]},
+            "power": {"anyOf": [integer(0, 255), {"type": "null"}]}
+        }),
+        &["template", "name"],
+    );
+    let reactions = crate::mods::STOCK_REACTION_IDS;
+    let combos = crate::mods::STOCK_COMBO_IDS;
+    ability_fields["additionalProperties"]["properties"]["data"]["oneOf"] = json!([
+        {
+            "required": ["mp_cost"],
+            "properties": {
+                "kind": {"const": "action"},
+                "template": {"oneOf": templates},
+                "mp_cost": integer(0, 99)
+            }
+        },
+        {
+            "required": ["kind"],
+            "properties": {
+                "kind": {"const": "reaction"},
+                "template": integer(usize::from(*reactions.start()), usize::from(*reactions.end())),
+                "mp_cost": {"type": "null"},
+                "power": {"type": "null"}
+            }
+        },
+        {
+            "required": ["kind"],
+            "properties": {
+                "kind": {"const": "support"},
+                "template": {"enum": crate::mods::STOCK_SUPPORT_IDS},
+                "mp_cost": {"type": "null"},
+                "power": {"type": "null"}
+            }
+        },
+        {
+            "required": ["kind"],
+            "properties": {
+                "kind": {"const": "combo"},
+                "template": integer(usize::from(*combos.start()), usize::from(*combos.end())),
+                "mp_cost": {"type": "null"},
+                "power": {"type": "null"}
+            }
+        }
+    ]);
     let optional = |field: Value| json!({"anyOf": [field, {"type": "null"}]});
     let job_fields = definition(slot_keys(metadata52::RECORD_COUNT..=127), &json!({
         "race": qualified,
@@ -286,12 +340,14 @@ fn new_race_schema(jobs: &[u8]) -> Value {
         "properties": {
             "schema": {"const": crate::mods::RACE_SCHEMA},
             "races": race_fields,
+            "abilities": ability_fields,
             "race_edits": race_edits,
             "jobs": job_fields,
             "starter": optional(starter),
             "recruit": optional(recruit)
         },
         "anyOf": [
+            {"required": ["abilities"], "properties": {"abilities": {"minProperties": 1}}},
             {"required": ["races"], "properties": {"races": {"minProperties": 1}}},
             {"required": ["race_edits"], "properties": {"race_edits": {"minProperties": 1}}},
             {"required": ["jobs"], "properties": {"jobs": {"minProperties": 1}}},
@@ -401,7 +457,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires an authenticated EUR dataset"]
-    fn exports_api_20_race_editor_schema() {
+    fn exports_race_and_ability_editor_schema() {
         let dataset = std::env::var("FFTA_CHARACTER_DATASET").unwrap();
         let folder = tempfile::tempdir().unwrap();
         super::assets::cmd(&[
@@ -418,6 +474,33 @@ mod tests {
         let schema: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(schema["properties"]["schema"]["const"], crate::mods::RACE_SCHEMA);
         assert_eq!(schema["properties"]["races"]["propertyNames"]["enum"], json!(["0024", "0025"]));
+        assert_eq!(schema["properties"]["abilities"]["propertyNames"]["enum"][0], "0512");
+        let variants = &schema["properties"]["abilities"]["additionalProperties"]["properties"]["data"]["oneOf"];
+        assert_eq!(
+            variants[0]["properties"]["template"]["oneOf"],
+            json!([
+                {"const": 1, "title": "Cure"},
+                {"const": 8, "title": "Shell"},
+                {"const": 9, "title": "Protect"},
+                {"const": 25, "title": "Firaga"}
+            ])
+        );
+        assert_eq!(variants[1]["properties"]["kind"]["const"], "reaction");
+        assert_eq!(variants[2]["properties"]["kind"]["const"], "support");
+        assert_eq!(variants[2]["properties"]["template"]["enum"], json!(crate::mods::STOCK_SUPPORT_IDS));
+        assert_eq!(variants[3]["properties"]["kind"]["const"], "combo");
+        assert_eq!(variants[3]["properties"]["template"], json!({
+            "type": "integer", "minimum": 1, "maximum": 33
+        }));
+        assert_eq!(variants[1]["properties"]["template"], json!({
+            "type": "integer", "minimum": 1, "maximum": 15
+        }));
+        assert_eq!(
+            schema["properties"]["races"]["additionalProperties"]["properties"]["data"]
+                ["properties"]["ability_links"]["additionalProperties"]["$ref"],
+            "#/definitions/qualified"
+        );
+
         if let Some(work) = std::env::var_os("FFTA_VALIDATION_WORK") {
             std::fs::write(Path::new(&work).join("new_races-schema.json"), bytes).unwrap();
         }

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-support-variants",
+  "title": "Define named support abilities for added EUR races",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR desktop"
+  ],
+  "changes": [
+    "Register the 14 playable stock support templates in Mod API 21. Link names and mastery costs to matching support lessons while keeping their original behavior."
+  ],
+  "validation": [
+    "Managed char3-authored-support-3lnqoxs3 compiled all support templates. The original support lookup and E464 casting replay confirmed stock Half MP and the named variant each reduced authored Shell from 14 MP to 7 MP. Protect, both Cure replays and editor schema passed."
+  ],
+  "limitations": [
+    "Half MP is the support template verified in live play. Combo abilities and native Windows remain outside this unit."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs",
+    "crates/recomp/src/asset_schemas.rs",
+    "crates/recomp/src/mod_info.rs",
+    "crates/recomp/src/mods.rs"
+  ],
+  "references": [
+    "docs/modding.md",
+    "docs/rom_data_gameplay.md"
+  ]
+}

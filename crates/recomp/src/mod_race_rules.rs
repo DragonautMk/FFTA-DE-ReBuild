@@ -9,7 +9,7 @@ use crate::mod_versions::check_id;
 use gba_core::{
     asset_pack::{self, AssetPack, Extension, ModAssetOwner, Segment},
     ffta_rom,
-    rom_data::{ability_assets::encode_ap_cost, clan_save_assets::NEXT_CLAN_CAPACITY, conditional_descriptor_banks, job_requirement_assets, metadata52, race_assets, recruit_assets, text_assets},
+    rom_data::{ability_assets::encode_ap_cost, clan_save_assets::NEXT_CLAN_CAPACITY, conditional_descriptor_banks, job_requirement_assets, metadata28, metadata52, race_assets, recruit_assets, text_assets},
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,40 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) const FILE: &str = "data/new_races.json";
 const SCHEMA: &str = "ffta-new-races-probe-1";
 pub(crate) const PUBLIC_SCHEMA: &str = "ffta-new-races-1";
+const LAST_AUTHORED_ACTION_ID: u16 = 527;
+const FIRST_AUTHORED_REACTION_ID: u16 = 528;
+const LAST_AUTHORED_REACTION_ID: u16 = 543;
+const FIRST_AUTHORED_SUPPORT_ID: u16 = 544;
+const LAST_AUTHORED_SUPPORT_ID: u16 = 559;
+const FIRST_AUTHORED_COMBO_ID: u16 = 560;
+pub(crate) const LAST_AUTHORED_ABILITY_ID: u16 = 592;
+pub(crate) const STOCK_COMBO_IDS: std::ops::RangeInclusive<u16> = 1..=33;
+pub(crate) const STOCK_SUPPORT_IDS: [u16; 14] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15];
+pub(crate) const STOCK_REACTION_IDS: std::ops::RangeInclusive<u16> = 1..=15;
+
+pub(crate) struct ActionTemplate {
+    pub id: u16,
+    pub name: &'static str,
+    race: u8,
+    lesson: u8,
+}
+
+pub(crate) const ACTION_TEMPLATES: [ActionTemplate; 4] = [
+    ActionTemplate { id: 1, name: "Cure", race: 1, lesson: 58 },
+    ActionTemplate { id: 8, name: "Shell", race: 4, lesson: 40 },
+    ActionTemplate { id: 9, name: "Protect", race: 4, lesson: 41 },
+    ActionTemplate { id: 25, name: "Firaga", race: 5, lesson: 68 },
+];
+
+fn action_template(id: u16) -> Result<&'static ActionTemplate, String> {
+    ACTION_TEMPLATES.iter().find(|template| template.id == id).ok_or_else(|| {
+        let options: Vec<_> = ACTION_TEMPLATES.iter().map(|template| {
+            format!("{} ({})", template.name, template.id)
+        }).collect();
+        format!("choose a stock action template: {}", options.join(", "))
+    })
+}
+
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +62,8 @@ struct File {
     jobs: BTreeMap<String, Definition<Job>>,
     #[serde(default)]
     race_edits: BTreeMap<String, Definition<RaceEdit>>,
+    #[serde(default)]
+    abilities: BTreeMap<String, Definition<Ability>>,
     starter: Option<Starter>,
     recruit: Option<Recruit>,
 }
@@ -39,10 +75,48 @@ fn read_definition(bytes: &[u8], manifest: &Manifest, allow_probe: bool) -> Resu
     } else if file.schema != SCHEMA || !allow_probe {
         return Err(format!("Expected {PUBLIC_SCHEMA}"));
     }
-    if file.races.is_empty() && file.jobs.is_empty() && file.race_edits.is_empty()
+    if !file.abilities.is_empty() || file.races.values().any(|race| !race.data.ability_links.is_empty()) {
+        namespace_contract(manifest, "authored-ability").map_err(|errors| errors.join("\n"))?;
+    }
+    if file.abilities.is_empty() && file.races.is_empty() && file.jobs.is_empty() && file.race_edits.is_empty()
         && file.starter.is_none() && file.recruit.is_none()
     {
-        return Err("Supply a race, job, race edit, starter or recruit definition".into());
+        return Err("Supply a race, job, ability, race edit, starter or recruit definition".into());
+    }
+    for (key, entry) in &file.abilities {
+        let data = &entry.data;
+        let error = |message: &str| format!("ability {key}: {message}");
+        let slots = match data.kind {
+            AbilityKind::Action => {
+                action_template(data.template).map_err(|message| error(&message))?;
+                if !data.mp_cost.is_some_and(|cost| cost <= 99) {
+                    return Err(error("supply an MP cost from 0 to 99 for an action"));
+                }
+                metadata28::FIRST_AUTHORED_ABILITY_ID..=LAST_AUTHORED_ACTION_ID
+            }
+            AbilityKind::Reaction => {
+                if !STOCK_REACTION_IDS.contains(&data.template) {
+                    return Err(error("choose a stock reaction ID from 1 to 15 as the template"));
+                }
+                FIRST_AUTHORED_REACTION_ID..=LAST_AUTHORED_REACTION_ID
+            }
+            AbilityKind::Support => {
+                if !STOCK_SUPPORT_IDS.contains(&data.template) {
+                    return Err(error("choose stock support ID 1 through 13 or 15 as the template"));
+                }
+                FIRST_AUTHORED_SUPPORT_ID..=LAST_AUTHORED_SUPPORT_ID
+            }
+            AbilityKind::Combo => {
+                if !STOCK_COMBO_IDS.contains(&data.template) {
+                    return Err(error("choose a stock combo ID from 1 to 33 as the template"));
+                }
+                FIRST_AUTHORED_COMBO_ID..=LAST_AUTHORED_ABILITY_ID
+            }
+        };
+        if data.kind != AbilityKind::Action && (data.mp_cost.is_some() || data.power.is_some()) {
+            return Err(error("only action abilities take MP cost or power"));
+        }
+        id(key, slots, "ability")?;
     }
     Ok(file)
 }
@@ -90,6 +164,49 @@ struct Race {
     ability_ap: BTreeMap<String, u32>,
     #[serde(default)]
     ability_assignments: BTreeMap<String, LessonSource>,
+    #[serde(default)]
+    ability_links: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AbilityKind {
+    #[default]
+    Action,
+    Reaction,
+    Support,
+    Combo,
+}
+
+impl AbilityKind {
+    fn lesson_kind(self) -> u8 {
+        match self {
+            Self::Action => 1,
+            Self::Reaction => 2,
+            Self::Support => 3,
+            Self::Combo => 5,
+        }
+    }
+
+    fn destination(self) -> &'static str {
+        match self {
+            Self::Action => "an action lesson",
+            Self::Reaction => "a reaction lesson",
+            Self::Support => "a support lesson",
+            Self::Combo => "a combo lesson",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ability {
+    #[serde(default)]
+    kind: AbilityKind,
+    template: u16,
+    name: String,
+    mp_cost: Option<u8>,
+    power: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -235,10 +352,10 @@ struct Claim<T> {
     data: T,
 }
 
-fn claim<T>(
-    claims: &mut BTreeMap<u8, Claim<T>>,
+fn claim<T, I: Copy + Ord + std::fmt::Display>(
+    claims: &mut BTreeMap<I, Claim<T>>,
     manifest: &Manifest,
-    id: u8,
+    id: I,
     definition: Definition<T>,
     kind: &str,
 ) -> Result<Option<T>, String> {
@@ -285,8 +402,12 @@ fn claim<T>(
     Ok(previous.map(|claim| claim.data))
 }
 
-fn id(key: &str, range: std::ops::RangeInclusive<u8>, kind: &str) -> Result<u8, String> {
-    key.parse::<u8>()
+fn id<I: Copy + PartialOrd + std::fmt::Display + std::str::FromStr>(
+    key: &str,
+    range: std::ops::RangeInclusive<I>,
+    kind: &str,
+) -> Result<I, String> {
+    key.parse::<I>()
         .ok()
         .filter(|id| range.contains(id) && format!("{id:04}") == key)
         .ok_or_else(|| {
@@ -301,6 +422,8 @@ fn id(key: &str, range: std::ops::RangeInclusive<u8>, kind: &str) -> Result<u8, 
 struct Profile {
     shared_edits: bool,
     races: BTreeMap<u8, Claim<Race>>,
+    abilities: BTreeMap<u16, Claim<Ability>>,
+    ability_links: BTreeMap<(u8, u8), u16>,
     race_edits: BTreeMap<u8, Claim<RaceEdit>>,
     art: FolderEdits,
     job_races: BTreeMap<u8, u8>,
@@ -400,6 +523,8 @@ impl Profile {
         let first_job = metadata52::RECORD_COUNT as u8;
         let mut races = BTreeMap::new();
         let mut race_edits = BTreeMap::new();
+        let mut abilities = BTreeMap::new();
+        let mut race_scopes = BTreeMap::new();
         let mut jobs = BTreeMap::new();
         let mut job_races = BTreeMap::new();
         let mut scopes = BTreeMap::new();
@@ -434,9 +559,18 @@ impl Profile {
                     races: new_races,
                     jobs: new_jobs,
                     race_edits: new_edits,
+                    abilities: new_abilities,
                     starter: new_starter,
                     recruit: new_recruit,
                 } = read_definition(bytes, &layer.manifest, true)?;
+                for (key, entry) in new_abilities {
+                    let slot = id(&key, metadata28::FIRST_AUTHORED_ABILITY_ID..=LAST_AUTHORED_ABILITY_ID, "ability")?;
+                    let name = &entry.data.name;
+                    if name.trim().is_empty() || name.contains(['{', '}']) || name.chars().any(char::is_control) {
+                        return Err(format!("ability {slot:04}: name must be nonempty plain text"));
+                    }
+                    claim(&mut abilities, &layer.manifest, slot, entry, "ability")?;
+                }
                 for (key, entry) in new_races {
                     let slot = id(&key, race_id..=race_assets::LAST_ADDED_RACE, "race")?;
                     let template = entry.data.template;
@@ -451,6 +585,7 @@ impl Profile {
                             return Err(format!("race {slot:04}: an override must preserve the template ability bank"));
                         }
                     }
+                    race_scopes.insert(slot, at);
                 }
                 for (key, entry) in new_edits {
                     let slot = id(&key, 1..=5, "stock race edit")?;
@@ -507,6 +642,9 @@ impl Profile {
             };
             resolve_layer().map_err(|error| format!("{} {FILE}: {error}", layer.title()))?;
         }
+        if races.is_empty() && !abilities.is_empty() {
+            return Err(format!("{FILE}: authored abilities require a selected added race"));
+        }
         if races.is_empty() && race_edits.is_empty() {
             return Err(format!("{FILE}: the selected mods must define or edit a race"));
         }
@@ -518,6 +656,29 @@ impl Profile {
                 layer.manifest.clan_capacity.is_some_and(|capacity| capacity != NEXT_CLAN_CAPACITY)
             }) {
                 return Err(format!("{}: added race IDs support the stock clan or Clan Expansion 50", layer.title()));
+            }
+        }
+        let actions = abilities.range(..=LAST_AUTHORED_ACTION_ID);
+        let first = metadata28::FIRST_AUTHORED_ABILITY_ID;
+        if !actions.clone().map(|(&slot, _)| slot).eq(first..first + actions.count() as u16) {
+            return Err(format!("{FILE}: authored action IDs must be contiguous starting at 0512"));
+        }
+        let mut ability_links = BTreeMap::new();
+        for (&race, entry) in &races {
+            let at = race_scopes[&race];
+            let mut allowed = dependency_layers(mods, at);
+            allowed.insert(at);
+            let max_row = conditional_descriptor_banks::BANK_COUNTS[usize::from(entry.data.template - 1)] - 1;
+            for (key, reference) in &entry.data.ability_links {
+                let row = id(key, 1..=max_row as u8, "ability row")?;
+                if entry.data.ability_assignments.contains_key(key) {
+                    return Err(format!("{FILE} race {race:04} row {row:04}: choose either a stock assignment or an authored link"));
+                }
+                let (&slot, _) = abilities.iter().find(|(_, candidate)| {
+                    *reference == format!("{}:{}", candidate.owner.mod_id, candidate.owner.key)
+                        && allowed.iter().any(|&index| mods.layers[index].manifest.id == candidate.owner.mod_id)
+                }).ok_or_else(|| format!("{FILE} race {race:04} row {row:04}: ability {reference:?} needs a selected definition from this mod or a required mod"))?;
+                ability_links.insert((race, row), slot);
             }
         }
         let mut requirements = BTreeMap::new();
@@ -593,6 +754,8 @@ impl Profile {
         Ok(Self {
             shared_edits,
             races,
+            abilities,
+            ability_links,
             race_edits,
             art: load_job_art(mods, &contents, &scopes, &jobs)?,
             job_races,
@@ -610,6 +773,9 @@ impl Profile {
                 .iter()
                 .map(|(&slot, job)| (slot, (job.owner.clone(), self.job_races[&slot])))
                 .collect(),
+        )?.with_ability_bindings(
+            self.abilities.iter().map(|(&slot, entry)| (slot, entry.owner.clone())).collect(),
+            self.ability_links.clone(),
         )
     }
 
@@ -618,19 +784,19 @@ impl Profile {
         self.build_with_dataset(rom, None)
     }
 
-    fn build_job_names(
+    fn build_names(
         &self,
         dataset: Option<&Dataset>,
         extension: &mut Extension,
         segments: &mut Vec<Segment>,
-    ) -> Result<BTreeMap<u8, u16>, String> {
+    ) -> Result<BTreeMap<u16, u16>, String> {
         let named = self.jobs.iter().filter_map(|(&slot, job)| {
-            job.data.name.as_ref().map(|name| (slot, name))
-        });
+            job.data.name.as_ref().map(|name| (u16::from(slot), name))
+        }).chain(self.abilities.iter().map(|(&slot, entry)| (slot, &entry.data.name)));
         if named.clone().next().is_none() {
             return Ok(BTreeMap::new());
         }
-        let dataset = dataset.ok_or("Added class names require --dataset with an authenticated EUR dataset")?;
+        let dataset = dataset.ok_or("Added class and ability names require --dataset with an authenticated EUR dataset")?;
         if assets::hex(&dataset.rom_sha256) != ffta_rom::EUROPE_SHA256 {
             return Err("The EUR race pack and names dataset must use the same ROM".into());
         }
@@ -650,7 +816,7 @@ impl Profile {
         let more = [(table, lines.len())].into();
         let edits = [((table, 0), lines)].into();
         segments.extend(sources.build_more(&edits, &more, &[], &Default::default(), extension)
-            .map_err(|errors| format!("{FILE} class names: {}", errors.join("\n")))?);
+            .map_err(|errors| format!("{FILE} names: {}", errors.join("\n")))?);
         Ok(ids)
     }
 
@@ -695,7 +861,39 @@ impl Profile {
         }
 
         let owners = self.owners()?;
-        let names = self.build_job_names(dataset, extension, segments)?;
+        let names = self.build_names(dataset, extension, segments)?;
+        let mut authored_lessons = BTreeMap::new();
+        let actions = self.abilities.range(..=LAST_AUTHORED_ACTION_ID);
+        if actions.clone().next().is_some() {
+            let original = metadata28::Catalog::from_rom(rom)?.decoded;
+            let mut authored = Vec::new();
+            for (&slot, entry) in actions {
+                let template = action_template(entry.data.template)?;
+                let source = &original.records[usize::from(template.id)];
+                let lesson = banks.select(template.race, template.lesson)
+                    .filter(|lesson| lesson.kind == 1 && lesson.field4 == template.id && lesson.field0 == source.field00)
+                    .ok_or_else(|| format!("Unexpected stock {} lesson in the EUR race bank", template.name))?;
+                let mut record = source.clone();
+                record.index = slot;
+                record.field00 = names[&slot];
+                record.fields04_0b[0] = entry.data.mp_cost.ok_or("Missing authored action MP cost")?;
+                if let Some(power) = entry.data.power {
+                    record.fields04_0b[7] = power;
+                }
+                authored.push(record);
+                authored_lessons.insert(slot, (slot, lesson.field2));
+            }
+            segments.extend(metadata28::build_authored_ability_probe(rom, &authored, extension)?);
+        }
+        for (&slot, entry) in self.abilities.range(FIRST_AUTHORED_REACTION_ID..) {
+            let template = entry.data.template;
+            let kind = entry.data.kind;
+            let donor = banks.banks[..5].iter().flat_map(|bank| &bank.records)
+                .find(|lesson| lesson.kind == kind.lesson_kind() && lesson.field4 == template)
+                .ok_or_else(|| format!("Template {template} needs {} in a playable EUR race bank", kind.destination()))?;
+            // The authored ID owns the lesson. The guest uses the stock template ID.
+            authored_lessons.insert(slot, (template, donor.field2));
+        }
         let graphics = if self.art.new_sprite_sheets.is_empty() && self.art.new_portraits.is_empty() {
             assets::RaceArt::default()
         } else {
@@ -735,6 +933,17 @@ impl Profile {
             )? {
                 rows[usize::from(row)] = lesson;
             }
+            for (&(_, row), &slot) in self.ability_links.range((id, 0)..=(id, u8::MAX)) {
+                let lesson = &mut rows[usize::from(row)];
+                let (guest_id, description) = authored_lessons[&slot];
+                let kind = self.abilities[&slot].data.kind;
+                if lesson.kind != kind.lesson_kind() {
+                    return Err(format!("{FILE} race {id:04} row {row:04}: this authored ability requires {}", kind.destination()));
+                }
+                lesson.field0 = names[&slot];
+                lesson.field2 = description;
+                lesson.field4 = guest_id;
+            }
             added_banks.insert(id, rows);
         }
         let rows = added_banks.iter().map(|(&id, rows)| (id, rows.as_slice())).collect::<BTreeMap<_, _>>();
@@ -746,7 +955,7 @@ impl Profile {
                 .filter(|record| record.routing == 0 && record.bytes_00_04[4] == template_race && record.bytes_06_1f[0] == 1)
                 .ok_or_else(|| format!("{FILE} job {slot:04}: template {} must be a direct playable job of stock race {}", job.template, template_race))?;
             let mut row = source.clone();
-            if let Some(name) = names.get(&slot) {
+            if let Some(name) = names.get(&u16::from(slot)) {
                 row.bytes_00_04[..2].copy_from_slice(&name.to_le_bytes());
             }
             row.bytes_00_04[2] = slot - metadata52::RECORD_COUNT as u8 + 1;
@@ -887,6 +1096,7 @@ pub(crate) fn compile_for_play(
     let profile = Profile::resolve_profile(mods, true)?;
     let needs_dataset = profile.shared_edits || !profile.art.new_sprite_sheets.is_empty()
         || !profile.art.new_portraits.is_empty()
+        || !profile.abilities.is_empty()
         || profile.jobs.values().any(|entry| entry.data.name.is_some());
     let dataset = if needs_dataset {
         Some(match dataset {

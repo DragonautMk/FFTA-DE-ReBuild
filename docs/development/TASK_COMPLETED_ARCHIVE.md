@@ -32882,3 +32882,57 @@ The MinGW test under Wine reads distinct API 19 sprites 256 and 257 through the 
 - Outcome: the original EUR property dispatch reads two authored ability IDs and preserves unclaimed index behavior. The remaining direct table references are mapped.
 - Evidence: char3-authored-ability-property-ldp78s86 PASS. [Change record](../changes/2027-01-02-eur-authored-ability-property-getter.json).
 - Scope: controlled getter. Authoring, lessons, direct readers and execution remain under CHAR-3.
+
+## CHAR-3-ABILITY-READERS
+
+- Outcome: completed controlled EUR reader and named action validation.
+- Evidence: `char3-authored-ability-direct-eafwh43u` and `char3-authored-ability-named-action-mu0guqsb` passed. The original action menu displayed and cast ID 0512 for 3 MP, with stock Cure still costing 6 MP.
+- Scope: public ability declarations and native Windows remain outside this unit.
+
+## CHAR-3-ABILITY-AUTHORING
+
+- Outcome: completed the first public authored action template and added-race lesson links.
+- Evidence: `char3-ability-authoring-u9f2owbb` passed the API 21 Action replay, campaign-binding changes, dependency checks, editor export, API 20 compatibility and existing API 20 Clan Expansion 50 save round trip.
+- Scope: additional templates, authored-action mastery through a 50-member save, named casting animation and Windows remain outside this acceptance.
+
+## CHAR-3-ABILITY-FIFTY-SAVE
+
+- Outcome: completed authored action mastery and campaign-binding validation in Clan Expansion 50.
+- Evidence: `char3-ability-fifty-save-4uk_5yfn` passed API 20 class-unlock preservation and API 21 Flash reopen with earned mastery, action 0512 and an updated MP cost.
+- Scope: Linux EUR campaign checkpoint. The original action-menu replay used the stock-size transport.
+
+## CHAR-3-CAST-POSE-STOCK
+
+- Outcome: qualified both original EUR Wanda previews as caster-pose fixtures.
+- Evidence: `char3-stock-wanda-pose-smsklhjb` passed. Each cast calls 0809ACF8 with Wanda's actor and animation 0x3C. The live body selects animation 0x3D and a new sequence, and spends 3 MP.
+- Scope: original ROM with ordinary input on Linux. First diagnostic vukhygtj found the pose request but measured an unrelated pointer as unit MP.
+
+## CHAR-3-CAST-POSE
+
+- Outcome: completed named caster pose and OBJ tile validation for two original EUR actions.
+- Evidence: `char3-named-wanda-pose-bao0d6ks` passed Shell and Protect, compared request timing with stock, and retained both Cure gameplay regressions.
+- Scope: confirmed original previews on Linux using the existing deployed actor. Authored Shell and Protect templates remain separate work.
+
+## CHAR-3-AUTHORED-WHITE-MAGIC
+
+- Outcome: completed authored Shell and Protect templates for additional races.
+- Evidence: `char3-authored-white-magic-uetlrx9h` passed the original selection, forecast, effect dispatch, live status duration and configured costs for IDs 0512 and 0513. Editor export and both Cure regressions passed.
+- Scope: Linux EUR white magic. Offensive templates and other ability kinds remain open.
+
+## CHAR-3-AUTHORED-FIRAGA
+
+- Outcome: completed authored Firaga template and optional action power.
+- Evidence: `char3-authored-firaga-qp1xsx62` verifies stock and authored power 50 at 237 damage, authored power 20 at 86 damage, original effect dispatch and unchanged campaign binding across power edits. White magic and schema regressions passed.
+- Scope: Linux EUR; target HP set to 300 in all comparison copies. Other offensive templates and ability kinds remain open.
+
+## CHAR-3-AUTHORED-REACTIONS
+
+- Outcome: completed named templates for the 15 stock reactions, added-race links and mixed action/reaction compilation.
+- Evidence: `char3-authored-reaction-_crcm_vd` passed the E130 Firaga hit with stock and authored Damage > MP. Both retained 300 HP and spent 237 MP. Wrong lesson kind refused and existing action tests passed.
+- Scope: original reaction mechanics preserved. Damage > MP is verified in live play on Linux EUR.
+
+## CHAR-3-AUTHORED-SUPPORT
+
+- Outcome: completed named variants for the 14 playable stock support IDs.
+- Evidence: `char3-authored-support-3lnqoxs3` passed the E464 replay. Stock and authored Half MP each spent 7 MP on a 14 MP authored Shell. Unassisted Shell spent 14 MP. Editor export and Cure replay passed.
+- Scope: Half MP live on Linux EUR. Other support effects compile; combos remain open.

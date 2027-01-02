@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-added-class-named-casting",
+  "title": "Verify named casting poses for added EUR classes",
+  "kind": "changed",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Give the named test sheet a casting action and replay Shell and Protect from the original E465 previews. Keep Cure focused on lesson lookup, healing and MP."
+  ],
+  "validation": [
+    "Managed char3-named-wanda-pose-bao0d6ks passed both original preview confirmations with named sheet 248 and the corresponding OBJ tile upload. The stock and added-class pose request timing matched, and both effects spent three MP. Assigned and authored Cure also passed the original Action menu replay at six and three MP respectively."
+  ],
+  "limitations": [
+    "The replay substitutes the added class and its cached custom sprite after deployment. Shell and Protect are original actions in this replay. Native Windows was outside this unit."
+  ],
+  "files": [
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/rom_data_gameplay.md",
+    "docs/modding.md"
+  ]
+}

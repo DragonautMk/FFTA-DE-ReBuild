@@ -7144,6 +7144,38 @@ nearby ally and deducts the MP cost. In this Action checkpoint the caster's
 body task advances the existing sequence while Cure resolves. The replay
 does not establish a new named casting pose.
 
+The E465 Shell and Protect previews provide a separate casting-pose
+checkpoint. Both call `0809ACF8` with animation request `0x3C` on
+the caster's actor, and its body switches to animation `0x3D`. The
+added-class replay keeps those original action contexts, substitutes the
+class and its cached custom sheet on the deployed actor, and confirms with
+the same controller inputs. The named sheet supplies the casting animation
+and uploads its tile. Both actions still reach their original effect and
+spend three MP.
+
+A separate API 21 replay starts from the E464 Action checkpoint before
+the class command opens. The added class exposes Shell and Protect
+variants through its two learned lessons. The original menu resolves
+their authored names and IDs, the forecast uses those IDs, and the
+original tasks apply Shell and Protect for three turns. Wanda's Half MP
+reduces the configured costs in battle.
+
+The original EUR support lookup at `080D0F60` uses the lesson index in
+unit byte `+0x3B`. Its race-bank read returns the low byte of the
+lesson's ability field. A named support variant keeps the stock ID
+there and uses its own lesson name. In the E464 replay, both the stock
+Half MP lesson and a named variant assigned to another support lesson
+halve the same authored Shell cost from 14 MP to 7 MP.
+
+
+The E130 Montblanc checkpoint provides an offensive replay before
+the Black Magic menu opens. The control casts Firaga and the added
+class casts the authored equivalent at Stin. Stin starts with 300 HP
+in both comparisons so the hit can be measured without a knockout
+clamping the result. The original power of 50 yields the same damage
+for both IDs. Setting the authored power to 20 reduces the damage,
+while the original Fire damage routine and targeting still run.
+
 Starter and recruit loadouts share the original descriptor layout. Five item
 IDs occupy offsets `0x08..0x11`. The learned lesson bitmap starts at
 `0x14`, with zero-based bit index equal to the one-based lesson row minus
@@ -10413,6 +10445,14 @@ does not check the row kind. The 74 kind-2 entries in the projected
 lists resolve to 15 reaction IDs. For example, human row 114, nu mou
 row 81 and moogle row 64 all give reaction 13 and English menu entry
 179 (`Damage > MP`).
+
+An authored reaction variant replaces the lesson's name and uses the
+chosen stock reaction ID in that same descriptor. The authored mod slot
+binds the definition to the campaign. The `Damage > MP` replay compares
+an equipped stock lesson with an authored variant in a different
+added-race lesson. Both reach the same original reaction dispatch on
+Stin's incoming Firaga and spend the same MP while preserving his HP.
+
 
 For a nonzero reaction ID and nonzero HP, `0813232C` calls `08137754`
 on the [status bytes](#status-flags-and-their-accessors-eur) at unit

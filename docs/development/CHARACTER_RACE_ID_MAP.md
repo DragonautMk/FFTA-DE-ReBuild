@@ -43,7 +43,7 @@ extension contract, not evidence that the original ROM has two stock races.
 
 The EUR property getter at `080D07A4` uses a 16-bit ability ID and an 8-bit
 selector. This ID is separate from the race-bank lesson row used by mastery.
-The prototype serves a contiguous set of authored IDs starting at decimal
+The ability reader extension serves a contiguous set of authored IDs starting at decimal
 `0512`, leaving raw successor indices after the 347 stock records available
 to the original code. The original property switch reads the authored record
 for an assigned ID and retains the original table address for other IDs.
@@ -64,8 +64,10 @@ the table base at `0C67DC` for a second ability ID and resolves it separately.
 The controlled prefix tests compare the original register and flag state
 after each direct address calculation for unassigned IDs. For authored
 IDs each prefix changes the resulting record address while preserving the
-other registers. The authoring compiler must still resolve scoped references
-from race lessons to these ability IDs.
+other registers. An original-action-menu replay exercised the Cure effect with
+one authored ID. The mod schema exposes a bounded range for Cure variants
+and resolves action lesson links through the selected dependency graph.
+See [Create actions for added races](../modding.md#create-actions-for-added-races).
 
 ## Physical stock job rows
 

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "slug": "eur-authored-ability-direct-readers",
+  "title": "Exercise authored EUR ability IDs in the original action menu",
+  "kind": "added",
+  "platforms": [
+    "Linux EUR guest interpreter"
+  ],
+  "changes": [
+    "Redirect the exact EUR direct ability record readers for claimed IDs and preserve the original lookup elsewhere."
+  ],
+  "validation": [
+    "Managed char3-authored-ability-direct-eafwh43u and char3-authored-ability-named-action-mu0guqsb passed."
+  ],
+  "limitations": [
+    "Controlled pack only. Public declarations and native Windows were outside this unit."
+  ],
+  "files": [
+    "crates/gba-core/src/rom_data/metadata28.rs",
+    "crates/gba-core/src/rom_data/metadata28/tests.rs",
+    "crates/gba-core/src/asset_pack.rs",
+    "crates/recomp/src/mod_race_rules_tests.rs"
+  ],
+  "references": [
+    "docs/development/CHARACTER_RACE_ID_MAP.md"
+  ]
+}

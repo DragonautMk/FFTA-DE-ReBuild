@@ -53,6 +53,8 @@ const STARTER_LOOP_SETUP: u32 = 0x00983c;
 pub struct RaceOwners {
     races: BTreeMap<u8, ModAssetOwner>,
     jobs: BTreeMap<u8, (ModAssetOwner, u8)>,
+    abilities: BTreeMap<u16, ModAssetOwner>,
+    ability_links: BTreeMap<(u8, u8), u16>,
 }
 
 impl RaceOwners {
@@ -101,7 +103,28 @@ impl RaceOwners {
         if races.keys().any(|id| !jobs.values().any(|(_, race)| race == id)) {
             return Err("Each added race needs at least one owned job".into());
         }
-        Ok(Self { races, jobs })
+        Ok(Self {
+            races, jobs, abilities: BTreeMap::new(), ability_links: BTreeMap::new(),
+        })
+    }
+
+    pub fn with_ability_bindings(
+        mut self,
+        abilities: BTreeMap<u16, ModAssetOwner>,
+        links: BTreeMap<(u8, u8), u16>,
+    ) -> Result<Self, String> {
+        if abilities.values().any(|owner| {
+            !valid_owner_name(&owner.mod_id) || !valid_owner_name(&owner.key)
+        }) || abilities.values().collect::<BTreeSet<_>>().len() != abilities.len()
+            || links.iter().any(|(&(race, row), id)| {
+                row == 0 || !self.races.contains_key(&race) || !abilities.contains_key(id)
+            })
+        {
+            return Err("Invalid authored ability campaign binding".into());
+        }
+        self.abilities = abilities;
+        self.ability_links = links;
+        Ok(self)
     }
 
     pub(crate) fn fingerprint(&self) -> [u8; 32] {
@@ -127,6 +150,21 @@ impl RaceOwners {
         }
         if !single {
             hash.update(self.jobs.values().map(|(_, race)| *race).collect::<Vec<_>>());
+        }
+        if !self.abilities.is_empty() {
+            hash.update(b"\0FFTA ability ownership v1\0");
+            hash.update((self.abilities.len() as u32).to_le_bytes());
+            for (&id, owner) in &self.abilities {
+                hash.update(id.to_le_bytes());
+                for part in [&owner.mod_id, &owner.key] {
+                    hash.update([part.len() as u8]);
+                    hash.update(part.as_bytes());
+                }
+            }
+            for (&(race, row), &id) in &self.ability_links {
+                hash.update([race, row]);
+                hash.update(id.to_le_bytes());
+            }
         }
         hash.finalize().into()
     }
